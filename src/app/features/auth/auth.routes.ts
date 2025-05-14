@@ -1,9 +1,9 @@
 import { Routes } from "@angular/router";
-import { AuthComponent } from "./component/auth.component";
+import { SignInComponent } from "./component/sign-in/sign-in";
 
 export const AUTH_ROUTES: Routes = [
   {
     path: "",
-    component: AuthComponent,
+    component: SignInComponent,
   },
 ];

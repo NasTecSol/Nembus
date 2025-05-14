@@ -1,0 +1,107 @@
+@theme {
+  --color-primary: #335c67;
+  --color-secondary: #f0efeb;
+  --color-gray-light: #9d9d9d;
+}
+
+/****************************************************************************************************/
+/*************************************** Base Layer styling *****************************/
+/****************************************************************************************************/
+
+@layer base {
+  body {
+    font-size: 14px; /* Default font size */
+    background-color: #ffffff; /* Dark Navy Blue */
+  }
+
+  h2 {
+    font-size: 1.7rem; /* 27.2px */
+    font-weight: 700;
+  }
+}
+
+@layer components {
+  /****************************************************************************************************/
+  /*************************************** Typography  *****************************/
+  /****************************************************************************************************/
+  .text-primary-lg {
+    color: #335c67; 
+    font-size: 20px; 
+    font-weight: 700;
+  }
+
+  .text-primary-sm {
+    color: #335c67; 
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .text-secondary-bold {
+    color: #f0efeb; 
+    font-weight: 600;
+  }
+
+  .text-secondary-normal {
+    color: #6c737f; 
+    font-weight: 400;
+  }
+
+  .text-dark-bold {
+    color: #0e1726; 
+    font-weight: 600;
+  }
+
+  .text-gray-label {
+    color: #888ea8; 
+    font-weight: 700;
+  }
+
+  .text-gray-placeholder {
+    color: #888ea8; 
+    font-weight: 600;
+  }
+
+  /****************************************************************************************************/
+  /*************************************** Custom Flexbox Utility Classes *****************************/
+  /****************************************************************************************************/
+
+  .flex-box-col {
+    @apply flex flex-col justify-center items-center;
+  }
+
+  .flex-box-row {
+    @apply flex justify-center items-center;
+  }
+
+  .flex-box-row-between {
+    @apply flex justify-between items-center;
+  }
+
+  /****************************************************************************************************/
+  /***************************************  Custom Grid Classes  **************************************/
+  /****************************************************************************************************/
+
+  .grad-vertical-tb {
+    @apply bg-gradient-to-b from-primary to-secondary;
+  }
+
+  .grad-horizontal-lr {
+    @apply bg-gradient-to-r from-primary to-secondary;
+  }
+
+  /****************************************************************************************************/
+  /***************************************  Custom Buttons  **************************************/
+  /****************************************************************************************************/
+  .btn-primary {
+    @apply w-full h-14 bg-primary rounded-lg text-white hover:bg-primary/90 transition;
+  }
+
+  /****************************************************************************************************/
+  /*************************************** Custom Input Classes **************************************/
+  /****************************************************************************************************/
+
+  .login-input-field {
+    @apply outline-none border-b-1 border-gray-light py-2 placeholder:text-xl placeholder:text-gray-light caret-gray-light;
+  }
+
+  
+}
