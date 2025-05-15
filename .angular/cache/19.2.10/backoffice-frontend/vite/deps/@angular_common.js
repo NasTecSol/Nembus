@@ -94,10 +94,11 @@ import {
   provideNetlifyLoader,
   registerLocaleData,
   setRootDomAdapter
-} from "./chunk-NHVGEO6Z.js";
+} from "./chunk-ENWB3SUO.js";
 import {
   IMAGE_CONFIG
-} from "./chunk-QOKRTG7E.js";
+} from "./chunk-5RX754OI.js";
+import "./chunk-WDMUDEB6.js";
 export {
   APP_BASE_HREF,
   AsyncPipe,
