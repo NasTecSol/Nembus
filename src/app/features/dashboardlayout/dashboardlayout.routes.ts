@@ -1,0 +1,28 @@
+import { Routes } from "@angular/router";
+
+export const DASHLAYOUT_ROUTES: Routes = [
+  {
+    path: "",
+    loadComponent: () =>
+      import("./dashboardlayout/dashboardlayout.component").then(
+        (m) => m.DashboardlayoutComponent
+      ),
+    children: [
+      {
+        path: "dashboard",
+        loadChildren: () =>
+          import("../dashboard/dashboard.module").then(
+            (m) => m.DashboardModule
+          ),
+      },
+      {
+        path: "users",
+        loadChildren: () =>
+          import("../userroles/userroles.module").then(
+            (m) => m.UserrolesModule
+          ),
+      },
+      // other child modules...
+    ],
+  },
+];

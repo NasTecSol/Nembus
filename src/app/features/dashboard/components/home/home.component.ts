@@ -36,15 +36,13 @@ export type LineChartOptions = {
 };
 
 @Component({
-  selector: "app-starter",
-  standalone: true,
+  selector: "app-home",
   imports: [NgApexchartsModule],
-  templateUrl: "./starter.component.html",
+  templateUrl: "./home.component.html",
+  standalone: true,
 })
-
-export class StarterComponent implements OnInit {
+export class HomeComponent {
   @ViewChild("chart", { static: true }) chart!: ChartComponent;
- 
 
   // ✅ exact type — no “maybe-undefined” properties
   public donutChartOptioins: DonutChartOptions = {
@@ -65,50 +63,49 @@ export class StarterComponent implements OnInit {
   };
 
   public lineChartOptions: LineChartOptions = {
-      series: [
-        {
-          name: "Desktops",
-          data: [10, 41, 35, 51, 49, 62, 69, 91, 148]
-        }
+    series: [
+      {
+        name: "Desktops",
+        data: [10, 41, 35, 51, 49, 62, 69, 91, 148],
+      },
+    ],
+    chart: {
+      height: 350,
+      type: "line",
+      zoom: {
+        enabled: false,
+      },
+    },
+    dataLabels: {
+      enabled: false,
+    },
+    stroke: {
+      curve: "straight",
+    },
+    title: {
+      text: "Product Trends by Month",
+      align: "left",
+    },
+    grid: {
+      row: {
+        colors: ["#f3f3f3", "transparent"], // takes an array which will be repeated on columns
+        opacity: 0.5,
+      },
+    },
+    xaxis: {
+      categories: [
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
       ],
-      chart: {
-        height: 350,
-        type: "line",
-        zoom: {
-          enabled: false
-        }
-      },
-      dataLabels: {
-        enabled: false
-      },
-      stroke: {
-        curve: "straight"
-      },
-      title: {
-        text: "Product Trends by Month",
-        align: "left"
-      },
-      grid: {
-        row: {
-          colors: ["#f3f3f3", "transparent"], // takes an array which will be repeated on columns
-          opacity: 0.5
-        }
-      },
-      xaxis: {
-        categories: [
-          "Jan",
-          "Feb",
-          "Mar",
-          "Apr",
-          "May",
-          "Jun",
-          "Jul",
-          "Aug",
-          "Sep"
-        ]
-      }
-    };
-  
+    },
+  };
 
   ngOnInit(): void {
     // run-time updates (optional)

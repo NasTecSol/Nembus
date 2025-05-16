@@ -1,0 +1,237 @@
+<section>
+  <div class="container px-3 py-1">
+    <div class="mb-3">
+      <h2>Dashboard</h2>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-12 mb-7">
+      <div class="dashboard-card custom-shadow">
+        <div class="flex-box-row-between">
+          <div>
+            <h3 class="text-dark-bold-lg mb-1">Daily Sales</h3>
+            <p class="text-secondary-normal">$1300000</p>
+          </div>
+          <div>
+            <i class="fas fa-ellipsis-h text-[#6C737F]"></i>
+          </div>
+        </div>
+
+        <div id="chart" class="py-4">
+          <apx-chart
+            [series]="lineChartOptions.series"
+            [chart]="lineChartOptions.chart"
+            [xaxis]="lineChartOptions.xaxis"
+            [dataLabels]="lineChartOptions.dataLabels"
+            [grid]="lineChartOptions.grid"
+            [stroke]="lineChartOptions.stroke"
+            [title]="lineChartOptions.title"
+          ></apx-chart>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div>
+            <div class="w-10 h-10 grad-yellow rounded-full"></div>
+          </div>
+          <div>
+            <p class="text-dark-bold">Branch 1</p>
+            <p class="text-emerald">
+              <span><i class="fas fa-chevron-up text-vsm mr-1"></i> </span
+              ><span>0.56%</span>
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="dashboard-card custom-shadow">
+        <div class="flex-box-row-between">
+          <div>
+            <h3 class="text-dark-bold-lg mb-1">Most Selling In Promotions</h3>
+            <p class="text-secondary-normal">$1300000</p>
+          </div>
+          <div>
+            <i class="fas fa-ellipsis-h text-[#6C737F]"></i>
+          </div>
+        </div>
+        <ul class="py-4">
+          <li
+            class="bg-[#EDF9FC] flex-box-row-between py-3 px-4 rounded-lg mb-2"
+          >
+            <p class="text-dark-bold">3434</p>
+            <p class="text-dark-bold">10% above 3000 SAR</p>
+            <p class="text-emerald">
+              <span><i class="fas fa-chevron-up text-vsm mr-1"></i> </span
+              ><span>0.56%</span>
+            </p>
+          </li>
+          <li
+            class="bg-[#EDF9FC] flex-box-row-between py-3 px-4 rounded-lg mb-2"
+          >
+            <p class="text-dark-bold">3434</p>
+            <p class="text-dark-bold">10% above 3000 SAR</p>
+            <p class="text-emerald">
+              <span><i class="fas fa-chevron-up text-vsm mr-1"></i> </span
+              ><span>0.56%</span>
+            </p>
+          </li>
+          <li
+            class="bg-[#EDF9FC] flex-box-row-between py-3 px-4 rounded-lg mb-2"
+          >
+            <p class="text-dark-bold">3434</p>
+            <p class="text-dark-bold">10% above 3000 SAR</p>
+            <p class="text-emerald">
+              <span><i class="fas fa-chevron-up text-vsm mr-1"></i> </span
+              ><span>0.56%</span>
+            </p>
+          </li>
+          <li
+            class="bg-[#EDF9FC] flex-box-row-between py-3 px-4 rounded-lg mb-2"
+          >
+            <p class="text-dark-bold">3434</p>
+            <p class="text-dark-bold">10% above 3000 SAR</p>
+            <p class="text-emerald">
+              <span><i class="fas fa-chevron-up text-vsm mr-1"></i> </span
+              ><span>0.56%</span>
+            </p>
+          </li>
+          <li
+            class="bg-[#EDF9FC] flex-box-row-between py-3 px-4 rounded-lg mb-2"
+          >
+            <p class="text-dark-bold">3434</p>
+            <p class="text-dark-bold">10% above 3000 SAR</p>
+            <p class="text-emerald">
+              <span><i class="fas fa-chevron-up text-vsm mr-1"></i> </span
+              ><span>0.56%</span>
+            </p>
+          </li>
+        </ul>
+      </div>
+      <div class="dashboard-card custom-shadow">
+        <div class="flex-box-row-between">
+          <div>
+            <h3 class="text-dark-bold-lg mb-1">Today’s Closings</h3>
+            <p class="text-secondary-normal">$1300000</p>
+          </div>
+          <div>
+            <i class="fas fa-ellipsis-h text-[#6C737F]"></i>
+          </div>
+        </div>
+        <div id="chart" class="py-4">
+          <apx-chart
+            [series]="lineChartOptions.series"
+            [chart]="lineChartOptions.chart"
+            [xaxis]="lineChartOptions.xaxis"
+            [dataLabels]="lineChartOptions.dataLabels"
+            [grid]="lineChartOptions.grid"
+            [stroke]="lineChartOptions.stroke"
+            [title]="lineChartOptions.title"
+          ></apx-chart>
+        </div>
+        <div class="flex items-center gap-3">
+          <div>
+            <div class="w-10 h-10 bg-blue-light rounded-full"></div>
+          </div>
+          <div>
+            <p class="text-dark-bold">All Branches</p>
+            <p class="text-emerald">
+              <span><i class="fas fa-chevron-up text-vsm mr-1"></i> </span
+              ><span>0.56%</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-12 mb-7">
+      <div class="md:col-span-2 dashboard-card custom-shadow">
+        <div>
+          <div>
+            <h3 class="text-dark-bold-lg mb-1">Branch Wise Sales</h3>
+            <p class="text-secondary-normal">
+              Balance across all your branches
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center py-4 pl-2 gap-10">
+          <div id="chart">
+            <apx-chart
+              [series]="donutChartOptioins.series"
+              [chart]="donutChartOptioins.chart"
+              [labels]="donutChartOptioins.labels"
+              [responsive]="donutChartOptioins.responsive"
+            ></apx-chart>
+          </div>
+          <div class="w-full">
+            <div>
+              <p class="text-secondary-normal">Total Balance</p>
+              <h2 class="my-2">$35,916.81</h2>
+            </div>
+            <div class="my-4">
+              <p class="text-secondary-normal mb-2">Available Amount</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="md:col-span-1 dashboard-card custom-shadow">
+        <div class="flex-box-row-between">
+          <div>
+            <h3 class="text-dark-bold-lg mb-1">Stock Notifications</h3>
+          </div>
+          <div>
+            <p>2</p>
+          </div>
+        </div>
+        <ul class="py-4">
+          <li
+            class="flex-box-row-between py-3 px-4 rounded-lg mb-2 border-1 border-gray-light2"
+          >
+            <div class="flex gap-2">
+              <div class="w-5 h-5 grad-yellow rounded-full"></div>
+              <p class="text-dark-bold">Cadbury Dairymilk</p>
+            </div>
+            <p class="text-red">04</p>
+          </li>
+          <li
+            class="flex-box-row-between py-3 px-4 rounded-lg mb-2 border-1 border-gray-light2"
+          >
+            <div class="flex gap-2">
+              <div class="w-5 h-5 bg-blue-light rounded-full"></div>
+              <p class="text-dark-bold">Cadbury Dairymilk</p>
+            </div>
+            <p class="text-red">04</p>
+          </li>
+          <li
+            class="flex-box-row-between py-3 px-4 rounded-lg mb-2 border-1 border-gray-light2"
+          >
+            <div class="flex gap-2">
+              <div class="w-5 h-5 grad-yellow rounded-full"></div>
+              <p class="text-dark-bold">Masala Lays</p>
+            </div>
+            <p class="text-red">04</p>
+          </li>
+        </ul>
+        <div class="mb-2">
+          <button class="btn-primary h-12">Reminder</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-12 mb-7">
+      <div class="md:col-span-2 dashboard-card custom-shadow">
+        <div class="flex-box-row-between">
+          <div>
+            <h3 class="text-dark-bold-lg mb-1">Top Selling Products</h3>
+          </div>
+        </div>
+        <ul class="py-4">
+          <li class="flex-box-row-bewteen">
+            <div>
+              <div>
+                <i class="fa fa-arrow-up-right"></i>
+              </div>
+            </div>
+            <div></div>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>

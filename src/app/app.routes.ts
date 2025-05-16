@@ -7,10 +7,10 @@ export const routes: Routes = [
       import("./features/auth/auth.routes").then((m) => m.AUTH_ROUTES),
   },
   {
-    path: "dashboard",
+    path: "",
     loadChildren: () =>
-      import("./features/dashboard/dashboard.routes").then(
-        (m) => m.DASHBOARD_ROUTES
+      import("./features/dashboardlayout/dashboardlayout.routes").then(
+        (m) => m.DASHLAYOUT_ROUTES
       ),
   },
 ];
