@@ -22,7 +22,7 @@ export class SidebarComponent {
     },
     {
       name: "Items & Inventory",
-      path: "/dashboard/items-inventory",
+      path: "/inventory",
       icon: "fas fa-boxes",
     },
     {

@@ -22,6 +22,13 @@ export const DASHLAYOUT_ROUTES: Routes = [
             (m) => m.UserrolesModule
           ),
       },
+      {
+        path: "inventory",
+        loadChildren: () =>
+          import("../inventory/inventory.module").then(
+            (m) => m.InventoryModule
+          ),
+      },
       // other child modules...
     ],
   },
