@@ -6,6 +6,8 @@
   --color-gray-light: #9d9d9d;
   --color-gray-light2: #e5e7eb;
   --color-gray-light3: #f3f3f3;
+  
+  --color-white-light:#E0E6ED;
 
   --color-yellow: #f79009;
   --color-yellow-light: #fcc538;
@@ -166,4 +168,8 @@
   .btn-red {
     @apply bg-red-bright;
   }
+  .add-user-input{
+       @apply mt-2 w-full block border-1  px-2 py-2 rounded outline-none
+  }
+  
 }
