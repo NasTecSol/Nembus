@@ -1,6 +1,12 @@
 @theme {
+
+  --font-barlow:"Barlow",sans-serif;
+
   --color-primary: #335c67;
   --color-secondary: #f0efeb;
+  --color-secondary2: #F0EFEB;
+
+ 
   --color-default-black: #191919;
   --color-gray: #666666;
   --color-gray-light: #9d9d9d;
@@ -130,6 +136,9 @@
     box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.03),
       0 5px 22px 0 rgba(0, 0, 0, 0.04);
   }
+  .primary-shadow {
+   box-shadow: 0px 5px 5.2px 0px #335c67;
+  }
 
   /*-----------------------------------------------------------------------------------------------------------------/
   /*                                                Custom Buttons                                                   */
@@ -169,7 +178,24 @@
     @apply bg-red-bright;
   }
   .add-user-input{
-       @apply mt-2 w-full block border-1  px-2 py-2 rounded outline-none
+       @apply mt-2 w-full block border-1  px-2 py-2 rounded outline-none;
   }
-  
+
+    /*-----------------------------------------------------------------------------------------------------------------/
+  /*                                                     Add Items and Inventory                                   */
+  /*-----------------------------------------------------------------------------------------------------------------*/
+
+  .btn-add-product{
+    @apply flex w-full min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm text-white md:w-auto md:text-lg;
+  }
+
+  .cat-card{
+    @apply aspect-square flex flex-col cursor-pointer overflow-hidden rounded-lg bg-white transition-shadow;
+  }
+  .cat-img{
+    @apply absolute left-1/2 top-1/2 h-full w-full -translate-x-1/2 -translate-y-1/2 transform object-cover z-100
+  }
+  .prod-card{
+    @apply  overflow-hidden rounded-lg bg-white shadow-lg transition-shadow hover:shadow-lg
+  }
 }
