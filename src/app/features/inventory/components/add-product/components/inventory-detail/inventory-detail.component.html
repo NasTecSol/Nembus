@@ -1,0 +1,104 @@
+<form class="flex-grow">
+  <!-- First Grid Section -->
+  <div class="form-row">
+    <div class="mt-5">
+      <label for="committedOrder2">Is Committed & On Order</label>
+      <input
+        id="committedOrder2"
+        name="committedOrder2"
+        class="input text-gray-placeholder border-white-light"
+        type="text"
+        placeholder="Enter"
+        required
+      />
+    </div>
+
+    <div class="mt-5">
+      <label for="onHand2">On Hand</label>
+      <span class="ml-1 text-gray">(Optional)</span>
+      <input
+        id="onHand2"
+        name="onHand2"
+        class="input text-gray-placeholder border-white-light"
+        type="text"
+        placeholder="Enter"
+        required
+      />
+    </div>
+
+    <div class="mt-5">
+      <label for="numberInBuy2">Number in Buy</label>
+      <input
+        id="numberInBuy2"
+        name="numberInBuy2"
+        class="input text-gray-placeholder border-white-light"
+        type="number"
+        placeholder="Enter units per Carton"
+        required
+      />
+    </div>
+
+    <div class="md:mt-12 md:ml-10 flex items-center gap-2">
+      <input
+        id="isInventoryItem2"
+        name="isInventoryItem2"
+        class="block accent-primary"
+        type="checkbox"
+        value="true"
+      />
+      <label for="isInventoryItem2" class="text-gray-placeholder">Is Inventory Item?</label>
+    </div>
+  </div>
+
+  <!-- Second Grid Section -->
+  <div class="form-row">
+    <div class="mt-5">
+      <label for="vatGroup2" class="block">Vat Group</label>
+      <select
+        id="vatGroup2"
+        name="vatGroup2"
+        class="input text-gray-placeholder border-white-light"
+      >
+        <option value="">Select Group</option>
+        <option value="first">First</option>
+        <option value="second">Second</option>
+      </select>
+    </div>
+
+    <div class="mt-5">
+      <label for="minOrderQty2">Min. Order Qty</label>
+      <span class="ml-1 text-gray">(Optional)</span>
+      <input
+        id="minOrderQty2"
+        name="minOrderQty2"
+        class="input text-gray-placeholder border-white-light"
+        type="number"
+        placeholder="Enter"
+        required
+      />
+    </div>
+
+    <div class="mt-5">
+      <label for="maxOrderQty2">Max Order Qty</label>
+      <span class="ml-1 text-gray">(Optional)</span>
+      <input
+        id="maxOrderQty2"
+        name="maxOrderQty2"
+        class="input text-gray-placeholder border-white-light"
+        type="number"
+        placeholder="Enter"
+        required
+      />
+    </div>
+  </div>
+
+  <!-- Submit button: pinned at bottom center on md+ -->
+  <div class="hidden md:flex justify-center absolute bottom-10 left-0 right-0">
+    <button type="submit" class="btn-primary md:w-30 h-12">Submit</button>
+  </div>
+
+  <!-- Submit button for small screens -->
+  <div class="md:hidden flex justify-center mt-5">
+    <button type="submit" class="btn-primary md:w-30 h-12">Submit</button>
+  </div>
+</form>

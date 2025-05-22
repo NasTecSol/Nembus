@@ -1,0 +1,43 @@
+<form class="flex-grow">
+    <div class="form-row">
+        <div class="mt-5">
+            <label>Tax Code AR</label>
+            <span class="ml-1 text-gray">(Ready To Order)</span>
+            <input
+                class="input text-gray-placeholder border-white-light"
+                type="text"
+                placeholder="Enter"
+                required
+            />
+        </div>
+        <div class="mt-5">
+            <label>Tax Code AP</label>
+            <span class="ml-1 text-gray">(Optional)</span>
+            <input
+                class="input text-gray-placeholder border-white-light"
+                type="text"
+                placeholder="Enter"
+                required
+            />
+        </div>
+        <div class="mt-5">
+            <label>Indirect Tax</label>
+            <input
+                class="input text-gray-placeholder border-white-light"
+                type="text"
+                placeholder="Enter"
+                required
+            />
+        </div>
+    </div>
+
+    <!-- Submit button: pinned at bottom center on md+ -->
+    <div class="hidden md:flex justify-center absolute bottom-10 left-0 right-0">
+        <button type="submit" class="btn-primary md:w-30 h-12">Submit</button>
+    </div>
+
+    <!-- Submit button for small screens (normal flow) -->
+    <div class="md:hidden flex justify-center mt-5">
+        <button type="submit" class="btn-primary md:w-30 h-12">Submit</button>
+    </div>
+</form>

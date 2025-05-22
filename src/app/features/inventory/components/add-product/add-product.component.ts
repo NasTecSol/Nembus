@@ -1,0 +1,39 @@
+import { CommonModule } from "@angular/common";
+import { Component } from "@angular/core";
+import { FormsModule } from "@angular/forms";
+import { ItemDetailComponent } from "./components/item-detail/item-detail.component";
+import { DimensionComponent } from "./components/dimension/dimension.component";
+import { InventoryDetailComponent } from "./components/inventory-detail/inventory-detail.component";
+import { TaxInfoComponent } from "./components/tax-info/tax-info.component";
+import { WholesaleComponent } from "./components/wholesale/wholesale.component";
+import { PriceComponent } from "./components/price/price.component";
+
+@Component({
+  selector: "app-add-product",
+  imports: [
+    FormsModule,
+    CommonModule,
+    ItemDetailComponent,
+    DimensionComponent,
+    InventoryDetailComponent,
+    TaxInfoComponent,
+    WholesaleComponent,
+    PriceComponent,
+  ],
+  templateUrl: "./add-product.component.html",
+})
+export class AddProductComponent {
+  public roleTabs: string[] = [
+    "Item Details",
+    "Dimensions",
+    "Inventory Details",
+    "Tax Info",
+    "WholeSale & UoM",
+    "Prices",
+  ];
+  public roleActiveTab: string = "Item Details";
+
+  setActiveTab(tab: string) {
+    this.roleActiveTab = tab;
+  }
+}

@@ -1,0 +1,107 @@
+<form class="flex-grow">
+    <div class="form-row">
+        <div class="mt-5">
+            <label>Item Name</label>
+            <input
+                class="input text-gray-placeholder border-white-light"
+                type="text"
+                placeholder="Enter"
+                required
+            />
+        </div>
+        <div class="mt-5">
+            <label class="block">Item Type</label>
+            <select class="input text-gray-placeholder border-white-light">
+                <option value="">Select Item Type</option>
+                <option value="beverages">Beverages</option>
+                <option value="snacks">Snacks</option>
+                <option value="dairy">Dairy Products</option>
+            </select>
+        </div>
+        <div class="mt-5">
+            <label>Item Code</label>
+            <input
+                class="input text-gray-placeholder border-white-light"
+                type="number"
+                placeholder="Enter"
+                required
+            />
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 md:mt-2 gap-3 col-span-4 w-full">
+        <div class="mt-5">
+            <label>Code Bar</label>
+            <input
+                class="input text-gray-placeholder border-white-light"
+                type="text"
+                placeholder="Enter"
+            />
+        </div>
+        <div class="mt-5">
+            <label>Description</label>
+            <input
+                class="input text-gray-placeholder border-white-light"
+                type="text"
+                placeholder="Enter"
+            />
+        </div>
+        <div class="mt-5">
+            <label class="block">Category Group</label>
+            <select class="input text-gray-placeholder border-white-light">
+                <option value="">Select Category</option>
+                <option value="beverages">Beverages</option>
+                <option value="snacks">Snacks</option>
+                <option value="dairy">Dairy Products</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 md:mt-2 gap-3 col-span-4 w-full">
+        <div class="mt-5">
+            <label class="block mb-2">Upload Individual Item Picture 0/1</label>
+            <div class="relative">
+                <input
+                    type="file"
+                    accept="image/*"
+                    id="individualUpload"
+                    class="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                />
+                <div
+                    class="bg-white border border-white-light text-gray-placeholder px-4 py-2 rounded w-full flex justify-between items-center"
+                >
+                    <span>Upload</span>
+                    <i class="fas fa-file text-gray-placeholder text-lg"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-5">
+            <label class="block mb-2">Upload Bulk Product Picture 0/1</label>
+            <div class="relative">
+                <input
+                    type="file"
+                    accept="image/*"
+                    id="bulkUpload"
+                    class="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                />
+                <div
+                    class="bg-white border border-white-light text-gray-placeholder px-4 py-2 rounded w-full flex justify-between items-center"
+                >
+                    <span>Upload</span>
+                    <i class="fas fa-file text-gray-placeholder text-lg"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Submit button: pinned at bottom center on md+ -->
+    <div class="hidden md:flex justify-center absolute bottom-10 left-0 right-0">
+        <button type="submit" class="btn-primary md:w-30 h-12">Submit</button>
+    </div>
+
+    <!-- Submit button for small screens (normal flow) -->
+    <div class="md:hidden flex justify-center mt-5">
+        <button type="submit" class="btn-primary md:w-30 h-12">Submit</button>
+    </div>
+</form>

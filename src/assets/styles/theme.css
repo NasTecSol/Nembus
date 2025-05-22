@@ -47,11 +47,15 @@
   button {
     cursor: pointer;
   }
+  label{
+    font-weight: 600;
+  }
 }
 
 /*-----------------------------------------------------------------------------------------------------------------/
 /*                                                Component Layer                                                  */
 /*-----------------------------------------------------------------------------------------------------------------*/
+
 @layer components {
   /*-----------------------------------------------------------------------------------------------------------------/
   /*                                                Typography                                                       */
@@ -177,7 +181,7 @@
   .btn-red {
     @apply bg-red-bright;
   }
-  .add-user-input{
+  .input{
        @apply mt-2 w-full block border-1  px-2 py-2 rounded outline-none;
   }
 
@@ -188,7 +192,6 @@
   .btn-add-product{
     @apply flex w-full min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm text-white md:w-auto md:text-lg;
   }
-
   .cat-card{
     @apply aspect-square flex flex-col cursor-pointer overflow-hidden rounded-lg bg-white transition-shadow;
   }
@@ -197,5 +200,8 @@
   }
   .prod-card{
     @apply  overflow-hidden rounded-lg bg-white shadow-lg transition-shadow hover:shadow-lg
+  }
+  .form-row{
+    @apply grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 col-span-4 w-full
   }
 }

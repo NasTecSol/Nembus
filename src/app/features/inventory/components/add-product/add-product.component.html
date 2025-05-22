@@ -1,0 +1,46 @@
+<section>
+    <div class="container px-3 py-1">
+        <!-- Page Title -->
+        <div class="mb-3">
+            <h2>User Roles & Permissions</h2>
+        </div>
+        <!-- Tabs for role selection -->
+        <div class="grid grid-cols-1 md:grid-cols-8 mb-3">
+            <div class="md:col-span-7 rounded flex items-center gap-5">
+                <div class="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible bg-gray-light2 text-primary text-lg font-normal gap-2 sm:p-2 md:p-0"
+                    role="tablist">
+                    <button *ngFor="let tab of roleTabs" (click)="setActiveTab(tab)"
+                        class="flex-shrink-0 px-4 h-12 whitespace-nowrap transition duration-200" [ngClass]="[
+                            roleActiveTab === tab 
+                            ? 'bg-primary font-semibold text-white rounded-lg' 
+                            : 'bg-gray-200 text-primary rounded-none'
+                        ]">
+                        {{ tab }}
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- Form Card -->
+        <div class="my-6 dashboard-card custom-shadow border-white-light px-5 py-3 min-h-screen flex flex-col relative">
+            <div *ngIf="roleActiveTab==='Item Details'">
+                <add-item-detail></add-item-detail>
+            </div>
+            <div *ngIf="roleActiveTab==='Dimensions'">
+                <add-dimension></add-dimension>
+            </div>
+            <div *ngIf="roleActiveTab==='Inventory Details'">
+                <add-inventory-detail></add-inventory-detail>
+            </div>
+            <div *ngIf="roleActiveTab==='Tax Info'">
+                <add-tax-info></add-tax-info>
+            </div>
+            <div *ngIf="roleActiveTab==='WholeSale & UoM'">
+                <add-wholesale></add-wholesale>
+            </div>
+            <div *ngIf="roleActiveTab==='Prices'">
+                <add-price></add-price>
+            </div>
+        </div>
+
+    </div>
+</section>

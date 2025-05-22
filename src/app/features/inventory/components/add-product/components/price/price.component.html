@@ -1,0 +1,111 @@
+<div class="flex-grow">
+  <div class="form-row">
+    <div class="mt-5">
+      <label>Last Purchase Price Date</label>
+      <input
+        class="input text-gray-placeholder border-white-light"
+        type="date"
+        placeholder=""
+      />
+    </div>
+
+    <div class="mt-5">
+      <label>Last Purchase Price</label>
+      <input
+        class="input text-gray-placeholder border-white-light"
+        type="text"
+        placeholder="Enter"
+      />
+    </div>
+    <div class="mt-5">
+      <label class="block">Last Purchase Price Currency</label>
+      <select class="input text-gray-placeholder border-white-light">
+        <option value="">SAR</option>
+        <option value="beverages">SAR2</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="form-row">
+    <div class="mt-5">
+      <label>Last Sale Price Date</label>
+      <input
+        class="input text-gray-placeholder border-white-light"
+        type="date"
+        placeholder=""
+      />
+    </div>
+    <div class="mt-5">
+      <label>Latest Sale Price</label>
+      <input
+        class="input text-gray-placeholder border-white-light"
+        type="text"
+        placeholder="Enter units"
+      />
+    </div>
+
+    <div class="md:mt-11 md:ml-10 md:flex flex-wrap items-center gap-1 lg-gap-3">
+      <div class="flex gap-2">
+        <input class="block accent-primary" type="checkbox" value="" />
+        <label class="text-gray-placeholder">Is Sale Item?</label>
+      </div>
+      <div class="flex gap-2">
+        <input class="block accent-primary" type="checkbox" value="" />
+        <label class="text-gray-placeholder">Is Purchase Item?</label>
+      </div>
+    </div>
+  </div>
+
+  <div
+    class="form-row flex-wrap"
+  >
+    <div class="mt-5 flex gap-5 w-full">
+      <div class="w-1/2">
+        <label class="block">Sale Price Type</label>
+        <select class="input text-gray-placeholder border-white-light">
+          <option value="">Choose</option>
+          <option value="beverages">10</option>
+          <option value="snacks">20</option>
+        </select>
+      </div>
+      <div class="w-1/2">
+        <label>Pricing Unit</label>
+        <input
+          class="input text-gray-placeholder border-white-light"
+          type="text"
+          placeholder="Enter"
+        />
+      </div>
+    </div>
+    <div class="mt-5 flex gap-5 w-full">
+      <div class="w-1/2">
+        <label class="block">Unit Price</label>
+        <select class="input text-gray-placeholder border-white-light">
+          <option value="">Choose</option>
+          <option value="beverages">10</option>
+          <option value="snacks">20</option>
+        </select>
+      </div>
+      <div class="w-1/2">
+        <label class="block">Price List</label>
+        <select class="input text-gray-placeholder border-white-light">
+          <option value="">Choose</option>
+          <option value="beverages">10</option>
+          <option value="snacks">20</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submit button: pinned at bottom center on md+ -->
+  <div
+    class="hidden md:flex justify-center absolute bottom-10 left-0 right-0"
+  >
+    <button class="btn-primary md:w-30 h-12">Submit</button>
+  </div>
+
+  <!-- Submit button for small screens (normal flow) -->
+  <div class="md:hidden flex justify-center mt-5">
+    <button class="btn-primary md:w-30 h-12">Submit</button>
+  </div>
+</div>

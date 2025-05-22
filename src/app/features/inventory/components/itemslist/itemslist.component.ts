@@ -1,6 +1,7 @@
 import { CommonModule } from "@angular/common";
 import { Component } from "@angular/core";
 import { FormsModule } from "@angular/forms";
+import { Router } from "@angular/router";
 
 @Component({
   selector: "app-itemslist",
@@ -230,7 +231,7 @@ export class ItemslistComponent {
   }
 ];
 
-
+constructor(private router:Router){}
   public activeTab: "items" | "bills" = "items";
   public selectedCategory: any = this.categories[0]; // Default to 'All'
   public filteredProducts: any[] = this.products;
@@ -253,5 +254,8 @@ export class ItemslistComponent {
 
   selectUser(bill: any) {
     this.selectedBill = bill;
+  }
+  addProduct(){
+    this.router.navigate(['/inventory/add'])
   }
 }
