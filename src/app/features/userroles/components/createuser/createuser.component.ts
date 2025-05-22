@@ -1,6 +1,6 @@
 import { Component, OnInit } from "@angular/core";
 import { countries } from "../../../../utils/country-codes";
-import { CommonModule } from "@angular/common";
+import { CommonModule,Location } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 @Component({
   selector: "app-createuser",
@@ -11,8 +11,11 @@ export class CreateuserComponent implements OnInit {
   public countries: any[] = countries;
   public selectedDialCode: string = '+92';
   public phoneNumber: string = '';
-
+constructor(private location:Location){}
   ngOnInit() {
     console.log(this.countries);
   }
+goBack(){
+  this.location.back()
+}
 }

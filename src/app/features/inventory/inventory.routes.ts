@@ -8,7 +8,7 @@ export const INVENTORY_ROUTES: Routes = [
     component: ItemslistComponent,
   },
   {
-    path: "add",
+    path: "add-product",
     component: AddProductComponent,
   },
 ];

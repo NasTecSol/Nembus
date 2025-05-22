@@ -256,6 +256,6 @@ constructor(private router:Router){}
     this.selectedBill = bill;
   }
   addProduct(){
-    this.router.navigate(['/inventory/add'])
+    this.router.navigate(['/inventory/add-product'])
   }
 }

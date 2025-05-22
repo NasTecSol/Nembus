@@ -1,4 +1,4 @@
-import { CommonModule } from "@angular/common";
+import { CommonModule,Location } from "@angular/common";
 import { Component } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { ItemDetailComponent } from "./components/item-detail/item-detail.component";
@@ -7,6 +7,7 @@ import { InventoryDetailComponent } from "./components/inventory-detail/inventor
 import { TaxInfoComponent } from "./components/tax-info/tax-info.component";
 import { WholesaleComponent } from "./components/wholesale/wholesale.component";
 import { PriceComponent } from "./components/price/price.component";
+import { Router } from "@angular/router";
 
 @Component({
   selector: "app-add-product",
@@ -32,8 +33,13 @@ export class AddProductComponent {
     "Prices",
   ];
   public roleActiveTab: string = "Item Details";
+  constructor(private location:Location){
+  }
 
   setActiveTab(tab: string) {
     this.roleActiveTab = tab;
+  }
+  goBack(){
+    this.location.back();
   }
 }

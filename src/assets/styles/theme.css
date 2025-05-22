@@ -204,4 +204,7 @@
   .form-row{
     @apply grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 col-span-4 w-full
   }
+  .btn-back{
+    @apply  text-3xl text-primary
+  }
 }
