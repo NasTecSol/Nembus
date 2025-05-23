@@ -1,0 +1,139 @@
+<!-- Main Wholesale Products Section -->
+<section class="min-h-screen mb-5">
+  <div class="container px-3 py-1">
+
+    <!-- Header Section with Title and Action Buttons -->
+    <div class="grid w-full grid-cols-1 items-center gap-3 px-3 py-1 md:grid-cols-2">
+      
+      <!-- Section Title -->
+      <h2 class="text-center md:text-start">
+        Wholesale Products
+      </h2>
+
+      <!-- Action Buttons -->
+      <div class="w-full flex flex-col flex-wrap gap-2 md:flex-row md:justify-end items-center">
+
+        <!-- Import Products Button -->
+        <div role="button" class="flex w-full overflow-hidden rounded-lg border md:w-auto">
+          <button role="button" class="btn-add-product">
+            <i class="fa fa-plus-circle"></i>
+            <span>Import Products</span>
+          </button>
+        </div>
+
+        <!-- Sidebar Toggle Button -->
+        <div role="tablist" class="flex w-full overflow-hidden rounded-lg border md:w-auto">
+          <button role="tab" class="btn-add-product"
+            [ngClass]="{
+              'bg-primary text-white': showSidebar,
+              'bg-white text-primary': !showSidebar
+            }"
+            (click)="toggleSidebar()">
+            
+            <!-- Conditional Icons and Label Based on Sidebar State -->
+            <ng-container *ngIf="!showSidebar; else activeSidebar">
+              <i class="fa fa-plus-circle"></i>
+              <i class="fa fa-bars"></i>
+            </ng-container>
+            <ng-template #activeSidebar>
+              <i class="fa fa-times-circle"></i>
+            </ng-template>
+
+            {{ showSidebar ? 'Close Sidebar' : 'Sidebar' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-6 gap-3 py-2 mt-3">
+
+      <!-- Product Table Section -->
+      <div [ngClass]="showSidebar ? 'md:col-span-4' : 'md:col-span-6'" class="transition-all duration-300">
+        <div class="dashboard-card flex-grow rounded-2xl shadow-lg border-secondary2 overflow-x-auto">
+          <table class="product-table">
+            <thead>
+              <tr class="table-heading-row text-dark-bold-lg">
+                <th class="border-l-0">S.No</th>
+                <th>Item Code</th>
+                <th>Item Name</th>
+                <th>UoM</th>
+                <th>Quantity</th>
+                <th>Price Per Unit</th>
+                <th>Stock Available</th>
+                <th>Total</th>
+                <th class="border-r-0">Total With Tax</th>
+              </tr>
+            </thead>
+            <tbody>
+              <!-- Loop Through Products -->
+              <tr *ngFor="let product of wholesaleProducts" class="text-[#666666] table-body-row">
+                <td class="border-l-0">{{ product.sno }}</td>
+                <td>{{ product.itemCode }}</td>
+                <td>{{ product.itemName }}</td>
+                <td>{{ product.uom }}</td>
+                <td>{{ product.quantity }}</td>
+                <td>{{ product.pricePerUnit }}</td>
+                <td>{{ product.stockAvailable }}</td>
+                <td>{{ product.total }}</td>
+                <td class="border-r-0">{{ product.totalWithTax }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sidebar Filters Section (conditionally shown) -->
+      <div *ngIf="showSidebar" class="md:col-span-2 transition-all duration-300">
+        <div class="h-screen dashboard-card flex-grow rounded-2xl shadow-none border-0 bg-[#E6E6E633] p-4 overflow-x-auto">
+
+          <!-- Filter Buttons -->
+          <div class="flex items-center mt-3 justify-center gap-5 w-full flex-wrap lg:flex-nowrap">
+            <button (click)="activeBtn = 'price'" class="btn-wholesale"
+              [ngClass]="activeBtn === 'price' ? 'btn-active' : 'btn-inactive'">
+              <span class="block"><i class="fa fa-clock text-lg"></i></span>
+              <span class="block">Last Purchase Price</span>
+            </button>
+
+            <button (click)="activeBtn = 'item'" class="btn-wholesale"
+              [ngClass]="activeBtn === 'item' ? 'btn-active' : 'btn-inactive'">
+              <span class="block"><i class="fa fa-shopping-basket text-lg"></i></span>
+              <span class="block">Last Purchase Item</span>
+            </button>
+
+            <button (click)="activeBtn = 'short'" class="btn-wholesale"
+              [ngClass]="activeBtn === 'short' ? 'btn-active' : 'btn-inactive'">
+              <span class="block"><i class="fa fa-sort-amount-down text-lg"></i></span>
+              <span class="block">Short Quantity Items</span>
+            </button>
+          </div>
+
+          <!-- Filter Results Table -->
+          <div class="dashboard-card bg-white flex-grow rounded-2xl shadow-lg border-secondary2 overflow-x-auto mt-4">
+            <table class="product-table">
+              <thead>
+                <tr class="table-heading-row text-dark-bold-lg">
+                  <th class="border-l-0">Date</th>
+                  <th>Name</th>
+                  <th>Bought From</th>
+                  <th class="border-r-0">Price</th>
+                </tr>
+              </thead>
+              <tbody>
+                <!-- Static Example Row (can be dynamic) -->
+                <tr class="table-body-row">
+                  <td class="border-l-0">09/03/25</td>
+                  <td>Noodles</td>
+                  <td>Knorr</td>
+                  <td class="border-r-0">130</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>

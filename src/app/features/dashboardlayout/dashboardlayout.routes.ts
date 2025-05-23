@@ -29,6 +29,13 @@ export const DASHLAYOUT_ROUTES: Routes = [
             (m) => m.InventoryModule
           ),
       },
+      {
+        path: "wholesale",
+        loadChildren: () =>
+          import("../wholesale/wholesale.module").then(
+            (m) => m.WholesaleModule
+          ),
+      },
       // other child modules...
     ],
   },

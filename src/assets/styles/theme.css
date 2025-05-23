@@ -1,19 +1,18 @@
 @theme {
-
-  --font-barlow:"Barlow",sans-serif;
+  --font-barlow: "Barlow", sans-serif;
 
   --color-primary: #335c67;
   --color-secondary: #f0efeb;
-  --color-secondary2: #F0EFEB;
+  --color-secondary2: #f0efeb;
 
- 
   --color-default-black: #191919;
+
   --color-gray: #666666;
   --color-gray-light: #9d9d9d;
   --color-gray-light2: #e5e7eb;
   --color-gray-light3: #f3f3f3;
-  
-  --color-white-light:#E0E6ED;
+
+  --color-white-light: #e0e6ed;
 
   --color-yellow: #f79009;
   --color-yellow-light: #fcc538;
@@ -47,7 +46,7 @@
   button {
     cursor: pointer;
   }
-  label{
+  label {
     font-weight: 600;
   }
 }
@@ -141,7 +140,7 @@
       0 5px 22px 0 rgba(0, 0, 0, 0.04);
   }
   .primary-shadow {
-   box-shadow: 0px 5px 5.2px 0px #335c67;
+    box-shadow: 0px 5px 5.2px 0px #335c67;
   }
 
   /*-----------------------------------------------------------------------------------------------------------------/
@@ -181,30 +180,55 @@
   .btn-red {
     @apply bg-red-bright;
   }
-  .input{
-       @apply mt-2 w-full block border-1  px-2 py-2 rounded outline-none;
+  .input {
+    @apply mt-2 w-full block border-1  px-2 py-2 rounded outline-none;
   }
 
-    /*-----------------------------------------------------------------------------------------------------------------/
+  /*-----------------------------------------------------------------------------------------------------------------/
   /*                                                     Add Items and Inventory                                   */
   /*-----------------------------------------------------------------------------------------------------------------*/
 
-  .btn-add-product{
+  .btn-add-product {
     @apply flex w-full min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm text-white md:w-auto md:text-lg;
   }
-  .cat-card{
+  .cat-card {
     @apply aspect-square flex flex-col cursor-pointer overflow-hidden rounded-lg bg-white transition-shadow;
   }
-  .cat-img{
-    @apply absolute left-1/2 top-1/2 h-full w-full -translate-x-1/2 -translate-y-1/2 transform object-cover z-100
+  .cat-img {
+    @apply absolute left-1/2 top-1/2 h-full w-full -translate-x-1/2 -translate-y-1/2 transform object-cover z-100;
   }
-  .prod-card{
-    @apply  overflow-hidden rounded-lg bg-white shadow-lg transition-shadow hover:shadow-lg
+  .prod-card {
+    @apply overflow-hidden rounded-lg bg-white shadow-lg transition-shadow hover:shadow-lg;
   }
-  .form-row{
-    @apply grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 col-span-4 w-full
+  .form-row {
+    @apply grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 col-span-4 w-full;
   }
-  .btn-back{
-    @apply  text-3xl text-primary
+  .btn-back {
+    @apply text-3xl text-primary;
+  }
+
+  /*-----------------------------------------------------------------------------------------------------------------/
+  /*                                                 Wholesale Products                                     */
+  /*-----------------------------------------------------------------------------------------------------------------*/
+  .product-table {
+    @apply min-w-full table-auto text-center;
+  }
+  .table-heading-row > th {
+    @apply px-4 py-2 border border-secondary2 border-t-0;
+  }
+  .table-body-row > td {
+    @apply px-4 py-3 border border-secondary2 border-b-0;
+  }
+
+  .btn-wholesale {
+    @apply shadow-lg w-[100px] h-[100px] font-bold rounded-lg text-center;
+  }
+
+  .btn-active {
+    @apply bg-primary text-white;
+  }
+
+  .btn-inactive {
+    @apply bg-secondary2 text-primary hover:bg-secondary2/50;
   }
 }

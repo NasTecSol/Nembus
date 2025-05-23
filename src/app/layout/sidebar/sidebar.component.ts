@@ -27,7 +27,7 @@ export class SidebarComponent {
     },
     {
       name: "Wholesale Products",
-      path: "/dashboard/wholesale-products",
+      path: "/wholesale",
       icon: "fas fa-cogs",
     },
     {
