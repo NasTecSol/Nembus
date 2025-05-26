@@ -3,7 +3,6 @@
 
   --color-primary: #335c67;
   --color-secondary: #f0efeb;
-  --color-secondary2: #f0efeb;
 
   --color-default-black: #191919;
 
@@ -48,6 +47,9 @@
   }
   label {
     font-weight: 600;
+  }
+  hr{
+    border-top: 1px solid #F4F4F4 ;
   }
 }
 
@@ -151,6 +153,68 @@
   }
 
   /*-----------------------------------------------------------------------------------------------------------------/
+  /*                                              App  Accordion                                              */
+  /*-----------------------------------------------------------------------------------------------------------------*/
+  .accordion-header {
+    @apply flex justify-between items-center px-4 py-4 cursor-pointer select-none;
+  }
+  .accordion-header > span {
+    @apply font-semibold text-primary;
+  }
+  .accordion-header > i {
+    @apply text-primary text-lg transition-transform duration-300;
+  }
+  .accordion-content {
+    @apply overflow-hidden transition-all duration-300 ease-in-out px-4;
+  }
+  /*-----------------------------------------------------------------------------------------------------------------/
+  /*                                              App  Switch                                                  */
+  /*-----------------------------------------------------------------------------------------------------------------*/
+  .switch {
+    @apply relative inline-flex items-center cursor-pointer;
+  }
+  .switch-background {
+    @apply w-11 h-6 bg-gray-300 rounded-full peer-checked:bg-primary transition-colors duration-300 ease-in-out;
+  }
+  .switch-dot {
+    @apply absolute left-1 top-1 w-4 h-4 bg-white rounded-full shadow-md transition-transform duration-300 ease-in-out peer-checked:translate-x-5;
+  }
+  /*-----------------------------------------------------------------------------------------------------------------/
+  /*                                              App  Table                                                  */
+  /*-----------------------------------------------------------------------------------------------------------------*/
+  .data-table {
+    @apply min-w-full table-auto border-separate border-spacing-y-2;
+  }
+  .data-table > thead > tr > th {
+    @apply px-4 py-3 text-center;
+  }
+  .data-table > tbody > tr > td {
+    @apply px-4 py-3 text-center;
+  }
+  .data-table > tbody > tr {
+    @apply cursor-pointer transition-all;
+  }
+  .selected-row {
+    @apply bg-primary text-white;
+  }
+  .hoverable-row {
+    @apply hover:bg-gray-100;
+  }
+
+  .tabs-container{
+    @apply flex flex-col w-full md:flex-row gap-2 
+  }
+  .btn-tab{
+    @apply flex-shrink-0 px-6 h-10 whitespace-nowrap transition duration-200 rounded-lg font-bold text-lg
+  }
+  .btn-tab-active{
+    @apply bg-primary font-semibold text-white
+  }
+  .btn-tab-not-active{
+    @apply bg-secondary text-primary
+  }
+
+  /*-----------------------------------------------------------------------------------------------------------------/
   /*                                              Custom Input Classes                                               */
   /*-----------------------------------------------------------------------------------------------------------------*/
   .login-input-field {
@@ -188,9 +252,13 @@
   /*                                                     Add Items and Inventory                                   */
   /*-----------------------------------------------------------------------------------------------------------------*/
 
-  .btn-add-product {
-    @apply flex w-full min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm text-white md:w-auto md:text-lg;
+  .btn-add {
+    @apply flex w-full min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-white md:w-auto text-lg;
   }
+  .btn-submit {
+    @apply flex w-full  min-h-10 items-center justify-center rounded-lg bg-primary px-5 text-white md:w-auto  md:min-w-32 text-lg whitespace-nowrap border border-primary;
+  }
+
   .cat-card {
     @apply aspect-square flex flex-col cursor-pointer overflow-hidden rounded-lg bg-white transition-shadow;
   }
@@ -214,10 +282,10 @@
     @apply min-w-full table-auto text-center;
   }
   .table-heading-row > th {
-    @apply px-4 py-2 border border-secondary2 border-t-0;
+    @apply px-4 py-2 border border-secondary border-t-0;
   }
   .table-body-row > td {
-    @apply px-4 py-3 border border-secondary2 border-b-0;
+    @apply px-4 py-3 border border-secondary border-b-0;
   }
 
   .btn-wholesale {
@@ -229,6 +297,24 @@
   }
 
   .btn-inactive {
-    @apply bg-secondary2 text-primary hover:bg-secondary2/50;
+    @apply bg-secondary text-primary hover:bg-secondary/50;
+  }
+  /*-----------------------------------------------------------------------------------------------------------------/
+  /*                                                 Stores & Locations                                  */
+  /*-----------------------------------------------------------------------------------------------------------------*/
+  .general-row {
+    @apply grid grid-cols-1 md:grid-cols-2 md:gap-3;
+  }
+  .add-store-row {
+    @apply grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4;
+  }
+  .general-input {
+    @apply border-white-light;
+  }
+  .store-table > thead > tr > th {
+    @apply border-0;
+  }
+  .store-table > tbody > tr > td {
+    @apply border-0 border-b-1 text-primary;
   }
 }

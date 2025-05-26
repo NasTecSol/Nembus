@@ -36,6 +36,13 @@ export const DASHLAYOUT_ROUTES: Routes = [
             (m) => m.WholesaleModule
           ),
       },
+      {
+        path: "stores",
+        loadChildren: () =>
+          import("../stores/stores.module").then(
+            (m) => m.StoresModule
+          ),
+      },
       // other child modules...
     ],
   },

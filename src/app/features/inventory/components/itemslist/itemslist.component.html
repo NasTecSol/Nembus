@@ -15,37 +15,29 @@
             <div class="w-full flex flex-col flex-wrap gap-2 md:flex-row md:justify-end">
 
                 <!-- Add Product Button -->
-                <button *ngIf="activeTab==='items'" (click)="addProduct()" role="button" class="btn-add-product">
+                <button *ngIf="activeTab==='items'" (click)="addProduct()" role="button" class="btn-add">
                     <i class="fa fa-plus-circle"></i>
                     <span>Add Product</span>
                 </button>
 
                 <!-- Import Products Button -->
-                <button *ngIf="activeTab==='items'" role="button" class="btn-add-product">
+                <button *ngIf="activeTab==='items'" role="button" class="btn-add">
                     <i class="fa fa-plus-circle"></i>
                     <span>Import Products</span>
                 </button>
 
                 <!-- Tab Switcher -->
                 <div role="tablist" class="flex w-full overflow-hidden rounded-lg border md:w-auto">
-                    <button
-                        role="tab"
-                        class="w-1/2 min-h-12 px-4 text-lg md:w-auto"
-                        [ngClass]="{
+                    <button role="tab" class="w-1/2 min-h-12 px-4 text-lg md:w-auto" [ngClass]="{
                             'bg-primary text-white': activeTab === 'items',
                             'bg-white text-primary': activeTab !== 'items'
-                        }"
-                        (click)="setActiveTab('items')">
+                        }" (click)="setActiveTab('items')">
                         Items
                     </button>
-                    <button
-                        role="tab"
-                        class="w-1/2 min-h-12 px-4 text-lg md:w-auto"
-                        [ngClass]="{
+                    <button role="tab" class="w-1/2 min-h-12 px-4 text-lg md:w-auto" [ngClass]="{
                             'bg-primary text-white': activeTab === 'bills',
                             'bg-white text-primary': activeTab !== 'bills'
-                        }"
-                        (click)="setActiveTab('bills')">
+                        }" (click)="setActiveTab('bills')">
                         Bills
                     </button>
                 </div>
@@ -56,9 +48,7 @@
         <div *ngIf="activeTab === 'items'">
             <!-- Category List -->
             <div class="my-6 grid grid-cols-1 gap-4 py-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 xl:grid-cols-12">
-                <div
-                    *ngFor="let cat of categories"
-                    (click)="selectCategory(cat)"
+                <div *ngFor="let cat of categories" (click)="selectCategory(cat)"
                     class="cat-card primary-shadow transition-shadow"
                     [ngClass]="selectedCategory?.id === cat.id ? 'ring-2 ring-primary' : ''">
                     <div class="relative w-full flex-grow-[11] overflow-hidden bg-secondary">
@@ -73,15 +63,12 @@
             <!-- Product List -->
             <div class="my-6 py-2 md:px-4">
                 <!-- If products are available -->
-                <div
-                    *ngIf="filteredProducts.length > 0; else noProducts"
+                <div *ngIf="filteredProducts.length > 0; else noProducts"
                     class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
                     <div *ngFor="let product of filteredProducts" class="prod-card">
                         <div class="flex justify-center">
                             <div class="custom-shadow inline-block rounded-full bg-secondary p-2 shadow-2xl">
-                                <img
-                                    [src]="product.image"
-                                    [alt]="product.name"
+                                <img [src]="product.image" [alt]="product.name"
                                     class="h-30 w-30 rounded-full object-cover" />
                             </div>
                         </div>
@@ -106,37 +93,33 @@
             <div class="grid grid-cols-1 md:grid-cols-4 gap-3 py-2">
                 <!-- Left: Bill Table (3/4 width) -->
                 <div class="md:col-span-3 flex">
-                    <div class="dashboard-card flex-grow rounded-2xl shadow-none border-0 bg-[#F2F4F7] p-4 overflow-x-auto">
-                        <div class="">
-                            <table class="min-w-full table-auto border-separate border-spacing-y-2">
+                    <div
+                        class="dashboard-card flex-grow rounded-2xl shadow-none border-0 bg-[#F2F4F7] p-4 overflow-x-auto">
+                        <div>
+                            <table class="data-table">
                                 <thead>
-                                    <tr class="text-left text-dark-bold-lg">
-                                        <th class="px-4 py-2">Bill No</th>
-                                        <th class="px-4 py-2">Amount</th>
-                                        <th class="px-4 py-2">User</th>
-                                        <th class="px-4 py-2">Payment Method</th>
-                                        <th class="px-4 py-2">Date & Time</th>
-                                        <th class="px-4 py-2">Description</th>
+                                    <tr class="text-dark-bold-lg">
+                                        <th>Bill No</th>
+                                        <th>Amount</th>
+                                        <th>User</th>
+                                        <th>Payment Method</th>
+                                        <th>Date & Time</th>
+                                        <th>Description</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr
-                                        *ngFor="let bill of bills"
-                                        (click)="selectUser(bill)"
-                                        class="cursor-pointer transition-all"
-                                        [ngClass]="{
-                                            'bg-primary text-white': selectedBill === bill,
-                                            'hover:bg-gray-100': selectedBill !== bill
-                                        }">
-                                        <td class="px-4 py-3 font-bold" [ngClass]="{ 'rounded-l-lg': selectedBill === bill }">
+                                    <tr *ngFor="let bill of bills" (click)="selectUser(bill)"
+                                        [class.selected-row]="selectedBill === bill"
+                                        [class.hoverable-row]="selectedBill !== bill">
+
+                                        <td class="font-bold" [ngClass]="{ 'rounded-l-lg': selectedBill === bill }">
                                             {{ bill.billNo }}
                                         </td>
-                                        <td class="px-4 py-3">{{ bill.amount }}</td>
-                                        <td class="px-4 py-3">{{ bill.user }}</td>
-                                        <td class="px-4 py-3">{{ bill.paymentMethod }}</td>
-                                        <td class="px-4 py-3">{{ bill.dateTime }}</td>
-                                        <td
-                                            class="px-4 py-3 max-w-[200px] truncate"
+                                        <td>{{ bill.amount }}</td>
+                                        <td>{{ bill.user }}</td>
+                                        <td>{{ bill.paymentMethod }}</td>
+                                        <td>{{ bill.dateTime }}</td>
+                                        <td class=" max-w-[200px] truncate"
                                             [ngClass]="{ 'rounded-r-lg': selectedBill === bill }">
                                             {{ bill.description }}
                                         </td>
@@ -186,7 +169,7 @@
                                 <div class="flex items-center justify-center gap-10 w-full">
                                     <!-- Log Bill -->
                                     <button
-                                        class="shadow-lg w-28 h-28 bg-secondary2 text-primary font-bold rounded-lg hover:bg-secondary2/50">
+                                        class="shadow-lg w-28 h-28 bg-secondary text-primary font-bold rounded-lg hover:bg-secondary/50">
                                         <span class="block">
                                             <i class="fa fa-microscope text-lg"></i>
                                         </span>
@@ -197,7 +180,7 @@
 
                                     <!-- Edit Bill -->
                                     <button
-                                        class="shadow-lg w-28 h-28 bg-secondary2 text-primary font-bold rounded-lg hover:bg-secondary2/50">
+                                        class="shadow-lg w-28 h-28 bg-secondary text-primary font-bold rounded-lg hover:bg-secondary/50">
                                         <span class="block">
                                             <i class="fa fa-edit text-lg"></i>
                                         </span>

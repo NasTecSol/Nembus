@@ -1,0 +1,44 @@
+<div
+  *ngFor="let item of items; let i = index"
+  class="rounded-md overflow-hidden mt-4 bg-secondary"
+>
+  <!-- Accordion header -->
+  <div
+    class="accordion-header flex justify-between items-center p-4 cursor-pointer"
+    (click)="toggle(i)"
+  >
+    <span class="font-semibold text-lg">{{ item.name }}</span>
+
+    <!-- Icon rotates when active -->
+    <i
+      class="fa fa-sort-down transition-transform duration-300"
+      [ngClass]="item.open ? 'rotate-180' : 'rotate-0'"
+    ></i>
+  </div>
+
+  <!-- Accordion content -->
+  <div
+    class="accordion-content transition-all duration-300 overflow-hidden"
+    [ngStyle]="{
+      maxHeight: item.open ? '1000px' : '0',
+      opacity: item.open ? '1' : '0',
+      paddingTop: item.open ? '1rem' : '0',
+      paddingBottom: item.open ? '1rem' : '0'
+    }"
+  >
+    <div class="flex justify-between items-center px-4">
+      <p class="text-black font-semibold">{{ item.description }}</p>
+
+      <!-- Switch -->
+      <label class="switch" (click)="$event.stopPropagation()">
+        <input
+          type="checkbox"
+          class="sr-only peer"
+          [(ngModel)]="item.enabled"
+        />
+        <div class="switch-background"></div>
+        <div class="switch-dot"></div>
+      </label>
+    </div>
+  </div>
+</div>

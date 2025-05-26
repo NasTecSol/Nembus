@@ -8,20 +8,14 @@
     <!-- Tabs and Add User Button -->
     <div class="grid grid-cols-1 md:grid-cols-2 mb-3">
       <!-- Role Tab Buttons -->
-      <div
-        class="flex flex-wrap sm:flex-nowrap overflow-x-auto bg-gray-light2 rounded text-primary text-lg font-normal"
-        role="tablist"
-      >
-        <button
-          *ngFor="let tab of roleTabs"
-          (click)="setActiveTab(tab)"
-          class="flex-shrink-0 px-4 h-12 w-[25%] whitespace-nowrap"
-          [ngClass]="{
+      <div class="flex flex-wrap sm:flex-nowrap overflow-x-auto bg-gray-light2 rounded text-primary text-lg font-normal"
+        role="tablist">
+        <button *ngFor="let tab of roleTabs" (click)="setActiveTab(tab)"
+          class="flex-shrink-0 px-4 h-12 w-[25%] whitespace-nowrap" [ngClass]="{
             'bg-primary font-semibold text-white rounded-lg':
               roleActiveTab === tab,
             'bg-gray-200 text-primary ': roleActiveTab !== tab
-          }"
-        >
+          }">
           {{ tab }}
         </button>
       </div>
@@ -29,11 +23,7 @@
       <!-- Add User Button -->
       <div class="text-lg text-white px-3">
         <div class="flex justify-end">
-          <button
-            (click)="navigateToAddUser()"
-            class="h-12 bg-primary rounded-lg px-5"
-            role="tab"
-          >
+          <button (click)="navigateToAddUser()" class="h-12 bg-primary rounded-lg px-5" role="tab">
             <i class="fa fa-plus mr-2"></i> Add New User
           </button>
         </div>
@@ -41,103 +31,55 @@
     </div>
 
     <!-- Main Content Area -->
-    <div
-      class="grid grid-cols-1 md:grid-cols-2 mb-7 gap-10 custom-shadow border-1 border-gray/10 rounded px-6 py-4"
-    >
+    <div class="grid grid-cols-1 md:grid-cols-2 mb-7 gap-10 custom-shadow border-1 border-gray/10 rounded px-6 py-4">
       <!-- User Table Section -->
       <div class="dashboard-card shadow-none border-0 bg-white">
         <div class="overflow-x-auto">
-          <table
-            class="min-w-full table-auto border-separate border-spacing-y-2"
-          >
+          <table class="data-table">
             <thead>
-              <tr class="text-left text-dark-bold">
-                <th class="px-4 py-2">ID Number</th>
-                <th class="px-4 py-2">Name</th>
-                <th class="px-4 py-2">S. Name</th>
-                <th class="px-4 py-2 text-center">Blocked</th>
+              <tr class="text-dark-bold">
+                <th>ID Number</th>
+                <th>Name</th>
+                <th>S. Name</th>
+                <th>Blocked</th>
               </tr>
             </thead>
             <tbody>
-              <tr
-                *ngFor="let user of users"
-                (click)="selectUser(user)"
-                [ngClass]="{
-                  'text-white': selectedUser === user,
-                  'hover:bg-gray-100 rounded-lg': selectedUser !== user
-                }"
-                class="cursor-pointer transition-all"
-              >
-                <td class="p-0">
-                  <div
-                    [ngClass]="{
-                      'bg-primary rounded-l-lg text-white':
-                        selectedUser === user
-                    }"
-                    class="px-4 py-3 text-default-black"
-                  >
-                    {{ user.id }}
-                  </div>
+              <tr *ngFor="let user of users" (click)="selectUser(user)" 
+                  [class.selected-row]="selectedUser === user"
+                  [class.hoverable-row]="selectedUser !== user">
+                <td class="rounded-l-lg">
+                  {{ user.id }}
                 </td>
-                <td class="p-0">
-                  <div
-                    [ngClass]="{
-                      'bg-primary text-white': selectedUser === user
-                    }"
-                    class="px-4 py-3 text-gray"
-                  >
-                    {{ user.name }}
-                  </div>
+                <td>
+                  {{ user.name }}
                 </td>
-                <td class="p-0">
-                  <div
-                    [ngClass]="{
-                      'bg-primary text-white': selectedUser === user
-                    }"
-                    class="px-4 py-3 text-gray"
-                  >
-                    {{ user.sName }}
-                  </div>
+                <td>
+                  {{ user.sName }}
                 </td>
-                <td class="p-0">
-                  <div
-                    [ngClass]="{
-                      'bg-primary rounded-r-lg': selectedUser === user
-                    }"
-                    class="px-4 py-3 text-center"
-                  >
-                    <input
-                      type="checkbox"
-                      class="form-checkbox accent-primary"
-                    />
-                  </div>
+                <td class="rounded-r-lg">
+                  <input type="checkbox" class="form-checkbox accent-primary" />
                 </td>
               </tr>
             </tbody>
           </table>
+
         </div>
       </div>
 
       <!-- User Form Section -->
-      <div
-        class="dashboard-card custom-shadow bg-[#FEFEFE] mx-auto relative h-auto"
-      >
+      <div class="dashboard-card custom-shadow bg-[#FEFEFE] mx-auto relative h-auto">
         <!-- Form Tabs -->
         <div
           class="flex flex-wrap justify-between sm:flex-nowrap overflow-x-auto gap-2 text-primary text-lg font-normal"
-          role="tablist"
-        >
-          <button
-            *ngFor="let tab of formTabs"
-            (click)="setFormActiveTab(tab)"
-            class="flex-shrink-0 px-4 h-12 whitespace-nowrap"
-            [ngClass]="{
+          role="tablist">
+          <button *ngFor="let tab of formTabs" (click)="setFormActiveTab(tab)"
+            class="flex-shrink-0 px-4 h-12 whitespace-nowrap" [ngClass]="{
               'bg-primary font-semibold text-white rounded-[8px]':
                 formActiveTab === tab,
               'bg-gray-200 text-primary border-gray/30 border-1 rounded-lg':
                 formActiveTab !== tab
-            }"
-          >
+            }">
             {{ tab }}
           </button>
         </div>
@@ -223,11 +165,7 @@
           <div class="grid grid-cols-2 md:grid-cols-4 gap-12">
             <div>
               <label class="block text-dark-bold mb-1">Email</label>
-              <input
-                type="email"
-                value="admin@example.com"
-                class="input-style"
-              />
+              <input type="email" value="admin@example.com" class="input-style" />
             </div>
             <div>
               <label class="block text-dark-bold mb-1">User Window</label>

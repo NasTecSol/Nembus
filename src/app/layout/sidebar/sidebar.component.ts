@@ -32,7 +32,7 @@ export class SidebarComponent {
     },
     {
       name: "Stores & Locations",
-      path: "/dashboard/stores-locations",
+      path: "/stores",
       icon: "fas fa-store",
     },
     {

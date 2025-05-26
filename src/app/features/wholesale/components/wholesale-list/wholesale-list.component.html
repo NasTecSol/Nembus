@@ -15,7 +15,7 @@
 
         <!-- Import Products Button -->
         <div role="button" class="flex w-full overflow-hidden rounded-lg border md:w-auto">
-          <button role="button" class="btn-add-product">
+          <button role="button" class="btn-add">
             <i class="fa fa-plus-circle"></i>
             <span>Import Products</span>
           </button>
@@ -23,7 +23,7 @@
 
         <!-- Sidebar Toggle Button -->
         <div role="tablist" class="flex w-full overflow-hidden rounded-lg border md:w-auto">
-          <button role="tab" class="btn-add-product"
+          <button role="tab" class="btn-add"
             [ngClass]="{
               'bg-primary text-white': showSidebar,
               'bg-white text-primary': !showSidebar
@@ -50,7 +50,7 @@
 
       <!-- Product Table Section -->
       <div [ngClass]="showSidebar ? 'md:col-span-4' : 'md:col-span-6'" class="transition-all duration-300">
-        <div class="dashboard-card flex-grow rounded-2xl shadow-lg border-secondary2 overflow-x-auto">
+        <div class="dashboard-card flex-grow rounded-2xl shadow-lg border-secondary overflow-x-auto">
           <table class="product-table">
             <thead>
               <tr class="table-heading-row text-dark-bold-lg">
@@ -109,7 +109,7 @@
           </div>
 
           <!-- Filter Results Table -->
-          <div class="dashboard-card bg-white flex-grow rounded-2xl shadow-lg border-secondary2 overflow-x-auto mt-4">
+          <div class="dashboard-card bg-white flex-grow rounded-2xl shadow-lg border-secondary overflow-x-auto mt-4">
             <table class="product-table">
               <thead>
                 <tr class="table-heading-row text-dark-bold-lg">

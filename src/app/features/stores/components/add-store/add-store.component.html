@@ -1,0 +1,314 @@
+<section>
+    <div class="container px-3 py-1">
+        <!-- Page Title -->
+        <div class="mb-3 flex items-center gap-6">
+            <!-- <div *ngIf="storeActiveTab === 'General'">
+                <button (click)="goBack()">
+                    <i class="fa fa-circle-chevron-left btn-back"></i>
+                </button>
+            </div> -->
+            <h2>Add New Store</h2>
+        </div>
+
+        <div class="md:mb-10 dashboard-card flex-grow rounded-2xl shadow-lg border-secondary overflow-x-auto">
+            <!-- Tabs for role selection -->
+            <div class="mb-3 mt-1">
+                <div class="rounded flex items-center gap-5">
+                    <div class="tabs-container" role="tablist">
+                        <button *ngFor="let tab of storeTabs" (click)="setActiveTab(tab)" class="btn-tab" [ngClass]="[
+                        storeActiveTab === tab 
+                            ? 'btn-tab-active' 
+                            : 'btn-tab-not-active'
+                        ]">
+                            {{ tab }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <p *ngIf="storeActiveTab==='Cash Counters'" class="font-semibold text-sm mt-2 mb-1 md:mt-0 md:text-end">
+                Available Cash Counters Limit: 4</p>
+            <hr />
+            <!-- Form Card -->
+            <div class="pt-0 dashboard-card border-0 px-2  min-h-screen flex flex-col justify-between relative">
+                <div *ngIf="storeActiveTab === 'General'">
+                    <form class="flex-grow mb-2">
+                        <div class="add-store-row">
+                            <div class="mt-5">
+                                <label>Store Number</label>
+                                <input class="input general-input" type="number" value="101" required />
+                            </div>
+                            <div class="mt-5">
+                                <label>Store Name</label>
+                                <input class="input general-input" type="text" value="TechMart Superstore" required />
+                            </div>
+                            <div class="mt-5">
+                                <label>Location</label>
+                                <input class="input general-input" type="text" value="Downtown Plaza" />
+                            </div>
+                            <div class="mt-5">
+                                <label>Street PO Box</label>
+                                <input class="input general-input" type="text" value="P.O. Box 4567" />
+                            </div>
+                        </div>
+
+                        <div class="add-store-row">
+                            <div class="mt-5">
+                                <label class="block">State</label>
+                                <select class="input general-input">
+                                    <option value="arizona" selected>Arizona</option>
+                                </select>
+                            </div>
+                            <div class="mt-5">
+                                <label>City</label>
+                                <input class="input general-input" type="text" value="Phoenix" />
+                            </div>
+                            <div class="mt-5">
+                                <label>Address</label>
+                                <input class="input general-input" type="text" value="1234 Tech Street" />
+                            </div>
+                            <div class="mt-5">
+                                <label>Post Code</label>
+                                <input class="input general-input" type="text" value="85001" />
+                            </div>
+                        </div>
+
+                        <div class="add-store-row">
+                            <div class="mt-5">
+                                <label>VAT Number</label>
+                                <input class="input general-input" type="text" value="US123456789" />
+                            </div>
+                            <div class="mt-5">
+                                <label>GLN</label>
+                                <input class="input general-input" type="text" value="9876543210123" />
+                            </div>
+                            <div class="mt-5">
+                                <label>Tax Office</label>
+                                <input class="input general-input" type="text" value="Phoenix Tax Dept." />
+                            </div>
+                            <div class="mt-5">
+                                <label>Address 2</label>
+                                <input class="input general-input" type="text" value="Suite 5, 2nd Floor" />
+                            </div>
+                        </div>
+
+                        <div class="add-store-row">
+                            <div class="mt-5">
+                                <label>Address 3</label>
+                                <input class="input general-input" type="text" value="Building B" />
+                            </div>
+                            <div class="mb-3 md:mb-0 md:mt-11 flex items-center gap-2 lg-gap-3 col-span-3">
+                                <div class="flex gap-2">
+                                    <input class="block accent-primary" type="checkbox" checked />
+                                    <label class="text-gray-placeholder">Inactive?</label>
+                                </div>
+                                <div class="flex gap-2">
+                                    <input class="block accent-primary" type="checkbox" />
+                                    <label class="text-gray-placeholder">Nettable?</label>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div *ngIf="storeActiveTab==='Accounting'">
+                    <h2>Accounting</h2>
+                </div>
+                <div *ngIf="storeActiveTab==='Shifts'">
+                    <form class="flex-grow mb-2">
+                        <div class="add-store-row">
+                            <div class="mt-5">
+                                <label>Shift Name</label>
+                                <input class="input general-input text-gray-placeholder" type="text" placeholder="Enter"
+                                    required />
+                            </div>
+                            <div class="mt-5 md:mt-14 flex justify-between md:justify-around">
+                                <span class="text-primary">Auto</span>
+                                <div>
+                                    <label class="switch" (click)="$event.stopPropagation()">
+                                        <input type="checkbox" class="sr-only peer" />
+                                        <div class="switch-background"></div>
+                                        <div class="switch-dot"></div>
+                                    </label>
+                                </div>
+                                <span class="text-black font-semibold">Manual</span>
+                            </div>
+
+                        </div>
+                        <div class="add-store-row">
+                            <div class="mt-5">
+                                <label>From Date</label>
+                                <input class="input general-input text-gray-placeholder" type="date" placeholder="Enter"
+                                    required />
+                            </div>
+                            <div class="mt-5">
+                                <label>From Time</label>
+                                <input class="input general-input text-gray-placeholder" type="time" placeholder="Enter"
+                                    required />
+                            </div>
+                            <div class="mt-5">
+                                <label>To Time</label>
+                                <input class="input general-input text-gray-placeholder" type="time" placeholder="Enter"
+                                    required />
+                            </div>
+                            <div class="mt-5">
+                                <button class="btn-add md:mr-2 md:mt-7 btn-submit" role="button">
+                                    <i class="fa fa-plus-circle text-2xl mr-2"></i> Add
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                </div>
+                <div *ngIf="storeActiveTab ==='Employees'">
+                    <div class="md:my-2 flex flex-col gap-1 md:flex-row md:justify-between items-center px-2">
+                        <p class="font-semibold">Add Existing Employee</p>
+                        <button class=" btn-submit" role="tab">
+                            <i class="fa fa-plus-circle mr-2"></i> Add Employee
+                        </button>
+                    </div>
+                    <div class="flex-1 my-3 relative text-gray-placeholder border-1 border-[#E0E6ED] rounded-lg">
+                        <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">
+                            <i class="fas fa-search"></i>
+                        </span>
+                        <input id="search" type="text" placeholder="Search..."
+                            class="w-full pl-10 pr-4 py-2 bg-transparent outline-none" />
+                    </div>
+                    <div class="dashboard-card rounded-2xl shadow-lg border-secondary pb-10 mb-10 overflow-x-auto">
+                        <table class="product-table store-table">
+                            <thead>
+                                <tr class="table-heading-row">
+                                    <th>ID Number</th>
+                                    <th>Name</th>
+                                    <th>S.Name</th>
+                                    <th>Position</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr *ngFor="let emp of employees" class="table-body-row">
+                                    <td>{{ emp.id }}</td>
+                                    <td>{{ emp.name }}</td>
+                                    <td>{{ emp.surname }}</td>
+                                    <td>{{ emp.position }}</td>
+                                    <td><button>
+                                            <i class="fa fa-trash-can text-red"></i>
+                                        </button></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                </div>
+                <div *ngIf="storeActiveTab==='Cash Counters'">
+                    <form class="flex-grow mb-2">
+                        <div class="add-store-row">
+                            <div class="mt-5">
+                                <label>From Date</label>
+                                <input class="input general-input text-gray-placeholder" type="date" placeholder="Enter"
+                                    required />
+                            </div>
+                            <div class="mt-5">
+                                <label>From Time</label>
+                                <input class="input general-input text-gray-placeholder" type="time" placeholder="Enter"
+                                    required />
+                            </div>
+                            <div class="mt-5">
+                                <label>To Time</label>
+                                <input class="input general-input text-gray-placeholder" type="time" placeholder="Enter"
+                                    required />
+                            </div>
+                            <div class="mt-5">
+                                <button class="btn-add md:mr-2 md:mt-7 btn-submit" role="button">
+                                    <i class="fa fa-plus-circle text-2xl mr-2"></i> Add
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                </div>
+                <div *ngIf="storeActiveTab==='Inventory'">
+                    <h3 class="mt-5 text-2xl text-center md:text-start font-bold text-primary">Costing Strategy</h3>
+                    <hr class="mt-5" />
+                    <form class="flex-grow mb-2 ">
+                        <p class="mt-5 text-lg">
+                            Choose one of the following methods for your costing strategy.
+                        </p>
+                        <div class="add-store-row mt-5 space-y-4">
+                            <!-- LIFO Option -->
+                            <div class="flex gap-2 items-start">
+                                <input type="radio" name="costingMethod" value="LIFO"
+                                    class="w-5 h-5 rounded-full accent-primary" checked />
+                                <label class="text-gray-placeholder">LIFO (Last In First Out)</label>
+                            </div>
+
+                            <!-- FIFO Option -->
+                            <div class="flex gap-2 items-start">
+                                <input type="radio" name="costingMethod" value="FIFO"
+                                    class="w-5 h-5 rounded-full accent-primary" />
+                                <label class="text-gray-placeholder">FIFO (First In First Out)</label>
+                            </div>
+
+                            <!-- Average Costing Option -->
+                            <div class="flex gap-2 items-start">
+                                <input type="radio" name="costingMethod" value="Average"
+                                    class="w-5 h-5 rounded-full accent-primary" />
+                                <label class="text-gray-placeholder">Average Costing Method</label>
+                            </div>
+                        </div>
+
+                        <h3 class="mt-10 text-2xl text-center md:text-start font-bold text-primary">Stock Alert</h3>
+                        <hr class="mt-5" />
+                        <p class="mt-5 text-lg">
+                            Set the Minimum or Maximum Quantity Alerts
+                        </p>
+                        <div class="w-full mt-5 space-y-4 flex items-center">
+                            <div class="flex gap-2 md:gap-4 justify-between items-center">
+                                <input type="checkbox" class="w-5 h-5 rounded-full accent-primary" checked />
+                                <label class="text-gray-placeholder">Maximum Quantity Alerts</label>
+                                <div>
+                                    <input class="w-20 mt-0 input general-input" type="number" required />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-5 space-y-4 flex items-center">
+                            <div class="flex  gap-2 md:gap-4 justify-between items-center">
+                                <input type="checkbox" class="w-5 h-5 rounded-full accent-primary" checked />
+                                <label class="text-gray-placeholder">Minimum Quantity Alerts</label>
+                                <div>
+                                    <input class="w-20 mt-0 input general-input" type="number" required />
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Navigation Buttons -->
+                <div class="flex justify-center gap-2 md:mb-10">
+                    <!-- Left Button -->
+                    <ng-container *ngIf="storeActiveTab === 'General'">
+                        <button (click)="cancel()" class="btn-submit bg-white border border-primary text-primary">
+                            Cancel
+                        </button>
+                    </ng-container>
+                    <ng-container *ngIf="storeActiveTab !== 'General'">
+                        <button (click)="previousTab()" class="btn-submit bg-white border border-primary text-primary">
+                            Back
+                        </button>
+                    </ng-container>
+                    <!-- Right Button -->
+                    <ng-container *ngIf="storeActiveTab !== 'Inventory'">
+                        <button (click)="nextTab()" class="btn-submit">
+                            Next
+                        </button>
+                    </ng-container>
+                    <ng-container *ngIf="storeActiveTab === 'Inventory'">
+                        <button (click)="finish()" class="btn-submit">
+                            Finish
+                        </button>
+                    </ng-container>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</section>
+
