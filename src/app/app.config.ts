@@ -10,7 +10,7 @@ import { TranslateModule, TranslateLoader } from "@ngx-translate/core";
 import { HttpClient } from "@angular/common/http";
 import { HttpLoaderFactory } from "./utils/translate-loader";
 import { HTTP_INTERCEPTORS } from "@angular/common/http";
-import { AuthInterceptor } from "./features/auth/interceptors/auth.interceptor";
+import { AuthInterceptor } from "./services/auth.interceptor";
 
 export const appConfig: ApplicationConfig = {
   providers: [

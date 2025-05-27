@@ -2,7 +2,7 @@ import { CommonModule } from "@angular/common";
 import { Component } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
-import { AccordionComponent } from "../../../../components/shared/accordion/accordion.component";
+import { AccordionComponent } from "../../../../shared/accordion/accordion.component";
 import { countries } from "../../../../utils/country-codes";
 import { TranslateModule } from "@ngx-translate/core";
 @Component({
