@@ -4,9 +4,10 @@ import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { AccordionComponent } from "../../../../components/shared/accordion/accordion.component";
 import { countries } from "../../../../utils/country-codes";
+import { TranslateModule } from "@ngx-translate/core";
 @Component({
   selector: "app-storeslist",
-  imports: [CommonModule, FormsModule, AccordionComponent],
+  imports: [CommonModule, FormsModule,TranslateModule, AccordionComponent],
   templateUrl: "./storeslist.component.html",
 })
 export class StoreslistComponent {

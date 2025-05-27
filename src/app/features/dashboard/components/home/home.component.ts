@@ -1,5 +1,6 @@
 // starter.component.ts
 import { Component, ViewChild, OnInit } from "@angular/core";
+import { TranslateModule } from "@ngx-translate/core";
 import {
   NgApexchartsModule,
   ChartComponent,
@@ -37,9 +38,8 @@ export type LineChartOptions = {
 
 @Component({
   selector: "app-home",
-  imports: [NgApexchartsModule],
+  imports: [NgApexchartsModule,TranslateModule],
   templateUrl: "./home.component.html",
-  standalone: true,
 })
 export class HomeComponent {
   @ViewChild("chart", { static: true }) chart!: ChartComponent;

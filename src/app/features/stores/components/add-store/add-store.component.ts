@@ -1,10 +1,11 @@
 import { CommonModule, Location } from "@angular/common";
 import { Component } from "@angular/core";
 import { FormsModule } from "@angular/forms";
+import { TranslateModule } from "@ngx-translate/core";
 
 @Component({
   selector: "app-add-store",
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule,TranslateModule],
   templateUrl: "./add-store.component.html",
 })
 export class AddStoreComponent {

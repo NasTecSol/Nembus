@@ -8,12 +8,14 @@ import { TaxInfoComponent } from "./components/tax-info/tax-info.component";
 import { WholesaleComponent } from "./components/wholesale/wholesale.component";
 import { PriceComponent } from "./components/price/price.component";
 import { Router } from "@angular/router";
+import { TranslateModule } from "@ngx-translate/core";
 
 @Component({
   selector: "app-add-product",
   imports: [
     FormsModule,
     CommonModule,
+    TranslateModule,
     ItemDetailComponent,
     DimensionComponent,
     InventoryDetailComponent,

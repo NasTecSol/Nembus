@@ -2,9 +2,10 @@ import { Component, OnInit } from "@angular/core";
 import { countries } from "../../../../utils/country-codes";
 import { CommonModule,Location } from "@angular/common";
 import { FormsModule } from "@angular/forms";
+import { TranslateModule } from "@ngx-translate/core";
 @Component({
   selector: "app-createuser",
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule,TranslateModule],
   templateUrl: "./createuser.component.html",
 })
 export class CreateuserComponent implements OnInit {

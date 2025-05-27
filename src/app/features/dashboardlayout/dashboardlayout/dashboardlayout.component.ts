@@ -7,6 +7,5 @@ import { RouterOutlet } from "@angular/router";
   selector: "app-dashboardlayout",
   imports: [SidebarComponent, HeaderComponent, RouterOutlet],
   templateUrl: "./dashboardlayout.component.html",
-  styleUrl: "./dashboardlayout.component.scss",
 })
 export class DashboardlayoutComponent {}

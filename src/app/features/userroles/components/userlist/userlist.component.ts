@@ -1,10 +1,11 @@
 import { CommonModule } from "@angular/common";
 import { Component } from "@angular/core";
 import { Router } from "@angular/router";
+import { TranslateModule } from "@ngx-translate/core";
 
 @Component({
   selector: "app-userlist",
-  imports: [CommonModule],
+  imports: [CommonModule,TranslateModule],
   templateUrl: "./userlist.component.html",
 })
 export class UserlistComponent {
