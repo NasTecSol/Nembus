@@ -1,10 +1,34 @@
-import { Component } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, OnInit } from "@angular/core";
+import { Router } from "@angular/router";
+import { AuthService } from "../../../../services/auth.service";
+import { FormsModule } from "@angular/forms";
+import { CommonModule } from "@angular/common";
 
 @Component({
-  selector: 'app-auth',
-  templateUrl: './sign-in.html',
+  selector: "app-auth",
+  templateUrl: "./sign-in.html",
+  standalone: true, 
+  imports: [FormsModule, CommonModule],
 })
-export class SignInComponent {
-  constructor(private router: Router) {}
+export class SignInComponent implements OnInit {
+  public email = "";
+  public password = "";
+  public errorMsg = "";
+
+  constructor(private authService: AuthService, private router: Router) {}
+
+  ngOnInit(): void {
+    const isLoggedIn = this.authService.isLoggedIn();
+    if (isLoggedIn) {
+      this.router.navigate(["/dashboard"]);
+    }
+  }
+
+  onLogin() {
+    if (this.authService.login(this.email, this.password)) {
+      this.router.navigate(["/dashboard"]);
+    } else {
+      this.errorMsg = "Invalid email or password";
+    }
+  }
 }

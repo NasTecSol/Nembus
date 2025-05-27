@@ -1,28 +1,54 @@
 import { CommonModule } from "@angular/common";
 import { Component } from "@angular/core";
 import { TranslateService, TranslateModule } from "@ngx-translate/core";
+import { AuthService } from "../../services/auth.service";
+import { Router } from "@angular/router";
+
 @Component({
   selector: "app-header",
+  standalone: true,
   imports: [TranslateModule, CommonModule],
   templateUrl: "./header.component.html",
 })
 export class HeaderComponent {
   public currentLang: string = "en";
   public languageDropdownOpen: boolean = false;
+  public userProfileOpen: boolean = false;
 
-  constructor(private translate: TranslateService) {
-    this.translate.setDefaultLang(this.currentLang);
-    this.translate.use(this.currentLang);
+  constructor(
+    private translate: TranslateService,
+    private router: Router,
+    private authService: AuthService
+  ) {
+    const savedLang = localStorage.getItem('preferredLanguage') || 'en';
+    this.currentLang = savedLang;
+    this.translate.setDefaultLang(savedLang);
+    this.translate.use(savedLang);
+
+    // Optional: Set direction for RTL languages
+    // document.documentElement.dir = savedLang === 'ar' ? 'rtl' : 'ltr';
   }
 
   toggleLanguageDropdown() {
     this.languageDropdownOpen = !this.languageDropdownOpen;
   }
 
+  toggleUserProfile() {
+    this.userProfileOpen = !this.userProfileOpen;
+  }
+
+  logout() {
+    this.authService.logout();
+    this.router.navigate(['/login']);
+  }
+
   changeLang(lang: string) {
     this.currentLang = lang;
     this.translate.use(lang);
-    // document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    localStorage.setItem('preferredLanguage', lang);
     this.languageDropdownOpen = false;
+
+    // Optional: Set direction for RTL languages
+    // document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }
 }

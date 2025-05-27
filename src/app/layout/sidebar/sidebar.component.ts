@@ -1,15 +1,16 @@
 import { CommonModule } from "@angular/common";
 import { Component } from "@angular/core";
-import { RouterLink, RouterLinkActive } from "@angular/router";
+import { Router, RouterLink, RouterLinkActive } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
+import { AuthService } from "../../services/auth.service";
 
 @Component({
   selector: "app-sidebar",
-  imports: [CommonModule, RouterLinkActive, RouterLink,TranslateModule],
+  imports: [CommonModule, RouterLinkActive, RouterLink, TranslateModule],
   templateUrl: "./sidebar.component.html",
 })
 export class SidebarComponent {
-  menuItems = [
+  public menuItems = [
     {
       name: "Dashboard",
       path: "/dashboard",
@@ -54,4 +55,10 @@ export class SidebarComponent {
     { name: "Supplies", path: "/dashboard/supplies", icon: "fas fa-archive" },
     { name: "Settings", path: "/dashboard/settings", icon: "fas fa-cogs" },
   ];
+  
+  constructor(private authService: AuthService, private router: Router) {}
+  logout(){
+    this.authService.logout();
+    this.router.navigate(['/login'])
+  }
 }

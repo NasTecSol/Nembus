@@ -35,11 +35,35 @@
                 <span
                     class="absolute -top-1 -right-[10px] bg-[#F04438] text-white text-[10px] w-3.5 h-3.5 flex-box-row rounded-full">
                     3
-                </span>g
+                </span>
             </div>
 
             <!-- User Icon -->
-            <div><i class="fas fa-user-circle"></i></div>
+            <div class="relative">
+                <!-- Globe Icon -->
+                <div (click)="toggleUserProfile()" class="cursor-pointer text-[#444658]">
+                    <i class="fas fa-user-circle"></i>
+                </div>
+
+                <!-- Dropdown Menu -->
+                <div *ngIf="userProfileOpen"
+                    class="absolute right-0 mt-2 w-32 bg-white border border-gray rounded shadow-lg z-50 text-black">
+
+                    <button (click)="changeLang('en')"
+                        class="w-full flex items-center gap-2 px-4 py-2 hover:bg-gray-100 cursor-pointer">
+                        <i class="fas fa-user"></i>
+                        Profile
+                    </button>
+
+                    <button (click)="logout()"
+                        class="w-full flex items-center gap-2 px-4 py-2 hover:bg-gray-100 cursor-pointer">
+                        <i class="fas fa-sign-out-alt"></i>
+                        Log out
+                    </button>
+
+                </div>
+
+            </div>
         </div>
 
     </div>
