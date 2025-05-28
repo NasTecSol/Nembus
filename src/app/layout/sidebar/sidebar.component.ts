@@ -38,7 +38,7 @@ export class SidebarComponent {
     },
     {
       name: "Cash Collection",
-      path: "/dashboard/cash-collection",
+      path: "/cash-collection",
       icon: "fas fa-money-bill-wave",
     },
     {

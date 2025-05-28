@@ -19,11 +19,14 @@
 
   --color-emerald: #10b981;
 
+  --color-orange: #f68b00;
+
   --color-blue: #06aed4;
   --color-blue-light: #ebf4ff;
 
   --color-red: #c32300;
   --color-red-bright: #cd1407;
+  --color-red-difference: #ff380d;
 
   --text-vsm: 12px;
 }
@@ -48,10 +51,9 @@
   label {
     font-weight: 600;
   }
-  hr{
-    border-top: 1px solid #F4F4F4 ;
+  hr {
+    border-top: 1px solid #f4f4f4;
   }
-  
 }
 
 /*-----------------------------------------------------------------------------------------------------------------/
@@ -202,17 +204,17 @@
     @apply hover:bg-gray-100;
   }
 
-  .tabs-container{
-    @apply flex flex-col w-full md:flex-row gap-2 
+  .tabs-container {
+    @apply flex flex-col w-full md:flex-row gap-2;
   }
-  .btn-tab{
-    @apply flex-shrink-0 px-6 h-10 whitespace-nowrap transition duration-200 rounded-lg font-bold text-lg
+  .btn-tab {
+    @apply flex-shrink-0 px-6 h-10 whitespace-nowrap transition duration-200 rounded-lg font-bold text-lg;
   }
-  .btn-tab-active{
-    @apply bg-primary font-semibold text-white
+  .btn-tab-active {
+    @apply bg-primary font-semibold text-white;
   }
-  .btn-tab-not-active{
-    @apply bg-secondary text-primary
+  .btn-tab-not-active {
+    @apply bg-secondary text-primary;
   }
 
   /*-----------------------------------------------------------------------------------------------------------------/
@@ -318,4 +320,49 @@
   .store-table > tbody > tr > td {
     @apply border-0 border-b-1 text-primary;
   }
+  /*-----------------------------------------------------------------------------------------------------------------/
+  /*                                                 Cash Collection                                */
+  /*-----------------------------------------------------------------------------------------------------------------*/
+
+  .tooltip {
+    @apply flex items-center justify-center;
+  }
+  .tooltip img {
+    @apply w-6 h-6 rounded-full object-cover border-2 border-white cursor-pointer;
+  }
+
+  .tooltip .tooltip-text {
+    @apply absolute bottom-full left-1/2 transform -translate-x-1/2 mb-1 hidden group-hover:flex 
+         px-2 py-1 bg-black text-white text-[10px] rounded shadow-md whitespace-nowrap z-10;
+  }
+
+  .tooltip .badge {
+    @apply text-[10px] flex items-center justify-center w-6 h-6 bg-[#5cabe7] rounded-full 
+         text-white font-medium border-2 border-white cursor-pointer;
+  }
+
+  .status > span {
+    @apply rounded-full px-2 py-1 text-white text-nowrap;
+  }
+  .pending {
+    @apply bg-yellow-light;
+  }
+  .pending-approval {
+    @apply bg-yellow-light;
+  }
+  .submitted {
+    @apply bg-emerald;
+  }
+  .recount {
+    @apply bg-red-difference;
+  }
+  /* .btn-grad-accept {
+    @apply bg-gradient-to-r from-[#335C67] to-[#2D9596];
+  }
+  .btn-grad-reject {
+    @apply bg-gradient-to-r from-[#FF4D4D] to-[#992E2E];
+  }
+  .btn-grad-recount {
+    @apply bg-gradient-to-r from-[#FF4D4D] to-[#8E3224];
+  } */
 }
