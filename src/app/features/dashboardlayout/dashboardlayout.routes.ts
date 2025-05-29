@@ -48,6 +48,11 @@ export const DASHLAYOUT_ROUTES: Routes = [
         loadChildren: () =>
           import("../cashcollection/cashcollection.module").then((m) => m.CashcollectionModule),
       },
+      {
+        path: "purchasing",
+        loadChildren: () =>
+          import('../purchasing/purchasing.module').then((m)=>m.PurchasingModule)
+      },
       // other child modules...
     ],
   },

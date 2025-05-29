@@ -31,7 +31,7 @@
                 <div class="my-4">
                     <p class="flex items-center gap-10">
                         <span>Cash</span>
-                        <span class="text-gray-placeholder">Total:</span>
+                        <span class="text-slate-gray">Total:</span>
                         <span class="font-bold">{{employeeData.netTotal}}</span>
                     </p>
                 </div>
@@ -44,7 +44,7 @@
                             <p class="mr-10">{{ note.quantity }}</p>
                         </div>
                         <div class="text-center w-50">
-                            <p class="text-gray-placeholder">&times;{{ note.denomination }}</p>
+                            <p class="text-slate-gray">&times;{{ note.denomination }}</p>
                         </div>
                     </div>
                 </div>
@@ -53,7 +53,7 @@
                 <div class="my-4">
                     <p class="flex items-center gap-10">
                         <span>Credit Card</span>
-                        <span class="text-gray-placeholder">Total:</span>
+                        <span class="text-slate-gray">Total:</span>
                         <span class="font-bold">{{employeeData.card}}</span>
                     </p>
                 </div>
@@ -66,7 +66,7 @@
                             <p class="mr-10">{{ item.amount }}</p>
                         </div>
                         <div class="text-center w-50">
-                            <p class="text-gray-placeholder">{{ item.cardType }}</p>
+                            <p class="text-slate-gray">{{ item.cardType }}</p>
                         </div>
                     </div>
                 </div>
@@ -75,7 +75,7 @@
                 <div class="my-4">
                     <p class="flex items-center gap-10">
                         <span>Receipts & Coupons</span>
-                        <span class="text-gray-placeholder">Total:</span>
+                        <span class="text-slate-gray">Total:</span>
                         <span class="font-bold">{{employeeData.receipt}}</span>
                     </p>
                 </div>
@@ -87,7 +87,7 @@
                             <p>{{employeeData.receipt}}</p>
                         </div>
                         <div class="text-center w-50">
-                            <p class="text-gray-placeholder">Total</p>
+                            <p class="text-slate-gray">Total</p>
                         </div>
                     </div>
                 </div>
@@ -99,15 +99,15 @@
                     <!-- Left Column -->
                     <div>
                         <div class="flex gap-3 my-3">
-                            <p class="text-gray-placeholder">Leftover Amount:</p>
+                            <p class="text-slate-gray">Leftover Amount:</p>
                             <p class="text-dark-bold-lg">{{employeeData.leftoverAmount}}</p>
                         </div>
                         <div class="flex gap-3 my-3">
-                            <p class="text-gray-placeholder">Cashier:</p>
+                            <p class="text-slate-gray">Cashier:</p>
                             <p class="text-dark-bold-lg">{{employeeData.empName}}</p>
                         </div>
                         <div class="flex gap-3 my-3">
-                            <p class="text-gray-placeholder">Manager:</p>
+                            <p class="text-slate-gray">Manager:</p>
                             <p class="text-dark-bold-lg">Shoaib Akram</p>
                         </div>
                     </div>
@@ -116,19 +116,19 @@
                     <div>
                         <div class="rounded-lg px-4 py-2 flex-box-row border-1 border-white-light">
                             <div class="text-center border-r-1 border-white-light w-50">
-                                <p class="text-gray-placeholder">Received Amount</p>
+                                <p class="text-slate-gray">Received Amount</p>
                             </div>
 
                             <div class="text-center w-50">
-                                <p class="">500</p>
+                                <p >500</p>
                             </div>
                         </div>
                         <div class="flex gap-3 my-3">
-                            <p class="text-gray-placeholder">Difference:</p>
+                            <p class="text-slate-gray">Difference:</p>
                             <p class="text-red-difference text-lg font-bold">{{employeeData.difference}}</p>
                         </div>
                         <div class="flex gap-3 my-3">
-                            <p class="text-gray-placeholder">Status:</p>
+                            <p class="text-slate-gray">Status:</p>
                             <p class="status text-dark-bold-lg">
                                 <!-- Status Labels -->
                                 <span *ngIf="employeeData.status === 'Pending'" class="pending">
@@ -150,15 +150,15 @@
                     <!-- Right Column (Net Total, Date, Time) -->
                     <div class="lg:flex lg:flex-col  items-end">
                         <div class="flex gap-3 my-3">
-                            <p class="text-gray-placeholder">Net Total Amount:</p>
+                            <p class="text-slate-gray">Net Total Amount:</p>
                             <p class="text-dark-bold-lg">{{employeeData.netTotal}}</p>
                         </div>
                         <div class="flex gap-3 my-3">
-                            <p class="text-gray-placeholder">Date:</p>
+                            <p class="text-slate-gray">Date:</p>
                             <p class="text-dark-bold-lg">02-july-2025</p>
                         </div>
                         <div class="flex gap-3 my-3">
-                            <p class="text-gray-placeholder">Time:</p>
+                            <p class="text-slate-gray">Time:</p>
                             <p class="text-dark-bold-lg">12:44 PM</p>
                         </div>
                     </div>

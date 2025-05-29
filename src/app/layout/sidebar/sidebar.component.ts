@@ -43,7 +43,7 @@ export class SidebarComponent {
     },
     {
       name: "Purchasing",
-      path: "/dashboard/purchasing",
+      path: "/purchasing",
       icon: "fas fa-cart-plus",
     },
     {

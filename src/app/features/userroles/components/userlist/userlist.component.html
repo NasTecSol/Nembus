@@ -8,13 +8,13 @@
     <!-- Tabs and Add User Button -->
     <div class="grid grid-cols-1 md:grid-cols-2 mb-3">
       <!-- Role Tab Buttons -->
-      <div class="flex flex-wrap sm:flex-nowrap overflow-x-auto bg-gray-light2 rounded text-primary text-lg font-normal"
+      <div class="tabs-container"
         role="tablist">
         <button *ngFor="let tab of roleTabs" (click)="setActiveTab(tab)"
-          class="flex-shrink-0 px-4 h-12 w-[25%] whitespace-nowrap" [ngClass]="{
-            'bg-primary font-semibold text-white rounded-lg':
+          class="btn-tab" [ngClass]="{
+            'btn-tab-active':
               roleActiveTab === tab,
-            'bg-gray-200 text-primary ': roleActiveTab !== tab
+            'btn-tab-not-active ': roleActiveTab !== tab
           }">
           {{ tab }}
         </button>
@@ -68,16 +68,16 @@
       </div>
 
       <!-- User Form Section -->
-      <div class="dashboard-card custom-shadow bg-[#FEFEFE] mx-auto relative h-auto">
+      <div class="dashboard-card custom-shadow bg-white-snow mx-auto relative h-auto">
         <!-- Form Tabs -->
         <div
-          class="flex flex-wrap justify-between sm:flex-nowrap overflow-x-auto gap-2 text-primary text-lg font-normal"
+          class="tabs-container flex-wrap"
           role="tablist">
           <button *ngFor="let tab of formTabs" (click)="setFormActiveTab(tab)"
-            class="flex-shrink-0 px-4 h-12 whitespace-nowrap" [ngClass]="{
-              'bg-primary font-semibold text-white rounded-[8px]':
+            class="btn-tab" [ngClass]="{
+              'btn-tab-active':
                 formActiveTab === tab,
-              'bg-gray-200 text-primary border-gray/30 border-1 rounded-lg':
+              'btn-tab-not-active':
                 formActiveTab !== tab
             }">
             {{ tab }}

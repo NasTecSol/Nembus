@@ -12,6 +12,7 @@
   --color-gray-light3: #f3f3f3;
 
   --color-white-light: #e0e6ed;
+  --color-white-snow: #fefefe;
 
   --color-yellow: #f79009;
   --color-yellow-light: #fcc538;
@@ -53,6 +54,16 @@
   }
   hr {
     border-top: 1px solid #f4f4f4;
+  }
+  input::placeholder {
+    @apply text-[#888ea8] font-bold;
+  }
+  input {
+    @apply text-black font-semibold;
+  }
+  textarea,
+  select {
+    @apply text-[#888ea8] font-bold;
   }
 }
 
@@ -102,7 +113,7 @@
     font-weight: 700;
   }
 
-  .text-gray-placeholder {
+  .text-slate-gray {
     color: #888ea8;
     font-weight: 600;
   }
@@ -120,6 +131,9 @@
 
   .flex-box-row-between {
     @apply flex justify-between items-center;
+  }
+  .flex-responsive {
+    @apply flex flex-col md:flex-row md:justify-between items-center gap-2;
   }
 
   /*-----------------------------------------------------------------------------------------------------------------/
@@ -208,11 +222,13 @@
     @apply flex flex-col w-full md:flex-row gap-2;
   }
   .btn-tab {
-    @apply flex-shrink-0 px-6 h-10 whitespace-nowrap transition duration-200 rounded-lg font-bold text-lg;
+    @apply flex-shrink-0 px-6 py-5 h-10 whitespace-nowrap transition duration-500 rounded-lg font-bold text-lg  flex items-center justify-center border border-primary;
   }
+
   .btn-tab-active {
-    @apply bg-primary font-semibold text-white;
+    @apply bg-primary text-white;
   }
+
   .btn-tab-not-active {
     @apply bg-secondary text-primary;
   }
@@ -356,13 +372,12 @@
   .recount {
     @apply bg-red-difference;
   }
-  /* .btn-grad-accept {
-    @apply bg-gradient-to-r from-[#335C67] to-[#2D9596];
+
+  /*-----------------------------------------------------------------------------------------------------------------/
+  /*                                                 Cash Collection                                */
+  /*-----------------------------------------------------------------------------------------------------------------*/
+
+  .invoices-table > tbody > tr > td {
+    @apply border-[#6c737f]/20 border-b-[.5px] text-primary;
   }
-  .btn-grad-reject {
-    @apply bg-gradient-to-r from-[#FF4D4D] to-[#992E2E];
-  }
-  .btn-grad-recount {
-    @apply bg-gradient-to-r from-[#FF4D4D] to-[#8E3224];
-  } */
 }
