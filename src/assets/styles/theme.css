@@ -197,6 +197,18 @@
     @apply absolute left-1 top-1 w-4 h-4 bg-white rounded-full shadow-md transition-transform duration-300 ease-in-out peer-checked:translate-x-5;
   }
   /*-----------------------------------------------------------------------------------------------------------------/
+  /*                                              App form                                                  */
+  /*-----------------------------------------------------------------------------------------------------------------*/
+  .form-group {
+    @apply mt-5;
+  }
+  .checkbox-wrapper {
+    @apply flex gap-2 items-center;
+  }
+  .checkbox-input {
+    @apply w-4 h-4 rounded-sm border border-gray-300  accent-primary;
+  }
+  /*-----------------------------------------------------------------------------------------------------------------/
   /*                                              App  Table                                                  */
   /*-----------------------------------------------------------------------------------------------------------------*/
   .data-table {
@@ -222,7 +234,7 @@
     @apply flex flex-col w-full md:flex-row gap-2;
   }
   .btn-tab {
-    @apply flex-shrink-0 px-6 py-5 h-10 whitespace-nowrap transition duration-500 rounded-lg font-bold text-lg  flex items-center justify-center border border-primary;
+    @apply flex-shrink-0 px-6 py-6 h-10 whitespace-nowrap transition duration-500 rounded-lg font-bold text-lg  flex items-center justify-center border border-primary;
   }
 
   .btn-tab-active {
@@ -256,7 +268,7 @@
   }
   /* Base button style */
   .btn-base {
-    @apply w-full md:w-auto p-4 rounded-lg text-white flex flex-col items-center text-center gap-2;
+    @apply w-full md:w-auto min-w-30 p-4 rounded-lg text-white flex flex-col items-center text-center gap-2;
   }
 
   /* Specific button variants */
@@ -275,7 +287,7 @@
     @apply flex w-full min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-white md:w-auto text-lg;
   }
   .btn-submit {
-    @apply flex w-full  min-h-10 items-center justify-center rounded-lg bg-primary px-5 text-white md:w-auto  md:min-w-32 text-lg whitespace-nowrap border border-primary;
+    @apply flex w-full  min-h-10 items-center justify-center rounded-lg bg-primary px-5 py-2 text-white md:w-auto  md:min-w-32 text-lg whitespace-nowrap border border-primary;
   }
 
   .cat-card {
@@ -379,5 +391,21 @@
 
   .invoices-table > tbody > tr > td {
     @apply border-[#6c737f]/20 border-b-[.5px] text-primary;
+  }
+  /*-----------------------------------------------------------------------------------------------------------------/
+  /*                                                 Promotions & Discount                                */
+  /*-----------------------------------------------------------------------------------------------------------------*/
+  
+  .promotion-form-row {
+    @apply grid grid-cols-1 lg:grid-cols-3 gap-4;
+  }
+  .left-col-wrapper{
+    @apply min-h-screen md:col-span-1 flex-grow rounded-2xl shadow-none border-0 bg-[#F2F4F7] p-4 overflow-x-auto
+  }
+  .right-col-wrapper{
+    @apply min-h-screen md:col-span-2 flex-grow border border-black/10 rounded-2xl bg-white-snow  p-4 overflow-x-auto
+  }
+  .btn-action-wrapper{
+    @apply flex flex-wrap justify-end gap-4 md:gap-8 mt-8;
   }
 }

@@ -1,0 +1,147 @@
+<!-- Layout with 1 column on small screens and 3 columns on medium+ -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-3 py-2 my-3">
+
+    <!-- Left Panel: List of discount offers -->
+    <div class="left-col-wrapper dashboard-card custom-shadow">
+        <table class="data-table">
+            <thead>
+                <tr class="text-dark-bold-lg">
+                    <th>Number</th>
+                    <th>Code</th>
+                    <th>Name</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Display each offer with click event and active styling -->
+                <tr *ngFor="let item of discountOffers" (click)="setActiveRow(item)" [ngClass]="{
+                        'text-white selected-row': activeRow === item,
+                        'hoverable-row text-[#666666]': activeRow !== item
+                    }">
+
+                    <td class="font-bold text-black" [ngClass]="{ 'rounded-l-lg text-white': activeRow === item }">
+                        {{ item.number }}
+                    </td>
+                    <td>{{ item.code }}</td>
+                    <td [ngClass]="{ 'rounded-r-lg': activeRow === item }">
+                        {{ item.name }}
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Right Panel: Coupon settings form -->
+    <div class="right-col-wrapper dashboard-card custom-shadow">
+        <div class="flex flex-col justify-between min-h-screen">
+
+            <!-- Form Section -->
+            <div>
+                <h3 class="text-primary-lg">Coupon Settings</h3>
+                <form class="flex-grow mb-2">
+
+                    <!-- Input Rows (Grouped) -->
+                    <div class="promotion-form-row">
+                        <div class="form-group">
+                            <label>Voucher Type</label>
+                            <input class="input general-input" type="number" placeholder="Enter" required />
+                        </div>
+                        <div class="form-group">
+                            <label>On Store</label>
+                            <select class="input general-input" required>
+                                <option value="" disabled selected>Select</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Rebate</label>
+                            <select class="input general-input" required>
+                                <option value="" disabled selected>Select</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- More grouped inputs -->
+                    <div class="promotion-form-row">
+                        <div class="form-group">
+                            <label>Form of Payment</label>
+                            <select class="input general-input" required>
+                                <option value="" disabled selected>Select</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Number of Coupons</label>
+                            <input class="input general-input" type="text" placeholder="Enter" />
+                        </div>
+                        <div class="form-group">
+                            <label>Date of Expiry</label>
+                            <input class="input general-input" type="date" />
+                        </div>
+                    </div>
+
+                    <div class="promotion-form-row">
+                        <div class="md:col-span-2 form-group">
+                            <label>Description</label>
+                            <input class="input general-input" type="text" placeholder="Leave a comment.." />
+                        </div>
+                        <div class="form-group">
+                            <label>Against Promotion</label>
+                            <select class="input general-input" required>
+                                <option value="" disabled selected>Select</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="promotion-form-row">
+                        <div class="form-group">
+                            <label>Created by operator</label>
+                            <input class="input general-input" type="number" placeholder="Enter" required />
+                        </div>
+                        <div class="form-group">
+                            <label>Used Times</label>
+                            <input class="input general-input" type="number" placeholder="Enter" required />
+                        </div>
+                        <div class="form-group">
+                            <label>Created by POS</label>
+                            <input class="input general-input" type="number" placeholder="Enter" required />
+                        </div>
+                        <div class="form-group">
+                            <label>Against Promotion</label>
+                            <select class="input general-input" required>
+                                <option value="" disabled selected>Select</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="promotion-form-row">
+                        <div class="form-group">
+                            <label>Against Offer</label>
+                            <select class="input general-input" required>
+                                <option value="" disabled selected>Select</option>
+                            </select>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="btn-action-wrapper">
+                <button class="btn-base btn-red">
+                    <i class="fa fa-trash text-3xl"></i>
+                    <span>Delete</span>
+                </button>
+                <button class="btn-base bg-primary">
+                    <i class="fa fa-plus-circle text-3xl"></i>
+                    <span>Generate Vouches</span>
+                </button>
+                <button class="btn-base bg-primary">
+                    <i class="fa fa-print text-3xl"></i>
+                    <span>Print Vouchers</span>
+                </button>
+                <button class="btn-base bg-primary">
+                    <i class="fa fa-edit text-3xl"></i>
+                    <span>Edit Details</span>
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>

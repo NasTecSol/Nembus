@@ -6,7 +6,7 @@
     </div>
 
     <!-- Tabs and Add User Button -->
-    <div class="grid grid-cols-1 md:grid-cols-2 mb-3">
+    <div class="grid grid-cols-1 md:grid-cols-2 mb-3 gap-3">
       <!-- Role Tab Buttons -->
       <div class="tabs-container"
         role="tablist">
@@ -23,8 +23,8 @@
       <!-- Add User Button -->
       <div class="text-lg text-white px-3">
         <div class="flex justify-end">
-          <button (click)="navigateToAddUser()" class="h-12 bg-primary rounded-lg px-5" role="tab">
-            <i class="fa fa-plus mr-2"></i> Add New User
+          <button (click)="navigateToAddUser()" class="btn-submit" role="tab">
+            <i class="fa fa-circle-plus text-xl mr-2"></i> Add New User
           </button>
         </div>
       </div>
@@ -85,7 +85,8 @@
         </div>
 
         <!-- Form Inputs -->
-        <div class="p-4 mt-5 space-y-8">
+       <div class="flex flex-col">
+         <div class="p-4 mt-5 space-y-8">
           <!-- First Row -->
           <div class="grid grid-cols-2 md:grid-cols-4 gap-12">
             <div>
@@ -175,7 +176,7 @@
         </div>
 
         <!-- Action Buttons -->
-        <div class="flex-1 md:absolute md:bottom-5 md:right-4">
+      
           <div class="flex flex-wrap justify-end gap-4 md:gap-8">
             <button class="btn-base btn-red">
               <i class="fa fa-trash text-3xl"></i>
@@ -190,7 +191,8 @@
               <span>Edit User Details</span>
             </button>
           </div>
-        </div>
+        
+       </div>
       </div>
     </div>
   </div>

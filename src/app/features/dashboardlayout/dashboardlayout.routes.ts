@@ -46,12 +46,23 @@ export const DASHLAYOUT_ROUTES: Routes = [
       {
         path: "cash-collection",
         loadChildren: () =>
-          import("../cashcollection/cashcollection.module").then((m) => m.CashcollectionModule),
+          import("../cashcollection/cashcollection.module").then(
+            (m) => m.CashcollectionModule
+          ),
       },
       {
         path: "purchasing",
         loadChildren: () =>
-          import('../purchasing/purchasing.module').then((m)=>m.PurchasingModule)
+          import("../purchasing/purchasing.module").then(
+            (m) => m.PurchasingModule
+          ),
+      },
+      {
+        path: "promotions",
+        loadChildren: () =>
+          import("../promotion/promotion.module").then(
+            (m) => m.PromotionModule
+          ),
       },
       // other child modules...
     ],

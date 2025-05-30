@@ -1,0 +1,124 @@
+<!-- Grid layout: 1 column on small screens, 3 on medium+ -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-3 py-2 my-3">
+
+    <!-- Left Panel: List of discount offers -->
+    <div
+        class="left-col-wrapper dashboard-card custom-shadow">
+        <table class="data-table">
+            <thead>
+                <tr class="text-dark-bold-lg">
+                    <th>Number</th>
+                    <th>Code</th>
+                    <th>Name</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Offer list with row highlighting and click event -->
+                <tr *ngFor="let item of discountOffers" (click)="setActiveRow(item)" class="text-[#666666]"
+                    [ngClass]="{ 'text-white': activeRow === item }" [class.selected-row]="activeRow === item"
+                    [class.hoverable-row]="activeRow !== item">
+
+                    <td class="font-bold text-black" [ngClass]="{ 'rounded-l-lg text-white': activeRow === item }">
+                        {{ item.number }}
+                    </td>
+                    <td>{{ item.code }}</td>
+                    <td [ngClass]="{ 'rounded-r-lg': activeRow === item }">
+                        {{ item.name }}
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Right Panel: Coupon Settings Form -->
+    <div class="right-col-wrapper dashboard-card custom-shadow">
+        <div class="flex flex-col justify-between min-h-screen">
+
+            <!-- Form section -->
+            <div>
+                <h3 class="text-primary-lg">Coupon Settings</h3>
+                <form class="flex-grow mb-2">
+
+                    <!-- Row 1 -->
+                    <div class="promotion-form-row">
+                        <div class="form-group">
+                            <label>Name</label>
+                            <input class="input general-input" type="number" placeholder="Enter" required />
+                        </div>
+                        <div class="form-group">
+                            <label>Code</label>
+                            <select class="input general-input" required>
+                                <option value="" disabled selected>Select</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Rebate From</label>
+                            <select class="input general-input" required>
+                                <option value="" disabled selected>Select</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Row 2 -->
+                    <div class="promotion-form-row">
+                        <div class="form-group">
+                            <label>Form of Payment</label>
+                            <select class="input general-input" required>
+                                <option value="" disabled selected>Select</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Value</label>
+                            <input class="input general-input" type="text" placeholder="Enter" />
+                        </div>
+                        <div class="form-group">
+                            <label>Valid Months</label>
+                            <input class="input general-input" type="text" placeholder="Enter" />
+                        </div>
+                    </div>
+
+                    <!-- Row 3 -->
+                    <div class="promotion-form-row">
+                        <div class="md:col-span-2 form-group">
+                            <label>Description</label>
+                            <input class="input general-input" type="text" placeholder="Leave a comment.." />
+                        </div>
+                        <div class="form-group">
+                            <label>Valid Days</label>
+                            <select class="input general-input" required>
+                                <option value="" disabled selected>Select</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Row 4 -->
+                    <div class="promotion-form-row">
+                        <div class="form-group">
+                            <label>Key</label>
+                            <input class="input general-input" type="text" placeholder="Enter" />
+                        </div>
+                    </div>
+
+                </form>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="btn-action-wrapper">
+                <button class="btn-base btn-red">
+                    <i class="fa fa-trash text-3xl"></i>
+                    <span>Delete</span>
+                </button>
+                <button class="btn-base bg-primary">
+                    <i class="fa fa-print text-3xl"></i>
+                    <span>Print Vouchers</span>
+                </button>
+                <button class="btn-base bg-primary">
+                    <i class="fa fa-edit text-3xl"></i>
+                    <span>Edit Details</span>
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+</div>
