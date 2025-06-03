@@ -28,6 +28,9 @@
   --color-red: #c32300;
   --color-red-bright: #cd1407;
   --color-red-difference: #ff380d;
+  --color-red-crimson: #ea2929;
+
+  --color-purple: #9747ff;
 
   --text-vsm: 12px;
 }
@@ -50,6 +53,7 @@
     cursor: pointer;
   }
   label {
+    color: #0e1726;
     font-weight: 600;
   }
   hr {
@@ -59,7 +63,7 @@
     @apply text-[#888ea8] font-bold;
   }
   input {
-    @apply text-black font-semibold;
+    @apply text-[#0e1726] font-semibold;
   }
   textarea,
   select {
@@ -208,6 +212,41 @@
   .checkbox-input {
     @apply w-4 h-4 rounded-sm border border-gray-300  accent-primary;
   }
+  .custom-checkbox-wrapper {
+    @apply flex items-center space-x-2;
+  }
+  .custom-checkbox-wrapper > label {
+    @apply flex items-center cursor-pointer relative;
+  }
+  .custom-checkbox-wrapper > label > input {
+    @apply h-5 w-5 cursor-pointer transition-all appearance-none rounded shadow hover:shadow-md;
+  }
+  .checkbox-primary {
+    @apply border border-primary checked:bg-primary;
+  }
+  .checkbox-red {
+    @apply border border-red checked:bg-red;
+  }
+  .checkbox-red-crimson {
+    @apply border border-red-crimson checked:bg-red-crimson;
+  }
+  .checkbox-orange {
+    @apply border border-orange checked:bg-orange;
+  }
+  .checkbox-emerald {
+    @apply border border-emerald checked:bg-emerald;
+  }
+  .checkbox-purple {
+    @apply border border-purple checked:bg-purple;
+  }
+
+  .checkbox-label-text {
+    @apply text-[#888EA8] font-semibold text-sm;
+  }
+  .checkbox-svg {
+    @apply absolute text-white opacity-0 peer-checked:opacity-100 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2;
+  }
+
   /*-----------------------------------------------------------------------------------------------------------------/
   /*                                              App  Table                                                  */
   /*-----------------------------------------------------------------------------------------------------------------*/
@@ -234,7 +273,7 @@
     @apply flex flex-col w-full md:flex-row gap-2;
   }
   .btn-tab {
-    @apply flex-shrink-0 px-6 py-6 h-10 whitespace-nowrap transition duration-500 rounded-lg font-bold text-lg  flex items-center justify-center border border-primary;
+    @apply flex-shrink-0 px-6 py-5 h-10 whitespace-nowrap transition duration-500 rounded-lg font-bold text-lg  flex items-center justify-center border border-primary;
   }
 
   .btn-tab-active {
@@ -395,17 +434,32 @@
   /*-----------------------------------------------------------------------------------------------------------------/
   /*                                                 Promotions & Discount                                */
   /*-----------------------------------------------------------------------------------------------------------------*/
-  
+
   .promotion-form-row {
     @apply grid grid-cols-1 lg:grid-cols-3 gap-4;
   }
-  .left-col-wrapper{
-    @apply min-h-screen md:col-span-1 flex-grow rounded-2xl shadow-none border-0 bg-[#F2F4F7] p-4 overflow-x-auto
+  .left-col-wrapper {
+    @apply min-h-screen md:col-span-1 flex-grow rounded-2xl shadow-none border-0 bg-[#F2F4F7] p-4 overflow-x-auto;
   }
-  .right-col-wrapper{
-    @apply min-h-screen md:col-span-2 flex-grow border border-black/10 rounded-2xl bg-white-snow  p-4 overflow-x-auto
+  .right-col-wrapper {
+    @apply min-h-screen md:col-span-2 flex-grow border border-black/10 rounded-2xl bg-white-snow  p-4 overflow-x-auto;
   }
-  .btn-action-wrapper{
+  .btn-action-wrapper {
     @apply flex flex-wrap justify-end gap-4 md:gap-8 mt-8;
+  }
+  .add-promotion-row {
+    @apply grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4;
+  }
+  .add-coupon-row {
+    @apply grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4;
+  }
+  .promotion-table > thead > tr > th {
+    @apply text-start text-primary;
+  }
+  .promotion-table > tbody > tr {
+    @apply cursor-auto bg-secondary;
+  }
+  .promotion-table > tbody > tr > td {
+    @apply text-start text-primary font-bold;
   }
 }

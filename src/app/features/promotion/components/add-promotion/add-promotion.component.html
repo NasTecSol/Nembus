@@ -1,1 +1,170 @@
-<p>add-promotion works!</p>
+<div class="container px-3 py-1 mb-10 relative">
+
+    <div class="mb-3 flex items-center gap-6">
+        <div>
+            <button (click)="goBack()">
+                <i class="fa fa-circle-chevron-left btn-back "></i>
+            </button>
+        </div>
+        <h2 translate>Add New Promotion</h2>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-5 mb-7 gap-10 px-6 py-4">
+        <div class="md:col-span-3 bg-white">
+            <form class="flex-grow mb-2">
+                <div class="add-promotion-row">
+                    <div class="form-group">
+                        <label>Promotion Code</label>
+                        <input class="input general-input" type="number" required placeholder="Enter" />
+                    </div>
+                    <div class="form-group">
+                        <label>Promotion Name</label>
+                        <input class="input general-input" type="text" required placeholder="Enter" />
+                    </div>
+                    <div class="form-group">
+                        <label>Symbol</label>
+                        <input class="input general-input" type="text" placeholder="Enter" />
+                    </div>
+                </div>
+
+                <div class="add-promotion-row">
+                    <div class="form-group">
+                        <label class="block">Start Date & Time</label>
+                        <input class="input general-input" type="datetime-local" placeholder="Enter" />
+                    </div>
+                    <div class="form-group">
+                        <label class="block">End Date & Time</label>
+                        <input class="input general-input" type="datetime-local" placeholder="Enter" />
+                    </div>
+                    <div class="form-group">
+                        <label class="block">Time From-TO</label>
+                        <input class="input general-input" type="datetime-local" placeholder="Enter" />
+                    </div>
+                </div>
+
+                <div class="add-promotion-row">
+                    <div class="form-group">
+                        <label>Select Week Days</label>
+                        <select class="input general-input">
+                            <option>Select</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Current Bill Max Quantity</label>
+                        <input class="input general-input" type="number" required placeholder="Enter" />
+                    </div>
+                    <div class="form-group">
+                        <label>Current Bill Min Value</label>
+                        <input class="input general-input" type="number" required placeholder="Enter" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <div class="form-group">
+                        <label>Quantity Daily</label>
+                        <input class="input general-input" type="text" placeholder="Enter" />
+                    </div>
+                    <div class="form-group">
+                        <label>Quantity Total</label>
+                        <input class="input general-input" type="text" placeholder="Enter" />
+                    </div>
+                    <div class="form-group">
+                        <label>Quantity Period</label>
+                        <input class="input general-input" type="text" placeholder="Enter" />
+                    </div>
+                    <div class="form-group">
+                        <label>Quantity Total</label>
+                        <input class="input general-input" type="text" placeholder="Enter" />
+                    </div>
+                    <div class="mb-3 md:mb-0 md:mt-11 flex items-center gap-2 lg-gap-3">
+                        <div class="flex gap-2">
+                            <input class="block accent-primary" type="checkbox" checked />
+                            <label class="text-slate-gray">Blocked?</label>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <div
+            class="md:col-span-2 dashboard-card custom-shadow bg-white-snow mx-auto relative h-auto w-full rounded-xl py-4 px-3">
+            <h3 class="text-primary-lg">
+                Categories
+            </h3>
+            <hr class="mt-2">
+            <app-accordion [items]="categories" [showSwitch]="false">
+            </app-accordion>
+        </div>
+        <div
+            class="md:col-span-3 dashboard-card custom-shadow bg-white-snow mx-auto relative h-auto w-full rounded-xl py-4 px-3">
+            <h3 class="text-primary-lg">
+                Selected Items
+            </h3>
+            <hr class="mt-2">
+            <div class="overflow-x-auto">
+                <table class="data-table promotion-table">
+                    <thead>
+                        <tr>
+                            <th>Item Name</th>
+                            <th>Total Price</th>
+                            <th>Settings</th>
+                            <th class="text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="rounded-l-lg">Pepsi 1litre</td>
+                            <td>500</td>
+                            <td>
+                                <div class="custom-checkbox-wrapper">
+                                    <label>
+                                        <input type="checkbox" checked class="peer checkbox-primary" id="check1" />
+                                        <span class="checkbox-svg">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5"
+                                                viewBox="0 0 20 20" fill="currentColor" stroke="currentColor"
+                                                stroke-width="1">
+                                                <path fill-rule="evenodd"
+                                                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                                    clip-rule="evenodd"></path>
+                                            </svg>
+                                        </span>
+                                    </label>
+                                </div>
+                            </td>
+                            <td class="rounded-r-lg text-center"><button>
+                                    <i class="fa fa-trash text-red"></i>
+                                </button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div
+            class="md:col-span-2 dashboard-card custom-shadow bg-white-snow mx-auto relative h-auto w-full rounded-xl py-4 px-3 overflow-x-auto">
+            <h3 class="text-primary-lg">
+                Items
+            </h3>
+            <hr class="mt-2">
+            <div class="flex-1 my-3 relative bg-[#87888C1A] rounded-lg">
+                <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">
+                    <i class="fas fa-search"></i>
+                </span>
+                <input id="search" type="text" placeholder="Search..."
+                    class="w-full pl-10 pr-4 py-4 bg-transparent outline-none" />
+            </div>
+            <div *ngFor="let product of products" class="bg-secondary rounded-lg py-4 px-3 flex-box-row-between mb-2">
+                <p class="text-primary-sm">{{ product.name }}</p>
+                <button (click)="addProduct(product)">
+                    <i class="fa fa-plus-circle text-2xl text-primary cursor-pointer"></i>
+                </button>
+            </div>
+
+        </div>
+
+    </div>
+    <div class="flex flex-col md:flex-row md:justify-center gap-3">
+        <button (click)="submit()" class="btn-add">Save As Draft</button>
+        <button (click)="submit()" class="btn-add">Create Promotion</button>
+    </div>
+</div>
+<app-add-modal [isOpen]="showModal" [product]="selectedProduct" (close)="showModal = false"
+    (submit)="handlePromotionSubmit($event)">
+</app-add-modal>

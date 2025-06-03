@@ -7,7 +7,7 @@ import { countries } from "../../../../utils/country-codes";
 import { TranslateModule } from "@ngx-translate/core";
 @Component({
   selector: "app-storeslist",
-  imports: [CommonModule, FormsModule,TranslateModule, AccordionComponent],
+  imports: [CommonModule, FormsModule, TranslateModule, AccordionComponent],
   templateUrl: "./storeslist.component.html",
 })
 export class StoreslistComponent {
@@ -257,20 +257,20 @@ export class StoreslistComponent {
   settings = [
     {
       name: "Store Cart Settings",
-      description: "On Product Removal, is biometric required?",
+      itemList: ["On Product Removal, is biometric required?"],
       enabled: true,
       open: false,
     },
     {
       name: "Store Employee Settings",
-      description: "Settings related to store employee",
+      itemList: ["On Product Removal, is biometric required?"],
       enabled: false,
       open: false,
     },
   ];
- addStore(){
-  this.router.navigate(['/stores/add-store'])
- }
+  addStore() {
+    this.router.navigate(["/stores/add-store"]);
+  }
   setFormActiveTab(tab: string) {
     this.activeTab = tab;
   }

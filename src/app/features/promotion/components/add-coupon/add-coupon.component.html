@@ -1,1 +1,134 @@
-<p>add-coupon works!</p>
+<div class="container px-3 py-1 mb-10">
+
+    <!-- Header Section with Back Button and Title -->
+    <div class="mb-3 flex items-center gap-6">
+        <div>
+            <button (click)="goBack()">
+                <i class="fa fa-circle-chevron-left btn-back "></i>
+            </button>
+        </div>
+        <h2 translate>Create Coupon</h2>
+    </div>
+
+    <!-- Main Form Card -->
+    <div class="dashboard-card custom-shadow border-1 border-black/5 px-5 py-4">
+        <div class="flex flex-col justify-between min-h-screen">
+
+            <!-- Coupon Form Section -->
+            <div>
+                <h3 class="text-primary-lg">Coupon</h3>
+                <form class="flex-grow mb-2">
+
+                    <!-- Row 1: Basic Details -->
+                    <div class="add-coupon-row">
+                        <!-- Coupon Name -->
+                        <div class="form-group">
+                            <label>Name</label>
+                            <input class="input general-input" type="number" placeholder="Enter" required />
+                        </div>
+
+                        <!-- Coupon Code Selection -->
+                        <div class="form-group">
+                            <label>Code</label>
+                            <select class="input general-input" required>
+                                <option value="" disabled selected>Select</option>
+                            </select>
+                        </div>
+
+                        <!-- Voucher Type Selection -->
+                        <div class="form-group">
+                            <label>Voucher Type</label>
+                            <select class="input general-input" required>
+                                <option value="" disabled selected>Select</option>
+                            </select>
+                        </div>
+
+                        <!-- Owner Selection -->
+                        <div class="form-group">
+                            <label>Owner</label>
+                            <select class="input general-input" required>
+                                <option value="" disabled selected>Select</option>
+                            </select>
+                        </div>
+
+                        <!-- Rebate Selection -->
+                        <div class="form-group">
+                            <label>Rebate</label>
+                            <select class="input general-input" required>
+                                <option value="" disabled selected>Select</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Row 2: Payment and Expiry -->
+                    <div class="add-coupon-row">
+                        <!-- Form of Payment -->
+                        <div class="form-group">
+                            <label>Form of Payment</label>
+                            <select class="input general-input" required>
+                                <option value="" disabled selected>Select</option>
+                            </select>
+                        </div>
+
+                        <!-- Coupon Value -->
+                        <div class="form-group">
+                            <label>Value</label>
+                            <input class="input general-input" type="text" placeholder="Enter" />
+                        </div>
+
+                        <!-- Expiry Date -->
+                        <div class="form-group">
+                            <label>Date of Expiry</label>
+                            <input class="input general-input" type="date" placeholder="Enter" />
+                        </div>
+                    </div>
+
+                    <!-- Row 3: Description and Creation Date -->
+                    <div class="add-coupon-row">
+                        <!-- Description Input -->
+                        <div class="md:col-span-2 form-group">
+                            <label>Description</label>
+                            <input class="input general-input" type="text" placeholder="Leave a comment.." />
+                        </div>
+
+                        <!-- Creation Date -->
+                        <div class="form-group">
+                            <label>Date of Creation</label>
+                            <input class="input general-input" type="date" placeholder="Enter" />
+                        </div>
+                    </div>
+
+                    <!-- Row 4: Operator, POS, and Usage -->
+                    <div class="add-coupon-row">
+                        <!-- Created by Operator -->
+                        <div class="form-group">
+                            <label>Created by operator</label>
+                            <input class="input general-input" type="number" placeholder="Enter" required />
+                        </div>
+
+                        <!-- Created by POS -->
+                        <div class="form-group">
+                            <label>Created by POS</label>
+                            <input class="input general-input" type="number" placeholder="Enter" required />
+                        </div>
+
+                        <!-- Times Used -->
+                        <div class="form-group">
+                            <label>Used Times</label>
+                            <input class="input general-input" type="number" placeholder="Enter" required />
+                        </div>
+                    </div>
+
+                </form>
+            </div>
+
+            <!-- Action Buttons: Save -->
+            <div class="flex justify-center my-8">
+                <button (click)="submit()" class="btn-submit">
+                    <span>Save Changes</span>
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>

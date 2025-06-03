@@ -1,7 +1,7 @@
 import { CommonModule } from "@angular/common";
 import { Component } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
-import { OffersComponent } from "../offers/offers.component";
+import { DiscountOffersComponent } from "../discount-offers/discount-offers.component";
 import { CouponsComponent } from "../coupons/coupons.component";
 import { CouponTypesComponent } from "../coupon-types/coupon-types.component";
 import { MembershipComponent } from "../membership/membership.component";
@@ -12,7 +12,7 @@ import { Router } from "@angular/router";
   imports: [
     CommonModule,
     TranslateModule,
-    OffersComponent,
+    DiscountOffersComponent,
     CouponsComponent,
     CouponTypesComponent,
     MembershipComponent,

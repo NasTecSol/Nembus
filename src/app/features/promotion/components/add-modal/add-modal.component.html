@@ -1,0 +1,156 @@
+<div *ngIf="isOpen" class="overflow-auto fixed inset-0 backdrop-blur-sm bg-black/20 flex items-center justify-center z-50">
+    <div class="bg-white w-full md:max-w-[550px] px-5 py-3 rounded-lg shadow-lg relative">
+        <div class="flex-box-row-between my-3">
+            <h2 class="text-xl font-semibold">
+                Add Item
+            </h2>
+            <button (click)="handleClose()">
+                <i class="fa fa-times-circle text-black text-2xl"></i>
+            </button>
+        </div>
+        <form (ngSubmit)="handleSubmit()" class="flex-grow mb-2">
+            <div class="add-promotion-row">
+                <div class="form-group">
+                    <label>Code</label>
+                    <input class="input general-input" type="number" required placeholder="Enter" />
+                </div>
+                <div class="form-group">
+                    <label>Shortcut</label>
+                    <input class="input general-input" type="text" required placeholder="Enter" />
+                </div>
+                <div class="form-group">
+                    <label>Discount Percentage</label>
+                    <input class="input general-input" type="text" placeholder="Enter" />
+                </div>
+            </div>
+            <div class="add-promotion-row">
+                <div class="form-group">
+                    <label>Name</label>
+                    <input class="input general-input" type="number" required placeholder="Enter" />
+                </div>
+                <div class="form-group">
+                    <label>Size</label>
+                    <input class="input general-input" type="text" required placeholder="Enter" />
+                </div>
+                <div class="form-group">
+                    <label>Price</label>
+                    <input class="input general-input" type="text" placeholder="Enter" />
+                </div>
+            </div>
+            <div class="add-promotion-row">
+                <div class="form-group">
+                    <label>Discount Amount</label>
+                    <input class="input general-input" type="number" required placeholder="Enter" />
+                </div>
+                <div class="form-group">
+                    <label>Quantity(Min)</label>
+                    <input class="input general-input" type="text" required placeholder="Enter" />
+                </div>
+                <div class="custom-checkbox-wrapper form-group md:mt-11">
+                    <label>
+                        <input type="checkbox" checked id="check1" class="peer checkbox-primary" />
+                        <span class="checkbox-svg">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20"
+                                fill="currentColor" stroke="currentColor" stroke-width="1">
+                                <path fill-rule="evenodd"
+                                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                    clip-rule="evenodd"></path>
+                            </svg>
+                        </span>
+                    </label>
+                    <span class="checkbox-label-text">Or More</span>
+                </div>
+            </div>
+
+            <div class="custom-checkbox-wrapper form-group">
+                <label>
+                    <input type="checkbox" checked id="check1" class="peer checkbox-primary" />
+                    <span class="checkbox-svg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20"
+                            fill="currentColor" stroke="currentColor" stroke-width="1">
+                            <path fill-rule="evenodd"
+                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                clip-rule="evenodd"></path>
+                        </svg>
+                    </span>
+                </label>
+                <span class="checkbox-label-text">All articles will be covered by the
+                    promotion.</span>
+            </div>
+            <div class="custom-checkbox-wrapper form-group">
+                <label>
+                    <input type="checkbox" checked id="check1" class="peer checkbox-red" />
+                    <span class="checkbox-svg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20"
+                            fill="currentColor" stroke="currentColor" stroke-width="1">
+                            <path fill-rule="evenodd"
+                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                clip-rule="evenodd"></path>
+                        </svg>
+                    </span>
+                </label>
+                <span class="checkbox-label-text">Required on bill to have promotion.</span>
+            </div>
+            <div class="custom-checkbox-wrapper form-group">
+                <label>
+                    <input type="checkbox" checked id="check1" class="peer checkbox-orange" />
+                    <span class="checkbox-svg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20"
+                            fill="currentColor" stroke="currentColor" stroke-width="1">
+                            <path fill-rule="evenodd"
+                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                clip-rule="evenodd"></path>
+                        </svg>
+                    </span>
+                </label>
+                <span class="checkbox-label-text">Each Article will be sold at price.</span>
+            </div>
+            <div class="custom-checkbox-wrapper form-group">
+                <label>
+                    <input type="checkbox" checked id="check1" class="peer checkbox-emerald" />
+                    <span class="checkbox-svg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20"
+                            fill="currentColor" stroke="currentColor" stroke-width="1">
+                            <path fill-rule="evenodd"
+                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                clip-rule="evenodd"></path>
+                        </svg>
+                    </span>
+                </label>
+                <span class="checkbox-label-text">Each Article will have discount - percent %</span>
+            </div>
+            <div class="custom-checkbox-wrapper form-group">
+                <label>
+                    <input type="checkbox" checked id="check1" class="peer checkbox-purple" />
+                    <span class="checkbox-svg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20"
+                            fill="currentColor" stroke="currentColor" stroke-width="1">
+                            <path fill-rule="evenodd"
+                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                clip-rule="evenodd"></path>
+                        </svg>
+                    </span>
+                </label>
+                <span class="checkbox-label-text">Each Article will have discount - amount.</span>
+            </div>
+            <div class="custom-checkbox-wrapper form-group">
+                <label>
+                    <input type="checkbox" checked id="check1" class="peer checkbox-red-crimson" />
+                    <span class="checkbox-svg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20"
+                            fill="currentColor" stroke="currentColor" stroke-width="1">
+                            <path fill-rule="evenodd"
+                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                clip-rule="evenodd"></path>
+                        </svg>
+                    </span>
+                </label>
+                <span class="checkbox-label-text">Select cheapest items on bill for promotion.</span>
+            </div>
+            <div class="flex justify-center items-center mt-10">
+                <button type="submit" class="btn-submit"><i class="fa fa-plus-circle text-2xl mr-3"></i>Add
+                    Item</button>
+            </div>
+        </form>
+    </div>
+</div>

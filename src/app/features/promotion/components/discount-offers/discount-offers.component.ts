@@ -3,11 +3,11 @@ import { Component } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
 
 @Component({
-  selector: "app-offers",
+  selector: "app-discount-offers",
   imports: [CommonModule, TranslateModule],
-  templateUrl: "./offers.component.html",
+  templateUrl: "./discount-offers.component.html",
 })
-export class OffersComponent {
+export class DiscountOffersComponent {
   public discountOffers = [
     { number: 123, code: 101, name: "50%" },
     { number: 124, code: 102, name: "30%" },
