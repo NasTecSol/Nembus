@@ -2,10 +2,11 @@ import { CommonModule } from '@angular/common';
 import { Component ,Input,Output,EventEmitter} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
+import { CheckIconComponent } from '../../../../shared/icons/check.component';
 
 @Component({
   selector: 'app-add-modal',
-  imports: [CommonModule,FormsModule,TranslateModule],
+  imports: [CommonModule,FormsModule,TranslateModule,CheckIconComponent],
   templateUrl: './add-modal.component.html',
 
 })

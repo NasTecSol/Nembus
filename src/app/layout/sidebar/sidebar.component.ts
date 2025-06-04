@@ -51,14 +51,18 @@ export class SidebarComponent {
       path: "/promotions",
       icon: "fas fa-percent",
     },
-    { name: "Reports", path: "/dashboard/reports", icon: "fas fa-chart-line" },
+    {
+      name: "Reports",
+      path: "/reports",
+      icon: "fas fa-chart-line",
+    },
     { name: "Supplies", path: "/dashboard/supplies", icon: "fas fa-archive" },
     { name: "Settings", path: "/dashboard/settings", icon: "fas fa-cogs" },
   ];
-  
+
   constructor(private authService: AuthService, private router: Router) {}
-  logout(){
+  logout() {
     this.authService.logout();
-    this.router.navigate(['/login'])
+    this.router.navigate(["/login"]);
   }
 }

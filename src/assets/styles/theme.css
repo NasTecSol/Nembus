@@ -10,6 +10,7 @@
   --color-gray-light: #9d9d9d;
   --color-gray-light2: #e5e7eb;
   --color-gray-light3: #f3f3f3;
+  --color-gray-border: #888ea8;
 
   --color-white-light: #e0e6ed;
   --color-white-snow: #fefefe;
@@ -31,6 +32,8 @@
   --color-red-crimson: #ea2929;
 
   --color-purple: #9747ff;
+
+  --color-teal: #2d9596;
 
   --text-vsm: 12px;
 }
@@ -60,14 +63,14 @@
     border-top: 1px solid #f4f4f4;
   }
   input::placeholder {
-    @apply text-[#888ea8] font-bold;
+    @apply text-gray-border font-bold;
   }
   input {
     @apply text-[#0e1726] font-semibold;
   }
   textarea,
   select {
-    @apply text-[#888ea8] font-bold;
+    @apply text-gray-border font-bold;
   }
 }
 
@@ -221,8 +224,8 @@
   .custom-checkbox-wrapper > label > input {
     @apply h-5 w-5 cursor-pointer transition-all appearance-none rounded shadow hover:shadow-md;
   }
-  .checkbox-primary {
-    @apply border border-primary checked:bg-primary;
+  .checkbox-teal {
+    @apply border border-teal checked:bg-teal;
   }
   .checkbox-red {
     @apply border border-red checked:bg-red;
@@ -241,7 +244,7 @@
   }
 
   .checkbox-label-text {
-    @apply text-[#888EA8] font-semibold text-sm;
+    @apply text-gray-border font-semibold text-sm;
   }
   .checkbox-svg {
     @apply absolute text-white opacity-0 peer-checked:opacity-100 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2;
@@ -284,6 +287,12 @@
     @apply bg-secondary text-primary;
   }
 
+  /*-----------------------------------------------------------------------------------------------------------------/
+  /*                                              App  Divider                                                  */
+  /*-----------------------------------------------------------------------------------------------------------------*/
+  .divider {
+    @apply border-b-1 border-gray-border;
+  }
   /*-----------------------------------------------------------------------------------------------------------------/
   /*                                              Custom Input Classes                                               */
   /*-----------------------------------------------------------------------------------------------------------------*/
@@ -461,5 +470,19 @@
   }
   .promotion-table > tbody > tr > td {
     @apply text-start text-primary font-bold;
+  }
+
+  /*-----------------------------------------------------------------------------------------------------------------/
+  /*                                                 Reports                               */
+  /*-----------------------------------------------------------------------------------------------------------------*/
+
+  .reports-label-wrapper {
+    @apply flex items-center justify-between md:justify-start gap-5;
+  }
+  .reports-label-wrapper > label {
+    @apply text-gray-border font-bold;
+  }
+  .reports-label-wrapper > input {
+    @apply mt-0 w-70 md:w-50 text-gray-border;
   }
 }
