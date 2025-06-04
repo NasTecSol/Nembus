@@ -4,7 +4,7 @@
         <div class="mb-3 flex flex-col md:flex-row md:justify-between items-center">
             <h2 translate=>Stores & Locations</h2>
             <button (click)="addStore()" class="btn-add md:mr-2" role="button">
-                <i class="fa fa-plus-circle mr-2"></i> Add Store
+                <i class="fa fa-plus-circle plus-icon"></i> Add Store
             </button>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 py-2">
@@ -58,11 +58,11 @@
                     <div *ngIf="activeTab==='General'">
                         <form class="flex-grow mb-2">
                             <div class="general-row">
-                                <div class="mt-5">
+                                <div class="form-group-group">
                                     <label>Store Number</label>
                                     <input class="input general-input" type="number" value="101" required />
                                 </div>
-                                <div class="mt-5">
+                                <div class="form-group-group">
                                     <label>Store Name</label>
                                     <input class="input general-input" type="text" value="TechMart Superstore"
                                         required />
@@ -70,68 +70,68 @@
                             </div>
 
                             <div class="general-row">
-                                <div class="mt-5">
+                                <div class="form-group">
                                     <label>Location</label>
                                     <input class="input  general-input" type="text" value="Downtown Plaza" />
                                 </div>
-                                <div class="mt-5">
+                                <div class="form-group">
                                     <label>Street PO Box</label>
                                     <input class="input  general-input" type="text" value="P.O. Box 4567" />
                                 </div>
                             </div>
 
                             <div class="general-row">
-                                <div class="mt-5">
+                                <div class="form-group-group">
                                     <label class="block">State</label>
                                     <select class="input  general-input">
                                         <option value="arizona" selected>Arizona</option>
                                     </select>
                                 </div>
-                                <div class="mt-5">
+                                <div class="form-group-group">
                                     <label>City</label>
                                     <input class="input general-input" type="text" value="Phoenix" />
                                 </div>
                             </div>
 
                             <div class="general-row">
-                                <div class="mt-5">
+                                <div class="form-group-group-group-group">
                                     <label>Address</label>
                                     <input class="input  general-input" type="text" value="1234 Tech Street" />
                                 </div>
-                                <div class="mt-5">
+                                <div class="form-group-group-group-group">
                                     <label>Post Code</label>
                                     <input class="input  general-input" type="text" value="85001" />
                                 </div>
                             </div>
 
                             <div class="general-row">
-                                <div class="mt-5">
+                                <div class="form-group-group">
                                     <label>VAT Number</label>
                                     <input class="input  general-input" type="text" value="US123456789" />
                                 </div>
-                                <div class="mt-5">
+                                <div class="form-group-group">
                                     <label>GLN</label>
                                     <input class="input  general-input" type="text" value="9876543210123" />
                                 </div>
                             </div>
 
                             <div class="general-row">
-                                <div class="mt-5">
+                                <div class="form-group">
                                     <label>Tax Office</label>
                                     <input class="input  general-input" type="text" value="Phoenix Tax Dept." />
                                 </div>
-                                <div class="mt-5">
+                                <div class="form-group">
                                     <label>Address 2</label>
                                     <input class="input  general-input" type="text" value="Suite 5, 2nd Floor" />
                                 </div>
                             </div>
 
                             <div class="general-row">
-                                <div class="mt-5">
+                                <div class="form-group">
                                     <label>Address 3</label>
                                     <input class="input  general-input" type="text" value="Building B" />
                                 </div>
-                                <div class="mt-5 md:mt-11 flex items-center gap-2 lg-gap-3">
+                                <div class="form-group md:mt-11 flex items-center gap-2 lg-gap-3">
                                     <div class="flex gap-2">
                                         <input class="block accent-primary" type="checkbox" checked />
                                         <label class="text-slate-gray">Inactive?</label>
@@ -144,7 +144,7 @@
                             </div>
 
                             <div class="grid grid-cols-1 md:grid-cols-2">
-                                <div class="mt-5">
+                                <div class="form-group-group">
                                     <div class="flex gap-2">
                                         <input class="block accent-primary" type="checkbox" checked />
                                         <label class="text-slate-gray">Enable Bin Location?</label>
@@ -160,7 +160,7 @@
                     <div *ngIf="activeTab==='Employees'">
                         <div *ngIf="!showAddEmployeeForm" class="my-4 md:float-end">
                             <button (click)="onAddEmployeeClick()" class=" btn-add" role="tab">
-                                <i class="fa fa-plus-circle mr-2"></i> Add Employee
+                                <i class="fa fa-plus-circle plus-icon"></i> Add Employee
                             </button>
                         </div>
                         <div *ngIf="!showAddEmployeeForm" class="px-2">
@@ -186,12 +186,12 @@
                             <form class="flex-grow mb-2">
                                 <div>
                                     <div class="general-row">
-                                        <div class="mt-5">
+                                        <div class="form-group-group">
                                             <label>First Name</label>
                                             <input class="input general-input " type="text" placeholder="Enter"
                                                 required />
                                         </div>
-                                        <div class="mt-5">
+                                        <div class="form-group">
                                             <label>Surname</label>
                                             <input class="input general-input " type="text" placeholder="Enter"
                                                 required />
@@ -200,7 +200,7 @@
 
                                     <div class="general-row">
                                         <!-- Phone Number with Country Select -->
-                                        <div class="mt-5">
+                                        <div class="form-group-group">
                                             <label>Phone Number</label>
                                             <div class="flex border border-white-light rounded items-center mt-2">
                                                 <!-- Country Code Selector -->
@@ -224,7 +224,7 @@
 
                                             </div>
                                         </div>
-                                        <div class="mt-5">
+                                        <div class="form-group-group">
                                             <label>Login ID</label>
                                             <input class="input general-input " type="text" placeholder="Enter"
                                                 required />
@@ -232,31 +232,31 @@
                                     </div>
 
                                     <div class="general-row">
-                                        <div class="mt-5">
+                                        <div class="form-group-group">
                                             <label>password</label>
                                             <input class="input general-input " type="password" placeholder="Enter"
                                                 required />
                                         </div>
-                                        <div class="mt-5">
+                                        <div class="form-group-group">
                                             <label>Email</label>
                                             <input class="input general-input " type="email" placeholder="Enter"
                                                 required />
                                         </div>
                                     </div>
                                     <div class="general-row">
-                                        <div class="mt-5">
+                                        <div class="form-group-group-group-group">
                                             <label>Address</label>
                                             <input class="input general-input " type="text" placeholder="Enter"
                                                 required />
                                         </div>
-                                        <div class="mt-5">
+                                        <div class="form-group">
                                             <label>Pos Pin</label>
                                             <input class="input general-input " type="text" placeholder="Enter"
                                                 required />
                                         </div>
                                     </div>
                                     <div class="general-row">
-                                        <div class="mt-5">
+                                        <div class="form-group">
                                             <label>Authorization Card Number</label>
                                             <input class="input general-input " type="text" placeholder="Enter"
                                                 required />
@@ -279,7 +279,7 @@
                     <div *ngIf="activeTab==='Cash Counters'">
                         <div *ngIf="!showCashForm" class="my-4 md:float-end">
                             <button (click)="onAddCashClick()" class=" btn-add" role="button">
-                                <i class="fa fa-plus-circle mr-2"></i> Add Cash Counter
+                                <i class="fa fa-plus-circle plus-icon"></i> Add Cash Counter
                             </button>
                         </div>
                         <div *ngIf="!showCashForm" class="px-2">
@@ -307,12 +307,12 @@
                             <form class="flex-grow mb-2">
                                 <div class="mb-30 md:mb-2">
                                     <div class="general-row">
-                                        <div class="mt-5">
+                                        <div class="form-group">
                                             <label>Counter ID</label>
                                             <input class="input general-input " type="text" placeholder="Enter"
                                                 required />
                                         </div>
-                                        <div class="mt-5">
+                                        <div class="form-group">
                                             <label>Counter Name</label>
                                             <input class="input general-input " type="text" placeholder="Enter"
                                                 required />
@@ -320,7 +320,7 @@
                                     </div>
 
                                     <div class="general-row">
-                                        <div class="mt-5">
+                                        <div class="form-group">
                                             <label for="vatGroup2" class="block">Select Shift</label>
                                             <select id="vatGroup2" name="vatGroup2"
                                                 class="input text-slate-gray border-white-light">
@@ -329,7 +329,7 @@
                                                 <option value="second">Second</option>
                                             </select>
                                         </div>
-                                        <div class="mt-5">
+                                        <div class="form-group">
                                             <label for="vatGroup2" class="block">Assign Cashier</label>
                                             <select id="vatGroup2" name="vatGroup2"
                                                 class="input text-slate-gray border-white-light">
@@ -358,7 +358,7 @@
                     <div *ngIf="activeTab==='Shifts'">
                         <div *ngIf="!showShiftForm" class="my-4 md:float-end">
                             <button (click)="onAddShiftClick()" class=" btn-add" role="button">
-                                <i class="fa fa-plus-circle mr-2"></i> Add Shift
+                                <i class="fa fa-plus-circle plus-icon"></i> Add Shift
                             </button>
                         </div>
                         <div *ngIf="!showShiftForm" class="px-2">
@@ -386,12 +386,12 @@
                             <form class="flex-grow mb-2">
                                 <div class="mb-30 md:mb-2">
                                     <div class="general-row">
-                                        <div class="mt-5">
+                                        <div class="form-group">
                                             <label>Shift Name</label>
                                             <input class="input general-input " type="text" placeholder="Enter"
                                                 required />
                                         </div>
-                                        <div class="mt-5">
+                                        <div class="form-group-group-group-group">
                                             <label>From Date</label>
                                             <input class="input general-input " type="date" placeholder="Enter"
                                                 required />
@@ -399,12 +399,12 @@
                                     </div>
 
                                     <div class="general-row">
-                                        <div class="mt-5">
+                                        <div class="form-group">
                                             <label>From Time</label>
                                             <input class="input general-input " type="time" placeholder="Enter"
                                                 required />
                                         </div>
-                                        <div class="mt-5">
+                                        <div class="form-group">
                                             <label>To Time</label>
                                             <input class="input general-input " type="time" placeholder="Enter"
                                                 required />

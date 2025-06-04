@@ -16,7 +16,7 @@
         <!-- Import Products Button -->
         <div role="button" class="flex w-full overflow-hidden rounded-lg border md:w-auto">
           <button role="button" class="btn-add">
-            <i class="fa fa-plus-circle"></i>
+            <i class="fa fa-plus-circle plus-icon"></i>
             <span>Import Products</span>
           </button>
         </div>
@@ -32,7 +32,7 @@
             
             <!-- Conditional Icons and Label Based on Sidebar State -->
             <ng-container *ngIf="!showSidebar; else activeSidebar">
-              <i class="fa fa-plus-circle"></i>
+              <i class="fa fa-plus-circle plus-icon"></i>
               <i class="fa fa-bars"></i>
             </ng-container>
             <ng-template #activeSidebar>

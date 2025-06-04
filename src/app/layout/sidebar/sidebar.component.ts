@@ -56,8 +56,16 @@ export class SidebarComponent {
       path: "/reports",
       icon: "fas fa-chart-line",
     },
-    { name: "Supplies", path: "/dashboard/supplies", icon: "fas fa-archive" },
-    { name: "Settings", path: "/dashboard/settings", icon: "fas fa-cogs" },
+    {
+      name: "Suppliers",
+      path: "/suppliers",
+      icon: "fas fa-archive",
+    },
+    {
+      name: "Settings",
+      path: "/settings",
+      icon: "fas fa-cogs",
+    },
   ];
 
   constructor(private authService: AuthService, private router: Router) {}

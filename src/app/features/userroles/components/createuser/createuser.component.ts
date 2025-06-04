@@ -14,7 +14,7 @@ export class CreateuserComponent implements OnInit {
   public phoneNumber: string = '';
 constructor(private location:Location){}
   ngOnInit() {
-    console.log(this.countries);
+    //console.log(this.countries);
   }
 goBack(){
   this.location.back()
