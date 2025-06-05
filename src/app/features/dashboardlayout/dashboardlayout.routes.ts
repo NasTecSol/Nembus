@@ -74,6 +74,11 @@ export const DASHLAYOUT_ROUTES: Routes = [
         loadChildren: () =>
           import("../suppliers/suppliers.module").then((m) => m.SuppliersModule),
       },
+      {
+        path: "settings",
+        loadChildren: () =>
+          import("../settings/settings.module").then((m)=>m.SettingsModule)
+      },
       // other child modules...
     ],
   },
