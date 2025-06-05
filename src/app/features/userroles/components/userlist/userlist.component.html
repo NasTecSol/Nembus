@@ -6,15 +6,12 @@
     </div>
 
     <!-- Tabs and Add User Button -->
-    <div class="grid grid-cols-1 md:grid-cols-2 mb-3 gap-3">
+    <div class="flex-responsive mb-3 gap-3">
       <!-- Role Tab Buttons -->
-      <div class="tabs-container"
-        role="tablist">
-        <button *ngFor="let tab of roleTabs" (click)="setActiveTab(tab)"
-          class="btn-tab" [ngClass]="{
-            'btn-tab-active':
-              roleActiveTab === tab,
-            'btn-tab-not-active ': roleActiveTab !== tab
+      <div class="tabs-container" role="tablist">
+        <button *ngFor="let tab of roleTabs" (click)="setActiveTab(tab)" class="btn-tab" [ngClass]="{
+            'btn-tab-active': roleActiveTab === tab,
+            'btn-tab-not-active': roleActiveTab !== tab
           }">
           {{ tab }}
         </button>
@@ -31,9 +28,9 @@
     </div>
 
     <!-- Main Content Area -->
-    <div class="grid grid-cols-1 md:grid-cols-2 mb-7 gap-10 custom-shadow border-1 border-gray/10 rounded px-6 py-4">
+    <div class="grid grid-cols-1 md:grid-cols-5 mb-7 gap-10 custom-shadow border-1 border-gray/10 rounded px-6 py-4">
       <!-- User Table Section -->
-      <div class="dashboard-card shadow-none border-0 bg-white">
+      <div class="md:col-span-2 dashboard-card shadow-none border-0 bg-white">
         <div class="overflow-x-auto">
           <table class="data-table">
             <thead>
@@ -45,9 +42,8 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let user of users" (click)="selectUser(user)" 
-                  [class.selected-row]="selectedUser === user"
-                  [class.hoverable-row]="selectedUser !== user">
+              <tr *ngFor="let user of users" (click)="selectUser(user)" [class.selected-row]="selectedUser === user"
+                [class.hoverable-row]="selectedUser !== user">
                 <td class="rounded-l-lg">
                   {{ user.id }}
                 </td>
@@ -63,136 +59,35 @@
               </tr>
             </tbody>
           </table>
-
         </div>
       </div>
 
       <!-- User Form Section -->
-      <div class="dashboard-card custom-shadow bg-white-snow mx-auto relative h-auto">
+      <div class="md:col-span-3 dashboard-card custom-shadow bg-white-snow ">
         <!-- Form Tabs -->
-        <div
-          class="tabs-container flex-wrap"
-          role="tablist">
-          <button *ngFor="let tab of formTabs" (click)="setFormActiveTab(tab)"
-            class="btn-tab" [ngClass]="{
-              'btn-tab-active':
-                formActiveTab === tab,
-              'btn-tab-not-active':
-                formActiveTab !== tab
+        <div class="tabs-container flex-wrap" role="tablist">
+          <button *ngFor="let tab of visibleFormTabs" (click)="setFormActiveTab(tab)" class="btn-tab" [ngClass]="{
+              'btn-tab-active': formActiveTab === tab,
+              'btn-tab-not-active': formActiveTab !== tab
             }">
             {{ tab }}
           </button>
         </div>
-
-        <!-- Form Inputs -->
-       <div class="flex flex-col">
-         <div class="p-4 form-group space-y-8">
-          <!-- First Row -->
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-12">
-            <div>
-              <label class="block text-dark-bold mb-1">ID Number</label>
-              <input type="number" value="22222222" class="input-style" />
-            </div>
-            <div>
-              <label class="block text-dark-bold mb-1">Name</label>
-              <input type="text" value="Amir" class="input-style" />
-            </div>
-            <div>
-              <label class="block text-dark-bold mb-1">SurName</label>
-              <input type="text" value="Shaaqe" class="input-style" />
-            </div>
-            <div>
-              <label class="block text-dark-bold mb-1">Telephone</label>
-              <input type="tel" value="22222222" class="input-style" />
-            </div>
-          </div>
-
-          <!-- Second Row -->
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-12">
-            <div>
-              <label class="block text-dark-bold mb-1">Role</label>
-              <input type="text" value="Admin" class="input-style" />
-            </div>
-            <div>
-              <label class="block text-dark-bold mb-1">Login ID</label>
-              <input type="text" value="Amir" class="input-style" />
-            </div>
-            <div>
-              <label class="block text-dark-bold mb-1">Password</label>
-              <span class="flex items-center">
-                <input type="password" value="*********" class="input-style" />
-                <i class="fa fa-eye"></i>
-              </span>
-            </div>
-            <div>
-              <label class="block text-dark-bold mb-1">Card</label>
-              <span class="flex items-center">
-                <input type="password" value="*********" class="input-style" />
-                <i class="fa fa-eye"></i>
-              </span>
-            </div>
-          </div>
-
-          <!-- Third Row -->
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-12">
-            <div>
-              <label class="block text-dark-bold mb-1">Pin for POS</label>
-              <span class="flex items-center">
-                <input type="password" value="*********" class="input-style" />
-                <i class="fa fa-eye"></i>
-              </span>
-            </div>
-            <div>
-              <label class="block text-dark-bold mb-1">Max Opened Bills</label>
-              <input type="number" value="10" class="input-style" />
-            </div>
-            <div>
-              <label class="block text-dark-bold mb-1">Cash Drawer</label>
-              <span class="flex items-center">
-                <input type="password" value="*********" class="input-style" />
-                <i class="fa fa-eye"></i>
-              </span>
-            </div>
-            <div>
-              <label class="block text-dark-bold mb-1">Blocked</label>
-              <div class="flex items-center gap-2">
-                <span>Not Blocked</span>
-                <input type="checkbox" class="w-4 h-4 accent-primary" />
-              </div>
-            </div>
-          </div>
-
-          <!-- Fourth Row -->
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-12">
-            <div>
-              <label class="block text-dark-bold mb-1">Email</label>
-              <input type="email" value="admin@example.com" class="input-style" />
-            </div>
-            <div>
-              <label class="block text-dark-bold mb-1">User Window</label>
-              <input type="text" value="MainWindow" class="input-style" />
-            </div>
-          </div>
-        </div>
-
-        <!-- Action Buttons -->
-      
-          <div class="flex flex-wrap justify-end gap-4 md:gap-8">
-            <button class="btn-base btn-red">
-              <i class="fa fa-trash text-3xl"></i>
-              <span>Delete User</span>
-            </button>
-            <button class="btn-base bg-primary">
-              <i class="fa fa-fingerprint text-3xl"></i>
-              <span>Add / Change Fingerprints</span>
-            </button>
-            <button class="btn-base bg-primary">
-              <i class="fa fa-edit text-3xl"></i>
-              <span>Edit User Details</span>
-            </button>
-          </div>
-        
-       </div>
+        <ng-container *ngIf="formActiveTab==='User Details'">
+          <user-details></user-details>
+        </ng-container>
+        <ng-container *ngIf="formActiveTab==='Permissions'">
+          <permissions></permissions>
+        </ng-container>
+        <ng-container *ngIf="formActiveTab==='Shifts'">
+          <shifts></shifts>
+        </ng-container>
+        <ng-container *ngIf="formActiveTab==='Cash Counters'">
+          <cash-counters></cash-counters>
+        </ng-container>
+        <ng-container *ngIf="formActiveTab==='Employees'">
+          <employees></employees>
+        </ng-container>
       </div>
     </div>
   </div>

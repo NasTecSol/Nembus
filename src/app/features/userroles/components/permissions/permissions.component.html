@@ -1,0 +1,46 @@
+<div class="grid grid-cols-1 mt-4">
+  <div class="overflow-x-auto min-h-screen">
+    <table class="product-table permission-table">
+      <thead>
+        <tr class="text-left table-divider">
+          <th>Name</th>
+          <th>Module</th>
+          <th>Authorities</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          class="text-[#444658] text-wrap text-left"
+          *ngFor="let item of tableData; let i = index"
+        >
+          <td>{{ item.name }}</td>
+          <td >{{ item.module }}</td>
+          <td class="relative">
+            <a (click)="toggleDropdown(i)">
+              <p>{{ item.selectedAuthority }}</p>
+              <i
+                class="fa fa-sort-down"
+                [ngClass]="{ 'rotate-180': dropdownOpenIndex === i }"
+              ></i>
+            </a>
+
+            <!-- Dropdown -->
+            <div *ngIf="dropdownOpenIndex === i"
+              class="dropdown-wrapper"
+            >
+              <p *ngFor="let authority of item.authorities"
+                (click)="selectAuthority(i, authority)"
+              >
+                <span>{{ authority }}</span>
+                <i
+                  *ngIf="authority === item.selectedAuthority"
+                  class="fa fa-check"
+                ></i>
+              </p>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

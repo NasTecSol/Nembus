@@ -332,7 +332,36 @@
   .input {
     @apply mt-2 w-full block border-1  px-2 py-2 rounded outline-none;
   }
-
+  .table-divider {
+    @apply border-b-1 border-gray-border/20;
+  }
+  .permission-table > thead > tr > th {
+    @apply py-3;
+  }
+  .permission-table > tbody > tr > td {
+    @apply py-3;
+  }
+  .permission-table > tbody > tr > td > a {
+    @apply bg-[#F2F4F7] shadow rounded p-2 flex justify-between items-center cursor-pointer;
+  }
+  .permission-table > tbody > tr > td > a > i {
+    @apply text-lg text-primary transition-transform duration-300;
+  }
+  .dropdown-wrapper {
+    @apply absolute text-left right-0 mt-2 bg-[#F2F4F7] shadow-lg rounded p-2 z-10;
+  }
+  .dropdown-wrapper > p {
+    @apply hover:bg-gray-100 p-2 cursor-pointer flex justify-between items-center;
+  }
+  .dropdown-wrapper > p > i {
+    @apply text-primary ml-2;
+  }
+  .shift-table > thead > tr > th {
+    @apply border-b-1 border-gray/10;
+  }
+  .shift-table > tbody > tr > td {
+    @apply border-b-1 border-gray/10;
+  }
   /*-----------------------------------------------------------------------------------------------------------------/
   /*                                                     Add Items and Inventory                                   */
   /*-----------------------------------------------------------------------------------------------------------------*/
