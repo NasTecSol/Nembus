@@ -1,6 +1,7 @@
 <div class="grid grid-cols-1 mt-4">
     <div class="flex justify-end">
-        <button class="btn-add min-h-11"><i class="fa fa-plus-circle plus-icon"></i> Create Employee</button>
+        <button (click)="openModal()" class="btn-add min-h-11">
+         <i class="fa fa-plus-circle plus-icon"></i> Create Employee</button>
     </div>
     <div class="overflow-x-auto min-h-screen">
         <table class="data-table shift-table">
@@ -23,3 +24,8 @@
         </table>
     </div>
 </div>
+<app-create-employee-modal
+  *ngIf="showModal"
+  (close)="confirmCreateEmployee($event)">
+</app-create-employee-modal>
+
