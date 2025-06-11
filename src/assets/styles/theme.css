@@ -207,7 +207,7 @@
   /*                                              App form                                                  */
   /*-----------------------------------------------------------------------------------------------------------------*/
   .form-group {
-    @apply mt-3 md:mt-5;
+    @apply mt-3 md:mt-6;
   }
   .checkbox-wrapper {
     @apply flex gap-2 items-center;

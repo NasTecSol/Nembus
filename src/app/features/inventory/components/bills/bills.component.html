@@ -1,0 +1,104 @@
+<div class="grid grid-cols-1 md:grid-cols-4 gap-3 py-2">
+                <!-- Left: Bill Table (3/4 width) -->
+                <div class="md:col-span-3 flex">
+                    <div
+                        class="dashboard-card flex-grow rounded-2xl shadow-none border-0 bg-[#F2F4F7] p-4 overflow-x-auto">
+                        <div>
+                            <table class="data-table">
+                                <thead>
+                                    <tr class="text-dark-bold-lg">
+                                        <th>Bill No</th>
+                                        <th>Amount</th>
+                                        <th>User</th>
+                                        <th>Payment Method</th>
+                                        <th>Date & Time</th>
+                                        <th>Description</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr *ngFor="let bill of bills" (click)="selectUser(bill)"
+                                        [class.selected-row]="selectedBill === bill"
+                                        [class.hoverable-row]="selectedBill !== bill">
+
+                                        <td class="font-bold" [ngClass]="{ 'rounded-l-lg': selectedBill === bill }">
+                                            {{ bill.billNo }}
+                                        </td>
+                                        <td>{{ bill.amount }}</td>
+                                        <td>{{ bill.user }}</td>
+                                        <td>{{ bill.paymentMethod }}</td>
+                                        <td>{{ bill.dateTime }}</td>
+                                        <td class=" max-w-[200px] truncate"
+                                            [ngClass]="{ 'rounded-r-lg': selectedBill === bill }">
+                                            {{ bill.description }}
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Bill Details (1/4 width) -->
+                <div class="md:col-span-1 flex">
+                    <div class="dashboard-card flex-grow rounded-2xl shadow-none border-0 bg-[#F2F4F7] p-4">
+                        <div class="flex flex-col justify-between h-full">
+                            <!-- Customer Info & Items -->
+                            <div>
+                                <div class="flex items-center gap-3">
+                                    <img src="https://i.pravatar.cc/300" alt="Avatar Bottom"
+                                        class="block w-10 rounded-full object-cover mt-auto" />
+                                    <div>
+                                        <h3 class="text-dark-bold-lg">Rehan</h3>
+                                        <p>Customer</p>
+                                    </div>
+                                </div>
+
+                                <h3 class="text-dark-bold-lg my-5">Bill Items</h3>
+
+                                <!-- Bill Items List -->
+                                <ul>
+                                    <li *ngFor="let item of items" class="flex justify-between items-center my-6">
+                                        <div class="flex gap-5">
+                                            <img [src]="item.avatar" alt="Avatar"
+                                                class="block w-10 h-10 rounded-full object-cover mt-auto" />
+                                            <div>
+                                                <p class="font-bold">{{ item.name }}</p>
+                                                <p>&times; {{ item.quantity }}</p>
+                                            </div>
+                                        </div>
+                                        <p class="font-bold">{{ item.price }}</p>
+                                    </li>
+                                </ul>
+                            </div>
+
+                            <!-- Action Buttons -->
+                            <div class="mb-10">
+                                <h3 class="text-dark-bold-lg my-5">Actions</h3>
+                                <div class="flex items-center justify-center gap-10 w-full">
+                                    <!-- Log Bill -->
+                                    <button
+                                        class="shadow-lg w-28 h-28 bg-secondary text-primary font-bold rounded-lg hover:bg-secondary/50">
+                                        <span class="block">
+                                            <i class="fa fa-microscope text-lg"></i>
+                                        </span>
+                                        <span class="block">
+                                            Log bill
+                                        </span>
+                                    </button>
+
+                                    <!-- Edit Bill -->
+                                    <button
+                                        class="shadow-lg w-28 h-28 bg-secondary text-primary font-bold rounded-lg hover:bg-secondary/50">
+                                        <span class="block">
+                                            <i class="fa fa-edit text-lg"></i>
+                                        </span>
+                                        <span class="block">
+                                            Edit Bill
+                                        </span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div> <!-- End Right Side -->
+            </div> <!-- End Bill Grid -->
