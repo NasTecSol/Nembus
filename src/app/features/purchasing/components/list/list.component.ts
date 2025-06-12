@@ -1,12 +1,12 @@
 import { CommonModule } from "@angular/common";
 import { Component, OnInit } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { Router } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 
 @Component({
   selector: "app-list",
-  imports: [CommonModule, TranslateModule, FormsModule],
+  imports: [CommonModule, TranslateModule, FormsModule,RouterLink],
   templateUrl: "./list.component.html",
 })
 export class ListComponent implements OnInit {

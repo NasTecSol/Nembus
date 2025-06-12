@@ -12,7 +12,7 @@
         </div>
 
         <div
-            class="grid grid-cols-1 md:grid-cols-5 mb-7 gap-10 custom-shadow border-1 border-gray/10 rounded-xl px-6 py-4 min-h-screen">
+            class="grid grid-cols-1 md:grid-cols-5 mb-7 gap-10 custom-shadow border-1 border-gray/10 rounded-xl px-6 py-4 min-h-screen animate-slide-diagonal-up">
             <div class="md:col-span-2 dashboard-card shadow-none border-0 bg-white">
                 <div class="overflow-x-auto">
                     <table class="data-table">
@@ -20,12 +20,11 @@
                             <tr class="text-dark-bold">
                                 <th>Purchase ID</th>
                                 <th>Supplier Name</th>
-                                <th>Number of Products</th>
+                                <th>Products</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr *ngFor="let purchasing of purchasings"
-                                (click)="selectPurchasing(purchasing)"
+                            <tr *ngFor="let purchasing of purchasings" (click)="selectPurchasing(purchasing)"
                                 [class.selected-row]="selectedPurchasing === purchasing"
                                 [class.hoverable-row]="selectedPurchasing !== purchasing">
                                 <td class="rounded-l-lg">
@@ -36,7 +35,7 @@
                                 </td>
 
                                 <td class="rounded-r-lg">
-                                    {{ purchasing.noOfProducts }}
+                                    <a class="underline" routerLink="/purchasing/supplier-products">View All</a>
                                 </td>
                             </tr>
                         </tbody>
@@ -84,7 +83,8 @@
                             </tr>
                         </tbody>
                     </table>
-                    <table *ngIf="activeTab === 'List of Products' && filteredProducts.length > 0 " class="data-table invoices-table">
+                    <table *ngIf="activeTab === 'List of Products' && filteredProducts.length > 0 "
+                        class="data-table invoices-table">
                         <thead>
                             <tr>
                                 <th>Product ID</th>

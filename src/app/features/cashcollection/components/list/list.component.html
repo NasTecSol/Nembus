@@ -3,7 +3,7 @@
         <h2 class="text-center md:text-start" translate>
             Cash Collection
         </h2>
-        <div class="my-3 gap-2 flex flex-col md:flex-row justify-between items-center">
+        <div class="my-3 gap-2 flex flex-col md:flex-row justify-between items-center animate-fade-in">
             <div class="tabs-container" role="tablist">
                 <button *ngFor="let tab of tabs; let i = index" (click)="setActiveTab(tab)" class="btn-tab" [ngClass]="[
                         activeTab === tab ? 'btn-tab-active rounded-lg' : 'btn-tab-not-active',
@@ -18,7 +18,7 @@
                     class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
             </button>
         </div>
-        <div class="grid grid-cols-1 my-4 dashboard-card rounded-2xl shadow-lg border-secondary overflow-x-auto">
+        <div class="grid grid-cols-1 my-4 dashboard-card rounded-2xl shadow-lg border-secondary overflow-x-auto animate-slide-diagonal-down">
             <div class="md:min-h-screen">
                 <table *ngIf="activeTab==='Daily Cash'" class="product-table">
                 <thead>
