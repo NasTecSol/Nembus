@@ -1,7 +1,7 @@
 import { CanActivateChildFn } from '@angular/router';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { AuthService } from '../../../services/auth.service';
+import { AuthService } from '../../../core/services/auth.service';
 
 /**
  * This guard prevents access to child routes if user is not logged in
