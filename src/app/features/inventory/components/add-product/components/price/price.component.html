@@ -2,20 +2,12 @@
   <div class="form-row">
     <div class="form-group">
       <label>Last Purchase Price Date</label>
-      <input
-        class="input  border-white-light"
-        type="date"
-        placeholder=""
-      />
+      <input class="input  border-white-light" type="date" placeholder="" />
     </div>
 
     <div class="form-group">
       <label>Last Purchase Price</label>
-      <input
-        class="input  border-white-light"
-        type="text"
-        placeholder="Enter"
-      />
+      <input class="input  border-white-light" type="text" placeholder="Enter" />
     </div>
     <div class="form-group">
       <label class="block">Last Purchase Price Currency</label>
@@ -29,36 +21,36 @@
   <div class="form-row">
     <div class="form-group">
       <label>Last Sale Price Date</label>
-      <input
-        class="input  border-white-light"
-        type="date"
-        placeholder=""
-      />
+      <input class="input  border-white-light" type="date" placeholder="" />
     </div>
     <div class="form-group">
       <label>Latest Sale Price</label>
-      <input
-        class="input  border-white-light"
-        type="text"
-        placeholder="Enter units"
-      />
+      <input class="input  border-white-light" type="text" placeholder="Enter units" />
     </div>
 
-    <div class="md:mt-11 md:ml-10 md:flex flex-wrap items-center gap-1 lg-gap-3">
-      <div class="flex gap-2">
-        <input class="block accent-primary" type="checkbox" value="" />
-        <label class="text-slate-gray">Is Sale Item?</label>
+    <div class="md:mt-11 flex flex-wrap lg:flex-nowrap items-center gap-3">
+      <div class="custom-checkbox-wrapper">
+        <label>
+          <input type="checkbox" checked class="peer checkbox-teal" />
+          <span class="checkbox-svg">
+            <check-icon />
+          </span>
+        </label>
+        <span class="checkbox-label-text">Is Sales Item?</span>
       </div>
-      <div class="flex gap-2">
-        <input class="block accent-primary" type="checkbox" value="" />
-        <label class="text-slate-gray">Is Purchase Item?</label>
+      <div class="custom-checkbox-wrapper">
+        <label>
+          <input type="checkbox" class="peer checkbox-teal" />
+          <span class="checkbox-svg">
+            <check-icon />
+          </span>
+        </label>
+        <span class="checkbox-label-text">Is Purchase Item?</span>
       </div>
     </div>
   </div>
 
-  <div
-    class="form-row flex-wrap"
-  >
+  <div class="form-row flex-wrap">
     <div class="form-group flex gap-5 w-full">
       <div class="w-1/2">
         <label class="block">Sale Price Type</label>
@@ -70,11 +62,7 @@
       </div>
       <div class="w-1/2">
         <label>Pricing Unit</label>
-        <input
-          class="input  border-white-light"
-          type="text"
-          placeholder="Enter"
-        />
+        <input class="input  border-white-light" type="text" placeholder="Enter" />
       </div>
     </div>
     <div class="form-group flex gap-5 w-full">
@@ -96,11 +84,25 @@
       </div>
     </div>
   </div>
+  <div class="form-row flex-wrap">
+    <div class="form-group flex gap-5 w-full">
+      <div class="w-1/2">
+        <label class="block">Select Store</label>
+        <select class="input  border-white-light">
+          <option value="">Choose</option>
+
+        </select>
+      </div>
+      <div class="w-1/2">
+        <label>Price in Store</label>
+        <input class="input  border-white-light" type="text" placeholder="Enter" />
+      </div>
+    </div>
+
+  </div>
 
   <!-- Submit button: pinned at bottom center on md+ -->
-  <div
-    class="hidden md:flex justify-center absolute bottom-10 left-0 right-0"
-  >
+  <div class="hidden md:flex justify-center absolute bottom-10 left-0 right-0">
     <button class="btn-primary md:w-30 h-12">Submit</button>
   </div>
 

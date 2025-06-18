@@ -9,14 +9,14 @@
             <h2 translate>Add New Purchase Order</h2>
         </div>
         <div
-            class="px-5 dashboard-card flex-grow rounded-2xl shadow-lg border-secondary flex flex-col justify-between mb-10 pb-10 min-h-screen">
+            class="md:px-5 dashboard-card flex-grow rounded-2xl shadow-lg border-secondary flex flex-col justify-between mb-10 pb-10 ">
             <div class="mx-2">
                 <div class="flex-grow">
                     <!-- First Grid Section -->
-                    <div class="form-row">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
                         <div class="form-group">
-                            <label for="supplier" class="block">Select Supplier</label>
-                            <select id="supplier" name="supplier" class="input border-white-light">
+                            <label class="block">Select Supplier</label>
+                            <select name="" class="input border-white-light" value="">
                                 <option value="">Search by ID</option>
                                 <option value="first">First</option>
                                 <option value="second">Second</option>
@@ -24,118 +24,219 @@
                         </div>
 
                         <div class="form-group">
-                            <label for="receivingAddress">Receiving Address</label>
-                            <input id="receivingAddress" name="receivingAddress" class="input border-white-light"
-                                value="Muin Ibn Zaid" type="text" placeholder="Enter" required />
+                            <label>Reference Number</label>
+                            <input class="input border-white-light" name="" value="" type="text" placeholder="Enter"
+                                required />
                         </div>
 
                         <div class="form-group">
-                            <label for="vatNumber">VAT Number</label>
-                            <input id="vatNumber" name="vatNumber" class="input border-white-light" type="number"
-                                value="10" placeholder="Enter" required />
+                            <label>Invoice Number</label>
+                            <input class="input border-white-light" name="" type="number" value="" placeholder="Enter"
+                                required />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Posting Date</label>
+                            <input class="input border-white-light" name="" type="date" value="" placeholder="Enter"
+                                required />
+                        </div>
+                        <div class="form-group">
+                            <label>Delivery Date</label>
+                            <input class="input border-white-light" name="" type="date" value="" placeholder="Enter"
+                                required />
                         </div>
                     </div>
 
                     <!-- Second Grid Section -->
                     <div class="form-row">
                         <div class="form-group">
-                            <label for="products" class="block">Select Products</label>
-                            <select id="products" name="products" class="input border-white-light">
-                                <option value="">Search by ID</option>
-                                <option value="first">First</option>
-                                <option value="second">Second</option>
-                            </select>
+                            <label class="block">Add Products</label>
+                            <input class="input border-white-light hover:cursor-pointer" type="text"
+                                placeholder="Search by ID" (click)="openProductModal()" readonly />
                         </div>
 
+
                         <div class="form-group">
-                            <label for="notes">Notes</label>
-                            <input id="notes" name="notes" class="input border-white-light" type="text"
+                            <label>Due Date</label>
+                            <input name="" class="input border-white-light" type="date" value=""
                                 placeholder="Write something" required />
                         </div>
                     </div>
                 </div>
+
                 <div class="my-4 md:mt-8">
                     <p class="flex items-center gap-10">
-                        <span class="font-semibold">Added Products with Quantity</span>
-                        <span class="text-slate-gray">Total Products:</span>
-                        <span class="font-bold">200</span>
+                        <span class="font-semibold text-xl">Added Products</span>
+                        <span class="text-slate-gray">Total Products:<span
+                                class="text-black font-semibold">&nbsp;1</span> </span>
+
                     </p>
                 </div>
+                <div class="table-divider"></div>
+                <div class="my-4 pb-4 grid grid-cols-1 overflow-auto">
+                    <table class="product-table">
+                        <thead>
+                            <tr class="table-heading-row">
+                                <th>Product ID</th>
+                                <th>Product Name</th>
+                                <th>Quantity</th>
+                                <th>UOM</th>
+                                <th>Price</th>
+                                <th>Stock In Hand</th>
+                                <th>Discount %</th>
+                                <th>Discount Amount</th>
+                                <th>Select Warehouse</th>
+                                <th>VAT Code</th>
+                                <th>Total</th>
+                                <th>Total With Tax</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let product of products" class="table-body-row text-[#666666] text-center">
+                                <td>{{ product.id }}</td>
+                                <td>{{ product.name }}</td>
+                                <td><input class="table-input" name="quantity" type="text" [value]="product.quantity" />
+                                </td>
+                                <td><input class="table-input" name="uom" type="text" [value]="product.uom" /></td>
+                                <td><input class="table-input" name="price" type="text" [value]="product.price" /></td>
+                                <td><input class="table-input" name="stockInHand" type="text"
+                                        [value]="product.stockInHand" /></td>
+                                <td><input class="table-input" name="discountPercent" type="text"
+                                        [value]="product.discountPercent" /></td>
+                                <td><input class="table-input" name="discountAmount" type="text"
+                                        [value]="product.discountAmount" /></td>
+                                <td>
+                                    <select class="table-input" name="warehouse">
+                                        <option>Select</option>
 
-                <div class="my-9 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-3">
-                    <div class="rounded-lg px-4 py-2 flex-box-row border-1 border-white-light">
-                        <div class="text-center border-r-1 border-white-light w-50">
-                            <p class="mr-8">40</p>
-                        </div>
-                        <div class="text-center w-50">
-                            <p class="text-slate-gray text-nowrap ml-2">Knoor Noodles</p>
-                        </div>
-                    </div>
-                    <div class="rounded-lg px-4 py-1 flex-box-row border-1 border-white-light">
-                        <div class="text-center border-r-1 border-white-light w-50">
-                            <p class="mr-8">40</p>
-                        </div>
-                        <div class="text-center w-50">
-                            <p class="text-slate-gray text-nowrap ml-2">Knoor Noodles</p>
-                        </div>
-                    </div>
-                    <div class="rounded-lg px-4 py-1 flex-box-row border-1 border-white-light">
-                        <div class="text-center border-r-1 border-white-light w-50">
-                            <p class="mr-8">40</p>
-                        </div>
-                        <div class="text-center w-50">
-                            <p class="text-slate-gray text-nowrap ml-2">Knoor Noodles</p>
-                        </div>
-                    </div>
-                    <div class="rounded-lg px-4 py-1 flex-box-row border-1 border-white-light">
-                        <div class="text-center border-r-1 border-white-light w-50">
-                            <p class="mr-8">40</p>
-                        </div>
-                        <div class="text-center w-50">
-                            <p class="text-slate-gray text-nowrap ml-2">Knoor Noodles</p>
-                        </div>
-                    </div>
-                    <div class="rounded-lg px-4 py-1 flex-box-row border-1 border-white-light">
-                        <div class="text-center border-r-1 border-white-light w-50">
-                            <p class="mr-8">40</p>
-                        </div>
-                        <div class="text-center w-50">
-                            <p class="text-slate-gray text-nowrap ml-2">Knoor Noodles</p>
-                        </div>
-                    </div>
+
+                                    </select>
+                                </td>
+                                <td><input class="table-input" name="vatCode" type="text" [value]="product.vatCode" />
+                                </td>
+                                <td><input class="table-input" name="total" type="text" [value]="product.total" /></td>
+                                <td><input class="table-input" name="totalWithTax" type="text"
+                                        [value]="product.totalWithTax" /></td>
+                            </tr>
+                        </tbody>
+
+                    </table>
                 </div>
 
-                <hr />
+                <div class="table-divider mt-5"></div>
+                <div class="flex flex-col gap-4 my-4">
+                    <p class="text-xl font-semibold">
+                        Invoice Data
+                    </p>
+                    <p class="invoice-text">Total Without Tax:
+                        <span class="invoice-span">
+                            200000
+                        </span>
+                    </p>
+                    <div class="flex flex-col md:flex-row gap-4">
+                        <p class="invoice-text">Discount Percentage:
+                            <span class="invoice-span">
+                                5&#37;
+                            </span>
 
-                <div class="my-3 grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
-                    <div>
-                        <div class="flex gap-3 my-3">
-                            <p class="text-slate-gray">Total Amount:</p>
-                            <p class="text-dark-bold-lg">20000000</p>
+                        </p>
+                        <p class="invoice-text">Discount Amount:
+                            <span class="invoice-span">
+                                300
+                            </span>
+                        </p>
+                    </div>
+                    <p class="invoice-text">Freight:
+                        <span class="invoice-span">
+                            500
+                        </span>
+                    </p>
+                    <p class="invoice-text">Total Tax:
+                        <span class="invoice-span">
+                            2000
+                        </span>
+                    </p>
+                    <p class="invoice-text">Total With Tax:
+                        <span class="invoice-span">
+                            22,250.02
+                        </span>
+                    </p>
+                    <p class="invoice-text">Total With Tax:
+                        <span class="invoice-span">
+                            2000
+                        </span>
+                    </p>
+                    <p class="invoice-text">Gross Total:
+                        <span class="invoice-span">
+                            2000
+                        </span>
+                    </p>
+                </div>
+                <p class="text-xl font-semibold mb-3 mt-2">
+                    Final Data
+                </p>
+                <div class="lg:flex justify-between">
+                    <div class="md:flex gap-2">
+                        <div class="mt-1">
+                            <label>Select Buyer of Salesman</label>
+                            <select class="input">
+                                <option>Buyer</option>
+                            </select>
                         </div>
-                        <div class="flex gap-3 my-3">
-                            <p class="text-slate-gray">Supplier Discount:</p>
-                            <p class="text-dark-bold-lg">20%</p>
+                        <div class="mt-1">
+                            <label>Remarks</label>
+                            <input class="input" type="text" placeholder="Write Something">
                         </div>
-                        <div class="flex gap-3 my-3">
-                            <p class="text-slate-gray">Payable Amount:</p>
-                            <p class="text-dark-bold-lg">80000</p>
-                        </div>
+                    </div>
+                    <div class="col-span-3 flex flex-col gap-4 my-4 justify-end">
+                        <p class="invoice-text">Total Amount:
+                            <span class="text-black font-bold">
+                                2000
+                            </span>
+                        </p>
+                        <p class="invoice-text">Supplier Discount:
+                            <span class="text-black font-bold">
+                                2000
+                            </span>
+                        </p>
+                        <p class="invoice-text">Payable Amount:
+                            <span class="text-black font-bold">
+                                2000
+                            </span>
+                        </p>
+
                     </div>
                 </div>
             </div>
-            <div class="flex md:justify-center flex-wrap gap-3 md:mt-10">
+
+            <div class="flex justify-center flex-wrap gap-3 md:mt-10">
                 <button class="btn-submit">
-                    <i class="fas fa-file-invoice-dollar mr-2"></i> Generate Invoice
+                    Copy From
                 </button>
                 <button class="btn-submit">
-                    <i class="fas fa-save mr-2"></i> Save Order
+                    Copy To
+                </button>
+                <button (click)="openInvoiceModal()" class="btn-submit">
+                    Generate Invoice
                 </button>
                 <button class="btn-submit">
-                    <i class="fas fa-pencil-alt mr-2"></i> Draft Order
+                    Save Order
+                </button>
+                <button class="btn-submit">
+                    <i class="fa fa-file-pen mr-2"></i> Draft Order
                 </button>
             </div>
 
         </div>
     </div>
 </section>
+<app-add-product-modal
+  [isOpen]="isAddProductModalOpen"
+  (close)="closeProductModal()"
+  (submit)="handleProductSubmit($event)">
+</app-add-product-modal>
+<app-invoice-modal 
+  [isOpen]="isInvoiceModalOpen"
+  (close)="closeInvoiceModal()"
+  (submit)="handleProductSubmit($event)">
+</app-invoice-modal>

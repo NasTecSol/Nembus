@@ -2,12 +2,7 @@
     <div class="form-row">
         <div class="form-group">
             <label>Item Name</label>
-            <input
-                class="input  border-white-light"
-                type="text"
-                placeholder="Enter"
-                required
-            />
+            <input class="input  border-white-light" type="text" placeholder="Enter" required />
         </div>
         <div class="form-group">
             <label class="block">Item Type</label>
@@ -20,56 +15,34 @@
         </div>
         <div class="form-group">
             <label>Item Code</label>
-            <input
-                class="input  border-white-light"
-                type="number"
-                placeholder="Enter"
-                required
-            />
+            <input class="input  border-white-light" type="number" placeholder="Enter" required />
         </div>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 md:mt-2 gap-3 col-span-4 w-full">
         <div class="form-group">
-            <label>Code Bar</label>
-            <input
-                class="input  border-white-light"
-                type="text"
-                placeholder="Enter"
-            />
-        </div>
-        <div class="form-group">
-            <label>Description</label>
-            <input
-                class="input  border-white-light"
-                type="text"
-                placeholder="Enter"
-            />
-        </div>
-        <div class="form-group">
             <label class="block">Category Group</label>
             <select class="input  border-white-light">
-                <option value="">Select Category</option>
+                <option value="">Select Item Type</option>
                 <option value="beverages">Beverages</option>
                 <option value="snacks">Snacks</option>
                 <option value="dairy">Dairy Products</option>
             </select>
         </div>
+        <div class="form-group">
+            <label>Description</label>
+            <input class="input  border-white-light" type="text" placeholder="Enter" />
+        </div>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 md:mt-2 gap-3 col-span-4 w-full">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 md:mt-2 gap-3  w-full">
         <div class="form-group">
             <label class="block mb-2">Upload Individual Item Picture 0/1</label>
             <div class="relative">
-                <input
-                    type="file"
-                    accept="image/*"
-                    id="individualUpload"
-                    class="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
-                />
+                <input type="file" accept="image/*" id="individualUpload"
+                    class="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
                 <div
-                    class="bg-white border border-white-light text-slate-gray px-4 py-2 rounded w-full flex justify-between items-center"
-                >
+                    class="bg-white border border-white-light text-slate-gray px-4 py-2 rounded w-full flex justify-between items-center">
                     <span>Upload</span>
                     <i class="fas fa-file text-slate-gray text-lg"></i>
                 </div>
@@ -79,22 +52,39 @@
         <div class="form-group">
             <label class="block mb-2">Upload Bulk Product Picture 0/1</label>
             <div class="relative">
-                <input
-                    type="file"
-                    accept="image/*"
-                    id="bulkUpload"
-                    class="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
-                />
+                <input type="file" accept="image/*" id="bulkUpload"
+                    class="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
                 <div
-                    class="bg-white border border-white-light text-slate-gray px-4 py-2 rounded w-full flex justify-between items-center"
-                >
+                    class="bg-white border border-white-light text-slate-gray px-4 py-2 rounded w-full flex justify-between items-center">
                     <span>Upload</span>
                     <i class="fas fa-file text-slate-gray text-lg"></i>
                 </div>
             </div>
         </div>
     </div>
+    <div class="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 md:mt-2 gap-3 w-full">
+        <div class="form-group col-span-2">
+            <label>Barcode</label>
+            <div class="flex justify-between md:justify-start gap-3">
+                <input class="input border-white-light md:w-1/2" [ngClass]="{ 'bg-white-snow': isTyping }" type="text"
+                    placeholder="Enter" />
+                <div class="flex mt-1 gap-2">
+                    <button (click)="onClickPlusIcon()" *ngIf="!isTyping">
+                        <i class="fa fa-plus-circle plus-icon text-primary"></i>
+                    </button>
+                    <button *ngIf="isTyping" (click)="onConfirm()">
+                        <i class="fa fa-check-circle plus-icon text-primary"></i>
+                    </button>
+                    <button *ngIf="isTyping" (click)="onCancel()">
+                        <i class="fa fa-times-circle plus-icon text-red-difference"></i>
+                    </button>
+                </div>
+            </div>
 
+
+        </div>
+
+    </div>
     <!-- Submit button: pinned at bottom center on md+ -->
     <div class="hidden md:flex justify-center absolute bottom-10 left-0 right-0">
         <button type="submit" class="btn-primary md:w-30 h-12">Submit</button>

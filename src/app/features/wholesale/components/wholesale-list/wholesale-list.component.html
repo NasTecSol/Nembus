@@ -4,7 +4,7 @@
 
     <!-- Header Section with Title and Action Buttons -->
     <div class="grid w-full grid-cols-1 items-center gap-3 px-3 py-1 md:grid-cols-2">
-      
+
       <!-- Section Title -->
       <h2 class="text-center md:text-start" translate>
         Wholesale Products
@@ -23,13 +23,11 @@
 
         <!-- Sidebar Toggle Button -->
         <div role="tablist" class="flex w-full overflow-hidden rounded-lg border md:w-auto">
-          <button role="tab" class="btn-add"
-            [ngClass]="{
+          <button role="tab" class="btn-add" [ngClass]="{
               'bg-primary text-white': showSidebar,
               'bg-white text-primary': !showSidebar
-            }"
-            (click)="toggleSidebar()">
-            
+            }" (click)="toggleSidebar()">
+
             <!-- Conditional Icons and Label Based on Sidebar State -->
             <ng-container *ngIf="!showSidebar; else activeSidebar">
               <i class="fa fa-plus-circle plus-icon"></i>
@@ -85,7 +83,8 @@
 
       <!-- Sidebar Filters Section (conditionally shown) -->
       <div *ngIf="showSidebar" class="md:col-span-2 transition-all duration-300">
-        <div class="h-screen dashboard-card flex-grow rounded-2xl shadow-none border-0 bg-[#E6E6E633] p-4 overflow-x-auto">
+        <div
+          class="h-screen dashboard-card flex-grow rounded-2xl shadow-none border-0 bg-[#E6E6E633] p-4 overflow-x-auto">
 
           <!-- Filter Buttons -->
           <div class="flex items-center mt-3 justify-center gap-5 w-full flex-wrap lg:flex-nowrap">
@@ -100,16 +99,22 @@
               <span class="block"><i class="fa fa-shopping-basket text-lg"></i></span>
               <span class="block">Last Purchase Item</span>
             </button>
-
-            <button (click)="activeBtn = 'short'" class="btn-wholesale"
+            <button (click)="activeBtn = 'short'" class="btn-wholesale relative"
               [ngClass]="activeBtn === 'short' ? 'btn-active' : 'btn-inactive'">
-              <span class="block"><i class="fa fa-sort-amount-down text-lg"></i></span>
+              <div
+                class="w-6 h-6 rounded-full bg-red-difference flex justify-center items-center absolute -top-2 -right-2">
+                <span class="text-white">1</span>
+              </div>
+              <span class="block"><i class="fa fa-sort-amount-down text-lg">
+
+                </i></span>
               <span class="block">Short Quantity Items</span>
-            </button>
+              </button>
+
           </div>
 
           <!-- Filter Results Table -->
-          <div class="dashboard-card bg-white flex-grow rounded-2xl shadow-lg border-secondary overflow-x-auto mt-4">
+          <div class="dashboard-card bg-white rounded-2xl shadow-lg border-secondary  mt-4 md:min-h-1/2 overflow-x-auto">
             <table class="product-table">
               <thead>
                 <tr class="table-heading-row text-dark-bold-lg">

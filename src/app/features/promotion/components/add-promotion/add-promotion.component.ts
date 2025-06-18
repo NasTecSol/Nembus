@@ -4,6 +4,7 @@ import { AccordionComponent } from "../../../../shared/accordion/accordion.compo
 import { TranslateModule } from "@ngx-translate/core";
 import { Router } from "@angular/router";
 import { AddModalComponent } from "../add-modal/add-modal.component";
+import { CheckIconComponent } from "../../../../shared/icons/check.component";
 
 @Component({
   selector: "app-add-promotion",
@@ -12,6 +13,7 @@ import { AddModalComponent } from "../add-modal/add-modal.component";
     CommonModule,
     TranslateModule,
     AddModalComponent,
+    CheckIconComponent
   ],
   templateUrl: "./add-promotion.component.html",
 })
