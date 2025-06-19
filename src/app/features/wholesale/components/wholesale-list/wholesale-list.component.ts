@@ -1,4 +1,3 @@
-
 import { CommonModule } from "@angular/common";
 import { Component } from "@angular/core";
 import { FormsModule } from "@angular/forms";
@@ -7,7 +6,7 @@ import { TranslateModule } from "@ngx-translate/core";
 
 @Component({
   selector: "app-wholesale-list",
-  imports: [ FormsModule,CommonModule,TranslateModule],
+  imports: [FormsModule, CommonModule, TranslateModule],
   templateUrl: "./wholesale-list.component.html",
 })
 export class WholesaleListComponent {
@@ -178,9 +177,9 @@ export class WholesaleListComponent {
       totalWithTax: 5670,
     },
   ];
-
-  public activeBtn:string = 'price'; 
-
+  public tabs: string[] = ["price", "item", "short"];
+  public activeBtn: string = "price";
+ public notified : boolean = false
   constructor(private router: Router) {}
 
   addProduct() {
@@ -190,5 +189,11 @@ export class WholesaleListComponent {
   showSidebar: boolean = false;
   toggleSidebar() {
     this.showSidebar = !this.showSidebar;
+  }
+  setActiveTab(tab: any) {
+    this.activeBtn = tab;
+  }
+  notify(){
+    this.notified = !this.notified
   }
 }

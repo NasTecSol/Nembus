@@ -6,7 +6,7 @@
     <div class="grid w-full grid-cols-1 items-center gap-3 px-3 py-1 md:grid-cols-2">
 
       <!-- Section Title -->
-      <h2 class="text-center md:text-start" translate>
+      <h2 class="md:text-start" translate>
         Wholesale Products
       </h2>
 
@@ -48,7 +48,7 @@
 
       <!-- Product Table Section -->
       <div [ngClass]="showSidebar ? 'md:col-span-4' : 'md:col-span-6'" class="transition-all duration-300">
-        <div class="dashboard-card flex-grow rounded-2xl shadow-lg border-secondary overflow-x-auto">
+        <div class="min-h-screen dashboard-card flex-grow rounded-2xl shadow-lg border-secondary overflow-x-auto">
           <table class="product-table">
             <thead>
               <tr class="table-heading-row text-dark-bold-lg">
@@ -84,7 +84,7 @@
       <!-- Sidebar Filters Section (conditionally shown) -->
       <div *ngIf="showSidebar" class="md:col-span-2 transition-all duration-300">
         <div
-          class="h-screen dashboard-card flex-grow rounded-2xl shadow-none border-0 bg-[#E6E6E633] p-4 overflow-x-auto">
+          class="min-h-screen dashboard-card flex-grow rounded-2xl shadow-none border-0 bg-[#E6E6E633] p-4 overflow-x-auto">
 
           <!-- Filter Buttons -->
           <div class="flex items-center mt-3 justify-center gap-5 w-full flex-wrap lg:flex-nowrap">
@@ -97,7 +97,7 @@
             <button (click)="activeBtn = 'item'" class="btn-wholesale"
               [ngClass]="activeBtn === 'item' ? 'btn-active' : 'btn-inactive'">
               <span class="block"><i class="fa fa-shopping-basket text-lg"></i></span>
-              <span class="block">Last Purchase Item</span>
+              <span class="block">Warehouse Inventory</span>
             </button>
             <button (click)="activeBtn = 'short'" class="btn-wholesale relative"
               [ngClass]="activeBtn === 'short' ? 'btn-active' : 'btn-inactive'">
@@ -109,13 +109,14 @@
 
                 </i></span>
               <span class="block">Short Quantity Items</span>
-              </button>
+            </button>
 
           </div>
 
-          <!-- Filter Results Table -->
-          <div class="dashboard-card bg-white rounded-2xl shadow-lg border-secondary  mt-4 md:min-h-1/2 overflow-x-auto">
-            <table class="product-table">
+
+          <div class="dashboard-card bg-white rounded-2xl shadow-lg border-secondary mt-4 overflow-x-auto min-h-[50vh]">
+            <!-- First Table -->
+            <table *ngIf="activeBtn==='price'" class="product-table">
               <thead>
                 <tr class="table-heading-row text-dark-bold-lg">
                   <th class="border-l-0">Date</th>
@@ -125,8 +126,7 @@
                 </tr>
               </thead>
               <tbody>
-                <!-- Static Example Row (can be dynamic) -->
-                <tr class="table-body-row">
+                <tr class="table-body-row shadow-sm">
                   <td class="border-l-0">09/03/25</td>
                   <td>Noodles</td>
                   <td>Knorr</td>
@@ -134,7 +134,52 @@
                 </tr>
               </tbody>
             </table>
+
+            <!-- Second Table -->
+            <table *ngIf="activeBtn==='item'" class="product-table">
+              <thead>
+                <tr class="table-heading-row text-dark-bold-lg">
+                  <th class="border-l-0">Warehouse Name</th>
+                  <th class="border-r-0">Remaining Stock</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="table-body-row shadow-sm">
+                  <td class="border-l-0">Qadsiya Warehouse</td>
+                  <td class="border-r-0">32</td>
+                </tr>
+                <tr class="table-body-row shadow-sm">
+                  <td class="border-l-0">Qadsiya Warehouse</td>
+                  <td class="border-r-0">32</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <!-- Third Table (Already Styled) -->
+            <table *ngIf="activeBtn==='short'" class="product-table">
+              <thead>
+                <tr class="text-dark-bold-lg">
+                  <th class="border-l-0">Name</th>
+                  <th>Remaining Stock</th>
+                  <th class="border-r-0">Notify Admin</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="table-body-row shadow-sm">
+                  <td class="border-l-0">Qadsiya Warehouse</td>
+                  <td>32</td>
+                  <td class="border-r-0">
+                    <button (click)="notify()" class="btn-submit min-w-30 flex gap-2">
+                      <i [ngClass]="!notified ? 'far fa-bell' : 'fa fa-check-circle'"></i>
+                      <span *ngIf="!notified">Notify</span>
+                      <span *ngIf="notified">Notified</span>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
+
 
         </div>
       </div>

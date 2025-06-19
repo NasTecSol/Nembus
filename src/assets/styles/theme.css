@@ -46,6 +46,15 @@
       opacity: 1;
     }
   }
+  --animate-fade-in-bg: fadeInBg 0.5s ease-in-out forwards;
+  @keyframes fadeInBg {
+    0% {
+      background-color: rgba(0, 0, 0, 0);
+    }
+    100% {
+      background-color: rgba(0, 0, 0, 0.2);
+    }
+  }
 
   --animate-fade-out: fadeOut 1s ease-in-out forwards;
   @keyframes fadeOut {
@@ -60,7 +69,7 @@
   --animate-slide-up: slideUp 0.5s ease-out forwards;
   @keyframes slideUp {
     0% {
-      transform: translateY(2%);
+      transform: translateY(100%);
       opacity: 0;
     }
     100% {
@@ -114,7 +123,7 @@
   }
 
   h2 {
-    @apply text-[1.7rem] font-bold animate-fade-in;
+    @apply text-2xl md:text-[1.7rem] font-bold animate-fade-in;
   }
 
   a,
@@ -364,11 +373,11 @@
   /*-----------------------------------------------------------------------------------------------------------------/
   /*                                              Modals                                               */
   /*-----------------------------------------------------------------------------------------------------------------*/
-  .modal-overlay{
-    @apply fixed inset-0 bg-black/20 flex items-center justify-center z-50
+  .modal-overlay {
+    @apply fixed inset-0 bg-black/20 flex items-center justify-center z-50;
   }
-  .modal-content{
-    @apply bg-white w-full h-full md:max-w-[400px] px-5 py-3 rounded-lg shadow-lg relative overflow-auto
+  .modal-content {
+    @apply bg-white w-full h-full md:max-w-[400px] px-5 py-3 rounded-lg shadow-lg relative overflow-y-auto;
   }
   .btn-modal {
     @apply flex w-full min-h-10 items-center justify-center rounded-lg bg-primary px-5 text-white md:w-auto  md:min-w-32 text-lg whitespace-nowrap border border-primary;
@@ -466,7 +475,7 @@
     @apply grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 col-span-4 w-full;
   }
   .btn-back {
-    @apply text-3xl text-primary;
+    @apply text-xl md:text-3xl text-primary;
   }
 
   /*-----------------------------------------------------------------------------------------------------------------/
@@ -616,20 +625,19 @@
     @apply text-gray-border font-bold;
   }
   .invoice-span {
-    @apply inline-block border-1 border-gray/50 rounded px-2 text-black font-semibold min-w-20 text-center ml-2 ;
+    @apply inline-block border-1 border-gray/50 rounded px-2 text-black font-semibold min-w-20 text-center ml-2;
   }
-  .text-invoice1{
-    @apply text-[#60737D] 
+  .text-invoice1 {
+    @apply text-[#60737D] text-[10px] font-[400];
   }
 
-  .text-invoice2{
-    @apply text-[#121722]
+  .text-invoice2 {
+    @apply text-[#121722] text-[10px] font-[400];
   }
-  .invoice-table>thead>tr>th{
-   @apply text-start py-6 px-3
+  .invoice-table > thead > tr > th {
+    @apply text-start py-6 px-3;
   }
-  .invoice-table>tbody>tr>td{
-   @apply text-start px-3 py-2
+  .invoice-table > tbody > tr > td {
+    @apply text-start px-3 py-2;
   }
- 
 }
