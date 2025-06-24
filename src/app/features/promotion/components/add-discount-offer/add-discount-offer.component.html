@@ -1,138 +1,121 @@
-<!-- Container for the entire Add Discount Offer page -->
 <div class="container px-3 py-1 mb-10">
 
-    <!-- Header with back button and title -->
+    <!-- Header -->
     <div class="mb-3 flex items-center gap-3">
         <div>
-            <!-- Back button -->
             <button (click)="goBack()">
                 <i class="fa fa-circle-chevron-left btn-back"></i>
             </button>
         </div>
-        <h2 translate>Add Discount Offer</h2>
+        <h2 translate>PROMOTIONS.ADD_DISCOUNT_OFFER</h2>
     </div>
 
-    <!-- Card container for the form -->
+    <!-- Form Card -->
     <div class="dashboard-card custom-shadow border-1 border-black/5 px-5 py-4">
         <div class="flex flex-col justify-between min-h-screen">
             <div>
-                <h3 class="text-primary-lg">Discount Offers</h3>
+                <h3 class="text-primary-lg" translate>PROMOTIONS.DISCOUNT_OFFERS</h3>
 
-                <!-- Discount Offer Form -->
                 <form class="flex-grow mb-2">
-                    
-                    <!-- First row: ID, Store Name, Discount Type -->
+
+                    <!-- Row 1 -->
                     <div class="add-coupon-row">
                         <div class="form-group">
-                            <label>Name</label>
-                            <input class="input general-input" type="number" placeholder="Enter ID or Code" required />
+                            <label translate>PROMOTIONS.NAME</label>
+                            <input class="input general-input" type="number"
+                                placeholder="{{ 'PROMOTIONS.ENTER_ID' | translate }}" required />
                         </div>
                         <div class="form-group">
-                            <label>Number</label>
-                            <input class="input general-input" type="text" placeholder="Enter Store Name" required />
+                            <label translate>PROMOTIONS.NUMBER</label>
+                            <input class="input general-input" type="text"
+                                placeholder="{{ 'PROMOTIONS.ENTER_STORE_NAME' | translate }}" required />
                         </div>
                         <div class="form-group">
-                            <label>Type</label>
+                            <label translate>PROMOTIONS.TYPE</label>
                             <select class="input general-input" required>
-                                <option value="" disabled selected>Select Discount Type</option>
-                                <option>Discount for bill</option>
+                                <option value="" disabled selected>{{ 'PROMOTIONS.SELECT_DISCOUNT_TYPE' | translate }}
+                                </option>
+                                <option translate>PROMOTIONS.DISCOUNT_FOR_BILL</option>
                             </select>
                         </div>
                     </div>
 
-                    <!-- Second row: Percentage, Symbol, Amount -->
+                    <!-- Row 2 -->
                     <div class="add-coupon-row">
                         <div class="form-group">
-                            <label>Percentage</label>
-                            <input class="input general-input" type="text" placeholder="Enter Discount Percentage" />
+                            <label translate>PROMOTIONS.PERCENTAGE</label>
+                            <input class="input general-input" type="text"
+                                placeholder="{{ 'PROMOTIONS.ENTER_DISCOUNT_PERCENTAGE' | translate }}" />
                         </div>
                         <div class="form-group">
-                            <label>Symbol</label>
-                            <input class="input general-input" type="text" placeholder="Enter Currency Symbol" />
+                            <label translate>PROMOTIONS.SYMBOL</label>
+                            <input class="input general-input" type="text"
+                                placeholder="{{ 'PROMOTIONS.ENTER_SYMBOL' | translate }}" />
                         </div>
                         <div class="form-group">
-                            <label>Amount</label>
-                            <input class="input general-input" type="text" placeholder="Enter Amount" />
+                            <label translate>PROMOTIONS.AMOUNT</label>
+                            <input class="input general-input" type="text"
+                                placeholder="{{ 'PROMOTIONS.ENTER_AMOUNT' | translate }}" />
                         </div>
                     </div>
 
-                    <!-- Third row: Description and POS selection -->
+                    <!-- Row 3 -->
                     <div class="add-coupon-row">
                         <div class="md:col-span-2 form-group">
-                            <label>Description</label>
-                            <input class="input general-input" type="text" placeholder="Leave a comment.." />
+                            <label translate>PROMOTIONS.DESCRIPTION</label>
+                            <input class="input general-input" type="text"
+                                placeholder="{{ 'PROMOTIONS.COMMENT' | translate }}" />
                         </div>
                         <div class="form-group">
-                            <label>POS</label>
+                            <label translate>PROMOTIONS.POS</label>
                             <select class="input general-input" required>
-                                <option value="" disabled selected>Select POS</option>
+                                <option value="" disabled selected>{{ 'PROMOTIONS.SELECT_POS' | translate }}</option>
                                 <option>POS 1</option>
                                 <option>POS 2</option>
                             </select>
                         </div>
                     </div>
 
-                    <!-- First group of checkboxes -->
-                    <div class="form-group mx-1 md:mt-11 flex flex-col md:flex-row flex-wrap md:items-center gap-3 lg-gap-3">
-                        <!-- Various flags for the discount offer -->
-                        <div class="checkbox-wrapper">
-                            <input class="checkbox-input" type="checkbox" />
-                            <label class="text-slate-gray">Blocked?</label>
-                        </div>
-                        <div class="checkbox-wrapper">
-                            <input class="checkbox-input" type="checkbox" />
-                            <label class="text-slate-gray">Is Voucher?</label>
-                        </div>
-                        <div class="checkbox-wrapper">
-                            <input class="checkbox-input" type="checkbox" />
-                            <label class="text-slate-gray">Is Disposable?</label>
-                        </div>
-                        <div class="checkbox-wrapper">
-                            <input class="checkbox-input" type="checkbox" />
-                            <label class="text-slate-gray">Restricted discount</label>
-                        </div>
-                        <div class="checkbox-wrapper">
-                            <input class="checkbox-input" type="checkbox" />
-                            <label class="text-slate-gray">Does it work on promotion?</label>
-                        </div>
+                    <!-- Row 4 - General Checkboxes -->
+                    <div
+                        class="form-group mx-1 md:mt-11 flex flex-col md:flex-row flex-wrap md:items-center gap-3 lg-gap-3">
+                        <div class="checkbox-wrapper"><input type="checkbox" /><label
+                                translate>PROMOTIONS.BLOCKED</label></div>
+                        <div class="checkbox-wrapper"><input type="checkbox" /><label
+                                translate>PROMOTIONS.IS_VOUCHER</label></div>
+                        <div class="checkbox-wrapper"><input type="checkbox" /><label
+                                translate>PROMOTIONS.IS_DISPOSABLE</label></div>
+                        <div class="checkbox-wrapper"><input type="checkbox" /><label
+                                translate>PROMOTIONS.RESTRICTED_DISCOUNT</label></div>
+                        <div class="checkbox-wrapper"><input type="checkbox" /><label
+                                translate>PROMOTIONS.WORK_ON_PROMOTION</label></div>
                     </div>
 
-                    <!-- Second group of checkboxes: hotel-related discounts -->
-                    <div class="form-group mx-1 md:mt-11 flex flex-col md:flex-row flex-wrap md:items-center gap-3 lg-gap-3">
-                        <div class="checkbox-wrapper">
-                            <input class="checkbox-input" type="checkbox" />
-                            <label class="text-slate-gray">Is to discount hotel stay and SPA?</label>
-                        </div>
-                        <div class="checkbox-wrapper">
-                            <input class="checkbox-input" type="checkbox" />
-                            <label class="text-slate-gray">Is to discount hotel Alemenation?</label>
-                        </div>
-                        <div class="checkbox-wrapper">
-                            <input class="checkbox-input" type="checkbox" />
-                            <label class="text-slate-gray">Is to discount Additional Services?</label>
-                        </div>
+                    <!-- Row 5 - Hotel Discounts -->
+                    <div
+                        class="form-group mx-1 md:mt-11 flex flex-col md:flex-row flex-wrap md:items-center gap-3 lg-gap-3">
+                        <div class="checkbox-wrapper"><input type="checkbox" /><label
+                                translate>PROMOTIONS.HOTEL_SPA</label></div>
+                        <div class="checkbox-wrapper"><input type="checkbox" /><label
+                                translate>PROMOTIONS.HOTEL_FOOD</label></div>
+                        <div class="checkbox-wrapper"><input type="checkbox" /><label
+                                translate>PROMOTIONS.HOTEL_SERVICES</label></div>
                     </div>
 
-                    <!-- Third group of checkboxes (repeated question for SPA discount) -->
-                    <div class="form-group mx-1 md:mt-11 flex flex-col md:flex-row flex-wrap md:items-center gap-3 lg-gap-3">
-                        <div class="checkbox-wrapper">
-                            <input class="checkbox-input" type="checkbox" />
-                            <label class="text-slate-gray">Is to discount hotel stay and SPA?</label>
-                        </div>
+                    <!-- Row 6 - Repeat SPA Discount -->
+                    <div
+                        class="form-group mx-1 md:mt-11 flex flex-col md:flex-row flex-wrap md:items-center gap-3 lg-gap-3">
+                        <div class="checkbox-wrapper"><input type="checkbox" /><label
+                                translate>PROMOTIONS.HOTEL_SPA</label></div>
                     </div>
 
                 </form>
             </div>
-
-            <!-- Action buttons -->
+            <!-- Action Buttons -->
             <div class="flex flex-col md:flex-row justify-center my-8 gap-5">
-                <!-- Cancel and Create buttons -->
-                <button (click)="submit()" class="btn-submit bg-primary/10 text-primary">
-                    Cancel
-                </button>
-                <button (click)="submit()" class="btn-submit">
-                    Create Discount Offer
-                </button>
+                <button class="btn-submit bg-primary/10 text-primary" (click)="submit()"
+                    translate>PROMOTIONS.CANCEL</button>
+                <button class="btn-submit" (click)="submit()" translate>PROMOTIONS.CREATE_DISCOUNT_OFFER</button>
             </div>
         </div>
     </div>

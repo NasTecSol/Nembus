@@ -10,6 +10,7 @@ import { EmployeesComponent } from "../employees/employees.component";
 
 @Component({
   selector: "app-userlist",
+  standalone: true,
   imports: [
     CommonModule,
     TranslateModule,
@@ -29,7 +30,6 @@ export class UserlistComponent {
   public roleTabs: string[] = ["ALL", "Cashiers", "Admin", "Managers"];
   public roleActiveTab: string = "ALL";
 
-  // All possible form tabs:
   public allFormTabs: string[] = [
     "User Details",
     "Permissions",
@@ -38,12 +38,10 @@ export class UserlistComponent {
     "Employees",
   ];
 
-  // Visible form tabs depending on role:
   public visibleFormTabs: string[] = [];
-
   public formActiveTab: string = "User Details";
 
-  public selectedUser: any = null;
+
   public users: any[] = [
     { id: "12345678", name: "Ali", sName: "Khan" },
     { id: "23456789", name: "Sara", sName: "Raza" },
@@ -56,13 +54,26 @@ export class UserlistComponent {
     { id: "90123456", name: "Danish", sName: "Hussain" },
     { id: "01234567", name: "Sana", sName: "Rafiq" },
   ];
+    public selectedUser: any = this.users[0];
 
-  // Map of roles to allowed form tabs:
   private roleFormTabsMap: { [key: string]: string[] } = {
     ALL: this.allFormTabs,
     Cashiers: ["User Details", "Shifts", "Cash Counters"],
     Admin: this.allFormTabs,
-    Managers: ["User Details","Permission", "Shifts", "Employees"],
+    Managers: ["User Details", "Permissions", "Shifts", "Employees"],
+  };
+ public translateKeyMap: { [key: string]: string } = {
+    "User Details": "USER_ROLES.USER_DETAILS",
+    "Permissions": "USER_ROLES.PERMISSIONS",
+    "Shifts": "USER_ROLES.SHIFTS",
+    "Cash Counters": "USER_ROLES.CASH_COUNTERS",
+    "Employees": "USER_ROLES.EMPLOYEES"
+  };
+  public roleTabTranslateMap: { [key: string]: string } = {
+    ALL: "USER_ROLES.ALL",
+    Cashiers: "USER_ROLES.CASHIERS",
+    Admin: "USER_ROLES.ADMIN",
+    Managers: "USER_ROLES.MANAGERS",
   };
 
   setActiveTab(tab: string) {
@@ -70,12 +81,11 @@ export class UserlistComponent {
     this.setVisibleFormTabs(tab);
   }
 
-  // Update visibleFormTabs based on role
   setVisibleFormTabs(role: string) {
     this.visibleFormTabs = this.roleFormTabsMap[role] || [];
-    // Reset active form tab if current one is not visible anymore
     if (!this.visibleFormTabs.includes(this.formActiveTab)) {
-      this.formActiveTab = this.visibleFormTabs.length > 0 ? this.visibleFormTabs[0] : "";
+      this.formActiveTab =
+        this.visibleFormTabs.length > 0 ? this.visibleFormTabs[0] : "";
     }
   }
 

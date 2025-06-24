@@ -1,10 +1,11 @@
 import { Location } from '@angular/common';
 import { Component } from '@angular/core';
 import { Router } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
 
 @Component({
   selector: 'app-add-membership-offer',
-  imports: [],
+  imports: [TranslateModule],
   templateUrl: './add-membership-offer.component.html',
 
 })

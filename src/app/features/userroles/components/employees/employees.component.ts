@@ -1,12 +1,11 @@
 import { CommonModule } from "@angular/common";
 import { Component } from "@angular/core";
-import { ChangeShiftModalComponent } from "../change-shift-modal/change-shift-modal.component";
-import { AssignShiftModalComponent } from "../assign-shift-modal/assign-shift-modal.component";
-import { CreateEmployeeModalComponent } from "../create-employee-modal/create-employee-modal.component";
+import { CreateEmployeeModalComponent } from "../../../../shared/create-employee-modal/create-employee-modal.component";
+import { TranslateModule } from "@ngx-translate/core";
 
 @Component({
   selector: "employees",
-  imports: [CommonModule,CreateEmployeeModalComponent],
+  imports: [CommonModule, CreateEmployeeModalComponent, TranslateModule],
   templateUrl: "./employees.component.html",
 })
 export class EmployeesComponent {
@@ -22,6 +21,7 @@ export class EmployeesComponent {
     { id: "009", name: "Bilal Khan", role: "Assistant", counterId: "1009" },
     { id: "010", name: "Nida Iqbal", role: "Cashier", counterId: "1010" },
   ];
+  
   public showModal = false;
 
   openModal() {

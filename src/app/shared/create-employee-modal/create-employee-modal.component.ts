@@ -1,13 +1,15 @@
 import { CommonModule } from "@angular/common";
-import { Component, Output, EventEmitter } from "@angular/core";
+import { Component, Output, EventEmitter, Input } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { countries } from "../../../../utils/country-codes";
+import { countries } from "../../utils/country-codes";
+import { TranslateModule } from "@ngx-translate/core";
 @Component({
   selector: "app-create-employee-modal",
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: "./create-employee-modal.component.html",
 })
 export class CreateEmployeeModalComponent {
+  @Input() buttonText: string = "Save";
   @Output() close = new EventEmitter<boolean>();
   public countries: any[] = countries;
   public selectedDialCode: string = "+92";

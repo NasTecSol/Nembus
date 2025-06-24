@@ -35,6 +35,15 @@ export class AddProductComponent {
     "Prices",
   ];
   public roleActiveTab: string = "Item Details";
+  tabTranslationMap:any = {
+    'Item Details': 'INVENTORY.ITEM_DETAILS',
+    'Dimensions': 'INVENTORY.DIMENSIONS',
+    'Inventory Details': 'INVENTORY.INVENTORY_DETAILS',
+    'Tax Info': 'INVENTORY.TAX_INFO',
+    'WholeSale & UoM': 'INVENTORY.WHOLESALE_UOM',
+    'Prices': 'INVENTORY.PRICES',
+  };
+
   constructor(private location:Location){
   }
 

@@ -1,8 +1,9 @@
 import { Component, Output, EventEmitter } from "@angular/core";
+import { TranslateModule } from "@ngx-translate/core";
 
 @Component({
   selector: "change-shift-modal",
-  imports: [],
+  imports: [TranslateModule],
   templateUrl: "./change-shift-modal.component.html",
 })
 export class ChangeShiftModalComponent {

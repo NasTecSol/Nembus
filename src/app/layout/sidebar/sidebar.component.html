@@ -1,22 +1,33 @@
-<aside class=" bg-primary px-2 py-1">
-    <div class="flex items-center ml-3 mt-3">
-            <img src="images/logo.svg" class="w-32 h-16" alt='dashboard logo' />
-    </div>
-    <div class="mt-4">
-        <nav class="flex flex-col items-start space-y-2 text-secondary-bold">
-            <a *ngFor="let item of menuItems" [routerLink]="item.path" routerLinkActive="bg-secondary text-primary"
-                class="w-full gap-2 px-3 py-2 rounded-lg hover:bg-secondary/10 hover:text-white">
-                <div class="space-x-2">
-                    <i [class]="item.icon"></i>
-                    <span translate>{{ item.name }}</span>
-                </div>
-            </a>
-            <a (click)="logout()" class="w-full gap-2 px-3 py-2 rounded-lg hover:bg-secondary/10 hover:text-white">
-                <div class="space-x-2">
-                    <i class="fas fa-sign-out-alt"></i>
-                    <span translate>Log Out</span>
-                </div>
-            </a>
-        </nav>
-    </div>
+<aside class="bg-primary px-2 py-1">
+  <div class="flex items-center ml-3 mt-3">
+    <img src="images/logo.svg" class="w-32 h-16" alt="dashboard logo" />
+  </div>
+
+  <div class="mt-4 ml-4">
+    <nav class="flex flex-col items-start space-y-2 text-secondary-bold">
+      <a
+        *ngFor="let item of menuItems"
+        [routerLink]="item.path"
+        routerLinkActive
+        #rla="routerLinkActive"
+        class="pl-2 pr-5 py-2 rounded-lg min-h-6"
+        [ngClass]="{
+          'animate-slide-right-tab bg-secondary text-primary': rla.isActive,
+          'animate-slide-left-tab bg-primary text-secondary': !rla.isActive
+        }"
+      >
+        <div class="space-x-4 flex items-center">
+         <i [ngClass]="[item.icon, 'text-lg']"></i>
+          <span>{{ item.name | translate }}</span>
+        </div>
+      </a>
+
+      <a (click)="logout()" class="w-full gap-2 px-3 py-2 rounded-lg">
+        <div class="space-x-2 flex items-center">
+          <i class="fas fa-sign-out-alt"></i>
+          <span>{{ 'SIDEBAR.LOG_OUT' | translate }}</span>
+        </div>
+      </a>
+    </nav>
+  </div>
 </aside>

@@ -3,9 +3,9 @@
     <table class="product-table permission-table">
       <thead>
         <tr class="text-left table-divider">
-          <th>Name</th>
-          <th>Module</th>
-          <th>Authorities</th>
+          <th>{{ 'USER_ROLES.NAME' | translate }}</th>
+          <th>{{ 'USER_ROLES.MODULE' | translate }}</th>
+          <th>{{ 'USER_ROLES.PERMISSIONS' | translate }}</th>
         </tr>
       </thead>
       <tbody>
@@ -14,9 +14,9 @@
           *ngFor="let item of tableData; let i = index"
         >
           <td>{{ item.name }}</td>
-          <td >{{ item.module }}</td>
+          <td>{{ item.module }}</td>
           <td class="relative">
-            <a (click)="toggleDropdown(i)">
+            <a (click)="toggleDropdown(i)" class="cursor-pointer inline-flex items-center gap-2">
               <p>{{ item.selectedAuthority }}</p>
               <i
                 class="fa fa-sort-down"
@@ -25,16 +25,16 @@
             </a>
 
             <!-- Dropdown -->
-            <div *ngIf="dropdownOpenIndex === i"
-              class="dropdown-wrapper"
-            >
-              <p *ngFor="let authority of item.authorities"
+            <div *ngIf="dropdownOpenIndex === i" class="dropdown-wrapper">
+              <p
+                *ngFor="let authority of item.authorities"
                 (click)="selectAuthority(i, authority)"
+                class="cursor-pointer hover:bg-gray-100 px-2 py-1 rounded"
               >
                 <span>{{ authority }}</span>
                 <i
                   *ngIf="authority === item.selectedAuthority"
-                  class="fa fa-check"
+                  class="fa fa-check text-green-500 ml-2"
                 ></i>
               </p>
             </div>

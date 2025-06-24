@@ -1,35 +1,30 @@
 <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/10">
-    <div class="bg-white-snow rounded-3xl max-w-[600px] w-full py-10 px-16 relative">
-        <div class="flex flex-col gap-8">
-            <h3 class="text-2xl font-semibold">
-                Change Employee shifts
-            </h3>
-            <div class="mt-3">
-                <label class="modal-label">From Time</label>
-                <div class="flex items-center gap-4">
-                    <input class="modal-input" type="time" placeholder="select">
-                    <span class="text-gray-border text-base">To</span>
-                    <input class="modal-input" type="time" placeholder="select">
-                </div>
-            </div>
-            <div class="mt-3">
-                <label class="modal-label">From Date</label>
-                <div class="flex items-center gap-4">
-                    <input class="modal-input" type="date" placeholder="select">
-                    <span class="text-gray-border text-base">To</span>
-                    <input class="modal-input" type="date" placeholder="select">
-                </div>
-            </div>
+  <div class="bg-white-snow rounded-3xl max-w-[600px] w-full py-10 px-16 relative">
+    <div class="flex flex-col gap-8">
+      <h3 class="text-2xl font-semibold" translate>USER_ROLES.CHANGE_EMPLOYEE_SHIFT</h3>
 
-            <div class="flex justify-center gap-4">
-                <button (click)="confirm()" class="btn-modal">
-                    Change
-                </button>
-
-                <button (click)="cancel()" class="btn-modal bg-white text-primary">
-                    cancel
-                </button>
-            </div>
+      <div class="mt-3">
+        <label class="modal-label" translate>USER_ROLES.FROM_TIME</label>
+        <div class="flex items-center gap-4">
+          <input class="modal-input" type="time" placeholder="{{ 'USER_ROLES.SELECT' | translate }}" />
+          <span class="text-gray-border text-base" translate>USER_ROLES.TO</span>
+          <input class="modal-input" type="time" placeholder="{{ 'USER_ROLES.SELECT' | translate }}" />
         </div>
+      </div>
+
+      <div class="mt-3">
+        <label class="modal-label" translate>USER_ROLES.FROM_DATE</label>
+        <div class="flex items-center gap-4">
+          <input class="modal-input" type="date" placeholder="{{ 'USER_ROLES.SELECT' | translate }}" />
+          <span class="text-gray-border text-base" translate>USER_ROLES.TO</span>
+          <input class="modal-input" type="date" placeholder="{{ 'USER_ROLES.SELECT' | translate }}" />
+        </div>
+      </div>
+
+      <div class="flex justify-center gap-4">
+        <button (click)="confirm()" class="btn-modal" translate>USER_ROLES.CHANGE</button>
+        <button (click)="cancel()" class="btn-modal bg-white text-primary" translate>USER_ROLES.CANCEL</button>
+      </div>
     </div>
+  </div>
 </div>

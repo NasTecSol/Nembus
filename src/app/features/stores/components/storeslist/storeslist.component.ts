@@ -21,6 +21,14 @@ export class StoreslistComponent {
     "Shifts",
     "Settings",
   ];
+  public tabTranslationMap: any = {
+  "General": "GENERAL",
+  "Accounting": "ACCOUNTING",
+  "Employees": "EMPLOYEES",
+  "Cash Counters": "CASH_COUNTERS",
+  "Shifts": "SHIFTS_TAB",
+  "Settings": "SETTINGS"
+};
   public activeTab: string = "General";
 
   public showAddEmployeeForm: boolean = false;

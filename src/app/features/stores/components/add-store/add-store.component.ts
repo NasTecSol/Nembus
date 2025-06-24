@@ -2,10 +2,16 @@ import { CommonModule, Location } from "@angular/common";
 import { Component } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
+import { CreateEmployeeModalComponent } from "../../../../shared/create-employee-modal/create-employee-modal.component";
 
 @Component({
   selector: "app-add-store",
-  imports: [CommonModule, FormsModule,TranslateModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    TranslateModule,
+    CreateEmployeeModalComponent,
+  ],
   templateUrl: "./add-store.component.html",
 })
 export class AddStoreComponent {
@@ -17,6 +23,15 @@ export class AddStoreComponent {
     "Cash Counters",
     "Inventory",
   ];
+
+  public storeTabTranslationMap: any = {
+    General: "STORES_LOCATIONS.GENERAL",
+    Accounting: "STORES_LOCATIONS.ACCOUNTING",
+    Shifts: "STORES_LOCATIONS.SHIFTS_TAB",
+    Employees: "STORES_LOCATIONS.EMPLOYEES",
+    "Cash Counters": "STORES_LOCATIONS.CASH_COUNTERS",
+    Inventory: "STORES_LOCATIONS.INVENTORY",
+  };
 
   public employees = [
     { id: "E001", name: "Amir Syafiq", surname: "Syafiq", position: "Manager" },
@@ -45,6 +60,8 @@ export class AddStoreComponent {
 
   public storeActiveTab: string = this.storeTabs[0];
   public currentActiveTabIndex: number = 0;
+  public isShiftAdded: boolean = false;
+  public isCashCounterAdded: boolean = false;
   constructor(private location: Location) {}
 
   setActiveTab(tab: string) {
@@ -71,5 +88,31 @@ export class AddStoreComponent {
   }
   goBack() {
     this.location.back();
+  }
+  addShift() {
+    this.isShiftAdded = true;
+  }
+  deleteShift() {
+    this.isShiftAdded = !this.isShiftAdded;
+  }
+  addCashCounter(){
+    this.isCashCounterAdded = true
+  }
+  deleteCashCounter(){
+    this.isCashCounterAdded = !this.isCashCounterAdded;
+  }
+  public showModal = false;
+
+  openModal() {
+    this.showModal = true;
+  }
+
+  confirmCreateEmployee(confirmed: boolean) {
+    this.showModal = false;
+    if (confirmed) {
+      console.log("Employee is added");
+    } else {
+      console.log("Cancelled");
+    }
   }
 }

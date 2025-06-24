@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { Component } from "@angular/core";
+import { Component,ElementRef, HostListener } from "@angular/core";
 import { TranslateService, TranslateModule } from "@ngx-translate/core";
 import { AuthService } from "../../core/services/auth.service";
 import { Router } from "@angular/router";
@@ -18,7 +18,8 @@ export class HeaderComponent {
   constructor(
     private translate: TranslateService,
     private router: Router,
-    private authService: AuthService
+    private authService: AuthService,
+     private eRef: ElementRef 
   ) {
     const savedLang = localStorage.getItem('preferredLanguage') || 'en';
     this.currentLang = savedLang;
@@ -26,7 +27,7 @@ export class HeaderComponent {
     this.translate.use(savedLang);
 
     // Optional: Set direction for RTL languages
-    // document.documentElement.dir = savedLang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.dir = savedLang === 'ar' ? 'rtl' : 'ltr';
   }
 
   toggleLanguageDropdown() {
@@ -49,6 +50,15 @@ export class HeaderComponent {
     this.languageDropdownOpen = false;
 
     // Optional: Set direction for RTL languages
-    // document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }
+
+  // 👇 Close dropdowns if click is outside the component
+  @HostListener('document:click', ['$event'])
+  onClickOutside(event: MouseEvent) {
+    if (!this.eRef.nativeElement.contains(event.target)) {
+      this.languageDropdownOpen = false;
+      this.userProfileOpen = false;
+    }
   }
 }

@@ -1,9 +1,10 @@
 import { CommonModule } from "@angular/common";
 import { Component } from "@angular/core";
+import { TranslateModule } from "@ngx-translate/core";
 
 @Component({
   selector: "add-item-detail",
-  imports: [CommonModule],
+  imports: [CommonModule,TranslateModule],
   templateUrl: "./item-detail.component.html",
 })
 export class ItemDetailComponent {

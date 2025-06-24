@@ -3,32 +3,23 @@ import { Component } from "@angular/core";
 import { Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { CheckIconComponent } from "../../../../shared/icons/check.component";
-import { ItemDetailComponent } from "../add-product/components/item-detail/item-detail.component";
-import { DimensionComponent } from "../add-product/components/dimension/dimension.component";
-import { InventoryDetailComponent } from "../add-product/components/inventory-detail/inventory-detail.component";
-import { TaxInfoComponent } from "../add-product/components/tax-info/tax-info.component";
-import { WholesaleComponent } from "../add-product/components/wholesale/wholesale.component";
-import { PriceComponent } from "../add-product/components/price/price.component";
 
 @Component({
   selector: "app-product-detail",
-  imports: [
-    CommonModule,
-    TranslateModule,
-    CheckIconComponent,
-  ],
+  imports: [CommonModule, TranslateModule, CheckIconComponent],
   templateUrl: "./product-detail.component.html",
 })
 export class ProductDetailComponent {
   public tabs: string[] = [
-    "Item Details",
-    "Dimensions",
-    "Inventory Details",
-    "Tax Info",
-    "WholeSale & UoM",
-    "Pricing",
+    "INVENTORY.ITEM_DETAILS",
+    "INVENTORY.DIMENSIONS",
+    "INVENTORY.INVENTORY_DETAILS",
+    "INVENTORY.TAX_INFO",
+    "INVENTORY.WHOLESALE_UOM",
+    "INVENTORY.PRICING",
   ];
-  public activeTab: string = "Item Details";
+
+  public activeTab: string = this.tabs[0];
   public product: any;
   constructor(private router: Router, private location: Location) {
     // Try to get navigation state data here

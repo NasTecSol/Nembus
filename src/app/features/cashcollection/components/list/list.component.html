@@ -1,209 +1,170 @@
 <section class="min-h-screen mb-5">
-    <div class="container px-3 py-1">
-        <h2 translate>
-            Cash Collection
-        </h2>
-        <div class="my-3 gap-2 flex flex-col md:flex-row justify-between items-center animate-fade-in">
-            <div class="tabs-container" role="tablist">
-                <button *ngFor="let tab of tabs; let i = index" (click)="setActiveTab(tab)" class="btn-tab" [ngClass]="[
-                        activeTab === tab ? 'btn-tab-active rounded-lg' : 'btn-tab-not-active',
-                        
-                    ]">
-                    {{ tab }}
-                </button>
-            </div>
-            <button class="relative mr-2 w-full md:w-1/4 text-end text-primary text-lg">
-                Sort by <i class="fa fa-calendar-days text-3xl ml-2"></i>
-                <input #dateInput type="datetime-local"
-                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-            </button>
-        </div>
-        <div class="grid grid-cols-1 my-4 dashboard-card rounded-2xl shadow-lg border-secondary overflow-x-auto animate-slide-diagonal-down">
-            <div class="md:min-h-screen">
-                <table *ngIf="activeTab==='Daily Cash'" class="product-table">
-                <thead>
-                    <tr class="table-heading-row text-dark-bold-lg">
+  <div class="container px-3 py-1">
+    <h2><span translate>CASH_COLLECTION.TITLE</span></h2>
 
-                        <th class="border-l-0">EMP ID</th>
-                        <th>EMP Name</th>
-                        <th>Daily Collection</th>
-                        <th>Cash</th>
-                        <th>Card</th>
-                        <th>Coupons</th>
-                        <th>Receipt</th>
-                        <th>Leftover Amount</th>
-                        <th>Difference</th>
-                        <th>Net Total</th>
-                        <th class="border-r-0">Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr *ngFor="let cash of dailyCash; let i = index" (click)="goToDetails(cash)"
-                        class="text-[#666666] table-body-row cursor-pointer">
-                        <td class="border-l-0">{{ cash.empId }}</td>
-                        <td>{{ cash.empName }}</td>
-                        <td>{{ cash.dailyCollection }}</td>
-                        <td>{{ cash.cash }}</td>
-                        <td>{{ cash.card }}</td>
-                        <td>{{ cash.coupens }}</td>
-                        <td>{{ cash.receipt }}</td>
-                        <td>{{ cash.leftoverAmount }}</td>
-                        <td class="text-red-difference">{{ cash.difference }}</td>
-                        <td>{{ cash.netTotal }}</td>
-                        <td class="border-r-0 status">
-                            <span *ngIf="cash.status === 'Pending'" class="pending">
-                                {{ cash.status }}
-                            </span>
-                            <span *ngIf="cash.status === 'Submitted'" class="submitted">
-                                {{ cash.status }}
-                            </span>
-                            <span *ngIf="cash.status === 'Approval Pending'" class="pending-approval">
-                                {{ cash.status }}
-                            </span>
-                            <span *ngIf="cash.status === 'Re-Count'" class="recount">
-                                {{ cash.status }}
-                            </span>
-                        </td>
-
-                    </tr>
-                </tbody>
-            </table>
-            <table *ngIf="activeTab==='Bank Deposits'" class="product-table">
-                <thead>
-                    <tr class="table-heading-row text-dark-bold-lg">
-                        <th class="border-l-0">EMP ID</th>
-                        <th>EMP Name</th>
-                        <th>Submitted</th>
-                        <th class="border-r-0">Balance</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr *ngFor="let item of bankDeposit; let i = index" class="text-[#666666] table-body-row">
-                        <td class="border-l-0">{{ item.empId }}</td>
-                        <td>{{ item.empName }}</td>
-                        <td>{{ item.submitted }}</td>
-                        <td class="border-r-0">
-                            {{item.balance}}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-            <table *ngIf="activeTab==='Employee Reports'" class="product-table">
-                <thead>
-                    <tr class="table-heading-row text-dark-bold-lg">
-
-                        <th class="border-l-0">EMP ID</th>
-                        <th>EMP Name</th>
-                        <th>Balance</th>
-                        <th>Cash</th>
-                        <th>Card</th>
-                        <th>Coupons</th>
-                        <th>Receipt</th>
-                        <th>Leftover Amount</th>
-                        <th>Difference</th>
-                        <th>Net Total</th>
-                        <th class="border-r-0">Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr *ngFor="let item of empReports; let i = index" class="text-[#666666] table-body-row">
-                        <td class="border-l-0">{{ item.empId }}</td>
-                        <td>{{ item.empName }}</td>
-                        <td>{{ item.balance }}</td>
-                        <td>{{ item.cash }}</td>
-                        <td>{{ item.card }}</td>
-                        <td>{{ item.coupens }}</td>
-                        <td>{{ item.receipt }}</td>
-                        <td>{{ item.leftoverAmount }}</td>
-                        <td class="text-red-difference">{{ item.difference }}</td>
-                        <td>{{ item.netTotal }}</td>
-                        <td class="border-r-0 status">
-                            <span *ngIf="item.status === 'Pending'" class="pending">
-                                {{ item.status }}
-                            </span>
-                            <span *ngIf="item.status === 'Submitted'" class="submitted">
-                                {{ item.status }}
-                            </span>
-                            <span *ngIf="item.status === 'Approval Pending'" class="pending-approval">
-                                {{ item.status }}
-                            </span>
-                            <span *ngIf="item.status === 'Re-Count'" class="recount">
-                                {{ item.status }}
-                            </span>
-                        </td>
-
-                    </tr>
-                </tbody>
-            </table>
-            <table *ngIf="activeTab==='Cash Counters'" class="product-table">
-                <thead>
-                    <tr class="table-heading-row text-dark-bold-lg">
-                        <th class="border-l-0">Counter ID</th>
-                        <th>Assigned Cashiers</th>
-                        <th>Balance</th>
-                        <th>Cash</th>
-                        <th>Card</th>
-                        <th>Coupons</th>
-                        <th>Receipt</th>
-                        <th>Leftover Amount</th>
-                        <th>Difference</th>
-                        <th>Net Total</th>
-                        <th class="border-r-0">Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr *ngFor="let item of cashCounters; let i = index" class="text-[#666666] table-body-row">
-                        <td class="border-l-0">{{ item.counterId }}</td>
-                        <td>
-                            <div class="tooltip">
-                                <ng-container *ngFor="let cashier of item.assignedCashiers; let idx = index">
-                                    <div class="relative group -ml-2 first:ml-0">
-                                        <img [src]="cashier.avatar" alt="Cashier avatar" />
-                                        <!-- Tooltip -->
-                                        <div class="tooltip-text">
-                                            {{ cashier.name }}
-                                        </div>
-                                    </div>
-                                </ng-container>
-
-                                <!-- Counter badge with tooltip -->
-                                <div class="relative group -ml-2">
-                                    <div class="badge">
-                                        +{{ item.assignedCashiers.length }}
-                                    </div>
-                                    <div class="tooltip-text">
-                                        {{ item.assignedCashiers.length }} Cashiers
-                                    </div>
-                                </div>
-                            </div>
-
-                        </td>
-                        <td>{{ item.balance }}</td>
-                        <td>{{ item.cash }}</td>
-                        <td>{{ item.card }}</td>
-                        <td>{{ item.coupens }}</td>
-                        <td>{{ item.receipt }}</td>
-                        <td>{{ item.leftoverAmount }}</td>
-                        <td class="text-red-difference">{{ item.difference }}</td>
-                        <td>{{ item.netTotal }}</td>
-                        <td class="border-r-0 status">
-                            <span *ngIf="item.status === 'Pending'" class="pending">
-                                {{ item.status }}
-                            </span>
-                            <span *ngIf="item.status === 'Submitted'" class="pending-approval">
-                                {{ item.status }}
-                            </span>
-                            <span *ngIf="item.status === 'Approval Pending'" class="submitted">
-                                {{ item.status }}
-                            </span>
-                            <span *ngIf="item.status === 'Re-Count'" class="recount">
-                                {{ item.status }}
-                            </span>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-            </div>
-        </div>
+    <div class="my-3 gap-2 flex flex-col md:flex-row justify-between items-center animate-fade-in">
+      <div class="tabs-container" role="tablist">
+        <button *ngFor="let tab of tabs; let i = index" (click)="setActiveTab(tab)" class="btn-tab" [ngClass]="[
+                activeTab === tab ? 'btn-tab-active rounded-lg' : 'btn-tab-not-active'
+            ]">
+          {{ cashCollectionTabTranslationMap[tab] | translate }}
+        </button>
+      </div>
+      <button class="relative mr-2 w-full md:w-1/4 text-end text-primary text-lg">
+        <span translate>CASH_COLLECTION.SORT_BY</span>
+        <i class="fa fa-calendar-days text-3xl ml-2"></i>
+        <input #dateInput type="datetime-local" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+      </button>
     </div>
+
+    <div class="grid grid-cols-1 my-4 dashboard-card rounded-2xl shadow-lg border-secondary overflow-x-auto animate-slide-diagonal-down">
+      <div class="md:min-h-screen">
+        <table *ngIf="activeTab==='Daily Cash'" class="product-table">
+          <thead>
+            <tr class="table-heading-row text-dark-bold-lg">
+              <th class="border-l-0"><span translate>CASH_COLLECTION.EMP_ID</span></th>
+              <th><span translate>CASH_COLLECTION.EMP_NAME</span></th>
+              <th><span translate>CASH_COLLECTION.DAILY_COLLECTION</span></th>
+              <th><span translate>CASH_COLLECTION.CASH</span></th>
+              <th><span translate>CASH_COLLECTION.CARD</span></th>
+              <th><span translate>CASH_COLLECTION.COUPONS</span></th>
+              <th><span translate>CASH_COLLECTION.RECEIPT</span></th>
+              <th><span translate>CASH_COLLECTION.LEFTOVER_AMOUNT</span></th>
+              <th><span translate>CASH_COLLECTION.DIFFERENCE</span></th>
+              <th><span translate>CASH_COLLECTION.NET_TOTAL</span></th>
+              <th class="border-r-0"><span translate>CASH_COLLECTION.STATUS</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let cash of dailyCash" (click)="goToDetails(cash)" class="text-[#666666] table-body-row cursor-pointer">
+              <td class="border-l-0">{{ cash.empId }}</td>
+              <td>{{ cash.empName }}</td>
+              <td>{{ cash.dailyCollection }}</td>
+              <td>{{ cash.cash }}</td>
+              <td>{{ cash.card }}</td>
+              <td>{{ cash.coupens }}</td>
+              <td>{{ cash.receipt }}</td>
+              <td>{{ cash.leftoverAmount }}</td>
+              <td class="text-red-difference">{{ cash.difference }}</td>
+              <td>{{ cash.netTotal }}</td>
+              <td class="border-r-0 status">
+                <span *ngIf="cash.status === 'Pending'" class="pending"><span translate>CASH_COLLECTION.PENDING</span></span>
+                <span *ngIf="cash.status === 'Submitted'" class="submitted"><span translate>CASH_COLLECTION.SUBMITTED</span></span>
+                <span *ngIf="cash.status === 'Approval Pending'" class="pending-approval"><span translate>CASH_COLLECTION.APPROVAL_PENDING</span></span>
+                <span *ngIf="cash.status === 'Re-Count'" class="recount"><span translate>CASH_COLLECTION.RE_COUNT</span></span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <table *ngIf="activeTab==='Bank Deposits'" class="product-table">
+          <thead>
+            <tr class="table-heading-row text-dark-bold-lg">
+              <th class="border-l-0"><span translate>CASH_COLLECTION.EMP_ID</span></th>
+              <th><span translate>CASH_COLLECTION.EMP_NAME</span></th>
+              <th><span translate>CASH_COLLECTION.SUBMITTED</span></th>
+              <th class="border-r-0"><span translate>CASH_COLLECTION.BALANCE</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of bankDeposit" class="text-[#666666] table-body-row">
+              <td class="border-l-0">{{ item.empId }}</td>
+              <td>{{ item.empName }}</td>
+              <td>{{ item.submitted }}</td>
+              <td class="border-r-0">{{ item.balance }}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <table *ngIf="activeTab==='Employee Reports'" class="product-table">
+          <thead>
+            <tr class="table-heading-row text-dark-bold-lg">
+              <th class="border-l-0"><span translate>CASH_COLLECTION.EMP_ID</span></th>
+              <th><span translate>CASH_COLLECTION.EMP_NAME</span></th>
+              <th><span translate>CASH_COLLECTION.BALANCE</span></th>
+              <th><span translate>CASH_COLLECTION.CASH</span></th>
+              <th><span translate>CASH_COLLECTION.CARD</span></th>
+              <th><span translate>CASH_COLLECTION.COUPONS</span></th>
+              <th><span translate>CASH_COLLECTION.RECEIPT</span></th>
+              <th><span translate>CASH_COLLECTION.LEFTOVER_AMOUNT</span></th>
+              <th><span translate>CASH_COLLECTION.DIFFERENCE</span></th>
+              <th><span translate>CASH_COLLECTION.NET_TOTAL</span></th>
+              <th class="border-r-0"><span translate>CASH_COLLECTION.STATUS</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of empReports" class="text-[#666666] table-body-row">
+              <td class="border-l-0">{{ item.empId }}</td>
+              <td>{{ item.empName }}</td>
+              <td>{{ item.balance }}</td>
+              <td>{{ item.cash }}</td>
+              <td>{{ item.card }}</td>
+              <td>{{ item.coupens }}</td>
+              <td>{{ item.receipt }}</td>
+              <td>{{ item.leftoverAmount }}</td>
+              <td class="text-red-difference">{{ item.difference }}</td>
+              <td>{{ item.netTotal }}</td>
+              <td class="border-r-0 status">
+                <span *ngIf="item.status === 'Pending'" class="pending"><span translate>CASH_COLLECTION.PENDING</span></span>
+                <span *ngIf="item.status === 'Submitted'" class="submitted"><span translate>CASH_COLLECTION.SUBMITTED_STATUS</span></span>
+                <span *ngIf="item.status === 'Approval Pending'" class="pending-approval"><span translate>CASH_COLLECTION.APPROVAL_PENDING</span></span>
+                <span *ngIf="item.status === 'Re-Count'" class="recount"><span translate>CASH_COLLECTION.RE_COUNT</span></span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <table *ngIf="activeTab==='Cash Counters'" class="product-table">
+          <thead>
+            <tr class="table-heading-row text-dark-bold-lg">
+              <th class="border-l-0"><span translate>CASH_COLLECTION.COUNTER_ID</span></th>
+              <th><span translate>CASH_COLLECTION.ASSIGNED_CASHIERS</span></th>
+              <th><span translate>CASH_COLLECTION.BALANCE</span></th>
+              <th><span translate>CASH_COLLECTION.CASH</span></th>
+              <th><span translate>CASH_COLLECTION.CARD</span></th>
+              <th><span translate>CASH_COLLECTION.COUPONS</span></th>
+              <th><span translate>CASH_COLLECTION.RECEIPT</span></th>
+              <th><span translate>CASH_COLLECTION.LEFTOVER_AMOUNT</span></th>
+              <th><span translate>CASH_COLLECTION.DIFFERENCE</span></th>
+              <th><span translate>CASH_COLLECTION.NET_TOTAL</span></th>
+              <th class="border-r-0"><span translate>CASH_COLLECTION.STATUS</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of cashCounters" class="text-[#666666] table-body-row">
+              <td class="border-l-0">{{ item.counterId }}</td>
+              <td>
+                <div class="tooltip">
+                  <ng-container *ngFor="let cashier of item.assignedCashiers">
+                    <div class="relative group -ml-2 first:ml-0">
+                      <img [src]="cashier.avatar" alt="Cashier avatar" />
+                      <div class="tooltip-text">{{ cashier.name }}</div>
+                    </div>
+                  </ng-container>
+                  <div class="relative group -ml-2">
+                    <div class="badge">+{{ item.assignedCashiers.length }}</div>
+                    <div class="tooltip-text"><span translate>CASH_COLLECTION.TOOLTIP_MORE_CASHIERS</span></div>
+                  </div>
+                </div>
+              </td>
+              <td>{{ item.balance }}</td>
+              <td>{{ item.cash }}</td>
+              <td>{{ item.card }}</td>
+              <td>{{ item.coupens }}</td>
+              <td>{{ item.receipt }}</td>
+              <td>{{ item.leftoverAmount }}</td>
+              <td class="text-red-difference">{{ item.difference }}</td>
+              <td>{{ item.netTotal }}</td>
+              <td class="border-r-0 status">
+                <span *ngIf="item.status === 'Pending'" class="pending"><span translate>CASH_COLLECTION.PENDING</span></span>
+                <span *ngIf="item.status === 'Submitted'" class="pending-approval"><span translate>CASH_COLLECTION.SUBMITTED_STATUS</span></span>
+                <span *ngIf="item.status === 'Approval Pending'" class="submitted"><span translate>CASH_COLLECTION.APPROVAL_PENDING</span></span>
+                <span *ngIf="item.status === 'Re-Count'" class="recount"><span translate>CASH_COLLECTION.RE_COUNT</span></span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 </section>

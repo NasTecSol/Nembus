@@ -28,6 +28,14 @@ export class PromotionsListComponent {
     "Membership Points",
   ];
 
+  public promotionsTab: any = {
+    "Promotions": "PROMOTIONS.PROMOTIONS",
+    "Discount Offers": "PROMOTIONS.DISCOUNT_OFFERS",
+    "Coupons": "PROMOTIONS.COUPONS",
+    "Membership Points": "PROMOTIONS.MEMBERSHIP_POINTS"
+};
+
+
   public activeTab: string = this.tabs[0];
 
   public couponTabs: string[] = ["Coupons", "Coupon Types"];

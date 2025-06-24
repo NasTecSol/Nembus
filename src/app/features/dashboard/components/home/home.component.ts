@@ -1,4 +1,5 @@
 // starter.component.ts
+import { CommonModule } from "@angular/common";
 import { Component, ViewChild, OnInit } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
 import {
@@ -38,7 +39,7 @@ export type LineChartOptions = {
 
 @Component({
   selector: "app-home",
-  imports: [NgApexchartsModule,TranslateModule],
+  imports: [CommonModule,NgApexchartsModule,TranslateModule],
   templateUrl: "./home.component.html",
 })
 export class HomeComponent {
@@ -106,6 +107,21 @@ export class HomeComponent {
       ],
     },
   };
+   public topItems = [
+    { code: 'A001', desc: 'Olive Oil' },
+    { code: 'A002', desc: 'Rice 10kg' },
+    { code: 'A003', desc: 'Sugar 5kg' },
+    { code: 'A004', desc: 'Wheat Flour' },
+    { code: 'A005', desc: 'Milk Pack' }
+  ];
+
+  public stockItems = [
+    { name: 'Tomato', qty: '2 kg' },
+    { name: 'Potato', qty: '5 kg' },
+    { name: 'Cooking Oil', qty: '1 L' },
+    { name: 'Salt', qty: 'Out of stock' },
+    { name: 'Onion', qty: '3 kg' }
+  ];
 
   ngOnInit(): void {
     // run-time updates (optional)

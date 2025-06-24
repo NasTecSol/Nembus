@@ -6,7 +6,8 @@
                     <i class="fa fa-circle-chevron-left btn-back"></i>
                 </button>
             </div>
-            <h2 translate>Add New Purchase Order</h2>
+            <h2 translate>PURCHASING.ADD_NEW_ORDER</h2>
+
         </div>
         <div
             class="md:px-5 dashboard-card flex-grow rounded-2xl shadow-lg border-secondary flex flex-col justify-between mb-10 pb-10 ">
@@ -14,81 +15,86 @@
                 <div class="flex-grow">
                     <!-- First Grid Section -->
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+
                         <div class="form-group">
-                            <label class="block">Select Supplier</label>
+                            <label class="block" translate>PURCHASING.SELECT_SUPPLIER</label>
                             <select name="" class="input border-white-light" value="">
-                                <option value="">Search by ID</option>
-                                <option value="first">First</option>
-                                <option value="second">Second</option>
+                                <option value="" translate>PURCHASING.SEARCH_BY_ID</option>
                             </select>
                         </div>
 
                         <div class="form-group">
-                            <label>Reference Number</label>
-                            <input class="input border-white-light" name="" value="" type="text" placeholder="Enter"
-                                required />
+                            <label translate>PURCHASING.REFERENCE_NO</label>
+                            <input class="input border-white-light" name="" value="" type="text"
+                                placeholder="{{ 'PURCHASING.ENTER' | translate }}" required />
                         </div>
 
                         <div class="form-group">
-                            <label>Invoice Number</label>
-                            <input class="input border-white-light" name="" type="number" value="" placeholder="Enter"
-                                required />
+                            <label translate>PURCHASING.INVOICE_NO</label>
+                            <input class="input border-white-light" name="" type="number" value=""
+                                placeholder="{{ 'PURCHASING.ENTER' | translate }}" required />
                         </div>
 
                         <div class="form-group">
-                            <label>Posting Date</label>
-                            <input class="input border-white-light" name="" type="date" value="" placeholder="Enter"
-                                required />
+                            <label translate>PURCHASING.POSTING_DATE</label>
+                            <input class="input border-white-light" name="" type="date" value=""
+                                placeholder="{{ 'PURCHASING.ENTER' | translate }}" required />
                         </div>
+
                         <div class="form-group">
-                            <label>Delivery Date</label>
-                            <input class="input border-white-light" name="" type="date" value="" placeholder="Enter"
-                                required />
+                            <label translate>PURCHASING.DELIVERY_DATE</label>
+                            <input class="input border-white-light" name="" type="date" value=""
+                                placeholder="{{ 'PURCHASING.ENTER' | translate }}" required />
                         </div>
+
                     </div>
+
 
                     <!-- Second Grid Section -->
                     <div class="form-row">
                         <div class="form-group">
-                            <label class="block">Add Products</label>
+                            <label class="block" translate>PURCHASING.ADD_PRODUCTS</label>
                             <input class="input border-white-light hover:cursor-pointer" type="text"
-                                placeholder="Search by ID" (click)="openProductModal()" readonly />
+                                placeholder="{{ 'PURCHASING.SEARCH_BY_ID' | translate }}" (click)="openProductModal()"
+                                readonly />
                         </div>
-
 
                         <div class="form-group">
-                            <label>Due Date</label>
+                            <label translate>PURCHASING.DUE_DATE</label>
                             <input name="" class="input border-white-light" type="date" value=""
-                                placeholder="Write something" required />
+                                placeholder="{{ 'PURCHASING.WRITE_SOMETHING' | translate }}" required />
                         </div>
                     </div>
+
                 </div>
 
                 <div class="my-4 md:mt-8">
                     <p class="flex items-center gap-10">
-                        <span class="font-semibold text-xl">Added Products</span>
-                        <span class="text-slate-gray">Total Products:<span
-                                class="text-black font-semibold">&nbsp;1</span> </span>
-
+                        <span class="font-semibold text-xl" translate>PURCHASING.ADDED_PRODUCTS</span>
+                        <span class="text-slate-gray" translate>
+                            {{ 'PURCHASING.TOTAL_PRODUCTS' | translate }}<span
+                                class="text-black font-semibold">&nbsp;1</span>
+                        </span>
                     </p>
                 </div>
+
                 <div class="table-divider"></div>
                 <div class="my-4 pb-4 grid grid-cols-1 overflow-auto">
                     <table class="product-table">
                         <thead>
                             <tr class="table-heading-row">
-                                <th>Product ID</th>
-                                <th>Product Name</th>
-                                <th>Quantity</th>
-                                <th>UOM</th>
-                                <th>Price</th>
-                                <th>Stock In Hand</th>
-                                <th>Discount %</th>
-                                <th>Discount Amount</th>
-                                <th>Select Warehouse</th>
-                                <th>VAT Code</th>
-                                <th>Total</th>
-                                <th>Total With Tax</th>
+                                <th translate>PURCHASING.PRODUCT_ID</th>
+                                <th translate>PURCHASING.PRODUCT_NAME</th>
+                                <th translate>PURCHASING.QUANTITY</th>
+                                <th translate>PURCHASING.UOM</th>
+                                <th translate>PURCHASING.PRICE</th>
+                                <th translate>PURCHASING.STOCK_IN_HAND</th>
+                                <th translate>PURCHASING.DISCOUNT_PERCENT</th>
+                                <th translate>PURCHASING.DISCOUNT_AMOUNT</th>
+                                <th translate>PURCHASING.SELECT_WAREHOUSE</th>
+                                <th translate>PURCHASING.VAT_CODE</th>
+                                <th translate>PURCHASING.TOTAL</th>
+                                <th translate>PURCHASING.TOTAL_WITH_TAX</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -107,9 +113,7 @@
                                         [value]="product.discountAmount" /></td>
                                 <td>
                                     <select class="table-input" name="warehouse">
-                                        <option>Select</option>
-
-
+                                        <option translate>PURCHASING.SELECT</option>
                                     </select>
                                 </td>
                                 <td><input class="table-input" name="vatCode" type="text" [value]="product.vatCode" />
@@ -119,124 +123,118 @@
                                         [value]="product.totalWithTax" /></td>
                             </tr>
                         </tbody>
-
                     </table>
                 </div>
+
 
                 <div class="table-divider mt-5"></div>
                 <div class="flex flex-col gap-4 my-4">
                     <p class="text-xl font-semibold">
-                        Invoice Data
+                        <span translate>PURCHASING.INVOICE_DATA</span>
                     </p>
-                    <p class="invoice-text">Total Without Tax:
-                        <span class="invoice-span">
-                            200000
-                        </span>
-                    </p>
-                    <div class="flex flex-col md:flex-row gap-4">
-                        <p class="invoice-text">Discount Percentage:
-                            <span class="invoice-span">
-                                5&#37;
-                            </span>
 
+                    <p class="invoice-text">
+                        <span translate>PURCHASING.TOTAL_WITHOUT_TAX</span>:
+                        <span class="invoice-span">200000</span>
+                    </p>
+
+                    <div class="flex flex-col md:flex-row gap-4">
+                        <p class="invoice-text">
+                            <span translate>PURCHASING.DISCOUNT_PERCENTAGE</span>:
+                            <span class="invoice-span">5&#37;</span>
                         </p>
-                        <p class="invoice-text">Discount Amount:
-                            <span class="invoice-span">
-                                300
-                            </span>
+                        <p class="invoice-text">
+                            <span translate>PURCHASING.DISCOUNT_AMOUNT</span>:
+                            <span class="invoice-span">300</span>
                         </p>
                     </div>
-                    <p class="invoice-text">Freight:
-                        <span class="invoice-span">
-                            500
-                        </span>
+
+                    <p class="invoice-text">
+                        <span translate>PURCHASING.FREIGHT</span>:
+                        <span class="invoice-span">500</span>
                     </p>
-                    <p class="invoice-text">Total Tax:
-                        <span class="invoice-span">
-                            2000
-                        </span>
+
+                    <p class="invoice-text">
+                        <span translate>PURCHASING.TOTAL_TAX</span>:
+                        <span class="invoice-span">2000</span>
                     </p>
-                    <p class="invoice-text">Total With Tax:
-                        <span class="invoice-span">
-                            22,250.02
-                        </span>
+
+                    <p class="invoice-text">
+                        <span translate>PURCHASING.TOTAL_WITH_TAX</span>:
+                        <span class="invoice-span">22,250.02</span>
                     </p>
-                    <p class="invoice-text">Total With Tax:
-                        <span class="invoice-span">
-                            2000
-                        </span>
+
+                    <p class="invoice-text">
+                        <span translate>PURCHASING.TOTAL_WITH_TAX</span>:
+                        <span class="invoice-span">2000</span>
                     </p>
-                    <p class="invoice-text">Gross Total:
-                        <span class="invoice-span">
-                            2000
-                        </span>
+
+                    <p class="invoice-text">
+                        <span translate>PURCHASING.GROSS_TOTAL</span>:
+                        <span class="invoice-span">2000</span>
                     </p>
                 </div>
-                <p class="text-xl font-semibold mb-3 mt-2">
-                    Final Data
-                </p>
+
+
+                <p class="text-xl font-semibold mb-3 mt-2" translate>PURCHASING.FINAL_DATA</p>
+
                 <div class="lg:flex justify-between">
                     <div class="md:flex gap-2">
                         <div class="mt-1">
-                            <label>Select Buyer of Salesman</label>
+                            <label translate>PURCHASING.SELECT_BUYER</label>
                             <select class="input">
-                                <option>Buyer</option>
+                                <option translate>PURCHASING.BUYER</option>
                             </select>
                         </div>
                         <div class="mt-1">
-                            <label>Remarks</label>
-                            <input class="input" type="text" placeholder="Write Something">
+                            <label translate>PURCHASING.REMARKS</label>
+                            <input class="input" type="text"
+                                placeholder="{{ 'PURCHASING.WRITE_SOMETHING' | translate }}">
                         </div>
                     </div>
-                    <div class="col-span-3 flex flex-col gap-4 my-4 justify-end">
-                        <p class="invoice-text">Total Amount:
-                            <span class="text-black font-bold">
-                                2000
-                            </span>
-                        </p>
-                        <p class="invoice-text">Supplier Discount:
-                            <span class="text-black font-bold">
-                                2000
-                            </span>
-                        </p>
-                        <p class="invoice-text">Payable Amount:
-                            <span class="text-black font-bold">
-                                2000
-                            </span>
-                        </p>
 
+                    <div class="col-span-3 flex flex-col gap-4 my-4 justify-end">
+                        <p class="invoice-text">
+                            <span translate>PURCHASING.TOTAL_AMOUNT</span>:
+                            <span class="text-black font-bold">2000</span>
+                        </p>
+                        <p class="invoice-text">
+                            <span translate>PURCHASING.SUPPLIER_DISCOUNT</span>:
+                            <span class="text-black font-bold">2000</span>
+                        </p>
+                        <p class="invoice-text">
+                            <span translate>PURCHASING.PAYABLE_AMOUNT</span>:
+                            <span class="text-black font-bold">2000</span>
+                        </p>
                     </div>
+
                 </div>
+
             </div>
 
             <div class="flex justify-center flex-wrap gap-3 md:mt-10">
-                <button class="btn-submit">
-                    Copy From
+                <button class="btn-submit" translate>PURCHASING.COPY_FROM</button>
+
+                <button class="btn-submit" translate>PURCHASING.COPY_TO</button>
+
+                <button (click)="openInvoiceModal()" class="btn-submit" translate>
+                    PURCHASING.GENERATE_INVOICE
                 </button>
+
+                <button class="btn-submit" translate>PURCHASING.SAVE_ORDER</button>
+
                 <button class="btn-submit">
-                    Copy To
-                </button>
-                <button (click)="openInvoiceModal()" class="btn-submit">
-                    Generate Invoice
-                </button>
-                <button class="btn-submit">
-                    Save Order
-                </button>
-                <button class="btn-submit">
-                    <i class="fa fa-file-pen mr-2"></i> Draft Order
+                    <i class="fa fa-file-pen mr-2"></i>
+                    <span translate>PURCHASING.DRAFT_ORDER</span>
                 </button>
             </div>
+
 
         </div>
     </div>
 </section>
-<app-add-product-modal
-  [isOpen]="isAddProductModalOpen"
-  (close)="closeProductModal()"
-  (submit)="handleProductSubmit($event)">
+<app-add-product-modal [isOpen]="isAddProductModalOpen" (close)="closeProductModal()"
+    (submit)="handleProductSubmit($event)">
 </app-add-product-modal>
-<app-invoice-modal 
-  [isOpen]="isInvoiceModalOpen"
-  (close)="closeInvoiceModal()"
-  (submit)="handleProductSubmit($event)">
+<app-invoice-modal [isOpen]="isInvoiceModalOpen" (close)="closeInvoiceModal()" (submit)="handleProductSubmit($event)">
 </app-invoice-modal>

@@ -3,12 +3,13 @@ import { Router } from "@angular/router";
 import { AuthService } from "../../../../core/services/auth.service";
 import { FormsModule } from "@angular/forms";
 import { CommonModule } from "@angular/common";
+import { TranslateModule } from "@ngx-translate/core";
 
 @Component({
   selector: "app-auth",
   templateUrl: "./sign-in.html",
   standalone: true, 
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule,TranslateModule],
 })
 export class SignInComponent implements OnInit {
   public email = "";

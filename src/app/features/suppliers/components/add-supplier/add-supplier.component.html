@@ -3,129 +3,111 @@
     <div class="mb-3 flex items-center gap-3">
       <div>
         <button (click)="goBack()">
-          <i class="fa fa-circle-chevron-left btn-back "></i>
+          <i class="fa fa-circle-chevron-left btn-back"></i>
         </button>
       </div>
-      <h2 translate>Add New Supplier</h2>
+      <h2 translate>SUPPLIERS.ADD_NEW_SUPPLIER</h2>
     </div>
-    <div
-      class="mb-3 min-h-screen dashboard-card custom-shadow border-white-light px-5 py-3  flex flex-col justify-between"
-    >
-      <form class="">
+
+    <div class="mb-3 min-h-screen dashboard-card custom-shadow border-white-light px-5 py-3 flex flex-col justify-between">
+      <form>
+        <!-- Row 1 -->
         <div class="form-row">
           <div class="form-group">
-            <label>First Name</label>
-            <input class="input border-white-light" type="text" placeholder="Enter" required />
+            <label translate>SUPPLIERS.FIRST_NAME</label>
+            <input class="input border-white-light" type="text" placeholder="{{ 'SUPPLIERS.ENTER' | translate }}" required />
           </div>
           <div class="form-group">
-            <label>Surname</label>
-            <input class="input border-white-light" type="text" placeholder="Enter" required />
+            <label translate>SUPPLIERS.SURNAME</label>
+            <input class="input border-white-light" type="text" placeholder="{{ 'SUPPLIERS.ENTER' | translate }}" required />
           </div>
           <div class="form-group">
-            <label>Email</label>
-            <input class="input border-white-light" type="email" placeholder="Enter Email" required />
+            <label translate>SUPPLIERS.EMAIL</label>
+            <input class="input border-white-light" type="email" placeholder="{{ 'SUPPLIERS.EMAIL_PLACEHOLDER' | translate }}" required />
           </div>
         </div>
 
+        <!-- Row 2 -->
         <div class="form-row">
           <div class="form-group">
-            <label>Phone Number</label>
+            <label translate>SUPPLIERS.PHONE_NUMBER</label>
             <div class="flex border border-white-light rounded items-center mt-2">
-              <select
-                class="block px-2 py-2 border-white-light outline-none bg-white"
-              >
+              <select class="block px-2 py-2 border-white-light outline-none bg-white">
                 <option *ngFor="let country of countries" [value]="country.dial_code">
                   {{ country.flag }} &nbsp; {{ country.code }}
                 </option>
               </select>
-              <span class="flex items-center ml-3 text-slate-gray font-medium">
-                <!-- You will need to handle showing the selectedDialCode via component logic -->
-                {{ selectedDialCode }}
-              </span>
-              <input class="ml-2 block px-2 py-2 rounded outline-none" type="tel" placeholder="Enter" />
+              <span class="flex items-center ml-3 text-slate-gray font-medium">{{ selectedDialCode }}</span>
+              <input class="ml-2 block px-2 py-2 rounded outline-none" type="tel" placeholder="{{ 'SUPPLIERS.ENTER' | translate }}" />
             </div>
           </div>
           <div class="form-group">
-            <label>Login ID</label>
-            <input class="input border-white-light" type="text" placeholder="ID" />
+            <label translate>SUPPLIERS.LOGIN_ID</label>
+            <input class="input border-white-light" type="text" placeholder="{{ 'SUPPLIERS.LOGIN_ID_PLACEHOLDER' | translate }}" />
           </div>
           <div class="form-group">
-            <label>Password</label>
-            <input
-              class="input border-white-light"
-              type="password"
-              placeholder="Enter password"
-              required
-            />
+            <label translate>SUPPLIERS.PASSWORD</label>
+            <input class="input border-white-light" type="password" placeholder="{{ 'SUPPLIERS.PASSWORD_PLACEHOLDER' | translate }}" required />
           </div>
         </div>
 
+        <!-- Row 3 -->
         <div class="form-row">
           <div class="md:col-span-2 form-group">
-            <label>Address</label>
-            <input class="input border-white-light" type="text" placeholder="Enter Address" />
+            <label translate>SUPPLIERS.ADDRESS</label>
+            <input class="input border-white-light" type="text" placeholder="{{ 'SUPPLIERS.ADDRESS_PLACEHOLDER' | translate }}" />
           </div>
           <div class="form-group">
-            <label>City</label>
-            <input class="input border-white-light" type="text" placeholder="Enter City" />
+            <label translate>SUPPLIERS.CITY</label>
+            <input class="input border-white-light" type="text" placeholder="{{ 'SUPPLIERS.CITY_PLACEHOLDER' | translate }}" />
           </div>
         </div>
 
+        <!-- Row 4 -->
         <div class="form-row">
           <div class="md:col-span-2 form-group">
-            <label>Address2</label>
-            <input class="input border-white-light" type="text" placeholder="Enter Address2" />
+            <label translate>SUPPLIERS.ADDRESS2</label>
+            <input class="input border-white-light" type="text" placeholder="{{ 'SUPPLIERS.ADDRESS2_PLACEHOLDER' | translate }}" />
           </div>
           <div class="form-group w-full flex gap-5">
             <div class="w-1/2">
-              <label class="block">State</label>
+              <label translate>SUPPLIERS.STATE</label>
               <select class="input border-white-light">
-                <option value="">Select State</option>
-                <option value="Punjab">Punjab</option>
-                <option value="Sindh">Sindh</option>
-                <option value="KPK">Khyber Pakhtunkhwa</option>
-                <option value="Balochistan">Balochistan</option>
-                <option value="Islamabad">Islamabad</option>
-                <option value="AJK">Azad Kashmir</option>
+                <option value="" translate>SUPPLIERS.SELECT</option>
+  
               </select>
             </div>
             <div class="w-1/2">
-              <label class="block">Zip</label>
-              <input class="input border-white-light" type="number" placeholder="Enter Zip" />
+              <label translate>SUPPLIERS.ZIP</label>
+              <input class="input border-white-light" type="number" placeholder="{{ 'SUPPLIERS.ZIP_PLACEHOLDER' | translate }}" />
             </div>
           </div>
         </div>
 
+        <!-- Row 5 -->
         <div class="form-row">
           <div class="form-group">
-            <label>Item Code</label>
-            <input class="input border-white-light" type="text" placeholder="Enter" required />
+            <label translate>SUPPLIERS.ITEM_CODE</label>
+            <input class="input border-white-light" type="text" placeholder="{{ 'SUPPLIERS.ENTER' | translate }}" required />
           </div>
           <div class="form-group">
-            <label>Item number for discount</label>
-            <input class="input border-white-light" type="number" placeholder="Enter" required />
+            <label translate>SUPPLIERS.ITEMS_FOR_DISCOUNT</label>
+            <input class="input border-white-light" type="number" placeholder="{{ 'SUPPLIERS.ENTER' | translate }}" required />
           </div>
           <div class="form-group">
-            <label>Discount on number of items (%)</label>
-            <input
-              class="input border-white-light"
-              type="number"
-              min="0"
-              max="100"
-              placeholder="Enter %"
-              required
-            />
+            <label translate>SUPPLIERS.DISCOUNT_ON_ITEMS</label>
+            <input class="input border-white-light" type="number" min="0" max="100" placeholder="{{ 'SUPPLIERS.ENTER_PERCENT' | translate }}" required />
           </div>
           <div class="form-group md:mt-11">
             <button class="btn-add min-h-11">
-              <i class="fa fa-circle-plus plus-icon"></i>Add
+              <i class="fa fa-circle-plus plus-icon"></i><span translate>SUPPLIERS.ADD</span>
             </button>
           </div>
         </div>
       </form>
 
       <div class="flex justify-center form-group my-5">
-        <button class="btn-submit md:w-30 h-12">Save Supplier</button>
+        <button class="btn-submit md:w-30 h-12" translate>SUPPLIERS.SAVE_SUPPLIER</button>
       </div>
     </div>
   </div>

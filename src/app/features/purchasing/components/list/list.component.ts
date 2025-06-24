@@ -6,11 +6,15 @@ import { TranslateModule } from "@ngx-translate/core";
 
 @Component({
   selector: "app-list",
-  imports: [CommonModule, TranslateModule, FormsModule,RouterLink],
+  imports: [CommonModule, TranslateModule, FormsModule, RouterLink],
   templateUrl: "./list.component.html",
 })
 export class ListComponent implements OnInit {
   public tabs: string[] = ["Invoices", "List of Products"];
+  public purchasingTabTranslationMap: any = {
+    "Invoices": "PURCHASING.INVOICES",
+    "List of Products": "PURCHASING.LIST_OF_PRODUCTS",
+  };
   public activeTab: string = "Invoices";
 
   public purchasings: any[] = [

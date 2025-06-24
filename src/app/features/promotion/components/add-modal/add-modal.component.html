@@ -1,50 +1,65 @@
-<div *ngIf="isOpen" class="overflow-auto fixed inset-0  bg-black/20 flex items-center justify-center z-50">
-    <div class="bg-white w-full h-[99%] md:h-auto md:max-w-[550px] px-5 py-3 rounded-lg shadow-lg relative overflow-auto">
+<div *ngIf="isOpen" class="overflow-auto fixed inset-0 bg-black/20 flex items-center justify-center z-50">
+    <div
+        class="bg-white w-full h-[99%] md:h-auto md:max-w-[550px] px-5 py-3 rounded-lg shadow-lg relative overflow-auto">
+
+        <!-- Header -->
         <div class="flex-box-row-between my-3">
-            <h3 class="text-xl font-semibold">
-                Add Item
-            </h3>
+            <h3 class="text-xl font-semibold" translate>PROMOTIONS.ADD_ITEM</h3>
             <button (click)="handleClose()">
                 <i class="fa fa-times-circle text-black text-2xl"></i>
             </button>
         </div>
+
+        <!-- Form -->
         <form (ngSubmit)="handleSubmit()" class="flex-grow mb-2">
+
+            <!-- Row 1 -->
             <div class="add-promotion-row">
                 <div class="form-group">
-                    <label>Code</label>
-                    <input class="input general-input" type="number" required placeholder="Enter" />
+                    <label translate>PROMOTIONS.CODE</label>
+                    <input class="input general-input" type="number" required
+                        [placeholder]="'PROMOTIONS.ENTER' | translate" />
                 </div>
                 <div class="form-group">
-                    <label>Shortcut</label>
-                    <input class="input general-input" type="text" required placeholder="Enter" />
+                    <label translate>PROMOTIONS.SHORTCUT</label>
+                    <input class="input general-input" type="text" required
+                        [placeholder]="'PROMOTIONS.ENTER' | translate" />
                 </div>
                 <div class="form-group">
-                    <label>Discount Percentage</label>
-                    <input class="input general-input" type="text" placeholder="Enter" />
+                    <label translate>PROMOTIONS.DISCOUNT_PERCENTAGE</label>
+                    <input class="input general-input" type="text" [placeholder]="'PROMOTIONS.ENTER' | translate" />
                 </div>
             </div>
+
+            <!-- Row 2 -->
             <div class="add-promotion-row">
                 <div class="form-group">
-                    <label>Name</label>
-                    <input class="input general-input" type="number" required placeholder="Enter" />
+                    <label translate>PROMOTIONS.NAME</label>
+                    <input class="input general-input" type="number" required
+                        [placeholder]="'PROMOTIONS.ENTER' | translate" />
                 </div>
                 <div class="form-group">
-                    <label>Size</label>
-                    <input class="input general-input" type="text" required placeholder="Enter" />
+                    <label translate>PROMOTIONS.SIZE</label>
+                    <input class="input general-input" type="text" required
+                        [placeholder]="'PROMOTIONS.ENTER' | translate" />
                 </div>
                 <div class="form-group">
-                    <label>Price</label>
-                    <input class="input general-input" type="text" placeholder="Enter" />
+                    <label translate>PROMOTIONS.PRICE</label>
+                    <input class="input general-input" type="text" [placeholder]="'PROMOTIONS.ENTER' | translate" />
                 </div>
             </div>
+
+            <!-- Row 3 -->
             <div class="add-promotion-row">
                 <div class="form-group">
-                    <label>Discount Amount</label>
-                    <input class="input general-input" type="number" required placeholder="Enter" />
+                    <label translate>PROMOTIONS.DISCOUNT_AMOUNT</label>
+                    <input class="input general-input" type="number" required
+                        [placeholder]="'PROMOTIONS.ENTER' | translate" />
                 </div>
                 <div class="form-group">
-                    <label>Quantity(Min)</label>
-                    <input class="input general-input" type="text" required placeholder="Enter" />
+                    <label translate>PROMOTIONS.QUANTITY_MIN</label>
+                    <input class="input general-input" type="text" required
+                        [placeholder]="'PROMOTIONS.ENTER' | translate" />
                 </div>
                 <div class="custom-checkbox-wrapper form-group md:mt-11">
                     <label>
@@ -53,68 +68,65 @@
                             <check-icon />
                         </span>
                     </label>
-                    <span class="checkbox-label-text">Or More</span>
+                    <span class="checkbox-label-text" translate>PROMOTIONS.OR_MORE</span>
                 </div>
+            </div>
+
+            <!-- Promotion Checkboxes -->
+            <div class="custom-checkbox-wrapper form-group">
+                <label>
+                    <input type="checkbox" checked id="check1" class="peer checkbox-teal" />
+                    <span class="checkbox-svg"><check-icon /></span>
+                </label>
+                <span class="checkbox-label-text" translate>PROMOTIONS.ALL_ARTICLES_PROMO</span>
             </div>
 
             <div class="custom-checkbox-wrapper form-group">
                 <label>
-                    <input type="checkbox" checked id="check1" class="peer checkbox-teal" />
-                    <span class="checkbox-svg">
-                        <check-icon />
-                    </span>
-                </label>
-                <span class="checkbox-label-text">All articles will be covered by the
-                    promotion.</span>
-            </div>
-            <div class="custom-checkbox-wrapper form-group">
-                <label>
                     <input type="checkbox" checked id="check1" class="peer checkbox-red" />
-                    <span class="checkbox-svg">
-                        <check-icon />
-                    </span>
+                    <span class="checkbox-svg"><check-icon /></span>
                 </label>
-                <span class="checkbox-label-text">Required on bill to have promotion.</span>
+                <span class="checkbox-label-text" translate>PROMOTIONS.REQUIRED_ON_BILL</span>
             </div>
+
             <div class="custom-checkbox-wrapper form-group">
                 <label>
                     <input type="checkbox" checked id="check1" class="peer checkbox-orange" />
-                    <span class="checkbox-svg">
-                        <check-icon />
-                    </span>
+                    <span class="checkbox-svg"><check-icon /></span>
                 </label>
-                <span class="checkbox-label-text">Each Article will be sold at price.</span>
+                <span class="checkbox-label-text" translate>PROMOTIONS.ARTICLE_SOLD_AT_PRICE</span>
             </div>
+
             <div class="custom-checkbox-wrapper form-group">
                 <label>
                     <input type="checkbox" checked id="check1" class="peer checkbox-emerald" />
-                    <span class="checkbox-svg">
-                        <check-icon />
-                    </span>
+                    <span class="checkbox-svg"><check-icon /></span>
                 </label>
-                <span class="checkbox-label-text">Each Article will have discount - percent %</span>
+                <span class="checkbox-label-text" translate>PROMOTIONS.ARTICLE_DISCOUNT_PERCENT</span>
             </div>
+
             <div class="custom-checkbox-wrapper form-group">
                 <label>
                     <input type="checkbox" checked id="check1" class="peer checkbox-purple" />
-                    <span class="checkbox-svg">
-                        <check-icon />
-                    </span>
+                    <span class="checkbox-svg"><check-icon /></span>
                 </label>
-                <span class="checkbox-label-text">Each Article will have discount - amount.</span>
+                <span class="checkbox-label-text" translate>PROMOTIONS.ARTICLE_DISCOUNT_AMOUNT</span>
             </div>
+
             <div class="custom-checkbox-wrapper form-group">
                 <label>
                     <input type="checkbox" checked id="check1" class="peer checkbox-red-crimson" />
-                    <span class="checkbox-svg">
-                        <check-icon />
-                    </span>
+                    <span class="checkbox-svg"><check-icon /></span>
                 </label>
-                <span class="checkbox-label-text">Select cheapest items on bill for promotion.</span>
+                <span class="checkbox-label-text" translate>PROMOTIONS.CHEAPEST_ITEMS_PROMO</span>
             </div>
+
+            <!-- Submit Button -->
             <div class="flex justify-center items-center mt-10">
-                <button type="submit" class="btn-submit"><i class="fa fa-plus-circle plus-icon"></i>Add
-                    Item</button>
+                <button type="submit" class="btn-submit">
+                    <i class="fa fa-plus-circle plus-icon"></i>
+                    <span translate>PROMOTIONS.ADD_ITEM</span>
+                </button>
             </div>
         </form>
     </div>

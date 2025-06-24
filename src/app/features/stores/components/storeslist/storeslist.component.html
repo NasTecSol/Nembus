@@ -2,68 +2,87 @@
     <div class="container px-3 py-1">
         <!-- Page Title -->
         <div class="mb-3 flex flex-col md:flex-row md:justify-between md:items-center">
-            <h2 class="mb-3" translate>Stores & Locations</h2>
+            <h2 class="mb-3">
+                <span translate>STORES_LOCATIONS.STORES_LOCATION</span>
+            </h2>
             <button (click)="addStore()" class="btn-add md:mr-2" role="button">
-                <i class="fa fa-plus-circle plus-icon"></i> Add Store
+                <i class="fa fa-plus-circle plus-icon"></i>
+                <span translate>STORES_LOCATIONS.ADD_STORE</span>
             </button>
         </div>
+
+
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 py-2">
             <!-- Left: Store List Table -->
             <div class="dashboard-card flex-grow rounded-2xl shadow-none border-0 bg-[#F2F4F7] p-4 overflow-x-auto">
-                <div>
-                    <table class="data-table">
-                        <thead>
-                            <tr class="text-dark-bold-lg">
-                                <th>Store No</th>
-                                <th>Store Name</th>
-                                <th>Location</th>
-                                <th>Inactive</th>
-                                <th>Nettable</th>
-                                <th>Bin Locations</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr *ngFor="let store of stores" (click)="selectStore(store)" class="text-[#666666]"
-                                [ngClass]="{'text-white': selectedStore === store}"
-                                [class.selected-row]="selectedStore === store"
-                                [class.hoverable-row]="selectedStore !== store">
-                                <td class="font-bold text-black"
-                                    [ngClass]="{ 'rounded-l-lg text-white': selectedStore === store }">
-                                    {{ store.storeNo }}
-                                </td>
-                                <td>{{ store.storeName }}</td>
-                                <td>{{ store.location }}</td>
-                                <td>{{ store.inactive }}</td>
-                                <td>{{ store.nettable }}</td>
-                                <td [ngClass]="{ 'rounded-r-lg': selectedStore === store }">
-                                    {{ store.binLocations }}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <table class="data-table w-full">
+                    <thead>
+                        <tr class="text-dark-bold-lg">
+                        <th><span translate>STORES_LOCATIONS.STORE_NO</span></th>
+                        <th><span translate>STORES_LOCATIONS.STORE_NAME</span></th>
+                        <th><span translate>STORES_LOCATIONS.LOCATION</span></th>
+                        <th><span translate>STORES_LOCATIONS.INACTIVE</span></th>
+                        <th><span translate>STORES_LOCATIONS.NETTABLE</span></th>
+                        <th><span translate>STORES_LOCATIONS.BIN_LOCATIONS</span></th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        <tr
+                        *ngFor="let store of stores"
+                        (click)="selectStore(store)"
+                        class="text-[#666666]"
+                        [ngClass]="{
+                            'text-white': selectedStore === store,
+                            'selected-row': selectedStore === store,
+                            'hoverable-row': selectedStore !== store
+                        }"
+                        >
+                        <td
+                            class="font-bold text-black"
+                            [ngClass]="{ 'rounded-s-lg text-white': selectedStore === store }"
+                        >
+                            {{ store.storeNo }}
+                        </td>
+                        <td>{{ store.storeName }}</td>
+                        <td>{{ store.location }}</td>
+                        <td>{{ store.inactive }}</td>
+                        <td>{{ store.nettable }}</td>
+                        <td
+                            [ngClass]="{ 'rounded-e-lg': selectedStore === store }"
+                        >
+                            {{ store.binLocations }}
+                        </td>
+                        </tr>
+                    </tbody>
+                </table>
+
             </div>
+
             <!-- Right: Store Form -->
             <div class="dashboard-card rounded-2xl custom-shadow p-4">
                 <div role="tablist" class="tabs-container flex-wrap">
                     <button *ngFor="let tab of tabs" (click)="setFormActiveTab(tab)" class="btn-tab" [ngClass]="{
-                                        'btn-tab-active': activeTab === tab,
-                                        'btn-tab-not-active': activeTab !== tab
-                                        }">
-                        {{ tab }}
+                        'btn-tab-active': activeTab === tab,
+                        'btn-tab-not-active': activeTab !== tab
+                    }">
+                        {{ 'STORES_LOCATIONS.' + tabTranslationMap[tab] | translate }}
                     </button>
                 </div>
+
                 <div class="flex flex-col h-full">
                     <hr class="mt-3" />
+
+                    <!-- General Tab -->
                     <div *ngIf="activeTab==='General'">
                         <form class="flex-grow mb-2">
                             <div class="general-row">
                                 <div class="form-group">
-                                    <label>Store Number</label>
+                                    <label><span translate>STORES_LOCATIONS.STORE_NUMBER</span></label>
                                     <input class="input general-input" type="number" value="101" required />
                                 </div>
                                 <div class="form-group">
-                                    <label>Store Name</label>
+                                    <label><span translate>STORES_LOCATIONS.STORE_NAME</span></label>
                                     <input class="input general-input" type="text" value="TechMart Superstore"
                                         required />
                                 </div>
@@ -71,74 +90,76 @@
 
                             <div class="general-row">
                                 <div class="form-group">
-                                    <label>Location</label>
-                                    <input class="input  general-input" type="text" value="Downtown Plaza" />
+                                    <label><span translate>STORES_LOCATIONS.LOCATION</span></label>
+                                    <input class="input general-input" type="text" value="Downtown Plaza" />
                                 </div>
                                 <div class="form-group">
-                                    <label>Street PO Box</label>
-                                    <input class="input  general-input" type="text" value="P.O. Box 4567" />
+                                    <label><span translate>STORES_LOCATIONS.STREET_PO_BOX</span></label>
+                                    <input class="input general-input" type="text" value="P.O. Box 4567" />
                                 </div>
                             </div>
 
                             <div class="general-row">
                                 <div class="form-group">
-                                    <label class="block">State</label>
-                                    <select class="input  general-input">
+                                    <label class="block"><span translate>STORES_LOCATIONS.STATE</span></label>
+                                    <select class="input general-input">
                                         <option value="arizona" selected>Arizona</option>
                                     </select>
                                 </div>
                                 <div class="form-group">
-                                    <label>City</label>
+                                    <label><span translate>STORES_LOCATIONS.CITY</span></label>
                                     <input class="input general-input" type="text" value="Phoenix" />
                                 </div>
                             </div>
 
                             <div class="general-row">
                                 <div class="form-group">
-                                    <label>Address</label>
-                                    <input class="input  general-input" type="text" value="1234 Tech Street" />
+                                    <label><span translate>STORES_LOCATIONS.ADDRESS</span></label>
+                                    <input class="input general-input" type="text" value="1234 Tech Street" />
                                 </div>
                                 <div class="form-group">
-                                    <label>Post Code</label>
-                                    <input class="input  general-input" type="text" value="85001" />
-                                </div>
-                            </div>
-
-                            <div class="general-row">
-                                <div class="form-group">
-                                    <label>VAT Number</label>
-                                    <input class="input  general-input" type="text" value="US123456789" />
-                                </div>
-                                <div class="form-group">
-                                    <label>GLN</label>
-                                    <input class="input  general-input" type="text" value="9876543210123" />
+                                    <label><span translate>STORES_LOCATIONS.POST_CODE</span></label>
+                                    <input class="input general-input" type="text" value="85001" />
                                 </div>
                             </div>
 
                             <div class="general-row">
                                 <div class="form-group">
-                                    <label>Tax Office</label>
-                                    <input class="input  general-input" type="text" value="Phoenix Tax Dept." />
+                                    <label><span translate>STORES_LOCATIONS.VAT_NUMBER</span></label>
+                                    <input class="input general-input" type="text" value="US123456789" />
                                 </div>
                                 <div class="form-group">
-                                    <label>Address 2</label>
-                                    <input class="input  general-input" type="text" value="Suite 5, 2nd Floor" />
+                                    <label><span translate>STORES_LOCATIONS.GLN</span></label>
+                                    <input class="input general-input" type="text" value="9876543210123" />
                                 </div>
                             </div>
 
                             <div class="general-row">
                                 <div class="form-group">
-                                    <label>Address 3</label>
-                                    <input class="input  general-input" type="text" value="Building B" />
+                                    <label><span translate>STORES_LOCATIONS.TAX_OFFICE</span></label>
+                                    <input class="input general-input" type="text" value="Phoenix Tax Dept." />
+                                </div>
+                                <div class="form-group">
+                                    <label><span translate>STORES_LOCATIONS.ADDRESS_2</span></label>
+                                    <input class="input general-input" type="text" value="Suite 5, 2nd Floor" />
+                                </div>
+                            </div>
+
+                            <div class="general-row">
+                                <div class="form-group">
+                                    <label><span translate>STORES_LOCATIONS.ADDRESS_3</span></label>
+                                    <input class="input general-input" type="text" value="Building B" />
                                 </div>
                                 <div class="form-group md:mt-11 flex items-center gap-2 lg-gap-3">
                                     <div class="flex gap-2">
                                         <input class="block accent-primary" type="checkbox" checked />
-                                        <label class="text-slate-gray">Inactive?</label>
+                                        <label class="text-slate-gray"><span
+                                                translate>STORES_LOCATIONS.INACTIVE_QUESTION</span></label>
                                     </div>
                                     <div class="flex gap-2">
                                         <input class="block accent-primary" type="checkbox" />
-                                        <label class="text-slate-gray">Nettable?</label>
+                                        <label class="text-slate-gray"><span
+                                                translate>STORES_LOCATIONS.NETTABLE_QUESTION</span></label>
                                     </div>
                                 </div>
                             </div>
@@ -147,29 +168,36 @@
                                 <div class="form-group">
                                     <div class="flex gap-2">
                                         <input class="block accent-primary" type="checkbox" checked />
-                                        <label class="text-slate-gray">Enable Bin Location?</label>
+                                        <label class="text-slate-gray"><span
+                                                translate>STORES_LOCATIONS.ENABLE_BIN_LOCATION</span></label>
                                     </div>
                                 </div>
                             </div>
                         </form>
                     </div>
+
+
+                    <!-- Accounting Tab -->
                     <div *ngIf="activeTab==='Accounting'">
-                        <h2>Accounting</h2>
+                        <h2 translate>STORES_LOCATIONS.ACCOUNTING</h2>
                     </div>
 
+                    <!-- Employees Tab -->
                     <div *ngIf="activeTab==='Employees'">
                         <div *ngIf="!showAddEmployeeForm" class="my-4 md:float-end">
-                            <button (click)="onAddEmployeeClick()" class=" btn-add" role="tab">
-                                <i class="fa fa-plus-circle plus-icon"></i> Add Employee
+                            <button (click)="onAddEmployeeClick()" class="btn-add" role="tab">
+                                <i class="fa fa-plus-circle plus-icon"></i>
+                                <span translate>STORES_LOCATIONS.ADD_EMPLOYEE</span>
                             </button>
                         </div>
+
                         <div *ngIf="!showAddEmployeeForm" class="px-2">
                             <table class="product-table store-table">
                                 <thead>
                                     <tr class="table-heading-row">
-                                        <th>ID Number</th>
-                                        <th>Name</th>
-                                        <th>Role</th>
+                                        <th><span translate>STORES_LOCATIONS.ID_NUMBER</span></th>
+                                        <th><span translate>STORES_LOCATIONS.NAME</span></th>
+                                        <th><span translate>STORES_LOCATIONS.ROLE</span></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -181,19 +209,19 @@
                                 </tbody>
                             </table>
                         </div>
-                        <div *ngIf="showAddEmployeeForm">
 
-                            <form class="flex-grow mb-2">
+                        <div *ngIf="showAddEmployeeForm">
+                            <form class="md:min-h-screen flex flex-col justify-between mb-2">
                                 <div>
                                     <div class="general-row">
                                         <div class="form-group">
-                                            <label>First Name</label>
-                                            <input class="input general-input " type="text" placeholder="Enter"
+                                            <label><span translate>STORES_LOCATIONS.FIRST_NAME</span></label>
+                                            <input class="input general-input" type="text" placeholder="Enter"
                                                 required />
                                         </div>
                                         <div class="form-group">
-                                            <label>Surname</label>
-                                            <input class="input general-input " type="text" placeholder="Enter"
+                                            <label><span translate>STORES_LOCATIONS.SURNAME</span></label>
+                                            <input class="input general-input" type="text" placeholder="Enter"
                                                 required />
                                         </div>
                                     </div>
@@ -201,95 +229,93 @@
                                     <div class="general-row">
                                         <!-- Phone Number with Country Select -->
                                         <div class="form-group">
-                                            <label>Phone Number</label>
+                                            <label><span translate>STORES_LOCATIONS.PHONE_NUMBER</span></label>
                                             <div class="flex border border-white-light rounded items-center mt-2">
-                                                <!-- Country Code Selector -->
-                                                <select
-                                                    class="block  px-2 py-2 border-white-light outline-none bg-white"
+                                                <select class="block px-2 py-2 border-white-light outline-none bg-white"
                                                     [(ngModel)]="selectedDialCode" name="dialCode">
                                                     <option *ngFor="let country of countries"
                                                         [value]="country.dial_code">
                                                         {{ country.flag }} &nbsp; {{ country.code }}
                                                     </option>
                                                 </select>
-
-                                                <!-- Show dial code prefix next to input -->
-                                                <span class="flex items-center ml-3 text-slate-gray font-medium">
-                                                    {{ selectedDialCode }}
-                                                </span>
-
-                                                <!-- Phone Number Input -->
+                                                <span class="flex items-center ml-3 text-slate-gray font-medium">{{
+                                                    selectedDialCode }}</span>
                                                 <input class="ml-2 block text-slate-gray px-2 py-2 rounded outline-none"
                                                     type="text" [(ngModel)]="phoneNumber" placeholder="" />
-
                                             </div>
                                         </div>
                                         <div class="form-group">
-                                            <label>Login ID</label>
-                                            <input class="input general-input " type="text" placeholder="Enter"
+                                            <label><span translate>STORES_LOCATIONS.LOGIN_ID</span></label>
+                                            <input class="input general-input" type="text" placeholder="Enter"
                                                 required />
                                         </div>
                                     </div>
 
                                     <div class="general-row">
                                         <div class="form-group">
-                                            <label>password</label>
-                                            <input class="input general-input " type="password" placeholder="Enter"
+                                            <label><span translate>STORES_LOCATIONS.PASSWORD</span></label>
+                                            <input class="input general-input" type="password" placeholder="Enter"
                                                 required />
                                         </div>
                                         <div class="form-group">
-                                            <label>Email</label>
-                                            <input class="input general-input " type="email" placeholder="Enter"
-                                                required />
-                                        </div>
-                                    </div>
-                                    <div class="general-row">
-                                        <div class="form-group">
-                                            <label>Address</label>
-                                            <input class="input general-input " type="text" placeholder="Enter"
-                                                required />
-                                        </div>
-                                        <div class="form-group">
-                                            <label>Pos Pin</label>
-                                            <input class="input general-input " type="text" placeholder="Enter"
+                                            <label><span translate>STORES_LOCATIONS.EMAIL</span></label>
+                                            <input class="input general-input" type="email" placeholder="Enter"
                                                 required />
                                         </div>
                                     </div>
+
                                     <div class="general-row">
                                         <div class="form-group">
-                                            <label>Authorization Card Number</label>
-                                            <input class="input general-input " type="text" placeholder="Enter"
+                                            <label><span translate>STORES_LOCATIONS.ADDRESS</span></label>
+                                            <input class="input general-input" type="text" placeholder="Enter"
+                                                required />
+                                        </div>
+                                        <div class="form-group">
+                                            <label><span translate>STORES_LOCATIONS.POS_PIN</span></label>
+                                            <input class="input general-input" type="text" placeholder="Enter"
+                                                required />
+                                        </div>
+                                    </div>
+
+                                    <div class="general-row">
+                                        <div class="form-group">
+                                            <label><span translate>STORES_LOCATIONS.AUTH_CARD_NO</span></label>
+                                            <input class="input general-input" type="text" placeholder="Enter"
                                                 required />
                                         </div>
                                     </div>
                                 </div>
-                                <div
-                                    class="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex flex-col md:flex-row items-center justify-center gap-2 md:gap-4">
-                                    <button class="btn-submit bg-white border border-primary text-primary">
-                                        Cancel
+
+                                <div class="flex justify-center flex-wrap gap-5 mt-10">
+                                    <button class="btn-submit bg-white border border-primary text-primary"
+                                        type="button">
+                                        <span translate>STORES_LOCATIONS.CANCEL</span>
                                     </button>
-                                    <button class="btn-submit">
-                                        Create Employee
+                                    <button class="btn-submit" type="submit">
+                                        <span translate>STORES_LOCATIONS.CREATE_EMPLOYEE</span>
                                     </button>
                                 </div>
                             </form>
                         </div>
                     </div>
 
+                    <!-- Cash Counters Tab -->
                     <div *ngIf="activeTab==='Cash Counters'">
                         <div *ngIf="!showCashForm" class="my-4 md:float-end">
-                            <button (click)="onAddCashClick()" class=" btn-add" role="button">
-                                <i class="fa fa-plus-circle plus-icon"></i> Add Cash Counter
+                            <button (click)="onAddCashClick()" class="btn-add" role="button">
+                                <i class="fa fa-plus-circle plus-icon"></i>
+                                <span translate>STORES_LOCATIONS.ADD_CASH_COUNTER</span>
                             </button>
                         </div>
+
                         <div *ngIf="!showCashForm" class="px-2">
                             <table class="product-table store-table">
                                 <thead>
                                     <tr class="table-heading-row">
-                                        <th>Name</th>
-                                        <th>Counter ID</th>
-                                        <th>Assigned To</th>
-                                        <th>Shifts</th>
+                                        <th><span translate>STORES_LOCATIONS.COUNTER_NAME</span></th>
+                                        <th><span translate>STORES_LOCATIONS.COUNTER_ID</span></th>
+                                        <th><span translate>STORES_LOCATIONS.ASSIGNED_TO</span></th>
+                                        <th><span translate>STORES_LOCATIONS.SHIFTS</span></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -302,73 +328,74 @@
                                 </tbody>
                             </table>
                         </div>
-                        <div *ngIf="showCashForm">
 
-                            <form class="flex-grow mb-2">
+                        <div *ngIf="showCashForm">
+                            <form class="md:min-h-screen flex flex-col justify-between mb-2">
                                 <div class="mb-30 md:mb-2">
                                     <div class="general-row">
                                         <div class="form-group">
-                                            <label>Counter ID</label>
-                                            <input class="input general-input " type="text" placeholder="Enter"
+                                            <label><span translate>STORES_LOCATIONS.COUNTER_ID</span></label>
+                                            <input class="input general-input" type="text" placeholder="Enter"
                                                 required />
                                         </div>
                                         <div class="form-group">
-                                            <label>Counter Name</label>
-                                            <input class="input general-input " type="text" placeholder="Enter"
+                                            <label><span translate>STORES_LOCATIONS.COUNTER_NAME</span></label>
+                                            <input class="input general-input" type="text" placeholder="Enter"
                                                 required />
                                         </div>
                                     </div>
 
                                     <div class="general-row">
                                         <div class="form-group">
-                                            <label for="vatGroup2" class="block">Select Shift</label>
+                                            <label for="vatGroup2" class="block"><span
+                                                    translate>STORES_LOCATIONS.SELECT_SHIFT</span></label>
                                             <select id="vatGroup2" name="vatGroup2"
                                                 class="input text-slate-gray border-white-light">
-                                                <option value="">Select</option>
-                                                <option value="first">First</option>
-                                                <option value="second">Second</option>
+                                                <option value="">{{ 'SELECT' | translate }}</option>
                                             </select>
                                         </div>
                                         <div class="form-group">
-                                            <label for="vatGroup2" class="block">Assign Cashier</label>
+                                            <label for="vatGroup2" class="block"><span
+                                                    translate>STORES_LOCATIONS.ASSIGN_CASHIER</span></label>
                                             <select id="vatGroup2" name="vatGroup2"
                                                 class="input text-slate-gray border-white-light">
-                                                <option value="">Select</option>
-                                                <option value="first">First</option>
-                                                <option value="second">Second</option>
+                                                <option value="">{{ 'SELECT' | translate }}</option>
+
                                             </select>
                                         </div>
-
                                     </div>
                                 </div>
-                                <div
-                                    class="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex flex-col md:flex-row items-center justify-center gap-2 md:gap-4">
-                                    <button class="btn-submit bg-white border border-primary text-primary">
-                                        Cancel
+
+                                <div class="flex justify-center flex-wrap gap-5 mt-10">
+                                    <button class="btn-submit bg-white border border-primary text-primary"
+                                        type="button">
+                                        <span translate>STORES_LOCATIONS.CANCEL</span>
                                     </button>
-                                    <button class="btn-submit">
-                                        Create Cash Counter
+                                    <button class="btn-submit" type="submit">
+                                        <span translate>STORES_LOCATIONS.CREATE_CASH_COUNTER</span>
                                     </button>
                                 </div>
-
                             </form>
                         </div>
                     </div>
 
+                    <!-- Shifts Tab -->
                     <div *ngIf="activeTab==='Shifts'">
                         <div *ngIf="!showShiftForm" class="my-4 md:float-end">
-                            <button (click)="onAddShiftClick()" class=" btn-add" role="button">
-                                <i class="fa fa-plus-circle plus-icon"></i> Add Shift
+                            <button (click)="onAddShiftClick()" class="btn-add" role="button">
+                                <i class="fa fa-plus-circle plus-icon"></i>
+                                <span translate>STORES_LOCATIONS.ADD_SHIFT</span>
                             </button>
                         </div>
+
                         <div *ngIf="!showShiftForm" class="px-2">
                             <table class="product-table store-table">
                                 <thead>
                                     <tr class="table-heading-row">
-                                        <th>Shift Time</th>
-                                        <th>Name</th>
-                                        <th>Assigned To</th>
-                                        <th>Setting</th>
+                                        <th><span translate>STORES_LOCATIONS.SHIFT_TIME</span></th>
+                                        <th><span translate>STORES_LOCATIONS.NAME</span></th>
+                                        <th><span translate>STORES_LOCATIONS.ASSIGNED_TO</span></th>
+                                        <th><span translate>STORES_LOCATIONS.SETTING</span></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -381,50 +408,52 @@
                                 </tbody>
                             </table>
                         </div>
-                        <div *ngIf="showShiftForm">
 
-                            <form class="flex-grow mb-2">
+                        <div *ngIf="showShiftForm">
+                            <form class="md:min-h-screen flex flex-col justify-between mb-2">
                                 <div class="mb-30 md:mb-2">
                                     <div class="general-row">
                                         <div class="form-group">
-                                            <label>Shift Name</label>
-                                            <input class="input general-input " type="text" placeholder="Enter"
+                                            <label><span translate>STORES_LOCATIONS.SHIFT_NAME</span></label>
+                                            <input class="input general-input" type="text" placeholder="Enter"
                                                 required />
                                         </div>
                                         <div class="form-group">
-                                            <label>From Date</label>
-                                            <input class="input general-input " type="date" placeholder="Enter"
+                                            <label><span translate>STORES_LOCATIONS.FROM_DATE</span></label>
+                                            <input class="input general-input" type="date" placeholder="Enter"
                                                 required />
                                         </div>
                                     </div>
 
                                     <div class="general-row">
                                         <div class="form-group">
-                                            <label>From Time</label>
-                                            <input class="input general-input " type="time" placeholder="Enter"
+                                            <label><span translate>STORES_LOCATIONS.FROM_TIME</span></label>
+                                            <input class="input general-input" type="time" placeholder="Enter"
                                                 required />
                                         </div>
                                         <div class="form-group">
-                                            <label>To Time</label>
-                                            <input class="input general-input " type="time" placeholder="Enter"
+                                            <label><span translate>STORES_LOCATIONS.TO_TIME</span></label>
+                                            <input class="input general-input" type="time" placeholder="Enter"
                                                 required />
                                         </div>
-
                                     </div>
                                 </div>
-                                <div
-                                    class="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex flex-col md:flex-row items-center justify-center gap-2 md:gap-4">
-                                    <button class="btn-submit bg-white border border-primary text-primary">
-                                        Cancel
+
+                                 <div class="flex justify-center flex-wrap gap-5 mt-10">
+                                    <button class="btn-submit bg-white border border-primary text-primary"
+                                        type="button">
+                                        <span translate>STORES_LOCATIONS.CANCEL</span>
                                     </button>
-                                    <button class="btn-submit">
-                                        Create Shift
+                                    <button class="btn-submit" type="submit">
+                                        <span translate>STORES_LOCATIONS.CREATE_SHIFT</span>
                                     </button>
                                 </div>
                             </form>
                         </div>
                     </div>
-                    <div *ngIf="activeTab === 'Settings'">
+
+                    <!-- Settings Tab -->
+                    <div *ngIf="activeTab==='Settings'">
                         <div class="mx-auto mt-6">
                             <app-accordion [items]="settings" [showSwitch]="true"></app-accordion>
                         </div>
@@ -432,7 +461,6 @@
 
                 </div>
             </div>
-
         </div>
     </div>
 </section>

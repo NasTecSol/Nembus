@@ -19,6 +19,16 @@ export class ItemslistComponent {
     "WholeSale & UoM",
     "Pricing",
   ];
+
+public tabTranslationMap:any = {
+  "Item Details": "ITEM_DETAILS",
+  "Dimensions": "DIMENSIONS",
+  "Inventory Details": "INVENTORY_DETAILS",
+  "Tax Info": "TAX_INFO",
+  "WholeSale & UoM": "WHOLESALE_UOM",
+  "Pricing": "PRICING",
+};
+
   public activeTab: string = "Item Details";
   public items: any[] = [
     { itemNumber: "0326", name: "Qadsiya", category: "Tabuk" },

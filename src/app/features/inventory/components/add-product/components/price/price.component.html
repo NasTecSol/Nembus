@@ -1,31 +1,33 @@
 <div class="flex-grow">
   <div class="form-row">
     <div class="form-group">
-      <label>Last Purchase Price Date</label>
-      <input class="input  border-white-light" type="date" placeholder="" />
+      <label translate>INVENTORY.LAST_PURCHASE_DATE</label>
+      <input class="input border-white-light" type="date" />
     </div>
 
     <div class="form-group">
-      <label>Last Purchase Price</label>
-      <input class="input  border-white-light" type="text" placeholder="Enter" />
+      <label translate>INVENTORY.LAST_PURCHASE_PRICE</label>
+      <input class="input border-white-light" type="text" [placeholder]="'INVENTORY.ENTER' | translate" />
     </div>
+
     <div class="form-group">
-      <label class="block">Last Purchase Price Currency</label>
-      <select class="input  border-white-light">
+      <label class="block" translate>INVENTORY.LAST_PURCHASE_CURRENCY</label>
+      <select class="input border-white-light">
         <option value="">SAR</option>
-        <option value="beverages">SAR2</option>
+        <option value="sar2">SAR2</option>
       </select>
     </div>
   </div>
 
   <div class="form-row">
     <div class="form-group">
-      <label>Last Sale Price Date</label>
-      <input class="input  border-white-light" type="date" placeholder="" />
+      <label translate>INVENTORY.LAST_SALE_DATE</label>
+      <input class="input border-white-light" type="date" />
     </div>
+
     <div class="form-group">
-      <label>Latest Sale Price</label>
-      <input class="input  border-white-light" type="text" placeholder="Enter units" />
+      <label translate>INVENTORY.LATEST_SALE_PRICE</label>
+      <input class="input border-white-light" type="text" [placeholder]="'INVENTORY.ENTER_UNITS' | translate" />
     </div>
 
     <div class="md:mt-11 flex flex-wrap lg:flex-nowrap items-center gap-3">
@@ -36,7 +38,7 @@
             <check-icon />
           </span>
         </label>
-        <span class="checkbox-label-text">Is Sales Item?</span>
+        <span class="checkbox-label-text" translate>INVENTORY.IS_SALE_ITEM</span>
       </div>
       <div class="custom-checkbox-wrapper">
         <label>
@@ -45,7 +47,7 @@
             <check-icon />
           </span>
         </label>
-        <span class="checkbox-label-text">Is Purchase Item?</span>
+        <span class="checkbox-label-text" translate>INVENTORY.IS_PURCHASE_ITEM</span>
       </div>
     </div>
   </div>
@@ -53,61 +55,59 @@
   <div class="form-row flex-wrap">
     <div class="form-group flex gap-5 w-full">
       <div class="w-1/2">
-        <label class="block">Sale Price Type</label>
-        <select class="input  border-white-light">
-          <option value="">Choose</option>
-          <option value="beverages">10</option>
-          <option value="snacks">20</option>
+        <label class="block" translate>INVENTORY.SALE_PRICE_TYPE</label>
+        <select class="input border-white-light">
+          <option value="">{{ 'INVENTORY.CHOOSE' | translate }}</option>
+          <option value="10">10</option>
+          <option value="20">20</option>
         </select>
       </div>
       <div class="w-1/2">
-        <label>Pricing Unit</label>
-        <input class="input  border-white-light" type="text" placeholder="Enter" />
+        <label translate>INVENTORY.PRICING_UNIT</label>
+        <input class="input border-white-light" type="text" [placeholder]="'INVENTORY.ENTER' | translate" />
       </div>
     </div>
+
     <div class="form-group flex gap-5 w-full">
       <div class="w-1/2">
-        <label class="block">Unit Price</label>
-        <select class="input  border-white-light">
-          <option value="">Choose</option>
-          <option value="beverages">10</option>
-          <option value="snacks">20</option>
+        <label class="block" translate>INVENTORY.UNIT_PRICE</label>
+        <select class="input border-white-light">
+          <option value="">{{ 'INVENTORY.CHOOSE' | translate }}</option>
+          <option value="10">10</option>
+          <option value="20">20</option>
         </select>
       </div>
       <div class="w-1/2">
-        <label class="block">Price List</label>
-        <select class="input  border-white-light">
-          <option value="">Choose</option>
-          <option value="beverages">10</option>
-          <option value="snacks">20</option>
+        <label class="block" translate>INVENTORY.PRICE_LIST</label>
+        <select class="input border-white-light">
+          <option value="">{{ 'INVENTORY.CHOOSE' | translate }}</option>
+          <option value="10">10</option>
+          <option value="20">20</option>
         </select>
       </div>
     </div>
   </div>
+
   <div class="form-row flex-wrap">
     <div class="form-group flex gap-5 w-full">
       <div class="w-1/2">
-        <label class="block">Select Store</label>
-        <select class="input  border-white-light">
-          <option value="">Choose</option>
-
+        <label class="block" translate>INVENTORY.SELECT_STORE</label>
+        <select class="input border-white-light">
+          <option value="">{{ 'INVENTORY.CHOOSE' | translate }}</option>
         </select>
       </div>
       <div class="w-1/2">
-        <label>Price in Store</label>
-        <input class="input  border-white-light" type="text" placeholder="Enter" />
+        <label translate>INVENTORY.PRICE_IN_STORE</label>
+        <input class="input border-white-light" type="text" [placeholder]="'INVENTORY.ENTER' | translate" />
       </div>
     </div>
-
   </div>
 
-  <!-- Submit button: pinned at bottom center on md+ -->
   <div class="hidden md:flex justify-center absolute bottom-10 left-0 right-0">
-    <button class="btn-primary md:w-30 h-12">Submit</button>
+    <button class="btn-primary md:w-30 h-12" type="submit" translate>INVENTORY.SUBMIT</button>
   </div>
 
-  <!-- Submit button for small screens (normal flow) -->
   <div class="md:hidden flex justify-center mt-5">
-    <button class="btn-primary md:w-30 h-12">Submit</button>
+    <button class="btn-primary md:w-30 h-12" type="submit" translate>INVENTORY.SUBMIT</button>
   </div>
 </div>

@@ -15,7 +15,7 @@
 <div class="my-6 py-2 md:px-4">
   <div *ngIf="filteredProducts.length > 0; else noProducts"
        class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
-    <div *ngFor="let product of filteredProducts" (click)="viewProductDetail(product)" class="prod-card">
+    <a *ngFor="let product of filteredProducts" (click)="viewProductDetail(product)" class="prod-card">
       <div class="flex justify-center">
         <div class="custom-shadow inline-block rounded-full bg-secondary p-2 shadow-2xl">
           <img [src]="product.image" [alt]="product.name" class="h-30 w-30 rounded-full object-cover" />
@@ -25,7 +25,7 @@
         <p class="mb-2 font-bold">{{ product.name }}</p>
         <p>RS&nbsp;{{ product.price }}</p>
       </div>
-    </div>
+    </a>
   </div>
 
   <ng-template #noProducts>

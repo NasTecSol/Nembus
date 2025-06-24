@@ -1,191 +1,142 @@
 <section class="mb-5">
-    <div class="container px-3 py-1">
-        <!-- Page Title Section -->
-         <div class="mb-3 flex items-center gap-3">
-             <div>
-                <button (click)="goBack()">
-                    <i class="fa fa-circle-chevron-left btn-back "></i>
-                </button>
-             </div>
-            <h2 translate>Add New User</h2>
-        </div>
-        <!-- Main Form Grid Container -->
-         <form>
-            
-         </form>
-        <div class="mb-3 dashboard-card custom-shadow border-white-light px-5 py-3 md:pb-20">
-
-            <!-- User Details Inputs -->
-            <div class="form-row">
-                <!-- First Name Input -->
-                <div class="form-group">
-                    <label>
-                        First Name<span class="text-red">*</span>
-                    </label>
-                    <input class="input   border-white-light" type="text" value=""
-                        placeholder="Enter" required/>
-                </div>
-
-                <!-- Surname Input -->
-                <div class="form-group">
-                    <label>
-                        Surname <span class="text-red">*</span>
-                    </label>
-                    <input class="input  border-white-light" type="text" value=""
-                        placeholder="Enter" required/>
-                </div>
-
-                <!-- Email Input -->
-                <div class="form-group">
-                    <label>
-                        Email <span class="text-red">*</span>
-                    </label>
-                    <input class="input  border-white-light" type="email" value=""
-                        placeholder="Enter Email" required/>
-                </div>
-
-                <!-- Booked Checkbox -->
-                <div class="md:mt-12 md:ml-10 flex items-center gap-2">
-                    <input class="block accent-primary" type="checkbox" value="" />
-                    <label class="text-slate-gray">Booked?</label>
-                </div>
-            </div>
-
-            <!-- Contact and Login Details -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 md:mt-2 gap-3 col-span-4 w-full">
-                <!-- Phone Number with Country Select -->
-                <div class="form-group">
-                    <label>Phone Number</label>
-                    <div class="flex border border-white-light rounded items-center mt-2">
-
-                        <!-- Country Code Selector -->
-                        <select class="block  px-2 py-2 border-white-light outline-none bg-white"
-                            [(ngModel)]="selectedDialCode" name="dialCode">
-                            <option *ngFor="let country of countries" [value]="country.dial_code">
-                                {{ country.flag }} &nbsp; {{ country.code }}
-                            </option>
-                        </select>
-
-                        <!-- Show dial code prefix next to input -->
-                        <span class="flex items-center ml-3 text-slate-gray font-medium">
-                            {{ selectedDialCode }}
-                        </span>
-
-                        <!-- Phone Number Input -->
-                        <input class="ml-2 block  px-2 py-2 rounded outline-none" type="text"
-                            [(ngModel)]="phoneNumber" placeholder="" />
-
-                    </div>
-                </div>
-
-                <!-- Login ID Input -->
-                <div class="form-group">
-                    <label>Login ID</label>
-                    <input class="input  border-white-light" type="text" value=""
-                        placeholder="ID" />
-                </div>
-
-                <!-- Password Input -->
-                <div class="form-group">
-                    <label>password <span class="text-red">*</span></label>
-                    <input class="input  border-white-light" type="password" value=""
-                        placeholder="Enter password" required />
-                </div>
-            </div>
-
-            <!-- Address Section -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 md:mt-2 gap-3 col-span-4 w-full">
-                <!-- Address Line 1 -->
-                <div class="md:col-span-2 form-group">
-                    <label>Address</label>
-                    <input class="input  border-white-light" type="text" value=""
-                        placeholder="Enter Address" />
-                </div>
-
-                <!-- City Input -->
-                <div class="form-group">
-                    <label>City</label>
-                    <input class="input  border-white-light" type="text" value=""
-                        placeholder="Enter City" />
-                </div>
-            </div>
-
-            <!-- Address Line 2 and State/Zip -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4  md:mt-2 gap-3 col-span-4 w-full">
-                <!-- Address Line 2 -->
-                <div class="md:col-span-2 form-group">
-                    <label>Address2</label>
-                    <input class="input  border-white-light" type="text" value=""
-                        placeholder="Enter Address2" />
-                </div>
-
-                <!-- State and Zip -->
-                <div class="form-group w-full flex gap-5">
-                    <!-- State Select -->
-                    <div class="w-1/2">
-                        <label class="block">State</label>
-                        <select class="input  border-white-light">
-                            <option value="">Select State</option>
-                            <option value="Punjab">Punjab</option>
-                            <option value="Sindh">Sindh</option>
-                            <option value="KPK">Khyber Pakhtunkhwa</option>
-                            <option value="Balochistan">Balochistan</option>
-                            <option value="Islamabad">Islamabad</option>
-                            <option value="AJK">Azad Kashmir</option>
-                        </select>
-                    </div>
-
-                    <!-- Zip Code Input -->
-                    <div class="w-1/2">
-                        <label class="block">Zip</label>
-                        <input class="input  border-white-light" type="text" value=""
-                            placeholder="Enter Zip" />
-                    </div>
-                </div>
-            </div>
-
-            <!-- Authorization and Security Inputs -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4  md:mt-2 gap-3 col-span-4 w-full">
-                <!-- Authorization Card Number -->
-                <div class="form-group">
-                    <label>Authorization Card Number <span class="text-red">*</span></label>
-                    <input class="input  border-white-light" type="password" value=""
-                        placeholder="Enter Card Number" required/>
-                </div>
-
-                <!-- Pin for POS -->
-                <div class="form-group">
-                    <label>Pin for POS <span class="text-red">*</span></label>
-                    <input class="input  border-white-light" type="password" value=""
-                        placeholder="Enter pin" required/>
-                </div>
-
-                <!-- Cash Drawer Input -->
-                <div class="form-group">
-                    <label>Cash Drawer</label>
-                    <input class="input  border-white-light" type="email" value=""
-                        placeholder="Enter" />
-                </div>
-            </div>
-
-            <!-- Biometrics Input -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4  md:mt-2 gap-3 col-span-4 w-full">
-                <div class="form-group">
-                    <label class="block mb-2">Biometrics <span class="text-red-500">*</span></label>
-                    <div class="relative">
-                        <input class="input  border-white-light" type="text"
-                            placeholder="Add fingerprints" required/>
-                        <span class="absolute inset-y-0 right-2 flex items-center pl-3">
-                            <i class="fas fa-fingerprint text-2xl text-slate-gray"></i>
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Submit Button -->
-        <div class="flex justify-center form-group md:mt-10">
-            <button class="btn-primary md:w-30 h-12">Submit</button>
-        </div>
+  <div class="container px-3 py-1">
+    <!-- Page Title Section -->
+    <div class="mb-3 flex items-center gap-3">
+      <div>
+        <button (click)="goBack()">
+          <i class="fa fa-circle-chevron-left btn-back"></i>
+        </button>
+      </div>
+      <h2 translate>USER_ROLES.ADD_NEW_USER</h2>
     </div>
+
+    <form></form>
+
+    <div class="mb-3 dashboard-card custom-shadow border-white-light px-5 py-3 md:pb-20">
+      <!-- User Details Inputs -->
+      <div class="form-row">
+        <div class="form-group">
+          <label>
+            {{ 'USER_ROLES.FIRST_NAME' | translate }}<span class="text-red">*</span>
+          </label>
+          <input class="input border-white-light" type="text" placeholder="{{ 'USER_ROLES.ENTER' | translate }}" required />
+        </div>
+
+        <div class="form-group">
+          <label>
+            {{ 'USER_ROLES.SURNAME' | translate }}<span class="text-red">*</span>
+          </label>
+          <input class="input border-white-light" type="text" placeholder="{{ 'USER_ROLES.ENTER' | translate }}" required />
+        </div>
+
+        <div class="form-group">
+          <label>
+            {{ 'USER_ROLES.EMAIL' | translate }}<span class="text-red">*</span>
+          </label>
+          <input class="input border-white-light" type="email" placeholder="{{ 'USER_ROLES.ENTER_EMAIL' | translate }}" required />
+        </div>
+
+        <div class="md:mt-12 md:ml-10 flex items-center gap-2">
+          <input class="block accent-primary" type="checkbox" />
+          <label class="text-slate-gray">{{ 'USER_ROLES.BOOKED' | translate }}</label>
+        </div>
+      </div>
+
+      <!-- Contact and Login Details -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 md:mt-2 gap-3 col-span-4 w-full">
+        <div class="form-group">
+          <label>{{ 'USER_ROLES.PHONE_NUMBER' | translate }}</label>
+          <div class="flex border border-white-light rounded items-center mt-2">
+            <select class="block px-2 py-2 border-white-light outline-none bg-white" [(ngModel)]="selectedDialCode" name="dialCode">
+              <option *ngFor="let country of countries" [value]="country.dial_code">
+                {{ country.flag }} &nbsp; {{ country.code }}
+              </option>
+            </select>
+            <span class="flex items-center ml-3 text-slate-gray font-medium">{{ selectedDialCode }}</span>
+            <input class="ml-2 block px-2 py-2 rounded outline-none" type="text" [(ngModel)]="phoneNumber" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>{{ 'USER_ROLES.LOGIN_ID' | translate }}</label>
+          <input class="input border-white-light" type="text" placeholder="ID" />
+        </div>
+
+        <div class="form-group">
+          <label>{{ 'USER_ROLES.PASSWORD' | translate }} <span class="text-red">*</span></label>
+          <input class="input border-white-light" type="password" placeholder="{{ 'USER_ROLES.ENTER_PASSWORD' | translate }}" required />
+        </div>
+      </div>
+
+      <!-- Address Section -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 md:mt-2 gap-3 col-span-4 w-full">
+        <div class="md:col-span-2 form-group">
+          <label>{{ 'USER_ROLES.ADDRESS' | translate }}</label>
+          <input class="input border-white-light" type="text" placeholder="{{ 'USER_ROLES.ENTER_ADDRESS' | translate }}" />
+        </div>
+
+        <div class="form-group">
+          <label>{{ 'USER_ROLES.CITY' | translate }}</label>
+          <input class="input border-white-light" type="text" placeholder="{{ 'USER_ROLES.ENTER_CITY' | translate }}" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 md:mt-2 gap-3 col-span-4 w-full">
+        <div class="md:col-span-2 form-group">
+          <label>{{ 'USER_ROLES.ADDRESS2' | translate }}</label>
+          <input class="input border-white-light" type="text" placeholder="{{ 'USER_ROLES.ENTER_ADDRESS2' | translate }}" />
+        </div>
+
+        <div class="form-group w-full flex gap-5">
+          <div class="w-1/2">
+            <label class="block">{{ 'USER_ROLES.STATE' | translate }}</label>
+            <select class="input border-white-light">
+              <option>Select</option>
+            </select>
+          </div>
+
+          <div class="w-1/2">
+            <label class="block">{{ 'USER_ROLES.ZIP' | translate }}</label>
+            <input class="input border-white-light" type="text" placeholder="{{ 'USER_ROLES.ENTER_ZIP' | translate }}" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Authorization and Security Inputs -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 md:mt-2 gap-3 col-span-4 w-full">
+        <div class="form-group">
+          <label>{{ 'USER_ROLES.AUTH_CARD_NO' | translate }} <span class="text-red">*</span></label>
+          <input class="input border-white-light" type="password" placeholder="{{ 'USER_ROLES.ENTER_CARD' | translate }}" required />
+        </div>
+
+        <div class="form-group">
+          <label>{{ 'USER_ROLES.PIN_POS' | translate }} <span class="text-red">*</span></label>
+          <input class="input border-white-light" type="password" placeholder="{{ 'USER_ROLES.ENTER_PIN' | translate }}" required />
+        </div>
+
+        <div class="form-group">
+          <label>{{ 'USER_ROLES.CASH_DRAWER' | translate }}</label>
+          <input class="input border-white-light" type="text" placeholder="{{ 'USER_ROLES.ENTER_DRAWER' | translate }}" />
+        </div>
+      </div>
+
+      <!-- Biometrics Input -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 md:mt-2 gap-3 col-span-4 w-full">
+        <div class="form-group">
+          <label class="block mb-2">{{ 'USER_ROLES.BIOMETRICS' | translate }} <span class="text-red">*</span></label>
+          <div class="relative">
+            <input class="input border-white-light" type="text" placeholder="{{ 'USER_ROLES.ADD_FINGERPRINTS' | translate }}" required />
+            <span class="absolute inset-y-0 right-2 flex items-center pl-3">
+              <i class="fas fa-fingerprint text-2xl text-slate-gray"></i>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Submit Button -->
+    <div class="flex justify-center form-group md:mt-10">
+      <button class="btn-primary md:w-30 h-12">{{ 'USER_ROLES.SUBMIT' | translate }}</button>
+    </div>
+  </div>
 </section>

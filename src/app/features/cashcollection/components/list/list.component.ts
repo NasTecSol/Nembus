@@ -379,13 +379,21 @@ export class ListComponent {
     },
   ];
 
-  public tabs: String[] = [
+  public tabs: string[] = [
     "Daily Cash",
     "Bank Deposits",
     "Employee Reports",
     "Cash Counters",
   ];
-  public activeTab = 'Daily Cash';
+
+  public cashCollectionTabTranslationMap: any = {
+    "Daily Cash": "CASH_COLLECTION.DAILY_CASH",
+    "Bank Deposits": "CASH_COLLECTION.BANK_DEPOSITS",
+    "Employee Reports": "CASH_COLLECTION.EMPLOYEE_REPORTS",
+    "Cash Counters": "CASH_COLLECTION.CASH_COUNTERS",
+  };
+
+  public activeTab = "Daily Cash";
   constructor(private router: Router) {}
 
   setActiveTab(tab: any) {
@@ -397,5 +405,4 @@ export class ListComponent {
       state: { data: cash },
     });
   }
-
 }
