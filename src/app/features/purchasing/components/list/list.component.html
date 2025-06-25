@@ -1,6 +1,6 @@
 <section>
   <div class="container px-3 py-1">
-    <div class="mb-3 md:flex justify-between">
+    <div class="mb-3 justify-between md:flex">
       <h2 class="mb-3" translate>PURCHASING.TITLE</h2>
       <div class="text-lg text-white">
         <button (click)="createNewOrder()" class="btn-add" role="tab">
@@ -10,8 +10,10 @@
       </div>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-5 mb-7 gap-10 custom-shadow border-1 border-gray/10 rounded-xl px-6 py-4 min-h-screen animate-slide-diagonal-up">
-      <div class="md:col-span-2 dashboard-card shadow-none border-0 bg-white">
+    <div
+      class="custom-shadow border-gray/10 animate-slide-diagonal-up mb-7 grid min-h-screen grid-cols-1 gap-10 rounded-xl border-1 px-6 py-4 md:grid-cols-5"
+    >
+      <div class="dashboard-card border-0 bg-white shadow-none md:col-span-2">
         <div class="overflow-x-auto">
           <table class="data-table">
             <thead>
@@ -22,9 +24,12 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let purchasing of purchasings" (click)="selectPurchasing(purchasing)"
-                  [class.selected-row]="selectedPurchasing === purchasing"
-                  [class.hoverable-row]="selectedPurchasing !== purchasing">
+              <tr
+                *ngFor="let purchasing of purchasings"
+                (click)="selectPurchasing(purchasing)"
+                [class.selected-row]="selectedPurchasing === purchasing"
+                [class.hoverable-row]="selectedPurchasing !== purchasing"
+              >
                 <td class="rounded-s-lg">
                   {{ purchasing.id }}
                 </td>
@@ -32,7 +37,13 @@
                   {{ purchasing.supplierName }}
                 </td>
                 <td class="rounded-e-lg">
-                  <a class="underline" routerLink="/purchasing/supplier-products" translate>PURCHASING.VIEW_ALL</a>
+                  <a
+                    class="underline"
+                    routerLink="/purchasing/supplier-products"
+                    translate
+                  >
+                    PURCHASING.VIEW_ALL
+                  </a>
                 </td>
               </tr>
             </tbody>
@@ -40,24 +51,46 @@
         </div>
       </div>
 
-      <div class="md:col-span-3 dashboard-card custom-shadow bg-white-snow mx-auto relative h-auto w-full rounded-xl">
+      <div
+        class="dashboard-card custom-shadow bg-white-snow relative mx-auto h-auto w-full rounded-xl md:col-span-3"
+      >
         <div class="tabs-container mt-2" role="tablist">
-          <button *ngFor="let tab of tabs" (click)="setActiveTab(tab)" class="btn-tab"
-                  [ngClass]="{ 'btn-tab-active': tab === activeTab, 'btn-tab-not-active': tab !== activeTab }">
-             {{ purchasingTabTranslationMap[tab] | translate }}
+          <button
+            *ngFor="let tab of tabs"
+            (click)="setActiveTab(tab)"
+            class="btn-tab"
+            [ngClass]="{
+              'btn-tab-active': tab === activeTab,
+              'btn-tab-not-active': tab !== activeTab,
+            }"
+          >
+            {{ purchasingTabTranslationMap[tab] | translate }}
           </button>
         </div>
 
-        <div class="grid grid-cols-1 overflow-x-auto mt-3">
-          <div *ngIf="activeTab==='Invoices' && filteredInvoices.length===0">
-            <p class="text-primary font-bold text-xl my-3" translate>PURCHASING.NO_INVOICE</p>
+        <div class="mt-3 grid grid-cols-1 overflow-x-auto">
+          <div
+            *ngIf="activeTab === 'Invoices' && filteredInvoices.length === 0"
+          >
+            <p class="text-primary my-3 text-xl font-bold" translate>
+              PURCHASING.NO_INVOICE
+            </p>
           </div>
 
-          <div *ngIf="activeTab==='List of Products' && filteredProducts.length===0">
-            <p class="text-primary font-bold text-xl my-3" translate>PURCHASING.NO_PRODUCT</p>
+          <div
+            *ngIf="
+              activeTab === 'List of Products' && filteredProducts.length === 0
+            "
+          >
+            <p class="text-primary my-3 text-xl font-bold" translate>
+              PURCHASING.NO_PRODUCT
+            </p>
           </div>
 
-          <table *ngIf="activeTab === 'Invoices' && filteredInvoices.length > 0 " class="data-table invoices-table">
+          <table
+            *ngIf="activeTab === 'Invoices' && filteredInvoices.length > 0"
+            class="data-table invoices-table"
+          >
             <thead>
               <tr>
                 <th translate>PURCHASING.BILL_NO</th>
@@ -80,7 +113,12 @@
             </tbody>
           </table>
 
-          <table *ngIf="activeTab === 'List of Products' && filteredProducts.length > 0 " class="data-table invoices-table">
+          <table
+            *ngIf="
+              activeTab === 'List of Products' && filteredProducts.length > 0
+            "
+            class="data-table invoices-table"
+          >
             <thead>
               <tr>
                 <th translate>PURCHASING.PRODUCT_ID</th>
@@ -99,7 +137,6 @@
             </tbody>
           </table>
         </div>
-
       </div>
     </div>
   </div>

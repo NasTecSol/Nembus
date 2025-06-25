@@ -14,34 +14,50 @@
     </div>
 
     <!-- Image Upload -->
-    <div class="grid grid-cols-1 md:grid-cols-6 gap-5 my-8">
-      <div class="col-span-1 flex flex-col items-center justify-center gap-1 custom-shadow h-40 w-40 rounded-full bg-secondary p-2 shadow-2xl">
-        <img [src]="product.image" [alt]="product.name" class="block h-25 w-25 rounded-full object-cover" />
-        <span class="block text-primary">
-          <i class="fa fa-camera text-lg mr-1"></i>
-          {{ 'INVENTORY.CHANGE' | translate }}
+    <div class="my-8 grid grid-cols-1 gap-5 md:grid-cols-6">
+      <div
+        class="custom-shadow bg-secondary col-span-1 flex h-40 w-40 flex-col items-center justify-center gap-1 rounded-full p-2 shadow-2xl"
+      >
+        <img
+          [src]="product.image"
+          [alt]="product.name"
+          class="block h-25 w-25 rounded-full object-cover"
+        />
+        <span class="text-primary block">
+          <i class="fa fa-camera mr-1 text-lg"></i>
+          {{ "INVENTORY.CHANGE" | translate }}
         </span>
       </div>
 
       <!-- Form -->
-      <div class="col-span-4 grid grid-cols-1 md:grid-cols-3 grid-rows-2 gap-3">
+      <div class="col-span-4 grid grid-cols-1 grid-rows-2 gap-3 md:grid-cols-3">
         <div>
           <label translate>INVENTORY.ITEM_NAME</label>
-          <input class="input general-input" type="text" [value]="product.name">
+          <input
+            class="input general-input"
+            type="text"
+            [value]="product.name"
+          />
         </div>
         <div>
           <label translate>INVENTORY.CATEGORY</label>
           <select class="input general-input">
-            <option [value]="product.category" selected>{{ product.category }}</option>
+            <option [value]="product.category" selected>
+              {{ product.category }}
+            </option>
           </select>
         </div>
         <div>
           <label translate>INVENTORY.CODE_BAR</label>
-          <input class="input general-input" type="text" value="232323">
+          <input class="input general-input" type="text" value="232323" />
         </div>
         <div>
           <label translate>INVENTORY.ITEM_NAME</label>
-          <input class="input general-input" type="text" [value]="product.name">
+          <input
+            class="input general-input"
+            type="text"
+            [value]="product.name"
+          />
         </div>
         <div class="custom-checkbox-wrapper md:mt-5">
           <label>
@@ -50,7 +66,9 @@
               <check-icon />
             </span>
           </label>
-          <span class="checkbox-label-text" translate>INVENTORY.IS_INVENTORY_ITEM</span>
+          <span class="checkbox-label-text" translate>
+            INVENTORY.IS_INVENTORY_ITEM
+          </span>
         </div>
         <div>
           <label translate>INVENTORY.VAT_GROUP</label>
@@ -62,25 +80,33 @@
     </div>
 
     <!-- Tabs -->
-    <div class="p-4 mb-6">
+    <div class="mb-6 p-4">
       <div role="tablist" class="tabs-container flex-wrap">
-        <button *ngFor="let tab of tabs" (click)="setActiveTab(tab)"
-                class="btn-tab"
-                [ngClass]="{
-                  'btn-tab-active': activeTab === tab,
-                  'btn-tab-not-active': activeTab !== tab
-                }">
+        <button
+          *ngFor="let tab of tabs"
+          (click)="setActiveTab(tab)"
+          class="btn-tab"
+          [ngClass]="{
+            'btn-tab-active': activeTab === tab,
+            'btn-tab-not-active': activeTab !== tab,
+          }"
+        >
           {{ tab | translate }}
         </button>
       </div>
 
       <!-- Item Details Tab -->
       <div *ngIf="activeTab === 'INVENTORY.ITEM_DETAILS'">
-        <form class="flex-grow mb-2">
+        <form class="mb-2 flex-grow">
           <div class="general-row">
             <div class="form-group">
               <label translate>INVENTORY.ITEM_NAME</label>
-              <input class="input general-input" type="number" value="101" required />
+              <input
+                class="input general-input"
+                type="number"
+                value="101"
+                required
+              />
             </div>
             <div class="form-group">
               <label translate>INVENTORY.ITEM_TYPE</label>
@@ -118,7 +144,7 @@
 
       <!-- Dimensions Tab -->
       <div *ngIf="activeTab === 'INVENTORY.DIMENSIONS'">
-        <form class="flex-grow mb-2">
+        <form class="mb-2 flex-grow">
           <div class="general-row">
             <div class="form-group">
               <label translate>INVENTORY.ITEM_LENGTH</label>
@@ -154,7 +180,7 @@
 
       <!-- Inventory Details Tab -->
       <div *ngIf="activeTab === 'INVENTORY.INVENTORY_DETAILS'">
-        <form class="flex-grow mb-2">
+        <form class="mb-2 flex-grow">
           <div class="general-row">
             <div class="form-group">
               <label translate>INVENTORY.IS_COMMITTED</label>
@@ -195,7 +221,9 @@
                   <check-icon />
                 </span>
               </label>
-              <span class="checkbox-label-text" translate>INVENTORY.IS_INVENTORY_ITEM</span>
+              <span class="checkbox-label-text" translate>
+                INVENTORY.IS_INVENTORY_ITEM
+              </span>
             </div>
           </div>
         </form>
@@ -203,8 +231,8 @@
 
       <!-- Tax Info Tab -->
       <div *ngIf="activeTab === 'INVENTORY.TAX_INFO'">
-        <form class="flex-grow mb-2">
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <form class="mb-2 flex-grow">
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
             <div class="form-group">
               <label translate>INVENTORY.TAX_CODE_AR</label>
               <input class="input general-input" type="text" />
@@ -223,7 +251,7 @@
 
       <!-- WholeSale & UoM Tab -->
       <div *ngIf="activeTab === 'INVENTORY.WHOLESALE_UOM'">
-        <form class="flex-grow mb-2">
+        <form class="mb-2 flex-grow">
           <div class="general-row">
             <div class="form-group">
               <label translate>INVENTORY.CURRENT_COUNT_DATE</label>
@@ -259,7 +287,7 @@
 
       <!-- Pricing Tab -->
       <div *ngIf="activeTab === 'INVENTORY.PRICING'">
-        <form class="flex-grow mb-2">
+        <form class="mb-2 flex-grow">
           <div class="general-row">
             <div class="form-group">
               <label translate>INVENTORY.LAST_PURCHASE_DATE</label>
@@ -295,7 +323,9 @@
                     <check-icon />
                   </span>
                 </label>
-                <span class="checkbox-label-text" translate>INVENTORY.IS_SALE_ITEM</span>
+                <span class="checkbox-label-text" translate>
+                  INVENTORY.IS_SALE_ITEM
+                </span>
               </div>
               <div class="custom-checkbox-wrapper form-group md:mt-11">
                 <label>
@@ -304,11 +334,13 @@
                     <check-icon />
                   </span>
                 </label>
-                <span class="checkbox-label-text" translate>INVENTORY.IS_PURCHASE_ITEM</span>
+                <span class="checkbox-label-text" translate>
+                  INVENTORY.IS_PURCHASE_ITEM
+                </span>
               </div>
             </div>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-4 md:gap-3 form-group">
+          <div class="form-group grid grid-cols-1 md:grid-cols-4 md:gap-3">
             <div>
               <label translate>INVENTORY.SALE_PRICE_TYPE</label>
               <select class="input general-input">
@@ -317,7 +349,11 @@
             </div>
             <div>
               <label translate>INVENTORY.PRICING_UNIT</label>
-              <input class="input general-input" type="text" [placeholder]="'INVENTORY.ENTER' | translate" />
+              <input
+                class="input general-input"
+                type="text"
+                [placeholder]="'INVENTORY.ENTER' | translate"
+              />
             </div>
             <div>
               <label translate>INVENTORY.SALE_PRICE_TYPE</label>

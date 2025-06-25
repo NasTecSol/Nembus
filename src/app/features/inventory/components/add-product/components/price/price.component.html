@@ -7,7 +7,11 @@
 
     <div class="form-group">
       <label translate>INVENTORY.LAST_PURCHASE_PRICE</label>
-      <input class="input border-white-light" type="text" [placeholder]="'INVENTORY.ENTER' | translate" />
+      <input
+        class="input border-white-light"
+        type="text"
+        [placeholder]="'INVENTORY.ENTER' | translate"
+      />
     </div>
 
     <div class="form-group">
@@ -27,10 +31,14 @@
 
     <div class="form-group">
       <label translate>INVENTORY.LATEST_SALE_PRICE</label>
-      <input class="input border-white-light" type="text" [placeholder]="'INVENTORY.ENTER_UNITS' | translate" />
+      <input
+        class="input border-white-light"
+        type="text"
+        [placeholder]="'INVENTORY.ENTER_UNITS' | translate"
+      />
     </div>
 
-    <div class="md:mt-11 flex flex-wrap lg:flex-nowrap items-center gap-3">
+    <div class="flex flex-wrap items-center gap-3 md:mt-11 lg:flex-nowrap">
       <div class="custom-checkbox-wrapper">
         <label>
           <input type="checkbox" checked class="peer checkbox-teal" />
@@ -38,7 +46,9 @@
             <check-icon />
           </span>
         </label>
-        <span class="checkbox-label-text" translate>INVENTORY.IS_SALE_ITEM</span>
+        <span class="checkbox-label-text" translate>
+          INVENTORY.IS_SALE_ITEM
+        </span>
       </div>
       <div class="custom-checkbox-wrapper">
         <label>
@@ -47,32 +57,38 @@
             <check-icon />
           </span>
         </label>
-        <span class="checkbox-label-text" translate>INVENTORY.IS_PURCHASE_ITEM</span>
+        <span class="checkbox-label-text" translate>
+          INVENTORY.IS_PURCHASE_ITEM
+        </span>
       </div>
     </div>
   </div>
 
   <div class="form-row flex-wrap">
-    <div class="form-group flex gap-5 w-full">
+    <div class="form-group flex w-full gap-5">
       <div class="w-1/2">
         <label class="block" translate>INVENTORY.SALE_PRICE_TYPE</label>
         <select class="input border-white-light">
-          <option value="">{{ 'INVENTORY.CHOOSE' | translate }}</option>
+          <option value="">{{ "INVENTORY.CHOOSE" | translate }}</option>
           <option value="10">10</option>
           <option value="20">20</option>
         </select>
       </div>
       <div class="w-1/2">
         <label translate>INVENTORY.PRICING_UNIT</label>
-        <input class="input border-white-light" type="text" [placeholder]="'INVENTORY.ENTER' | translate" />
+        <input
+          class="input border-white-light"
+          type="text"
+          [placeholder]="'INVENTORY.ENTER' | translate"
+        />
       </div>
     </div>
 
-    <div class="form-group flex gap-5 w-full">
+    <div class="form-group flex w-full gap-5">
       <div class="w-1/2">
         <label class="block" translate>INVENTORY.UNIT_PRICE</label>
         <select class="input border-white-light">
-          <option value="">{{ 'INVENTORY.CHOOSE' | translate }}</option>
+          <option value="">{{ "INVENTORY.CHOOSE" | translate }}</option>
           <option value="10">10</option>
           <option value="20">20</option>
         </select>
@@ -80,7 +96,7 @@
       <div class="w-1/2">
         <label class="block" translate>INVENTORY.PRICE_LIST</label>
         <select class="input border-white-light">
-          <option value="">{{ 'INVENTORY.CHOOSE' | translate }}</option>
+          <option value="">{{ "INVENTORY.CHOOSE" | translate }}</option>
           <option value="10">10</option>
           <option value="20">20</option>
         </select>
@@ -89,25 +105,33 @@
   </div>
 
   <div class="form-row flex-wrap">
-    <div class="form-group flex gap-5 w-full">
+    <div class="form-group flex w-full gap-5">
       <div class="w-1/2">
         <label class="block" translate>INVENTORY.SELECT_STORE</label>
         <select class="input border-white-light">
-          <option value="">{{ 'INVENTORY.CHOOSE' | translate }}</option>
+          <option value="">{{ "INVENTORY.CHOOSE" | translate }}</option>
         </select>
       </div>
       <div class="w-1/2">
         <label translate>INVENTORY.PRICE_IN_STORE</label>
-        <input class="input border-white-light" type="text" [placeholder]="'INVENTORY.ENTER' | translate" />
+        <input
+          class="input border-white-light"
+          type="text"
+          [placeholder]="'INVENTORY.ENTER' | translate"
+        />
       </div>
     </div>
   </div>
 
-  <div class="hidden md:flex justify-center absolute bottom-10 left-0 right-0">
-    <button class="btn-primary md:w-30 h-12" type="submit" translate>INVENTORY.SUBMIT</button>
+  <div class="absolute right-0 bottom-10 left-0 hidden justify-center md:flex">
+    <button class="btn-primary h-12 md:w-30" type="submit" translate>
+      INVENTORY.SUBMIT
+    </button>
   </div>
 
-  <div class="md:hidden flex justify-center mt-5">
-    <button class="btn-primary md:w-30 h-12" type="submit" translate>INVENTORY.SUBMIT</button>
+  <div class="mt-5 flex justify-center md:hidden">
+    <button class="btn-primary h-12 md:w-30" type="submit" translate>
+      INVENTORY.SUBMIT
+    </button>
   </div>
 </div>

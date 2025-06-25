@@ -1,16 +1,21 @@
 <!-- Main Wholesale Products Section -->
-<section class="min-h-screen mb-5 animate-fade-in">
+<section class="animate-fade-in mb-5 min-h-screen">
   <div class="container px-3 py-1">
-
     <!-- Header Section -->
-    <div class="grid w-full grid-cols-1 items-center gap-3 px-3 py-1 md:grid-cols-2">
+    <div
+      class="grid w-full grid-cols-1 items-center gap-3 px-3 py-1 md:grid-cols-2"
+    >
       <h2 class="md:text-start" translate>WHOLESALE.TITLE</h2>
 
       <!-- Buttons -->
-      <div class="w-full flex flex-col flex-wrap gap-2 md:flex-row md:justify-end items-center">
-
+      <div
+        class="flex w-full flex-col flex-wrap items-center gap-2 md:flex-row md:justify-end"
+      >
         <!-- Import Button -->
-        <div role="button" class="flex w-full overflow-hidden rounded-lg border border-primary  md:w-auto">
+        <div
+          role="button"
+          class="border-primary flex w-full overflow-hidden rounded-lg border md:w-auto"
+        >
           <button role="button" class="btn-add">
             <i class="fa fa-plus-circle plus-icon"></i>
             <span translate>WHOLESALE.IMPORT_PRODUCTS</span>
@@ -18,12 +23,19 @@
         </div>
 
         <!-- Sidebar Toggle -->
-        <div role="tablist" class="flex w-full overflow-hidden rounded-lg border border-primary md:w-auto">
-          <button role="tab" class="btn-add" [ngClass]="{
+        <div
+          role="tablist"
+          class="border-primary flex w-full overflow-hidden rounded-lg border md:w-auto"
+        >
+          <button
+            role="tab"
+            class="btn-add"
+            [ngClass]="{
               'bg-primary text-white': showSidebar,
-              'bg-white text-primary': !showSidebar
-            }" (click)="toggleSidebar()">
-
+              'text-primary bg-white': !showSidebar,
+            }"
+            (click)="toggleSidebar()"
+          >
             <ng-container *ngIf="!showSidebar; else activeSidebar">
               <i class="fa fa-plus-circle plus-icon"></i>
               <i class="fa fa-bars"></i>
@@ -32,18 +44,26 @@
               <i class="fa fa-times-circle"></i>
             </ng-template>
 
-            {{ showSidebar ? ('WHOLESALE.CLOSE_SIDEBAR' | translate) : ('WHOLESALE.SIDEBAR' | translate) }}
+            {{
+              showSidebar
+                ? ("WHOLESALE.CLOSE_SIDEBAR" | translate)
+                : ("WHOLESALE.SIDEBAR" | translate)
+            }}
           </button>
         </div>
       </div>
     </div>
 
     <!-- Content Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-6 gap-3 py-2 mt-3">
-
+    <div class="mt-3 grid grid-cols-1 gap-3 py-2 md:grid-cols-6">
       <!-- Product Table -->
-      <div [ngClass]="showSidebar ? 'md:col-span-4' : 'md:col-span-6'" class="transition-all duration-300">
-        <div class="min-h-screen dashboard-card flex-grow rounded-2xl shadow-lg border-secondary overflow-x-auto">
+      <div
+        [ngClass]="showSidebar ? 'md:col-span-4' : 'md:col-span-6'"
+        class="transition-all duration-300"
+      >
+        <div
+          class="dashboard-card border-secondary min-h-screen flex-grow overflow-x-auto rounded-2xl shadow-lg"
+        >
           <table class="product-table">
             <thead>
               <tr class="table-heading-row text-dark-bold-lg">
@@ -59,7 +79,10 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let product of wholesaleProducts" class="text-[#666666] table-body-row">
+              <tr
+                *ngFor="let product of wholesaleProducts"
+                class="table-body-row text-[#666666]"
+              >
                 <td class="border-l-0">{{ product.sno }}</td>
                 <td>{{ product.itemCode }}</td>
                 <td>{{ product.itemName }}</td>
@@ -76,38 +99,62 @@
       </div>
 
       <!-- Sidebar -->
-      <div *ngIf="showSidebar" class="md:col-span-2 transition-all duration-300">
-        <div class="min-h-screen dashboard-card flex-grow rounded-2xl shadow-none border-0 bg-[#E6E6E633] p-4 overflow-x-auto">
-
+      <div
+        *ngIf="showSidebar"
+        class="transition-all duration-300 md:col-span-2"
+      >
+        <div
+          class="dashboard-card min-h-screen flex-grow overflow-x-auto rounded-2xl border-0 bg-[#E6E6E633] p-4 shadow-none"
+        >
           <!-- Filter Buttons -->
-          <div class="flex items-center mt-3 justify-center gap-5 w-full flex-wrap lg:flex-nowrap">
-            <button (click)="activeBtn = 'price'" class="btn-wholesale"
-              [ngClass]="activeBtn === 'price' ? 'btn-active' : 'btn-inactive'">
+          <div
+            class="mt-3 flex w-full flex-wrap items-center justify-center gap-5 lg:flex-nowrap"
+          >
+            <button
+              (click)="activeBtn = 'price'"
+              class="btn-wholesale"
+              [ngClass]="activeBtn === 'price' ? 'btn-active' : 'btn-inactive'"
+            >
               <span class="block"><i class="fa fa-clock text-lg"></i></span>
               <span class="block" translate>WHOLESALE.LAST_PURCHASE_PRICE</span>
             </button>
 
-            <button (click)="activeBtn = 'item'" class="btn-wholesale"
-              [ngClass]="activeBtn === 'item' ? 'btn-active' : 'btn-inactive'">
-              <span class="block"><i class="fa fa-shopping-basket text-lg"></i></span>
+            <button
+              (click)="activeBtn = 'item'"
+              class="btn-wholesale"
+              [ngClass]="activeBtn === 'item' ? 'btn-active' : 'btn-inactive'"
+            >
+              <span class="block">
+                <i class="fa fa-shopping-basket text-lg"></i>
+              </span>
               <span class="block" translate>WHOLESALE.WAREHOUSE_INVENTORY</span>
             </button>
 
-            <button (click)="activeBtn = 'short'" class="btn-wholesale relative"
-              [ngClass]="activeBtn === 'short' ? 'btn-active' : 'btn-inactive'">
-              <div class="w-6 h-6 rounded-full bg-red-difference flex justify-center items-center absolute -top-2 -right-2">
+            <button
+              (click)="activeBtn = 'short'"
+              class="btn-wholesale relative"
+              [ngClass]="activeBtn === 'short' ? 'btn-active' : 'btn-inactive'"
+            >
+              <div
+                class="bg-red-difference absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full"
+              >
                 <span class="text-white">1</span>
               </div>
-              <span class="block"><i class="fa fa-sort-amount-down text-lg"></i></span>
-              <span class="block" translate>WHOLESALE.SHORT_QUANTITY_ITEMS</span>
+              <span class="block">
+                <i class="fa fa-sort-amount-down text-lg"></i>
+              </span>
+              <span class="block" translate>
+                WHOLESALE.SHORT_QUANTITY_ITEMS
+              </span>
             </button>
           </div>
 
           <!-- Tables -->
-          <div class="dashboard-card bg-white rounded-2xl shadow-lg border-secondary mt-4 overflow-x-auto min-h-[50vh]">
-
+          <div
+            class="dashboard-card border-secondary mt-4 min-h-[50vh] overflow-x-auto rounded-2xl bg-white shadow-lg"
+          >
             <!-- Last Purchase Table -->
-            <table *ngIf="activeBtn==='price'" class="product-table">
+            <table *ngIf="activeBtn === 'price'" class="product-table">
               <thead>
                 <tr class="table-heading-row text-dark-bold-lg">
                   <th class="border-l-0" translate>WHOLESALE.DATE</th>
@@ -127,11 +174,13 @@
             </table>
 
             <!-- Inventory Table -->
-            <table *ngIf="activeBtn==='item'" class="product-table">
+            <table *ngIf="activeBtn === 'item'" class="product-table">
               <thead>
                 <tr class="table-heading-row text-dark-bold-lg">
                   <th class="border-l-0" translate>WHOLESALE.WAREHOUSE_NAME</th>
-                  <th class="border-r-0" translate>WHOLESALE.REMAINING_STOCK</th>
+                  <th class="border-r-0" translate>
+                    WHOLESALE.REMAINING_STOCK
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -143,7 +192,7 @@
             </table>
 
             <!-- Short Quantity Table -->
-            <table *ngIf="activeBtn==='short'" class="product-table">
+            <table *ngIf="activeBtn === 'short'" class="product-table">
               <thead>
                 <tr class="text-dark-bold-lg">
                   <th class="border-l-0" translate>WHOLESALE.NAME</th>
@@ -156,8 +205,15 @@
                   <td class="border-l-0">Qadsiya Warehouse</td>
                   <td>32</td>
                   <td class="border-r-0">
-                    <button (click)="notify()" class="btn-submit min-w-30 flex gap-2">
-                      <i [ngClass]="!notified ? 'far fa-bell' : 'fa fa-check-circle'"></i>
+                    <button
+                      (click)="notify()"
+                      class="btn-submit flex min-w-30 gap-2"
+                    >
+                      <i
+                        [ngClass]="
+                          !notified ? 'far fa-bell' : 'fa fa-check-circle'
+                        "
+                      ></i>
                       <span *ngIf="!notified" translate>WHOLESALE.NOTIFY</span>
                       <span *ngIf="notified" translate>WHOLESALE.NOTIFIED</span>
                     </button>
@@ -165,11 +221,9 @@
                 </tr>
               </tbody>
             </table>
-
           </div>
         </div>
       </div>
-
     </div>
   </div>
 </section>

@@ -1,10 +1,14 @@
 <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/10">
-  <div class="bg-white-snow rounded-3xl max-w-[600px] w-full py-10 px-16 relative">
+  <div
+    class="bg-white-snow relative w-full max-w-[600px] rounded-3xl px-16 py-10"
+  >
     <div class="flex flex-col gap-8">
       <h3 class="text-2xl font-semibold" translate>USER_ROLES.ASSIGN_SHIFT</h3>
 
       <div class="w-1/2">
-        <label class="modal-label" translate>USER_ROLES.SELECT_EXISTING_SHIFT</label>
+        <label class="modal-label" translate>
+          USER_ROLES.SELECT_EXISTING_SHIFT
+        </label>
         <select class="modal-input">
           <option selected translate>USER_ROLES.SELECT</option>
         </select>
@@ -13,15 +17,33 @@
       <div class="mt-3">
         <label class="modal-label" translate>USER_ROLES.FROM_DATE</label>
         <div class="flex items-center gap-4">
-          <input class="modal-input" type="date" placeholder="{{ 'USER_ROLES.SELECT' | translate }}" />
-          <span class="text-gray-border text-base" translate>USER_ROLES.TO</span>
-          <input class="modal-input" type="date" placeholder="{{ 'USER_ROLES.SELECT' | translate }}" />
+          <input
+            class="modal-input"
+            type="date"
+            placeholder="{{ 'USER_ROLES.SELECT' | translate }}"
+          />
+          <span class="text-gray-border text-base" translate>
+            USER_ROLES.TO
+          </span>
+          <input
+            class="modal-input"
+            type="date"
+            placeholder="{{ 'USER_ROLES.SELECT' | translate }}"
+          />
         </div>
       </div>
 
       <div class="flex justify-center gap-4">
-        <button (click)="confirm()" class="btn-modal" translate>USER_ROLES.ASSIGN</button>
-        <button (click)="cancel()" class="btn-modal bg-white text-primary" translate>USER_ROLES.CANCEL</button>
+        <button (click)="confirm()" class="btn-modal" translate>
+          USER_ROLES.ASSIGN
+        </button>
+        <button
+          (click)="cancel()"
+          class="btn-modal text-primary bg-white"
+          translate
+        >
+          USER_ROLES.CANCEL
+        </button>
       </div>
     </div>
   </div>

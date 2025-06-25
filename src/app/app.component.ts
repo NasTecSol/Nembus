@@ -13,7 +13,7 @@ import { LoaderService } from "./core/services/loader.service";
 @Component({
   selector: "app-root",
   standalone: true,
-  imports: [RouterOutlet, LoaderComponent],
+  imports: [RouterOutlet],
   templateUrl: "./app.component.html",
 })
 export class AppComponent {
