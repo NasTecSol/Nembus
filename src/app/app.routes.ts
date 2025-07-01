@@ -9,8 +9,8 @@ export const routes: Routes = [
   {
     path: "",
     loadChildren: () =>
-      import("./features/dashboardlayout/dashboardlayout.routes").then(
-        (m) => m.DASHLAYOUT_ROUTES
+      import("./features/dashboard-layout/dashboard-layout.routes").then(
+        (m) => m.DASHBOARD_LAYOUT_ROUTES
       ),
   },
 ];

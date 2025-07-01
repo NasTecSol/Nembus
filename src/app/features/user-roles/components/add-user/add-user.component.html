@@ -9,10 +9,8 @@
       </div>
       <h2 translate>USER_ROLES.ADD_NEW_USER</h2>
     </div>
-
-    <form></form>
-
-    <div
+    <form>
+<div
       class="dashboard-card custom-shadow border-white-light mb-3 px-5 py-3 md:pb-20"
     >
       <!-- User Details Inputs -->
@@ -237,9 +235,11 @@
 
     <!-- Submit Button -->
     <div class="form-group flex justify-center md:mt-10">
-      <button class="btn-primary h-12 md:w-30">
+      <button type="submit" (click)="submit()" class="btn-primary h-12 md:w-30">
         {{ "USER_ROLES.SUBMIT" | translate }}
       </button>
     </div>
+    </form>
+    
   </div>
 </section>

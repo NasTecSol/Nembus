@@ -3,6 +3,8 @@ import {
   provideZoneChangeDetection,
   importProvidersFrom,
 } from "@angular/core";
+import { provideAnimations } from "@angular/platform-browser/animations";
+import { provideToastr } from "ngx-toastr";
 import { provideRouter } from "@angular/router";
 import { provideHttpClient, HTTP_INTERCEPTORS } from "@angular/common/http";
 import { routes } from "./app.routes";
@@ -15,6 +17,13 @@ import { LoaderInterceptor } from "./core/interceptors/loader.interceptor";
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
+    provideAnimations(),
+    provideToastr({
+      timeOut: 3000,
+      positionClass: "toast-bottom-right",
+      preventDuplicates: true,
+      closeButton:true,
+    }),
     provideHttpClient(),
     provideRouter(routes),
     {
@@ -35,7 +44,7 @@ export const appConfig: ApplicationConfig = {
           useFactory: HttpLoaderFactory,
           deps: [HttpClient],
         },
-      })
+      }),
     ),
   ],
 };

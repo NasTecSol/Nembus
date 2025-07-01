@@ -4,8 +4,8 @@ import { HeaderComponent } from "../../../layout/header/header.component";
 import { RouterOutlet } from "@angular/router";
 
 @Component({
-  selector: "app-dashboardlayout",
+  selector: "app-main-layout",
   imports: [SidebarComponent, HeaderComponent, RouterOutlet],
-  templateUrl: "./dashboardlayout.component.html",
+  templateUrl: "./main-layout.component.html",
 })
-export class DashboardlayoutComponent {}
+export class MainLayoutComponent {}

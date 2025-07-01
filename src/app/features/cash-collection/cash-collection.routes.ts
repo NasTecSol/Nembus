@@ -3,7 +3,7 @@ import { ListComponent } from "./components/list/list.component";
 import { DetailComponent } from "./components/detail/detail.component";
 
 
-export const CASHCOLLECTION_ROUTES: Routes = [
+export const CASH_COLLECTION_ROUTES: Routes = [
   {
     path: "",
     component: ListComponent,

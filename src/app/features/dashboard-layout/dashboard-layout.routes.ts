@@ -1,12 +1,12 @@
 import { Routes } from "@angular/router";
 import { AuthGuard } from "../auth/guards/auth.guard";
 
-export const DASHLAYOUT_ROUTES: Routes = [
+export const DASHBOARD_LAYOUT_ROUTES: Routes = [
   {
     path: "",
     loadComponent: () =>
-      import("./dashboardlayout/dashboardlayout.component").then(
-        (m) => m.DashboardlayoutComponent
+      import("./main-layout/main-layout.component").then(
+        (m) => m.MainLayoutComponent
       ),
     canActivateChild: [AuthGuard],
     children: [
@@ -20,8 +20,8 @@ export const DASHLAYOUT_ROUTES: Routes = [
       {
         path: "users",
         loadChildren: () =>
-          import("../userroles/userroles.module").then(
-            (m) => m.UserrolesModule
+          import("../user-roles/user-roles.module").then(
+            (m) => m.UserRolesModule
           ),
       },
       {
@@ -46,8 +46,8 @@ export const DASHLAYOUT_ROUTES: Routes = [
       {
         path: "cash-collection",
         loadChildren: () =>
-          import("../cashcollection/cashcollection.module").then(
-            (m) => m.CashcollectionModule
+          import("../cash-collection/cash-collection.module").then(
+            (m) => m.CashCollectionModule
           ),
       },
       {

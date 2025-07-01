@@ -9,7 +9,7 @@ import { CashCountersComponent } from "../cash-counters/cash-counters.component"
 import { EmployeesComponent } from "../employees/employees.component";
 
 @Component({
-  selector: "app-userlist",
+  selector: "app-user-list",
   standalone: true,
   imports: [
     CommonModule,
@@ -20,9 +20,9 @@ import { EmployeesComponent } from "../employees/employees.component";
     CashCountersComponent,
     EmployeesComponent,
   ],
-  templateUrl: "./userlist.component.html",
+  templateUrl: "./user-list.component.html",
 })
-export class UserlistComponent {
+export class UserListComponent {
   constructor(private router: Router) {
     this.setVisibleFormTabs(this.roleActiveTab);
   }

@@ -1,13 +1,13 @@
 import { NgModule } from "@angular/core";
 import { CommonModule } from "@angular/common";
-import { CASHCOLLECTION_ROUTES } from "./cashcollection.routes";
+import { USER_ROLES_ROUTES } from "./user-roles.routes";
 import { RouterModule } from "@angular/router";
 
 @NgModule({
   declarations: [],
   imports: [
     CommonModule,
-    RouterModule.forChild(CASHCOLLECTION_ROUTES),
+    RouterModule.forChild(USER_ROLES_ROUTES),
   ],
 })
-export class CashcollectionModule {}
+export class UserRolesModule {}
