@@ -22,6 +22,7 @@ export class SidebarComponent {
     { name: "SIDEBAR.PROMOTIONS_DISCOUNTS", path: "/promotions", icon: "fas fa-percent" },
     { name: "SIDEBAR.REPORTS", path: "/reports", icon: "fas fa-chart-line" },
     { name: "SIDEBAR.SUPPLIERS", path: "/suppliers", icon: "fas fa-archive" },
+    { name: "Ui_Modules", path: "/Ui-Modules", icon: "fas fa-archive" },
     { name: "SIDEBAR.SETTINGS", path: "/settings", icon: "fas fa-cogs" }
   ];
   constructor(private authService: AuthService, private router: Router) {}
