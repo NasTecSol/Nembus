@@ -13,29 +13,41 @@ import { HttpClient } from "@angular/common/http";
 import { HttpLoaderFactory } from "./utils/translate-loader";
 import { AuthInterceptor } from "./core/interceptors/auth.interceptor";
 import { LoaderInterceptor } from "./core/interceptors/loader.interceptor";
+import { TenantInterceptor } from "./core/interceptors/tenant.interceptor";
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideAnimations(),
+
     provideToastr({
       timeOut: 3000,
       positionClass: "toast-bottom-right",
       preventDuplicates: true,
-      closeButton:true,
+      closeButton: true,
     }),
+
     provideHttpClient(),
     provideRouter(routes),
+
     {
       provide: HTTP_INTERCEPTORS,
       useClass: LoaderInterceptor,
       multi: true,
     },
+
     {
       provide: HTTP_INTERCEPTORS,
       useClass: AuthInterceptor,
       multi: true,
     },
+
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: TenantInterceptor,
+      multi: true,
+    },
+
     importProvidersFrom(
       TranslateModule.forRoot({
         defaultLanguage: "en",
@@ -44,7 +56,7 @@ export const appConfig: ApplicationConfig = {
           useFactory: HttpLoaderFactory,
           deps: [HttpClient],
         },
-      }),
+      })
     ),
   ],
 };
