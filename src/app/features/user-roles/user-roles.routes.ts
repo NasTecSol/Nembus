@@ -5,10 +5,57 @@ import { AddUserComponent } from "./components/add-user/add-user.component";
 export const USER_ROLES_ROUTES: Routes = [
   {
     path: "",
+    redirectTo: "list",
+    pathMatch: "full",
+  },
+  {
+    path: "list",
     component: UserListComponent,
+  },
+  {
+    path: "new",
+    component: AddUserComponent,
   },
   {
     path: "create",
     component: AddUserComponent,
+  },
+  {
+    path: "activity",
+    loadComponent: () =>
+      import("./components/user-activity/user-activity.component").then(
+        (m) => m.UserActivityComponent
+      ),
+  },
+  {
+    path: "roles",
+    children: [
+      {
+        path: "",
+        redirectTo: "list",
+        pathMatch: "full",
+      },
+      {
+        path: "list",
+        loadComponent: () =>
+          import("./components/role-list/role-list.component").then(
+            (m) => m.RoleListComponent
+          ),
+      },
+      {
+        path: "new",
+        loadComponent: () =>
+          import("./components/add-role/add-role.component").then(
+            (m) => m.AddRoleComponent
+          ),
+      },
+      {
+        path: "permissions",
+        loadComponent: () =>
+          import("./components/permission-matrix/permission-matrix.component").then(
+            (m) => m.PermissionMatrixComponent
+          ),
+      },
+    ],
   },
 ];

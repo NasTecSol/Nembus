@@ -66,7 +66,7 @@ export class SignInComponent implements OnInit {
                             "submenu_icon": "layout",
                             "submenu_name": "Admin Dashboard",
                             "submenu_order": 1,
-                            "submenu_route": "/dashboard/admin",
+                            "submenu_route": "/dashboard",
                             "submenu_is_active": true,
                             "default_ui_settings": {},
                             "role_customizations": [
@@ -99,7 +99,7 @@ export class SignInComponent implements OnInit {
                             "submenu_icon": "store",
                             "submenu_name": "Store Dashboard",
                             "submenu_order": 2,
-                            "submenu_route": "/dashboard/store",
+                            "submenu_route": "/dashboard-stores",
                             "submenu_is_active": true,
                             "default_ui_settings": {},
                             "role_customizations": [],
