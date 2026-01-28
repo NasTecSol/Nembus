@@ -1,0 +1,66 @@
+name: Deploy Nembus Web (Angular) to EC2
+
+on:
+  push:
+    branches: [ development-new ]   # change if your branch is different
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Build Angular
+        run: npm run build
+
+      - name: Pack dist (backoffice-frontend)
+        run: |
+          test -d dist/backoffice-frontend
+          tar -C dist -czf backoffice-frontend.tgz backoffice-frontend
+
+      - name: Upload dist to EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST_BAH }}
+          username: ec2-user
+          key: ${{ secrets.EC2_SSH_KEY_BAH }}
+          port: 22
+          source: "backoffice-frontend.tgz"
+          target: "/opt/app/web"
+
+      - name: Activate on EC2 + reload nginx
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST_BAH }}
+          username: ec2-user
+          key: ${{ secrets.EC2_SSH_KEY_BAH }}
+          port: 22
+          script: |
+            set -e
+            cd /opt/app/web
+
+            rm -rf backoffice-frontend.new
+            mkdir -p backoffice-frontend.new
+            tar -xzf backoffice-frontend.tgz -C backoffice-frontend.new
+            rm -f backoffice-frontend.tgz
+
+            rm -rf backoffice-frontend.prev || true
+            if [ -d backoffice-frontend ]; then mv backoffice-frontend backoffice-frontend.prev; fi
+            mv backoffice-frontend.new/backoffice-frontend backoffice-frontend
+
+            docker exec app-nginx nginx -t
+            docker exec app-nginx nginx -s reload
