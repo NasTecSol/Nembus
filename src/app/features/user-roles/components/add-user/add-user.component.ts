@@ -43,10 +43,17 @@ export class AddUserComponent implements OnInit {
     is_active: this.isActive, 
     last_name: this.lastName,
     password: this.password,
-    username: "Johndoe",            
+    username: `${this.firstName}${this.lastName}`.toLowerCase()
+           
   };
+  const headers ={
+    'x-tenant-id': 'qitaf',
+    'ngrok-skip-browser-warning': 'true',
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${localStorage.getItem('token')}`
+  }
 
-this.http.post(`${this.baseUrl}/api/users`, payload).subscribe({
+this.http.post(`${this.baseUrl}/api/users`, payload,{headers}).subscribe({
   next: (res) => {
     this.toasty.success("User is created successfully");
     this.router.navigate(["/users"]);

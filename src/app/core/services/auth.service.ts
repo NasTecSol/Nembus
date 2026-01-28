@@ -16,7 +16,8 @@ export class AuthService {
   }
 
   logout() {
-    localStorage.removeItem('token');
+    localStorage.clear();
+    sessionStorage.clear();
   }
 
   isLoggedIn(): boolean {
