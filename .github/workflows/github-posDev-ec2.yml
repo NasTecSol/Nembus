@@ -50,17 +50,19 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY_BAH }}
           port: 22
           script: |
-            set -e
-            cd /opt/app/web
+              set -e
+              cd /opt/app/web
 
-            rm -rf backoffice-frontend.new
-            mkdir -p backoffice-frontend.new
-            tar -xzf backoffice-frontend.tgz -C backoffice-frontend.new
-            rm -f backoffice-frontend.tgz
+              rm -rf backoffice-frontend.new
+              mkdir -p backoffice-frontend.new
+              tar -xzf backoffice-frontend.tgz -C backoffice-frontend.new
+              rm -f backoffice-frontend.tgz
 
-            rm -rf backoffice-frontend.prev || true
-            if [ -d backoffice-frontend ]; then mv backoffice-frontend backoffice-frontend.prev; fi
-            mv backoffice-frontend.new/backoffice-frontend backoffice-frontend
+              mkdir -p backoffice-frontend
+              rm -rf backoffice-frontend/*
 
-            docker exec app-nginx nginx -t
-            docker exec app-nginx nginx -s reload
+              cp -a backoffice-frontend.new/backoffice-frontend/. backoffice-frontend/
+              rm -rf backoffice-frontend.new
+
+              docker exec app-nginx nginx -t
+              docker exec app-nginx nginx -s reload
