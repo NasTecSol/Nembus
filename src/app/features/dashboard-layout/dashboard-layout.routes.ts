@@ -177,6 +177,13 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
             (m) => m.SalesOrdersModule
           ),
       },
+      {
+        path: "admin",
+        loadChildren: () =>
+          import("../admin/admin.module").then(
+            (m) => m.AdminModule
+          ),
+      },
     ],
   },
 ];
