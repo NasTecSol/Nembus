@@ -24,8 +24,8 @@ export class AddUserComponent implements OnInit {
   public password: string = "";
   public isActive: boolean = false;
   roles: any[] = [];
+selectedRole!: number;
 
-  selectedRole: any;
 
 
 
@@ -43,7 +43,6 @@ export class AddUserComponent implements OnInit {
     this.http.get<any>(`${this.baseUrl}/api/roles`).subscribe({
       next: (res) => {
         if (res.statusCode === 200) {
-          // only keep id and name
           this.roles = res.data.map((role: any) => ({
             id: role.id,
             name: role.name
@@ -55,30 +54,46 @@ export class AddUserComponent implements OnInit {
       }
     });
   }
-  submit() {
-    const payload = {
-      email: this.email,
-      employee_code: "",
-      first_name: this.firstName,
-      is_active: this.isActive,
-      last_name: this.lastName,
-      password: this.password,
-      username: `${this.firstName}${this.lastName}`.toLowerCase()
-
-    };
-
-
-    this.http.post(`${this.baseUrl}/api/users`, payload).subscribe({
-      next: (res) => {
-        this.toasty.success("User is created successfully");
-      },
-      error: (err) => {
-        console.error("API ERROR:", err);
-        this.toasty.error("Failed to create user");
+submit() {
+  const payload = {
+    email: this.email,
+    employee_code: "",
+    first_name: this.firstName,
+    is_active: this.isActive,
+    last_name: this.lastName,
+    password: this.password,
+    username: `${this.firstName}${this.lastName}`.toLowerCase()
+  };
+  this.http.post<any>(`${this.baseUrl}/api/users`, payload).subscribe({
+    next: (res) => {
+      const userId = res?.data?.id; 
+      if (!userId) {
+        this.toasty.error("User created but ID not returned");
+        return;
       }
-    });
+      const rolePayload = {
+        role_id: this.selectedRole, 
+        metadata: {}
+      };
+      this.http
+        .post(`${this.baseUrl}/api/users/addUserRoles/${userId}`, rolePayload)
+        .subscribe({
+          next: () => {
+            this.toasty.success("User and role assigned successfully");
+          },
+          error: (err) => {
+            console.error("ROLE API ERROR:", err);
+            this.toasty.error("User created but role assignment failed");
+          }
+        });
+    },
+    error: (err) => {
+      console.error("USER API ERROR:", err);
+      this.toasty.error("Failed to create user");
+    }
+  });
+}
 
-  }
 
 
   goBack() {
