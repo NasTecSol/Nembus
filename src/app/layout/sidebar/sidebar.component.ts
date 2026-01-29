@@ -1,8 +1,9 @@
 import { CommonModule } from "@angular/common";
 import { Component, OnInit } from "@angular/core";
-import { Router, RouterLink, RouterLinkActive } from "@angular/router";
+import { Router, RouterLink, RouterLinkActive, NavigationEnd } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { AuthService } from "../../core/services/auth.service";
+import { filter } from "rxjs/operators";
 
 interface MenuItem {
   id: string;
@@ -62,6 +63,7 @@ interface NavigationResponse {
 })
 export class SidebarComponent implements OnInit {
   public menuItems: MenuItem[] = [];
+  private hoverTimeout: any;
 
   // Icon mapping from API icons to FontAwesome classes
   private iconMap: { [key: string]: string } = {
@@ -116,6 +118,14 @@ export class SidebarComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadNavigationFromStorage();
+    this.expandActiveMenuOnInit();
+    
+    // Listen to route changes to expand active menu
+    this.router.events
+      .pipe(filter(event => event instanceof NavigationEnd))
+      .subscribe(() => {
+        this.expandActiveMenu();
+      });
   }
 
   private loadNavigationFromStorage(): void {
@@ -186,6 +196,27 @@ export class SidebarComponent implements OnInit {
     return this.iconMap[apiIcon] || `fas fa-${apiIcon}`;
   }
 
+  private expandActiveMenuOnInit(): void {
+    this.expandActiveMenu();
+  }
+
+  private expandActiveMenu(): void {
+    const currentUrl = this.router.url;
+    
+    this.menuItems.forEach(item => {
+      if (item.children) {
+        // Check if any child is active
+        const hasActiveChild = item.children.some(child => 
+          currentUrl.startsWith(child.path || '')
+        );
+        
+        if (hasActiveChild) {
+          item.expanded = true;
+        }
+      }
+    });
+  }
+
   toggleMenu(itemId: string): void {
     const item = this.findMenuItem(itemId);
     if (item) {
@@ -194,6 +225,29 @@ export class SidebarComponent implements OnInit {
       if (item.expanded) {
         this.closeOtherMenus(itemId);
       }
+    }
+  }
+
+  onMenuHover(itemId: string): void {
+    // Clear any existing timeout
+    if (this.hoverTimeout) {
+      clearTimeout(this.hoverTimeout);
+    }
+
+    // Set a small delay before expanding to prevent accidental triggers
+    this.hoverTimeout = setTimeout(() => {
+      const item = this.findMenuItem(itemId);
+      if (item && item.children && !item.expanded) {
+        item.expanded = true;
+        this.closeOtherMenus(itemId);
+      }
+    }, 200); // 200ms delay
+  }
+
+  onMenuLeave(): void {
+    // Clear the timeout if user leaves before it triggers
+    if (this.hoverTimeout) {
+      clearTimeout(this.hoverTimeout);
     }
   }
 
