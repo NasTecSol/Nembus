@@ -50,19 +50,26 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY_BAH }}
           port: 22
           script: |
-              set -e
-              cd /opt/app/web
+            set -e
+            cd /opt/app/web
 
-              rm -rf backoffice-frontend.new
-              mkdir -p backoffice-frontend.new
-              tar -xzf backoffice-frontend.tgz -C backoffice-frontend.new
-              rm -f backoffice-frontend.tgz
+            rm -rf backoffice-frontend.new
+            mkdir -p backoffice-frontend.new
+            tar -xzf backoffice-frontend.tgz -C backoffice-frontend.new
+            rm -f backoffice-frontend.tgz
 
-              mkdir -p backoffice-frontend
-              rm -rf backoffice-frontend/*
+            # Ensure target browser folder exists
+            mkdir -p backoffice-frontend/browser
 
-              cp -a backoffice-frontend.new/backoffice-frontend/. backoffice-frontend/
-              rm -rf backoffice-frontend.new
+            # Replace contents inside browser only (do NOT delete the browser folder itself)
+            rm -rf backoffice-frontend/browser/*
+            cp -a backoffice-frontend.new/backoffice-frontend/browser/. backoffice-frontend/browser/
 
-              docker exec app-nginx nginx -t
-              docker exec app-nginx nginx -s reload
+            rm -rf backoffice-frontend.new
+
+            # Ensure readable perms
+            chmod -R a+rX /opt/app/web/backoffice-frontend/browser
+
+            # reload nginx
+            docker exec app-nginx nginx -t
+            docker exec app-nginx nginx -s reload
