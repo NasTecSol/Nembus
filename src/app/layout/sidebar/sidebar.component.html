@@ -1,33 +1,95 @@
-<aside class="bg-primary px-2 py-1">
-  <div class="mt-3 ml-3 flex items-center">
+<aside class="bg-primary flex h-screen flex-col">
+  <!-- Logo Section -->
+  <div class="mt-3 ml-3 flex items-center px-2 py-3">
     <img src="images/logo.svg" class="h-16 w-32" alt="dashboard logo" />
   </div>
 
-  <div class="mt-4 ml-4">
-    <nav class="text-secondary-bold flex flex-col items-start space-y-2">
-      <a
-        *ngFor="let item of menuItems"
-        [routerLink]="item.path"
-        routerLinkActive
-        #rla="routerLinkActive"
-        class="min-h-6 rounded-lg py-2 pr-5 pl-2"
-        [ngClass]="{
-          'animate-slide-right-tab bg-secondary text-primary': rla.isActive,
-          'animate-slide-left-tab bg-primary text-secondary': !rla.isActive,
-        }"
-      >
-        <div class="flex items-center space-x-4">
-          <i [ngClass]="[item.icon, 'text-lg']"></i>
-          <span>{{ item.name | translate }}</span>
-        </div>
-      </a>
+  <!-- Scrollable Navigation Section -->
+  <div class="flex-1 overflow-y-auto mt-4 ml-4 pr-2 scrollbar-hide">
+    <nav class="text-secondary-bold flex flex-col items-start space-y-1">
+      <ng-container *ngFor="let item of menuItems">
+        <!-- Parent Menu Item -->
+        <div class="w-full">
+          <a
+            *ngIf="!item.children"
+            [routerLink]="item.path"
+            routerLinkActive
+            #rla="routerLinkActive"
+            class="group flex items-center justify-between w-full py-2.5 pr-5 pl-3 transition-all duration-200 cursor-pointer rounded-[20px]"
+            [ngClass]="{
+              'bg-secondary text-primary': rla.isActive,
+              'bg-primary text-secondary hover:bg-secondary/10': !rla.isActive
+            }"
+          >
+            <div class="flex items-center space-x-3">
+              <i [ngClass]="[item.icon, 'text-lg w-5']"></i>
+              <span class="text-sm font-medium">{{ item.name | translate }}</span>
+            </div>
+          </a>
 
-      <a (click)="logout()" class="w-full gap-2 rounded-lg px-3 py-2">
-        <div class="flex items-center space-x-2">
-          <i class="fas fa-sign-out-alt"></i>
-          <span>{{ "SIDEBAR.LOG_OUT" | translate }}</span>
+          <!-- Parent Item with Children -->
+          <div *ngIf="item.children">
+            <button
+             (click)="toggleMenu(item.id)"
+              (mouseenter)="onMenuHover(item.id)"
+              (mouseleave)="onMenuLeave()"
+              class="group flex items-center justify-between w-full py-2.5 pr-5 pl-3 transition-all duration-200 cursor-pointer rounded-[20px]"
+              [ngClass]="{
+                'bg-secondary/10 text-secondary': item.expanded,
+                'bg-primary text-secondary hover:bg-secondary/10': !item.expanded
+              }"
+            >
+              <div class="flex items-center space-x-3">
+                <i [ngClass]="[item.icon, 'text-lg w-5']"></i>
+                <span class="text-sm font-medium">{{ item.name | translate }}</span>
+              </div>
+              <i
+                class="fas fa-chevron-down text-xs transition-transform duration-200"
+                [ngClass]="{ 'rotate-180': item.expanded }"
+              ></i>
+            </button>
+
+            <!-- Submenu Items -->
+            <div
+              class="overflow-hidden transition-all duration-300 ease-in-out"
+              [ngClass]="{
+                'max-h-96 opacity-100': item.expanded,
+                'max-h-0 opacity-0': !item.expanded
+              }"
+            >
+              <div class="mt-1 ml-3 space-y-1 border-l-2 border-secondary/20 pl-3">
+                <a
+                  *ngFor="let child of item.children"
+                  [routerLink]="child.path"
+                  routerLinkActive
+                  #childRla="routerLinkActive"
+                  class="group flex items-center w-full py-2 pr-4 pl-3 transition-all duration-200 cursor-pointer rounded-[20px]"
+                  [ngClass]="{
+                    'bg-secondary text-primary': childRla.isActive,
+                    'text-secondary/80 hover:bg-secondary/10 hover:text-secondary': !childRla.isActive
+                  }"
+                >
+                  <div class="flex items-center space-x-3">
+                    <i [ngClass]="[child.icon, 'text-sm w-4']"></i>
+                    <span class="text-sm">{{ child.name | translate }}</span>
+                  </div>
+                </a>
+              </div>
+            </div>
+          </div>
         </div>
-      </a>
+      </ng-container>
     </nav>
+  </div>
+
+  <!-- Logout Button - Fixed at Bottom -->
+  <div class="mt-auto border-t border-secondary/20 p-4">
+    <a
+      (click)="logout()"
+      class="group flex items-center space-x-3 w-full rounded-lg px-3 py-2.5 cursor-pointer transition-all duration-200 text-secondary hover:bg-secondary/10"
+    >
+      <i class="fas fa-sign-out-alt text-lg w-5"></i>
+      <span class="text-sm font-medium">{{ "SIDEBAR.LOG_OUT" | translate }}</span>
+    </a>
   </div>
 </aside>

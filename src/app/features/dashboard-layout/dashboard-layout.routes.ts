@@ -1,5 +1,6 @@
 import { Routes } from "@angular/router";
 import { AuthGuard } from "../auth/guards/auth.guard";
+import { DashboardStoreComponent } from "../dashboard-store/dashboard-store.component";
 
 export const DASHBOARD_LAYOUT_ROUTES: Routes = [
   {
@@ -74,12 +75,115 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
         loadChildren: () =>
           import("../suppliers/suppliers.module").then((m) => m.SuppliersModule),
       },
+       {
+        path: "Ui-Modules",
+        loadChildren: () =>
+          import("../ui-modules/ui-modules.module").then((m) => m.UiModulesModule),
+      },
       {
         path: "settings",
         loadChildren: () =>
           import("../settings/settings.module").then((m)=>m.SettingsModule)
       },
-      // other child modules...
+      {
+        path: "dashboard-stores",
+        component: DashboardStoreComponent,
+      },
+      {
+        path: "admin",
+        children: [
+          {
+            path: "tenants",
+            loadChildren: () =>
+              import("../tenants/tenants.module").then((m) => m.TenantsModule),
+          },
+          {
+            path: "organizations",
+            loadChildren: () =>
+              import("../organizations/organizations.module").then(
+                (m) => m.OrganizationsModule
+              ),
+          },
+          {
+            path: "users",
+            loadChildren: () =>
+              import("../user-roles/user-roles.module").then(
+                (m) => m.UserRolesModule
+              ),
+          },
+          {
+            path: "roles",
+            loadChildren: () =>
+              import("../user-roles/user-roles.module").then(
+                (m) => m.UserRolesModule
+              ),
+          },
+          {
+            path: "ui-modules",
+            loadChildren: () =>
+              import("../ui-modules/ui-modules.module").then(
+                (m) => m.UiModulesModule
+              ),
+          },
+          {
+            path: "settings",
+            loadChildren: () =>
+              import("../settings/settings.module").then(
+                (m) => m.SettingsModule
+              ),
+          },
+          {
+            path: "audit-logs",
+            loadChildren: () =>
+              import("../audit-logs/audit-logs.module").then(
+                (m) => m.AuditLogsModule
+              ),
+          },
+        ],
+      },
+      {
+        path: "pos",
+        loadChildren: () =>
+          import("../pos/pos.module").then((m) => m.PosModule),
+      },
+      {
+        path: "cashiers",
+        loadChildren: () =>
+          import("../cashiers/cashiers.module").then((m) => m.CashiersModule),
+      },
+      {
+        path: "products",
+        loadChildren: () =>
+          import("../products/products.module").then((m) => m.ProductsModule),
+      },
+      {
+        path: "customers",
+        loadChildren: () =>
+          import("../customers/customers.module").then(
+            (m) => m.CustomersModule
+          ),
+      },
+      {
+        path: "purchase-orders",
+        loadChildren: () =>
+          import("../purchase-orders/purchase-orders.module").then(
+            (m) => m.PurchaseOrdersModule
+          ),
+      },
+      {
+        path: "sales-orders",
+        loadChildren: () =>
+          import("../sales-orders/sales-orders.module").then(
+            (m) => m.SalesOrdersModule
+          ),
+      },
+      {
+        path: "admin",
+        loadChildren: () =>
+          import("../admin/admin.module").then(
+            (m) => m.AdminModule
+          ),
+      },
     ],
   },
 ];

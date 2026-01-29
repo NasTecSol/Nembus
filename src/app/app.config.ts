@@ -1,18 +1,15 @@
-import {
-  ApplicationConfig,
-  provideZoneChangeDetection,
-  importProvidersFrom,
-} from "@angular/core";
+import { ApplicationConfig, provideZoneChangeDetection, importProvidersFrom,} from "@angular/core";
 import { provideAnimations } from "@angular/platform-browser/animations";
 import { provideToastr } from "ngx-toastr";
 import { provideRouter } from "@angular/router";
-import { provideHttpClient, HTTP_INTERCEPTORS } from "@angular/common/http";
+import { provideHttpClient, HTTP_INTERCEPTORS,withInterceptorsFromDi} from "@angular/common/http";
 import { routes } from "./app.routes";
 import { TranslateModule, TranslateLoader } from "@ngx-translate/core";
 import { HttpClient } from "@angular/common/http";
 import { HttpLoaderFactory } from "./utils/translate-loader";
 import { AuthInterceptor } from "./core/interceptors/auth.interceptor";
 import { LoaderInterceptor } from "./core/interceptors/loader.interceptor";
+import { TenantInterceptor } from "./core/interceptors/tenant.interceptor";
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -22,9 +19,9 @@ export const appConfig: ApplicationConfig = {
       timeOut: 3000,
       positionClass: "toast-bottom-right",
       preventDuplicates: true,
-      closeButton:true,
+      closeButton: true,
     }),
-    provideHttpClient(),
+    provideHttpClient(withInterceptorsFromDi()),
     provideRouter(routes),
     {
       provide: HTTP_INTERCEPTORS,
@@ -36,6 +33,11 @@ export const appConfig: ApplicationConfig = {
       useClass: AuthInterceptor,
       multi: true,
     },
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: TenantInterceptor,
+      multi: true,
+    },
     importProvidersFrom(
       TranslateModule.forRoot({
         defaultLanguage: "en",
@@ -44,7 +46,7 @@ export const appConfig: ApplicationConfig = {
           useFactory: HttpLoaderFactory,
           deps: [HttpClient],
         },
-      }),
+      })
     ),
   ],
 };
