@@ -1,4 +1,4 @@
 export const environment = {
   production: true,
-  baseUrl: 'https://nembus.nashrms.com/api'
+  baseUrl: 'https://nembus.nashrms.com'
 };
