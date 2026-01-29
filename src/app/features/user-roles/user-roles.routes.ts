@@ -1,6 +1,7 @@
 import { Routes } from "@angular/router";
 import { UserListComponent } from "./components/user-list/user-list.component";
 import { AddUserComponent } from "./components/add-user/add-user.component";
+import { PermissionMatrixComponent } from "./components/permission-matrix/permission-matrix.component";
 
 export const USER_ROLES_ROUTES: Routes = [
   {
@@ -19,6 +20,10 @@ export const USER_ROLES_ROUTES: Routes = [
   {
     path: "create",
     component: AddUserComponent,
+  },
+   {
+    path: "permissions",
+    component: PermissionMatrixComponent,
   },
   {
     path: "activity",
