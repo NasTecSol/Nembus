@@ -6,24 +6,18 @@ import { SalesAnalyticsComponent } from "./components/sales-analytics/sales-anal
 import { InventoryAnalyticsComponent } from "./components/inventory-analytics/inventory-analytics.component";
 
 export const DASHBOARD_ROUTES: Routes = [
+
+
   {
     path: "",
-    component: HomeComponent,
+    redirectTo: "admin",
+    pathMatch: "full",
   },
   {
-    path: "overview",
-    children: [
-      {
-        path: "",
-        redirectTo: "admin",
-        pathMatch: "full",
-      },
-      {
-        path: "admin",
-        component: AdminDashboardComponent,
-      },
-    ],
+    path: "admin",
+    component: AdminDashboardComponent,
   },
+
   {
     path: "stores",
     component: StoreDashboardComponent,
