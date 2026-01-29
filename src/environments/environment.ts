@@ -1,4 +1,4 @@
 export const environment = {
   production: false,
-  baseUrl: 'https://std-url-whats-other.trycloudflare.com'
+  baseUrl: 'https://point-florists-animated-developed.trycloudflare.com'
 };
