@@ -30,7 +30,9 @@
           <!-- Parent Item with Children -->
           <div *ngIf="item.children">
             <button
-              (click)="toggleMenu(item.id)"
+             (click)="toggleMenu(item.id)"
+              (mouseenter)="onMenuHover(item.id)"
+              (mouseleave)="onMenuLeave()"
               class="group flex items-center justify-between w-full py-2.5 pr-5 pl-3 transition-all duration-200 cursor-pointer rounded-[20px]"
               [ngClass]="{
                 'bg-secondary/10 text-secondary': item.expanded,
