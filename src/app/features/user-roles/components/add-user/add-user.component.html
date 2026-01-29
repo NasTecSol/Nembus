@@ -204,25 +204,54 @@
         </div>
 
         <!-- Biometrics Input -->
-        <div
-          class="col-span-4 grid w-full grid-cols-1 gap-3 md:mt-2 md:grid-cols-2 lg:grid-cols-4">
-          <div class="form-group">
-            <label class="mb-2 block">
-              {{ "USER_ROLES.BIOMETRICS" | translate }}
-              <span class="text-red">*</span>
-            </label>
-            <div class="relative">
-              <input
-                class="input border-white-light"
-                type="text"
-                placeholder="{{ 'USER_ROLES.ADD_FINGERPRINTS' | translate }}"
-                required />
-              <span class="absolute inset-y-0 right-2 flex items-center pl-3">
-                <i class="fas fa-fingerprint text-slate-gray text-2xl"></i>
-              </span>
-            </div>
-          </div>
-        </div>
+     <!-- Biometrics + Role Selection -->
+<div
+  class="col-span-4 grid w-full grid-cols-1 gap-3 md:mt-2 md:grid-cols-2 lg:grid-cols-4">
+
+  <!-- Biometrics -->
+  <div class="form-group">
+    <label class="mb-2 block">
+      {{ "USER_ROLES.BIOMETRICS" | translate }}
+      <span class="text-red">*</span>
+    </label>
+    <div class="relative">
+      <input
+        class="input border-white-light"
+        type="text"
+        placeholder="{{ 'USER_ROLES.ADD_FINGERPRINTS' | translate }}"
+        required />
+      <span class="absolute inset-y-0 right-2 flex items-center pl-3">
+        <i class="fas fa-fingerprint text-slate-gray text-2xl"></i>
+      </span>
+    </div>
+  </div>
+
+  <!-- Role Dropdown -->
+  <div class="form-group">
+    <label class="mb-2 block">
+      {{ "USER_ROLES.ROLE" | translate }}
+      <span class="text-red">*</span>
+    </label>
+  <select
+  class="input border-white-light"
+  [(ngModel)]="selectedRole"
+  name="role"
+  required>
+
+  <option value="" disabled>
+    Select Role
+  </option>
+
+  <option *ngFor="let role of roles" [value]="role.id">
+    {{ role.name }}
+  </option>
+</select>
+
+  </div>
+
+</div>
+
+        
       </div>
 
       <!-- Submit Button -->
