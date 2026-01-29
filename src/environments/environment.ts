@@ -1,4 +1,4 @@
 export const environment = {
   production: false,
-  baseUrl: 'https://point-florists-animated-developed.trycloudflare.com'
+  baseUrl: 'https://nembus.nashrms.com'
 };
