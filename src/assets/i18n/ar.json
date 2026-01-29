@@ -607,5 +607,35 @@
     "ENTER_PERCENT": "أدخل النسبة المئوية",
     "ADD": "إضافة",
     "FIRST_NAME": "الاسم الأول"
+  },
+  "TENANTS": {
+    "TITLE": "المستأجرون",
+    "SUBTITLE": "إدارة بيئات المستأجرين والنطاقات وخطط الاشتراك.",
+    "EXPORT": "تصدير",
+    "ADD_TENANT": "إضافة مستأجر",
+    "TENANTS_SELECTED": "مستأجرين محددين",
+    "CHANGE_PLAN": "تغيير الخطة",
+    "SUSPEND": "تعليق",
+    "DELETE": "حذف",
+    "SEARCH_PLACEHOLDER": "البحث عن المستأجرين بالاسم أو النطاق...",
+    "FILTERS": "الفلاتر",
+    "TENANT_DETAILS": "تفاصيل المستأجر",
+    "ENVIRONMENT": "البيئة",
+    "PLAN": "الخطة",
+    "STATS": "الإحصائيات",
+    "ACTIONS": "الإجراءات",
+    "STORES": "متاجر",
+    "EDIT_CONFIGURATION": "تعديل التكوين",
+    "CONTACT_SUPPORT": "الاتصال بالدعم",
+    "DEACTIVATE_TENANT": "إلغاء تنشيط المستأجر",
+    "STATUS": {
+      "ACTIVE": "نشط",
+      "SUSPENDED": "معلق"
+    },
+    "PLAN_TYPE": {
+      "ENTERPRISE": "المؤسسات",
+      "PROFESSIONAL": "احترافي",
+      "STARTER": "مبتدئ"
+    }
   }
 }
