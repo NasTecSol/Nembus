@@ -16,13 +16,17 @@ export class AddUserComponent implements OnInit {
   public countries: any[] = countries;
   public selectedDialCode: string = "+92";
   public phoneNumber: string = "";
-  baseUrl=environment.baseUrl;
+  baseUrl = environment.baseUrl;
 
-   public firstName: string = "";
+  public firstName: string = "";
   public lastName: string = "";
   public email: string = "";
   public password: string = "";
   public isActive: boolean = false;
+  roles: any[] = [];
+selectedRole!: number;
+
+
 
 
   constructor(
@@ -30,41 +34,66 @@ export class AddUserComponent implements OnInit {
     private router: Router,
     private toasty: ToastyService,
     private http: HttpClient
-  ) {}
+  ) { }
   ngOnInit() {
-    //console.log(this.countries);
+    this.fetchRoles();
   }
 
-  submit() {
+  fetchRoles() {
+    this.http.get<any>(`${this.baseUrl}/api/roles`).subscribe({
+      next: (res) => {
+        if (res.statusCode === 200) {
+          this.roles = res.data.map((role: any) => ({
+            id: role.id,
+            name: role.name
+          }));
+        }
+      },
+      error: (err) => {
+        console.error('Error fetching roles', err);
+      }
+    });
+  }
+submit() {
   const payload = {
     email: this.email,
-    employee_code: "",   
+    employee_code: "",
     first_name: this.firstName,
-    is_active: this.isActive, 
+    is_active: this.isActive,
     last_name: this.lastName,
     password: this.password,
     username: `${this.firstName}${this.lastName}`.toLowerCase()
-           
   };
-  const headers ={
-    'x-tenant-id': 'qitaf',
-    'ngrok-skip-browser-warning': 'true',
-    'Content-Type': 'application/json',
-    'Authorization': `Bearer ${localStorage.getItem('token')}`
-  }
-
-this.http.post(`${this.baseUrl}/api/users`, payload,{headers}).subscribe({
-  next: (res) => {
-    this.toasty.success("User is created successfully");
-    this.router.navigate(["/users"]);
-  },
-  error: (err) => {
-    console.error("API ERROR:", err);
-    this.toasty.error("Failed to create user");
-  }
-});
-
+  this.http.post<any>(`${this.baseUrl}/api/users`, payload).subscribe({
+    next: (res) => {
+      const userId = res?.data?.id; 
+      if (!userId) {
+        this.toasty.error("User created but ID not returned");
+        return;
+      }
+      const rolePayload = {
+        role_id: this.selectedRole, 
+        metadata: {}
+      };
+      this.http
+        .post(`${this.baseUrl}/api/users/addUserRoles/${userId}`, rolePayload)
+        .subscribe({
+          next: () => {
+            this.toasty.success("User and role assigned successfully");
+          },
+          error: (err) => {
+            console.error("ROLE API ERROR:", err);
+            this.toasty.error("User created but role assignment failed");
+          }
+        });
+    },
+    error: (err) => {
+      console.error("USER API ERROR:", err);
+      this.toasty.error("Failed to create user");
+    }
+  });
 }
+
 
 
   goBack() {
