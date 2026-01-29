@@ -629,5 +629,35 @@
     "ENTER_PERCENT": "Enter %",
     "ADD": "Add",
     "FIRST_NAME": "First Name"
+  },
+  "TENANTS": {
+    "TITLE": "Tenants",
+    "SUBTITLE": "Manage tenant environments, domains, and subscription plans.",
+    "EXPORT": "Export",
+    "ADD_TENANT": "Add Tenant",
+    "TENANTS_SELECTED": "tenants selected",
+    "CHANGE_PLAN": "Change Plan",
+    "SUSPEND": "Suspend",
+    "DELETE": "Delete",
+    "SEARCH_PLACEHOLDER": "Search tenants by name or domain...",
+    "FILTERS": "Filters",
+    "TENANT_DETAILS": "Tenant Details",
+    "ENVIRONMENT": "Environment",
+    "PLAN": "Plan",
+    "STATS": "Stats",
+    "ACTIONS": "Actions",
+    "STORES": "Stores",
+    "EDIT_CONFIGURATION": "Edit Configuration",
+    "CONTACT_SUPPORT": "Contact Support",
+    "DEACTIVATE_TENANT": "Deactivate Tenant",
+    "STATUS": {
+      "ACTIVE": "Active",
+      "SUSPENDED": "Suspended"
+    },
+    "PLAN_TYPE": {
+      "ENTERPRISE": "Enterprise",
+      "PROFESSIONAL": "Professional",
+      "STARTER": "Starter"
+    }
   }
 }
