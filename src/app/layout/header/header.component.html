@@ -1,98 +1,176 @@
-<header class="w-full bg-white px-3 py-2">
-  <div
-    class="flex w-full flex-col items-center gap-3 sm:flex-row sm:justify-between"
-  >
-    <!-- Search Input with Left Icon -->
-    <div
-      class="text-slate-gray relative flex-1 rounded-lg bg-[#87888C1A] sm:w-5/6"
-    >
-      <span
-        class="absolute top-1/2 left-3 -translate-y-1/2 transform text-gray-500"
-      >
-        <i class="fas fa-search"></i>
-      </span>
-      <input
-        id="search"
-        type="text"
-        [placeholder]="'HEADER.SEARCH_PLACEHOLDER' | translate"
-        class="w-full bg-transparent py-2 pr-4 pl-10 outline-none"
-      />
-    </div>
+<header class="w-full bg-primary px-3 py-2" style="height: 80px !important;">
+  <div class="flex w-full items-center justify-end gap-3">
 
     <!-- Right Side Icons -->
-    <div
-      class="text-gray-light flex w-full items-center justify-around rounded-lg px-3 py-2 sm:w-1/6"
-    >
+    <div class="flex items-center gap-4">
+      
+      <!-- Search - Collapsible -->
+      <div class="relative" [class.w-64]="searchExpanded" [class.w-auto]="!searchExpanded">
+        <!-- Search Icon (Default State) -->
+        <button
+          *ngIf="!searchExpanded"
+          (click)="toggleSearch()"
+          class="flex items-center justify-center w-9 h-9 rounded-full text-secondary hover:bg-[#87888C1A] transition-colors"
+        >
+          <i class="fas fa-search"></i>
+        </button>
+
+        <!-- Expanded Search Input -->
+        <div
+          *ngIf="searchExpanded"
+          class="relative flex items-center"
+        >
+          <span class="absolute left-3 text-gray-400">
+            <i class="fas fa-search"></i>
+          </span>
+          <input
+            #searchInput
+            id="search"
+            type="text"
+            [placeholder]="'HEADER.SEARCH_PLACEHOLDER' | translate"
+            class="w-full bg-[#87888C1A] rounded-lg py-2 pr-10 pl-10 outline-none text-secondary placeholder:text-gray-400"
+            (blur)="onSearchBlur()"
+          />
+          <button
+            (click)="closeSearch()"
+            class="absolute right-3 text-gray-400 hover:text-gray-600"
+          >
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      </div>
+     <!-- Store Selector -->
+      <div class="relative">
+        <button
+          (click)="toggleStoreDropdown()"
+          class="flex items-center gap-2 rounded-lg bg-[#87888C1A] px-3 py-2 text-secondary transition-colors hover:bg-[#87888C2A]"
+        >
+          <i class="fas fa-store text-sm text-selectedobj"></i>
+          <span class="hidden sm:inline text-sm font-medium">{{ selectedStore }}</span>
+          <i class="fas fa-chevron-down text-xs"></i>
+        </button>
+
+        <!-- Store Dropdown Menu -->
+        <div
+          *ngIf="storeDropdownOpen"
+          class="absolute left-0 z-50 mt-2 w-56 rounded-lg border border-gray-200 bg-white shadow-lg"
+        >
+          <div class="py-1">
+            <div
+              *ngFor="let store of stores"
+              (click)="selectStore(store)"
+              class="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors"
+              [class.bg-blue-50]="store === selectedStore"
+            >
+              <i class="fas fa-store text-gray-400 text-sm"></i>
+              <span class="text-sm text-gray-700" [class.font-medium]="store === selectedStore">{{ store }}</span>
+              <i *ngIf="store === selectedStore" class="fas fa-check ml-auto text-blue-600 text-sm"></i>
+            </div>
+          </div>
+        </div>
+      </div>
       <!-- Language Selector with Dropdown -->
       <div class="relative">
-        <!-- Globe Icon -->
-        <div
+        <button
           (click)="toggleLanguageDropdown()"
-          class="cursor-pointer text-[#444658]"
+          class="flex items-center justify-center w-9 h-9 rounded-full text-secondary hover:bg-[#87888C1A] transition-colors"
         >
-          <span class="mr-1">{{ currentLang | uppercase }}</span>
+         <span class="mr-1">{{ currentLang | uppercase }}</span>
           <i class="fas fa-globe"></i>
-        </div>
+        </button>
 
-        <!-- Dropdown Menu -->
+        <!-- Language Dropdown Menu -->
         <div
           *ngIf="languageDropdownOpen"
-          class="border-gray absolute right-0 z-50 mt-2 w-32 rounded border bg-white text-black shadow-lg"
+          class="absolute right-0 z-50 mt-2 w-48 rounded-lg border border-gray-200 bg-white shadow-lg overflow-hidden"
         >
           <div
             (click)="changeLang('en')"
-            class="cursor-pointer px-4 py-2 hover:bg-gray-100"
+            class="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors border-b border-gray-100"
+            [class.bg-blue-50]="currentLang === 'en'"
           >
-            🇬🇧 English
+            <span class="text-2xl">🇬🇧</span>
+            <span class="text-sm text-gray-700 font-medium">English</span>
+            <i *ngIf="currentLang === 'en'" class="fas fa-check ml-auto text-blue-600 text-sm"></i>
           </div>
           <div
             (click)="changeLang('ar')"
-            class="cursor-pointer px-4 py-2 hover:bg-gray-100"
+            class="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors"
+            [class.bg-blue-50]="currentLang === 'ar'"
           >
-            🇸🇦 Arabic
+            <span class="text-2xl">🇸🇦</span>
+            <span class="text-sm text-gray-700 font-medium">العربية</span>
+            <i *ngIf="currentLang === 'ar'" class="fas fa-check ml-auto text-blue-600 text-sm"></i>
           </div>
         </div>
       </div>
 
-      <!-- Bell Icon with Red Notification Badge -->
+      <!-- Bell Icon with Notification Badge -->
       <div class="relative">
-        <i class="fas fa-bell"></i>
-        <span
-          class="flex-box-row absolute -top-1 -right-[10px] h-3.5 w-3.5 rounded-full bg-[#F04438] text-[10px] text-white"
+        <button
+          class="flex items-center justify-center w-9 h-9 rounded-full text-secondary hover:bg-[#87888C1A] transition-colors"
         >
-          3
-        </span>
+          <i class="fas fa-bell"></i>
+          <span
+            class="absolute -top-1 -right-1 flex items-center justify-center h-5 w-5 rounded-full bg-[#F04438] text-[10px] font-semibold text-white border-2 border-primary"
+          >
+            2
+          </span>
+        </button>
       </div>
 
-      <!-- User Icon -->
+      <!-- User Profile -->
       <div class="relative">
-        <div
+        <button
           (click)="toggleUserProfile()"
-          class="cursor-pointer text-[#444658]"
+          class="flex items-center gap-2 hover:opacity-80 transition-opacity"
         >
-          <i class="fas fa-user-circle"></i>
-        </div>
+          <img
+            src="https://i.pravatar.cc/150?img=12"
+            alt="User Avatar"
+            class="w-10 h-10 rounded-full object-cover ring-2 ring-white"
+          />
+          <i class="fas fa-chevron-down text-xs text-secondary hidden sm:inline"></i>
+        </button>
 
-        <!-- Dropdown Menu -->
+        <!-- User Profile Dropdown -->
         <div
           *ngIf="userProfileOpen"
-          class="border-gray absolute right-0 z-50 mt-2 w-32 rounded border bg-white text-black shadow-lg"
+          class="absolute right-0 z-50 mt-2 w-64 rounded-lg border border-gray-200 bg-white shadow-lg overflow-hidden"
         >
-          <button
-            (click)="changeLang('en')"
-            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 hover:bg-gray-100"
-          >
-            <i class="fas fa-user"></i>
-            <span translate>HEADER.PROFILE</span>
-          </button>
+          <!-- User Info Header -->
+          <div class="px-4 py-3 border-b border-gray-100 bg-gray-50">
+            <div class="flex items-center gap-3">
+              <img
+                src="https://i.pravatar.cc/150?img=12"
+                alt="User Avatar"
+                class="w-12 h-12 rounded-full object-cover ring-2 ring-white"
+              />
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-semibold text-gray-900 truncate">Nasar</p>
+                <p class="text-xs text-gray-500 truncate">sarah.johnsoncompany.com</p>
+              </div>
+            </div>
+          </div>
 
-          <button
-            (click)="logout()"
-            class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 hover:bg-gray-100"
-          >
-            <i class="fas fa-sign-out-alt"></i>
-            <span translate>HEADER.LOGOUT</span>
-          </button>
+          <!-- Menu Items -->
+          <div class="py-1">
+            <button
+              (click)="navigateToProfile()"
+              class="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-gray-50 transition-colors"
+            >
+              <i class="fas fa-user text-gray-400 w-4 text-sm"></i>
+              <span class="text-sm text-gray-700" translate>HEADER.PROFILE</span>
+            </button>
+
+            <button
+              (click)="navigateToSettings()"
+              class="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-gray-50 transition-colors"
+            >
+              <i class="fas fa-cog text-gray-400 w-4 text-sm"></i>
+              <span class="text-sm text-gray-700" translate>HEADER.SETTINGS</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -7,3 +7,8 @@
 @import "./assets/styles/theme.css";
 @import "./assets/styles/components.css";
 @import "./assets/styles/animations.css";
+
+.container {
+max-width: none !important;
+width: 100% !important;
+}
