@@ -63,6 +63,13 @@ interface NavigationResponse {
 })
 export class SidebarComponent implements OnInit {
   public menuItems: MenuItem[] = [];
+
+  // Hover/floating submenu properties
+  public submenuLeft: number = 0;
+  public submenuTop: number = 0;
+  public hoveredMenuId: string | null = null;
+  public currentHoveredElement: HTMLElement | null = null;
+  private submenuTimeout: any;
   private hoverTimeout: any;
 
   // Icon mapping from API icons to FontAwesome classes
@@ -119,7 +126,7 @@ export class SidebarComponent implements OnInit {
   ngOnInit(): void {
     this.loadNavigationFromStorage();
     this.expandActiveMenuOnInit();
-    
+
     // Listen to route changes to expand active menu
     this.router.events
       .pipe(filter(event => event instanceof NavigationEnd))
@@ -131,13 +138,12 @@ export class SidebarComponent implements OnInit {
   private loadNavigationFromStorage(): void {
     try {
       const navigationData = sessionStorage.getItem('UI-navigations');
-      
+
       if (navigationData) {
         const parsedData: NavigationResponse = JSON.parse(navigationData);
         this.menuItems = this.transformNavigationData(parsedData.data);
       } else {
         console.warn('No navigation data found in session storage');
-        // Optionally load default menu items or fetch from API
       }
     } catch (error) {
       console.error('Error loading navigation from session storage:', error);
@@ -147,13 +153,11 @@ export class SidebarComponent implements OnInit {
   private transformNavigationData(modules: NavigationModule[]): MenuItem[] {
     const transformedItems: MenuItem[] = [];
 
-    // Filter active modules and sort by order
     const activeModules = modules
       .filter(module => module.module_is_active)
       .sort((a, b) => a.module_order - b.module_order);
 
     activeModules.forEach(module => {
-      // Filter active menus and sort by order
       const activeMenus = module.menus
         .filter(menu => menu.menu_is_active)
         .sort((a, b) => a.menu_order - b.menu_order);
@@ -166,13 +170,11 @@ export class SidebarComponent implements OnInit {
           expanded: false
         };
 
-        // Check if menu has submenus with access
         const accessibleSubmenus = menu.submenus.filter(
           submenu => submenu.submenu_is_active && submenu.has_access
         ).sort((a, b) => a.submenu_order - b.submenu_order);
 
         if (accessibleSubmenus.length > 0) {
-          // Menu has submenus - add children
           menuItem.children = accessibleSubmenus.map(submenu => ({
             id: submenu.submenu_code,
             name: submenu.submenu_name,
@@ -180,7 +182,6 @@ export class SidebarComponent implements OnInit {
             icon: this.mapIcon(submenu.submenu_icon)
           }));
         } else {
-          // No submenus - direct link
           menuItem.path = menu.menu_route;
         }
 
@@ -192,7 +193,6 @@ export class SidebarComponent implements OnInit {
   }
 
   private mapIcon(apiIcon: string): string {
-    // Return mapped FontAwesome class or default if not found
     return this.iconMap[apiIcon] || `fas fa-${apiIcon}`;
   }
 
@@ -200,55 +200,106 @@ export class SidebarComponent implements OnInit {
     this.expandActiveMenu();
   }
 
-  private expandActiveMenu(): void {
-    const currentUrl = this.router.url;
-    
-    this.menuItems.forEach(item => {
-      if (item.children) {
-        // Check if any child is active
-        const hasActiveChild = item.children.some(child => 
-          currentUrl.startsWith(child.path || '')
-        );
-        
-        if (hasActiveChild) {
-          item.expanded = true;
-        }
+private expandActiveMenu(): void {
+  const currentUrl = this.router.url;
+
+  // First, collapse all menus to ensure only one can be expanded
+  this.menuItems.forEach(item => {
+    if (item.children) {
+      item.expanded = false;
+    }
+  });
+
+  // Then, expand only the menu that contains the active child route
+  this.menuItems.forEach(item => {
+    if (item.children) {
+      const hasActiveChild = item.children.some(child =>
+        currentUrl.startsWith(child.path || '')
+      );
+
+      if (hasActiveChild) {
+        item.expanded = true;
       }
-    });
-  }
+    }
+  });
+}
 
   toggleMenu(itemId: string): void {
     const item = this.findMenuItem(itemId);
-    if (item) {
-      item.expanded = !item.expanded;
-      // Close other expanded menus when opening one
+    if (item && item.children) {
+      const wasExpanded = item.expanded || false;
+      item.expanded = !wasExpanded;
       if (item.expanded) {
         this.closeOtherMenus(itemId);
+        // Hide any floating submenu when expanding accordion
+        this.hoveredMenuId = null;
+        this.currentHoveredElement = null;
       }
     }
   }
 
-  onMenuHover(itemId: string): void {
-    // Clear any existing timeout
+  onMenuHover(itemId: string, event: MouseEvent): void {
     if (this.hoverTimeout) {
       clearTimeout(this.hoverTimeout);
     }
+    if (this.submenuTimeout) {
+      clearTimeout(this.submenuTimeout);
+    }
 
-    // Set a small delay before expanding to prevent accidental triggers
-    this.hoverTimeout = setTimeout(() => {
-      const item = this.findMenuItem(itemId);
-      if (item && item.children && !item.expanded) {
-        item.expanded = true;
-        this.closeOtherMenus(itemId);
-      }
-    }, 200); // 200ms delay
+    const item = this.findMenuItem(itemId);
+    if (!item || item.expanded) {
+      return; // Do not show floating submenu if already expanded
+    }
+
+    this.currentHoveredElement = event.currentTarget as HTMLElement;
+    const rect = this.currentHoveredElement.getBoundingClientRect();
+
+    this.submenuLeft = rect.right + 8;
+    this.submenuTop = rect.top + 1; // Small vertical offset for alignment
+
+    this.hoveredMenuId = itemId;
   }
 
-  onMenuLeave(): void {
-    // Clear the timeout if user leaves before it triggers
+  onMenuLeave(itemId: string): void {
     if (this.hoverTimeout) {
       clearTimeout(this.hoverTimeout);
     }
+    this.submenuTimeout = setTimeout(() => {
+      if (this.hoveredMenuId === itemId) {
+        this.hoveredMenuId = null;
+        this.currentHoveredElement = null;
+      }
+    }, 200);
+  }
+
+  keepSubmenuOpen(itemId: string): void {
+    if (this.submenuTimeout) {
+      clearTimeout(this.submenuTimeout);
+    }
+    this.hoveredMenuId = itemId;
+  }
+
+  closeSubmenu(): void {
+    this.submenuTimeout = setTimeout(() => {
+      this.hoveredMenuId = null;
+      this.currentHoveredElement = null;
+    }, 150);
+  }
+
+  onSidebarScroll(): void {
+    if (this.hoveredMenuId !== null && this.currentHoveredElement) {
+      const rect = this.currentHoveredElement.getBoundingClientRect();
+      this.submenuLeft = rect.right + 8;
+      this.submenuTop = rect.top + 8;
+    }
+  }
+
+  isMenuActive(item: MenuItem): boolean {
+    if (!item.children) return false;
+    const currentUrl = this.router.url;
+    return item.children.some(child =>
+      currentUrl.startsWith(child.path || '')
+    );
   }
 
   private findMenuItem(id: string): MenuItem | undefined {
