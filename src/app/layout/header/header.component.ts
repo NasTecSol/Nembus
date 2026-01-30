@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { Component,ElementRef, HostListener } from "@angular/core";
+import { Component,ElementRef, HostListener, ViewChild } from "@angular/core";
 import { TranslateService, TranslateModule } from "@ngx-translate/core";
 import { AuthService } from "../../core/services/auth.service";
 import { Router } from "@angular/router";
@@ -11,10 +11,21 @@ import { Router } from "@angular/router";
   templateUrl: "./header.component.html",
 })
 export class HeaderComponent {
+  @ViewChild('searchInput') searchInput!: ElementRef;
   public currentLang: string = "en";
   public languageDropdownOpen: boolean = false;
   public userProfileOpen: boolean = false;
-
+    // Search state
+  searchExpanded = false;
+  storeDropdownOpen = false;
+  selectedStore = 'Downtown Store';
+  stores = [
+    'Downtown Store',
+    'Uptown Store',
+    'West Side Store',
+    'East Side Store',
+    'Mall Store'
+  ];
   constructor(
     private translate: TranslateService,
     private router: Router,
@@ -34,10 +45,60 @@ export class HeaderComponent {
     this.languageDropdownOpen = !this.languageDropdownOpen;
   }
 
-  toggleUserProfile() {
-    this.userProfileOpen = !this.userProfileOpen;
+  // Search methods
+  toggleSearch() {
+    this.searchExpanded = true;
+    // Focus input after expansion
+    setTimeout(() => {
+      this.searchInput?.nativeElement.focus();
+    }, 100);
   }
 
+  closeSearch() {
+    this.searchExpanded = false;
+  }
+
+  onSearchBlur() {
+    // Delay to allow click events to fire
+    setTimeout(() => {
+      const searchValue = this.searchInput?.nativeElement.value;
+      if (!searchValue || searchValue.trim() === '') {
+        this.searchExpanded = false;
+      }
+    }, 200);
+  }
+  // Store dropdown
+  toggleStoreDropdown() {
+    this.storeDropdownOpen = !this.storeDropdownOpen;
+    // Close other dropdowns
+    this.languageDropdownOpen = false;
+    this.userProfileOpen = false;
+  }
+
+  selectStore(store: string) {
+    this.selectedStore = store;
+    this.storeDropdownOpen = false;
+    // Add your store selection logic here
+    console.log('Selected store:', store);
+  }
+
+  // User profile dropdown
+  toggleUserProfile() {
+    this.userProfileOpen = !this.userProfileOpen;
+    // Close other dropdowns
+    this.languageDropdownOpen = false;
+    this.storeDropdownOpen = false;
+  }
+
+  navigateToProfile() {
+    this.userProfileOpen = false;
+    this.router.navigate(['/profile']);
+  }
+
+  navigateToSettings() {
+    this.userProfileOpen = false;
+    this.router.navigate(['/settings']);
+  }
   logout() {
     this.authService.logout();
     this.router.navigate(['/login']);
