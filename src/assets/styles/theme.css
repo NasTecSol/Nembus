@@ -1,8 +1,9 @@
 @theme {
   --font-barlow: "Barlow", sans-serif;
 
-  --color-primary: #335c67;
+  --color-primary: #0F172B;
   --color-secondary: #f0efeb;
+  --color-selectedobj: #009689;
 
   --color-default-black: #191919;
 

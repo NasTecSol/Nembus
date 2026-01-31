@@ -19,7 +19,7 @@ export class TenantInterceptor implements HttpInterceptor {
       const loginRequest = req.clone({
         setHeaders: {
           'x-tenant-id': this.tenantId,
-          'ngrok-skip-browser-warning': 'true',
+          // 'ngrok-skip-browser-warning': 'true',
           'Content-Type': 'application/json'
         }
       });
@@ -32,7 +32,7 @@ export class TenantInterceptor implements HttpInterceptor {
     const authRequest = req.clone({
       setHeaders: {
         'x-tenant-id': this.tenantId,
-        'ngrok-skip-browser-warning': 'true',
+        // 'ngrok-skip-browser-warning': 'true',
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       }
