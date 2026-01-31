@@ -124,13 +124,14 @@
                 </td>
                 <td *ngFor="let role of displayRoles"
                   class="px-4 py-3 text-center">
-                  <input
-                    type="checkbox"
-                    [checked]="isModuleChecked(role.id, module.id) === true"
-                    [indeterminate]="isModuleIndeterminate(role.id, module.id)"
-                    (change)="toggleModule(role.id, module.id, $event)"
-                    class="form-checkbox h-5 w-5 cursor-pointer rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary/20" />
-                </td>
+                <input
+                  type="checkbox"
+                  [checked]="isModuleChecked(role.id, module.id) === true"
+                  [indeterminate]="isModuleIndeterminate(role.id, module.id)"
+                  (change)="toggleModule(role.id, module.id, $event)"
+                  style="accent-color: var(--color-selectedobj)"
+                  class="h-5 w-5 cursor-pointer rounded border-gray-300 focus:ring-2 focus:ring-primary/20" />
+              </td>
               </tr>
 
               <!-- Menu Rows -->
@@ -168,6 +169,7 @@
                       [checked]="isMenuChecked(role.id, module.id, menu.id)"
                       [indeterminate]="isMenuIndeterminate(role.id, module.id, menu.id)"
                       (change)="toggleMenu(role.id, module.id, menu.id, $event)"
+                      style="accent-color: var(--color-selectedobj)"
                       class="form-checkbox h-5 w-5 cursor-pointer rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary/20" />
                   </td>
                 </tr>
@@ -192,6 +194,7 @@
                         type="checkbox"
                         [checked]="isSubmenuChecked(role.id, module.id, menu.id, submenu.id)"
                         (change)="togglePermission(role.id, module.id, menu.id, submenu.id)"
+                        style="accent-color: var(--color-selectedobj)"
                         class="form-checkbox h-4 w-4 cursor-pointer rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary/20" />
                     </td>
                   </tr>
