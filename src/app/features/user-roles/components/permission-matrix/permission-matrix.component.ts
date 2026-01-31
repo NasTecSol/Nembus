@@ -4,6 +4,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
+import { forkJoin } from 'rxjs';
 
 interface Submenu {
   id: number;
@@ -23,7 +24,6 @@ interface Module {
   menus: Menu[];
 }
 
-
 interface Role {
   id: number;        // API id
   name: string;      // API name
@@ -32,13 +32,38 @@ interface Role {
   color: string;
 }
 
-
 interface PermissionState {
   [roleId: string]: {
     [moduleId: string]: {
       [menuId: string]: boolean;
     };
   };
+}
+
+interface PermissionMapping {
+  code: string;
+  permission_id: number;
+  scope: string;
+}
+
+interface PermissionPayload {
+  permission_id: number;
+  scope: string;
+}
+
+interface NavigationData {
+  module_id: number;
+  module_code: string;
+  menus: Array<{
+    menu_id: number;
+    menu_code: string;
+    menu_permissions: string[];
+    submenus?: Array<{
+      submenu_id: number;
+      submenu_code: string;
+      required_permissions: string[];
+    }>;
+  }>;
 }
 
 @Component({
@@ -53,65 +78,158 @@ export class PermissionMatrixComponent implements OnInit {
   selectedRole: number | 'all' = 'all';
 
   permissions: PermissionState = {};
+  originalPermissions: PermissionState = {}; // Track original state
   hasChanges: boolean = false;
   expandedMenus: Set<string> = new Set();
   apiBaseUrl = environment.baseUrl;
 
   roles: Role[] = [];
   displayRoles: Role[] = [];
- 
-modules: Module[] = [];
+  modules: Module[] = [];
   filteredModules: Module[] = [];
+  
+  // Reference data from role ID 1
+  permissionMappings: PermissionMapping[] = [];
+  roleOneNavigation: NavigationData[] = [];
+  
+  isSaving: boolean = false;
+
   constructor(private http: HttpClient) { }
 
   ngOnInit(): void {
     this.updateFilters();
     this.fetchRoles();
-
   }
 
-fetchRoles(): void {
-  this.http.get<any>(`${this.apiBaseUrl}/api/roles`).subscribe({
-    next: (res) => {
-      this.roles = res.data
-        .sort((a: any, b: any) => a.id - b.id)
-        .map((role: any, index: number) => ({
-          id: role.id,
-          name: role.name,
-          code: role.code,
-          userCount: 0,
-          color: this.getRoleColor(index)
+  fetchRoles(): void {
+    this.http.get<any>(`${this.apiBaseUrl}/api/roles`).subscribe({
+      next: (res) => {
+        this.roles = res.data
+          .sort((a: any, b: any) => a.id - b.id)
+          .map((role: any, index: number) => ({
+            id: role.id,
+            name: role.name,
+            code: role.code,
+            userCount: 0,
+            color: this.getRoleColor(index)
+          }));
+
+        this.displayRoles = [...this.roles];
+        this.updateFilters();
+
+        // Fetch reference data from role ID 1
+        this.fetchReferenceData();
+
+        this.displayRoles.forEach(role => {
+          this.fetchNavigationAndCountByRoleCode(role);
+        });
+        
+        this.displayRoles.forEach(role => {
+          this.fetchNavigationForRole(role.id);
+        });
+      },
+      error: (err) => console.error('Error fetching roles', err)
+    });
+  }
+
+  fetchReferenceData(): void {
+    // Fetch both permission mappings and navigation for role ID 1
+    forkJoin({
+      permissions: this.http.get<any>(`${this.apiBaseUrl}/api/roles/1/permissions`),
+      navigation: this.http.get<any>(`${this.apiBaseUrl}/api/navigation/user/1`)
+    }).subscribe({
+      next: (result) => {
+        // Store permission mappings
+        this.permissionMappings = result.permissions.data.map((perm: any) => ({
+          code: perm.code,
+          permission_id: perm.permission_id,
+          scope: perm.scope
         }));
 
-      this.displayRoles = [...this.roles];
+        // Store role 1 navigation
+        this.roleOneNavigation = result.navigation.data;
 
-      this.updateFilters();
+        console.log('Permission Mappings:', this.permissionMappings);
+        console.log('Role 1 Navigation:', this.roleOneNavigation);
+      },
+      error: (err) => console.error('Error fetching reference data', err)
+    });
+  }
 
-      this.displayRoles.forEach(role => {
-        this.fetchNavigationAndCountByRoleCode(role);
+  fetchNavigationAndCountByRoleCode(role: any): void {
+    const url = `${this.apiBaseUrl}/api/navigation/rolesWithUserCounts/${role.code}`;
+
+    this.http.get<any>(url).subscribe({
+      next: (res) => {
+        const navigation = res.data.navigation;
+        const userCount = res.data.user_count;
+
+        role.userCount = userCount;
+
+        if (!this.modules || this.modules.length === 0) {
+          this.modules = navigation.map((mod: any) => ({
+            id: mod.module_id,
+            name: mod.module_name,
+            code: mod.module_code,
+            menus: mod.menus.map((menu: any) => ({
+              id: menu.menu_id,
+              label: menu.menu_name,
+              submenus: menu.submenus?.map((sub: any) => ({
+                id: sub.submenu_id,
+                label: sub.submenu_name
+              })) || []
+            }))
+          }));
+        }
+
+        this.initializePermissionsFromApi(role.id, navigation);
+
+        console.log(`Role ${role.code} → users:`, userCount);
+      },
+      error: (err) => console.error(`Navigation error for ${role.code}`, err)
+    });
+  }
+
+  initializePermissionsFromApi(roleId: number, apiModules: any[]): void {
+    if (!this.permissions[roleId]) {
+      this.permissions[roleId] = {};
+    }
+    if (!this.originalPermissions[roleId]) {
+      this.originalPermissions[roleId] = {};
+    }
+
+    apiModules.forEach((mod: any) => {
+      if (!this.permissions[roleId][mod.module_id]) {
+        this.permissions[roleId][mod.module_id] = {};
+      }
+      if (!this.originalPermissions[roleId][mod.module_id]) {
+        this.originalPermissions[roleId][mod.module_id] = {};
+      }
+
+      mod.menus.forEach((menu: any) => {
+        if (menu.submenus && menu.submenus.length > 0) {
+          menu.submenus.forEach((sub: any) => {
+            const key = `${menu.menu_id}-${sub.submenu_id}`;
+            const hasAccess = sub.has_access === true;
+            this.permissions[roleId][mod.module_id][key] = hasAccess;
+            this.originalPermissions[roleId][mod.module_id][key] = hasAccess;
+          });
+        } else {
+          const hasAccess = menu.has_access === true;
+          this.permissions[roleId][mod.module_id][menu.menu_id] = hasAccess;
+          this.originalPermissions[roleId][mod.module_id][menu.menu_id] = hasAccess;
+        }
       });
-      // Fetch navigation for all roles dynamically
-      this.displayRoles.forEach(role => {
-        this.fetchNavigationForRole(role.id);
-      });
-    },
-    error: (err) => console.error('Error fetching roles', err)
-  });
-}
-fetchNavigationAndCountByRoleCode(role: any): void {
-  const url = `${this.apiBaseUrl}/api/navigation/rolesWithUserCounts/${role.code}`;
+    });
+  }
 
-  this.http.get<any>(url).subscribe({
-    next: (res) => {
-      const navigation = res.data.navigation;
-      const userCount = res.data.user_count;
+  fetchNavigationForRole(roleId: number): void {
+    const url = `${this.apiBaseUrl}/api/navigation/user/${roleId}`;
+    this.http.get<any>(url).subscribe({
+      next: (res) => {
+        const apiModules = res.data;
 
-      // ✅ set user count on UI
-      role.userCount = userCount;
-
-      // ✅ build modules only ONCE (from first role)
-      if (!this.modules || this.modules.length === 0) {
-        this.modules = navigation.map((mod: any) => ({
+        const mappedModules: Module[] = apiModules.map((mod: any) => ({
           id: mod.module_id,
           name: mod.module_name,
           code: mod.module_code,
@@ -124,111 +242,54 @@ fetchNavigationAndCountByRoleCode(role: any): void {
             })) || []
           }))
         }));
-      }
 
-      // ✅ initialize permissions for THIS role
-      this.initializePermissionsFromApi(role.id, navigation);
+        this.initializePermissions(roleId, apiModules);
+        this.mergeModules(mappedModules);
+        this.updateFilters();
 
-      console.log(`Role ${role.code} → users:`, userCount);
-    },
-    error: (err) => console.error(`Navigation error for ${role.code}`, err)
-  });
-}
-
-initializePermissionsFromApi(roleId: number, apiModules: any[]): void {
-  if (!this.permissions[roleId]) {
-    this.permissions[roleId] = {};
+        console.log(`Mapped modules for role ${roleId}:`, mappedModules);
+      },
+      error: (err) => console.error('Navigation API error', err)
+    });
   }
 
-  apiModules.forEach((mod: any) => {
-    if (!this.permissions[roleId][mod.module_id]) {
-      this.permissions[roleId][mod.module_id] = {};
+  initializePermissions(roleId: number, apiModules: any[]): void {
+    if (!this.permissions[roleId]) this.permissions[roleId] = {};
+    if (!this.originalPermissions[roleId]) this.originalPermissions[roleId] = {};
+
+    apiModules.forEach(mod => {
+      if (!this.permissions[roleId][mod.module_id]) this.permissions[roleId][mod.module_id] = {};
+      if (!this.originalPermissions[roleId][mod.module_id]) this.originalPermissions[roleId][mod.module_id] = {};
+
+      mod.menus.forEach((menu: any) => {
+        if (menu.submenus && menu.submenus.length > 0) {
+          menu.submenus.forEach((sub: any) => {
+            const key = `${menu.menu_id}-${sub.submenu_id}`;
+            const hasAccess = sub.has_access === true;
+            this.permissions[roleId][mod.module_id][key] = hasAccess;
+            this.originalPermissions[roleId][mod.module_id][key] = hasAccess;
+          });
+        } else {
+          const hasAccess = menu.has_access === true;
+          this.permissions[roleId][mod.module_id][menu.menu_id] = hasAccess;
+          this.originalPermissions[roleId][mod.module_id][menu.menu_id] = hasAccess;
+        }
+      });
+    });
+  }
+
+  mergeModules(newModules: Module[]): void {
+    if (!this.modules.length) {
+      this.modules = [...newModules];
+    } else {
+      newModules.forEach(newMod => {
+        const existing = this.modules.find(m => m.id === newMod.id);
+        if (!existing) {
+          this.modules.push(newMod);
+        }
+      });
     }
-
-    mod.menus.forEach((menu: any) => {
-      if (menu.submenus && menu.submenus.length > 0) {
-        menu.submenus.forEach((sub: any) => {
-          this.permissions[roleId][mod.module_id][`${menu.menu_id}-${sub.submenu_id}`] =
-            sub.has_access === true;
-        });
-      } else {
-        this.permissions[roleId][mod.module_id][menu.menu_id] =
-          menu.has_access === true;
-      }
-    });
-  });
-}
-
-
-fetchNavigationForRole(roleId: number): void {
-  const url = `${this.apiBaseUrl}/api/navigation/user/${roleId}`;
-  this.http.get<any>(url).subscribe({
-    next: (res) => {
-      const apiModules = res.data;
-
-      // Map API to frontend structure
-      const mappedModules: Module[] = apiModules.map((mod: any) => ({
-        id: mod.module_id,
-        name: mod.module_name,
-        code: mod.module_code,
-        menus: mod.menus.map((menu: any) => ({
-          id: menu.menu_id,
-          label: menu.menu_name,
-          submenus: menu.submenus?.map((sub: any) => ({
-            id: sub.submenu_id,
-            label: sub.submenu_name
-          })) || []
-        }))
-      }));
-
-      // Initialize permissions for this role
-      this.initializePermissions(roleId, apiModules);
-
-      // Merge new modules with existing modules to avoid duplicates
-      this.mergeModules(mappedModules);
-
-      this.updateFilters();
-
-      console.log(`Mapped modules for role ${roleId}:`, mappedModules);
-    },
-    error: (err) => console.error('Navigation API error', err)
-  });
-}
-
-/** Initialize permissions based on API has_access for a role */
-initializePermissions(roleId: number, apiModules: any[]): void {
-  if (!this.permissions[roleId]) this.permissions[roleId] = {};
-
-  apiModules.forEach(mod => {
-    if (!this.permissions[roleId][mod.module_id]) this.permissions[roleId][mod.module_id] = {};
-
-    mod.menus.forEach((menu:any) => {
-      if (menu.submenus && menu.submenus.length > 0) {
-        menu.submenus.forEach((sub:any )=> {
-          this.permissions[roleId][mod.module_id][`${menu.menu_id}-${sub.submenu_id}`] = sub.has_access === true;
-        });
-      } else {
-        this.permissions[roleId][mod.module_id][menu.menu_id] = menu.has_access === true;
-      }
-    });
-  });
-}
-
-/** Merge modules so all roles share the same module structure */
-mergeModules(newModules: Module[]): void {
-  if (!this.modules.length) {
-    this.modules = [...newModules];
-  } else {
-    // Merge only new menus/submenus if module already exists
-    newModules.forEach(newMod => {
-      const existing = this.modules.find(m => m.id === newMod.id);
-      if (!existing) {
-        this.modules.push(newMod);
-      }
-    });
   }
-}
-
 
   getRoleColor(index: number): string {
     const colors = ['purple', 'blue', 'green', 'yellow', 'orange', 'pink'];
@@ -236,7 +297,6 @@ mergeModules(newModules: Module[]): void {
   }
 
   updateFilters(): void {
-    // Filter modules based on search term
     this.filteredModules = this.modules.filter(
       (module) =>
         module.name.toLowerCase().includes(this.searchTerm.toLowerCase()) ||
@@ -245,7 +305,6 @@ mergeModules(newModules: Module[]): void {
         )
     );
 
-    // Filter roles based on selection
     this.displayRoles =
       this.selectedRole === 'all'
         ? this.roles
@@ -279,7 +338,7 @@ mergeModules(newModules: Module[]): void {
 
     const key = submenuId ? `${menuId}-${submenuId}` : menuId;
     this.permissions[roleId][moduleId][key] = !this.permissions[roleId][moduleId][key];
-    this.hasChanges = true;
+    this.checkForChanges();
   }
 
   toggleMenu(roleId: number, moduleId: number, menuId: number, event: Event): void {
@@ -298,7 +357,7 @@ mergeModules(newModules: Module[]): void {
       this.permissions[roleId][moduleId][menuId] = checked;
     }
 
-    this.hasChanges = true;
+    this.checkForChanges();
   }
 
   toggleModule(roleId: number, moduleId: number, event: Event): void {
@@ -318,10 +377,14 @@ mergeModules(newModules: Module[]): void {
       }
     });
 
-    this.hasChanges = true;
+    this.checkForChanges();
   }
 
-   isMenuChecked(roleId: number, moduleId: number, menuId: number): boolean {
+  checkForChanges(): void {
+    this.hasChanges = JSON.stringify(this.permissions) !== JSON.stringify(this.originalPermissions);
+  }
+
+  isMenuChecked(roleId: number, moduleId: number, menuId: number): boolean {
     const module = this.modules.find(m => m.id === moduleId);
     const menu = module?.menus.find(m => m.id === menuId);
 
@@ -344,7 +407,7 @@ mergeModules(newModules: Module[]): void {
     return subStates.some(s => s) && !subStates.every(s => s);
   }
 
- isSubmenuChecked(roleId: number, moduleId: number, menuId: number, submenuId: number): boolean {
+  isSubmenuChecked(roleId: number, moduleId: number, menuId: number, submenuId: number): boolean {
     return this.permissions[roleId]?.[moduleId]?.[`${menuId}-${submenuId}`] === true;
   }
 
@@ -358,26 +421,133 @@ mergeModules(newModules: Module[]): void {
     return false;
   }
 
-   isModuleIndeterminate(roleId: number, moduleId: number): boolean {
+  isModuleIndeterminate(roleId: number, moduleId: number): boolean {
     return this.isModuleChecked(roleId, moduleId) === 'indeterminate';
   }
 
-
-
   handleSave(): void {
-    // Implement save logic here
-    console.log('Saving permissions:', this.permissions);
-    this.hasChanges = false;
-    alert('Permissions saved successfully!');
+    if (!this.hasChanges || this.isSaving) return;
+
+    this.isSaving = true;
+    const saveRequests: any[] = [];
+
+    // Iterate through all roles that have changes
+    Object.keys(this.permissions).forEach(roleIdStr => {
+      const roleId = parseInt(roleIdStr);
+      
+      // Skip role ID 1 (reference role)
+      if (roleId === 1) return;
+
+      // Get changed permissions for this role
+      const changedPermissions = this.getChangedPermissionsForRole(roleId);
+      
+      // Only make API call if there are changes for this role
+      if (changedPermissions.length > 0) {
+        // Send all permissions for this role in a single call
+        saveRequests.push(
+          this.http.post(`${this.apiBaseUrl}/api/roles/${roleId}/permissions`, 
+            changedPermissions
+          )
+        );
+      }
+    });
+
+    if (saveRequests.length === 0) {
+      this.isSaving = false;
+      alert('No changes to save');
+      return;
+    }
+
+    // Execute all save requests (one per role with changes)
+    forkJoin(saveRequests).subscribe({
+      next: (responses) => {
+        console.log('All permissions saved successfully', responses);
+        
+        // Update original permissions to match current state
+        this.originalPermissions = JSON.parse(JSON.stringify(this.permissions));
+        this.hasChanges = false;
+        this.isSaving = false;
+        
+        alert('Permissions saved successfully!');
+      },
+      error: (err) => {
+        console.error('Error saving permissions', err);
+        this.isSaving = false;
+        alert('Error saving permissions. Please try again.');
+      }
+    });
+  }
+
+  getChangedPermissionsForRole(roleId: number): PermissionPayload[] {
+    const changedPermissions: PermissionPayload[] = [];
+    const currentPerms = this.permissions[roleId] || {};
+    const originalPerms = this.originalPermissions[roleId] || {};
+
+    // Iterate through all modules in role 1 navigation
+    this.roleOneNavigation.forEach(navModule => {
+      const moduleId = navModule.module_id;
+      
+      navModule.menus.forEach(menu => {
+        // Check if menu has submenus
+        if (menu.submenus && menu.submenus.length > 0) {
+          menu.submenus.forEach(submenu => {
+            const key = `${menu.menu_id}-${submenu.submenu_id}`;
+            const currentState = currentPerms[moduleId]?.[key] || false;
+            const originalState = originalPerms[moduleId]?.[key] || false;
+
+            // If state changed
+            if (currentState !== originalState) {
+              // Find permission mappings for required permissions
+              submenu.required_permissions.forEach(permCode => {
+                const mapping = this.permissionMappings.find(p => p.code === permCode);
+                if (mapping && currentState) {
+                  // Only add if permission is now enabled
+                  changedPermissions.push({
+                    permission_id: mapping.permission_id,
+                    scope: permCode  // Send the code in scope field
+                  });
+                }
+              });
+            }
+          });
+        } else {
+          // Menu without submenus
+          const key = menu.menu_id;
+          const currentState = currentPerms[moduleId]?.[key] || false;
+          const originalState = originalPerms[moduleId]?.[key] || false;
+
+          if (currentState !== originalState) {
+            // Find permission mappings for menu permissions
+            menu.menu_permissions.forEach(permCode => {
+              const mapping = this.permissionMappings.find(p => p.code === permCode);
+              if (mapping && currentState) {
+                changedPermissions.push({
+                  permission_id: mapping.permission_id,
+                  scope: permCode  // Send the code in scope field
+                });
+              }
+            });
+          }
+        }
+      });
+    });
+
+    // Remove duplicates based on permission_id
+    const uniquePermissions = changedPermissions.filter((perm, index, self) =>
+      index === self.findIndex(p => p.permission_id === perm.permission_id)
+    );
+
+    return uniquePermissions;
   }
 
   handleReset(): void {
-    this.permissions = {};
-    this.hasChanges = false;
+    if (confirm('Are you sure you want to reset all changes?')) {
+      this.permissions = JSON.parse(JSON.stringify(this.originalPermissions));
+      this.hasChanges = false;
+    }
   }
 
   exportPermissions(): void {
-    // Implement export logic here
     console.log('Exporting permissions...');
   }
 
