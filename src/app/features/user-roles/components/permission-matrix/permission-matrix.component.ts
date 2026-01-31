@@ -49,6 +49,13 @@ interface PermissionMapping {
 interface PermissionPayload {
   permission_id: number;
   scope: string;
+  metadata: {
+    notes: string;
+  };
+}
+
+interface PermissionRequest {
+  permissions: PermissionPayload[];
 }
 
 interface NavigationData {
@@ -443,11 +450,14 @@ export class PermissionMatrixComponent implements OnInit {
       
       // Only make API call if there are changes for this role
       if (changedPermissions.length > 0) {
+        // Wrap permissions in the required structure
+        const payload: PermissionRequest = {
+          permissions: changedPermissions
+        };
+        
         // Send all permissions for this role in a single call
         saveRequests.push(
-          this.http.post(`${this.apiBaseUrl}/api/roles/${roleId}/permissions`, 
-            changedPermissions
-          )
+          this.http.post(`${this.apiBaseUrl}/api/roles/${roleId}/permissions`, payload)
         );
       }
     });
@@ -504,7 +514,10 @@ export class PermissionMatrixComponent implements OnInit {
                   // Only add if permission is now enabled
                   changedPermissions.push({
                     permission_id: mapping.permission_id,
-                    scope: permCode  // Send the code in scope field
+                    scope: permCode,  // Send the code in scope field
+                    metadata: {
+                      notes: "Updated permission"
+                    }
                   });
                 }
               });
@@ -523,7 +536,10 @@ export class PermissionMatrixComponent implements OnInit {
               if (mapping && currentState) {
                 changedPermissions.push({
                   permission_id: mapping.permission_id,
-                  scope: permCode  // Send the code in scope field
+                  scope: permCode,  // Send the code in scope field
+                  metadata: {
+                    notes: "Updated permission"
+                  }
                 });
               }
             });
