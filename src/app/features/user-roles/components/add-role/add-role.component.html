@@ -1,10 +1,328 @@
-<section>
+<section class="animate-fade-in">
   <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>ROLES.ADD_ROLE</h2>
+    <!-- Page Header -->
+    <div
+      class="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+      <div>
+        <h2 class="text-2xl font-bold text-gray-900">Role Builder</h2>
+        <p class="mt-1 text-sm text-gray-600">Create custom roles with specific
+          permissions</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <button (click)="handleCloneExisting()"
+          class="btn-secondary flex items-center gap-2">
+          <i class="fa fa-copy"></i>
+          <span>Clone Existing</span>
+        </button>
+        <button
+          (click)="handleSave()"
+          [disabled]="!roleName || getSelectedCount() === 0"
+          class="btn-submit flex items-center gap-2"
+          [ngClass]="{ 'opacity-50 cursor-not-allowed': !roleName || getSelectedCount() === 0 }">
+          <i class="fa fa-save"></i>
+          <span>Save Role</span>
+        </button>
+      </div>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Add Role Component - Submenu ID: {{ submenuId }}, Code: {{ submenuCode }}</p>
+
+    <!-- Main Grid Layout -->
+    <div
+      class="custom-shadow border-white-light relative my-6 min-h-screen px-5 py-3 w-full max-w-[83vw] overflow-x-auto">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <!-- Left Column - Role Details -->
+        <div class="space-y-6 lg:col-span-1">
+          <!-- Basic Info Card -->
+          <div class="dashboard-card custom-shadow bg-white">
+            <h3 class="mb-4 text-lg font-semibold text-gray-900">Role
+              Details</h3>
+            <div class="space-y-4">
+              <!-- Role Name Input -->
+              <div>
+                <label
+                  class="mb-1.5 block text-sm font-medium text-gray-700">Role
+                  Name</label>
+                <input
+                  type="text"
+                  [(ngModel)]="roleName"
+                  placeholder="e.g., Store Manager"
+                  class="w-full rounded-lg border-1 border-gray-300 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
+              </div>
+
+              <!-- Description Textarea -->
+              <div>
+                <label
+                  class="mb-1.5 block text-sm font-medium text-gray-700">Description</label>
+                <textarea
+                  [(ngModel)]="roleDescription"
+                  placeholder="Describe the role's responsibilities..."
+                  rows="3"
+                  class="w-full resize-none rounded-lg border-1 border-gray-300 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- Templates Card -->
+          <div class="dashboard-card custom-shadow bg-white">
+            <h3 class="mb-4 text-lg font-semibold text-gray-900">Start from
+              Template</h3>
+            <div class="space-y-2">
+              <button
+                *ngFor="let template of roleTemplates"
+                (click)="handleTemplateSelect(template.id)"
+                class="w-full rounded-lg border-2 p-3 text-left transition-all"
+                [ngClass]="{
+                'border-primary bg-primary/5': selectedTemplate === template.id,
+                'border-gray-200 hover:border-gray-300': selectedTemplate !== template.id
+              }">
+                <div class="flex items-start justify-between">
+                  <div class="flex-1">
+                    <div class="font-medium text-gray-900">{{ template.name
+                      }}</div>
+                    <div class="mt-1 text-xs text-gray-500">{{
+                      template.description }}</div>
+                  </div>
+                  <i
+                    *ngIf="selectedTemplate === template.id"
+                    class="fa fa-check flex-shrink-0 text-primary"></i>
+                </div>
+                <div class="mt-2 flex items-center gap-1 text-xs text-gray-500">
+                  <i class="fa fa-users"></i>
+                  <span>{{ template.userCount }} users have this role</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Permission Scope Card -->
+          <div class="dashboard-card custom-shadow bg-white">
+            <h3 class="mb-4 text-lg font-semibold text-gray-900">Permission
+              Scope</h3>
+            <div class="space-y-3">
+              <!-- All Stores -->
+              <label class="flex cursor-pointer items-start gap-3">
+                <input
+                  type="radio"
+                  name="scope"
+                  value="all"
+                  [(ngModel)]="permissionScope"
+                  class="form-radio mt-0.5 text-primary" />
+                <div class="flex-1">
+                  <div class="font-medium text-gray-900">All Stores</div>
+                  <div class="text-sm text-gray-500">Access to all stores in
+                    organization</div>
+                </div>
+              </label>
+
+              <!-- Own Store Only -->
+              <label class="flex cursor-pointer items-start gap-3">
+                <input
+                  type="radio"
+                  name="scope"
+                  value="own_store"
+                  [(ngModel)]="permissionScope"
+                  class="form-radio mt-0.5 text-primary" />
+                <div class="flex-1">
+                  <div class="font-medium text-gray-900">Own Store Only</div>
+                  <div class="text-sm text-gray-500">Limited to assigned
+                    store</div>
+                </div>
+              </label>
+
+              <!-- Specific Stores -->
+              <label class="flex cursor-pointer items-start gap-3">
+                <input
+                  type="radio"
+                  name="scope"
+                  value="specific"
+                  [(ngModel)]="permissionScope"
+                  class="form-radio mt-0.5 text-primary" />
+                <div class="flex-1">
+                  <div class="font-medium text-gray-900">Specific Stores</div>
+                  <div class="text-sm text-gray-500">Select stores
+                    individually</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Summary Card -->
+          <div
+            class="dashboard-card custom-shadow border-primary/20 bg-primary/5">
+            <div class="flex items-start gap-3">
+              <i
+                class="fa fa-circle-info mt-0.5 flex-shrink-0 text-primary"></i>
+              <div class="flex-1">
+                <div class="mb-2 font-semibold text-primary">
+                  {{ getSelectedCount() }} permissions selected
+                </div>
+                <div class="text-sm text-primary/80">
+                  {{ getSelectedCount() }} of {{ getTotalCount() }} total
+                  permissions
+                </div>
+                <div *ngIf="getSelectedCount() > 0"
+                  class="mt-2 h-2 overflow-hidden rounded-full bg-primary/20">
+                  <div
+                    class="h-full bg-primary transition-all"
+                    [style.width.%]="getProgressPercentage()"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column - Permission Tree -->
+        <div class="lg:col-span-2">
+          <div class="dashboard-card custom-shadow bg-white">
+            <!-- Tabs -->
+            <!-- <div class="tabs-container mb-6" role="tablist">
+              <button
+                (click)="setActiveTab('visual')"
+                class="btn-tab"
+                [ngClass]="{
+                'btn-tab-active': activeTab === 'visual',
+                'btn-tab-not-active': activeTab !== 'visual'
+              }">
+                Visual Tree
+              </button>
+              <button
+                (click)="setActiveTab('list')"
+                class="btn-tab"
+                [ngClass]="{
+                'btn-tab-active': activeTab === 'list',
+                'btn-tab-not-active': activeTab !== 'list'
+              }">
+                List View
+              </button>
+            </div> -->
+
+            <!-- Permission Tree -->
+            <div class="max-h-[800px] space-y-2 overflow-y-auto">
+              <div
+                *ngFor="let module of modules"
+                class="overflow-hidden rounded-lg border-1 border-gray-200">
+                <!-- Module Level -->
+                <div class="border-b-1 border-gray-200 bg-gray-50">
+                  <div class="flex items-center gap-3 p-3">
+                    <!-- Expand/Collapse Button -->
+                    <button
+                      (click)="toggleModule(module.id)"
+                      class="text-gray-400 hover:text-gray-600">
+                      <i
+                        class="fa"
+                        [ngClass]="{
+                        'fa-chevron-down': isModuleExpanded(module.id),
+                        'fa-chevron-right': !isModuleExpanded(module.id)
+                      }"></i>
+                    </button>
+
+                    <!-- Module Checkbox -->
+                    <input
+                      type="checkbox"
+                      [checked]="isAllChecked(getChildIds(module))"
+                      [indeterminate]="isIndeterminate(module)"
+                      (change)="togglePermission(module.id, true, getChildIds(module))"
+                      class="form-checkbox h-5 w-5 cursor-pointer rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary/20" />
+
+                    <!-- Module Info -->
+                    <div class="flex-1">
+                      <div class="font-semibold text-gray-900">{{ module.name
+                        }}</div>
+                      <div class="text-xs text-gray-500">
+                        {{ module.menus.length }} menus • {{
+                        getChildIds(module).length }}
+                        permissions
+                      </div>
+                    </div>
+
+                    <!-- Module Badge -->
+                    <span
+                      class="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-700">
+                      Module
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Menu Level -->
+                <div *ngIf="isModuleExpanded(module.id)" class="bg-white">
+                  <div
+                    *ngFor="let menu of module.menus; let lastMenu = last"
+                    [ngClass]="{ 'border-b-1 border-gray-100': !lastMenu }">
+                    <!-- Menu Row -->
+                    <div class="flex items-center gap-3 p-3 pl-12">
+                      <!-- Expand/Collapse Button for Submenus -->
+                      <button
+                        *ngIf="menu.submenus && menu.submenus.length > 0"
+                        (click)="toggleMenu(menu.id)"
+                        class="text-gray-400 hover:text-gray-600">
+                        <i
+                          class="fa text-sm"
+                          [ngClass]="{
+                          'fa-chevron-down': isMenuExpanded(menu.id),
+                          'fa-chevron-right': !isMenuExpanded(menu.id)
+                        }"></i>
+                      </button>
+                      <div *ngIf="!menu.submenus || menu.submenus.length === 0"
+                        class="w-4"></div>
+
+                      <!-- Menu Checkbox -->
+                      <input
+                        type="checkbox"
+                        [checked]="isChecked(module.id + '-' + menu.id) || isAllChecked(getChildIds(module, menu.id))"
+                        [indeterminate]="isIndeterminate(module, menu.id)"
+                        (change)="togglePermission(module.id + '-' + menu.id, !!menu.submenus, getChildIds(module, menu.id))"
+                        class="form-checkbox h-5 w-5 cursor-pointer rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary/20" />
+
+                      <!-- Menu Info -->
+                      <div class="flex-1">
+                        <div class="text-sm font-medium text-gray-900">{{
+                          menu.label }}</div>
+                        <div *ngIf="menu.submenus && menu.submenus.length > 0"
+                          class="text-xs text-gray-500">
+                          {{ menu.submenus.length }} submenus
+                        </div>
+                      </div>
+
+                      <!-- Menu Badge -->
+                      <span
+                        class="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
+                        Menu
+                      </span>
+                    </div>
+
+                    <!-- Submenu Level -->
+                    <div
+                      *ngIf="isMenuExpanded(menu.id) && menu.submenus"
+                      class="bg-gray-50/50">
+                      <div
+                        *ngFor="let submenu of menu.submenus"
+                        class="flex items-center gap-3 p-2.5 pl-24 transition-colors hover:bg-gray-100">
+                        <!-- Submenu Checkbox -->
+                        <input
+                          type="checkbox"
+                          [checked]="isChecked(module.id + '-' + menu.id + '-' + submenu.id)"
+                          (change)="togglePermission(module.id + '-' + menu.id + '-' + submenu.id, false)"
+                          class="form-checkbox h-4 w-4 cursor-pointer rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary/20" />
+
+                        <!-- Submenu Info -->
+                        <div class="flex-1">
+                          <div class="text-sm text-gray-700">{{ submenu.label
+                            }}</div>
+                        </div>
+
+                        <!-- Submenu Badge -->
+                        <span
+                          class="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-700">
+                          Action
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>

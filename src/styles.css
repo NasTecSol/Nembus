@@ -12,3 +12,6 @@
 max-width: none !important;
 width: 100% !important;
 }
+.btn-submit {
+border: none !important;
+}
