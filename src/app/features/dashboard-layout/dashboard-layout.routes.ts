@@ -1,6 +1,7 @@
 import { Routes } from "@angular/router";
 import { AuthGuard } from "../auth/guards/auth.guard";
 import { DashboardStoreComponent } from "../dashboard-store/dashboard-store.component";
+import { AddOrgComponent } from "../organizations/components/add-org/add-org.component";
 
 export const DASHBOARD_LAYOUT_ROUTES: Routes = [
   {
@@ -104,6 +105,10 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
                 (m) => m.OrganizationsModule
               ),
           },
+          {
+  path: 'organizations/:id/edit',
+  component: AddOrgComponent 
+},
           {
             path: "users",
             loadChildren: () =>
