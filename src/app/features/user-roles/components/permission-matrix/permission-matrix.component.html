@@ -92,38 +92,38 @@
 
     <!-- Permission Matrix Table -->
     <!-- Permission Matrix Table -->
-    <div class="custom-shadow border-white-light relative my-6 min-h-screen px-5 py-3 w-full max-w-[83vw] overflow-x-auto">
-        <table class="w-full">
-          <thead class="border-b-1 border-gray-200 bg-gray-50">
-            <tr>
-              <th
-                class="sticky left-0 z-10 bg-gray-50 px-6 py-4 text-left text-sm font-semibold text-gray-900">
-                Module / Menu
-              </th>
-              <th
-                *ngFor="let role of displayRoles"
-                class="min-w-[140px] px-4 py-4 text-center">
-                <div class="space-y-1">
-                  <div class="text-sm font-semibold text-gray-900">{{ role.name
-                    }}</div>
-                  <span
-                    class="inline-block rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                    {{ role.userCount }} users
-                  </span>
-                </div>
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-200">
-            <ng-container *ngFor="let module of filteredModules">
-              <!-- Module Header Row -->
-              <tr class="bg-gray-50/50">
-                <td class="sticky left-0 z-10 bg-gray-50/50 px-6 py-3">
-                  <div class="font-semibold text-gray-900">{{ module.name
-                    }}</div>
-                </td>
-                <td *ngFor="let role of displayRoles"
-                  class="px-4 py-3 text-center">
+    <div
+      class="custom-shadow border-white-light relative my-6 min-h-screen px-5 py-3 w-full max-w-[83vw] overflow-x-auto">
+      <table class="w-full">
+        <thead class="border-b-1 border-gray-200 bg-gray-50">
+          <tr>
+            <th
+              class="sticky left-0 z-10 bg-gray-50 px-6 py-4 text-left text-sm font-semibold text-gray-900">
+              Module / Menu
+            </th>
+            <th
+              *ngFor="let role of displayRoles"
+              class="min-w-[140px] px-4 py-4 text-center">
+              <div class="space-y-1">
+                <div class="text-sm font-semibold text-gray-900">{{ role.name
+                  }}</div>
+                <span
+                  class="inline-block rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                  {{ role.userCount }} users
+                </span>
+              </div>
+            </th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-200">
+          <ng-container *ngFor="let module of filteredModules">
+            <!-- Module Header Row -->
+            <tr class="bg-gray-50/50">
+              <td class="sticky left-0 z-10 bg-gray-100 px-6 py-3">
+                <div class="font-semibold text-gray-900">{{ module.name }}</div>
+              </td>
+              <td *ngFor="let role of displayRoles"
+                class="px-4 py-3 text-center">
                 <input
                   type="checkbox"
                   [checked]="isModuleChecked(role.id, module.id) === true"
@@ -132,77 +132,75 @@
                   style="accent-color: var(--color-selectedobj)"
                   class="h-5 w-5 cursor-pointer rounded border-gray-300 focus:ring-2 focus:ring-primary/20" />
               </td>
+            </tr>
+
+            <!-- Menu Rows -->
+            <ng-container *ngFor="let menu of module.menus">
+              <tr class="transition-colors hover:bg-gray-50">
+                <td
+                  class="sticky left-0 z-10 bg-white px-6 py-3 pl-12 hover:bg-gray-50">
+                  <div class="flex items-center gap-2">
+                    <!-- Expand/Collapse Icon -->
+                    <button
+                      *ngIf="menu.submenus && menu.submenus.length > 0"
+                      (click)="toggleMenuExpand(module.id, menu.id)"
+                      class="flex h-5 w-5 items-center justify-center rounded text-gray-500 hover:bg-gray-200 hover:text-gray-700">
+                      <i
+                        class="fa text-xs"
+                        [ngClass]="{
+                  'fa-chevron-right': !isMenuExpanded(module.id, menu.id),
+                  'fa-chevron-down': isMenuExpanded(module.id, menu.id)
+                }"></i>
+                    </button>
+                    <div class="flex-1">
+                      <div class="text-sm text-gray-700">{{ menu.label }}</div>
+                      <div *ngIf="menu.submenus && menu.submenus.length > 0"
+                        class="mt-0.5 text-xs text-gray-500">
+                        {{ menu.submenus.length }} submenus
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td *ngFor="let role of displayRoles"
+                  class="px-4 py-3 text-center">
+                  <input
+                    type="checkbox"
+                    [checked]="isMenuChecked(role.id, module.id, menu.id)"
+                    [indeterminate]="isMenuIndeterminate(role.id, module.id, menu.id)"
+                    (change)="toggleMenu(role.id, module.id, menu.id, $event)"
+                    style="accent-color: var(--color-selectedobj)"
+                    class="form-checkbox h-5 w-5 cursor-pointer rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary/20" />
+                </td>
               </tr>
 
-              <!-- Menu Rows -->
-              <ng-container *ngFor="let menu of module.menus">
-                <tr class="transition-colors hover:bg-gray-50">
+              <!-- Submenu Rows (Expandable) -->
+              <ng-container
+                *ngIf="isMenuExpanded(module.id, menu.id) && menu.submenus">
+                <tr
+                  *ngFor="let submenu of menu.submenus"
+                  class="bg-gray-50 transition-colors hover:bg-gray-100">
                   <td
-                    class="sticky left-0 z-10 bg-white px-6 py-3 pl-12 hover:bg-gray-50">
-                    <div class="flex items-center gap-2">
-                      <!-- Expand/Collapse Icon -->
-                      <button
-                        *ngIf="menu.submenus && menu.submenus.length > 0"
-                        (click)="toggleMenuExpand(module.id, menu.id)"
-                        class="flex h-5 w-5 items-center justify-center rounded text-gray-500 hover:bg-gray-200 hover:text-gray-700">
-                        <i
-                          class="fa text-xs"
-                          [ngClass]="{
-                            'fa-chevron-right': !isMenuExpanded(module.id, menu.id),
-                            'fa-chevron-down': isMenuExpanded(module.id, menu.id)
-                          }"></i>
-                      </button>
-                      <div class="flex-1">
-                        <div class="text-sm text-gray-700">{{ menu.label
-                          }}</div>
-                        <div *ngIf="menu.submenus && menu.submenus.length > 0"
-                          class="mt-0.5 text-xs text-gray-500">
-                          {{ menu.submenus.length }} submenus
-                        </div>
-                      </div>
+                    class="sticky left-0 z-10 bg-gray-50 px-6 py-2 pl-20 hover:bg-gray-100">
+                    <div class="flex items-center gap-2 text-sm text-gray-600">
+                      <i class="fa fa-circle text-[4px] text-gray-400"></i>
+                      {{ submenu.label }}
                     </div>
                   </td>
                   <td *ngFor="let role of displayRoles"
-                    class="px-4 py-3 text-center">
+                    class="px-4 py-2 text-center">
                     <input
                       type="checkbox"
-                      [checked]="isMenuChecked(role.id, module.id, menu.id)"
-                      [indeterminate]="isMenuIndeterminate(role.id, module.id, menu.id)"
-                      (change)="toggleMenu(role.id, module.id, menu.id, $event)"
+                      [checked]="isSubmenuChecked(role.id, module.id, menu.id, submenu.id)"
+                      (change)="togglePermission(role.id, module.id, menu.id, submenu.id)"
                       style="accent-color: var(--color-selectedobj)"
-                      class="form-checkbox h-5 w-5 cursor-pointer rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary/20" />
+                      class="form-checkbox h-4 w-4 cursor-pointer rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary/20" />
                   </td>
                 </tr>
-
-                <!-- Submenu Rows (Expandable) -->
-                <ng-container
-                  *ngIf="isMenuExpanded(module.id, menu.id) && menu.submenus">
-                  <tr
-                    *ngFor="let submenu of menu.submenus"
-                    class="bg-blue-50/30 transition-colors hover:bg-blue-50/50">
-                    <td
-                      class="sticky left-0 z-10 bg-blue-50/30 px-6 py-2 pl-20 hover:bg-blue-50/50">
-                      <div
-                        class="flex items-center gap-2 text-sm text-gray-600">
-                        <i class="fa fa-circle text-[4px] text-gray-400"></i>
-                        {{ submenu.label }}
-                      </div>
-                    </td>
-                    <td *ngFor="let role of displayRoles"
-                      class="bg-blue-50/30 px-4 py-2 text-center hover:bg-blue-50/50">
-                      <input
-                        type="checkbox"
-                        [checked]="isSubmenuChecked(role.id, module.id, menu.id, submenu.id)"
-                        (change)="togglePermission(role.id, module.id, menu.id, submenu.id)"
-                        style="accent-color: var(--color-selectedobj)"
-                        class="form-checkbox h-4 w-4 cursor-pointer rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary/20" />
-                    </td>
-                  </tr>
-                </ng-container>
               </ng-container>
             </ng-container>
-          </tbody>
-        </table>
+          </ng-container>
+        </tbody>
+      </table>
 
     </div>
 
