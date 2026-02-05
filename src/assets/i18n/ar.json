@@ -688,5 +688,39 @@
     "CANCEL": "إلغاء",
     "SAVE_ORGANIZATION": "حفظ المنظمة",
     "SAVING": "جارٍ الحفظ..."
-  }
+  },
+
+  "role_builder.title": "منشئ الأدوار",
+  "role_builder.subtitle": "إنشاء أدوار مخصصة مع أذونات محددة",
+  "role_builder.button.clone_existing": "استنساخ موجود",
+  "role_builder.button.save_role": "حفظ الدور",
+
+  "role_builder.section.role_details": "تفاصيل الدور",
+  "role_builder.label.role_name": "اسم الدور",
+  "role_builder.placeholder.role_name": "مثال: مدير المتجر",
+  "role_builder.label.description": "الوصف",
+  "role_builder.placeholder.description": "صف مسؤوليات الدور...",
+
+  "role_builder.section.start_from_template": "البدء من قالب",
+  "role_builder.template.users_have_this_role": "{{count}} مستخدمين لديهم هذا الدور",
+
+  "role_builder.section.permission_scope": "نطاق الصلاحيات",
+  "role_builder.scope.all_stores": "جميع المتاجر",
+  "role_builder.scope.all_stores_desc": "الوصول إلى جميع المتاجر في المنظمة",
+  "role_builder.scope.own_store_only": "المتجر الخاص فقط",
+  "role_builder.scope.own_store_only_desc": "مقتصر على المتجر المعين",
+  "role_builder.scope.specific_stores": "متاجر محددة",
+  "role_builder.scope.specific_stores_desc": "اختيار المتاجر بشكل فردي",
+
+  "role_builder.summary.permissions_selected": "تم تحديد {{count}} صلاحيات",
+  "role_builder.summary.of_total": "{{selected}} من إجمالي {{total}} صلاحيات",
+
+  "role_builder.badge.module": "وحدة",
+  "role_builder.badge.menu": "قائمة",
+  "role_builder.badge.action": "إجراء",
+
+  "role_builder.permission_count.menus": "{{count}} قوائم",
+  "role_builder.permission_count.permissions": "{{count}} صلاحيات",
+  "role_builder.permission_count.submenus": "{{count}} قوائم فرعية"
+
 }

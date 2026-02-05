@@ -68,4 +68,21 @@ export const USER_ROLES_ROUTES: Routes = [
       },
     ],
   },
+  //  {
+  //   path: "users",
+  //   children: [
+  //     {
+  //       path: "",
+  //       redirectTo: "new",
+  //       pathMatch: "full",
+  //     },
+  //     {
+  //       path: "new",
+  //       loadComponent: () =>
+  //         import("./components/add-user/add-user.component").then(
+  //           (m) => m.AddUserComponent
+  //         ),
+  //     }
+  //   ],
+  // },
 ];

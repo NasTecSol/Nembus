@@ -1,28 +1,40 @@
-import { Component,OnInit  } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../../../../environments/environment';
+import { forkJoin } from 'rxjs';
 
-interface Submenu {
+interface Module {
   id: string;
-  label: string;
+  name: string;
+  backendId: number;
+  menus: Menu[];
 }
 
 interface Menu {
   id: string;
   label: string;
-  submenus?: Submenu[];
+  backendId: number;
+  menu_permissions: string[];   // ✅ ADD THIS
+  submenus: Submenu[];          // ✅ make non-optional
 }
 
-interface Module {
+interface Submenu {
   id: string;
-  name: string;
-  menus: Menu[];
+  label: string;
+  backendId: number;
+  hasAccess: boolean;
+  required_permissions: string[]; // ✅ ADD THIS
 }
+
+
 
 interface RoleTemplate {
-  id: string;
+  id: number;
   name: string;
+  code: string;  
   description: string;
   userCount: number;
   icon: string;
@@ -41,176 +53,170 @@ interface RoleTemplate {
 export class AddRoleComponent implements OnInit {
   roleName: string = '';
   roleDescription: string = '';
-  selectedTemplate: string | null = null;
   permissionScope: 'all' | 'own_store' | 'specific' = 'all';
   expandedModules: Set<string> = new Set();
   expandedMenus: Set<string> = new Set();
-  permissions: Set<string> = new Set();
   activeTab: 'visual' | 'list' = 'visual';
+    apiBaseUrl = environment.baseUrl;
+    modules: Module[] = [];
+permissions = new Set<string>(); 
+roles:any;
 
-  roleTemplates: RoleTemplate[] = [
-    {
-      id: 'store_manager',
-      name: 'Store Manager',
-      description: 'Full access to store operations, inventory, and POS',
-      userCount: 12,
-      icon: 'fa-store',
-    },
-    {
-      id: 'cashier',
-      name: 'Cashier',
-      description: 'POS access, customer management, basic reporting',
-      userCount: 28,
-      icon: 'fa-dollar-sign',
-    },
-    {
-      id: 'inventory_manager',
-      name: 'Inventory Manager',
-      description: 'Inventory, products, suppliers, purchase orders',
-      userCount: 8,
-      icon: 'fa-box',
-    },
-    {
-      id: 'accountant',
-      name: 'Accountant',
-      description: 'Financial reports, analytics, audit logs',
-      userCount: 3,
-      icon: 'fa-calculator',
-    },
-  ];
+roleTemplates: RoleTemplate[] = [];
+selectedTemplate: number | null = null;
+stores: any[] = [];
+selectedStoreIds: number[] = [];
 
-  modules: Module[] = [
-    {
-      id: 'sales',
-      name: 'Sales Management',
-      menus: [
-        {
-          id: 'pos',
-          label: 'Point of Sale',
-          submenus: [
-            { id: 'pos_create', label: 'Create Sale' },
-            { id: 'pos_view', label: 'View Sales' },
-            { id: 'pos_void', label: 'Void Transaction' },
-          ],
-        },
-        {
-          id: 'invoices',
-          label: 'Invoices',
-          submenus: [
-            { id: 'invoice_create', label: 'Create Invoice' },
-            { id: 'invoice_view', label: 'View Invoices' },
-            { id: 'invoice_edit', label: 'Edit Invoice' },
-            { id: 'invoice_delete', label: 'Delete Invoice' },
-            { id: 'invoice_print', label: 'Print Invoice' },
-          ],
-        },
-        {
-          id: 'quotes',
-          label: 'Quotations',
-          submenus: [
-            { id: 'quote_create', label: 'Create Quote' },
-            { id: 'quote_convert', label: 'Convert to Invoice' },
-          ],
-        },
-        {
-          id: 'returns',
-          label: 'Returns & Refunds',
-          submenus: [
-            { id: 'return_create', label: 'Create Return' },
-            { id: 'return_approve', label: 'Approve Return' },
-            { id: 'refund_process', label: 'Process Refund' },
-            { id: 'return_report', label: 'Return Reports' },
-          ],
-        },
-      ],
-    },
-    {
-      id: 'inventory',
-      name: 'Inventory Management',
-      menus: [
-        {
-          id: 'products',
-          label: 'Products',
-          submenus: [
-            { id: 'product_add', label: 'Add Product' },
-            { id: 'product_edit', label: 'Edit Product' },
-            { id: 'product_delete', label: 'Delete Product' },
-            { id: 'product_import', label: 'Import Products' },
-            { id: 'product_export', label: 'Export Products' },
-            { id: 'product_pricing', label: 'Manage Pricing' },
-          ],
-        },
-        {
-          id: 'stock',
-          label: 'Stock Management',
-          submenus: [
-            { id: 'stock_view', label: 'View Stock Levels' },
-            { id: 'stock_adjust', label: 'Stock Adjustment' },
-            { id: 'stock_transfer', label: 'Stock Transfer' },
-            { id: 'stock_count', label: 'Stock Count' },
-          ],
-        },
-        {
-          id: 'suppliers',
-          label: 'Suppliers',
-          submenus: [
-            { id: 'supplier_add', label: 'Add Supplier' },
-            { id: 'supplier_edit', label: 'Edit Supplier' },
-            { id: 'supplier_view', label: 'View Suppliers' },
-          ],
-        },
-        {
-          id: 'purchase_orders',
-          label: 'Purchase Orders',
-          submenus: [
-            { id: 'po_create', label: 'Create PO' },
-            { id: 'po_approve', label: 'Approve PO' },
-            { id: 'po_receive', label: 'Receive Items' },
-            { id: 'po_cancel', label: 'Cancel PO' },
-            { id: 'po_report', label: 'PO Reports' },
-          ],
-        },
-      ],
-    },
-    {
-      id: 'reports',
-      name: 'Reports & Analytics',
-      menus: [
-        { id: 'sales_reports', label: 'Sales Reports' },
-        { id: 'inventory_reports', label: 'Inventory Reports' },
-        { id: 'financial_reports', label: 'Financial Reports' },
-        { id: 'custom_reports', label: 'Custom Reports' },
-      ],
-    },
-    {
-      id: 'users',
-      name: 'User Management',
-      menus: [
-        {
-          id: 'user_list',
-          label: 'User List',
-          submenus: [
-            { id: 'user_add', label: 'Add User' },
-            { id: 'user_edit', label: 'Edit User' },
-          ],
-        },
-        { id: 'roles', label: 'Roles & Permissions' },
-        { id: 'activity_log', label: 'Activity Log' },
-      ],
-    },
-    {
-      id: 'settings',
-      name: 'Settings',
-      menus: [
-        { id: 'general', label: 'General Settings' },
-        { id: 'payment', label: 'Payment Methods' },
-        { id: 'tax', label: 'Tax Configuration' },
-        { id: 'notifications', label: 'Notifications' },
-      ],
-    },
-  ];
+ 
 
-  ngOnInit(): void {}
+   constructor(private http: HttpClient) { }
+
+  ngOnInit(): void {
+    this.fetchAllRoles();
+  this.fetchStores();
+
+  }
+
+fetchStores() {
+  this.http.get<any>(`${this.apiBaseUrl}/api/stores`)
+    .subscribe(res => {
+      this.stores = res.data.map((s: any) => ({
+        id: s.id,
+        name: s.name
+      }));
+
+      console.log('STORES LOADED:', this.stores);
+    });
+  }
+
+onScopeChange(scope: string) {
+  this.permissionScope = scope as any;
+
+  if (scope !== 'specific') {
+    this.selectedStoreIds = [];
+  }
+
+  this.logPermissionData();
+}
+
+onStoreToggle(storeId: number, event: any) {
+  if (event.target.checked) {
+    this.selectedStoreIds.push(storeId);
+  } else {
+    this.selectedStoreIds = this.selectedStoreIds.filter(id => id !== storeId);
+  }
+
+  this.logPermissionData();
+}
+
+logPermissionData() {
+  let payload: any;
+
+  if (this.permissionScope === 'all') {
+    payload = 'all';
+  } else if (this.permissionScope === 'own_store') {
+    payload = 'own';
+  } else {
+    payload = this.selectedStoreIds;
+  }
+
+  console.log('Permission Scope Data:', payload);
+}
+
+
+fetchAllRoles() {
+  this.http.get<any>(`${this.apiBaseUrl}/api/roles`)
+    .subscribe(res => {
+      this.roleTemplates = res.data.map((role: any) => ({
+        id: Number(role.id),                // 👈 adjust if backend uses different key
+        name: role.name,
+        description: role.description,
+        code: role.code,  
+        userCount:  0
+      }))  .sort((a: RoleTemplate, b: RoleTemplate) => a.id - b.id);
+       if (this.roleTemplates.length > 0) {
+        const firstRoleId = this.roleTemplates[0].id;
+        this.handleTemplateSelect(firstRoleId);
+      }
+      this.loadUserCountsPerRole();
+      
+    });
+}
+loadUserCountsPerRole() {
+  this.roleTemplates.forEach(role => {
+    this.http.get<any>(
+      `${this.apiBaseUrl}/api/navigation/rolesWithUserCounts/${role.code}`
+    ).subscribe(res => {
+      // assuming backend returns: { user_count: 5 }
+      role.userCount = res.data?.user_count || 0;
+    });
+  });
+}
+
+
+
+handleTemplateSelect(roleId: number) {
+  this.selectedTemplate = roleId;
+
+  // clear old data
+  this.modules = [];
+  this.permissions.clear();
+  this.expandedModules.clear();
+  this.expandedMenus.clear();
+
+  // load navigation for selected role
+  this.loadNavigation(roleId);
+}
+
+
+ loadNavigation(roleId: number) {
+  this.http.get<any>(`${this.apiBaseUrl}/api/navigation/user/${roleId}`)
+    .subscribe(res => {
+      this.modules = this.mapApiToModules(res.data);
+
+      this.permissions.clear(); // important
+      this.initCheckedPermissions(res.data);
+    });
+}
+
+mapApiToModules(apiData: any[]): Module[] {
+  return apiData.map(module => ({
+    id: module.module_code,
+    name: module.module_name,
+    backendId: module.module_id,
+    menus: module.menus.map((menu: any) => ({
+      id: menu.menu_code,
+      label: menu.menu_name,
+      backendId: menu.menu_id,
+      menu_permissions: menu.menu_permissions || [],
+      submenus: menu.submenus?.map((sub: any) => ({
+        id: sub.submenu_code,
+        label: sub.submenu_name,
+        backendId: sub.submenu_id,
+        hasAccess: sub.has_access,
+        required_permissions: sub.required_permissions || []
+      })) || []
+    }))
+  }));
+}
+
+
+
+initCheckedPermissions(apiData: any[]) {
+  apiData.forEach(module => {
+    module.menus.forEach((menu: any) => {
+      menu.submenus?.forEach((sub: any) => {
+        if (sub.has_access) {
+          const key = `${module.module_code}-${menu.menu_code}-${sub.submenu_code}`;
+          this.permissions.add(key);
+        }
+      });
+    });
+  });
+}
+
+
+
 
   toggleModule(moduleId: string): void {
     if (this.expandedModules.has(moduleId)) {
@@ -236,93 +242,248 @@ export class AddRoleComponent implements OnInit {
     return this.expandedMenus.has(menuId);
   }
 
-  togglePermission(id: string, hasChildren: boolean, childIds?: string[]): void {
-    if (this.permissions.has(id)) {
-      this.permissions.delete(id);
-      // Remove all children
-      if (hasChildren && childIds) {
-        childIds.forEach((childId) => this.permissions.delete(childId));
-      }
-    } else {
-      this.permissions.add(id);
-      // Add all children
-      if (hasChildren && childIds) {
-        childIds.forEach((childId) => this.permissions.add(childId));
-      }
+togglePermission(
+  key: string,
+  hasChildren: boolean,
+  childKeys: string[] = []
+) {
+  if (this.permissions.has(key)) {
+    // 🔴 UNCHECK
+    this.permissions.delete(key);
+
+    // Remove all children if there are any
+    if (hasChildren && childKeys.length) {
+      childKeys.forEach(child => this.permissions.delete(child));
+    }
+  } else {
+    // 🟢 CHECK
+    this.permissions.add(key);
+
+    // Add all children if there are any
+    if (hasChildren && childKeys.length) {
+      childKeys.forEach(child => this.permissions.add(child));
     }
   }
 
-  getChildIds(module: Module, menuId?: string): string[] {
-    const ids: string[] = [];
-    if (menuId) {
-      const menu = module.menus.find((m) => m.id === menuId);
-      if (menu?.submenus) {
-        menu.submenus.forEach((sub) => ids.push(`${module.id}-${menuId}-${sub.id}`));
-      }
-    } else {
-      module.menus.forEach((menu) => {
-        ids.push(`${module.id}-${menu.id}`);
-        if (menu.submenus) {
-          menu.submenus.forEach((sub) => ids.push(`${module.id}-${menu.id}-${sub.id}`));
+  console.log('PERMISSIONS SET:', Array.from(this.permissions));
+}
+
+
+buildSelectedPermissions(): string[] {
+  const selectedPermissions: string[] = [];
+
+  this.modules.forEach(module => {
+    const moduleKey = module.id;
+    const moduleChildKeys = this.getChildIds(module);
+
+    const moduleChecked = this.isAllChecked(moduleChildKeys);
+
+    module.menus.forEach(menu => {
+      const menuKey = `${module.id}-${menu.id}`;
+      const menuChildKeys = this.getChildIds(module, menu.id);
+      const menuChecked = this.isAllChecked(menuChildKeys);
+
+      // 1️⃣ FULL MODULE SELECTED OR MENU SELECTED
+      if (moduleChecked || menuChecked) {
+        // Add menu permissions
+        if (menu.menu_permissions?.length) {
+          selectedPermissions.push(...menu.menu_permissions);
         }
-      });
-    }
-    return ids;
-  }
 
-  isChecked(id: string): boolean {
-    return this.permissions.has(id);
-  }
-
-  isIndeterminate(module: Module, menuId?: string): boolean {
-    const childIds = this.getChildIds(module, menuId);
-    const checkedChildren = childIds.filter((id) => this.permissions.has(id));
-    return checkedChildren.length > 0 && checkedChildren.length < childIds.length;
-  }
-
-  isAllChecked(childIds: string[]): boolean {
-    return childIds.every((id) => this.permissions.has(id));
-  }
-
-  handleTemplateSelect(templateId: string): void {
-    this.selectedTemplate = templateId;
-    const template = this.roleTemplates.find((t) => t.id === templateId);
-    if (template) {
-      this.roleName = template.name;
-      this.roleDescription = template.description;
-
-      // Set default permissions based on template
-      const defaultPermissions = new Set<string>();
-
-      if (templateId === 'cashier') {
-        // Cashier gets POS and basic access
-        this.modules.forEach((module) => {
-          if (module.id === 'sales') {
-            const posMenu = module.menus.find((m) => m.id === 'pos');
-            if (posMenu) {
-              defaultPermissions.add(`${module.id}-${posMenu.id}`);
-              posMenu.submenus?.forEach((sub) => {
-                defaultPermissions.add(`${module.id}-${posMenu.id}-${sub.id}`);
-              });
-            }
+        // Add all submenu permissions
+        menu.submenus?.forEach(sub => {
+          selectedPermissions.push(...sub.required_permissions);
+        });
+      }
+      // 2️⃣ INDIVIDUAL SUBMENU SELECTED
+      else {
+        menu.submenus?.forEach(sub => {
+          const subKey = `${module.id}-${menu.id}-${sub.id}`;
+          if (this.permissions.has(subKey)) {
+            selectedPermissions.push(...sub.required_permissions);
           }
         });
       }
-
-      this.permissions = defaultPermissions;
-    }
-  }
-
-  handleSave(): void {
-    const selectedPermissions = Array.from(this.permissions);
-    console.log('Saving role:', {
-      name: this.roleName,
-      description: this.roleDescription,
-      scope: this.permissionScope,
-      permissions: selectedPermissions,
     });
-    alert('Role created successfully!');
+  });
+
+  return Array.from(new Set(selectedPermissions)); // remove duplicates
+}
+
+
+
+getChildIds(module: Module, menuId?: string): string[] {
+  const ids: string[] = [];
+
+  if (menuId) {
+    const menu = module.menus.find(m => m.id === menuId);
+    if (menu) {
+      ids.push(`${module.id}-${menu.id}`); // menu itself
+      menu.submenus?.forEach(sub => ids.push(`${module.id}-${menu.id}-${sub.id}`));
+    }
+  } else {
+    module.menus.forEach(menu => {
+      ids.push(`${module.id}-${menu.id}`); // menu itself
+      menu.submenus?.forEach(sub => ids.push(`${module.id}-${menu.id}-${sub.id}`));
+    });
   }
+
+  return ids;
+}
+
+
+
+ isChecked(id: string): boolean {
+  return this.permissions.has(id);
+}
+
+isAllChecked(childIds: string[]): boolean {
+  return childIds.every(id => this.permissions.has(id));
+}
+
+isIndeterminate(module: Module, menuId?: string): boolean {
+  const childIds = this.getChildIds(module, menuId);
+  const checkedCount = childIds.filter(id => this.permissions.has(id)).length;
+  return checkedCount > 0 && checkedCount < childIds.length;
+}
+
+
+  // handleTemplateSelect(templateId: string): void {
+  //   this.selectedTemplate = templateId;
+  //   const template = this.roleTemplates.find((t) => t.id === templateId);
+  //   if (template) {
+  //     this.roleName = template.name;
+  //     this.roleDescription = template.description;
+
+  //     // Set default permissions based on template
+  //     const defaultPermissions = new Set<string>();
+
+  //     if (templateId === 'cashier') {
+  //       // Cashier gets POS and basic access
+  //       this.modules.forEach((module) => {
+  //         if (module.id === 'sales') {
+  //           const posMenu = module.menus.find((m) => m.id === 'pos');
+  //           if (posMenu) {
+  //             defaultPermissions.add(`${module.id}-${posMenu.id}`);
+  //             posMenu.submenus?.forEach((sub) => {
+  //               defaultPermissions.add(`${module.id}-${posMenu.id}-${sub.id}`);
+  //             });
+  //           }
+  //         }
+  //       });
+  //     }
+
+  //     this.permissions = defaultPermissions;
+  //   }
+  // }
+  generateRoleCode(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '_');
+}
+
+
+
+handleSave(): void {
+  const selectedPermissions = this.buildSelectedPermissions();
+   console.log('FINAL SELECTED PERMISSIONS (REAL):', selectedPermissions);
+
+  const roleCode = this.generateRoleCode(this.roleName);
+
+  let metadata: any = {
+    scope: this.permissionScope
+  };
+
+  if (this.permissionScope === 'specific') {
+    metadata.ids = this.selectedStoreIds;
+  }
+
+  const rolePayload = {
+    code: roleCode,
+    name: this.roleName,
+    description: this.roleDescription,
+    is_active: true,
+    is_system_role: false,
+    metadata: metadata
+  };
+
+  console.log('ROLE PAYLOAD:', rolePayload);
+  
+
+  // ✅ STEP 1: Create role
+  this.http.post<any>(`${this.apiBaseUrl}/api/roles`, rolePayload)
+    .subscribe({
+      next: (res) => {
+        const roleId = res.data?.id; // 👈 newly created role id
+        console.log('ROLE CREATED, ID =', roleId);
+
+        if (!roleId) {
+          console.error('No roleId returned from API');
+          return;
+        }
+
+        // ✅ STEP 2: Fetch role permissions
+        this.fetchRolePermissionsAndSave(roleId, selectedPermissions);
+      },
+      error: (err) => {
+        console.error('Role creation failed:', err);
+      }
+    });
+}
+
+fetchRolePermissionsAndSave(roleId: number, selectedPermissions: string[]) {
+  this.http.get<any>(`${this.apiBaseUrl}/api/roles/1/permissions`)
+    .subscribe({
+      next: (res) => {
+        const apiPermissions = res.data; // full permission list from API
+
+        // match by NAME
+        const matched = apiPermissions.filter((p: any) =>
+          selectedPermissions.includes(p.code)
+        );
+
+        console.log('MATCHED PERMISSIONS:', matched);
+
+        // build final payload
+        const finalPayload = {
+          permissions: matched.map((p: any, index: number) => ({
+            permission_id: p.permission_id,
+            scope: p.code, // 👈 IMPORTANT: code goes into scope
+            metadata: {
+              notes: `permission ${index + 1}`
+            }
+          }))
+        };
+
+        console.log('FINAL PERMISSION PAYLOAD:', finalPayload);
+
+        // ✅ STEP 3: Send final permission payload
+        this.saveRolePermissions(roleId, finalPayload);
+      },
+      error: (err) => {
+        console.error('Fetching role permissions failed:', err);
+      }
+    });
+}
+
+saveRolePermissions(roleId: number, payload: any) {
+  this.http.post(
+    `${this.apiBaseUrl}/api/roles/${roleId}/permissions`,
+    payload
+  ).subscribe({
+    next: (res) => {
+      console.log('PERMISSIONS SAVED:', res);
+      alert('Role + permissions created successfully!');
+    },
+    error: (err) => {
+      console.error('Saving permissions failed:', err);
+      alert('Permissions save failed');
+    }
+  });
+}
+
+
 
   handleCloneExisting(): void {
     console.log('Clone existing role');
