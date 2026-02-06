@@ -108,7 +108,7 @@
           <!-- Slug (Read-only) -->
           <div>
             <label class="mb-2 block text-sm font-medium text-slate-700">
-              Slug <span class="text-red-500">*</span>
+              Tenant Code <span class="text-red-500">*</span>
             </label>
             <input
               type="text"
@@ -162,7 +162,7 @@
 
         <div class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
           <!-- Database Name (Read-only) -->
-          <div class="md:col-span-2">
+          <!-- <div class="md:col-span-2">
             <label class="mb-2 block text-sm font-medium text-slate-700">
               Database Name
             </label>
@@ -176,10 +176,10 @@
               <i class="fas fa-lock text-[10px]"></i>
               Database name cannot be changed
             </p>
-          </div>
+          </div> -->
 
           <!-- Database Host -->
-          <div>
+          <!-- <div>
             <label class="mb-2 block text-sm font-medium text-slate-700">
               Database Host
             </label>
@@ -188,10 +188,10 @@
               formControlName="db_host"
               class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
-          </div>
+          </div> -->
 
           <!-- Database Port -->
-          <div>
+          <!-- <div>
             <label class="mb-2 block text-sm font-medium text-slate-700">
               Database Port
             </label>
@@ -200,22 +200,28 @@
               formControlName="db_port"
               class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
-          </div>
+          </div> -->
 
           <!-- Database Username -->
-          <div>
-            <label class="mb-2 block text-sm font-medium text-slate-700">
-              Database Username
-            </label>
-            <input
-              type="text"
-              formControlName="db_username"
-              class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
+          <div class="md:col-span-2">
+          <label class="mb-2 block text-sm font-medium text-slate-700">
+            Database Connection String <span class="text-red-500">*</span>
+          </label>
+          <input
+            type="text"
+            formControlName="db_conn_str"
+            placeholder="postgres://user:password@host:port/database?sslmode=disable"
+            class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
+            [class.border-red-300]="tenantForm.get('db_conn_str')?.invalid && tenantForm.get('db_conn_str')?.touched"
+          />
+          <p class="mt-1 text-xs text-slate-500">
+            <i class="fas fa-info-circle text-[10px]"></i>
+            Auto-generated from tenant name, but you can edit it
+          </p>
+        </div>
 
           <!-- Database Password -->
-          <div>
+          <!-- <div>
             <label class="mb-2 block text-sm font-medium text-slate-700">
               Database Password
             </label>
@@ -228,7 +234,7 @@
             <p class="mt-1 text-xs text-slate-500">
               Leave empty to keep current password
             </p>
-          </div>
+          </div> -->
         </div>
 
         <!-- Settings Section -->
@@ -271,6 +277,7 @@
           </div>
 
           <!-- Features -->
+<!-- Features -->
 <div class="md:col-span-2">
   <label class="mb-3 block text-sm font-medium text-slate-700">
     Features <span class="text-red-500">*</span>
@@ -288,24 +295,30 @@
     >
       <div
         class="flex h-5 w-5 items-center justify-center rounded border-2 transition-all"
-        [class.border-primary]="isFeatureSelected(feature.value)"
-        [class.bg-primary]="isFeatureSelected(feature.value)"
+        [class.border-white]="isFeatureSelected(feature.value)"
+        [class.bg-white]="isFeatureSelected(feature.value)"
         [class.border-slate-300]="!isFeatureSelected(feature.value)"
       >
         <i
           *ngIf="isFeatureSelected(feature.value)"
-          class="fas fa-check text-[10px] text-white"
+          class="fas fa-check text-[10px] text-primary"
         ></i>
       </div>
       <span
         class="flex-1 font-medium"
-        [class.text-primary]="isFeatureSelected(feature.value)"
+        [class.text-white]="isFeatureSelected(feature.value)"
         [class.text-slate-700]="!isFeatureSelected(feature.value)"
       >
         {{ feature.label }}
       </span>
     </button>
   </div>
+  <p 
+    *ngIf="selectedFeatures.length === 0"
+    class="mt-2 text-xs text-red-500"
+  >
+    Please select at least one feature
+  </p>
 </div>
         </div>
 
