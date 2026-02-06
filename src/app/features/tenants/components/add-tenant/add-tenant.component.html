@@ -47,12 +47,12 @@
           <!-- Slug -->
           <div>
             <label class="mb-2 block text-sm font-medium text-slate-700">
-              Slug <span class="text-red-500">*</span>
+              Tenant Code <span class="text-red-500">*</span>
             </label>
             <input
               type="text"
               formControlName="slug"
-              placeholder="tenant-slug"
+              placeholder="tenant-code"
               class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
               [class.border-red-300]="tenantForm.get('slug')?.invalid && tenantForm.get('slug')?.touched"
             />
@@ -108,7 +108,7 @@
 
         <div class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
           <!-- Database Name -->
-          <div class="md:col-span-2">
+          <!-- <div class="md:col-span-2">
             <label class="mb-2 block text-sm font-medium text-slate-700">
               Database Name <span class="text-red-500">*</span>
             </label>
@@ -123,10 +123,10 @@
               <i class="fas fa-info-circle text-[10px]"></i>
               Auto-generated from slug
             </p>
-          </div>
+          </div> -->
 
           <!-- Database Host -->
-          <div>
+          <!-- <div>
             <label class="mb-2 block text-sm font-medium text-slate-700">
               Database Host <span class="text-red-500">*</span>
             </label>
@@ -136,10 +136,10 @@
               placeholder="postgres"
               class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
-          </div>
+          </div> -->
 
           <!-- Database Port -->
-          <div>
+          <!-- <div>
             <label class="mb-2 block text-sm font-medium text-slate-700">
               Database Port <span class="text-red-500">*</span>
             </label>
@@ -149,23 +149,28 @@
               placeholder="5432"
               class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
-          </div>
+          </div> -->
 
           <!-- Database Username -->
-          <div>
-            <label class="mb-2 block text-sm font-medium text-slate-700">
-              Database Username <span class="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              formControlName="db_username"
-              placeholder="db_username"
-              class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
+          <div class="md:col-span-2">
+          <label class="mb-2 block text-sm font-medium text-slate-700">
+            Database Connection String <span class="text-red-500">*</span>
+          </label>
+          <input
+            type="text"
+            formControlName="db_conn_str"
+            placeholder="postgres://user:password@host:port/database?sslmode=disable"
+            class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
+            [class.border-red-300]="tenantForm.get('db_conn_str')?.invalid && tenantForm.get('db_conn_str')?.touched"
+          />
+          <p class="mt-1 text-xs text-slate-500">
+            <i class="fas fa-info-circle text-[10px]"></i>
+            Auto-generated from tenant name, but you can edit it
+          </p>
+        </div>
 
           <!-- Database Password -->
-          <div>
+          <!-- <div>
             <label class="mb-2 block text-sm font-medium text-slate-700">
               Database Password <span class="text-red-500">*</span>
             </label>
@@ -176,7 +181,7 @@
               class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
               [class.border-red-300]="tenantForm.get('db_password')?.invalid && tenantForm.get('db_password')?.touched"
             />
-          </div>
+          </div> -->
         </div>
 
         <!-- Settings Section -->

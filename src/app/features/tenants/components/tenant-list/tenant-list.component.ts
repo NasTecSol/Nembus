@@ -203,12 +203,12 @@ export class TenantListComponent implements OnInit {
       const actionText = wasActive ? 'deactivating' : 'activating';
       
       try {
-        console.log(`🔵 ${actionText} tenant:`, this.selectedTenant.id);
+        console.log(`🔵 ${actionText} tenant:`, this.selectedTenant.slug);
 
         // Call the appropriate API endpoint
         if (wasActive) {
           // Deactivate tenant
-          await this.tenantService.deactivateTenant(this.selectedTenant.id);
+          await this.tenantService.deactivateTenant(this.selectedTenant.slug);
         } else {
           // Activate tenant
           await this.tenantService.activateTenant(this.selectedTenant.id);
