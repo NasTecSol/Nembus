@@ -197,7 +197,8 @@
     "PRICE_IN_STORE": "السعر في المتجر",
     "READY_TO_ORDER": "(جاهز للطلب)",
     "SELECT_DATE": "اختر التاريخ",
-    "CHANGE": "تغيير"
+    "CHANGE": "تغيير",
+    "PACKAGING": "التعبئة والتغليف"
   },
   "WHOLESALE": {
     "TITLE": "منتجات الجملة",
