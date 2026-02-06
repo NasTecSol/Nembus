@@ -132,7 +132,8 @@
     "MAX_OPENED_BILLS": "Max Opened Bills",
     "USER_WINDOW": "User Window",
     "DELETE_USER": "Delete User",
-    "EDIT_USER_DETAILS": "Edit User Details"
+    "EDIT_USER_DETAILS": "Edit User Details",
+    "STORE": "Select Store"
   },
   "INVENTORY": {
     "TITLE": "Items & Inventory",
@@ -150,6 +151,7 @@
     "INVENTORY_DETAILS": "Inventory Details",
     "TAX_INFO": "Tax Info",
     "WHOLESALE_UOM": "Wholesale & UoM",
+    "PACKAGING": "Packaging",
     "PRICING": "Pricing",
     "ITEM_NAME": "Item Name",
     "ITEM_TYPE": "Item Type",
@@ -247,6 +249,32 @@
     "NOTIFY": "Notify",
     "NOTIFIED": "Notified"
   },
+  
+  "PACKAGING": {
+    "BASE_UNIT_INFO": "Define how your product is packaged in different units",
+    "SELECTED_BASE_UNIT": "Base Unit",
+    "QUANTITY": "Quantity",
+    "UNIT_TYPE": "Unit Type",
+    "SELECT_UNIT": "Select unit",
+    "BOTTLE": "Bottle",
+    "PACKET": "Packet",
+    "BOX": "Box",
+    "CARTON": "Carton",
+    "CASE": "Case",
+    "BAG": "Bag",
+    "CAN": "Can",
+    "JAR": "Jar",
+    "EQUALS": "=",
+    "OF": "of",
+    "VALUE": "Value",
+    "ENTER_VALUE": "Enter value",
+    "UNIT": "Unit",
+    "ADD_CONVERSION": "Add conversion level",
+    "REMOVE_CONVERSION": "Remove conversion",
+    "CONVERSION_SUMMARY": "Conversion Summary",
+    "SAVE": "Save Packaging"
+  },
+
   "STORES_LOCATIONS": {
     "STORES_LOCATION": "Stores & Locations",
     "ADD_STORE": "Add Store",
@@ -713,5 +741,38 @@
     "CANCEL": "Cancel",
     "SAVE_ORGANIZATION": "Save Organization",
     "SAVING": "Saving..."
-  }
+  },
+  "role_builder.title": "Role Builder",
+  "role_builder.subtitle": "Create custom roles with specific permissions",
+  "role_builder.button.clone_existing": "Clone Existing",
+  "role_builder.button.save_role": "Save Role",
+
+  "role_builder.section.role_details": "Role Details",
+  "role_builder.label.role_name": "Role Name",
+  "role_builder.placeholder.role_name": "e.g., Store Manager",
+  "role_builder.label.description": "Description",
+  "role_builder.placeholder.description": "Describe the role's responsibilities...",
+
+  "role_builder.section.start_from_template": "Start from Template",
+  "role_builder.template.users_have_this_role": "{{count}} users have this role",
+
+  "role_builder.section.permission_scope": "Permission Scope",
+  "role_builder.scope.all_stores": "All Stores",
+  "role_builder.scope.all_stores_desc": "Access to all stores in organization",
+  "role_builder.scope.own_store_only": "Own Store Only",
+  "role_builder.scope.own_store_only_desc": "Limited to assigned store",
+  "role_builder.scope.specific_stores": "Specific Stores",
+  "role_builder.scope.specific_stores_desc": "Select stores individually",
+
+  "role_builder.summary.permissions_selected": "{{count}} permissions selected",
+  "role_builder.summary.of_total": "{{selected}} of {{total}} total permissions",
+
+  "role_builder.badge.module": "Module",
+  "role_builder.badge.menu": "Menu",
+  "role_builder.badge.action": "Action",
+
+  "role_builder.permission_count.menus": "{{count}} menus",
+  "role_builder.permission_count.permissions": "{{count}} permissions",
+  "role_builder.permission_count.submenus": "{{count}} submenus"
+
 }

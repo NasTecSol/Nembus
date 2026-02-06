@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
 import { forkJoin } from 'rxjs';
+import { ToastyService } from '../../../../core/services/toasty.service';
 
 interface Submenu {
   id: number;
@@ -25,9 +26,9 @@ interface Module {
 }
 
 interface Role {
-  id: number;        // API id
-  name: string;      // API name
-  code: string;      // API code (was id before)
+  id: number;        
+  name: string;      
+  code: string;      
   userCount: number;
   color: string;
 }
@@ -83,31 +84,26 @@ interface NavigationData {
 export class PermissionMatrixComponent implements OnInit {
   searchTerm: string = '';
   selectedRole: number | 'all' = 'all';
-
   permissions: PermissionState = {};
-  originalPermissions: PermissionState = {}; // Track original state
+  originalPermissions: PermissionState = {}; 
   hasChanges: boolean = false;
   expandedMenus: Set<string> = new Set();
   apiBaseUrl = environment.baseUrl;
-
   roles: Role[] = [];
   displayRoles: Role[] = [];
   modules: Module[] = [];
   filteredModules: Module[] = [];
-  
-  // Reference data from role ID 1
   permissionMappings: PermissionMapping[] = [];
   roleOneNavigation: NavigationData[] = [];
-  
+
   isSaving: boolean = false;
 
-  constructor(private http: HttpClient) { }
+  constructor(private http: HttpClient, private toasty: ToastyService,) { }
 
   ngOnInit(): void {
     this.updateFilters();
     this.fetchRoles();
   }
-
   fetchRoles(): void {
     this.http.get<any>(`${this.apiBaseUrl}/api/roles`).subscribe({
       next: (res) => {
@@ -120,17 +116,12 @@ export class PermissionMatrixComponent implements OnInit {
             userCount: 0,
             color: this.getRoleColor(index)
           }));
-
         this.displayRoles = [...this.roles];
         this.updateFilters();
-
-        // Fetch reference data from role ID 1
         this.fetchReferenceData();
-
         this.displayRoles.forEach(role => {
           this.fetchNavigationAndCountByRoleCode(role);
         });
-        
         this.displayRoles.forEach(role => {
           this.fetchNavigationForRole(role.id);
         });
@@ -432,32 +423,86 @@ export class PermissionMatrixComponent implements OnInit {
     return this.isModuleChecked(roleId, moduleId) === 'indeterminate';
   }
 
+  getPermissionChanges(roleId: number): { toAdd: PermissionPayload[], toDelete: PermissionPayload[] } {
+    const toAdd: PermissionPayload[] = [];
+    const toDelete: PermissionPayload[] = [];
+
+    const currentPerms = this.permissions[roleId] || {};
+    const originalPerms = this.originalPermissions[roleId] || {};
+
+    this.roleOneNavigation.forEach(navModule => {
+      const moduleId = navModule.module_id;
+
+      navModule.menus.forEach(menu => {
+        if (menu.submenus?.length) {
+          menu.submenus.forEach(submenu => {
+            const key = `${menu.menu_id}-${submenu.submenu_id}`;
+            const currentState = currentPerms[moduleId]?.[key] || false;
+            const originalState = originalPerms[moduleId]?.[key] || false;
+
+            submenu.required_permissions.forEach(permCode => {
+              const mapping = this.permissionMappings.find(p => p.code === permCode);
+              if (mapping) {
+                const payload: PermissionPayload = {
+                  permission_id: mapping.permission_id,
+                  scope: permCode,
+                  metadata: { notes: "Updated permission" }
+                };
+                if (currentState && !originalState) toAdd.push(payload);     
+                if (!currentState && originalState) toDelete.push(payload); 
+              }
+            });
+          });
+        } else {
+          const key = menu.menu_id;
+          const currentState = currentPerms[moduleId]?.[key] || false;
+          const originalState = originalPerms[moduleId]?.[key] || false;
+
+          menu.menu_permissions.forEach(permCode => {
+            const mapping = this.permissionMappings.find(p => p.code === permCode);
+            if (mapping) {
+              const payload: PermissionPayload = {
+                permission_id: mapping.permission_id,
+                scope: permCode,
+                metadata: { notes: "Updated permission" }
+              };
+              if (currentState && !originalState) toAdd.push(payload);
+              if (!currentState && originalState) toDelete.push(payload);
+            }
+          });
+        }
+      });
+    });
+    const unique = (arr: PermissionPayload[]) =>
+      arr.filter((p, i, self) => i === self.findIndex(x => x.permission_id === p.permission_id));
+
+    return { toAdd: unique(toAdd), toDelete: unique(toDelete) };
+  }
+
+
   handleSave(): void {
     if (!this.hasChanges || this.isSaving) return;
 
     this.isSaving = true;
     const saveRequests: any[] = [];
 
-    // Iterate through all roles that have changes
     Object.keys(this.permissions).forEach(roleIdStr => {
       const roleId = parseInt(roleIdStr);
-      
-      // Skip role ID 1 (reference role)
       if (roleId === 1) return;
 
-      // Get changed permissions for this role
-      const changedPermissions = this.getChangedPermissionsForRole(roleId);
-      
-      // Only make API call if there are changes for this role
-      if (changedPermissions.length > 0) {
-        // Wrap permissions in the required structure
-        const payload: PermissionRequest = {
-          permissions: changedPermissions
-        };
-        
-        // Send all permissions for this role in a single call
+      const { toAdd, toDelete } = this.getPermissionChanges(roleId);
+
+      if (toAdd.length > 0) {
+        console.log(`Role ${roleId} → POST payload:`, { permissions: toAdd });
         saveRequests.push(
-          this.http.post(`${this.apiBaseUrl}/api/roles/${roleId}/permissions`, payload)
+          this.http.post(`${this.apiBaseUrl}/api/roles/${roleId}/permissions`, { permissions: toAdd })
+        );
+      }
+
+      if (toDelete.length > 0) {
+        console.log(`Role ${roleId} → DELETE payload:`, { permissions: toDelete });
+        saveRequests.push(
+          this.http.request('delete', `${this.apiBaseUrl}/api/roles/${roleId}/permissions`, { body: { permissions: toDelete } })
         );
       }
     });
@@ -468,25 +513,23 @@ export class PermissionMatrixComponent implements OnInit {
       return;
     }
 
-    // Execute all save requests (one per role with changes)
     forkJoin(saveRequests).subscribe({
-      next: (responses) => {
-        console.log('All permissions saved successfully', responses);
-        
-        // Update original permissions to match current state
+      next: responses => {
+        console.log('Permissions updated successfully', responses);
         this.originalPermissions = JSON.parse(JSON.stringify(this.permissions));
         this.hasChanges = false;
         this.isSaving = false;
-        
-        alert('Permissions saved successfully!');
+        this.toasty.success('Permissions updated successfully');
       },
-      error: (err) => {
+      error: err => {
         console.error('Error saving permissions', err);
         this.isSaving = false;
-        alert('Error saving permissions. Please try again.');
+        this.toasty.error('Error saving permissions. Please try again.');
       }
     });
   }
+
+
 
   getChangedPermissionsForRole(roleId: number): PermissionPayload[] {
     const changedPermissions: PermissionPayload[] = [];
@@ -496,7 +539,7 @@ export class PermissionMatrixComponent implements OnInit {
     // Iterate through all modules in role 1 navigation
     this.roleOneNavigation.forEach(navModule => {
       const moduleId = navModule.module_id;
-      
+
       navModule.menus.forEach(menu => {
         // Check if menu has submenus
         if (menu.submenus && menu.submenus.length > 0) {

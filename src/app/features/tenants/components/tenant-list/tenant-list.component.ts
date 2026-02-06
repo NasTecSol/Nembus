@@ -3,26 +3,19 @@ import { Component, OnInit } from "@angular/core";
 import { Router } from "@angular/router";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
-
-interface Tenant {
-  id: string;
-  tenant_name: string;
-  slug: string;
-  db_conn_str: string;
-  is_active: boolean;
-  settings: any;
-  created_at: Date;
-  updated_at: Date;
-}
+import { TenantService, Tenant } from "../../../../core/services/tenant.service";
+import { ToastrService } from "ngx-toastr";
+import { environment } from "../../../../../environments/environment";
 
 @Component({
   selector: 'app-tenant-list',
-  imports: [CommonModule, TranslateModule],
+  standalone: true,
+  imports: [CommonModule, TranslateModule, FormsModule],
   templateUrl: './tenant-list.component.html',
   styleUrl: './tenant-list.component.scss'
 })
-export class TenantListComponent {
-tenants: Tenant[] = [];
+export class TenantListComponent implements OnInit {
+  tenants: Tenant[] = [];
   filteredTenants: Tenant[] = [];
   searchQuery: string = "";
   statusFilter: string = "all";
@@ -33,15 +26,38 @@ tenants: Tenant[] = [];
   submenuId = 5;
   submenuName = 'Tenant List';
   submenuCode = 'tenant_list';
+  isLoading: boolean = false;
 
-  constructor(private router: Router) {}
+  constructor(
+    private router: Router,
+    private tenantService: TenantService,
+    private toasty: ToastrService
+  ) {}
 
-    ngOnInit(): void {
-    this.loadTenants();
+  async ngOnInit(): Promise<void> {
+    await this.loadTenants();
   }
 
-  loadTenants(): void {
-    // Mock data - Replace with actual API call
+  async loadTenants(): Promise<void> {
+    this.isLoading = true;
+    try {
+      // Fetch all tenants (active and inactive)
+      this.tenants = await this.tenantService.getAllTenants();
+      this.filteredTenants = [...this.tenants];
+      console.log('✅ Loaded tenants:', this.tenants);
+    } catch (error) {
+      console.error('❌ Error loading tenants:', error);
+      this.toasty.error('Failed to load tenants');
+      
+      // Fallback to mock data on error
+      this.loadMockTenants();
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  loadMockTenants(): void {
+    // Mock data fallback
     this.tenants = [
       {
         id: "550e8400-e29b-41d4-a716-446655440001",
@@ -82,48 +98,10 @@ tenants: Tenant[] = [];
         created_at: new Date("2023-11-05"),
         updated_at: new Date("2024-06-15"),
       },
-      {
-        id: "550e8400-e29b-41d4-a716-446655440004",
-        tenant_name: "Global Tech Supplies",
-        slug: "globaltech",
-        db_conn_str: "postgresql://user:pass@localhost:5432/globaltech_db",
-        is_active: true,
-        settings: {
-          theme: "enterprise",
-          features: ["pos", "inventory", "reports", "analytics"],
-        },
-        created_at: new Date("2024-03-20"),
-        updated_at: new Date("2025-01-15"),
-      },
-      {
-        id: "550e8400-e29b-41d4-a716-446655440005",
-        tenant_name: "Fashion Forward Boutique",
-        slug: "fashionforward",
-        db_conn_str: "postgresql://user:pass@localhost:5432/fashion_db",
-        is_active: true,
-        settings: {
-          theme: "elegant",
-          features: ["pos", "inventory", "crm"],
-        },
-        created_at: new Date("2024-12-01"),
-        updated_at: new Date("2025-01-20"),
-      },
-      {
-        id: "550e8400-e29b-41d4-a716-446655440006",
-        tenant_name: "Quick Mart Express",
-        slug: "quickmart",
-        db_conn_str: "postgresql://user:pass@localhost:5432/quickmart_db",
-        is_active: false,
-        settings: {
-          theme: "default",
-          features: ["pos"],
-        },
-        created_at: new Date("2023-08-12"),
-        updated_at: new Date("2024-10-05"),
-      },
     ];
 
     this.filteredTenants = [...this.tenants];
+    this.toasty.warning('Using demo data. API not available.', 'Demo Mode');
   }
 
   filterTenants(): void {
@@ -204,28 +182,69 @@ tenants: Tenant[] = [];
     this.selectedTenant = tenant;
     this.showConfirmModal = true;
   }
+  // Extract base domain from environment.baseUrl
+  getBaseDomain(): string {
+    try {
+      const url = new URL(environment.baseUrl);
+      return url.hostname; // Returns 'nembus.nashrms.com'
+    } catch (error) {
+      console.error('Error parsing baseUrl:', error);
+      return 'nembus.nashrms.com'; // Fallback
+    }
+  }
+    getTenantEnvironmentUrl(tenant: Tenant): string {
+    const baseDomain = this.getBaseDomain();
+    return `${tenant.tenant_name}.${baseDomain}`;
+  }
 
-  confirmStatusChange(): void {
-    if (this.selectedTenant) {
-      // Update tenant status
-      this.selectedTenant.is_active = !this.selectedTenant.is_active;
-      this.selectedTenant.updated_at = new Date();
+async confirmStatusChange(): Promise<void> {
+  if (this.selectedTenant) {
+    const wasActive = this.selectedTenant.is_active;
+    const actionText = wasActive ? 'deactivating' : 'activating';
+    
+    try {
+      console.log(`🔵 ${actionText} tenant:`, this.selectedTenant.id);
+      console.log('🔵 Current tenant data:', this.selectedTenant);
 
-      // TODO: Call API to update tenant status
-      // this.tenantService.updateTenantStatus(this.selectedTenant.id, this.selectedTenant.is_active)
-      //   .subscribe(() => {
-      //     this.loadTenants();
-      //   });
+      // Encode settings back to base64 if needed
+      let settingsToSend = this.selectedTenant.settings;
+      if (typeof settingsToSend === 'object') {
+        settingsToSend = btoa(JSON.stringify(settingsToSend));
+      }
 
+      // Send the complete tenant object with updated status
+      const fullPayload = {
+        tenant_name: this.selectedTenant.tenant_name,
+        slug: this.selectedTenant.slug,
+        db_conn_str: this.selectedTenant.db_conn_str,
+        is_active: !wasActive, // Toggle the status
+        settings: settingsToSend
+      };
+
+      console.log('🔵 Sending full payload:', fullPayload);
+
+      await this.tenantService.updateTenant(this.selectedTenant.id, fullPayload);
+
+      // Show success message
+      const successText = wasActive ? 'deactivated' : 'activated';
+      this.toasty.success(`Tenant ${successText} successfully`);
+
+      // Reload tenants to get fresh data
+      await this.loadTenants();
+
+    } catch (error) {
+      console.error(`❌ Error ${actionText} tenant:`, error);
+      this.toasty.error(`Failed to ${actionText.replace('ing', 'e')} tenant`);
+    } finally {
       this.showConfirmModal = false;
       this.selectedTenant = null;
       this.filterTenants();
     }
   }
+}
 
   cancelStatusChange(): void {
     this.showConfirmModal = false;
     this.selectedTenant = null;
   }
 }
-

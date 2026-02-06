@@ -17,8 +17,12 @@ export const TENANTS_ROUTES: Routes = [
     path: "new",
     component: AddTenantComponent,
   },
-  {
+    {
     path: "config",
+    component: TenantConfigComponent,
+  },
+  {
+    path: "config/:id",
     component: TenantConfigComponent,
   },
 ];

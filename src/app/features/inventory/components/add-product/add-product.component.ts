@@ -9,6 +9,7 @@ import { WholesaleComponent } from "./components/wholesale/wholesale.component";
 import { PriceComponent } from "./components/price/price.component";
 import { Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
+import { PackagingComponent } from "./components/packaging/packaging.component";
 
 @Component({
   selector: "app-add-product",
@@ -22,7 +23,8 @@ import { TranslateModule } from "@ngx-translate/core";
     TaxInfoComponent,
     WholesaleComponent,
     PriceComponent,
-  ],
+    PackagingComponent
+],
   templateUrl: "./add-product.component.html",
 })
 export class AddProductComponent {
@@ -32,6 +34,7 @@ export class AddProductComponent {
     "Inventory Details",
     "Tax Info",
     "WholeSale & UoM",
+    "Packaging",
     "Prices",
   ];
   public roleActiveTab: string = "Item Details";
@@ -41,6 +44,7 @@ export class AddProductComponent {
     'Inventory Details': 'INVENTORY.INVENTORY_DETAILS',
     'Tax Info': 'INVENTORY.TAX_INFO',
     'WholeSale & UoM': 'INVENTORY.WHOLESALE_UOM',
+    'Packaging': 'INVENTORY.PACKAGING',
     'Prices': 'INVENTORY.PRICES',
   };
 
