@@ -14,10 +14,10 @@ export const USER_ROLES_ROUTES: Routes = [
     path: "list",
     component: UserListComponent,
   },
-  // {
-  //   path: "new",
-  //   component: AddUserComponent,
-  // },
+  {
+    path: "new",
+    component: AddUserComponent,
+  },
   // {
   //   path: "create",
   //   component: AddUserComponent,
@@ -68,21 +68,21 @@ export const USER_ROLES_ROUTES: Routes = [
       },
     ],
   },
-  //  {
-  //   path: "users",
-  //   children: [
-  //     {
-  //       path: "",
-  //       redirectTo: "new",
-  //       pathMatch: "full",
-  //     },
-  //     {
-  //       path: "new",
-  //       loadComponent: () =>
-  //         import("./components/add-user/add-user.component").then(
-  //           (m) => m.AddUserComponent
-  //         ),
-  //     }
-  //   ],
-  // },
+   {
+    path: "users",
+    children: [
+      {
+        path: "",
+        redirectTo: "new",
+        pathMatch: "full",
+      },
+      {
+        path: "new",
+        loadComponent: () =>
+          import("./components/add-user/add-user.component").then(
+            (m) => m.AddUserComponent
+          ),
+      }
+    ],
+  },
 ];

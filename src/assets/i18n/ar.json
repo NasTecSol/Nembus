@@ -110,7 +110,8 @@
     "USER_WINDOW": "نافذة المستخدم",
     "DELETE_USER": "حذف المستخدم",
     "EDIT_USER_DETAILS": "تعديل بيانات المستخدم",
-    "CREATE_EMPLOYEE": "إنشاء موظف"
+    "CREATE_EMPLOYEE": "إنشاء موظف",
+    "STORE":"المتجر"
   },
   "INVENTORY": {
     "TITLE": "العناصر والمخزون",

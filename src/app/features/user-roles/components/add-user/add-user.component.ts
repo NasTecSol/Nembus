@@ -25,6 +25,8 @@ export class AddUserComponent implements OnInit {
   public isActive: boolean = false;
   roles: any[] = [];
 selectedRole!: number;
+selectedStore: any = null;
+stores: any[] = [];
 
 
 
@@ -37,6 +39,7 @@ selectedRole!: number;
   ) { }
   ngOnInit() {
     this.fetchRoles();
+    this.fetchStores();
   }
 
   fetchRoles() {
@@ -46,6 +49,21 @@ selectedRole!: number;
           this.roles = res.data.map((role: any) => ({
             id: role.id,
             name: role.name
+          }));
+        }
+      },
+      error: (err) => {
+        console.error('Error fetching roles', err);
+      }
+    });
+  }
+  fetchStores() {
+     this.http.get<any>(`${this.baseUrl}/api/stores`).subscribe({
+      next: (res) => {
+        if (res.statusCode === 200) {
+          this.stores = res.data.map((store: any) => ({
+            id: store.id,
+            name: store.name
           }));
         }
       },
@@ -73,6 +91,7 @@ submit() {
       }
       const rolePayload = {
         role_id: this.selectedRole, 
+        store_id: this.selectedStore,
         metadata: {}
       };
       this.http

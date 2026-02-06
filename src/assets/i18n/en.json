@@ -132,7 +132,8 @@
     "MAX_OPENED_BILLS": "Max Opened Bills",
     "USER_WINDOW": "User Window",
     "DELETE_USER": "Delete User",
-    "EDIT_USER_DETAILS": "Edit User Details"
+    "EDIT_USER_DETAILS": "Edit User Details",
+    "STORE": "Select Store"
   },
   "INVENTORY": {
     "TITLE": "Items & Inventory",
