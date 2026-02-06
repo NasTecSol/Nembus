@@ -110,30 +110,32 @@ export class TenantService {
   }
 
   // Update tenant (including activate/deactivate)
-  async updateTenant(tenantId: string, updates: Partial<Tenant>): Promise<any> {
-    try {
-      const url = `${this.baseUrl}/api/tenants/${tenantId}`;
-      console.log('🔵 Updating tenant:', url, updates);
+  async updateTenant(tenantId: string, fullTenantData: any): Promise<any> {
+  try {
+    const url = `${this.baseUrl}/api/tenants/${tenantId}`;
+    console.log('🔵 Updating tenant:', url);
+    console.log('🔵 Full tenant payload:', JSON.stringify(fullTenantData, null, 2));
 
-      const response = await firstValueFrom(
-        this.http.put<any>(url, updates).pipe(
-          map((apiResponse) => {
-            console.log('✅ Update Tenant Response:', apiResponse);
-            return apiResponse;
-          }),
-          catchError((error) => {
-            console.error('❌ Error updating tenant:', error);
-            throw error;
-          })
-        )
-      );
+    const response = await firstValueFrom(
+      this.http.put<any>(url, fullTenantData).pipe(
+        map((apiResponse) => {
+          console.log('✅ Update Tenant Response:', apiResponse);
+          return apiResponse;
+        }),
+        catchError((error) => {
+          console.error('❌ Error updating tenant:', error);
+          console.error('❌ Error response:', error.error);
+          throw error;
+        })
+      )
+    );
 
-      return response;
-    } catch (error) {
-      console.error('❌ Error in updateTenant:', error);
-      throw error;
-    }
+    return response;
+  } catch (error) {
+    console.error('❌ Error in updateTenant:', error);
+    throw error;
   }
+}
 // Update the createTenant method in TenantService
 async createTenant(tenantData: any): Promise<any> {
   try {

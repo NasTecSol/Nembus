@@ -197,44 +197,51 @@ export class TenantListComponent implements OnInit {
     return `${tenant.tenant_name}.${baseDomain}`;
   }
 
-  async confirmStatusChange(): Promise<void> {
-    if (this.selectedTenant) {
-      const wasActive = this.selectedTenant.is_active;
-      const actionText = wasActive ? 'deactivating' : 'activating';
-      
-      try {
-        console.log(`🔵 ${actionText} tenant:`, this.selectedTenant.slug);
+async confirmStatusChange(): Promise<void> {
+  if (this.selectedTenant) {
+    const wasActive = this.selectedTenant.is_active;
+    const actionText = wasActive ? 'deactivating' : 'activating';
+    
+    try {
+      console.log(`🔵 ${actionText} tenant:`, this.selectedTenant.id);
+      console.log('🔵 Current tenant data:', this.selectedTenant);
 
-        // Call the appropriate API endpoint
-        if (wasActive) {
-          // Deactivate tenant
-          await this.tenantService.deactivateTenant(this.selectedTenant.slug);
-        } else {
-          // Activate tenant
-          await this.tenantService.activateTenant(this.selectedTenant.id);
-        }
-
-        // Update local state
-        this.selectedTenant.is_active = !wasActive;
-        this.selectedTenant.updated_at = new Date();
-
-        // Show success message
-        const successText = wasActive ? 'deactivated' : 'activated';
-        this.toasty.success(`Tenant ${successText} successfully`);
-
-        // Reload tenants to get fresh data
-        await this.loadTenants();
-
-      } catch (error) {
-        console.error(`❌ Error ${actionText} tenant:`, error);
-        this.toasty.error(`Failed to ${actionText.replace('ing', 'e')} tenant`);
-      } finally {
-        this.showConfirmModal = false;
-        this.selectedTenant = null;
-        this.filterTenants();
+      // Encode settings back to base64 if needed
+      let settingsToSend = this.selectedTenant.settings;
+      if (typeof settingsToSend === 'object') {
+        settingsToSend = btoa(JSON.stringify(settingsToSend));
       }
+
+      // Send the complete tenant object with updated status
+      const fullPayload = {
+        tenant_name: this.selectedTenant.tenant_name,
+        slug: this.selectedTenant.slug,
+        db_conn_str: this.selectedTenant.db_conn_str,
+        is_active: !wasActive, // Toggle the status
+        settings: settingsToSend
+      };
+
+      console.log('🔵 Sending full payload:', fullPayload);
+
+      await this.tenantService.updateTenant(this.selectedTenant.id, fullPayload);
+
+      // Show success message
+      const successText = wasActive ? 'deactivated' : 'activated';
+      this.toasty.success(`Tenant ${successText} successfully`);
+
+      // Reload tenants to get fresh data
+      await this.loadTenants();
+
+    } catch (error) {
+      console.error(`❌ Error ${actionText} tenant:`, error);
+      this.toasty.error(`Failed to ${actionText.replace('ing', 'e')} tenant`);
+    } finally {
+      this.showConfirmModal = false;
+      this.selectedTenant = null;
+      this.filterTenants();
     }
   }
+}
 
   cancelStatusChange(): void {
     this.showConfirmModal = false;
