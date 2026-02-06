@@ -249,6 +249,32 @@
     "NOTIFY": "Notify",
     "NOTIFIED": "Notified"
   },
+  
+  "PACKAGING": {
+    "BASE_UNIT_INFO": "Define how your product is packaged in different units",
+    "SELECTED_BASE_UNIT": "Base Unit",
+    "QUANTITY": "Quantity",
+    "UNIT_TYPE": "Unit Type",
+    "SELECT_UNIT": "Select unit",
+    "BOTTLE": "Bottle",
+    "PACKET": "Packet",
+    "BOX": "Box",
+    "CARTON": "Carton",
+    "CASE": "Case",
+    "BAG": "Bag",
+    "CAN": "Can",
+    "JAR": "Jar",
+    "EQUALS": "=",
+    "OF": "of",
+    "VALUE": "Value",
+    "ENTER_VALUE": "Enter value",
+    "UNIT": "Unit",
+    "ADD_CONVERSION": "Add conversion level",
+    "REMOVE_CONVERSION": "Remove conversion",
+    "CONVERSION_SUMMARY": "Conversion Summary",
+    "SAVE": "Save Packaging"
+  },
+
   "STORES_LOCATIONS": {
     "STORES_LOCATION": "Stores & Locations",
     "ADD_STORE": "Add Store",
