@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
 import { forkJoin } from 'rxjs';
+import { ToastyService } from '../../../../core/services/toasty.service';
 
 interface Submenu {
   id: number;
@@ -97,7 +98,7 @@ export class PermissionMatrixComponent implements OnInit {
 
   isSaving: boolean = false;
 
-  constructor(private http: HttpClient) { }
+  constructor(private http: HttpClient, private toasty: ToastyService,) { }
 
   ngOnInit(): void {
     this.updateFilters();
@@ -518,12 +519,12 @@ export class PermissionMatrixComponent implements OnInit {
         this.originalPermissions = JSON.parse(JSON.stringify(this.permissions));
         this.hasChanges = false;
         this.isSaving = false;
-        alert('Permissions saved successfully!');
+        this.toasty.success('Permissions updated successfully');
       },
       error: err => {
         console.error('Error saving permissions', err);
         this.isSaving = false;
-        alert('Error saving permissions. Please try again.');
+        this.toasty.error('Error saving permissions. Please try again.');
       }
     });
   }

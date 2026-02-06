@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
 import { forkJoin } from 'rxjs';
+import { ToastyService } from '../../../../core/services/toasty.service';
 
 interface Module {
   id: string;
@@ -69,7 +70,7 @@ export class AddRoleComponent implements OnInit {
 
 
 
-  constructor(private http: HttpClient) { }
+  constructor(private http: HttpClient,private toasty: ToastyService,) { }
 
   ngOnInit(): void {
     this.fetchAllRoles();
@@ -344,7 +345,8 @@ export class AddRoleComponent implements OnInit {
           this.fetchRolePermissionsAndSave(roleId, selectedPermissions);
         },
         error: (err) => {
-          console.error('Role creation failed:', err);
+          this.toasty.error('Role creation failed');
+          
         }
       });
   }
@@ -383,11 +385,11 @@ export class AddRoleComponent implements OnInit {
     ).subscribe({
       next: (res) => {
         console.log('PERMISSIONS SAVED:', res);
-        alert('Role + permissions created successfully!');
+        this.toasty.success('Role + permissions created successfully!');
       },
       error: (err) => {
         console.error('Saving permissions failed:', err);
-        alert('Permissions save failed');
+        this.toasty.error('Permissions save failed');
       }
     });
   }
