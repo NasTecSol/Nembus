@@ -15,11 +15,17 @@ import { environment } from "../../../../../environments/environment";
   standalone: true,
   imports: [FormsModule, CommonModule, TranslateModule],
 })
-export class SignInComponent {
+export class SignInComponent implements OnInit{
   public email = "";
   public password = "";
   public errorMsg = "";
   apiUrl = environment.baseUrl;
+  showDropdown: boolean = false;
+  showLoginForm: boolean = false;
+  selectedLoginType: string = '';
+   tenants: any[] = [];
+  selectedTenant: any = null;
+  loadingTenants: boolean = false;
   private loginUrl = `${this.apiUrl}/api/auth/login`;
   constructor(
     private authService: AuthService,
@@ -27,6 +33,65 @@ export class SignInComponent {
     private toasty: ToastyService,
     private http: HttpClient
   ) { }
+  ngOnInit(): void {
+this.fetchTenants();
+  } 
+
+fetchTenants() {
+  this.loadingTenants = true;
+  
+  // Set masterdb tenant in localStorage before making the call
+  localStorage.setItem('x-tenant-id', 'masterdb');
+  localStorage.setItem('token', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NzA0NDY5ODcsImlhdCI6MTc3MDM2MDU4NywidXNlcl9pZCI6IjgiLCJ1c2VyX2xvZ2luIjoiSGFzaGlyIn0.djgS0sZuo1fNTwCX5mPcwnZn6aAUvmy_xIKBzvwDXbg');
+  
+  // Define the interface for the response
+  interface TenantResponse {
+    statusCode: number;
+    message: string;
+    data: any[];
+  }
+  
+  this.http.get<TenantResponse>(`${this.apiUrl}/api/tenants`).subscribe({
+    next: (response) => {
+      // Extract the data array from the response
+      this.tenants = response.data;
+      this.loadingTenants = false;
+      console.log('Tenants loaded:', this.tenants); // For debugging
+    },
+    error: (error) => {
+      console.error('Error fetching tenants:', error);
+      this.errorMsg = 'Failed to load tenants. Please try again.';
+      this.loadingTenants = false;
+    }
+  });
+}
+
+   toggleDropdown() {
+    this.showDropdown = !this.showDropdown;
+  }
+    selectTenant(tenant: any) {
+    this.selectedTenant = tenant;
+    
+    // Store the selected tenant ID in localStorage
+    localStorage.setItem('x-tenant-id', tenant.slug);
+    
+    this.showDropdown = false;
+    this.showLoginForm = true;
+  }
+
+  selectLoginOption(option: string) {
+    this.selectedLoginType = option;
+    this.showDropdown = false;
+    this.showLoginForm = true;
+  }
+   goBack() {
+    this.showLoginForm = false;
+    this.showDropdown = false;
+    this.selectedLoginType = '';
+    this.email = '';
+    this.password = '';
+    this.errorMsg = '';
+  }
 
 onLogin() {
   if (!this.email || !this.password) {
