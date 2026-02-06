@@ -162,9 +162,9 @@ async createTenant(tenantData: any): Promise<any> {
   }
 }
   // Deactivate tenant (specific endpoint)
-  async deactivateTenant(tenantId: string): Promise<any> {
+  async deactivateTenant(slug: string): Promise<any> {
     try {
-      const url = `${this.baseUrl}/api/tenants/${tenantId}/deactivate`;
+      const url = `${this.baseUrl}/api/tenants/deactivate/${slug}`;
       console.log('🔵 Deactivating tenant:', url);
 
       const response = await firstValueFrom(

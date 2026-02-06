@@ -47,34 +47,32 @@ export class AddTenantComponent {
     private toasty: ToastrService
   ) {
     this.tenantForm = this.fb.group({
-      tenant_name: ['', [Validators.required, Validators.minLength(3)]],
-      slug: ['', [Validators.required, Validators.pattern('^[a-z0-9-]+$')]],
-      db_host: ['postgres', Validators.required],
-      db_port: ['5432', Validators.required],
-      db_name: ['', Validators.required],
-      db_username: ['nas_admin_user', Validators.required],
-      db_password: ['', Validators.required],
-      plan: ['professional', Validators.required],
-      max_users: [100, [Validators.required, Validators.min(1)]],
-      is_active: [true],
-      additional_prop: [''] // For any additional 
-    });
+  tenant_name: ['', [Validators.required, Validators.minLength(3)]],
+  slug: ['', [Validators.required, Validators.pattern('^[a-z0-9-]+$')]],
+  db_conn_str: ['postgres://nembus_admin_user:Nembus_Client2023@postgres:5432/', Validators.required], // ← Renamed
+  plan: ['professional', Validators.required],
+  max_users: [100, [Validators.required, Validators.min(1)]],
+  is_active: [true]
+});
 
     // Auto-generate slug from tenant name
-    this.tenantForm.get('tenant_name')?.valueChanges.subscribe(value => {
-      if (value) {
-        const slug = value.toLowerCase()
-          .replace(/[^a-z0-9\s-]/g, '')
-          .replace(/\s+/g, '-')
-          .replace(/-+/g, '-')
-          .trim();
-        this.tenantForm.patchValue({ slug }, { emitEvent: false });
-        
-        // Auto-generate db_name from slug
-        this.tenantForm.patchValue({ db_name: slug }, { emitEvent: false });
-      }
-    });
-  }
+this.tenantForm.get('tenant_name')?.valueChanges.subscribe(value => {
+    if (value) {
+      const slug = value.toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, '')
+        .replace(/\s+/g, '-')
+        .replace(/-+/g, '-')
+        .trim();
+      this.tenantForm.patchValue({ slug }, { emitEvent: false });
+      
+      // Auto-update db_conn_str with new database name
+      const baseConnStr = 'postgres://nembus_admin_user:Nembus_Client2023@postgres:5432/';
+      this.tenantForm.patchValue({ 
+        db_conn_str: `${baseConnStr}${slug}?sslmode=disable` 
+      }, { emitEvent: false });
+    }
+  });
+}
 
   toggleFeature(feature: string): void {
     const index = this.selectedFeatures.indexOf(feature);
@@ -93,6 +91,7 @@ export class AddTenantComponent {
     return this.tenantForm.valid && this.selectedFeatures.length > 0;
   }
 
+// Updated onSubmit() in AddTenantComponent - send settings as plain object (no base64)
 async onSubmit(): Promise<void> {
   if (!this.isFormValid || this.isSubmitting) {
     return;
@@ -103,30 +102,23 @@ async onSubmit(): Promise<void> {
   try {
     const formValue = this.tenantForm.value;
 
-    // Build database connection string
-    const db_conn_str = `postgres://${formValue.db_username}:${formValue.db_password}@${formValue.db_host}:${formValue.db_port}/${formValue.db_name}?sslmode=disable`;
-
-    // Build settings object
+    // Build settings object (plain JSON - no encoding)
     const settings = {
       plan: formValue.plan,
       features: this.selectedFeatures,
       max_users: formValue.max_users
     };
 
-    // Encode settings to base64 (REQUIRED by backend)
-    const settingsBase64 = btoa(JSON.stringify(settings));
-
-    // Prepare payload matching Postman example
+    // Prepare payload - send settings directly as object
     const payload = {
       tenant_name: formValue.tenant_name,
       slug: formValue.slug,
-      db_conn_str: db_conn_str,
+      db_conn_str: formValue.db_conn_str,  // ← snake_case to match your desired/example payload
       is_active: formValue.is_active,
-      settings: settingsBase64 // ← Must be base64 string, not object!
+      settings: settings  // ← Plain object, no base64
     };
 
-    console.log('🔵 Settings object:', settings);
-    console.log('🔵 Settings base64:', settingsBase64);
+    console.log('🔵 Settings object (plain):', settings);
     console.log('🔵 Final payload:', JSON.stringify(payload, null, 2));
 
     // Call API
