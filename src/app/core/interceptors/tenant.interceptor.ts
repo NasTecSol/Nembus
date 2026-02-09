@@ -16,7 +16,7 @@ export class TenantInterceptor implements HttpInterceptor {
       const loginRequest = req.clone({
         setHeaders: {
           'x-tenant-id': tenantId,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
         }
       });
       return next.handle(loginRequest);

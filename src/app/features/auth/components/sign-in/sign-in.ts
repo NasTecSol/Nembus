@@ -40,7 +40,7 @@ export class SignInComponent implements OnInit {
   fetchTenants() {
     this.loadingTenants = true;
     localStorage.setItem('x-tenant-id', 'masterdb');
-    localStorage.setItem('token', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NzA0NzM2NDAsImlhdCI6MTc3MDM4NzI0MCwidXNlcl9pZCI6IjgiLCJ1c2VyX2xvZ2luIjoiSGFzaGlyIn0.ZA371Ox4XVptOzPsnwp650U_gwfsRqezdX2Up_cIByc');
+    localStorage.setItem('token', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NzA3MTE4NTAsImlhdCI6MTc3MDYyNTQ1MCwidXNlcl9pZCI6IjgiLCJ1c2VyX2xvZ2luIjoiSGFzaGlyIn0.q4DnHsBorILup0O5XrAm9K4waRVxrc385SCrR_1JacI');
     interface TenantResponse {
       statusCode: number;
       message: string;
