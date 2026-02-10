@@ -355,7 +355,8 @@
     "ADD": "Add",
     "BACK": "Back",
     "NEXT": "Next",
-    "FINISH": "Finish"
+    "FINISH": "Finish",
+    "USERS": "Users"
   },
   "CASH_COLLECTION": {
     "TITLE": "Cash Collection",
