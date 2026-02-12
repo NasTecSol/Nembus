@@ -83,30 +83,6 @@ export class AddStoreComponent implements OnInit {
     Inventory: "STORES_LOCATIONS.INVENTORY",
   };
 
-  public employees = [
-    { id: "E001", name: "Amir Syafiq", surname: "Syafiq", position: "Manager" },
-    {
-      id: "E002",
-      name: "Fatima Noor",
-      surname: "Noor",
-      position: "HR Officer",
-    },
-    {
-      id: "E003",
-      name: "Ali Khan",
-      surname: "Khan",
-      position: "Software Engineer",
-    },
-    { id: "E004", name: "Zainab Ali", surname: "Ali", position: "UX Designer" },
-    {
-      id: "E005",
-      name: "Bilal Ahmed",
-      surname: "Ahmed",
-      position: "DevOps Engineer",
-    },
-    { id: "E006", name: "Sara Iqbal", surname: "Iqbal", position: "Recruiter" },
-    { id: "E007", name: "Hamza Tariq", surname: "Tariq", position: "Intern" },
-  ];
 
   public storeActiveTab: string = this.storeTabs[0];
   public isShiftAdded: boolean = false;
@@ -257,36 +233,14 @@ export class AddStoreComponent implements OnInit {
   async loadPriceLists(): Promise<void> {
     this.isLoadingPriceLists = true;
     try {
-      // Dummy price lists
-      this.priceLists = [
-        {
-          id: 1,
-          code: 'PL001',
-          name: 'Standard Price List',
-          currency_code: 'USD',
-          is_default: true,
-          is_active: true,
-          organization_id: 1
-        },
-        {
-          id: 2,
-          code: 'PL002',
-          name: 'Wholesale Price List',
-          currency_code: 'USD',
-          is_default: false,
-          is_active: true,
-          organization_id: 1
-        },
-        {
-          id: 3,
-          code: 'PL003',
-          name: 'VIP Price List',
-          currency_code: 'USD',
-          is_default: false,
-          is_active: true,
-          organization_id: 1
-        }
-      ];
+      const url = `${this.apiUrl}/api/price-lists/active`;
+      const response: any = await this.http.get(url).toPromise();
+
+      if (Array.isArray(response)) {
+        this.priceLists = response;
+      } else if (response.data && Array.isArray(response.data)) {
+        this.priceLists = response.data;
+      }
     } catch (error) {
       console.error('❌ Error loading price lists:', error);
     } finally {

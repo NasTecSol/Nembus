@@ -436,7 +436,8 @@
     "NO_USERS_AVAILABLE": "No users available",
    "SELECTED_USERS_INFO": " user{{ count !== 1 ? 's' : '' }} selected for store access",
     "NO_USERS_FOUND": "No users found matching \"{{ term }}\"",
-    "PLEASE_SELECT_AT_LEAST_ONE_USER": "Please select at least one user to grant store access before creating the store"
+    "PLEASE_SELECT_AT_LEAST_ONE_USER": "Please select at least one user to grant store access before creating the store",
+    "COUNTRY":"Country"
   },
   "CASH_COLLECTION": {
     "TITLE": "Cash Collection",
