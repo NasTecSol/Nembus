@@ -74,7 +74,7 @@
 
       <!-- Form Card -->
       <div
-        class="dashboard-card relative flex min-h-screen flex-col justify-between border-0 px-2 pt-0"
+        class="dashboard-card relative flex min-h-[70vh] flex-col justify-between border-0 px-2 pt-0"
       >
         <div *ngIf="storeActiveTab === 'General'">
 
@@ -149,8 +149,8 @@
                     type="button"
                     (click)="togglePaymentOption(paymentOption)"
                     class="flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-all"
-                    [class.border-primary]="paymentOption.enabled"
-                    [class.bg-primary]="paymentOption.enabled"
+                    [class.border-selectedobj]="paymentOption.enabled"
+                    [class.bg-selectedobj]="paymentOption.enabled"
                     [class.border-slate-200]="!paymentOption.enabled"
                     [class.bg-white]="!paymentOption.enabled"
                   >
@@ -184,8 +184,8 @@
                     type="button"
                     (click)="togglePriceList(priceList)"
                     class="flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-all"
-                    [class.border-primary]="isPriceListSelected(priceList.id)"
-                    [class.bg-primary]="isPriceListSelected(priceList.id)"
+                    [class.border-selectedobj]="isPriceListSelected(priceList.id)"
+                    [class.bg-selectedobj]="isPriceListSelected(priceList.id)"
                     [class.border-slate-200]="!isPriceListSelected(priceList.id)"
                     [class.bg-white]="!isPriceListSelected(priceList.id)"
                   >
@@ -228,21 +228,9 @@
                 />
               </div>
 
-              <!-- Street/PO Box -->
-              <div class="form-group">
-                <label translate>STORES_LOCATIONS.STREET_PO_BOX</label>
-                <input
-                  class="input general-input"
-                  type="text"
-                  [(ngModel)]="storeData.metadata.street_po_box"
-                  name="street_po_box"
-                  [placeholder]="'STORES_LOCATIONS.STREET_PO_BOX_PLACEHOLDER' | translate"
-                />
-              </div>
-
               <!-- State -->
               <div class="form-group">
-                <label class="block" translate>STORES_LOCATIONS.STATE</label>
+                <label class="block" translate>STORES_LOCATIONS.COUNTRY</label>
                 <input
                   class="input general-input"
                   type="text"
@@ -277,111 +265,70 @@
                   [placeholder]="'STORES_LOCATIONS.ADDRESS_PLACEHOLDER' | translate"
                 />
               </div>
-
-              <!-- Post Code -->
-              <div class="form-group">
-                <label translate>STORES_LOCATIONS.POST_CODE</label>
-                <input
-                  class="input general-input"
-                  type="text"
-                  [(ngModel)]="storeData.metadata.post_code"
-                  name="post_code"
-                  [placeholder]="'STORES_LOCATIONS.POST_CODE_PLACEHOLDER' | translate"
-                />
-              </div>
-
-              <!-- VAT Number -->
-              <div class="form-group">
-                <label translate>STORES_LOCATIONS.VAT_NUMBER</label>
-                <input
-                  class="input general-input"
-                  type="text"
-                  [(ngModel)]="storeData.metadata.vat_number"
-                  name="vat_number"
-                  [placeholder]="'STORES_LOCATIONS.VAT_NUMBER_PLACEHOLDER' | translate"
-                />
-              </div>
-
-              <!-- GLN -->
-              <div class="form-group">
-                <label translate>STORES_LOCATIONS.GLN</label>
-                <input
-                  class="input general-input"
-                  type="text"
-                  [(ngModel)]="storeData.metadata.gln"
-                  name="gln"
-                  [placeholder]="'STORES_LOCATIONS.GLN_PLACEHOLDER' | translate"
-                />
-              </div>
             </div>
 
             <div class="add-store-row">
-              <!-- Tax Office -->
-              <div class="form-group">
-                <label translate>STORES_LOCATIONS.TAX_OFFICE</label>
-                <input
-                  class="input general-input"
-                  type="text"
-                  [(ngModel)]="storeData.metadata.tax_office"
-                  name="tax_office"
-                  [placeholder]="'STORES_LOCATIONS.TAX_OFFICE_PLACEHOLDER' | translate"
-                />
-              </div>
 
-              <!-- Address 2 -->
-              <div class="form-group">
-                <label translate>STORES_LOCATIONS.ADDRESS_2</label>
-                <input
-                  class="input general-input"
-                  type="text"
-                  [(ngModel)]="storeData.metadata.address_2"
-                  name="address_2"
-                  [placeholder]="'STORES_LOCATIONS.ADDRESS_2_PLACEHOLDER' | translate"
-                />
-              </div>
-
-              <!-- Address 3 -->
-              <div class="form-group">
-                <label translate>STORES_LOCATIONS.ADDRESS_3</label>
-                <input
-                  class="input general-input"
-                  type="text"
-                  [(ngModel)]="storeData.metadata.address_3"
-                  name="address_3"
-                  [placeholder]="'STORES_LOCATIONS.ADDRESS_3_PLACEHOLDER' | translate"
-                />
-              </div>
-
-              <!-- Checkboxes -->
               <div class="lg-gap-3 col-span-3 mb-3 flex items-center gap-2 md:mt-11 md:mb-0">
-                <div class="flex gap-2">
-                  <input
-                    class="accent-primary block"
-                    type="checkbox"
-                    [(ngModel)]="storeData.is_warehouse"
-                    name="is_warehouse"
-                    (change)="updateTabsForWarehouse()"
-                  />
-                  <label class="text-slate-gray" translate>STORES_LOCATIONS.IS_WAREHOUSE</label>
-                </div>
-                <div class="flex gap-2">
-                  <input
-                    class="accent-primary block"
-                    type="checkbox"
-                    [(ngModel)]="storeData.is_pos_enabled"
-                    name="is_pos_enabled"
-                  />
-                  <label class="text-slate-gray" translate>STORES_LOCATIONS.POS_ENABLED</label>
-                </div>
-                <div class="flex gap-2">
-                  <input
-                    class="accent-primary block"
-                    type="checkbox"
-                    [(ngModel)]="storeData.is_active"
-                    name="is_active"
-                  />
-                  <label class="text-slate-gray" translate>STORES_LOCATIONS.ACTIVE</label>
-                </div>
+                <div class="flex items-center gap-3">
+                <button
+                  type="button"
+                  (click)="storeData.is_warehouse = !storeData.is_warehouse; updateTabsForWarehouse()"
+                  class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors"
+                  [class.bg-selectedobj]="storeData.is_warehouse"
+                  [class.bg-slate-300]="!storeData.is_warehouse"
+                >
+                  <span
+                    class="inline-block h-5 w-5 transform rounded-full bg-white transition-transform"
+                    [class.translate-x-5]="storeData.is_warehouse"
+                    [class.translate-x-1]="!storeData.is_warehouse"
+                  ></span>
+                </button>
+
+                <label class="cursor-pointer text-slate-gray" translate>
+                  STORES_LOCATIONS.IS_WAREHOUSE
+                </label>
+              </div>
+
+                <div class="flex items-center gap-3">
+                <button
+                  type="button"
+                  (click)="storeData.is_pos_enabled = !storeData.is_pos_enabled"
+                  class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors"
+                  [class.bg-selectedobj]="storeData.is_pos_enabled"
+                  [class.bg-slate-300]="!storeData.is_pos_enabled"
+                >
+                  <span
+                    class="inline-block h-5 w-5 transform rounded-full bg-white transition-transform"
+                    [class.translate-x-5]="storeData.is_pos_enabled"
+                    [class.translate-x-1]="!storeData.is_pos_enabled"
+                  ></span>
+                </button>
+
+                <label class="cursor-pointer text-slate-gray" translate>
+                  STORES_LOCATIONS.POS_ENABLED
+                </label>
+              </div>
+
+                <div class="flex items-center gap-3">
+                <button
+                  type="button"
+                  (click)="storeData.is_active = !storeData.is_active"
+                  class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors"
+                  [class.bg-selectedobj]="storeData.is_active"
+                  [class.bg-slate-300]="!storeData.is_active"
+                >
+                  <span
+                    class="inline-block h-5 w-5 transform rounded-full bg-white transition-transform"
+                    [class.translate-x-5]="storeData.is_active"
+                    [class.translate-x-1]="!storeData.is_active"
+                  ></span>
+                </button>
+
+                <label class="cursor-pointer text-slate-gray" translate>
+                  STORES_LOCATIONS.ACTIVE
+                </label>
+              </div>
               </div>
             </div>
           </form>
@@ -545,8 +492,8 @@
                   type="button"
                   (click)="toggleTerminalPaymentOption(paymentOption)"
                   class="flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-all"
-                  [class.border-primary]="paymentOption.enabled"
-                  [class.bg-primary]="paymentOption.enabled"
+                  [class.border-selectedobj]="paymentOption.enabled"
+                  [class.bg-selectedobj]="paymentOption.enabled"
                   [class.border-slate-200]="!paymentOption.enabled"
                   [class.bg-white]="!paymentOption.enabled"
                 >
@@ -681,8 +628,8 @@
                     <div class="flex items-center justify-center">
                       <div
                         class="flex h-5 w-5 items-center justify-center rounded border-2 transition-all"
-                        [class.border-primary]="isCashierSelected(user.id)"
-                        [class.bg-primary]="isCashierSelected(user.id)"
+                        [class.border-selectedobj]="isCashierSelected(user.id)"
+                        [class.bg-selectedobj]="isCashierSelected(user.id)"
                         [class.border-slate-300]="!isCashierSelected(user.id)"
                       >
                         <i
