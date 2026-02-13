@@ -55,6 +55,23 @@ interface User {
   employee_code: string;
 }
 
+interface CashierFormData {
+  cashier_code: string;
+  drawer_limit: string;
+  discount_limit: string;
+  is_active: boolean;
+  metadata: any;
+}
+
+interface CashierRegistrationData {
+  user_id: number;
+  cashier_code: string;
+  drawer_limit: string;
+  discount_limit: string;
+  is_active: boolean;
+  metadata: any;
+}
+
 @Component({
   selector: "app-add-store",
   standalone: true,
@@ -87,6 +104,20 @@ export class AddStoreComponent implements OnInit {
   public storeActiveTab: string = this.storeTabs[0];
   public isShiftAdded: boolean = false;
   public showModal = false;
+  
+  // Cashier Modal
+  public showCashierModal: boolean = false;
+  public selectedUserForCashier: User | null = null;
+  public cashierFormData: CashierFormData = {
+    cashier_code: '',
+    drawer_limit: '',
+    discount_limit: '',
+    is_active: true,
+    metadata: {}
+  };
+
+  // Cashier Registrations Map - stores data until store is created
+  private cashierRegistrations: Map<number, CashierRegistrationData> = new Map();
 
   // API Data
   private apiUrl = environment.baseUrl;
@@ -133,6 +164,8 @@ export class AddStoreComponent implements OnInit {
   public users: User[] = [];
   public isLoadingUsers: boolean = false;
   public selectedCashiers: number[] = [];
+  public registeredCashiers: number[] = [];
+  public isRegisteringCashier: boolean = false;
   public cashierSearchTerm: string = '';
 
   // Form Data
@@ -300,6 +333,13 @@ export class AddStoreComponent implements OnInit {
     const index = this.selectedCashiers.indexOf(userId);
     if (index > -1) {
       this.selectedCashiers.splice(index, 1);
+      // Also remove from registered cashiers if present
+      const regIndex = this.registeredCashiers.indexOf(userId);
+      if (regIndex > -1) {
+        this.registeredCashiers.splice(regIndex, 1);
+      }
+      // Remove from cashier registrations
+      this.cashierRegistrations.delete(userId);
     } else {
       this.selectedCashiers.push(userId);
     }
@@ -307,6 +347,139 @@ export class AddStoreComponent implements OnInit {
 
   isCashierSelected(userId: number): boolean {
     return this.selectedCashiers.includes(userId);
+  }
+
+  isCashierRegistered(userId: number): boolean {
+    return this.registeredCashiers.includes(userId);
+  }
+
+  getUserById(userId: number): User | undefined {
+    return this.users.find(u => u.id === userId);
+  }
+
+  /**
+   * Open modal to collect cashier details
+   */
+  openCashierModal(userId: number): void {
+    const user = this.getUserById(userId);
+    if (!user) {
+      this.toasty.error('User not found');
+      return;
+    }
+
+    this.selectedUserForCashier = user;
+    
+    // Check if there's already data for this user
+    const existingData = this.cashierRegistrations.get(userId);
+    
+    if (existingData) {
+      // Load existing data
+      this.cashierFormData = {
+        cashier_code: existingData.cashier_code,
+        drawer_limit: existingData.drawer_limit,
+        discount_limit: existingData.discount_limit,
+        is_active: existingData.is_active,
+        metadata: existingData.metadata
+      };
+    } else {
+      // Auto-generate cashier code based on employee code
+      this.cashierFormData = {
+        cashier_code: `CASH-${user.employee_code}`,
+        drawer_limit: '1000.00',
+        discount_limit: '50.00',
+        is_active: true,
+        metadata: {}
+      };
+    }
+
+    this.showCashierModal = true;
+  }
+
+  /**
+   * Close cashier registration modal
+   */
+  closeCashierModal(): void {
+    this.showCashierModal = false;
+    this.selectedUserForCashier = null;
+    this.cashierFormData = {
+      cashier_code: '',
+      drawer_limit: '',
+      discount_limit: '',
+      is_active: true,
+      metadata: {}
+    };
+  }
+
+  /**
+   * Check if cashier form is valid
+   */
+  isCashierFormValid(): boolean {
+    return !!(
+      this.cashierFormData.cashier_code &&
+      this.cashierFormData.drawer_limit &&
+      this.cashierFormData.discount_limit &&
+      parseFloat(this.cashierFormData.drawer_limit) >= 0 &&
+      parseFloat(this.cashierFormData.discount_limit) >= 0
+    );
+  }
+
+  /**
+   * Confirm cashier registration (stores data, doesn't call API yet)
+   * Actual API call happens in createStore() after store is created
+   */
+  confirmRegisterCashier(): void {
+    if (!this.isCashierFormValid() || !this.selectedUserForCashier) {
+      this.toasty.error('Please fill in all required fields');
+      return;
+    }
+
+    // Store the cashier data for later registration
+    const cashierData: CashierRegistrationData = {
+      user_id: this.selectedUserForCashier.id,
+      cashier_code: this.cashierFormData.cashier_code,
+      discount_limit: this.cashierFormData.discount_limit,
+      drawer_limit: this.cashierFormData.drawer_limit,
+      is_active: this.cashierFormData.is_active,
+      metadata: this.cashierFormData.metadata
+    };
+
+    // Add or update in cashierRegistrations map
+    this.cashierRegistrations.set(this.selectedUserForCashier.id, cashierData);
+
+    // Add to registered cashiers list for UI display
+    if (!this.registeredCashiers.includes(this.selectedUserForCashier.id)) {
+      this.registeredCashiers.push(this.selectedUserForCashier.id);
+    }
+
+    this.toasty.success(`${this.selectedUserForCashier.username} will be registered as cashier when store is created`);
+    
+    console.log(`✅ Cashier data stored for user ${this.selectedUserForCashier.id}:`, cashierData);
+
+    // Close modal
+    this.closeCashierModal();
+  }
+
+  /**
+   * Unregister a user as a cashier (removes from pending registrations)
+   */
+  unregisterCashier(userId: number): void {
+    const user = this.getUserById(userId);
+    if (!user) {
+      this.toasty.error('User not found');
+      return;
+    }
+
+    // Remove from cashier registrations
+    this.cashierRegistrations.delete(userId);
+
+    // Remove from registered cashiers list
+    const index = this.registeredCashiers.indexOf(userId);
+    if (index > -1) {
+      this.registeredCashiers.splice(index, 1);
+    }
+
+    this.toasty.info(`${user.username} removed from cashier registrations`);
+    console.log(`✅ User ${userId} removed from cashier registrations`);
   }
 
   get filteredUsers(): User[] {
@@ -500,6 +673,38 @@ export class AddStoreComponent implements OnInit {
     console.log('✅ Store access granted to selected cashiers');
   }
 
+  /**
+   * Register cashiers AFTER store is created
+   * Endpoint: POST /api/cashiers
+   */
+  async registerCashiers(storeId: number): Promise<void> {
+    if (this.cashierRegistrations.size === 0) {
+      console.log('ℹ️ No cashiers to register');
+      return;
+    }
+
+    const url = `${this.apiUrl}/api/cashiers`;
+    
+    for (const [userId, cashierData] of this.cashierRegistrations.entries()) {
+      const payload = {
+        ...cashierData,
+        store_id: storeId
+      };
+
+      try {
+        console.log(`🔵 Registering cashier for user ${userId}:`, payload);
+        await this.http.post(url, payload).toPromise();
+        console.log(`✅ User ${userId} registered as cashier successfully`);
+      } catch (error: any) {
+        console.error(`❌ Error registering cashier for user ${userId}:`, error);
+        const errorMessage = error.error?.message || error.message || 'Failed to register cashier';
+        this.toasty.warning(`Failed to register cashier for user ID ${userId}: ${errorMessage}`);
+      }
+    }
+
+    console.log('✅ All cashiers registered');
+  }
+
   async createStore(): Promise<void> {
     if (!this.canCreateStore || this.isSubmitting) {
       this.toasty.error('Please complete all required steps');
@@ -553,6 +758,11 @@ export class AddStoreComponent implements OnInit {
       // 4. Grant store access to selected cashiers
       if (this.selectedCashiers.length > 0) {
         await this.grantStoreAccessToCashiers(this.createdStoreId);
+      }
+
+      // 5. Register cashiers (AFTER store is created and access is granted)
+      if (this.cashierRegistrations.size > 0) {
+        await this.registerCashiers(this.createdStoreId);
       }
 
       this.toasty.success('Store created successfully with all configurations');
