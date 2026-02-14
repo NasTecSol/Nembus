@@ -39,15 +39,15 @@ export class SignInComponent implements OnInit {
 
   fetchTenants() {
     this.loadingTenants = true;
-    localStorage.setItem('x-tenant-id', 'masterdb');
-    localStorage.setItem('token', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NzA3MTE4NTAsImlhdCI6MTc3MDYyNTQ1MCwidXNlcl9pZCI6IjgiLCJ1c2VyX2xvZ2luIjoiSGFzaGlyIn0.q4DnHsBorILup0O5XrAm9K4waRVxrc385SCrR_1JacI');
+     localStorage.setItem('x-tenant-id', 'masterdb');
+    // localStorage.setItem('token', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NzA5NjUzNTcsImlhdCI6MTc3MDg3ODk1NywidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.fBgjaIIzWvqi-E5u03zCWwv3BsEPil7TR240OZhLqEE');
     interface TenantResponse {
       statusCode: number;
       message: string;
       data: any[];
     }
 
-    this.http.get<TenantResponse>(`${this.apiUrl}/api/tenants`).subscribe({
+    this.http.get<TenantResponse>(`${this.apiUrl}/api/tenants/active`).subscribe({
       next: (response) => {
         this.tenants = response.data;
         this.loadingTenants = false;
