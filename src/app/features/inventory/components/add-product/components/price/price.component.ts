@@ -5,8 +5,8 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../../../../environments/environment';
 import { AddProductService } from '../../../../../../core/services/add-product.service';
+import { ToastyService } from "../../../../../../core/services/toasty.service";
 
-// ─── Interfaces ───────────────────────────────────────────────────────────────
 
 export interface PricingRow {
   priceListId: number | null;
@@ -17,18 +17,16 @@ export interface PricingRow {
 }
 
 export interface UomRow {
-  uomId: string | null;   // numeric id as string e.g. "7", "12"
-  uomName: string;        // resolved display name e.g. "Box", "Carton"
+  uomId: string | null;
+  uomName: string;
   convFactor: number | null;
-  convUnit: string;       // e.g. "Bottle", "Box"
+  convUnit: string;
   priceListId: number | null;
   price: number | null;
   minQty: number | null;
   maxQty: number | null;
   duplicateError?: boolean;
 }
-
-// ─── Component ────────────────────────────────────────────────────────────────
 
 @Component({
   selector: 'add-price',
@@ -37,31 +35,47 @@ export interface UomRow {
 })
 export class PriceComponent implements OnInit {
   apiUrl = environment.baseUrl;
-
   baseUnit: string = '';
-  /** Numeric UOM id of the base unit — read from createdProduct.base_uom_id on init */
   baseUomId: number | null = null;
   currencySymbol = 'SAR ';
+
+
+  constructor(
+    private http: HttpClient,
+    private addProductService: AddProductService,
+    private cdr: ChangeDetectorRef,
+    private toasty: ToastyService
+  ) { }
+
+  ngOnInit(): void {
+    this.fetchPriceLists();
+    this.fetchUomOptions();
+    const savedBaseUnit = this.addProductService.getBaseUnit();
+    this.baseUnit = savedBaseUnit ?? '';
+    const product = this.addProductService.getCreatedProduct();
+    this.baseUomId = product?.base_uom_id ?? null;
+  }
+  fetchPriceLists(): void {
+    this.http
+      .get<any>(`${this.apiUrl}/api/price-lists/active`)
+      .subscribe((res) => {
+        this.priceList = res.data.map((pl: any) => ({ id: pl.id, name: pl.name }));
+      });
+  }
+
+  fetchUomOptions(): void {
+    this.http.get<any>(`${this.apiUrl}/api/uoms/active`).subscribe((res) => {
+      this.uomOptions = res.data.map((u: any) => ({ value: String(u.id), label: u.name }));
+    });
+  }
 
   getConvSuffixPadding(unit: string): string {
     return `${(unit ?? '').length * 8 + 16}px`;
   }
-
-  // ── Data ──────────────────────────────────────────────────────────────────
-
   priceList: { id: number; name: string }[] = [];
   uomOptions: { value: string; label: string }[] = [];
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // SECTION 1 — Base Unit Pricing
-  // ══════════════════════════════════════════════════════════════════════════
-
   pricingRows: PricingRow[] = [this.emptyPricingRow()];
 
-  /**
-   * Filters out price-list IDs already used by other pricing rows so the
-   * same list can't be selected twice for the base unit.
-   */
   availablePriceLists(currentIndex: number): { id: number; name: string }[] {
     const usedIds = this.pricingRows
       .filter((_, i) => i !== currentIndex)
@@ -107,17 +121,7 @@ export class PriceComponent implements OnInit {
   private emptyPricingRow(): PricingRow {
     return { priceListId: null, price: null, minQty: null, maxQty: null, duplicateError: false };
   }
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // SECTION 2 — Packaging Prices
-  // ══════════════════════════════════════════════════════════════════════════
-
   uomRows: UomRow[] = [this.emptyUomRow()];
-
-  /**
-   * Conv-unit dropdown options for a given row:
-   * always starts with baseUnit, then adds the uomName of every previous row.
-   */
   getConvUnitOptions(rowIndex: number): string[] {
     const options = new Set<string>([this.baseUnit || '—']);
     for (let i = 0; i < rowIndex; i++) {
@@ -133,12 +137,10 @@ export class PriceComponent implements OnInit {
     const row = this.uomRows[index];
     if (row.uomId) {
       const match = this.uomOptions.find((opt) => opt.value === row.uomId);
-      // BUG FIX: always resolve display name from options list
       row.uomName = match?.label ?? '';
     } else {
       row.uomName = '';
     }
-    // Reset conv unit to base unit whenever the UOM itself changes
     row.convUnit = this.baseUnit || '—';
     row.duplicateError = false;
     this.checkUomDuplicate(row, index);
@@ -195,12 +197,6 @@ export class PriceComponent implements OnInit {
     };
   }
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
-
-  /**
-   * BUG FIX: ngModel binds select values as strings even when the option
-   * value is a number. Always coerce both sides to Number before comparing.
-   */
   getPriceListName(id: number | string | null): string | null {
     if (id === null || id === undefined || id === '') return null;
     return this.priceList.find((pl) => pl.id === Number(id))?.name ?? null;
@@ -219,42 +215,6 @@ export class PriceComponent implements OnInit {
     );
   }
 
-  // ── Lifecycle ─────────────────────────────────────────────────────────────
-
-  constructor(
-    private http: HttpClient,
-    private addProductService: AddProductService,
-    private cdr: ChangeDetectorRef,
-  ) {}
-
-  ngOnInit(): void {
-    this.fetchPriceLists();
-    this.fetchUomOptions();
-    const savedBaseUnit = this.addProductService.getBaseUnit();
-    this.baseUnit = savedBaseUnit ?? '';
-    // Read base_uom_id so it is attached to base-unit pricing payloads
-    const product = this.addProductService.getCreatedProduct();
-    this.baseUomId = product?.base_uom_id ?? null;
-  }
-
-  // ── API ───────────────────────────────────────────────────────────────────
-
-  fetchPriceLists(): void {
-    this.http
-      .get<any>(`${this.apiUrl}/api/price-lists/active`)
-      .subscribe((res) => {
-        this.priceList = res.data.map((pl: any) => ({ id: pl.id, name: pl.name }));
-      });
-  }
-
-  fetchUomOptions(): void {
-    this.http.get<any>(`${this.apiUrl}/api/uoms/active`).subscribe((res) => {
-      this.uomOptions = res.data.map((u: any) => ({ value: String(u.id), label: u.name }));
-    });
-  }
-
-  // ── Submit ────────────────────────────────────────────────────────────────
-
   onSubmit(): void {
     if (this.hasAnyError) return;
 
@@ -263,11 +223,8 @@ export class PriceComponent implements OnInit {
       alert('Product not found. Complete previous steps first.');
       return;
     }
-
     const productId = product.id;
     const priceEntries: any[] = [];
-
-    // Base Unit Prices — uom_id comes from product.base_uom_id
     this.pricingRows
       .filter((r) => r.priceListId && r.price != null)
       .forEach((row) => {
@@ -285,8 +242,6 @@ export class PriceComponent implements OnInit {
           metadata: { additionalProp1: {} },
         });
       });
-
-    // Packaging Prices — uom_id is the selected packaging UOM
     this.uomRows
       .filter((r) => r.uomId && r.priceListId && r.price != null)
       .forEach((row) => {
@@ -314,8 +269,9 @@ export class PriceComponent implements OnInit {
     Promise.all(requests)
       .then(() => {
         console.log('✅ All prices created successfully');
-        alert('Prices saved successfully!');
+         this.toasty.success('Prices saved successfully!');
       })
       .catch((err) => console.error('❌ Price creation failed', err));
+       this.toasty.error('Price creation failed');
   }
 }

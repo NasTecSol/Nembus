@@ -1,10 +1,11 @@
 import { CommonModule } from "@angular/common";
-import { Component, OnInit } from "@angular/core";
+import { Component, EventEmitter, OnInit, Output } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
 import { environment } from "../../../../../../../environments/environment";
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from "@angular/forms";
 import { AddProductService } from "../../../../../../core/services/add-product.service";
+import { ToastyService } from "../../../../../../core/services/toasty.service";
 
 @Component({
   selector: 'add-tax-info',
@@ -13,52 +14,45 @@ import { AddProductService } from "../../../../../../core/services/add-product.s
 
 })
 export class TaxInfoComponent implements OnInit {
+   @Output() stepComplete = new EventEmitter<void>();
   apiUrl = environment.baseUrl;
-  tax: { id: number; name: string }[] = [];
-  selectedTaxId: number | null = null;
-  constructor(private http: HttpClient, public addProductService: AddProductService) { }
+ tax: any[] = [];
+selectedTaxId!: number;
+selectedTax: any = null;
+  constructor(private http: HttpClient, public addProductService: AddProductService,private toasty: ToastyService,) { }
 
   ngOnInit(): void {
-    this.fetchStores();
+    this.fetchTax();
 
   }
-  fetchStores() {
-    this.http.get<any>(`${this.apiUrl}/api/tax-categories/active`).subscribe(res => {
-      this.tax = res.data.map((store: any) => ({
-        id: store.id,
-        name: store.name
-      }));
-    });
-  }
-  // onTaxChange(taxId: number) {
-  //   this.selectedTaxId = Number(taxId);
-  //   console.log('Selected Tax ID:', this.selectedTaxId);
-  // }
-  onTaxChange(value: string) {
-    this.addProductService.setField('tax_category_id', Number(value));
-  }
+  fetchTax() {
+  this.http.get<any>(`${this.apiUrl}/api/tax-categories/active`).subscribe(res => {
+    this.tax = res.data; // keep full objects
+  });
+}
+onTaxChange(taxId: number) {
+  this.selectedTaxId = Number(taxId);
+  this.selectedTax = this.tax.find(t => t.id === this.selectedTaxId);
+  this.addProductService.setField('tax_category_id', this.selectedTaxId);
+}
 
   onSubmit() {
     this.addProductService.submitProduct().subscribe({
       next: (res: any) => {
         console.log('Product created successfully:', res);
-
-        // ✅ store product in service
         this.addProductService.setCreatedProduct(res.data);
-
-        // ✅ immediately post the barcode
+        this.stepComplete.emit();
         this.postBarcode(res.data.id);
-
-        alert('Product added successfully');
+        
+        this.toasty.success('Product added successfully');
+        
       },
       error: (err) => {
         console.error('Error while adding product:', err);
-        alert('Failed to add product');
+        this.toasty.error('Failed to add product');
       }
     });
   }
-
-  // 🔹 barcode API call
   postBarcode(productId: number) {
     const payload = {
       barcode: this.addProductService.getPayload().barcode || '',

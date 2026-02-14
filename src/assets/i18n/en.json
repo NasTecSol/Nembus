@@ -236,7 +236,22 @@
     "PRICE_IN_STORE": "Price in Store",
     "READY_TO_ORDER": "(Ready To Order)",
     "SELECT_DATE": "Select Date",
-    "CHANGE": "Change"
+    "CHANGE": "Change",
+    "TAX_CODE": "Tax Code",
+    "TAX_RATE":"Tax Rate",
+    "TAX":"Tax",
+    "SELECT_TAX":"Select Tax Code",
+      "STORAGE_LOCATION": "Storage Location",
+    "SELECT_STORAGE_LOCATION": "Select Storage Location",
+    "NO_LOCATIONS": "No storage locations available",
+    "QUANTITY_AVAILABLE": "Quantity Available",
+    "QUANTITY_ALLOCATED": "Quantity Allocated",
+    "QUANTITY_ON_ORDER": "Quantity On Order",
+    "QUANTITY_IN_TRANSIT": "Quantity In Transit",
+    "REORDER_LEVEL": "Reorder Level",
+    "REORDER_QUANTITY": "Reorder Quantity",
+    "MAX_STOCK_LEVEL": "Max Stock Level",
+    "SUBMITTING": "Submitting..."
   },
   "WHOLESALE": {
     "TITLE": "Wholesale Products",

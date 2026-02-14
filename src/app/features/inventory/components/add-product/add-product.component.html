@@ -2,11 +2,6 @@
   <div class="container px-3 py-1">
     <!-- Page Title -->
     <div class="mb-3 flex items-center gap-3">
-      <!-- <div>
-        <button (click)="goBack()">
-          <i class="fa fa-circle-chevron-left btn-back"></i>
-        </button>
-      </div> -->
       <h2 translate>INVENTORY.ADD_PRODUCT</h2>
     </div>
 
@@ -14,13 +9,42 @@
     <div class="mb-3 grid grid-cols-1">
       <div class="tabs-container" role="tablist">
         <button
-          *ngFor="let tab of roleTabs"
+          *ngFor="let tab of roleTabs; let i = index"
           (click)="setActiveTab(tab)"
           class="btn-tab"
+          [attr.aria-disabled]="!isTabAccessible(tab)"
           [ngClass]="[
-            roleActiveTab === tab ? 'btn-tab-active' : 'btn-tab-not-active',
-          ]">
+            roleActiveTab === tab
+              ? 'btn-tab-active'
+              : isTabAccessible(tab)
+              ? 'btn-tab-not-active'
+              : 'btn-tab-locked'
+          ]"
+          [title]="
+            !isTabAccessible(tab)
+              ? (productIdRequiredTabs.has(tab)
+                  ? 'Complete previous steps and save the product first'
+                  : 'Complete the previous step first')
+              : ''
+          ">
+
+          <!-- Step indicator -->
+          <span class="tab-step-indicator">
+            <ng-container *ngIf="isTabCompleted(tab)">
+              <i class="fa fa-check-circle"></i>
+            </ng-container>
+            <ng-container *ngIf="!isTabCompleted(tab)">
+              {{ i + 1 }}
+            </ng-container>
+          </span>
+
           {{ tabTranslationMap[tab] | translate }}
+
+          <!-- Lock icon for inaccessible tabs -->
+          <i
+            *ngIf="!isTabAccessible(tab)"
+            class="fa fa-lock tab-lock-icon">
+          </i>
         </button>
       </div>
     </div>
@@ -32,20 +56,17 @@
         <add-item-detail></add-item-detail>
       </div>
       <div *ngIf="roleActiveTab === 'Tax Info'">
-        <add-tax-info></add-tax-info>
+        <add-tax-info (stepComplete)="markCurrentTabCompleteAndAdvance()"></add-tax-info>
       </div>
-      <div *ngIf="roleActiveTab === 'Dimensions'">
+      <!-- <div *ngIf="roleActiveTab === 'Dimensions'">
         <add-dimension></add-dimension>
-      </div>
+      </div> -->
       <div *ngIf="roleActiveTab === 'Inventory Details'">
-        <add-inventory-detail></add-inventory-detail>
+        <add-inventory-detail (stepComplete)="markCurrentTabCompleteAndAdvance()"></add-inventory-detail>
       </div>
       <div *ngIf="roleActiveTab === 'WholeSale & UoM'">
-        <add-wholesale></add-wholesale>
+        <add-wholesale (stepComplete)="markCurrentTabCompleteAndAdvance()"></add-wholesale>
       </div>
-      <!-- <div *ngIf="roleActiveTab === 'Packaging'">
-        <app-packaging></app-packaging>
-      </div> -->
       <div *ngIf="roleActiveTab === 'Prices'">
         <add-price></add-price>
       </div>

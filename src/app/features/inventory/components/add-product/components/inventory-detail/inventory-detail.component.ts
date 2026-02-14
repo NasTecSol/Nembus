@@ -1,10 +1,11 @@
 import { CommonModule } from "@angular/common";
-import { Component, OnInit } from "@angular/core";
+import { Component, EventEmitter, OnInit, Output } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
 import { environment } from "../../../../../../../environments/environment";
 import { HttpClient } from "@angular/common/http";
 import { FormsModule } from "@angular/forms";
 import { AddProductService } from "../../../../../../core/services/add-product.service";
+import { ToastyService } from "../../../../../../core/services/toasty.service";
 
 @Component({
   selector: "add-inventory-detail",
@@ -12,15 +13,13 @@ import { AddProductService } from "../../../../../../core/services/add-product.s
   templateUrl: "./inventory-detail.component.html",
 })
 export class InventoryDetailComponent implements OnInit {
+  @Output() stepComplete = new EventEmitter<void>();
   apiUrl = environment.baseUrl;
-
   stores: { id: number; name: string }[] = [];
   storageLocations: { id: number; name: string }[] = [];
-
   isSubmitting = false;
   errorMessage = "";
   successMessage = "";
-
   inventoryPayload: {
     max_stock_level: string;
     metadata: { [key: string]: any };
@@ -39,7 +38,7 @@ export class InventoryDetailComponent implements OnInit {
     max_stock_level: "",
     metadata: {},
     product_id: 0,
-    product_variant_id: null,           // always null as per requirement
+    product_variant_id: null,   
     quantity_allocated: "",
     quantity_available: "",
     quantity_in_transit: "",
@@ -53,13 +52,12 @@ export class InventoryDetailComponent implements OnInit {
 
   constructor(
     private http: HttpClient,
-    public addProductService: AddProductService
+    public addProductService: AddProductService,
+    private toasty: ToastyService
   ) {}
 
   ngOnInit(): void {
     this.fetchStores();
-
-    // Pull the product_id from the created product saved in service
     const product = this.addProductService.getCreatedProduct();
     if (product) {
       this.inventoryPayload.product_id = product.id ?? product.product_id ?? 0;
@@ -81,7 +79,6 @@ export class InventoryDetailComponent implements OnInit {
   }
 
   onStoreChange(storeId: number | null): void {
-    // Reset dependent fields
     this.storageLocations = [];
     this.inventoryPayload.storage_location_id = null;
 
@@ -122,9 +119,6 @@ export class InventoryDetailComponent implements OnInit {
     }
 
     this.isSubmitting = true;
-
-    // store_id and storage_location_id must be integers (Go int32)
-    // All quantity/level fields must be strings
     const payload = {
       ...this.inventoryPayload,
       store_id: Number(this.inventoryPayload.store_id),
@@ -145,11 +139,14 @@ export class InventoryDetailComponent implements OnInit {
       next: (res) => {
         console.log("Inventory posted successfully:", res);
         this.successMessage = "Inventory details saved successfully.";
+        this.stepComplete.emit();
+         this.toasty.success('Inventory details saved successfully.');
         this.isSubmitting = false;
       },
       error: (err) => {
         console.error("Failed to post inventory:", err);
         this.errorMessage = "Failed to save inventory. Please try again.";
+        this.toasty.error('Failed to save inventory. Please try again.');
         this.isSubmitting = false;
       },
     });

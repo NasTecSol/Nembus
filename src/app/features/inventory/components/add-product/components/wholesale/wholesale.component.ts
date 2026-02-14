@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { Component, OnInit } from "@angular/core";
+import { Component, EventEmitter, OnInit, Output } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
 import { environment } from "../../../../../../../environments/environment";
 import { HttpClient } from '@angular/common/http';
@@ -12,6 +12,7 @@ import { AddProductService } from "../../../../../../core/services/add-product.s
   templateUrl: './wholesale.component.html',
 })
 export class WholesaleComponent implements OnInit {
+  @Output() stepComplete = new EventEmitter<void>();
   apiUrl = environment.baseUrl;
   selectedParentId: number | null = null;
 uom: { id: number; name: string ;code:string;type:string}[] = [];
@@ -33,10 +34,8 @@ fetchUomById(id: number) {
   this.http.get<any>(`${this.apiUrl}/api/uoms/${id}`).subscribe({
     next: (res) => {
       this.uomName = res.data.name;
-
-      // ✅ store in service for next component
       this.addProductService.setBaseUnit(res.data.name);
-
+    this.stepComplete.emit();
       console.log('Fetched UOM:', res.data);
     },
     error: (err) => {

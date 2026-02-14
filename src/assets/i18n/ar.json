@@ -203,7 +203,19 @@
     "READY_TO_ORDER": "(جاهز للطلب)",
     "SELECT_DATE": "اختر التاريخ",
     "CHANGE": "تغيير",
-    "PACKAGING": "التعبئة والتغليف"
+    "PACKAGING": "التعبئة والتغليف",
+    "STORAGE_LOCATION": "موقع التخزين",
+    "SELECT_STORAGE_LOCATION": "اختر موقع التخزين",
+    "NO_LOCATIONS": "لا توجد مواقع تخزين متاحة",
+    "QUANTITY_AVAILABLE": "الكمية المتاحة",
+    "QUANTITY_ALLOCATED": "الكمية المحجوزة",
+    "QUANTITY_ON_ORDER": "الكمية المطلوبة",
+    "QUANTITY_IN_TRANSIT": "الكمية في الطريق",
+    "REORDER_LEVEL": "حد إعادة الطلب",
+    "REORDER_QUANTITY": "كمية إعادة الطلب",
+    "MAX_STOCK_LEVEL": "الحد الأقصى للمخزون",
+    "SUBMITTING": "جارٍ الإرسال..."
+
   },
   "WHOLESALE": {
     "TITLE": "منتجات الجملة",

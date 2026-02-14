@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { BehaviorSubject } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
@@ -29,14 +30,13 @@ export class AddProductService {
     track_inventory: true
   };
 
-  /** Runtime-only created product from POST /api/pos/products response */
-  private createdProduct: any = null;
+  // ✅ BehaviorSubject so components can REACT to changes
+  private createdProduct$ = new BehaviorSubject<any>(null);
 
   constructor(private http: HttpClient) {}
 
   setField(key: string, value: any) {
     this.productPayload[key] = value;
-    console.log('SERVICE PAYLOAD:', this.productPayload);
   }
 
   getPayload() {
@@ -47,45 +47,30 @@ export class AddProductService {
     return this.http.post(`${this.apiUrl}/api/pos/products`, this.productPayload);
   }
 
-  /** Save the API response from product creation */
+  /** Save the API response — emits to all subscribers */
   setCreatedProduct(product: any) {
-    this.createdProduct = product;
-    console.log('CREATED PRODUCT SAVED:', this.createdProduct);
+    this.createdProduct$.next(product);
+    console.log('CREATED PRODUCT SAVED:', product);
   }
 
-  /** Read from other components — used by InventoryDetailComponent to get product_id */
+  /** Observable — subscribe to react to changes */
+  getCreatedProduct$() {
+    return this.createdProduct$.asObservable();
+  }
+
+  /** Synchronous snapshot — for one-time reads */
   getCreatedProduct() {
-    return this.createdProduct;
+    return this.createdProduct$.getValue();
   }
 
-  /** Clear after use */
   clearCreatedProduct() {
-    this.createdProduct = null;
+    this.createdProduct$.next(null);
   }
 
   postProductPrice(payload: any) {
     return this.http.post(`${this.apiUrl}/api/product-prices`, payload);
   }
 
-  /**
-   * POST inventory details for a created product.
-   * Payload shape:
-   * {
-   *   max_stock_level: string,
-   *   metadata: {},
-   *   product_id: number,        ← from getCreatedProduct()
-   *   product_variant_id: 0,     ← always 0
-   *   quantity_allocated: string,
-   *   quantity_available: string,
-   *   quantity_in_transit: string,
-   *   quantity_on_hand: string,
-   *   quantity_on_order: string,
-   *   reorder_level: string,
-   *   reorder_quantity: string,
-   *   storage_location_id: number,
-   *   store_id: number
-   * }
-   */
   postInventory(payload: {
     max_stock_level: string;
     metadata: { [key: string]: any };

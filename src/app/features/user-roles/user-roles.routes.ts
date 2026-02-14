@@ -14,10 +14,10 @@ export const USER_ROLES_ROUTES: Routes = [
     path: "list",
     component: UserListComponent,
   },
-  {
-    path: "new",
-    component: AddUserComponent,
-  },
+  // {
+  //   path: "new",
+  //   component: AddUserComponent,
+  // },
   // {
   //   path: "create",
   //   component: AddUserComponent,
