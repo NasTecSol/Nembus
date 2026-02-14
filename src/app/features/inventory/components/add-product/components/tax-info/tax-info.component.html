@@ -1,6 +1,24 @@
 <form class="flex-grow">
   <div class="form-row">
     <div class="form-group">
+      <label class="block" translate>INVENTORY.TAX</label>
+
+      <select
+        class="input border-white-light"
+        name="store"
+        [(ngModel)]="selectedTaxId"
+        (ngModelChange)="onTaxChange($event)"
+        [ngModelOptions]="{ standalone: true }">
+        <option value>
+          {{ "INVENTORY.SELECT_TAX" | translate }}
+        </option>
+
+        <option *ngFor="let store of tax" [ngValue]="store.id">
+          {{ store.name }}
+        </option>
+      </select>
+    </div>
+    <div class="form-group">
       <label translate>INVENTORY.TAX_CODE_AR</label>
       <span class="text-gray ml-1" translate>INVENTORY.READY_TO_ORDER</span>
       <input
@@ -10,6 +28,11 @@
         required
       />
     </div>
+
+  </div>
+
+    <div class="form-row">
+
     <div class="form-group">
       <label translate>INVENTORY.TAX_CODE_AP</label>
       <span class="text-gray ml-1" translate>INVENTORY.OPTIONAL</span>
@@ -32,16 +55,25 @@
   </div>
 
   <!-- Submit button: pinned at bottom center on md+ -->
-  <div class="absolute right-0 bottom-10 left-0 hidden justify-center md:flex">
-    <button type="submit" class="btn-primary h-12 md:w-30" translate>
-      INVENTORY.SUBMIT
-    </button>
-  </div>
+ <div class="absolute right-0 bottom-10 left-0 hidden justify-center md:flex">
+  <button
+    type="button"
+    class="btn-primary h-12 md:w-30"
+    translate
+    (click)="onSubmit()">
+    INVENTORY.SUBMIT
+  </button>
+</div>
 
-  <!-- Submit button for small screens (normal flow) -->
-  <div class="mt-5 flex justify-center md:hidden">
-    <button type="submit" class="btn-primary h-12 md:w-30" translate>
-      INVENTORY.SUBMIT
-    </button>
-  </div>
+<!-- Submit button for small screens -->
+<div class="mt-5 flex justify-center md:hidden">
+  <button
+    type="button"
+    class="btn-primary h-12 md:w-30"
+    translate
+    (click)="onSubmit()">
+    INVENTORY.SUBMIT
+  </button>
+</div>
+
 </form>

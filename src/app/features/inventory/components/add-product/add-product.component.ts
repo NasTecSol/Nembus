@@ -22,29 +22,28 @@ import { PackagingComponent } from "./components/packaging/packaging.component";
     InventoryDetailComponent,
     TaxInfoComponent,
     WholesaleComponent,
-    PriceComponent,
-    PackagingComponent
+    PriceComponent
 ],
   templateUrl: "./add-product.component.html",
 })
 export class AddProductComponent {
   public roleTabs: string[] = [
     "Item Details",
-    "Dimensions",
-    "Inventory Details",
     "Tax Info",
+    "Dimensions",
+    "Inventory Details", 
     "WholeSale & UoM",
-    "Packaging",
+    // "Packaging",
     "Prices",
   ];
   public roleActiveTab: string = "Item Details";
   tabTranslationMap:any = {
     'Item Details': 'INVENTORY.ITEM_DETAILS',
+    'Tax Info': 'INVENTORY.TAX_INFO',
     'Dimensions': 'INVENTORY.DIMENSIONS',
     'Inventory Details': 'INVENTORY.INVENTORY_DETAILS',
-    'Tax Info': 'INVENTORY.TAX_INFO',
     'WholeSale & UoM': 'INVENTORY.WHOLESALE_UOM',
-    'Packaging': 'INVENTORY.PACKAGING',
+    // 'Packaging': 'INVENTORY.PACKAGING',
     'Prices': 'INVENTORY.PRICES',
   };
 
