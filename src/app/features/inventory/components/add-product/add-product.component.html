@@ -12,39 +12,18 @@
           *ngFor="let tab of roleTabs; let i = index"
           (click)="setActiveTab(tab)"
           class="btn-tab"
-          [attr.aria-disabled]="!isTabAccessible(tab)"
           [ngClass]="[
             roleActiveTab === tab
               ? 'btn-tab-active'
-              : isTabAccessible(tab)
-              ? 'btn-tab-not-active'
-              : 'btn-tab-locked'
-          ]"
-          [title]="
-            !isTabAccessible(tab)
-              ? (productIdRequiredTabs.has(tab)
-                  ? 'Complete previous steps and save the product first'
-                  : 'Complete the previous step first')
-              : ''
-          ">
+              : 'btn-tab-not-active'
+          ]">
 
           <!-- Step indicator -->
           <span class="tab-step-indicator">
-            <ng-container *ngIf="isTabCompleted(tab)">
-              <i class="fa fa-check-circle"></i>
-            </ng-container>
-            <ng-container *ngIf="!isTabCompleted(tab)">
-              {{ i + 1 }}
-            </ng-container>
+            {{ i + 1 }}
           </span>
 
           {{ tabTranslationMap[tab] | translate }}
-
-          <!-- Lock icon for inaccessible tabs -->
-          <i
-            *ngIf="!isTabAccessible(tab)"
-            class="fa fa-lock tab-lock-icon">
-          </i>
         </button>
       </div>
     </div>
@@ -61,6 +40,9 @@
       <!-- <div *ngIf="roleActiveTab === 'Dimensions'">
         <add-dimension></add-dimension>
       </div> -->
+       <div *ngIf="roleActiveTab === 'Product Variants'">
+        <app-packaging></app-packaging>
+      </div>
       <div *ngIf="roleActiveTab === 'Inventory Details'">
         <add-inventory-detail (stepComplete)="markCurrentTabCompleteAndAdvance()"></add-inventory-detail>
       </div>

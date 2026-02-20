@@ -11,7 +11,7 @@ export class AddProductService {
 
   private productPayload: any = {
     allow_decimal_quantity: true,
-    barcode: '',
+    barcode: null,
     base_uom_id: 0,
     brand_id: 0,
     category_id: 0,
@@ -24,6 +24,7 @@ export class AddProductService {
     name: '',
     organization_id: 0,
     product_type: '',
+    has_variants: true,
     retail_price: '1',
     sku: '',
     tax_category_id: 0,
@@ -32,15 +33,30 @@ export class AddProductService {
 
   // ✅ BehaviorSubject so components can REACT to changes
   private createdProduct$ = new BehaviorSubject<any>(null);
+  private createdProductVariants$ = new BehaviorSubject<any[]>([]);
+  private variantAttributes$ = new BehaviorSubject<string[]>([]);
+  private productVariants$ = new BehaviorSubject<any[]>([]);
+  private hasVariants$ = new BehaviorSubject<boolean>(true);
 
   constructor(private http: HttpClient) {}
 
   setField(key: string, value: any) {
     this.productPayload[key] = value;
+    if (key === "has_variants") {
+      this.hasVariants$.next(!!value);
+    }
   }
 
   getPayload() {
     return this.productPayload;
+  }
+
+  getHasVariants$() {
+    return this.hasVariants$.asObservable();
+  }
+
+  getHasVariants() {
+    return this.hasVariants$.getValue();
   }
 
   submitProduct() {
@@ -65,17 +81,92 @@ export class AddProductService {
 
   clearCreatedProduct() {
     this.createdProduct$.next(null);
+    this.createdProductVariants$.next([]);
+  }
+
+  setCreatedProductVariants(variants: any[]) {
+    const incoming = Array.isArray(variants) ? variants : [];
+    const current = this.createdProductVariants$.getValue() || [];
+    const merged = [...current];
+
+    incoming.forEach(item => {
+      const id = item?.id;
+      if (id) {
+        const existingIndex = merged.findIndex(v => v?.id === id);
+        if (existingIndex >= 0) {
+          merged[existingIndex] = item;
+          return;
+        }
+      }
+      merged.push(item);
+    });
+
+    this.createdProductVariants$.next(merged);
+  }
+
+  getCreatedProductVariants$() {
+    return this.createdProductVariants$.asObservable();
+  }
+
+  getCreatedProductVariants() {
+    return this.createdProductVariants$.getValue();
+  }
+
+  clearCreatedProductVariants() {
+    this.createdProductVariants$.next([]);
+  }
+
+  setVariantAttributes(attributes: string[]) {
+    const normalized = Array.from(
+      new Set(
+        (attributes || [])
+          .map(attr => (attr || "").toString().trim())
+          .filter(Boolean)
+      )
+    );
+    this.variantAttributes$.next(normalized);
+  }
+
+  getVariantAttributes$() {
+    return this.variantAttributes$.asObservable();
+  }
+
+  getVariantAttributes() {
+    return this.variantAttributes$.getValue();
+  }
+
+  setProductVariants(variants: any[]) {
+    this.productVariants$.next(variants || []);
+  }
+
+  getProductVariants$() {
+    return this.productVariants$.asObservable();
+  }
+
+  getProductVariants() {
+    return this.productVariants$.getValue();
   }
 
   postProductPrice(payload: any) {
     return this.http.post(`${this.apiUrl}/api/product-prices`, payload);
   }
 
+  postProductVariant(payload: {
+    is_active: boolean;
+    metadata: { [key: string]: any };
+    product_id: number;
+    variant_attributes: { [key: string]: any };
+    variant_name: string;
+    variant_sku: string;
+  }) {
+    return this.http.post(`${this.apiUrl}/api/product-variants`, payload);
+  }
+
   postInventory(payload: {
     max_stock_level: string;
     metadata: { [key: string]: any };
     product_id: number;
-    product_variant_id: null;
+    product_variant_id: number | null;
     quantity_allocated: string;
     quantity_available: string;
     quantity_in_transit: string;

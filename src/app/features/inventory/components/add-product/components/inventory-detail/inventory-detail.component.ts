@@ -1,18 +1,19 @@
 import { CommonModule } from "@angular/common";
-import { Component, EventEmitter, OnInit, Output } from "@angular/core";
+import { Component, EventEmitter, OnDestroy, OnInit, Output } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
 import { environment } from "../../../../../../../environments/environment";
 import { HttpClient } from "@angular/common/http";
 import { FormsModule } from "@angular/forms";
 import { AddProductService } from "../../../../../../core/services/add-product.service";
 import { ToastyService } from "../../../../../../core/services/toasty.service";
+import { Subscription } from "rxjs";
 
 @Component({
   selector: "add-inventory-detail",
   imports: [TranslateModule, CommonModule, FormsModule],
   templateUrl: "./inventory-detail.component.html",
 })
-export class InventoryDetailComponent implements OnInit {
+export class InventoryDetailComponent implements OnInit, OnDestroy {
   @Output() stepComplete = new EventEmitter<void>();
   apiUrl = environment.baseUrl;
   stores: { id: number; name: string }[] = [];
@@ -20,11 +21,14 @@ export class InventoryDetailComponent implements OnInit {
   isSubmitting = false;
   errorMessage = "";
   successMessage = "";
+  hasVariants = false;
+  productVariants: { id: number; variant_name: string }[] = [];
+  private variantsSub?: Subscription;
   inventoryPayload: {
     max_stock_level: string;
     metadata: { [key: string]: any };
     product_id: number;
-    product_variant_id: null;
+    product_variant_id: number | null;
     quantity_allocated: string;
     quantity_available: string;
     quantity_in_transit: string;
@@ -38,7 +42,7 @@ export class InventoryDetailComponent implements OnInit {
     max_stock_level: "",
     metadata: {},
     product_id: 0,
-    product_variant_id: null,   
+    product_variant_id: null,
     quantity_allocated: "",
     quantity_available: "",
     quantity_in_transit: "",
@@ -59,9 +63,20 @@ export class InventoryDetailComponent implements OnInit {
   ngOnInit(): void {
     this.fetchStores();
     const product = this.addProductService.getCreatedProduct();
+    this.hasVariants = !!this.addProductService.getPayload()?.has_variants;
+    this.loadCreatedVariants();
+
+    this.variantsSub = this.addProductService
+      .getCreatedProductVariants$()
+      .subscribe(() => this.loadCreatedVariants());
+
     if (product) {
       this.inventoryPayload.product_id = product.id ?? product.product_id ?? 0;
     }
+  }
+
+  ngOnDestroy(): void {
+    this.variantsSub?.unsubscribe();
   }
 
   fetchStores(): void {
@@ -118,13 +133,27 @@ export class InventoryDetailComponent implements OnInit {
       return;
     }
 
+    if (this.hasVariants) {
+      if (this.productVariants.length === 0) {
+        this.errorMessage = "Please save product variants first.";
+        return;
+      }
+
+      if (!this.inventoryPayload.product_variant_id) {
+        this.errorMessage = "Please select a product variant.";
+        return;
+      }
+    }
+
     this.isSubmitting = true;
     const payload = {
       ...this.inventoryPayload,
       store_id: Number(this.inventoryPayload.store_id),
       storage_location_id: Number(this.inventoryPayload.storage_location_id),
       product_id: Number(this.inventoryPayload.product_id),
-      product_variant_id: null,
+      product_variant_id: this.hasVariants
+        ? Number(this.inventoryPayload.product_variant_id)
+        : null,
       max_stock_level: String(this.inventoryPayload.max_stock_level),
       quantity_allocated: String(this.inventoryPayload.quantity_allocated),
       quantity_available: String(this.inventoryPayload.quantity_available),
@@ -150,5 +179,26 @@ export class InventoryDetailComponent implements OnInit {
         this.isSubmitting = false;
       },
     });
+  }
+
+  private loadCreatedVariants(): void {
+    const variants = this.addProductService.getCreatedProductVariants() || [];
+    this.productVariants = variants
+      .map((variant: any) => ({
+        id: Number(variant?.id || 0),
+        variant_name: variant?.variant_name || "",
+      }))
+      .filter(variant => variant.id > 0 && !!variant.variant_name);
+
+    if (!this.hasVariants) {
+      this.inventoryPayload.product_variant_id = null;
+      return;
+    }
+
+    const selectedVariantId = Number(this.inventoryPayload.product_variant_id || 0);
+    const stillExists = this.productVariants.some(v => v.id === selectedVariantId);
+    if (!stillExists) {
+      this.inventoryPayload.product_variant_id = null;
+    }
   }
 }
