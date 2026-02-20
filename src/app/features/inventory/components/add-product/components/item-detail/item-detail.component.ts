@@ -14,6 +14,7 @@ import { CheckIconComponent } from "../../../../../../shared/icons/check.compone
 })
 export class ItemDetailComponent implements OnInit {
   public isTyping: boolean = false;
+  public hasVariants: boolean = true;
   apiUrl = environment.baseUrl;
   productName: string = '';
   productDescription: string = '';
@@ -38,6 +39,7 @@ barcodeValue: string = '';
   constructor(private http: HttpClient, public addProductService: AddProductService) { }
 
   ngOnInit(): void {
+    this.addProductService.setField("has_variants", this.hasVariants);
     this.fetchOragnization();
     this.fetchBrands();
     this.fetchParentCategories();
@@ -90,6 +92,8 @@ barcodeValue: string = '';
     this.childCategories = this.allCategories.filter(cat =>
       cat.parent_category_id === id
     );
+    this.selectedChildCategoryId = null;
+    this.addProductService.setVariantAttributes([]);
 
     console.log('Parent:', id);
     console.log('Children:', this.childCategories);
@@ -97,6 +101,13 @@ barcodeValue: string = '';
   onChildCategoryChange(categoryId: number) {
     this.selectedChildCategoryId = Number(categoryId);
     this.addProductService.setField('category_id', this.selectedChildCategoryId);
+
+    const selectedCategory = this.childCategories.find(
+      cat => Number(cat.category_id) === this.selectedChildCategoryId
+    );
+    this.addProductService.setVariantAttributes(
+      this.extractVariantAttributes(selectedCategory)
+    );
 
     console.log('Saved category_id in service:', this.selectedChildCategoryId);
   }
@@ -157,6 +168,18 @@ onBarcodeChange(value: string) {
   this.addProductService.setField('barcode', value);
 }
 
+onHasVariantsChange(event: Event) {
+  const checked = (event.target as HTMLInputElement).checked;
+  this.hasVariants = checked;
+  this.addProductService.setField("has_variants", checked);
+
+  if (checked) {
+    this.isTyping = false;
+    this.barcodeValue = "";
+    this.addProductService.setField("barcode", "");
+  }
+}
+
   onClickPlusIcon() {
     this.isTyping = true;
   }
@@ -166,5 +189,146 @@ onBarcodeChange(value: string) {
 
   onCancel() {
     this.isTyping = false;
+  }
+
+  private extractVariantAttributes(category: any): string[] {
+    if (!category) {
+      return [];
+    }
+
+    const metadataAttributes = this.extractVariantAttributesFromMetadata(
+      category.category_metadata ?? category.categoryMetadata
+    );
+
+    if (metadataAttributes.length > 0) {
+      return metadataAttributes;
+    }
+
+    const candidates = [
+      category.variant_attributes,
+      category.variantAttributes,
+      category.attributes,
+      category.attribute_values,
+      category.attributeValues,
+      category.variant_options,
+      category.variantOptions,
+    ];
+
+    const attributes: string[] = [];
+
+    candidates.forEach(source => {
+      if (!Array.isArray(source)) {
+        return;
+      }
+
+      source.forEach((item: any) => {
+        if (typeof item === "string") {
+          attributes.push(item);
+          return;
+        }
+
+        if (!item || typeof item !== "object") {
+          return;
+        }
+
+        if (item.is_variant === false) {
+          return;
+        }
+
+        const name =
+          item.name ||
+          item.attribute_name ||
+          item.attributeName ||
+          item.label ||
+          item.title ||
+          item.attribute?.name ||
+          item.attribute?.attribute_name;
+
+        if (name) {
+          attributes.push(String(name));
+        }
+      });
+    });
+
+    return Array.from(
+      new Set(attributes.map(attr => attr.trim()).filter(Boolean))
+    );
+  }
+
+  private extractVariantAttributesFromMetadata(rawMetadata: unknown): string[] {
+    if (!rawMetadata) {
+      return [];
+    }
+
+    let metadataObj: any = rawMetadata;
+
+    if (typeof rawMetadata === "string") {
+      const trimmed = rawMetadata.trim();
+      if (!trimmed) {
+        return [];
+      }
+
+      metadataObj = this.tryParseJson(trimmed);
+
+      if (!metadataObj) {
+        const decoded = this.decodeBase64ToString(trimmed);
+        metadataObj = decoded ? this.tryParseJson(decoded) : null;
+      }
+    }
+
+    if (!metadataObj || typeof metadataObj !== "object") {
+      return [];
+    }
+
+    const variantAttributes =
+      metadataObj.variant_attributes ?? metadataObj.variantAttributes;
+
+    if (!variantAttributes) {
+      return [];
+    }
+
+    if (
+      typeof variantAttributes === "object" &&
+      !Array.isArray(variantAttributes)
+    ) {
+      return Object.keys(variantAttributes)
+        .map(key => key.trim())
+        .filter(Boolean);
+    }
+
+    if (Array.isArray(variantAttributes)) {
+      return variantAttributes
+        .map(item =>
+          typeof item === "string"
+            ? item
+            : item?.name || item?.attribute_name || item?.attributeName
+        )
+        .map((name: any) => String(name || "").trim())
+        .filter(Boolean);
+    }
+
+    return [];
+  }
+
+  private decodeBase64ToString(value: string): string | null {
+    const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+    const padding = (4 - (normalized.length % 4)) % 4;
+    const padded = normalized + "=".repeat(padding);
+
+    try {
+      const binary = atob(padded);
+      const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+      return new TextDecoder().decode(bytes);
+    } catch {
+      return null;
+    }
+  }
+
+  private tryParseJson(value: string): any | null {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return null;
+    }
   }
 }

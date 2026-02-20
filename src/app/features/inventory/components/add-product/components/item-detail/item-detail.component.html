@@ -48,21 +48,24 @@
         [placeholder]="'INVENTORY.ENTER' | translate"
         required />
     </div>
-    <div class="custom-checkbox-wrapper">
-      <label>
-        <input
-          type="checkbox"
-          class="peer checkbox-teal"
-          [checked]="isSellable"
-          (change)="onSellableChange($event)" />
-        <span class="checkbox-svg">
-          <check-icon />
-        </span>
-      </label>
+    <div class="form-group">
+      <label class="mb-2 block invisible">.</label>
+      <div class="custom-checkbox-wrapper">
+        <label>
+          <input
+            type="checkbox"
+            class="peer checkbox-teal"
+            [checked]="isSellable"
+            (change)="onSellableChange($event)" />
+          <span class="checkbox-svg">
+            <check-icon />
+          </span>
+        </label>
 
-      <span class="checkbox-label-text" translate>
-        INVENTORY.IS_SALE_ITEM
-      </span>
+        <span class="checkbox-label-text" translate>
+          INVENTORY.IS_SALE_ITEM
+        </span>
+      </div>
     </div>
 
   </div>
@@ -136,21 +139,24 @@
       </select>
     </div>
 
-    <div class="custom-checkbox-wrapper">
-      <label>
-        <input
-          type="checkbox"
-          class="peer checkbox-teal"
-          [checked]="isPurchasable"
-          (change)="onPurchasableChange($event)" />
-        <span class="checkbox-svg">
-          <check-icon />
-        </span>
-      </label>
+    <div class="form-group">
+      <label class="mb-2 block invisible">.</label>
+      <div class="custom-checkbox-wrapper">
+        <label>
+          <input
+            type="checkbox"
+            class="peer checkbox-teal"
+            [checked]="isPurchasable"
+            (change)="onPurchasableChange($event)" />
+          <span class="checkbox-svg">
+            <check-icon />
+          </span>
+        </label>
 
-      <span class="checkbox-label-text" translate>
-        INVENTORY.IS_PURCHASE_ITEM
-      </span>
+        <span class="checkbox-label-text" translate>
+          INVENTORY.IS_PURCHASE_ITEM
+        </span>
+      </div>
     </div>
     
 
@@ -190,7 +196,24 @@
 
     </div>
 
-    <div class="form-group col-span-2">
+    <div class="form-group">
+      <label class="mb-2 block invisible">.</label>
+      <div class="custom-checkbox-wrapper">
+        <label>
+          <input
+            type="checkbox"
+            class="peer checkbox-teal"
+            [checked]="hasVariants"
+            (change)="onHasVariantsChange($event)" />
+          <span class="checkbox-svg">
+            <check-icon />
+          </span>
+        </label>
+        <span class="checkbox-label-text" translate>INVENTORY.HAS_PRODUCT_VARIANTS</span>
+      </div>
+    </div>
+
+    <div class="form-group col-span-2" *ngIf="!hasVariants">
       <label translate>INVENTORY.CODE_BAR</label>
       <div class="flex justify-between gap-3 md:justify-start">
         <input
@@ -218,6 +241,7 @@
 
   </div>
 
+  <!--
   <div
     class="grid w-full grid-cols-2 gap-3 md:mt-2 md:grid-cols-2 lg:grid-cols-4">
     <div class="form-group">
@@ -261,6 +285,7 @@
     </div>
 
   </div>
+  -->
 
   <!-- <div class="absolute right-0 bottom-10 left-0 hidden justify-center md:flex">
     <button type="submit" class="btn-primary h-12 md:w-30" translate>

@@ -32,12 +32,14 @@
 
   <!-- Column Headers -->
   <div class="mb-1 grid items-center gap-3"
-       style="grid-template-columns: 100px 1fr 160px 100px 100px 52px;">
+       [style.grid-template-columns]="pricingGridTemplate">
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.BASE_UNIT_COL</span>
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.PRICE_LIST</span>
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.UNIT_PRICE</span>
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.MIN_QTY</span>
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.MAX_QTY</span>
+    <span *ngIf="hasVariants" class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>INVENTORY.PRODUCT_VARIANT</span>
+    <span *ngIf="hasVariants" class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>INVENTORY.CODE_BAR</span>
     <span></span>
   </div>
 
@@ -46,7 +48,7 @@
     <ng-container *ngFor="let row of pricingRows; let i = index; let last = last">
 
       <div class="grid items-center gap-3"
-           style="grid-template-columns: 100px 1fr 160px 100px 100px 52px;">
+           [style.grid-template-columns]="pricingGridTemplate">
 
         <!-- Base Unit — fixed, disabled -->
         <input
@@ -103,6 +105,28 @@
           [(ngModel)]="row.maxQty"
           [name]="'maxQty_' + i"
           placeholder="∞"
+        />
+
+        <select
+          *ngIf="hasVariants"
+          class="input border-white-light"
+          [(ngModel)]="row.productVariantId"
+          [name]="'baseVariant_' + i"
+          (ngModelChange)="onPricingChange(i)"
+        >
+          <option [ngValue]="null" translate>INVENTORY.SELECT_PRODUCT_VARIANT</option>
+          <option *ngFor="let variant of productVariants" [ngValue]="variant.id">
+            {{ variant.name }}
+          </option>
+        </select>
+
+        <input
+          *ngIf="hasVariants"
+          class="input border-white-light"
+          type="text"
+          [(ngModel)]="row.barcode"
+          [name]="'baseBarcode_' + i"
+          [placeholder]="'INVENTORY.ENTER' | translate"
         />
 
         <!-- Actions -->
@@ -162,7 +186,7 @@
 
   <!-- Column Headers -->
   <div class="mb-1 grid items-center gap-3"
-       style="grid-template-columns: 44px 150px 20px 110px 110px 1fr 85px 85px 120px 52px;">
+       [style.grid-template-columns]="uomGridTemplate">
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.QTY</span>
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.UOM</span>
     <span></span>
@@ -172,6 +196,8 @@
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.MIN_QTY</span>
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.MAX_QTY</span>
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.PRICE</span>
+    <span *ngIf="hasVariants" class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>INVENTORY.PRODUCT_VARIANT</span>
+    <span *ngIf="hasVariants" class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>INVENTORY.CODE_BAR</span>
     <span></span>
   </div>
 
@@ -180,7 +206,7 @@
     <ng-container *ngFor="let row of uomRows; let i = index; let last = last">
 
       <div class="grid items-center gap-3"
-           style="grid-template-columns: 44px 150px 20px 110px 110px 1fr 85px 85px 120px 52px;">
+           [style.grid-template-columns]="uomGridTemplate">
 
         <!-- Fixed Qty = 1 -->
         <input
@@ -274,6 +300,28 @@
           />
         </div>
 
+        <select
+          *ngIf="hasVariants"
+          class="input border-white-light"
+          [(ngModel)]="row.productVariantId"
+          [name]="'uomVariant_' + i"
+          (ngModelChange)="onUomPriceListChange(i)"
+        >
+          <option [ngValue]="null" translate>INVENTORY.SELECT_PRODUCT_VARIANT</option>
+          <option *ngFor="let variant of productVariants" [ngValue]="variant.id">
+            {{ variant.name }}
+          </option>
+        </select>
+
+        <input
+          *ngIf="hasVariants"
+          class="input border-white-light"
+          type="text"
+          [(ngModel)]="row.barcode"
+          [name]="'uomBarcode_' + i"
+          [placeholder]="'INVENTORY.ENTER' | translate"
+        />
+
         <!-- Actions -->
         <div class="flex items-center gap-1">
           <button
@@ -338,6 +386,8 @@
           <th class="px-4 py-2.5" translate>PRICING.PRICE_LIST</th>
           <th class="px-4 py-2.5" translate>PRICING.MIN_QTY</th>
           <th class="px-4 py-2.5" translate>PRICING.MAX_QTY</th>
+          <th *ngIf="hasVariants" class="px-4 py-2.5" translate>INVENTORY.PRODUCT_VARIANT</th>
+          <th *ngIf="hasVariants" class="px-4 py-2.5" translate>INVENTORY.CODE_BAR</th>
           <th class="px-4 py-2.5 text-right" translate>PRICING.PRICE</th>
         </tr>
       </thead>
@@ -370,6 +420,8 @@
 
             <td class="px-4 py-3 text-gray-600">{{ row.minQty ?? '—' }}</td>
             <td class="px-4 py-3 text-gray-600">{{ row.maxQty ?? '—' }}</td>
+            <td *ngIf="hasVariants" class="px-4 py-3 text-gray-600">{{ getVariantName(row.productVariantId) ?? '—' }}</td>
+            <td *ngIf="hasVariants" class="px-4 py-3 text-gray-600">{{ row.barcode || '—' }}</td>
             <td class="px-4 py-3 text-right font-semibold text-gray-800">
               {{ currencySymbol }}{{ row.price }}
             </td>
@@ -404,6 +456,8 @@
 
             <td class="px-4 py-3 text-gray-600">{{ row.minQty ?? '—' }}</td>
             <td class="px-4 py-3 text-gray-600">{{ row.maxQty ?? '—' }}</td>
+            <td *ngIf="hasVariants" class="px-4 py-3 text-gray-600">{{ getVariantName(row.productVariantId) ?? '—' }}</td>
+            <td *ngIf="hasVariants" class="px-4 py-3 text-gray-600">{{ row.barcode || '—' }}</td>
             <td class="px-4 py-3 text-right font-semibold text-gray-800">
               {{ currencySymbol }}{{ row.price }}
             </td>

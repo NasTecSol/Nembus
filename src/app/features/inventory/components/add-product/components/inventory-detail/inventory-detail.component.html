@@ -37,6 +37,25 @@
       </select>
     </div>
 
+    <div class="form-group" *ngIf="hasVariants">
+      <label class="block" translate>INVENTORY.PRODUCT_VARIANT</label>
+      <select
+        class="input border-white-light"
+        name="productVariantId"
+        [(ngModel)]="inventoryPayload.product_variant_id"
+        [ngModelOptions]="{ standalone: true }"
+        [disabled]="productVariants.length === 0">
+        <option [ngValue]="null">
+          {{ productVariants.length === 0
+              ? ("INVENTORY.NO_PRODUCT_VARIANTS" | translate)
+              : ("INVENTORY.SELECT_PRODUCT_VARIANT" | translate) }}
+        </option>
+        <option *ngFor="let variant of productVariants" [ngValue]="variant.id">
+          {{ variant.variant_name }}
+        </option>
+      </select>
+    </div>
+
     <div class="form-group">
       <label for="quantityOnHand" translate>INVENTORY.ON_HAND</label>
       <input
@@ -50,6 +69,11 @@
         required />
     </div>
 
+    
+  </div>
+
+  <!-- Second Grid Section -->
+  <div class="form-row">
     <div class="form-group">
       <label for="quantityAvailable" translate>INVENTORY.QUANTITY_AVAILABLE</label>
       <input
@@ -62,10 +86,6 @@
         [placeholder]="'INVENTORY.ENTER' | translate"
         required />
     </div>
-  </div>
-
-  <!-- Second Grid Section -->
-  <div class="form-row">
     <div class="form-group">
       <label for="quantityAllocated" translate>INVENTORY.QUANTITY_ALLOCATED</label>
       <input
@@ -105,6 +125,11 @@
         required />
     </div>
 
+    
+  </div>
+
+  <!-- Third Grid Section -->
+  <div class="form-row">
     <div class="form-group">
       <label for="reorderLevel" translate>INVENTORY.REORDER_LEVEL</label>
       <input
@@ -117,10 +142,6 @@
         [placeholder]="'INVENTORY.ENTER' | translate"
         required />
     </div>
-  </div>
-
-  <!-- Third Grid Section -->
-  <div class="form-row">
     <div class="form-group">
       <label for="reorderQuantity" translate>INVENTORY.REORDER_QUANTITY</label>
       <input

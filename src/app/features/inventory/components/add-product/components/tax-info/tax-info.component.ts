@@ -41,11 +41,22 @@ onTaxChange(taxId: number) {
       next: (res: any) => {
         console.log('Product created successfully:', res);
         this.addProductService.setCreatedProduct(res.data);
+        this.addProductService.clearCreatedProductVariants();
         this.stepComplete.emit();
-        this.postBarcode(res.data.id);
-        
+
+        const productId = Number(this.addProductService.getCreatedProduct()?.id || 0);
+        const hasVariants = !!this.addProductService.getPayload()?.has_variants;
+
+        if (!productId) {
+          this.toasty.error('Invalid product id');
+          return;
+        }
+
+        if (!hasVariants) {
+          this.postBarcode(productId);
+        }
+
         this.toasty.success('Product added successfully');
-        
       },
       error: (err) => {
         console.error('Error while adding product:', err);
@@ -53,6 +64,7 @@ onTaxChange(taxId: number) {
       }
     });
   }
+
   postBarcode(productId: number) {
     const payload = {
       barcode: this.addProductService.getPayload().barcode || '',

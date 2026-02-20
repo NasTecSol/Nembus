@@ -1,14 +1,15 @@
 import { CommonModule, Location } from "@angular/common";
-import { Component, OnInit, OnDestroy, ChangeDetectorRef } from "@angular/core"; // ✅ add ChangeDetectorRef
+import { Component, OnDestroy, OnInit } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { Subscription } from "rxjs";
 import { ItemDetailComponent } from "./components/item-detail/item-detail.component";
 import { InventoryDetailComponent } from "./components/inventory-detail/inventory-detail.component";
 import { TaxInfoComponent } from "./components/tax-info/tax-info.component";
 import { WholesaleComponent } from "./components/wholesale/wholesale.component";
 import { PriceComponent } from "./components/price/price.component";
 import { TranslateModule } from "@ngx-translate/core";
+import { PackagingComponent } from "./components/packaging/packaging.component";
 import { AddProductService } from "../../../../core/services/add-product.service";
+import { Subscription } from "rxjs";
 
 @Component({
   selector: "app-add-product",
@@ -19,96 +20,82 @@ import { AddProductService } from "../../../../core/services/add-product.service
     ItemDetailComponent,
     InventoryDetailComponent,
     TaxInfoComponent,
+    PackagingComponent,
     WholesaleComponent,
     PriceComponent,
   ],
   templateUrl: "./add-product.component.html",
 })
 export class AddProductComponent implements OnInit, OnDestroy {
-  public roleTabs: string[] = [
+  private readonly roleTabsWithVariants: string[] = [
+    "Item Details",
+    "Tax Info",
+    "Product Variants",
+    "Inventory Details",
+    "WholeSale & UoM",
+    "Prices",
+  ];
+  private readonly roleTabsWithoutVariants: string[] = [
     "Item Details",
     "Tax Info",
     "Inventory Details",
     "WholeSale & UoM",
     "Prices",
   ];
+  private hasVariantsSub?: Subscription;
 
-  public completedTabs: Set<string> = new Set();
+  public roleTabs: string[] = [...this.roleTabsWithVariants];
+
   public roleActiveTab: string = "Item Details";
-  public hasProductId: boolean = false;
-
-  private productSub!: Subscription;
 
   tabTranslationMap: any = {
     "Item Details": "INVENTORY.ITEM_DETAILS",
     "Tax Info": "INVENTORY.TAX_INFO",
+    "Product Variants":"INVENTORY.PRODUCT_VARIANTS",
     "Inventory Details": "INVENTORY.INVENTORY_DETAILS",
     "WholeSale & UoM": "INVENTORY.WHOLESALE_UOM",
     "Prices": "INVENTORY.PRICES",
   };
 
-  public readonly productIdRequiredTabs: Set<string> = new Set([
-    "Inventory Details",
-    "WholeSale & UoM",
-    "Prices",
-  ]);
-
   constructor(
     private location: Location,
-    private addProductService: AddProductService,
-    private cdr: ChangeDetectorRef // ✅ inject this
+    private addProductService: AddProductService
   ) {}
 
   ngOnInit(): void {
-    this.completedTabs.add("Item Details");
-
-    this.productSub = this.addProductService.getCreatedProduct$().subscribe(product => {
-      this.hasProductId = !!product?.id;
-      this.cdr.detectChanges(); // ✅ force update when product arrives
-    });
+    this.updateTabs(this.addProductService.getHasVariants());
+    this.hasVariantsSub = this.addProductService
+      .getHasVariants$()
+      .subscribe((hasVariants) => this.updateTabs(hasVariants));
   }
 
   ngOnDestroy(): void {
-    this.productSub?.unsubscribe();
-  }
-
-  isTabAccessible(tab: string): boolean {
-    const index = this.roleTabs.indexOf(tab);
-    if (index === 0) return true;
-
-    const previousTab = this.roleTabs[index - 1];
-    if (!this.completedTabs.has(previousTab)) return false;
-
-    if (this.productIdRequiredTabs.has(tab)) {
-      return this.hasProductId;
-    }
-
-    return true;
-  }
-
-  isTabCompleted(tab: string): boolean {
-    return this.completedTabs.has(tab) && tab !== this.roleActiveTab;
+    this.hasVariantsSub?.unsubscribe();
   }
 
   setActiveTab(tab: string) {
-    if (!this.isTabAccessible(tab)) return;
     this.roleActiveTab = tab;
   }
 
   markCurrentTabCompleteAndAdvance() {
-    this.completedTabs = new Set(this.completedTabs); // new reference
-    this.completedTabs.add(this.roleActiveTab);
-
     const currentIndex = this.roleTabs.indexOf(this.roleActiveTab);
     const nextTab = this.roleTabs[currentIndex + 1];
     if (nextTab) {
       this.roleActiveTab = nextTab;
     }
-
-    this.cdr.detectChanges(); // ✅ force Angular to re-evaluate all tab states
   }
 
   goBack() {
     this.location.back();
+  }
+
+  private updateTabs(hasVariants: boolean): void {
+    this.roleTabs = hasVariants
+      ? [...this.roleTabsWithVariants]
+      : [...this.roleTabsWithoutVariants];
+
+    if (!this.roleTabs.includes(this.roleActiveTab)) {
+      this.roleActiveTab = "Inventory Details";
+    }
   }
 }
