@@ -26,9 +26,9 @@ interface Module {
 }
 
 interface Role {
-  id: number;        
-  name: string;      
-  code: string;      
+  id: number;
+  name: string;
+  code: string;
   userCount: number;
   color: string;
 }
@@ -74,6 +74,32 @@ interface NavigationData {
   }>;
 }
 
+interface ModuleApiItem {
+  id: number;
+  name: string;
+  code: string;
+  display_order: number;
+  is_active: boolean;
+}
+
+interface MenuApiItem {
+  id: number;
+  module_id: number;
+  parent_menu_id: number | null;
+  name: string;
+  display_order: number;
+  is_active: boolean;
+}
+
+interface SubmenuApiItem {
+  id: number;
+  menu_id: number;
+  parent_submenu_id: number | null;
+  name: string;
+  display_order: number;
+  is_active: boolean;
+}
+
 @Component({
   selector: 'app-permission-matrix',
   standalone: true,
@@ -85,7 +111,7 @@ export class PermissionMatrixComponent implements OnInit {
   searchTerm: string = '';
   selectedRole: number | 'all' = 'all';
   permissions: PermissionState = {};
-  originalPermissions: PermissionState = {}; 
+  originalPermissions: PermissionState = {};
   hasChanges: boolean = false;
   expandedMenus: Set<string> = new Set();
   apiBaseUrl = environment.baseUrl;
@@ -102,6 +128,7 @@ export class PermissionMatrixComponent implements OnInit {
 
   ngOnInit(): void {
     this.updateFilters();
+    this.fetchModulesMenusAndSubmenus();
     this.fetchRoles();
   }
   fetchRoles(): void {
@@ -121,8 +148,6 @@ export class PermissionMatrixComponent implements OnInit {
         this.fetchReferenceData();
         this.displayRoles.forEach(role => {
           this.fetchNavigationAndCountByRoleCode(role);
-        });
-        this.displayRoles.forEach(role => {
           this.fetchNavigationForRole(role.id);
         });
       },
@@ -131,20 +156,16 @@ export class PermissionMatrixComponent implements OnInit {
   }
 
   fetchReferenceData(): void {
-    // Fetch both permission mappings and navigation for role ID 1
     forkJoin({
       permissions: this.http.get<any>(`${this.apiBaseUrl}/api/roles/1/permissions`),
       navigation: this.http.get<any>(`${this.apiBaseUrl}/api/navigation/user/1`)
     }).subscribe({
       next: (result) => {
-        // Store permission mappings
         this.permissionMappings = result.permissions.data.map((perm: any) => ({
           code: perm.code,
           permission_id: perm.permission_id,
           scope: perm.scope
         }));
-
-        // Store role 1 navigation
         this.roleOneNavigation = result.navigation.data;
 
         console.log('Permission Mappings:', this.permissionMappings);
@@ -156,35 +177,76 @@ export class PermissionMatrixComponent implements OnInit {
 
   fetchNavigationAndCountByRoleCode(role: any): void {
     const url = `${this.apiBaseUrl}/api/navigation/rolesWithUserCounts/${role.code}`;
-
     this.http.get<any>(url).subscribe({
       next: (res) => {
-        const navigation = res.data.navigation;
-        const userCount = res.data.user_count;
+        const userCount = res?.data?.user_count || 0;
 
         role.userCount = userCount;
-
-        if (!this.modules || this.modules.length === 0) {
-          this.modules = navigation.map((mod: any) => ({
-            id: mod.module_id,
-            name: mod.module_name,
-            code: mod.module_code,
-            menus: mod.menus.map((menu: any) => ({
-              id: menu.menu_id,
-              label: menu.menu_name,
-              submenus: menu.submenus?.map((sub: any) => ({
-                id: sub.submenu_id,
-                label: sub.submenu_name
-              })) || []
-            }))
-          }));
-        }
-
-        this.initializePermissionsFromApi(role.id, navigation);
 
         console.log(`Role ${role.code} → users:`, userCount);
       },
       error: (err) => console.error(`Navigation error for ${role.code}`, err)
+    });
+  }
+
+  fetchNavigationForRole(roleId: number): void {
+    this.http.get<any>(`${this.apiBaseUrl}/api/navigation/user/${roleId}`).subscribe({
+      next: (res) => {
+        const navigation = res?.data || [];
+        this.initializePermissionsFromApi(roleId, navigation);
+      },
+      error: (err) => console.error(`Navigation error for role ${roleId}`, err)
+    });
+  }
+
+  fetchModulesMenusAndSubmenus(): void {
+    forkJoin({
+      modules: this.http.get<any>(`${this.apiBaseUrl}/api/modules`),
+      menus: this.http.get<any>(`${this.apiBaseUrl}/api/menus`),
+      submenus: this.http.get<any>(`${this.apiBaseUrl}/api/submenus`)
+    }).subscribe({
+      next: (result) => {
+        const modulesData: ModuleApiItem[] = result.modules.data || [];
+        const menusData: MenuApiItem[] = result.menus.data || [];
+        const submenusData: SubmenuApiItem[] = result.submenus.data || [];
+        const submenusByMenu = new Map<number, Submenu[]>();
+        submenusData
+          .filter((submenu) => submenu.is_active !== false)
+          .sort((a, b) => a.display_order - b.display_order)
+          .forEach((submenu) => {
+            const existing = submenusByMenu.get(submenu.menu_id) || [];
+            existing.push({
+              id: submenu.id,
+              label: submenu.name
+            });
+            submenusByMenu.set(submenu.menu_id, existing);
+          });
+        const menusByModule = new Map<number, Menu[]>();
+        menusData
+          .filter((menu) => menu.is_active !== false && menu.parent_menu_id === null)
+          .sort((a, b) => a.display_order - b.display_order)
+          .forEach((menu) => {
+            const existing = menusByModule.get(menu.module_id) || [];
+            existing.push({
+              id: menu.id,
+              label: menu.name,
+              submenus: submenusByMenu.get(menu.id) || []
+            });
+            menusByModule.set(menu.module_id, existing);
+          });
+        this.modules = modulesData
+          .filter((module) => module.is_active !== false)
+          .sort((a, b) => a.display_order - b.display_order)
+          .map((module) => ({
+            id: module.id,
+            name: module.name,
+            code: module.code,
+            menus: menusByModule.get(module.id) || []
+          }));
+
+        this.updateFilters();
+      },
+      error: (err) => console.error('Error fetching modules/menus/submenus', err)
     });
   }
 
@@ -195,7 +257,6 @@ export class PermissionMatrixComponent implements OnInit {
     if (!this.originalPermissions[roleId]) {
       this.originalPermissions[roleId] = {};
     }
-
     apiModules.forEach((mod: any) => {
       if (!this.permissions[roleId][mod.module_id]) {
         this.permissions[roleId][mod.module_id] = {};
@@ -203,17 +264,16 @@ export class PermissionMatrixComponent implements OnInit {
       if (!this.originalPermissions[roleId][mod.module_id]) {
         this.originalPermissions[roleId][mod.module_id] = {};
       }
-
       mod.menus.forEach((menu: any) => {
         if (menu.submenus && menu.submenus.length > 0) {
           menu.submenus.forEach((sub: any) => {
             const key = `${menu.menu_id}-${sub.submenu_id}`;
-            const hasAccess = sub.has_access === true;
+            const hasAccess = this.toBooleanAccess(sub.has_access);
             this.permissions[roleId][mod.module_id][key] = hasAccess;
             this.originalPermissions[roleId][mod.module_id][key] = hasAccess;
           });
         } else {
-          const hasAccess = menu.has_access === true;
+          const hasAccess = this.toBooleanAccess(menu.has_access);
           this.permissions[roleId][mod.module_id][menu.menu_id] = hasAccess;
           this.originalPermissions[roleId][mod.module_id][menu.menu_id] = hasAccess;
         }
@@ -221,72 +281,8 @@ export class PermissionMatrixComponent implements OnInit {
     });
   }
 
-  fetchNavigationForRole(roleId: number): void {
-    const url = `${this.apiBaseUrl}/api/navigation/user/${roleId}`;
-    this.http.get<any>(url).subscribe({
-      next: (res) => {
-        const apiModules = res.data;
-
-        const mappedModules: Module[] = apiModules.map((mod: any) => ({
-          id: mod.module_id,
-          name: mod.module_name,
-          code: mod.module_code,
-          menus: mod.menus.map((menu: any) => ({
-            id: menu.menu_id,
-            label: menu.menu_name,
-            submenus: menu.submenus?.map((sub: any) => ({
-              id: sub.submenu_id,
-              label: sub.submenu_name
-            })) || []
-          }))
-        }));
-
-        this.initializePermissions(roleId, apiModules);
-        this.mergeModules(mappedModules);
-        this.updateFilters();
-
-        console.log(`Mapped modules for role ${roleId}:`, mappedModules);
-      },
-      error: (err) => console.error('Navigation API error', err)
-    });
-  }
-
-  initializePermissions(roleId: number, apiModules: any[]): void {
-    if (!this.permissions[roleId]) this.permissions[roleId] = {};
-    if (!this.originalPermissions[roleId]) this.originalPermissions[roleId] = {};
-
-    apiModules.forEach(mod => {
-      if (!this.permissions[roleId][mod.module_id]) this.permissions[roleId][mod.module_id] = {};
-      if (!this.originalPermissions[roleId][mod.module_id]) this.originalPermissions[roleId][mod.module_id] = {};
-
-      mod.menus.forEach((menu: any) => {
-        if (menu.submenus && menu.submenus.length > 0) {
-          menu.submenus.forEach((sub: any) => {
-            const key = `${menu.menu_id}-${sub.submenu_id}`;
-            const hasAccess = sub.has_access === true;
-            this.permissions[roleId][mod.module_id][key] = hasAccess;
-            this.originalPermissions[roleId][mod.module_id][key] = hasAccess;
-          });
-        } else {
-          const hasAccess = menu.has_access === true;
-          this.permissions[roleId][mod.module_id][menu.menu_id] = hasAccess;
-          this.originalPermissions[roleId][mod.module_id][menu.menu_id] = hasAccess;
-        }
-      });
-    });
-  }
-
-  mergeModules(newModules: Module[]): void {
-    if (!this.modules.length) {
-      this.modules = [...newModules];
-    } else {
-      newModules.forEach(newMod => {
-        const existing = this.modules.find(m => m.id === newMod.id);
-        if (!existing) {
-          this.modules.push(newMod);
-        }
-      });
-    }
+  toBooleanAccess(value: any): boolean {
+    return value === true || value === 1 || value === '1' || value === 'true';
   }
 
   getRoleColor(index: number): string {
@@ -394,7 +390,6 @@ export class PermissionMatrixComponent implements OnInit {
       return this.permissions[roleId]?.[moduleId]?.[menuId] || false;
     }
   }
-
   isMenuIndeterminate(roleId: number, moduleId: number, menuId: number): boolean {
     const module = this.modules.find(m => m.id === moduleId);
     const menu = module?.menus.find(m => m.id === menuId);
@@ -448,8 +443,8 @@ export class PermissionMatrixComponent implements OnInit {
                   scope: permCode,
                   metadata: { notes: "Updated permission" }
                 };
-                if (currentState && !originalState) toAdd.push(payload);     
-                if (!currentState && originalState) toDelete.push(payload); 
+                if (currentState && !originalState) toAdd.push(payload);
+                if (!currentState && originalState) toDelete.push(payload);
               }
             });
           });
@@ -535,29 +530,23 @@ export class PermissionMatrixComponent implements OnInit {
     const changedPermissions: PermissionPayload[] = [];
     const currentPerms = this.permissions[roleId] || {};
     const originalPerms = this.originalPermissions[roleId] || {};
-
-    // Iterate through all modules in role 1 navigation
     this.roleOneNavigation.forEach(navModule => {
       const moduleId = navModule.module_id;
 
       navModule.menus.forEach(menu => {
-        // Check if menu has submenus
         if (menu.submenus && menu.submenus.length > 0) {
           menu.submenus.forEach(submenu => {
             const key = `${menu.menu_id}-${submenu.submenu_id}`;
             const currentState = currentPerms[moduleId]?.[key] || false;
             const originalState = originalPerms[moduleId]?.[key] || false;
 
-            // If state changed
             if (currentState !== originalState) {
-              // Find permission mappings for required permissions
               submenu.required_permissions.forEach(permCode => {
                 const mapping = this.permissionMappings.find(p => p.code === permCode);
                 if (mapping && currentState) {
-                  // Only add if permission is now enabled
                   changedPermissions.push({
                     permission_id: mapping.permission_id,
-                    scope: permCode,  // Send the code in scope field
+                    scope: permCode,
                     metadata: {
                       notes: "Updated permission"
                     }
@@ -567,19 +556,16 @@ export class PermissionMatrixComponent implements OnInit {
             }
           });
         } else {
-          // Menu without submenus
           const key = menu.menu_id;
           const currentState = currentPerms[moduleId]?.[key] || false;
           const originalState = originalPerms[moduleId]?.[key] || false;
-
           if (currentState !== originalState) {
-            // Find permission mappings for menu permissions
             menu.menu_permissions.forEach(permCode => {
               const mapping = this.permissionMappings.find(p => p.code === permCode);
               if (mapping && currentState) {
                 changedPermissions.push({
                   permission_id: mapping.permission_id,
-                  scope: permCode,  // Send the code in scope field
+                  scope: permCode,
                   metadata: {
                     notes: "Updated permission"
                   }
@@ -591,7 +577,6 @@ export class PermissionMatrixComponent implements OnInit {
       });
     });
 
-    // Remove duplicates based on permission_id
     const uniquePermissions = changedPermissions.filter((perm, index, self) =>
       index === self.findIndex(p => p.permission_id === perm.permission_id)
     );
