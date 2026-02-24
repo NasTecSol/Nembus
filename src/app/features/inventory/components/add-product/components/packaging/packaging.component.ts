@@ -70,27 +70,35 @@ export class PackagingComponent implements OnInit, OnDestroy {
   }
 
   addAttribute(): void {
-    const name = this.newAttributeName.trim();
-    if (!name) {
+    const names = this.newAttributeName
+      .split(",")
+      .map(name => name.trim())
+      .filter(Boolean);
+
+    if (names.length === 0) {
       return;
     }
 
-    const exists = this.attributes.some(
-      attribute => attribute.name.toLowerCase() === name.toLowerCase()
+    const existingNames = new Set(
+      this.attributes.map(attribute => attribute.name.toLowerCase())
     );
-    if (exists) {
-      this.newAttributeName = "";
-      return;
-    }
 
-    this.attributes = [
-      ...this.attributes,
-      {
+    const nextAttributes = [...this.attributes];
+    names.forEach(name => {
+      const lowerName = name.toLowerCase();
+      if (existingNames.has(lowerName)) {
+        return;
+      }
+
+      nextAttributes.push({
         name,
         inputValue: "",
         values: [],
-      },
-    ];
+      });
+      existingNames.add(lowerName);
+    });
+
+    this.attributes = nextAttributes;
     this.newAttributeName = "";
     this.syncAttributeNamesToService();
     this.rebuildVariantRows();
@@ -111,36 +119,45 @@ export class PackagingComponent implements OnInit, OnDestroy {
     this.rebuildVariantRows();
   }
 
-  addAttributeValue(index: number): void {
-    const attribute = this.attributes[index];
-    if (!attribute) {
-      return;
-    }
+  addAllAttributeValues(): void {
+    let hasChanges = false;
 
-    const value = attribute.inputValue.trim();
-    if (!value) {
-      return;
-    }
+    this.attributes.forEach(attribute => {
+      const enteredValues = attribute.inputValue
+        .split(",")
+        .map(value => value.trim())
+        .filter(Boolean);
 
-    const duplicate = attribute.values.some(
-      existing => existing.toLowerCase() === value.toLowerCase()
-    );
+      enteredValues.forEach(value => {
+        const duplicate = attribute.values.some(
+          existing => existing.toLowerCase() === value.toLowerCase()
+        );
 
-    if (!duplicate) {
-      attribute.values.push(value);
+        if (!duplicate) {
+          attribute.values.push(value);
+          hasChanges = true;
+        }
+      });
+
+      attribute.inputValue = "";
+    });
+
+    if (hasChanges) {
       this.rebuildVariantRows();
     }
-
-    attribute.inputValue = "";
   }
 
-  addValueByEnter(event: KeyboardEvent, index: number): void {
+  addValueByEnter(event: KeyboardEvent): void {
     if (event.key !== "Enter") {
       return;
     }
 
     event.preventDefault();
-    this.addAttributeValue(index);
+    this.addAllAttributeValues();
+  }
+
+  hasPendingValues(): boolean {
+    return this.attributes.some(attribute => attribute.inputValue.trim().length > 0);
   }
 
   removeAttributeValue(attributeIndex: number, valueIndex: number): void {

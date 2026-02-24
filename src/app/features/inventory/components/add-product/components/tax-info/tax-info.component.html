@@ -35,6 +35,16 @@
         [value]="selectedTax?.tax_rate || ''"
         readonly />
     </div>
+
+    <div class="form-group flex items-end">
+      <button
+        type="button"
+        class="btn-primary h-10 w-full md:w-30"
+        translate
+        (click)="onSubmit()">
+        INVENTORY.SUBMIT
+      </button>
+    </div>
   </div>
 
   <div class="form-row">
@@ -48,28 +58,6 @@
       readonly
     />
   </div> -->
-  </div>
-
-  <!-- Submit button: pinned at bottom center on md+ -->
-  <div class="absolute right-0 bottom-10 left-0 hidden justify-center md:flex">
-    <button
-      type="button"
-      class="btn-primary h-12 md:w-30"
-      translate
-      (click)="onSubmit()">
-      INVENTORY.SUBMIT
-    </button>
-  </div>
-
-  <!-- Submit button for small screens -->
-  <div class="mt-5 flex justify-center md:hidden">
-    <button
-      type="button"
-      class="btn-primary h-12 md:w-30"
-      translate
-      (click)="onSubmit()">
-      INVENTORY.SUBMIT
-    </button>
   </div>
 
 </form>
