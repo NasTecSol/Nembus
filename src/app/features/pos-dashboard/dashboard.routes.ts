@@ -23,6 +23,11 @@ export const POS_DASHBOARD_ROUTES: Routes = [
       ),
   },
   {
+    path: "bills",
+    loadChildren: () =>
+      import("./bills/bills.module").then((m) => m.BillsModule),
+  },
+  {
     path: "checkout",
     loadComponent: () =>
       import("./components/checkout/checkout.component").then(
