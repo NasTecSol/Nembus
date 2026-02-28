@@ -1,0 +1,175 @@
+<div>
+  <!-- Section Header -->
+  <h3 class="text-xl font-bold my-1">
+    Discounts & Offers
+  </h3>
+
+  <!-- Tabs -->
+  <div class="my-2 flex-box-row-between flex-wrap w-full gap-3">
+    <!-- Discount Tab -->
+    <button
+      (click)="setDiscountActiveTab('Discounts')"
+      class="btn-tab-discounts"
+      [ngClass]="discountActiveTab === 'Discounts' ? 'btn-active' : 'btn-inactive'"
+    >
+      <span class="block">
+        <i class="fa fa-percentage text-2xl"></i>
+      </span>
+      <span class="block">Discounts</span>
+    </button>
+
+    <!-- Coupon Tab -->
+    <button
+      (click)="setDiscountActiveTab('Coupons')"
+      class="btn-tab-discounts"
+      [ngClass]="discountActiveTab === 'Coupons' ? 'btn-active' : 'btn-inactive'"
+    >
+      <span class="block">
+        <i class="fa fa-ticket text-2xl"></i>
+      </span>
+      <span class="block">Coupons</span>
+    </button>
+
+    <!-- Rewards Tab -->
+    <button
+      (click)="setDiscountActiveTab('Rewards')"
+      class="btn-tab-discounts"
+      [ngClass]="discountActiveTab === 'Rewards' ? 'btn-active' : 'btn-inactive'"
+    >
+      <span class="block">
+        <i class="fa fa-gift text-2xl"></i>
+      </span>
+      <span class="block">Rewards Points</span>
+    </button>
+
+    <!-- Promotions Tab -->
+    <button
+      (click)="setDiscountActiveTab('Promotions')"
+      class="btn-tab-discounts"
+      [ngClass]="discountActiveTab === 'Promotions' ? 'btn-active' : 'btn-inactive'"
+    >
+      <span class="block">
+        <i class="fa fa-bullhorn text-2xl"></i>
+      </span>
+      <span class="block">Promotions</span>
+    </button>
+  </div>
+
+  <!-- Discounts Tab Content -->
+  <div *ngIf="discountActiveTab === 'Discounts'" class="my-3">
+    <!-- Toggle between manual entry and offer selection -->
+    <button
+      *ngIf="!isSelectOffer"
+      class="btn-primary w-full rounded-2xl py-3"
+      (click)="isSelectOffer = true"
+    >
+      Enter Manually <i class="fa fa-rotate text-xl ml-2"></i>
+    </button>
+
+    <div *ngIf="isSelectOffer">
+      <button
+      class="btn-primary w-full rounded-2xl py-4 bg-secondary text-primary"
+      (click)="isSelectOffer = false"
+    >
+      Select Offer <i class="fa fa-rotate text-xl ml-2"></i>
+    </button>
+
+    <!-- Manual input field -->
+    <input
+      class="custom-input bg-secondary text-primary text-3xl rounded-2xl border-0 text-right py-4 px-4"
+        type="text"
+        [(ngModel)]="amount"
+        readonly
+    />
+      <app-numberpad
+        [(value)]="amount"
+        [allowDecimal]="true"
+        (enterPressed)="applyDiscount($event)"
+        />
+   </div>
+
+    <!-- Offer List -->
+    <div *ngIf="!isSelectOffer">
+      <ul *ngFor="let discount of dummyData">
+        <li 
+         (click)="applyDiscount(discount.discountPercent)"
+          class="flex-box-row-between my-3 rounded-xl bg-white px-3 py-5 font-bold text-base shadow-sm cursor-pointer"
+        >
+          <p>{{ discount.id }}</p>
+          <p>{{ discount.description }}</p>
+          <div class="flex-box-row">
+            <i class="fa fa-plus-circle text-primary text-3xl"></i>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Coupons Tab Content -->
+  <div *ngIf="discountActiveTab === 'Coupons'" class="my-3">
+    <!-- Search input -->
+    <input
+      class="custom-input bg-secondary text-[#838383] text-base rounded-2xl border-0 py-4 px-4"
+      type="text"
+      name="coupon"
+      placeholder="Select or Search Coupons"
+      value=""
+    />
+
+    <!-- Coupon List -->
+    <div>
+      <ul *ngFor="let item of dummyData">
+        <li
+          class="flex-box-row-between my-3 rounded-xl bg-white px-3 py-5 font-bold text-base shadow-sm cursor-pointer"
+          (click)="showVerificationModal = true"
+        >
+          <p>{{ item.id }}</p>
+          <p>{{ item.description }}</p>
+          <div class="flex-box-row">
+            <i class="fa fa-plus-circle text-primary text-3xl"></i>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Rewards Tab Content -->
+  <div *ngIf="discountActiveTab === 'Rewards'" class="my-3">
+    <h3>Rewards Point tab Content</h3>
+  </div>
+
+  <!-- Promotions Tab Content -->
+  <div *ngIf="discountActiveTab === 'Promotions'" class="my-3">
+    <!-- Search input -->
+    <input
+      class="custom-input bg-secondary text-[#838383] text-base rounded-2xl border-0 py-4 px-4"
+      type="text"
+      name="promotion"
+      placeholder="Select or Search Promotions"
+      value=""
+    />
+
+    <!-- Promotions List -->
+    <div>
+      <ul *ngFor="let item of dummyData">
+        <li
+          class="flex-box-row-between my-3 rounded-xl bg-white px-3 py-5 font-bold text-base shadow-sm cursor-pointer"
+          (click)="showVerificationModal = true"
+        >
+          <p>{{ item.id }}</p>
+          <p>{{ item.description }}</p>
+          <div class="flex-box-row">
+            <i class="fa fa-plus-circle text-primary text-3xl"></i>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Reusable Modal Component -->
+  <app-verification-modal
+    [isOpen]="showVerificationModal"
+    (close)="showVerificationModal = false"
+  ></app-verification-modal>
+
+</div>

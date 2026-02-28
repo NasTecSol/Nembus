@@ -1,0 +1,519 @@
+import { CommonModule } from '@angular/common';
+import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Router } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { ItemSidebarComponent } from '../item-sidebar/item-sidebar.component';
+import { Product, ProductPackage, ProductService } from '../../../../core/services/product.service';
+import { Store } from '@ngxs/store';
+import { Inject } from '@angular/core';
+import { CartItem } from '../../../../core/store/cart/cart.model';
+import { AddItem, RemoveItem } from '../../../../core/store/cart/cart.actions';
+import { CartState } from '../../../../core/store/cart/cart.state';
+import { ToastrService } from 'ngx-toastr';
+import { StoreService, PriceListTab } from '../../../../core/services/store.service';
+import { CartUIService } from '../../../../core/services/cart-ui.service';
+import { CartApiService } from '../../../../core/services/cart-api.service';
+import { Subscription } from 'rxjs';
+
+interface Category {
+    id: number;
+    name: string;
+    image: string;
+}
+
+interface UOMConversion {
+    from_uom_code: string;
+    from_uom_name: string;
+    to_uom_code: string;
+    to_uom_name: string;
+    conversion_factor: number;
+}
+
+@Component({
+    selector: 'app-itemsgrid',
+    standalone: true,
+    imports: [CommonModule, ItemSidebarComponent, FormsModule],
+    templateUrl: './itemsgrid.component.html',
+})
+export class ItemsgridComponent implements OnInit, OnDestroy {
+    public products: Product[] = [];
+    public filteredProducts: Product[] = [];
+    public isLoading: boolean = false;
+    public isCategoriesLoading: boolean = false;
+    
+    // Modal state
+    public isModalOpen: boolean = false;
+    public selectedProduct: Product | null = null;
+    public selectedPackage: ProductPackage | null = null;
+    public selectedQuantity: number = 1;
+    
+    // UOM Conversions
+    public uomConversions: UOMConversion[] = [];
+    
+    // Dynamic categories from API
+    public categories: Category[] = [];
+
+    // Default category images fallback
+    private defaultImages: { [key: number]: string } = {
+        1: './assets/images/products/image-1.png',
+        2: './assets/images/products/image-5.png',
+        3: './assets/images/products/image-11.png',
+        4: './assets/images/products/image-3.png',
+        5: './assets/images/products/image-2.png',
+        6: './assets/images/products/image-8.png',
+        7: './assets/images/products/image-13.png',
+        8: './assets/images/products/image-4.png',
+        9: './assets/images/products/image-7.png',
+        10: './assets/images/products/image-9.png',
+        11: './assets/images/products/image-12.png',
+        12: './assets/images/products/image-6.png',
+    };
+
+    public selectedCategory: Category | null = null;
+    public activePriceList: PriceListTab | null = null;
+
+    // Cart visibility state
+    public isCartVisible: boolean = false;
+
+    private subscriptions: Subscription[] = [];
+
+    constructor(
+        private router: Router,
+        private productService: ProductService,
+        private store: Store,
+        private toasty: ToastrService,
+        private storeService: StoreService,
+        private cartUIService: CartUIService,
+        private cartApi: CartApiService
+    ) {}
+
+    async ngOnInit(): Promise<void> {
+        // Ensure ProductService has the latest store_id
+        const storeId = this.productService.getStoreId();
+        console.log('📍 ItemsGrid initialized with store_id:', storeId);
+
+        // Subscribe to cart visibility
+        this.subscriptions.push(
+            this.cartUIService.cartVisible$.subscribe(visible => {
+                this.isCartVisible = visible;
+                console.log('✅ Cart visibility changed:', visible);
+            })
+        );
+
+        // Subscribe to active price list changes
+        this.subscriptions.push(
+            this.storeService.activePriceList$.subscribe(async (priceList) => {
+                this.activePriceList = priceList;
+                console.log('✅ Active price list changed in itemsgrid:', priceList);
+                
+                // Reload products when price list changes
+                if (this.selectedCategory) {
+                    await this.loadProductsByCategory(this.selectedCategory.id);
+                }
+            })
+        );
+
+        // Load categories first
+        await this.loadCategories();
+        
+        // Then load all products for the default "All" category
+        if (this.selectedCategory) {
+            await this.loadProductsByCategory(this.selectedCategory.id);
+        }
+    }
+
+    ngOnDestroy(): void {
+        this.subscriptions.forEach(s => s.unsubscribe());
+    }
+
+    // Load categories from API
+    async loadCategories(): Promise<void> {
+        this.isCategoriesLoading = true;
+        try {
+            const apiCategories = await this.productService.getCategories();
+            
+            // Add "All" category at the beginning
+            this.categories = [
+                { 
+                    id: 0, 
+                    name: 'All', 
+                    image: this.defaultImages[1] || './assets/images/products/image-1.png' 
+                },
+                ...apiCategories.map((cat: any, index: number) => ({
+                    id: cat.category_id || cat.id,
+                    name: cat.category_name || cat.name,
+                    image: cat.image_url || this.defaultImages[cat.category_id] || this.defaultImages[index + 1] || './assets/images/products/image-1.png'
+                }))
+            ];
+            
+            // Select "All" category by default
+            this.selectedCategory = this.categories[0];
+            
+            console.log('Loaded categories:', this.categories);
+        } catch (error) {
+            console.error('Error loading categories:', error);
+            this.toasty.error('Failed to load categories');
+            
+            // Fallback to hardcoded categories
+            this.categories = [
+                { id: 0, name: 'All', image: './assets/images/products/image-1.png' },
+                { id: 2, name: 'Fruits', image: './assets/images/products/image-5.png' },
+                { id: 3, name: 'Vegetables', image: './assets/images/products/image-11.png' },
+                { id: 4, name: 'Bakery', image: './assets/images/products/image-3.png' },
+                { id: 5, name: 'Dairy & Eggs', image: './assets/images/products/image-2.png' },
+            ];
+            this.selectedCategory = this.categories[0];
+        } finally {
+            this.isCategoriesLoading = false;
+        }
+    }
+
+    // Load products by category and filter by active price list
+    async loadProductsByCategory(categoryId: number): Promise<void> {
+        this.isLoading = true;
+        try {
+            let allProducts: Product[] = [];
+
+            if (categoryId === 0) {
+                // Load all products
+                allProducts = await this.productService.getProducts();
+            } else {
+                // Load products for specific category
+                allProducts = await this.productService.getProductsByCategory(categoryId);
+            }
+            
+            // Filter products based on active price list
+            if (this.activePriceList) {
+                this.products = this.filterProductsByPriceList(allProducts, this.activePriceList);
+                console.log(`✅ Filtered ${this.products.length} products for price list: ${this.activePriceList.name}`);
+            } else {
+                this.products = allProducts;
+            }
+            
+            this.filteredProducts = this.products;
+            console.log(`Loaded ${this.products.length} products for category ${categoryId}`);
+        } catch (error) {
+            console.error('Error loading products:', error);
+            this.toasty.error('Failed to load products');
+        } finally {
+            this.isLoading = false;
+        }
+    }
+
+    /**
+     * Filter products to only show packages matching the active price list
+     */
+    private filterProductsByPriceList(products: Product[], priceList: PriceListTab): Product[] {
+        return products.map(product => {
+            // Filter packages to only include those matching the active price list
+            const filteredPackages = (product.packages || []).filter((pkg: any) => {
+                return pkg.price_list_id === priceList.id;
+            });
+
+            // Only include product if it has at least one package for this price list
+            if (filteredPackages.length > 0) {
+                return {
+                    ...product,
+                    packages: filteredPackages,
+                    // Update price to be from the first package in this price list
+                    price: filteredPackages[0].price
+                };
+            }
+            return null;
+        }).filter(p => p !== null) as Product[];
+    }
+
+    // Select category and load its products
+    selectCategory(cat: Category): void {
+        this.selectedCategory = cat;
+        this.loadProductsByCategory(cat.id);
+        console.log(`Selected category: ${cat.name} (ID: ${cat.id})`);
+    }
+
+    // Check if product has multiple packages
+    hasMultiplePackages(product: Product): boolean {
+        return (product.packages?.length ?? 0) > 1;
+    }
+
+    // Handle product click - open modal if multiple packages, otherwise add directly
+    onProductClick(product: Product): void {
+        if (this.hasMultiplePackages(product)) {
+            this.openProductModal(product);
+        } else {
+            this.addToCart(product);
+        }
+    }
+
+    // Open the product options modal
+    openProductModal(product: Product): void {
+        this.selectedProduct = product;
+        this.selectedPackage = null;
+        this.selectedQuantity = 1;
+        
+        // Load UOM conversions from product metadata
+        const backendProduct = (product as any).__backend_data;
+        this.uomConversions = backendProduct?.product_uom_conversions || [];
+        
+        this.isModalOpen = true;
+        console.log('Opening modal for product:', product);
+        console.log('UOM Conversions:', this.uomConversions);
+    }
+
+    // Close the modal
+    closeModal(): void {
+        this.isModalOpen = false;
+        this.selectedProduct = null;
+        this.selectedPackage = null;
+        this.selectedQuantity = 1;
+        this.uomConversions = [];
+    }
+
+    // Select a package option in the modal
+    selectPackageOption(pkg: ProductPackage): void {
+        this.selectedPackage = this.selectedPackage === pkg ? null : pkg;
+        
+        // Set default quantity to min_quantity when package is selected
+        if (this.selectedPackage) {
+            this.selectedQuantity = this.selectedPackage.min_quantity;
+        } else {
+            this.selectedQuantity = 1;
+        }
+    }
+
+    // Check if a package is selected
+    isPackageSelected(pkg: ProductPackage): boolean {
+        return this.selectedPackage === pkg;
+    }
+
+    // Increase quantity
+    increaseQuantity(): void {
+        if (this.selectedPackage) {
+            const max = this.selectedPackage.max_quantity;
+            if (!max || this.selectedQuantity < max) {
+                this.selectedQuantity += this.selectedPackage.min_quantity;
+            }
+        } else {
+            this.selectedQuantity++;
+        }
+    }
+
+    // Decrease quantity
+    decreaseQuantity(): void {
+        if (this.selectedPackage) {
+            const newQty = this.selectedQuantity - this.selectedPackage.min_quantity;
+            if (newQty >= this.selectedPackage.min_quantity) {
+                this.selectedQuantity = newQty;
+            }
+        } else {
+            if (this.selectedQuantity > 1) {
+                this.selectedQuantity--;
+            }
+        }
+    }
+
+    // Get UOM conversion info for a package
+    getUOMConversionInfo(pkg: ProductPackage): string {
+        if (!this.uomConversions || this.uomConversions.length === 0) {
+            return '';
+        }
+
+        const conversionStrings: string[] = [];
+
+        // Find all conversions involving this UOM
+        for (const conv of this.uomConversions) {
+            // If this UOM converts TO another (e.g., CAN → ML means 1 Can = 330 ML)
+            if (conv.from_uom_code === pkg.uom_code) {
+                conversionStrings.push(
+                    `1 ${conv.from_uom_name} = ${conv.conversion_factor} ${conv.to_uom_name}${conv.conversion_factor > 1 ? 's' : ''}`
+                );
+            }
+            // If another UOM converts TO this (e.g., PACK → CAN means 1 Pack = 6 Cans)
+            else if (conv.to_uom_code === pkg.uom_code) {
+                conversionStrings.push(
+                    `1 ${conv.from_uom_name} = ${conv.conversion_factor} ${conv.to_uom_name}${conv.conversion_factor > 1 ? 's' : ''}`
+                );
+            }
+        }
+
+        return conversionStrings.join(' • ');
+    }
+
+    // Get hierarchical breakdown for package (e.g., "1 Carton = 4 Packs = 24 Cans")
+    getPackageBreakdown(pkg: ProductPackage): string {
+        if (!this.uomConversions || this.uomConversions.length === 0) {
+            return '';
+        }
+
+        const breakdown: string[] = [`1 ${pkg.uom_name}`];
+        let currentUom = pkg.uom_code;
+        const visited = new Set<string>();
+        
+        // Build chain of conversions
+        while (true) {
+            visited.add(currentUom);
+            
+            // Find conversion from current UOM
+            const conv = this.uomConversions.find(
+                c => c.from_uom_code === currentUom && !visited.has(c.to_uom_code)
+            );
+            
+            if (!conv) break;
+            
+            // Calculate total
+            const lastNum = this.extractNumber(breakdown[breakdown.length - 1]);
+            const total = lastNum * conv.conversion_factor;
+            
+            breakdown.push(`${total} ${conv.to_uom_name}${total > 1 ? 's' : ''}`);
+            currentUom = conv.to_uom_code;
+        }
+
+        return breakdown.length > 1 ? breakdown.join(' = ') : '';
+    }
+
+    // Helper to extract number from string like "24 Cans"
+    private extractNumber(str: string): number {
+        const match = str.match(/\d+/);
+        return match ? parseInt(match[0], 10) : 1;
+    }
+
+    // Add selected package to cart from modal
+    addSelectedPackageToCart(): void {
+        if (!this.selectedProduct || !this.selectedPackage) {
+            this.toasty.warning('Please select a package option');
+            return;
+        }
+
+        if (this.selectedQuantity < this.selectedPackage.min_quantity) {
+            this.toasty.warning(`Minimum quantity is ${this.selectedPackage.min_quantity}`);
+            return;
+        }
+
+        this.addToCartWithPackage(this.selectedProduct, this.selectedPackage, this.selectedQuantity);
+        this.closeModal();
+    }
+
+    // Add to cart with specific package and quantity
+    async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: number): Promise<void> {
+        // Guard: cart must be initialized (customer must be added first)
+        const cartState = this.store.selectSnapshot(CartState.selectCart);
+        const cartId = cartState?.cartId;
+
+        if (!cartId) {
+            this.toasty.warning('Please add a customer first to start the cart');
+            return;
+        }
+
+        if (product.stockQuantity > 0) {
+            const cartItem: CartItem = {
+                id: product.id,
+                name: product.name,
+                quantity: quantity,
+                price: pkg.price,
+                barcode: pkg.barcodes[0] || product.barcode,
+                itemNo: product.itemNo,
+                size: `${pkg.uom_name} (${pkg.uom_code})`,
+                category: product.category,
+            };
+
+            // 1. Optimistic local update
+            this.store.dispatch(new AddItem(cartItem));
+            this.toasty.success(`Added ${quantity} ${pkg.uom_name}(s) to cart`);
+
+            // 2. Persist to backend
+            try {
+                await this.cartApi.addItemToCart(cartId, {
+                    product_id: product.id,
+                    product_variant_id: 0,
+                    quantity: quantity,
+                    uom_id: pkg.uom_id ?? 1,
+                    price_list_id: this.activePriceList?.id ?? 1,
+                });
+            } catch (err: any) {
+                console.error('❌ Failed to add item to cart API:', err);
+                this.toasty.error('Failed to sync item with server. Please try again.');
+                // Revert: remove the optimistically added item
+                this.store.dispatch(new RemoveItem(product.id));
+            }
+        } else {
+            this.toasty.warning('Product out of stock');
+        }
+    }
+
+    // Original add to cart method (for products without multiple packages)
+    async addToCart(product: Product): Promise<void> {
+        // Guard: cart must be initialized (customer must be added first)
+        const cartState = this.store.selectSnapshot(CartState.selectCart);
+        const cartId = cartState?.cartId;
+
+        if (!cartId) {
+            this.toasty.warning('Please add a customer first to start the cart');
+            return;
+        }
+
+        const matchedProduct = this.products.find((p) => p.id === product.id);
+
+        if (matchedProduct && matchedProduct.stockQuantity > 0) {
+            if (matchedProduct.packages && matchedProduct.packages.length > 0) {
+                const defaultPackage = matchedProduct.packages[0];
+                await this.addToCartWithPackage(matchedProduct, defaultPackage, defaultPackage.min_quantity);
+            } else {
+                const cartItem: CartItem = {
+                    id: matchedProduct.id,
+                    name: matchedProduct.name,
+                    quantity: 1,
+                    price: matchedProduct.price,
+                    barcode: matchedProduct.barcode,
+                    itemNo: matchedProduct.itemNo,
+                    size: matchedProduct.size,
+                    category: matchedProduct.category,
+                };
+
+                // 1. Optimistic local update
+                this.store.dispatch(new AddItem(cartItem));
+                this.toasty.success('Product added to cart');
+
+                // 2. Persist to backend
+                try {
+                    await this.cartApi.addItemToCart(cartId, {
+                        product_id: matchedProduct.id,
+                        product_variant_id: 0,
+                        quantity: 1,
+                        uom_id: 1,
+                        price_list_id: this.activePriceList?.id ?? 1,
+                    });
+                } catch (err: any) {
+                    console.error('❌ Failed to add item to cart API:', err);
+                    this.toasty.error('Failed to sync item with server. Please try again.');
+                    this.store.dispatch(new RemoveItem(matchedProduct.id));
+                }
+            }
+        } else {
+            this.toasty.warning('Product out of stock');
+        }
+    }
+
+    // Helper: Get package label
+    getPackageLabel(pkg: ProductPackage): string {
+        return `${pkg.uom_name} (${pkg.uom_code})`;
+    }
+
+    // Helper: Format price
+    formatPrice(price: number, currencyCode: string = 'SAR'): string {
+        return `${currencyCode} ${price.toFixed(2)}`;
+    }
+
+    // Helper: Get package description
+    getPackageDescription(pkg: ProductPackage): string {
+        let desc = `Min: ${pkg.min_quantity}`;
+        if (pkg.max_quantity) {
+            desc += ` | Max: ${pkg.max_quantity}`;
+        }
+        return desc;
+    }
+
+    // TrackBy function for better performance
+    trackByPackage(index: number, pkg: ProductPackage): string {
+        const priceListId = (pkg as any).price_list_id ?? 0;
+        return `${pkg.uom_id}-${priceListId}-${index}`;
+    }
+}

@@ -1,0 +1,289 @@
+<div class="mt-5 mx-4 min-h-screen">
+  <div class="dashboard-card border-secondary border-1 mb-15 rounded-2xl px-6 py-3 shadow">
+    <!-- Page Title Section -->
+    <div class="px-4 flex items-center gap-3">
+      <div>
+        <button (click)="goBack()">
+          <i class="fa fa-circle-chevron-left btn-back"></i>
+        </button>
+      </div>
+      <h2>Register</h2>
+    </div>
+
+    <form #registerForm="ngForm" (ngSubmit)="submit(registerForm)">
+      <div class="mb-6 px-5 md:pb-10">
+        <!-- User Details -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>First Name <span class="text-red">*</span></label>
+            <input
+              class="form-input border-white-light"
+              type="text"
+              name="firstName"
+              [(ngModel)]="user.firstName"
+              placeholder="Enter First Name"
+              required
+              #firstName="ngModel"
+            />
+            <div *ngIf="firstName.invalid && (firstName.touched || registerForm.submitted)" class="error-message">
+              <span *ngIf="firstName.errors?.['required']">First Name is required</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Surname <span class="text-red">*</span></label>
+            <input
+              class="form-input border-white-light"
+              type="text"
+              name="surname"
+              [(ngModel)]="user.surname"
+              placeholder="Enter Surname"
+              required
+              #surname="ngModel"
+            />
+            <div *ngIf="surname.invalid && (surname.touched || registerForm.submitted)" class="error-message">
+              <span *ngIf="surname.errors?.['required']">Surname is required</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Email <span class="text-red">*</span></label>
+            <input
+              class="form-input border-white-light"
+              type="email"
+              name="email"
+              [(ngModel)]="user.email"
+              placeholder="Enter Email"
+              required
+              pattern="[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,4}"
+              #email="ngModel"
+            />
+            <div *ngIf="email.invalid && (email.touched || registerForm.submitted)" class="error-message">
+              <span *ngIf="email.errors?.['required']">Email is required</span>
+              <span *ngIf="email.errors?.['pattern']">Enter a valid email</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Phone & Login -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Phone Number</label>
+            <div class="border-white-light mt-2 p-2 py-3 flex items-center rounded border">
+              <!-- Country select -->
+              <select
+                class="border-white-light block bg-white outline-none"
+                [(ngModel)]="user.phoneNumber.countryCode"
+                name="countryCode"
+                (change)="updateFullNumber()"
+              >
+                <option *ngFor="let country of countries" [value]="country.code">
+                  {{ country.flag }} &nbsp; {{ country.code }} ({{ country.dial_code }})
+                </option>
+              </select>
+
+              <!-- Number input -->
+              <input
+                class="block w-full rounded outline-none"
+                type="text"
+                [(ngModel)]="rawNumber"
+                name="phoneNumber"
+                pattern="^[0-9]{7,15}$"
+                (input)="updateFullNumber()"
+                #phoneNumber="ngModel"
+              />
+            </div>
+            <!-- Validation -->
+            <div *ngIf="phoneNumber.invalid && (phoneNumber.touched || registerForm.submitted)" class="error-message">
+              <span *ngIf="phoneNumber.errors?.['pattern']">Phone number must be 7–15 digits</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Login ID</label>
+            <input
+              class="form-input border-white-light"
+              type="text"
+              name="loginId"
+              [(ngModel)]="user.loginId"
+              placeholder="ID"
+              minlength="3"
+              #loginId="ngModel"
+            />
+            <div *ngIf="loginId.invalid && (loginId.touched || registerForm.submitted)" class="error-message">
+              <span *ngIf="loginId.errors?.['minlength']">Minimum 3 characters</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Password <span class="text-red">*</span></label>
+            <input
+              class="form-input border-white-light"
+              type="password"
+              name="password"
+              [(ngModel)]="user.password"
+              placeholder="Enter Password"
+              required
+              minlength="6"
+              #password="ngModel"
+            />
+            <div *ngIf="password.invalid && (password.touched || registerForm.submitted)" class="error-message">
+              <span *ngIf="password.errors?.['required']">Password is required</span>
+              <span *ngIf="password.errors?.['minlength']">Minimum 6 characters</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Address -->
+        <div class="form-row">
+          <div class="form-group md:col-span-2">
+            <label>Address</label>
+            <input
+              class="form-input border-white-light"
+              type="text"
+              name="address"
+              [(ngModel)]="user.address"
+              placeholder="Enter Address"
+            />
+          </div>
+
+          <div class="form-group">
+            <label>City</label>
+            <input
+              class="form-input border-white-light"
+              type="text"
+              name="city"
+              [(ngModel)]="user.city"
+              placeholder="Enter City"
+            />
+          </div>
+        </div>
+         <!-- Address 2 -->
+        <div class="form-row">
+          <div class="form-group md:col-span-2">
+            <label>Address 2</label>
+            <input
+              class="form-input border-white-light"
+              type="text"
+              name="address2"
+              [(ngModel)]="user.address2"
+              placeholder="Enter Address 2"
+            />
+          </div>
+
+          <div class="form-group flex w-full gap-5">
+            <div class="w-1/2">
+              <label class="block">State</label>
+              <input
+                class="form-input border-white-light"
+                type="text"
+                name="state"
+                [(ngModel)]="user.state"
+                placeholder="Enter State"
+              />
+            </div>
+
+            <div class="w-1/2">
+              <label class="block">ZIP</label>
+              <input
+                class="form-input border-white-light"
+                type="text"
+                name="zip"
+                [(ngModel)]="user.zip"
+                placeholder="Enter ZIP"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Auth & Security -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Auth Card No <span class="text-red">*</span></label>
+            <input
+              class="form-input border-white-light"
+              type="password"
+              name="authorizationCardNumber"
+              [(ngModel)]="user.authorizationCardNumber"
+              placeholder="Enter Card Number"
+              required
+              #authorizationCardNumber="ngModel"
+            />
+            <div *ngIf="authorizationCardNumber.invalid && (authorizationCardNumber.touched || registerForm.submitted)" class="error-message">
+              <span *ngIf="authorizationCardNumber.errors?.['required']">Card number is required</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>PIN POS <span class="text-red">*</span></label>
+            <input
+              class="form-input border-white-light"
+              type="password"
+              name="pinForPOS"
+              [(ngModel)]="user.pinForPOS"
+              placeholder="Enter PIN"
+              required
+              pattern="^[0-9]{4,6}$"
+              #pinForPOS="ngModel"
+            />
+            <div *ngIf="pinForPOS.invalid && (pinForPOS.touched || registerForm.submitted)" class="error-message">
+              <span *ngIf="pinForPOS.errors?.['required']">PIN is required</span>
+              <span *ngIf="pinForPOS.errors?.['pattern']">PIN must be 4–6 digits</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Cash Drawer</label>
+            <input
+              class="form-input border-white-light"
+              type="text"
+              name="cashDrawer"
+              [(ngModel)]="user.cashDrawer"
+              placeholder="Enter Drawer"
+            />
+          </div>
+        </div>
+
+        <!-- Biometrics -->
+        <div class="form-row">
+          <div class="form-group">
+            <label class="mb-2 block">Biometrics <span class="text-red">*</span></label>
+            <div class="relative">
+              <input
+                class="form-input border-white-light"
+                type="text"
+                name="biometrics[0].data"
+                [(ngModel)]="user.biometrics[0].data"
+                placeholder="Add Fingerprints"
+                required
+                #biometrics="ngModel"
+              />
+              <span class="absolute inset-y-0 right-2 flex items-center pl-3">
+                <i class="fas fa-fingerprint text-slate-gray text-2xl"></i>
+              </span>
+            </div>
+            <div *ngIf="biometrics.invalid && (biometrics.touched || registerForm.submitted)" class="error-message">
+              <span *ngIf="biometrics.errors?.['required']">Biometrics is required</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Submit Button -->
+      <div class="form-group flex justify-center my-3 md:mt-10">
+        <button 
+          type="submit" 
+          class="btn-primary h-12 min-w-36 flex items-center justify-center gap-2"
+          [disabled]="isSubmitting">
+          <ng-container *ngIf="!isSubmitting; else loading">
+            Submit
+          </ng-container>
+          <ng-template #loading>
+            <span class="loader"></span>
+            Processing...
+          </ng-template>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

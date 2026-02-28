@@ -1,0 +1,46 @@
+<div *ngIf="isOpen" class="fixed inset-0 bg-black/10 bg-opacity-50 flex items-center justify-center z-50" (click)="onOverlayClick($event)">
+
+  <div class="relative overflow-y-auto h-[600px] min-w-[760px] bg-secondary py-1 text-center shadow-lg"
+    style="clip-path: polygon(0% 0%, 100% 0%, 100% 80%, 76% 87%, 71% 100%, 62% 89%, 0 83%);"  (click)="$event.stopPropagation()">
+    <div class="px-5 pb-36">
+
+      <div class="flex-box-row-between mt-5">
+        <h1 class="text-lg font-bold">Draft Orders</h1>
+        <button (click)="closeModal()" class="flex-box-row w-6 h-6 bg-black rounded-full">
+          <i class="fa fa-times text-white"></i>
+        </button>
+      </div>
+      <div class="table-wrapper overflow-y-auto shadow-none p-0">
+        <table class="bill-table">
+          <thead>
+            <tr>
+              <th class="p-0">Order Number</th>
+              <th>List of Items</th>
+              <th>Price</th>
+              <th>Customer Name</th>
+              <th>Bill Date & Time</th>
+            </tr>
+          </thead>
+          <tbody>
+             <tr *ngIf="data.length === 0">
+               <td colspan="5">
+               <div class="flex-box-row">
+                 No Draft Order.
+               </div>
+               </td>
+             </tr>
+              <tr *ngFor="let order of data" class="cursor-default">
+                <td class="p-0">{{ order.orderNumber }}</td>
+                <td>{{ order.itemCount }}</td>
+                <td>{{ order.price }}</td>
+                <td>{{ order.customerName }}</td>
+                <td>{{ order.billDateTime }}</td>
+              </tr>
+           </tbody>
+
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>

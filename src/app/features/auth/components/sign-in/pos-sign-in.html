@@ -1,0 +1,490 @@
+<!-- pos-sign-in.html -->
+<div class="grad-vertical-tb flex h-screen flex-col md:flex-row">
+  <!-- Left container - Dynamic content based on login type -->
+  <div class="flex-box-col h-full w-full gap-5 p-8 md:w-3/3 md:gap-10">
+    <!-- Normal Login Left Side -->
+    <div *ngIf="!showCashierLogin">
+      <h1 class="text-center text-3xl font-[400] text-white md:text-5xl">
+        Need full control over your business operations?
+        <br />
+        <span class="text-primary font-[800]">NASPOS</span> <br />
+        powers everything behind your POS.
+      </h1>
+    </div>
+
+    <!-- Cashier Login Left Side -->
+    <div *ngIf="showCashierLogin" class="flex flex-col items-center justify-center h-full gap-8">
+      <div class="text-center">
+        <div class="mb-6 flex justify-center">
+          <div class="rounded-full bg-white/10 p-8 backdrop-blur-sm">
+            <i class="fas fa-cash-register text-6xl text-white md:text-8xl"></i>
+          </div>
+        </div>
+        <h1 class="text-3xl font-[400] text-white md:text-5xl mb-4">
+          Quick & Secure
+          <br />
+          <span class="text-primary font-[800]">Cashier Access</span>
+        </h1>
+        <p class="text-white/80 text-lg md:text-xl mt-4 max-w-md mx-auto">
+          Fast login for your cashiers to start processing transactions immediately
+        </p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-6 max-w-md w-full">
+        <div class="text-center">
+          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-4 mb-2">
+            <i class="fas fa-bolt text-3xl text-white"></i>
+          </div>
+          <p class="text-white/90 text-sm">Quick Login</p>
+        </div>
+        <div class="text-center">
+          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-4 mb-2">
+            <i class="fas fa-shield-alt text-3xl text-white"></i>
+          </div>
+          <p class="text-white/90 text-sm">Secure Access</p>
+        </div>
+        <div class="text-center">
+          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-4 mb-2">
+            <i class="fas fa-users text-3xl text-white"></i>
+          </div>
+          <p class="text-white/90 text-sm">Multi-Cashier</p>
+        </div>
+        <div class="text-center">
+          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-4 mb-2">
+            <i class="fas fa-clock text-3xl text-white"></i>
+          </div>
+          <p class="text-white/90 text-sm">24/7 Ready</p>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="!showCashierLogin">
+      <img src="../../../../../assets/images/logo-curved.svg" alt="Logo" class="h-50 w-50" />
+    </div>
+  </div>
+
+  <!-- Right container -->
+  <div
+    class="flex-box-row h-full w-full rounded-t-2xl bg-white p-4 md:p-8 md:w-2/3 md:rounded-tl-[50px] md:rounded-tr-none md:rounded-br-none md:rounded-bl-[50px] overflow-y-auto"
+  >
+    <div class="flex w-full flex-col justify-center gap-4 p-2 sm:w-3/4 md:gap-8 lg:w-1/2 mx-auto">
+      <!-- Welcome Screen (shown when form is hidden) -->
+      <div *ngIf="!showLoginForm" class="flex flex-col items-center gap-6 md:gap-8">
+        <!-- Welcome Text -->
+        <div class="text-center">
+          <h1 class="text-2xl md:text-4xl font-bold text-selectedobj mb-2 md:mb-3">
+            Welcome Back!
+          </h1>
+          <p class="text-gray-600 text-sm md:text-lg">
+            Please select your organization to continue
+          </p>
+        </div>
+
+        <!-- Tenant Selection Dropdown -->
+        <div class="relative w-full max-w-xs">
+          <button
+            class="btn-primary w-full flex items-center justify-center text-sm md:text-base"
+            (click)="toggleDropdown()"
+            [disabled]="loadingTenants"
+          >
+            <span *ngIf="loadingTenants">Loading...</span>
+            <span *ngIf="!loadingTenants">
+              {{ selectedTenant ? selectedTenant.tenant_name : 'Select Organization' }}
+            </span>
+            <span class="ml-2" *ngIf="!loadingTenants">{{ showDropdown ? '▲' : '▼' }}</span>
+          </button>
+
+          <!-- Dropdown Menu -->
+          <div
+            *ngIf="showDropdown && !loadingTenants"
+            class="absolute top-full left-0 right-0 mt-2 w-full rounded-lg bg-white shadow-lg border border-gray-200 z-10 overflow-hidden max-h-60 overflow-y-auto"
+          >
+            <ul class="py-1">
+              <li
+                *ngFor="let tenant of tenants"
+                class="px-4 py-3 hover:bg-gray-100 cursor-pointer transition-colors duration-150 border-b border-gray-100 last:border-b-0"
+                (click)="selectTenant(tenant)"
+              >
+                <div class="flex flex-col">
+                  <span class="text-gray-800 font-medium text-sm md:text-base">{{ tenant.tenant_name }}</span>
+                  <span class="text-gray-500 text-xs">{{ tenant.slug }}</span>
+                </div>
+              </li>
+
+              <!-- Empty state -->
+              <li *ngIf="tenants.length === 0" class="px-4 py-3 text-gray-500 text-center text-sm">
+                No organizations found
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Error message -->
+        <p *ngIf="errorMsg && !showLoginForm" class="text-red-500 text-xs md:text-sm text-center">
+          {{ errorMsg }}
+        </p>
+      </div>
+
+      <!-- Normal Login Form -->
+      <div *ngIf="showLoginForm && !showCashierLogin" class="animate-fadeIn">
+        <!-- Selected Tenant Info -->
+        <div class="mb-3 md:mb-4 p-2 md:p-3 bg-gray-50 rounded-lg border border-gray-200">
+          <p class="text-xs text-gray-500 mb-1">Logging in to:</p>
+          <p class="text-xs md:text-sm font-semibold text-selectedobj">{{ selectedTenant?.tenant_name }}</p>
+        </div>
+
+        <p class="mb-4 md:mb-6 text-center text-xl md:text-2xl font-semibold md:text-left text-selectedobj">
+          Sign In
+        </p>
+
+        <div class="flex flex-col gap-y-4 md:gap-y-6">
+          <!-- Email field -->
+          <div class="flex flex-col">
+            <input
+              type="email"
+              class="login-input-field text-sm md:text-base"
+              placeholder="Email"
+              pattern="[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,4}"
+              required
+              [(ngModel)]="email"
+              name="email"
+            />
+          </div>
+
+          <!-- Password field -->
+          <div class="flex flex-col">
+            <input
+              type="password"
+              class="login-input-field text-sm md:text-base"
+              placeholder="Password"
+              minlength="6"
+              required
+              [(ngModel)]="password"
+              name="password"
+            />
+          </div>
+        </div>
+
+        <!-- Submit Button -->
+        <div class="mt-4 md:mt-6">
+          <button class="btn-primary w-full text-sm md:text-base" (click)="onLogin()">
+            Login
+          </button>
+
+          <p *ngIf="errorMsg" class="text-red-500 mt-2 md:mt-3 text-center text-xs md:text-sm">
+            {{ errorMsg }}
+          </p>
+
+          <!-- Cashier Login Link -->
+          <button
+            class="mt-3 md:mt-4 w-full text-center text-xs md:text-sm text-primary hover:text-selectedobj transition-colors duration-150 flex items-center justify-center gap-2"
+            (click)="switchToCashierLogin()"
+          >
+            <span>Login as a Cashier</span>
+            <i class="fas fa-arrow-right"></i>
+          </button>
+
+          <!-- Back button -->
+          <button
+            class="mt-2 text-xs md:text-sm text-gray-600 hover:text-selectedobj w-full text-center transition-colors duration-150"
+            (click)="goBack()"
+          >
+            ← Change organization
+          </button>
+        </div>
+      </div>
+
+      <!-- Cashier Login Flow -->
+      <div *ngIf="showLoginForm && showCashierLogin" class="animate-fadeIn">
+        <!-- Breadcrumb Progress -->
+        <div class="mb-4 md:mb-6">
+          <div class="flex items-center justify-center gap-2 text-xs md:text-sm">
+            <span
+              class="font-medium"
+              [class.text-selectedobj]="cashierStep === 'store'"
+              [class.text-gray-400]="cashierStep !== 'store'"
+            >
+              1. Store
+            </span>
+            <i class="fas fa-chevron-right text-gray-300"></i>
+            <span
+              class="font-medium"
+              [class.text-selectedobj]="cashierStep === 'terminal'"
+              [class.text-gray-400]="cashierStep !== 'terminal'"
+            >
+              2. Terminal
+            </span>
+            <i class="fas fa-chevron-right text-gray-300"></i>
+            <span
+              class="font-medium"
+              [class.text-selectedobj]="cashierStep === 'cashier'"
+              [class.text-gray-400]="cashierStep !== 'cashier'"
+            >
+              3. Cashier
+            </span>
+            <i class="fas fa-chevron-right text-gray-300"></i>
+            <span
+              class="font-medium"
+              [class.text-selectedobj]="cashierStep === 'login'"
+              [class.text-gray-400]="cashierStep !== 'login'"
+            >
+              4. Login
+            </span>
+          </div>
+        </div>
+
+        <!-- Selected Tenant Info -->
+        <div class="mb-3 md:mb-4 p-2 md:p-3 bg-blue-50 rounded-lg border border-blue-200">
+          <p class="text-xs text-selectedobj mb-1">
+            <i class="fas fa-cash-register mr-1"></i>
+            Cashier login to:
+          </p>
+          <p class="text-xs md:text-sm font-semibold text-selectedobj">{{ selectedTenant?.tenant_name }}</p>
+        </div>
+
+        <!-- STEP 1: Store Selection -->
+        <div *ngIf="cashierStep === 'store'">
+          <p class="mb-3 md:mb-4 text-center text-lg md:text-xl font-semibold text-selectedobj">
+            Select Store
+          </p>
+
+          <!-- Loading State -->
+          <div *ngIf="loadingStores" class="text-center py-6">
+            <i class="fas fa-spinner fa-spin text-primary text-2xl"></i>
+            <p class="text-sm text-gray-500 mt-2">Loading stores...</p>
+          </div>
+
+          <!-- Store List -->
+          <div *ngIf="!loadingStores" class="space-y-2 max-h-64 overflow-y-auto">
+            <button
+              *ngFor="let store of stores"
+              type="button"
+              (click)="selectStore(store)"
+              class="w-full p-3 text-left rounded-lg border-2 border-gray-200 hover:border-selectedobj transition-all duration-150"
+            >
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="font-medium text-sm md:text-base">{{ store.name }}</p>
+                  <p class="text-xs text-gray-500 mt-1">{{ store.code }}</p>
+                </div>
+                <i class="fas fa-chevron-right text-gray-400"></i>
+              </div>
+            </button>
+
+            <!-- Empty State -->
+            <div *ngIf="stores.length === 0" class="text-center py-8 text-gray-500">
+              <i class="fas fa-store-slash text-3xl mb-2"></i>
+              <p class="text-sm">No stores found</p>
+            </div>
+          </div>
+
+          <!-- Back button -->
+          <button
+            class="mt-4 text-xs md:text-sm text-gray-600 hover:text-selectedobj w-full text-center transition-colors duration-150"
+            (click)="switchToNormalLogin()"
+          >
+            ← Back to normal login
+          </button>
+        </div>
+
+        <!-- STEP 2: Terminal Selection -->
+        <div *ngIf="cashierStep === 'terminal'">
+          <p class="mb-3 md:mb-4 text-center text-lg md:text-xl font-semibold text-selectedobj">
+            Select Terminal
+          </p>
+
+          <div class="mb-3 p-2 bg-gray-50 rounded-lg border border-gray-200">
+            <p class="text-xs text-gray-500">Selected Store:</p>
+            <p class="text-sm font-semibold text-gray-800">{{ selectedStore?.name }}</p>
+          </div>
+
+          <!-- Loading State -->
+          <div *ngIf="loadingTerminals" class="text-center py-6">
+            <i class="fas fa-spinner fa-spin text-primary text-2xl"></i>
+            <p class="text-sm text-gray-500 mt-2">Loading terminals...</p>
+          </div>
+
+          <!-- Terminal List -->
+          <div *ngIf="!loadingTerminals" class="space-y-2 max-h-64 overflow-y-auto">
+            <button
+              *ngFor="let terminal of terminals"
+              type="button"
+              (click)="selectTerminal(terminal)"
+              class="w-full p-3 text-left rounded-lg border-2 border-gray-200 hover:border-selectedobj transition-all duration-150"
+            >
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="font-medium text-sm md:text-base">{{ terminal.terminal_name }}</p>
+                  <p class="text-xs text-gray-500 mt-1">
+                    {{ terminal.terminal_code }} • {{ terminal.device_id }}
+                  </p>
+                </div>
+                <i class="fas fa-chevron-right text-gray-400"></i>
+              </div>
+            </button>
+
+            <!-- Empty State -->
+            <div *ngIf="terminals.length === 0" class="text-center py-8 text-gray-500">
+              <i class="fas fa-cash-register text-3xl mb-2"></i>
+              <p class="text-sm">No terminals found for this store</p>
+            </div>
+          </div>
+
+          <!-- Back button -->
+          <button
+            class="mt-4 text-xs md:text-sm text-gray-600 hover:text-selectedobj w-full text-center transition-colors duration-150"
+            (click)="goBackCashierStep()"
+          >
+            ← Back to store selection
+          </button>
+        </div>
+
+        <!-- STEP 3: Cashier Selection -->
+        <div *ngIf="cashierStep === 'cashier'">
+          <p class="mb-3 md:mb-4 text-center text-lg md:text-xl font-semibold text-selectedobj">
+            Select Cashier
+          </p>
+
+          <div class="mb-3 p-2 bg-gray-50 rounded-lg border border-gray-200 space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-gray-500">Store:</span>
+              <span class="font-semibold text-gray-800">{{ selectedStore?.name }}</span>
+            </div>
+            <div class="flex justify-between text-xs">
+              <span class="text-gray-500">Terminal:</span>
+              <span class="font-semibold text-gray-800">{{ selectedTerminal?.terminal_name }}</span>
+            </div>
+          </div>
+
+          <!-- Loading State -->
+          <div *ngIf="loadingCashiers" class="text-center py-6">
+            <i class="fas fa-spinner fa-spin text-primary text-2xl"></i>
+            <p class="text-sm text-gray-500 mt-2">Loading cashiers...</p>
+          </div>
+
+          <!-- Cashier List -->
+          <div *ngIf="!loadingCashiers" class="space-y-2 max-h-64 overflow-y-auto">
+            <button
+              *ngFor="let cashier of cashiers"
+              type="button"
+              (click)="selectCashier(cashier)"
+              class="w-full p-3 text-left rounded-lg border-2 border-gray-200 hover:border-selectedobj transition-all duration-150"
+            >
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="font-medium text-sm md:text-base">{{ cashier.cashier_code }}</p>
+                  <p class="text-xs text-gray-500 mt-1">User ID: {{ cashier.user_id }}</p>
+                </div>
+                <i class="fas fa-chevron-right text-gray-400"></i>
+              </div>
+            </button>
+
+            <!-- Empty State -->
+            <div *ngIf="cashiers.length === 0" class="text-center py-8 text-gray-500">
+              <i class="fas fa-user-times text-3xl mb-2"></i>
+              <p class="text-sm">No cashiers found</p>
+            </div>
+          </div>
+
+          <!-- Back button -->
+          <button
+            class="mt-4 text-xs md:text-sm text-gray-600 hover:text-selectedobj w-full text-center transition-colors duration-150"
+            (click)="goBackCashierStep()"
+          >
+            ← Back to terminal selection
+          </button>
+        </div>
+
+        <!-- STEP 4: Login with PIN/Password -->
+        <div *ngIf="cashierStep === 'login'">
+          <p class="mb-3 md:mb-4 text-center text-lg md:text-xl font-semibold text-selectedobj">
+            Enter Password
+          </p>
+
+          <div class="mb-4 p-2 bg-gray-50 rounded-lg border border-gray-200 space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-gray-500">Cashier:</span>
+              <span class="font-semibold text-gray-800">{{ selectedCashier?.cashier_code }}</span>
+            </div>
+            <div class="flex justify-between text-xs">
+              <span class="text-gray-500">Terminal:</span>
+              <span class="font-semibold text-gray-800">{{ selectedTerminal?.terminal_name }}</span>
+            </div>
+          </div>
+
+          <!-- PIN/Password Input -->
+          <div class="mb-3 md:mb-4">
+            <input
+              type="password"
+              class="login-input-field w-full text-sm md:text-base"
+              placeholder="Enter password or use number pad"
+              [(ngModel)]="cashierPin"
+              (ngModelChange)="onPinChange($event)"
+              name="cashierPin"
+            />
+          </div>
+
+          <!-- Number Pad -->
+          <div class="grid grid-cols-3 gap-2 md:gap-3 mb-3 md:mb-4">
+            <button
+              *ngFor="let num of [1,2,3,4,5,6,7,8,9]"
+              type="button"
+              (click)="addDigit(num.toString())"
+              class="h-12 md:h-14 rounded-lg bg-gray-100 hover:bg-gray-200 text-lg md:text-xl font-semibold transition-colors duration-150"
+            >
+              {{ num }}
+            </button>
+
+            <button
+              type="button"
+              (click)="clearPin()"
+              class="h-12 md:h-14 rounded-lg bg-red-100 hover:bg-red-200 text-red-600 text-xs md:text-sm font-semibold transition-colors duration-150"
+            >
+              Clear
+            </button>
+
+            <button
+              type="button"
+              (click)="addDigit('0')"
+              class="h-12 md:h-14 rounded-lg bg-gray-100 hover:bg-gray-200 text-lg md:text-xl font-semibold transition-colors duration-150"
+            >
+              0
+            </button>
+
+            <button
+              type="button"
+              (click)="deleteLastDigit()"
+              class="h-12 md:h-14 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600 font-semibold transition-colors duration-150"
+            >
+              <i class="fas fa-backspace text-sm md:text-base"></i>
+            </button>
+          </div>
+
+          <!-- Login Button -->
+          <button
+            class="btn-primary w-full text-sm md:text-base"
+            (click)="onCashierLogin()"
+            [disabled]="!cashierPin || cashierPin.length === 0"
+            [class.opacity-50]="!cashierPin || cashierPin.length === 0"
+            [class.cursor-not-allowed]="!cashierPin || cashierPin.length === 0"
+          >
+            <i class="fas fa-sign-in-alt mr-2"></i>
+            Sign In
+          </button>
+
+          <p *ngIf="errorMsg" class="text-red-500 mt-2 md:mt-3 text-center text-xs md:text-sm">
+            {{ errorMsg }}
+          </p>
+
+          <!-- Back button -->
+          <button
+            class="mt-4 text-xs md:text-sm text-gray-600 hover:text-selectedobj w-full text-center transition-colors duration-150"
+            (click)="goBackCashierStep()"
+          >
+            ← Back to cashier selection
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

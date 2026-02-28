@@ -1,0 +1,153 @@
+<div class="relative">
+  <!-- Cart-creation loading overlay -->
+  <div *ngIf="isLoading" class="absolute inset-0 bg-white/80 flex items-center justify-center z-20 rounded-lg">
+    <div class="flex flex-col items-center gap-2 text-primary">
+      <i class="fas fa-circle-notch fa-spin text-3xl"></i>
+      <span class="text-sm font-semibold">Creating cart…</span>
+    </div>
+  </div>
+
+  <!-- Search Input -->
+  <div class="text-slate-gray relative rounded-lg bg-secondary mt-3">
+    <span class="absolute top-1/2 left-3 -translate-y-1/2 transform text-gray-500">
+      <i class="fas fa-search"></i>
+    </span>
+    <input
+      id="search"
+      type="text"
+      placeholder="Search customers…"
+      [(ngModel)]="searchTerm"
+      (ngModelChange)="searchCustomers()"
+      class="w-full bg-transparent py-4 pr-4 pl-10 outline-none"
+    />
+  </div>
+
+  <!-- Add/Save Buttons -->
+  <div class="flex-box-row-between mt-3">
+    <p *ngIf="showCustomers" class="text-xl font-semibold">
+      {{ isCustomersLoading ? 'Loading…' : 'Click To Add' }}
+    </p>
+    <p *ngIf="isAddCustomer" class="text-xl font-semibold">Fill all details</p>
+
+    <button
+      *ngIf="showCustomers"
+      class="btn-primary py-2"
+      (click)="addNewCustomer()"
+    >
+      Add Guest
+    </button>
+  </div>
+
+  <!-- Customers List -->
+  <div *ngIf="showCustomers">
+
+    <!-- Loading skeleton -->
+    <div *ngIf="isCustomersLoading" class="mt-2 space-y-3">
+      <div *ngFor="let _ of [1,2,3]" class="flex items-center gap-3 animate-pulse">
+        <div class="w-12 h-12 rounded-full bg-gray-200"></div>
+        <div class="flex-1 space-y-2">
+          <div class="h-3 bg-gray-200 rounded w-3/4"></div>
+          <div class="h-3 bg-gray-200 rounded w-1/2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Empty state -->
+    <div *ngIf="!isCustomersLoading && filteredCustomers.length === 0"
+         class="mt-4 flex flex-col items-center justify-center text-center py-6 text-gray-400">
+      <i class="fas fa-users text-4xl mb-2"></i>
+      <p class="font-semibold">No customers found</p>
+      <p class="text-sm mt-1">Use "Add Guest" to continue without an account</p>
+    </div>
+
+    <!-- Customer items -->
+    <ul *ngIf="!isCustomersLoading && filteredCustomers.length > 0">
+      <li
+        *ngFor="let customer of filteredCustomers"
+        class="flex items-center gap-3 my-2 cursor-pointer hover:bg-gray-50 rounded-lg px-2 py-1 transition-colors"
+        (click)="onSelectCustomer(customer)"
+      >
+        <img
+          [src]="customer.avatar"
+          alt="Avatar"
+          class="block w-12 h-12 rounded-full object-cover flex-shrink-0"
+        />
+        <div class="flex flex-col min-w-0">
+          <p class="text-dark-bold-lg truncate">{{ customer.name }}</p>
+          <p class="text-gray text-lg truncate">{{ customer.mobileNo }}</p>
+        </div>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Add Customer Form -->
+  <form
+   *ngIf="isAddCustomer"
+    id="customerForm"
+    (ngSubmit)="saveCustomer()"
+    #customerFormRef="ngForm"
+    novalidate
+   >
+    <div class="form-group">
+      <label class="text-xl font-bold">Name</label>
+      <input
+        class="custom-input"
+        type="text"
+        [(ngModel)]="customer.name"
+        placeholder="Enter name here"
+        name="name"
+        required
+        #name="ngModel"
+        pattern="^(?=.*\S).{4,}$"
+      />
+    </div>
+    <div *ngIf="name.invalid && (name.dirty || name.touched)" class="error-message">
+      <small *ngIf="name.errors?.['required']">Name is required</small>
+      <small *ngIf="name.errors?.['pattern']">Name must be at least 4 characters</small>
+    </div>
+
+    <div class="form-group">
+      <label class="text-xl font-bold">Phone Number</label>
+      <input
+        class="custom-input"
+        type="tel"
+        [(ngModel)]="customer.mobileNo"
+        name="phoneNumber"
+        placeholder="e.g. +15551234567"
+        #phone="ngModel"
+        pattern="^\+?[0-9]{7,15}$"
+        required
+      />
+    </div>
+    <div *ngIf="phone.invalid && (phone.dirty || phone.touched)" class="error-message">
+      <small *ngIf="phone.errors?.['required']">Phone number is required</small>
+      <small *ngIf="phone.errors?.['pattern']">Enter a valid phone number</small>
+    </div>
+
+    <div class="form-group">
+      <label class="text-xl font-bold">
+        Tax Number &nbsp; (Optional)
+      </label>
+      <input
+        class="custom-input"
+        type="text"
+        [(ngModel)]="customer.taxNumber"
+        placeholder="Enter tax number"
+        name="taxNumber"
+      />
+    </div>
+
+    <div class="form-group">
+      <button
+       *ngIf="isAddCustomer"
+       type="submit"
+       [disabled]="customerFormRef.invalid || isLoading"
+       class="btn-primary py-2 w-full flex items-center justify-center gap-2"
+    >
+      <i *ngIf="isLoading" class="fas fa-circle-notch fa-spin"></i>
+      <span>{{ isLoading ? 'Creating cart…' : 'Save & Start Cart' }}</span>
+    </button>
+    </div>
+
+  </form>
+</div>

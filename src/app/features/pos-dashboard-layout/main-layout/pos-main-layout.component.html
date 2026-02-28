@@ -1,0 +1,13 @@
+<!-- POS Layout Wrapper -->
+<div class="h-screen flex flex-col bg-white">
+  <!-- Header: always visible, never scrolls -->
+  <div class="flex-shrink-0">
+    <app-header></app-header>
+  </div>
+
+  <!-- Main Content: fills remaining height, scrolls internally -->
+  <div class="flex-1 overflow-y-auto">
+    <router-outlet></router-outlet>
+  </div>
+</div>
+

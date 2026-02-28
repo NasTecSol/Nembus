@@ -10,6 +10,8 @@ import { HttpLoaderFactory } from "./utils/translate-loader";
 import { AuthInterceptor } from "./core/interceptors/auth.interceptor";
 import { LoaderInterceptor } from "./core/interceptors/loader.interceptor";
 import { TenantInterceptor } from "./core/interceptors/tenant.interceptor";
+import { NgxsModule, provideStore } from "@ngxs/store";
+import { CartState } from "./core/store/cart/cart.state";
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -21,6 +23,11 @@ export const appConfig: ApplicationConfig = {
       preventDuplicates: true,
       closeButton: true,
     }),
+    importProvidersFrom(
+      NgxsModule.forRoot([CartState], {
+        developmentMode: true,
+      })
+    ),
     provideHttpClient(withInterceptorsFromDi()),
     provideRouter(routes),
     {
