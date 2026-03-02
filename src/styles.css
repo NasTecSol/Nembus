@@ -3,15 +3,15 @@
 
 @import "tailwindcss";
 
-@import "./assets/styles/global.css";
 @import "./assets/styles/theme.css";
-@import "./assets/styles/components.css";
-@import "./assets/styles/animations.css";
+@import "./assets/styles/pos/index.css";
+@import "./assets/styles/bofc/index.css";
 
-.container {
-max-width: none !important;
-width: 100% !important;
+:is(html.pos-theme, html.bofc-theme) .container {
+  max-width: none !important;
+  width: 100% !important;
 }
-.btn-submit {
-border: none !important;
+
+:is(html.pos-theme, html.bofc-theme) .btn-submit {
+  border: none !important;
 }

@@ -1,4 +1,5 @@
-import { Component } from "@angular/core";
+import { DOCUMENT } from "@angular/common";
+import { Component, Inject } from "@angular/core";
 import {
   NavigationCancel,
   NavigationEnd,
@@ -7,8 +8,8 @@ import {
   Router,
   RouterOutlet,
 } from "@angular/router";
-import { LoaderComponent } from "./shared/loader/loader.component";
 import { LoaderService } from "./core/services/loader.service";
+import { environment } from "../environments/environment";
 
 @Component({
   selector: "app-root",
@@ -19,7 +20,17 @@ import { LoaderService } from "./core/services/loader.service";
 export class AppComponent {
   public title = "backoffice-frontend";
 
-  constructor(private router: Router, private loaderService: LoaderService) {
+  constructor(
+    private router: Router,
+    private loaderService: LoaderService,
+    @Inject(DOCUMENT) private document: Document
+  ) {
+    const themeClass = environment.pos ? "pos-theme" : "bofc-theme";
+    this.document.documentElement.classList.remove("pos-theme", "bofc-theme");
+    this.document.body.classList.remove("pos-theme", "bofc-theme");
+    this.document.documentElement.classList.add(themeClass);
+    this.document.body.classList.add(themeClass);
+
     this.router.events.subscribe((event) => {
       if (event instanceof NavigationStart) {
         this.loaderService.show(); // Show loader
