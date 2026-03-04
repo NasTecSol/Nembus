@@ -37,6 +37,27 @@
             <p class="text-lg font-semibold text-gray-500">Loading products...</p>
           </div>
 
+          <!-- Active Mode Banner -->
+          <div *ngIf="!isLoading" class="mb-4 flex items-center gap-2">
+            <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Showing prices:</span>
+            <span 
+              *ngIf="currentSalesMode === 'retail'"
+              class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700 border border-blue-200">
+              <i class="fas fa-tags"></i> Retail Prices
+            </span>
+            <span 
+              *ngIf="currentSalesMode === 'wholesale'"
+              class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-700 border border-purple-200">
+              <i class="fas fa-boxes"></i> Wholesale Prices
+            </span>
+            <span 
+              *ngIf="currentSalesMode === 'all'"
+              class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600 border border-gray-200">
+              <i class="fas fa-layer-group"></i> All Prices
+            </span>
+            <span class="text-xs text-gray-400">· {{ filteredProducts.length }} products</span>
+          </div>
+
           <!-- Products Grid -->
           <div
             *ngIf="!isLoading && filteredProducts.length > 0; else noProducts"
@@ -45,8 +66,27 @@
             <button
               *ngFor="let product of filteredProducts"
               (click)="onProductClick(product)"
-              class="prod-card"
+              class="prod-card relative"
             >
+              <!-- Price list type badge -->
+              <div class="absolute top-2 left-2 z-10 flex flex-col gap-1">
+                <span
+                  *ngIf="product.packages && product.packages[0]?.price_list_type === 'promotional'"
+                  class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-500 text-white shadow">
+                  <i class="fas fa-fire-alt text-[8px]"></i> PROMO
+                </span>
+                <span
+                  *ngIf="currentSalesMode === 'all' && product.packages && product.packages[0]?.price_list_type === 'retail'"
+                  class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700">
+                  Retail
+                </span>
+                <span
+                  *ngIf="currentSalesMode === 'all' && product.packages && product.packages[0]?.price_list_type === 'wholesale'"
+                  class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-700">
+                  Wholesale
+                </span>
+              </div>
+
               <div class="flex justify-center">
                 <div class="custom-shadow bg-secondary inline-block rounded-full p-2 shadow-2xl">
                   <img

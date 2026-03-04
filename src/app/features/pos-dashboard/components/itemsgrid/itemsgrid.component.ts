@@ -9,7 +9,7 @@ import { CartItem } from '../../../../core/store/cart/cart.model';
 import { AddItem, RemoveItem, UpdateItem } from '../../../../core/store/cart/cart.actions';
 import { CartState } from '../../../../core/store/cart/cart.state';
 import { ToastrService } from 'ngx-toastr';
-import { StoreService, PriceListTab } from '../../../../core/services/store.service';
+import { StoreService, PriceListTab, SalesMode } from '../../../../core/services/store.service';
 import { CartUIService } from '../../../../core/services/cart-ui.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { Subscription } from 'rxjs';
@@ -70,6 +70,7 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
 
     public selectedCategory: Category | null = null;
     public activePriceList: PriceListTab | null = null;
+    public currentSalesMode: SalesMode = 'all';
 
     // Cart visibility state
     public isCartVisible: boolean = false;
@@ -96,6 +97,14 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
             this.cartUIService.cartVisible$.subscribe(visible => {
                 this.isCartVisible = visible;
                 console.log('✅ Cart visibility changed:', visible);
+            })
+        );
+
+        // Subscribe to current sales mode
+        this.subscriptions.push(
+            this.storeService.selectedSalesMode$.subscribe(mode => {
+                this.currentSalesMode = mode;
+                console.log('✅ Sales mode changed in itemsgrid:', mode);
             })
         );
 
@@ -181,12 +190,14 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
                 allProducts = await this.productService.getProductsByCategory(categoryId);
             }
             
-            // Filter products based on active price list
-            if (this.activePriceList) {
-                this.products = this.filterProductsByPriceList(allProducts, this.activePriceList);
-                console.log(`✅ Filtered ${this.products.length} products for price list: ${this.activePriceList.name}`);
-            } else {
+            // Filter products based on current sales mode
+            if (this.currentSalesMode === 'all') {
+                // No mode selected → show all products with all packages
                 this.products = allProducts;
+                console.log(`✅ Showing all ${this.products.length} products (no mode filter)`);
+            } else {
+                this.products = this.filterProductsBySalesMode(allProducts, this.currentSalesMode);
+                console.log(`✅ Filtered ${this.products.length} products for mode: ${this.currentSalesMode}`);
             }
             
             this.filteredProducts = this.products;
@@ -200,25 +211,38 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
     }
 
     /**
-     * Filter products to only show packages matching the active price list
+     * Filter products to only show packages matching the selected sales mode.
+     * - 'retail'    → show packages with price_list_type 'retail' or 'promotional'
+     * - 'wholesale' → show packages with price_list_type 'wholesale' or 'promotional'
+     * Promotional packages are always included alongside the mode packages
+     * so discounted items remain visible.
      */
-    private filterProductsByPriceList(products: Product[], priceList: PriceListTab): Product[] {
+    private filterProductsBySalesMode(products: Product[], mode: 'retail' | 'wholesale'): Product[] {
         return products.map(product => {
-            // Filter packages to only include those matching the active price list
-            const filteredPackages = (product.packages || []).filter((pkg: any) => {
-                return pkg.price_list_id === priceList.id;
+            const allPackages = product.packages || [];
+
+            // Keep packages that belong to the selected mode or are promotional
+            const filteredPackages = allPackages.filter((pkg: any) => {
+                const pkgType: string = pkg.price_list_type ?? '';
+                return pkgType === mode || pkgType === 'promotional';
             });
 
-            // Only include product if it has at least one package for this price list
-            if (filteredPackages.length > 0) {
-                return {
-                    ...product,
-                    packages: filteredPackages,
-                    // Update price to be from the first package in this price list
-                    price: filteredPackages[0].price
-                };
+            // Skip products that have no packages for the selected mode
+            if (filteredPackages.length === 0) {
+                return null;
             }
-            return null;
+
+            // Determine the best display price:
+            // Promotional price first (best deal), otherwise mode-matching price
+            const promoPackage = filteredPackages.find((p: any) => (p.price_list_type ?? '') === 'promotional');
+            const modePackage  = filteredPackages.find((p: any) => (p.price_list_type ?? '') === mode);
+            const bestPackage  = promoPackage || modePackage || filteredPackages[0];
+
+            return {
+                ...product,
+                packages: filteredPackages,
+                price: bestPackage.price
+            };
         }).filter(p => p !== null) as Product[];
     }
 

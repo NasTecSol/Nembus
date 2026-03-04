@@ -19,6 +19,7 @@ export interface ProductPackage {
   price_list_id?: number;
   price_list_code?: string;
   price_list_name?: string;
+  price_list_type?: string;
   metadata?: any;
 }
 
