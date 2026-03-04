@@ -14,7 +14,8 @@ import {
   UpdateSubTotalAndTotal,
   UpdateItem,
   SetCartId,
-  SetOrderId
+  SetOrderId,
+  RefreshCartTotals,
 } from './cart.actions';
 
 @State<CartStateModel>({
@@ -22,6 +23,7 @@ import {
     defaults: {
         items: [],
         subTotal: 0,
+        taxAmount: 0,
         totalAmount: 0,
         totalQuantity: 0,
         discount: 0,
@@ -215,11 +217,24 @@ updateItem(ctx: StateContext<CartStateModel>, action: UpdateItem) {
         });
     }
 
+    @Action(RefreshCartTotals)
+    refreshCartTotals(ctx: StateContext<CartStateModel>, action: RefreshCartTotals): void {
+        // Write server-computed values directly into the authoritative state fields.
+        // This avoids the parallel server* fields approach which was broken by NGXS
+        // storage-plugin rehydration when those fields were absent from the persisted object.
+        ctx.patchState({
+            subTotal: action.serverSubtotal,
+            taxAmount: action.serverTaxAmount,
+            totalAmount: action.serverTotal,
+        });
+    }
+
     @Action(ClearCart)
     clearCart(ctx: StateContext<CartStateModel>): void {
         ctx.setState({
             items: [],
             subTotal: 0,
+            taxAmount: 0,
             totalAmount: 0,
             totalQuantity: 0,
             discount: 0,

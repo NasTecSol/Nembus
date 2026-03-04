@@ -58,6 +58,11 @@ export class AuthService {
     // Navigation
     sessionStorage.removeItem('UI-navigations');
 
+    // NGXS persisted state (cart, cart_visible) — must be cleared so the
+    // next user doesn't see the previous user's customer / items / cart ID
+    sessionStorage.removeItem('cart');
+    sessionStorage.removeItem('cart_visible');
+
     // Redirect URL
     localStorage.removeItem('redirect_url');
   }
