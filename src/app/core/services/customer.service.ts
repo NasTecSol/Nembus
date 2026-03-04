@@ -87,6 +87,48 @@ export class CustomerService {
     return customer;
   }
 
+  /**
+   * POST /api/customers
+   * Creates a guest customer with just name + phone and customer_type "guest".
+   * Returns the newly created Customer (mapped from API response).
+   */
+  async createGuestCustomer(
+    name: string,
+    phone: string,
+    email: string = '',
+    address: string = ''
+  ): Promise<Customer> {
+    const orgId = this.getOrganizationId();
+    const url = `${this.apiUrl}/api/customers`;
+
+    const payload = {
+      name,
+      phone,
+      email,
+      address,
+      customer_code: `GUEST-${Date.now()}`,
+      customer_type: 'guest',
+      organization_id: orgId,
+      is_active: true,
+      credit_limit: '1000.00',
+      outstanding_balance: '0.00',
+      price_list_id: 1,
+      metadata: {},
+    };
+
+    console.log('🔵 Creating guest customer:', payload);
+
+    const response = await firstValueFrom(
+      this.http.post<any>(url, payload)
+    );
+
+    const apiCustomer = response?.data ?? response;
+    const customer = this.mapApiCustomer(apiCustomer);
+    console.log('✅ Guest customer created:', customer);
+    return customer;
+  }
+
+
   // Search customer by ID
   searchCustomer(id: any): Customer | undefined {
     return undefined;

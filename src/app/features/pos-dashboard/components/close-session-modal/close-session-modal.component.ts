@@ -3,6 +3,7 @@ import { Component, EventEmitter, Input, OnInit, Output, OnChanges, SimpleChange
 import { FormsModule } from '@angular/forms';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { ToastrService } from 'ngx-toastr';
+import { formatLocalDateTime, calculateDuration } from '../../../../core/utils/date-time.utils';
 
 interface SessionSummary {
   session_id?: number;
@@ -488,14 +489,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
   }
 
   private calculateDuration(openedAt: string): string {
-    const opened = new Date(openedAt);
-    const now = new Date();
-    const diff = now.getTime() - opened.getTime();
-    
-    const hours = Math.floor(diff / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-    
-    return `${hours}h ${minutes}m`;
+    return calculateDuration(openedAt);
   }
 
   getVariance(): number {
@@ -557,17 +551,27 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
   async fetchSessionSummary(sessionId: number): Promise<void> {
     try {
       this.summary = await this.sessionService.fetchSessionSummary(sessionId);
-      this.showSummary = true;
-      
       console.log('✅ Session summary loaded:', this.summary);
-      this.sessionClosed.emit(this.summary);
-      
+
     } catch (error: any) {
       console.error('❌ Error fetching session summary:', error);
-      this.toasty.warning('Session closed but failed to load summary');
-      
-      // Still show summary screen with partial data
+      this.toasty.warning('Session closed but failed to load full summary');
+
+      // Build a fallback summary from locally-known data so the screen renders
+      this.summary = {
+        session_number: this.sessionNumber || 'N/A',
+        cashier_name: this.cashierName,
+        terminal_name: this.terminalName,
+        opening_balance: this.openingBalance,
+        closing_balance: this.closeData.closing_balance || '0.00',
+        expected_balance: this.closeData.expected_balance || this.closeData.closing_balance || '0.00',
+        variance: this.getVariance().toFixed(2),
+        closing_note: this.closeData.closing_note,
+      };
+    } finally {
+      // Always show the summary screen — regardless of API success/failure
       this.showSummary = true;
+      this.sessionClosed.emit(this.summary);
     }
   }
 
@@ -620,15 +624,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
   }
 
   formatDateTime(dateStr: string | undefined): string {
-    if (!dateStr) return 'N/A';
-    const date = new Date(dateStr);
-    return date.toLocaleString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+    return formatLocalDateTime(dateStr);
   }
 
   /**

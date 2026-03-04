@@ -3,7 +3,6 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Store } from '@ngxs/store';
-import { Inject } from '@angular/core';
 import { CartState } from '../../../../core/store/cart/cart.state';
 import { CartStateModel } from '../../../../core/store/cart/cart.model';
 import { ClearCart } from '../../../../core/store/cart/cart.actions';
@@ -11,13 +10,12 @@ import { Subject, takeUntil } from 'rxjs';
 import { StoreService } from '../../../../core/services/store.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { ToastrService } from 'ngx-toastr';
-import { NgxPrintModule } from 'ngx-print';
 import { InvoiceComponent } from '../invoice/invoice.component';
 
 @Component({
   selector: 'app-checkout',
   standalone: true,
-  imports: [CommonModule, FormsModule,  InvoiceComponent],
+  imports: [CommonModule, FormsModule, InvoiceComponent],
   templateUrl: './checkout.component.html',
 })
 export class CheckoutComponent implements OnInit, OnDestroy {
@@ -43,8 +41,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   // Loading state for complete order button
   public isCompletingOrder: boolean = false;
 
-  // Default tax rate
-  private readonly DEFAULT_TAX_RATE = 12.35;
+  // Default tax rate — used only as fallback before server responds
+  private readonly DEFAULT_TAX_RATE = 15;
 
   private destroy$ = new Subject<void>();
 
@@ -99,7 +97,14 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   calculateTax(): number {
     if (!this.cart) return 0;
-    return (this.cart.subTotal * this.DEFAULT_TAX_RATE) / 100;
+    // taxAmount is set from server on every RefreshCartTotals dispatch;
+    // falls back to 0 until the first server response arrives.
+    return this.cart.taxAmount ?? 0;
+  }
+
+  /** Returns the grand total (server-accurate after refresh, optimistic before) */
+  getTotal(): number {
+    return this.cart?.totalAmount ?? 0;
   }
 
   hasDiscount(): boolean {
@@ -114,7 +119,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   calculateQuickCashAmounts(): void {
     if (!this.cart) return;
 
-    const total = this.cart.totalAmount;
+    const total = this.getTotal();
     const exactAmount = Math.ceil(total);
 
     this.quickCashAmounts = [
@@ -158,7 +163,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   calculateChange(): void {
     const tendered = parseFloat(this.amountTendered) || 0;
-    const total = this.cart?.totalAmount || 0;
+    const total = this.getTotal();
     this.changeDue = tendered - total;
   }
 
@@ -175,7 +180,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     }
 
     const tendered = parseFloat(this.amountTendered) || 0;
-    const total = this.cart?.totalAmount || 0;
+    const total = this.getTotal();
 
     if (tendered < total) {
       this.toasty.warning('Amount tendered is less than total');

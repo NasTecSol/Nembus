@@ -6,11 +6,24 @@
 import { CartItem, CustomerInfo } from './cart.model';
 
 /**
+ * Refreshes the server-authoritative totals from GET /api/carts/{id}.
+ */
+export class RefreshCartTotals {
+  static readonly type = '[Cart] Refresh Cart Totals';
+  constructor(
+    public serverSubtotal: number,
+    public serverTaxAmount: number,
+    public serverTotal: number,
+    public serverDiscountAmount: number,
+  ) {}
+}
+
+/**
  * Stores the backend cart ID returned from POST /api/carts.
  */
 export class SetCartId {
   static readonly type = '[Cart] Set Cart Id';
-  constructor(public cartId: number | null) {}
+  constructor(public cartId: string | null) {}
 }
 
 /**
@@ -18,7 +31,7 @@ export class SetCartId {
  */
 export class SetOrderId {
   static readonly type = '[Cart] Set Order Id';
-  constructor(public orderId: number | null) {}
+  constructor(public orderId: string | null) {}
 }
 
 /**

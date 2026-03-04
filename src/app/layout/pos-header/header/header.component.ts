@@ -18,8 +18,10 @@ import { StoreService, PriceListTab } from '../../../core/services/store.service
 import { CashierSessionService } from '../../../core/services/cashier-session.service';
 import { CartUIService } from '../../../core/services/cart-ui.service';
 import { CartState } from '../../../core/store/cart/cart.state';
+import { ClearCart } from '../../../core/store/cart/cart.actions';
 import { CloseSessionModalComponent } from "../../../features/pos-dashboard/components/close-session-modal/close-session-modal.component";
 import { CashierSessionModalComponent } from "../../../features/pos-dashboard/components/cashier-session-modal/cashier-session-modal.component";
+import { NavMenuItem, NavPermissionService } from '../../../core/services/nav-permission.service';
 
 @Component({
   selector: 'app-header',
@@ -49,6 +51,12 @@ export class HeaderComponent implements OnInit, OnDestroy {
   public selectedLanguage: 'en' | 'ar' = 'en';
   public isLanguageDropdownOpen: boolean = false;
 
+  // Permission-driven UI flags
+  public canAccessItems: boolean = true;
+  public canCloseSession: boolean = true;
+  public canAccessCashRegister: boolean = true;
+  public hamburgerMenuItems: NavMenuItem[] = [];
+
   private subscription: Subscription[] = [];
 
   constructor(
@@ -60,11 +68,13 @@ export class HeaderComponent implements OnInit, OnDestroy {
     private sessionService: CashierSessionService,
     private cartUIService: CartUIService,
     private store: Store,
+    private navPermission: NavPermissionService,
     @Inject(DOCUMENT) private document: Document
   ) {}
 
   ngOnInit(): void {
     this.initializeLanguage();
+    this.loadPermissions();
     this.syncHeaderStateWithRoute(this.router.url);
 
     this.subscription.push(
@@ -116,6 +126,13 @@ export class HeaderComponent implements OnInit, OnDestroy {
         this.cartItemCount = cart.totalQuantity || 0;
       })
     );
+  }
+
+  private loadPermissions(): void {
+    this.canAccessItems        = this.navPermission.canAccessItems();
+    this.canCloseSession       = this.navPermission.canAccessCloseSession();
+    this.canAccessCashRegister = this.navPermission.canAccessCashRegister();
+    this.hamburgerMenuItems    = this.navPermission.getHamburgerItems();
   }
 
   ngOnDestroy(): void {
@@ -305,6 +322,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
    * Logout
    */
   logout(): void {
+    // Reset NGXS cart in memory first (sessionStorage copy is wiped by authService.logout())
+    this.store.dispatch(new ClearCart());
     this.authService.logout();
     this.storeService.clearStoreData();
     this.sessionService.clearSession();

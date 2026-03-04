@@ -26,24 +26,39 @@
         <div *ngIf="isDropdownOpen" class="dropdown-wrapper">
           <div class="dropdown-content">
             <ul>
-              <li>
+              <!-- Dynamic permission-based menu items -->
+              <li *ngFor="let item of hamburgerMenuItems">
+                <a [routerLink]="item.route" (click)="isDropdownOpen = false">
+                  <i [class]="'fas ' + item.icon + ' text-primary'"></i>
+                  <span>{{ item.label }}</span>
+                </a>
+              </li>
+
+              <!-- Cash Collection — gated by CASH_REGISTER permission -->
+              <li *ngIf="canAccessCashRegister">
                 <a routerLink="/dashboard/cashcollection" (click)="setActiveTab('cashcollection'); isDropdownOpen = false">
                   <i class="fa fa-dollar text-primary"></i>
                   <span>Cash Collection</span>
                 </a>
               </li>
-              <li>
+
+              <!-- Close Shift — only if user has close_session permission -->
+              <li *ngIf="canCloseSession">
                 <a (click)="openCloseSessionModal()">
                   <i class="fas fa-sign-hanging text-primary"></i>
                   <span>Close Shift</span>
                 </a>
               </li>
+
+              <!-- Always-visible: Settings -->
               <li>
                 <a (click)="isDropdownOpen=false">
                   <i class="fa fa-gear text-primary"></i>
                   <span>Settings</span>
                 </a>
               </li>
+
+              <!-- Always-visible: Logout -->
               <li class="border-b-0">
                 <a (click)="logout()">
                   <i class="fa fa-sign-out-alt text-primary"></i>
@@ -67,9 +82,9 @@
           />
         </div>
 
-        <!-- Item View Switcher -->
+        <!-- Item View Switcher (only when user can access items) -->
         <div
-          *ngIf="!isDashboardHomeRoute && activeTab === 'items'"
+          *ngIf="canAccessItems && !isDashboardHomeRoute && activeTab === 'items'"
           role="tablist"
           class="border-primary flex w-full overflow-hidden rounded-lg border md:w-auto"
         >
@@ -106,8 +121,9 @@
 
         <!-- Main Tab Switcher -->
         <div role="tablist" class="border-primary flex w-full overflow-hidden rounded-lg border md:w-auto">
-          <!-- Items Tab -->
+          <!-- Items Tab (only shown if process_sale permission granted) -->
           <a
+            *ngIf="canAccessItems"
             role="tab"
             class="min-h-12 w-1/2 px-4 py-3 text-lg md:w-auto"
             [ngClass]="{
@@ -186,9 +202,9 @@
           </a>
         </div>
 
-        <!-- Cart Button (Open/Close) -->
+        <!-- Cart Button (Open/Close) — only shown when user can access items -->
         <div
-          *ngIf="!isDashboardHomeRoute && activeTab === 'items'"
+          *ngIf="canAccessItems && !isDashboardHomeRoute && activeTab === 'items'"
           role="tablist"
           class="border-primary flex w-full rounded-lg border md:w-auto"
         >
@@ -282,6 +298,7 @@
     (startNewSession)="onStartNewSession()"
     (logout)="onLogoutAfterClose()"
     (cancelled)="onCloseSessionCancelled()"
+    (closed)="onCloseSessionCancelled()"
   ></app-close-session-modal>
 
 </div>

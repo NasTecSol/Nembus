@@ -1,7 +1,9 @@
-import { Injectable } from '@angular/core';
+import { Injectable, NgZone } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { Store } from '@ngxs/store';
+import { RefreshCartTotals } from '../store/cart/cart.actions';
 
 @Injectable({
   providedIn: 'root',
@@ -9,7 +11,10 @@ import { environment } from '../../../environments/environment';
 export class CartApiService {
   private readonly apiUrl = environment.baseUrl;
 
-  constructor(private http: HttpClient) {}
+  /** Debounce timer for cart refresh — avoids hammering GET /api/carts/{id} */
+  private refreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private http: HttpClient, private ngZone: NgZone) {}
 
   // ─── Private helpers ───────────────────────────────────────────────────────
 
@@ -57,14 +62,15 @@ export class CartApiService {
 
   /**
    * POST /api/carts
-   * Creates a new cart for a guest customer.
-   * Returns the ID of the created cart.
+   * Creates a new cart. For known customers pass customerId; for guests leave it null.
+   * Returns the UUID of the created cart.
    */
   async createCart(guest: {
     name: string;
     phone: string;
     email?: string;
-  }): Promise<number> {
+    customerId?: number | string | null;
+  }): Promise<string> {
     const url = `${this.apiUrl}/api/carts`;
 
     const payload = {
@@ -76,7 +82,7 @@ export class CartApiService {
       channel: 'pos',
       coupon_code: '',
       created_by_user_id: this.getUserId(),
-      customer_id: null,
+      customer_id: guest.customerId ?? null,
       device_info: {},
       discount_code: '',
       expires_at: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
@@ -98,20 +104,92 @@ export class CartApiService {
     console.log('✅ Cart created:', response);
 
     // Support both { data: { id } } and { id } response shapes
-    const cartId = response?.data?.id ?? response?.id;
+    const cartId = response?.data?.id ?? response?.data?.cart?.id ?? response?.id;
     if (!cartId) {
       throw new Error('Cart creation failed: no cart ID in response');
     }
 
-    return cartId as number;
+    return String(cartId);
   }
+
+  /**
+   * GET /api/carts/{id}
+   * Returns the full cart with server-computed totals (subtotal, tax, total, discount).
+   */
+  async getCart(cartId: number | string): Promise<any> {
+    const url = `${this.apiUrl}/api/carts/${cartId}`;
+    const response = await firstValueFrom(this.http.get<any>(url));
+    console.log(`📊 Cart fetched from server (id=${cartId}):`, response);
+    return response;
+  }
+
+  /**
+   * Schedules a debounced refresh of the server cart totals.
+   * Fires 300 ms after the last call so rapid sequential mutations only
+   * produce one GET /api/carts/{id} request.
+   *
+   * @param cartId  The backend cart ID
+   * @param store   The NGXS Store — passed in to avoid circular DI
+   */
+scheduleCartRefresh(cartId: number | string, store: Store): void {
+  if (this.refreshTimer) {
+    clearTimeout(this.refreshTimer);
+  }
+
+  this.refreshTimer = setTimeout(async () => {
+    this.refreshTimer = null;
+
+    try {
+      const res = await this.getCart(cartId);
+      const cart = res?.data?.cart ?? res?.cart ?? res;
+
+      // Extract server values with clear, intention-revealing names
+      const serverValues = {
+        subtotal: Number(cart.subtotal ?? 0),
+        taxAmount: Number(cart.tax_amount ?? 0),
+        total: Number(cart.total_amount ?? 0),
+        discountAmount: Number(cart.discount_amount ?? 0),
+      };
+
+      console.log('Dispatching server totals:', serverValues);
+
+      // Only dispatch when the server returns meaningful totals.
+      // Prevents overwriting optimistic local values with zeros on empty cart.
+      if (serverValues.total > 0 || serverValues.subtotal > 0) {
+        this.ngZone.run(() => {
+          store.dispatch(
+            new RefreshCartTotals(
+              serverValues.subtotal,
+              serverValues.taxAmount,
+              serverValues.total,
+              serverValues.discountAmount
+            )
+          );
+        });
+
+        console.log(
+          `✅ Cart totals refreshed: ` +
+          `subtotal=${serverValues.subtotal}, ` +
+          `tax=${serverValues.taxAmount}, ` +
+          `total=${serverValues.total}, ` +
+          `discount=${serverValues.discountAmount}`
+        );
+      } else {
+        console.log('⚠️ Cart refresh skipped — server returned zero totals (cart probably empty)');
+      }
+    } catch (err) {
+      console.warn('⚠️ Failed to refresh cart totals from server:', err);
+    }
+  }, 300);
+}
 
   /**
    * POST /api/carts/{id}/items
    * Adds a single product line to the cart.
+   * Returns the backend cart item UUID so callers can store it for future PATCH calls.
    */
   async addItemToCart(
-    cartId: number,
+    cartId: string | number,
     item: {
       product_id: any;
       product_variant_id?: number;
@@ -119,7 +197,7 @@ export class CartApiService {
       uom_id: number;
       price_list_id?: number;
     }
-  ): Promise<void> {
+  ): Promise<string | null> {
     const url = `${this.apiUrl}/api/carts/${cartId}/items`;
 
     const payload = {
@@ -135,22 +213,43 @@ export class CartApiService {
 
     const response = await firstValueFrom(this.http.post<any>(url, payload));
     console.log('✅ Item added to cart:', response);
+
+    // Return the backend cart item UUID for future PATCH calls
+    const itemId = response?.data?.id ?? response?.data?.item?.id ?? response?.id ?? null;
+    return itemId ? String(itemId) : null;
+  }
+
+  /**
+   * PATCH /api/carts/{cartId}/items/{itemId}
+   * Updates the quantity of an existing cart item.
+   */
+  async updateCartItemQuantity(
+    cartId: string | number,
+    cartItemId: string,
+    quantity: number
+  ): Promise<void> {
+    const url = `${this.apiUrl}/api/carts/${cartId}/items/${cartItemId}`;
+    const payload = { quantity };
+    console.log(`✏️ Updating cart item qty (cartId=${cartId}, itemId=${cartItemId}, qty=${quantity})`);
+    const response = await firstValueFrom(this.http.patch<any>(url, payload));
+    console.log('✅ Cart item qty updated:', response);
   }
 
   /**
    * POST /api/carts/{id}/checkout
    * Initiates checkout for the given cart. Returns the checkout/order response.
    */
-  async checkoutCart(cartId: number): Promise<any> {
+  async checkoutCart(cartId: string | number): Promise<any> {
     const url = `${this.apiUrl}/api/carts/${cartId}/checkout`;
 
-    console.log(`🛒 Checking out cart #${cartId}`);
+    console.log(`\ud83d\uded2 Checking out cart #${cartId}`);
 
     const response = await firstValueFrom(this.http.post<any>(url, {}));
     console.log('✅ Cart checkout response:', response);
 
     return response;
   }
+
 
   // ─── Complete Order: 3-step sequence ───────────────────────────────────────
 
@@ -160,7 +259,7 @@ export class CartApiService {
    * Required body: { payment_status, paid_amount, payment_method, payment_gateway }
    */
   async updatePaymentStatus(
-    orderId: number,
+    orderId: string | number,
     paymentStatus: string,
     paidAmount: number,
     paymentMethod: string,
@@ -183,7 +282,7 @@ export class CartApiService {
    * PATCH /api/orders/{id}/fulfillment-status
    * Step 2: Mark the order as fulfilled.
    */
-  async updateFulfillmentStatus(orderId: number): Promise<any> {
+  async updateFulfillmentStatus(orderId: string | number): Promise<any> {
     const url = `${this.apiUrl}/api/orders/${orderId}/fulfillment-status`;
     const payload = { fulfillment_status: 'fulfilled' };
     console.log(`📦 Step 2 — Updating fulfillment status for order #${orderId}`);
@@ -196,7 +295,7 @@ export class CartApiService {
    * PATCH /api/orders/{id}/status
    * Step 3: Set the overall order status to fulfilled.
    */
-  async updateOrderStatus(orderId: number): Promise<any> {
+  async updateOrderStatus(orderId: string | number): Promise<any> {
     const url = `${this.apiUrl}/api/orders/${orderId}/status`;
     const payload = { order_status: 'fulfilled' };
     console.log(`✔️  Step 3 — Updating order status for order #${orderId}`);
@@ -212,7 +311,7 @@ export class CartApiService {
    * 3. PUT status              { order_status: "fulfilled" }
    */
   async completeOrder(
-    orderId: number,
+    orderId: string | number,
     paymentStatus: string,
     paidAmount: number,
     paymentMethod: string,
