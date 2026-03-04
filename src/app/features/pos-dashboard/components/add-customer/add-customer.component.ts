@@ -6,7 +6,6 @@ import {
     Customer,
 } from '../../../../core/services/customer.service';
 import { Store } from '@ngxs/store';
-import { Inject } from '@angular/core';
 import { UpdateCustomerInfo, SetCartId } from '../../../../core/store/cart/cart.actions';
 import { CustomerInfo } from '../../../../core/store/cart/cart.model';
 import { ToastyService } from '../../../../core/services/toasty.service';
@@ -19,16 +18,23 @@ import { CartApiService } from '../../../../core/services/cart-api.service';
 })
 export class AddCustomerComponent implements OnInit {
     @Input() activeTab!: string | null;
+    /** Show the "New Guest Customer" button — controlled by NavPermissionService */
+    @Input() canCreateGuest: boolean = false;
     @Output() clearActive = new EventEmitter<void>();
 
     public showCustomers: boolean = true;
     public isAddCustomer: boolean = false;
+    public showGuestForm: boolean = false;
     public isLoading: boolean = false;         // cart creation loading
     public isCustomersLoading: boolean = false; // customer list loading
+    public isGuestLoading: boolean = false;
 
     public searchTerm: string = '';
     public customersList: Customer[] = [];
     public filteredCustomers: Customer[] = [];
+
+    /** Minimal form for creating a guest customer via API */
+    public guestForm = { name: '', phone: '', email: '', address: '' };
 
     public customer: CustomerInfo = {
         id: Date.now(),
@@ -40,7 +46,7 @@ export class AddCustomerComponent implements OnInit {
 
     constructor(
         private customerService: CustomerService,
-        private store:Store,
+        private store: Store,
         private toasty: ToastyService,
         private cartApi: CartApiService
     ) {}
@@ -59,6 +65,68 @@ export class AddCustomerComponent implements OnInit {
         this.isAddCustomer = true;
     }
 
+    openGuestForm() {
+        this.showGuestForm = true;
+        this.showCustomers = false;
+        this.isAddCustomer = false;
+        this.guestForm = { name: '', phone: '', email: '', address: '' };
+    }
+
+    cancelGuestForm() {
+        this.showGuestForm = false;
+        this.showCustomers = true;
+    }
+
+    /**
+     * Creates a guest customer via POST /api/customers,
+     * then creates a backend cart and links it to the guest.
+     */
+    async saveGuestCustomer(): Promise<void> {
+        if (!this.guestForm.name.trim()) {
+            this.toasty.error('Please enter a name for the guest customer');
+            return;
+        }
+
+        this.isGuestLoading = true;
+        try {
+            // 1. Create guest customer via API
+            const guest = await this.customerService.createGuestCustomer(
+                this.guestForm.name.trim(),
+                this.guestForm.phone.trim(),
+                this.guestForm.email.trim(),
+                this.guestForm.address.trim()
+            );
+
+            // 2. Update NGXS customer info
+            this.store.dispatch(new UpdateCustomerInfo(guest));
+
+            // 3. Create cart for this guest (pass their API ID as customerId)
+            const cartId = await this.cartApi.createCart({
+                name: guest.name,
+                phone: guest.mobileNo,
+                email: guest.email,
+                customerId: guest.id ?? null,
+            });
+
+            // 4. Store cart ID in NGXS
+            this.store.dispatch(new SetCartId(cartId));
+
+            // 5. Refresh cart totals from server
+            await this.refreshCustomerFromCart(cartId, guest);
+
+            this.toasty.success('Guest customer created & cart ready');
+            this.showGuestForm = false;
+            this.clearActive.emit();
+        } catch (err: any) {
+            console.error('❌ Failed to create guest customer:', err);
+            this.toasty.error(
+                err?.error?.message ?? 'Failed to create guest customer. Please try again.'
+            );
+        } finally {
+            this.isGuestLoading = false;
+        }
+    }
+
     async saveCustomer() {
         const payload = { ...this.customer };
 
@@ -74,16 +142,20 @@ export class AddCustomerComponent implements OnInit {
             const cartId = await this.cartApi.createCart({
                 name: saved.name,
                 phone: saved.mobileNo,
+                email: saved.email,
             });
 
             // 4. Store the cart ID in NGXS
             this.store.dispatch(new SetCartId(cartId));
 
+            // 5. Fetch the created cart to read back guest fields and initial totals
+            await this.refreshCustomerFromCart(cartId, saved);
+
             this.toasty.success('Customer added & cart created');
             this.showCustomers = true;
             this.isAddCustomer = false;
 
-            // 5. Collapse the customer panel back to cart view
+            // 6. Collapse the customer panel back to cart view
             this.clearActive.emit();
         } catch (err: any) {
             console.error('❌ Failed to create cart:', err);
@@ -102,11 +174,17 @@ export class AddCustomerComponent implements OnInit {
             this.store.dispatch(new UpdateCustomerInfo(customer));
 
             // Create cart for the selected customer
+            // Pass customer.id as customer_id — registered customers have a backend ID
             const cartId = await this.cartApi.createCart({
                 name: customer.name,
                 phone: customer.mobileNo,
+                email: customer.email,
+                customerId: customer.id ?? null,
             });
             this.store.dispatch(new SetCartId(cartId));
+
+            // Fetch the created cart to read back guest fields and initial totals
+            await this.refreshCustomerFromCart(cartId, customer);
 
             this.toasty.success('Customer selected & cart created');
             this.clearActive.emit();
@@ -117,6 +195,37 @@ export class AddCustomerComponent implements OnInit {
             );
         } finally {
             this.isLoading = false;
+        }
+    }
+
+    /**
+     * Fetches the freshly-created cart from the server and maps guest fields
+     * (guest_email, guest_phone, guest_identifier) back into NGXS customer info.
+     * Also fires an initial scheduleCartRefresh so server totals are populated.
+     */
+    private async refreshCustomerFromCart(cartId: string | number, baseCustomer: CustomerInfo): Promise<void> {
+        try {
+            const res = await this.cartApi.getCart(cartId);
+            const serverCart = res?.data?.cart ?? res?.cart ?? res;
+
+            if (serverCart) {
+                const updatedCustomer: CustomerInfo = {
+                    ...baseCustomer,
+                    // Map guest_email -> email
+                    email: serverCart.guest_email || baseCustomer.email || '',
+                    // Map guest_phone -> mobileNo if not already set
+                    mobileNo: baseCustomer.mobileNo || serverCart.guest_phone || '',
+                    // Map guest_identifier as the code / id
+                    guestIdentifier: serverCart.guest_identifier || '',
+                };
+                this.store.dispatch(new UpdateCustomerInfo(updatedCustomer));
+                console.log('✅ Customer info synced from cart:', updatedCustomer);
+            }
+
+            // Schedule totals refresh (debounced, but fire immediately here)
+            this.cartApi.scheduleCartRefresh(cartId, this.store);
+        } catch (err) {
+            console.warn('⚠️ Could not fetch cart after creation:', err);
         }
     }
 

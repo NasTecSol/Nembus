@@ -23,18 +23,29 @@
   </div>
 
   <!-- Add/Save Buttons -->
-  <div class="flex-box-row-between mt-3">
+  <div class="flex-box-row-between mt-3 gap-2">
     <p *ngIf="showCustomers" class="text-xl font-semibold">
       {{ isCustomersLoading ? 'Loading…' : 'Click To Add' }}
     </p>
     <p *ngIf="isAddCustomer" class="text-xl font-semibold">Fill all details</p>
 
-    <button
+    <!-- Existing local-guest button -->
+    <!-- <button
       *ngIf="showCustomers"
       class="btn-primary py-2"
       (click)="addNewCustomer()"
     >
       Add Guest
+    </button> -->
+
+    <!-- API-backed guest customer button (permission-gated) -->
+    <button
+      *ngIf="showCustomers && canCreateGuest"
+      class="btn-secondary py-2 flex items-center gap-1 border border-primary text-primary rounded-lg px-3 hover:bg-primary hover:text-white transition-colors"
+      (click)="openGuestForm()"
+    >
+      <i class="fas fa-user-plus text-sm"></i>
+      New Guest
     </button>
   </div>
 
@@ -150,4 +161,97 @@
     </div>
 
   </form>
+  <!-- ─── Guest Customer Form (API-backed) ─────────────────────────── -->
+  <div *ngIf="showGuestForm" class="mt-4 space-y-4">
+    <!-- Loading overlay -->
+    <div *ngIf="isGuestLoading" class="absolute inset-0 bg-white/80 flex items-center justify-center z-20 rounded-lg">
+      <div class="flex flex-col items-center gap-2 text-primary">
+        <i class="fas fa-circle-notch fa-spin text-3xl"></i>
+        <span class="text-sm font-semibold">Creating guest customer…</span>
+      </div>
+    </div>
+
+    <div class="p-4 bg-purple-50 border border-purple-200 rounded-lg">
+      <p class="text-sm text-purple-700 font-medium">
+        <i class="fas fa-user-tag mr-1"></i>
+        Creating a guest customer record in the system
+      </p>
+    </div>
+
+    <!-- Name (required) -->
+    <div class="form-group">
+      <label class="text-xl font-bold">Name <span class="text-red-500">*</span></label>
+      <input
+        class="custom-input"
+        type="text"
+        [(ngModel)]="guestForm.name"
+        placeholder="Guest name"
+        name="guestName"
+        required
+        [disabled]="isGuestLoading"
+      />
+    </div>
+
+    <!-- Phone (optional) -->
+    <div class="form-group">
+      <label class="text-xl font-bold">Phone <span class="text-gray-400 text-sm font-normal">(optional)</span></label>
+      <input
+        class="custom-input"
+        type="tel"
+        [(ngModel)]="guestForm.phone"
+        placeholder="e.g. +15551234567"
+        name="guestPhone"
+        [disabled]="isGuestLoading"
+      />
+    </div>
+
+    <!-- Email (optional) -->
+    <div class="form-group">
+      <label class="text-xl font-bold">Email <span class="text-gray-400 text-sm font-normal">(optional)</span></label>
+      <input
+        class="custom-input"
+        type="email"
+        [(ngModel)]="guestForm.email"
+        placeholder="e.g. guest@example.com"
+        name="guestEmail"
+        [disabled]="isGuestLoading"
+      />
+    </div>
+
+    <!-- Address (optional) -->
+    <div class="form-group">
+      <label class="text-xl font-bold">Address <span class="text-gray-400 text-sm font-normal">(optional)</span></label>
+      <input
+        class="custom-input"
+        type="text"
+        [(ngModel)]="guestForm.address"
+        placeholder="e.g. 123 Main St"
+        name="guestAddress"
+        [disabled]="isGuestLoading"
+      />
+    </div>
+
+    <!-- Actions -->
+    <div class="flex gap-2">
+      <button
+        type="button"
+        (click)="cancelGuestForm()"
+        [disabled]="isGuestLoading"
+        class="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 transition-colors font-semibold"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        (click)="saveGuestCustomer()"
+        [disabled]="isGuestLoading || !guestForm.name.trim()"
+        [class.opacity-50]="isGuestLoading || !guestForm.name.trim()"
+        class="flex-1 btn-primary py-2 flex items-center justify-center gap-2"
+      >
+        <i *ngIf="isGuestLoading" class="fas fa-circle-notch fa-spin"></i>
+        <span>{{ isGuestLoading ? 'Creating…' : 'Create Guest' }}</span>
+      </button>
+    </div>
+  </div>
+
 </div>

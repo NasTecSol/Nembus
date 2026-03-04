@@ -35,26 +35,26 @@
       <div class="border-t border-gray-200 p-6 space-y-3 bg-gray-50">
         <div class="flex justify-between text-sm text-gray-600">
           <span>Subtotal</span>
-          <span class="font-semibold">${{ cart?.subTotal | number:'1.2-2' }}</span>
+          <span class="font-semibold">SAR {{ cart?.subTotal | number:'1.2-2' }}</span>
         </div>
         <div class="flex justify-between text-sm text-gray-600">
-          <span>Tax ({{ getTaxRate() }}%)</span>
-          <span class="font-semibold">${{ calculateTax() | number:'1.2-2' }}</span>
+          <span>Tax (VAT)</span>
+          <span class="font-semibold">SAR {{ calculateTax() | number:'1.2-2' }}</span>
         </div>
         <div *ngIf="hasDiscount()" class="flex justify-between text-sm text-green-600">
           <span>Discount ({{ cart?.discount }}%)</span>
-          <span class="font-semibold">-${{ calculateDiscount() | number:'1.2-2' }}</span>
+          <span class="font-semibold">-SAR {{ calculateDiscount() | number:'1.2-2' }}</span>
         </div>
         <div class="flex justify-between text-2xl font-bold text-gray-800 pt-3 border-t-2 border-gray-200">
           <span>Total Due</span>
-          <span class="text-primary">${{ cart?.totalAmount | number:'1.2-2' }}</span>
+          <span class="text-primary">SAR {{ getTotal() | number:'1.2-2' }}</span>
         </div>
       </div>
 
       <!-- Loyalty Member (if applicable) -->
-      <div *ngIf="cart?.customer?.id" class="border-t border-gray-200 p-6 bg-purple-50">
+      <div *ngIf="cart?.customer?.id" class="border-t border-gray-200 p-6 bg-green-50">
         <div class="flex items-center gap-2 mb-2">
-          <i class="fas fa-star text-purple-600"></i>
+          <i class="fas fa-star text-selectedobj"></i>
           <span class="text-sm font-semibold text-gray-700">Loyalty Member</span>
         </div>
         <p class="text-sm font-bold text-gray-800">{{ cart?.customer?.name }}</p>
@@ -73,18 +73,18 @@
             *ngFor="let option of paymentOptions"
             (click)="selectPaymentMethod(option)"
             [class.border-primary]="isPaymentMethodSelected(option)"
-            [class.bg-purple-50]="isPaymentMethodSelected(option)"
+            [class.bg-primary]="isPaymentMethodSelected(option)"
             [class.border-gray-300]="!isPaymentMethodSelected(option)"
             [class.bg-white]="!isPaymentMethodSelected(option)"
             class="border-2 rounded-2xl p-8 hover:shadow-lg transition-all flex flex-col items-center justify-center gap-3">
             <div 
-              [class.text-primary]="isPaymentMethodSelected(option)"
+              [class.text-white]="isPaymentMethodSelected(option)"
               [class.text-gray-500]="!isPaymentMethodSelected(option)"
               class="text-5xl">
               <i [class]="'fas ' + getPaymentIcon(option)"></i>
             </div>
             <span 
-              [class.text-primary]="isPaymentMethodSelected(option)"
+              [class.text-white]="isPaymentMethodSelected(option)"
               [class.text-gray-700]="!isPaymentMethodSelected(option)"
               class="font-bold text-lg">
               {{ getPaymentName(option) }}
@@ -99,12 +99,12 @@
         <!-- Left Column: Amount & Quick Cash -->
         <div class="flex flex-col gap-6">
           <!-- Amount Tendered Display -->
-          <div class="bg-gradient-to-br from-purple-50 to-purple-100 border-2 border-purple-300 rounded-3xl p-8">
-            <label class="text-xs text-purple-700 font-bold uppercase tracking-wider mb-3 block">
+          <div class="bg-white border-2 border-selectedobj rounded-3xl p-8">
+            <label class="text-xs text-selectedobj font-bold uppercase tracking-wider mb-3 block">
               Amount Tendered
             </label>
             <div class="flex items-baseline">
-              <span class="text-2xl font-bold text-purple-400 mr-3">$</span>
+              <span class="text-2xl font-bold text-selectedobj mr-3">$</span>
               <span class="text-6xl font-bold text-primary">
                 {{ amountTendered || '0.00' }}
               </span>

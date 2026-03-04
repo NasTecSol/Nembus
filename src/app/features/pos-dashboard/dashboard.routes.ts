@@ -48,5 +48,41 @@ export const POS_DASHBOARD_ROUTES: Routes = [
         (m) => m.HomeComponent
       ),
   },
+  {
+        path: "sessions/active",
+        loadComponent: () =>
+          import("../cashier-sessions/active-sessions/active-sessions.component").then(
+            (m) => m.ActiveSessionsComponent
+          ),
+      },
+      {
+        path: "sessions/history",
+        loadComponent: () =>
+          import("../cashier-sessions/session-history/session-history.component").then(
+            (m) => m.SessionHistoryComponent
+          ),
+      },
+      // ── Customer Management placeholder pages ─────────────────────────────
+      {
+        path: "customers",
+        loadComponent: () =>
+          import("../customers-pos/customer-list/customer-list.component").then(
+            (m) => m.CustomerListComponent
+          ),
+      },
+      {
+        path: "customers/new",
+        loadComponent: () =>
+          import("../customers-pos/add-customer-page/add-customer-page.component").then(
+            (m) => m.AddCustomerPageComponent
+          ),
+      },
+      {
+        path: "customers/history",
+        loadComponent: () =>
+          import("../customers-pos/customer-history/customer-history.component").then(
+            (m) => m.CustomerHistoryComponent
+          ),
+      },
 ];
 

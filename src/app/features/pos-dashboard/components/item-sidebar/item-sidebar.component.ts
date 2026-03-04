@@ -12,7 +12,6 @@ import {
     CartItem,
 } from '../../../../core/store/cart/cart.model';
 import { Store } from '@ngxs/store';
-import { Inject } from '@angular/core';
 import { CartState } from '../../../../core/store/cart/cart.state';
 import {
     UpdateItem,
@@ -22,6 +21,7 @@ import {
 } from '../../../../core/store/cart/cart.actions';
 import { ToastrService } from 'ngx-toastr';
 import { CartApiService } from '../../../../core/services/cart-api.service';
+import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 
 @Component({
     selector: 'app-item-sidebar',
@@ -40,6 +40,8 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     public isCartView: boolean = true;
     public isCartModalVisible: boolean = false;
     public isCheckingOut: boolean = false;
+    /** True if the logged-in user has the add_customer permission */
+    public canCreateCustomer: boolean = false;
 
     public cart!: CartStateModel;
     public customer?: CustomerInfo;
@@ -47,13 +49,16 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     private destroy$ = new Subject<void>();
 
     constructor(
-      @Inject(Store) private store: Store,
+        private store: Store,
         private router: Router,
         private toasty: ToastrService,
-        private cartApi: CartApiService
+        private cartApi: CartApiService,
+        private navPermission: NavPermissionService
     ) {}
 
     ngOnInit() {
+        // Read permission once — no need to react to runtime changes
+        this.canCreateCustomer = this.navPermission.canCreateCustomer();
         this.store
             .select(CartState.selectCart)
             .pipe(takeUntil(this.destroy$))
@@ -62,6 +67,13 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
                 if (this.cart && this.cart?.customer) {
                     this.customer = cart.customer;
                 }
+                console.log('Component received cart state:', {
+                  cartId: cart?.cartId,
+                  itemsCount: cart?.items?.length ?? 0,
+                  subTotal: cart?.subTotal,
+                  taxAmount: cart?.taxAmount,
+                  totalAmount: cart?.totalAmount,
+                });
             });
     }
 
@@ -69,6 +81,23 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         this.destroy$.next();
         this.destroy$.complete();
     }
+
+    // ─── Display helpers ─────────────────────────────────────────────
+    /** Subtotal from state (server-accurate after refresh, optimistic before) */
+    get displaySubtotal(): number { return this.cart?.subTotal ?? 0; }
+
+    /** Tax from state (″ set by server on RefreshCartTotals, 0 until first refresh) */
+    get displayTax(): number { return this.cart?.taxAmount ?? 0; }
+
+    /** Discount amount (local, percent-based) */
+    get displayDiscount(): number {
+        const sub = this.cart?.subTotal ?? 0;
+        const pct = this.cart?.discount ?? 0;
+        return (sub * pct) / 100;
+    }
+
+    /** Grand total from state (server-accurate after refresh, optimistic before) */
+    get displayTotal(): number { return this.cart?.totalAmount ?? 0; }
 
     /** Toggle customer view */
     toggleCustomerView(tab: any) {
@@ -95,25 +124,57 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     }
 
     /** Increase item quantity */
-    increaseItemQuantity(item: CartItem): void {
-        const updatedItem: CartItem = { ...item, quantity: item.quantity + 1 };
+    async increaseItemQuantity(item: CartItem): Promise<void> {
+        const newQty = item.quantity + 1;
+        const updatedItem: CartItem = { ...item, quantity: newQty };
         this.store.dispatch(new UpdateItem(updatedItem));
+
+        // Persist to backend if we have the backend item ID
+        await this.patchItemQtyIfPossible(item, newQty);
+        this.triggerServerRefresh();
     }
 
     /** Decrease item quantity, remove if reaches 0 */
-    decreaseItemQuantity(item: CartItem): void {
+    async decreaseItemQuantity(item: CartItem): Promise<void> {
         if (item.quantity > 1) {
-            const updatedItem: CartItem = { ...item, quantity: item.quantity - 1 };
+            const newQty = item.quantity - 1;
+            const updatedItem: CartItem = { ...item, quantity: newQty };
             this.store.dispatch(new UpdateItem(updatedItem));
+            await this.patchItemQtyIfPossible(item, newQty);
         } else {
             this.removeItem(item);
         }
+        this.triggerServerRefresh();
     }
 
     /** Remove a specific item from cart */
     removeItem(item: CartItem): void {
         this.store.dispatch(new RemoveItem(item.id));
         this.toasty.info('Item removed from cart');
+        this.triggerServerRefresh();
+    }
+
+    /** Calls PATCH to update item qty on the server if cartItemId is known */
+    private async patchItemQtyIfPossible(item: CartItem, newQty: number): Promise<void> {
+        const cartId = this.cart?.cartId;
+        if (!cartId || !item.cartItemId) {
+            console.warn('⚠️ Cannot PATCH qty — no cartId or cartItemId on item:', item);
+            return;
+        }
+        try {
+            await this.cartApi.updateCartItemQuantity(cartId, item.cartItemId, newQty);
+        } catch (err: any) {
+            console.error('❌ Failed to update item qty on server:', err);
+            this.toasty.error(err?.error?.message ?? 'Failed to update quantity. Please try again.');
+        }
+    }
+
+    /** Schedules a server cart refresh if there is an active cart */
+    private triggerServerRefresh(): void {
+        const cartId = this.cart?.cartId;
+        if (cartId) {
+            this.cartApi.scheduleCartRefresh(cartId, this.store);
+        }
     }
 
     /** Show clear-cart confirmation modal */

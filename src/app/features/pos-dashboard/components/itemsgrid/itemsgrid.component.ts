@@ -5,9 +5,8 @@ import { FormsModule } from '@angular/forms';
 import { ItemSidebarComponent } from '../item-sidebar/item-sidebar.component';
 import { Product, ProductPackage, ProductService } from '../../../../core/services/product.service';
 import { Store } from '@ngxs/store';
-import { Inject } from '@angular/core';
 import { CartItem } from '../../../../core/store/cart/cart.model';
-import { AddItem, RemoveItem } from '../../../../core/store/cart/cart.actions';
+import { AddItem, RemoveItem, UpdateItem } from '../../../../core/store/cart/cart.actions';
 import { CartState } from '../../../../core/store/cart/cart.state';
 import { ToastrService } from 'ngx-toastr';
 import { StoreService, PriceListTab } from '../../../../core/services/store.service';
@@ -421,13 +420,19 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
 
             // 2. Persist to backend
             try {
-                await this.cartApi.addItemToCart(cartId, {
+                const backendItemId = await this.cartApi.addItemToCart(cartId, {
                     product_id: product.id,
                     product_variant_id: 0,
                     quantity: quantity,
                     uom_id: pkg.uom_id ?? 1,
                     price_list_id: this.activePriceList?.id ?? 1,
                 });
+                // 3. Store the backend cart item UUID on the local CartItem
+                if (backendItemId) {
+                    this.store.dispatch(new UpdateItem({ ...cartItem, cartItemId: backendItemId }));
+                }
+                // 4. Refresh server totals (debounced)
+                this.cartApi.scheduleCartRefresh(cartId, this.store);
             } catch (err: any) {
                 console.error('❌ Failed to add item to cart API:', err);
                 this.toasty.error('Failed to sync item with server. Please try again.');
@@ -474,13 +479,19 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
 
                 // 2. Persist to backend
                 try {
-                    await this.cartApi.addItemToCart(cartId, {
+                    const backendItemId = await this.cartApi.addItemToCart(cartId, {
                         product_id: matchedProduct.id,
                         product_variant_id: 0,
                         quantity: 1,
                         uom_id: 1,
                         price_list_id: this.activePriceList?.id ?? 1,
                     });
+                    // 3. Store the backend cart item UUID on the local CartItem
+                    if (backendItemId) {
+                        this.store.dispatch(new UpdateItem({ ...cartItem, cartItemId: backendItemId }));
+                    }
+                    // 4. Refresh server totals (debounced)
+                    this.cartApi.scheduleCartRefresh(cartId, this.store);
                 } catch (err: any) {
                     console.error('❌ Failed to add item to cart API:', err);
                     this.toasty.error('Failed to sync item with server. Please try again.');

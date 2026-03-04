@@ -45,6 +45,7 @@
     <div class="p-4 flex-1 overflow-y-auto">
       <app-add-customer
         [activeTab]="activeTab"
+        [canCreateGuest]="canCreateCustomer"
         (clearActive)="onClearActiveTab()"
       ></app-add-customer>
     </div>
@@ -147,19 +148,19 @@
     <div class="space-y-2 text-sm">
       <div class="flex justify-between text-gray-600">
         <span>Subtotal</span>
-        <span>SAR {{ cart.subTotal | number:'1.2-2' }}</span>
+        <span>SAR {{ displaySubtotal | number:'1.2-2' }}</span>
       </div>
       <div class="flex justify-between text-gray-600">
-        <span>Tax (VAT 10%)</span>
-        <span>SAR {{ (cart.subTotal * 0.1) | number:'1.2-2' }}</span>
+        <span>Tax (VAT)</span>
+        <span>SAR {{ displayTax | number:'1.2-2' }}</span>
       </div>
        <div class="flex justify-between text-green-600">
         <span>Discount</span>
-        <span>-SAR {{ (((cart.subTotal || 0) * (cart.discount || 0)) / 100) | number:'1.2-2' }}</span>
+        <span>-SAR {{ displayDiscount | number:'1.2-2' }}</span>
       </div>
       <div class="flex justify-between text-lg font-bold text-gray-800 pt-2 border-t border-gray-200">
         <span>Total</span>
-        <span class="text-primary">SAR {{ cart.totalAmount | number:'1.2-2' }}</span>
+        <span class="text-primary">SAR {{ displayTotal | number:'1.2-2' }}</span>
       </div>
     </div>
 

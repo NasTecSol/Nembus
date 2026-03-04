@@ -8,6 +8,7 @@ import { CashierSessionModalComponent } from "../cashier-session-modal/cashier-s
 import { CloseSessionModalComponent } from "../close-session-modal/close-session-modal.component";
 import { SalesMode, StoreService } from '../../../../core/services/store.service';
 import { HeaderService } from '../../../../core/services/header.service';
+import { formatLocalTime, calculateDuration } from '../../../../core/utils/date-time.utils';
 
 interface QuickStat {
   label: string;
@@ -156,14 +157,10 @@ export class DashboardHomeComponent implements OnInit {
       const balance = session.opening_balance;
       this.openingBalance = typeof balance === 'number' ? balance : parseFloat(balance as string);
       
-      // Session start time
+      // Session start time — backend sends UTC; convert to local time
       const startTime = session.opened_at || session.opening_time;
       if (startTime) {
-        this.sessionStartTime = new Date(startTime).toLocaleString('en-US', {
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: true
-        });
+        this.sessionStartTime = formatLocalTime(startTime);
       }
 
       // Cashier name
@@ -370,14 +367,7 @@ export class DashboardHomeComponent implements OnInit {
    * Calculate and update duration
    */
   private updateDuration(startTime: string): void {
-    const start = new Date(startTime);
-    const now = new Date();
-    const diff = now.getTime() - start.getTime();
-
-    const hours = Math.floor(diff / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-
-    this.sessionDuration = `${hours}h ${minutes}m`;
+    this.sessionDuration = calculateDuration(startTime);
   }
 
   private initializeSalesModes(): void {
@@ -471,7 +461,10 @@ export class DashboardHomeComponent implements OnInit {
 
   onSessionClosed(summary: any): void {
     console.log('✅ Session closed:', summary);
-    this.showCloseSessionModal = false;
+    // ⚠️ Do NOT close the modal here — this event fires right when summary
+    // data is ready and showSummary = true is set inside the modal.
+    // Closing here hides the modal before the user sees the summary screen.
+    // The modal will close itself via (closed), (startNewSession), or (logout) outputs.
     this.loadDashboardData();
   }
 
