@@ -9,6 +9,12 @@ type ProductStatus = "Active" | "Inactive";
 type ProductType = "Physical" | "Digital";
 type StockHealthStatus = "Optimal" | "Low Stock" | "Critical";
 type AdjustmentAction = "+" | "-";
+type StockUpdateAdjustmentType =
+  | "Increment (+)"
+  | "Decrement (-)"
+  | "Set Exact Quantity";
+type StockMovementType = "Stock In" | "Stock Out" | "Transfer" | "Adjustment";
+type StockMovementStatus = "Completed" | "In Transit" | "Pending";
 
 interface CatalogVariant {
   id: number;
@@ -124,6 +130,27 @@ interface QuickAction {
   iconClass: string;
 }
 
+interface StockUpdateForm {
+  locationStockId: string;
+  adjustmentType: StockUpdateAdjustmentType;
+  quantity: number;
+  reasonCode: string;
+  referenceNumber: string;
+  notes: string;
+}
+
+interface StockMovementHistoryRow {
+  id: string;
+  dateTime: string;
+  movementType: StockMovementType;
+  reference: string;
+  fromTo: string;
+  location: string;
+  quantity: number;
+  performedBy: string;
+  status: StockMovementStatus;
+}
+
 @Component({
   selector: "app-itemslist",
   standalone: true,
@@ -164,6 +191,18 @@ export class ItemslistComponent implements OnInit {
     "Transfer",
     "Cycle Count",
   ];
+  public readonly stockUpdateAdjustmentTypes: StockUpdateAdjustmentType[] = [
+    "Increment (+)",
+    "Decrement (-)",
+    "Set Exact Quantity",
+  ];
+  public readonly stockUpdateReasonCodes: string[] = [
+    "Purchase Restock",
+    "Sales Return",
+    "Cycle Count Adjustment",
+    "Manual Correction",
+    "Damaged Goods",
+  ];
 
   public readonly statusOptions: Array<ProductStatus | "All"> = [
     "All",
@@ -186,6 +225,8 @@ export class ItemslistComponent implements OnInit {
   public isEditMode = false;
   public isLoading = false;
   public errorMessage = "";
+  public isUpdateStockModalOpen = false;
+  public isHistoryModalOpen = false;
 
   public totalProducts = 0;
   public selectedProduct: ProductRow | null = null;
@@ -209,6 +250,12 @@ export class ItemslistComponent implements OnInit {
     action: "-",
     notes: "",
   };
+  public stockUpdateForm: StockUpdateForm = this.createDefaultStockUpdateForm();
+  public selectedHistoryMovementType: StockMovementType | "All Movements" =
+    "All Movements";
+  public selectedHistoryLocation = "All Locations";
+  public historyDateRange = "Oct 01, 2023 - Oct 24, 2023";
+  private historyRows: StockMovementHistoryRow[] = [];
 
   ngOnInit(): void {
     this.fetchProducts();
@@ -361,6 +408,42 @@ export class ItemslistComponent implements OnInit {
     return unique.length > 0 ? unique : ["Store #1"];
   }
 
+  public get stockLocationOptions(): Array<{ value: string; label: string }> {
+    const options = this.stockByLocationRows.map((row) => ({
+      value: String(row.stockId),
+      label: `${row.store} -> ${row.exactLocation}`,
+    }));
+
+    return options.length > 0
+      ? options
+      : [{ value: "default", label: "Default Location" }];
+  }
+
+  public get historyMovementTypeOptions(): Array<StockMovementType | "All Movements"> {
+    const unique = new Set<StockMovementType>();
+    this.historyRows.forEach((row) => unique.add(row.movementType));
+    return ["All Movements", ...Array.from(unique)];
+  }
+
+  public get historyLocationOptions(): string[] {
+    const unique = new Set<string>();
+    this.historyRows.forEach((row) => unique.add(row.location));
+    return ["All Locations", ...Array.from(unique)];
+  }
+
+  public get filteredHistoryRows(): StockMovementHistoryRow[] {
+    return this.historyRows.filter((row) => {
+      const matchesType =
+        this.selectedHistoryMovementType === "All Movements" ||
+        row.movementType === this.selectedHistoryMovementType;
+      const matchesLocation =
+        this.selectedHistoryLocation === "All Locations" ||
+        row.location === this.selectedHistoryLocation;
+
+      return matchesType && matchesLocation;
+    });
+  }
+
   public get offset(): number {
     return (this.currentPage - 1) * this.limit;
   }
@@ -464,11 +547,109 @@ export class ItemslistComponent implements OnInit {
   public openEditView(product: ProductRow): void {
     this.selectedProduct = product;
     this.adjustmentForm.storageLocation = this.storageLocations[0] ?? "";
+    this.stockUpdateForm = this.createDefaultStockUpdateForm();
     this.isEditMode = true;
   }
 
   public backToList(): void {
+    this.isUpdateStockModalOpen = false;
+    this.isHistoryModalOpen = false;
     this.isEditMode = false;
+  }
+
+  public openUpdateStockModal(): void {
+    this.stockUpdateForm = this.createDefaultStockUpdateForm();
+    this.isHistoryModalOpen = false;
+    this.isUpdateStockModalOpen = true;
+  }
+
+  public closeUpdateStockModal(): void {
+    this.isUpdateStockModalOpen = false;
+  }
+
+  public openHistoryModal(): void {
+    if (!this.selectedProduct) {
+      return;
+    }
+
+    this.historyRows = this.buildInitialHistoryRows(this.selectedProduct);
+    this.selectedHistoryMovementType = "All Movements";
+    this.selectedHistoryLocation = "All Locations";
+    this.isUpdateStockModalOpen = false;
+    this.isHistoryModalOpen = true;
+  }
+
+  public closeHistoryModal(): void {
+    this.isHistoryModalOpen = false;
+  }
+
+  public resetHistoryFilters(): void {
+    this.selectedHistoryMovementType = "All Movements";
+    this.selectedHistoryLocation = "All Locations";
+  }
+
+  public confirmStockUpdate(): void {
+    if (!this.selectedProduct || this.stockUpdateForm.quantity <= 0) {
+      return;
+    }
+
+    const selectedStockId = Number(this.stockUpdateForm.locationStockId);
+    const targetInventory =
+      this.selectedProduct.inventory.find(
+        (row) => this.toNumber(row.stock_id) === selectedStockId
+      ) ?? this.selectedProduct.inventory[0];
+
+    if (!targetInventory) {
+      this.isUpdateStockModalOpen = false;
+      return;
+    }
+
+    const quantity = this.toNumber(this.stockUpdateForm.quantity);
+    const available = this.toNumber(targetInventory.quantity_available);
+    const onHand = this.toNumber(targetInventory.quantity_on_hand);
+
+    let nextAvailable = available;
+    if (this.stockUpdateForm.adjustmentType === "Increment (+)") {
+      nextAvailable = available + quantity;
+    } else if (this.stockUpdateForm.adjustmentType === "Decrement (-)") {
+      nextAvailable = Math.max(0, available - quantity);
+    } else {
+      nextAvailable = Math.max(0, quantity);
+    }
+
+    const delta = nextAvailable - available;
+    targetInventory.quantity_available = nextAvailable;
+    targetInventory.quantity_on_hand = Math.max(0, onHand + delta);
+
+    this.selectedProduct.stock = this.selectedProduct.inventory.reduce(
+      (sum, row) => sum + this.toNumber(row.quantity_available),
+      0
+    );
+
+    this.historyRows = [
+      {
+        id: `manual-${Date.now()}`,
+        dateTime: this.formatDateTime(new Date()),
+        movementType: this.getHistoryTypeFromAdjustment(this.stockUpdateForm.adjustmentType),
+        reference:
+          this.stockUpdateForm.referenceNumber.trim() || "MANUAL-ADJUSTMENT",
+        fromTo: this.stockUpdateForm.reasonCode,
+        location:
+          this.stockLocationOptions.find(
+            (option) => option.value === this.stockUpdateForm.locationStockId
+          )?.label ?? "Default Location",
+        quantity:
+          this.stockUpdateForm.adjustmentType === "Decrement (-)"
+            ? -quantity
+            : quantity,
+        performedBy: "Current User",
+        status: "Completed",
+      },
+      ...this.historyRows,
+    ];
+
+    this.isUpdateStockModalOpen = false;
+    this.stockUpdateForm = this.createDefaultStockUpdateForm();
   }
 
   public setAdjustmentAction(action: AdjustmentAction): void {
@@ -536,12 +717,57 @@ export class ItemslistComponent implements OnInit {
     return "bg-[var(--color-selectedobj)]";
   }
 
+  public getHistoryTypeClass(type: StockMovementType): string {
+    if (type === "Stock In") {
+      return "bg-[#ecfdf3] text-[#027a48]";
+    }
+    if (type === "Stock Out") {
+      return "bg-[#fef2f2] text-[#b42318]";
+    }
+    if (type === "Transfer") {
+      return "bg-[#eff8ff] text-[#175cd3]";
+    }
+    return "bg-[#f5f8ff] text-[#444ce7]";
+  }
+
+  public getHistoryQuantityClass(quantity: number): string {
+    return quantity >= 0 ? "text-[#039855]" : "text-[#d92d20]";
+  }
+
+  public getHistoryStatusDotClass(status: StockMovementStatus): string {
+    if (status === "In Transit") {
+      return "bg-[#f59e0b]";
+    }
+    if (status === "Pending") {
+      return "bg-[#475467]";
+    }
+    return "bg-[#12b76a]";
+  }
+
+  public getHistoryStatusClass(status: StockMovementStatus): string {
+    if (status === "In Transit") {
+      return "text-[#b54708]";
+    }
+    if (status === "Pending") {
+      return "text-[#475467]";
+    }
+    return "text-[#027a48]";
+  }
+
+  public formatSignedQuantity(quantity: number): string {
+    return quantity >= 0 ? `+${quantity}` : String(quantity);
+  }
+
   public trackBySku(_index: number, product: ProductRow): string {
     return product.sku;
   }
 
   public trackByLocation(_index: number, row: LocationStockRow): string {
     return String(row.stockId);
+  }
+
+  public trackByHistoryRow(_index: number, row: StockMovementHistoryRow): string {
+    return row.id;
   }
 
   private fetchProducts(): void {
@@ -780,5 +1006,102 @@ export class ItemslistComponent implements OnInit {
       notation: "compact",
       maximumFractionDigits: 1,
     });
+  }
+
+  private createDefaultStockUpdateForm(): StockUpdateForm {
+    return {
+      locationStockId: this.stockLocationOptions[0]?.value ?? "default",
+      adjustmentType: "Increment (+)",
+      quantity: 0,
+      reasonCode: this.stockUpdateReasonCodes[0],
+      referenceNumber: "",
+      notes: "",
+    };
+  }
+
+  private buildInitialHistoryRows(product: ProductRow): StockMovementHistoryRow[] {
+    const primaryLocation =
+      this.stockLocationOptions[0]?.label ?? "Main Warehouse -> Aisle A-12";
+    const secondaryLocation =
+      this.stockLocationOptions[1]?.label ?? "Retail Store -> Front Shelf";
+
+    return [
+      {
+        id: `${product.id}-1`,
+        dateTime: "2023-10-24 14:30",
+        movementType: "Stock In",
+        reference: "PO-44502",
+        fromTo: "Global Vendor -> Main Whse",
+        location: primaryLocation,
+        quantity: 150,
+        performedBy: "Sarah Jenkins",
+        status: "Completed",
+      },
+      {
+        id: `${product.id}-2`,
+        dateTime: "2023-10-23 09:15",
+        movementType: "Transfer",
+        reference: "TR-982",
+        fromTo: "Main Whse -> Retail Store",
+        location: secondaryLocation,
+        quantity: 25,
+        performedBy: "Mark Thompson",
+        status: "In Transit",
+      },
+      {
+        id: `${product.id}-3`,
+        dateTime: "2023-10-22 16:45",
+        movementType: "Stock Out",
+        reference: "SO-11209",
+        fromTo: "Main Whse -> Customer",
+        location: primaryLocation,
+        quantity: -12,
+        performedBy: "Auto-System",
+        status: "Completed",
+      },
+      {
+        id: `${product.id}-4`,
+        dateTime: "2023-10-21 11:20",
+        movementType: "Adjustment",
+        reference: "ADJ-443",
+        fromTo: "Main Whse",
+        location: primaryLocation,
+        quantity: -1,
+        performedBy: "Elena Rodriguez",
+        status: "Completed",
+      },
+      {
+        id: `${product.id}-5`,
+        dateTime: "2023-10-18 10:00",
+        movementType: "Stock In",
+        reference: "PO-44122",
+        fromTo: "Returns -> Main Whse",
+        location: primaryLocation,
+        quantity: 2,
+        performedBy: "Sarah Jenkins",
+        status: "Completed",
+      },
+    ];
+  }
+
+  private getHistoryTypeFromAdjustment(
+    adjustmentType: StockUpdateAdjustmentType
+  ): StockMovementType {
+    if (adjustmentType === "Decrement (-)") {
+      return "Stock Out";
+    }
+    if (adjustmentType === "Set Exact Quantity") {
+      return "Adjustment";
+    }
+    return "Stock In";
+  }
+
+  private formatDateTime(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    const hour = String(date.getHours()).padStart(2, "0");
+    const minute = String(date.getMinutes()).padStart(2, "0");
+    return `${year}-${month}-${day} ${hour}:${minute}`;
   }
 }

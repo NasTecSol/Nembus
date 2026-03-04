@@ -1,10 +1,898 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>INVENTORY.STOCK_LEVELS</h2>
+<ng-container *ngIf="currentView === 'overview'; else transferFlow">
+  <div class="space-y-4 rounded-2xl border border-[#e4e7ec] p-4 md:p-6">
+    <div class="relative flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+      <div>
+        <h2 class="text-3xl font-bold text-[#101828]">Inventory Overview</h2>
+        <p class="mt-1 text-sm font-medium text-[#667085]">
+          Monitor real-time stock levels and warehouse operations.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 xl:flex-1 xl:justify-center xl:px-4">
+        <div class="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#e4e7ec] bg-[#f9fafb] p-1">
+          <button
+            *ngFor="let hub of hubTabs"
+            type="button"
+            (click)="setHub(hub)"
+            class="rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors"
+            [ngClass]="
+              selectedHub === hub
+                ? 'bg-[var(--color-selectedobj)] text-white'
+                : 'text-[#667085] hover:bg-white'
+            "
+          >
+            {{ hub }}
+          </button>
+        </div>
+
+        <button
+          type="button"
+          (click)="toggleHeaderFilterPanel()"
+          class="inline-flex items-center justify-center gap-2 rounded-lg border border-[#e4e7ec] bg-white px-3 py-2 text-sm font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb]"
+        >
+          <i class="fa fa-sliders"></i>
+          Filter
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 xl:justify-end">
+        <button
+          type="button"
+          class="inline-flex items-center gap-2 rounded-lg border border-[#e4e7ec] bg-white px-4 py-2 text-sm font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb]"
+        >
+          <i class="fa fa-download"></i>
+          Export
+        </button>
+        <button
+          type="button"
+          class="inline-flex items-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+        >
+          <i class="fa fa-plus"></i>
+          New Product
+        </button>
+      </div>
+
+      <div
+        *ngIf="isHeaderFilterOpen"
+        class="absolute right-0 top-[calc(100%+0.45rem)] z-30 w-full max-w-[620px] rounded-xl border border-[#e4e7ec] bg-white p-3 shadow-xl"
+      >
+        <div class="grid grid-cols-1 gap-2 md:grid-cols-[1fr_1fr_1fr_auto]">
+          <select
+            [(ngModel)]="selectedCategory"
+            class="h-9 rounded-lg border border-[#e4e7ec] px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+          >
+            <option *ngFor="let category of categoryOptions" [value]="category">
+              {{ category }}
+            </option>
+          </select>
+          <select
+            [(ngModel)]="selectedLocation"
+            class="h-9 rounded-lg border border-[#e4e7ec] px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+          >
+            <option *ngFor="let location of locationOptions" [value]="location">
+              {{ location }}
+            </option>
+          </select>
+          <select
+            [(ngModel)]="selectedStatus"
+            class="h-9 rounded-lg border border-[#e4e7ec] px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+          >
+            <option *ngFor="let status of statusOptions" [value]="status">
+              {{ status }}
+            </option>
+          </select>
+          <button
+            type="button"
+            (click)="clearFilters()"
+            class="rounded-lg border border-[#e4e7ec] px-3 text-xs font-semibold text-[#667085] hover:bg-[#f9fafb]"
+          >
+            Clear
+          </button>
+        </div>
+      </div>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Stock Levels Component - Submenu ID: {{ submenuId }}, Code: {{ submenuCode }}</p>
+
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <div
+        *ngFor="let card of kpiCards"
+        class="rounded-xl border border-[#e4e7ec] bg-white px-4 py-4"
+      >
+        <div class="flex items-start justify-between">
+          <p class="text-[11px] font-semibold text-[#667085]">{{ card.label }}</p>
+          <div
+            class="flex h-9 w-9 items-center justify-center rounded-lg text-base"
+            [ngClass]="card.iconBgClass"
+          >
+            <i [class]="card.iconClass" [ngClass]="card.iconColorClass"></i>
+          </div>
+        </div>
+
+        <div class="mt-3 flex items-baseline gap-1.5">
+          <p class="text-3xl font-bold leading-none text-[#101828]">{{ card.value }}</p>
+          <span
+            class="inline-flex items-center gap-1 text-xs font-semibold"
+            [ngClass]="card.trend === 'up' ? 'text-[#039855]' : 'text-[#f59e0b]'"
+          >
+            <i
+              class="fa text-[10px]"
+              [ngClass]="card.trend === 'up' ? 'fa-arrow-up' : 'fa-arrow-down'"
+            ></i>
+            {{ card.change }}
+          </span>
+        </div>
+
+        <p class="mt-2 text-xs text-[#98a2b3]">{{ card.subtitle }}</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-12">
+      <div class="xl:col-span-3">
+        <div class="h-full rounded-xl border border-[#e4e7ec] bg-white p-3">
+          <p class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#98a2b3]">
+            Quick Actions
+          </p>
+          <div class="mt-2 space-y-2">
+            <button
+              *ngFor="let action of quickActions"
+              type="button"
+              (click)="onQuickAction(action.id)"
+              class="flex w-full items-center gap-3 rounded-lg border border-[#eaecf0] bg-[#f9fafb] px-3 py-2 text-left transition-colors hover:bg-white"
+            >
+              <div class="flex h-8 w-8 items-center justify-center rounded-md bg-[#f2f4f7] text-[#667085]">
+                <i [class]="action.iconClass"></i>
+              </div>
+              <p class="text-sm font-semibold text-[#101828]">{{ action.title }}</p>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="overflow-hidden rounded-xl border border-[#e4e7ec] bg-white xl:col-span-9">
+        <div class="flex items-center justify-between border-b border-[#eaecf0] px-4 py-3">
+          <h4 class="text-base font-bold text-[#101828]">Stock Levels</h4>
+          <p class="text-xs font-medium text-[#667085]">
+            Showing 1-{{ filteredRows.length }} of {{ stockRows.length }} items
+          </p>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="min-w-full">
+            <thead class="bg-[#f9fafb]">
+              <tr class="text-left text-[10px] uppercase tracking-[0.06em] text-[#98a2b3]">
+                <th class="px-4 py-3 font-semibold">SKU &amp; Item Name</th>
+                <th class="px-4 py-3 font-semibold">Category</th>
+                <th class="px-4 py-3 font-semibold">Location</th>
+                <th class="px-4 py-3 text-right font-semibold">In Stock</th>
+                <th class="px-4 py-3 font-semibold">Status</th>
+                <th class="px-4 py-3 text-right font-semibold">Actions</th>
+              </tr>
+            </thead>
+
+            <tbody class="divide-y divide-[#eaecf0]">
+              <tr
+                *ngFor="let row of filteredRows; trackBy: trackBySku"
+                class="text-sm text-[#344054] transition-colors hover:bg-[#f9fafb]"
+              >
+                <td class="px-4 py-3">
+                  <p class="font-semibold text-[#101828]">{{ row.sku }}</p>
+                  <p class="text-xs text-[#667085]">{{ row.itemName }}</p>
+                </td>
+                <td class="px-4 py-3">
+                  <span
+                    class="inline-flex rounded-full px-2 py-1 text-[10px] font-semibold uppercase"
+                    [ngClass]="getCategoryClass(row.category)"
+                  >
+                    {{ row.category }}
+                  </span>
+                </td>
+                <td class="px-4 py-3 text-[#667085]">{{ row.location }}</td>
+                <td class="px-4 py-3 text-right font-semibold text-[#101828]">
+                  {{ row.inStock | number: "1.0-0" }}
+                </td>
+                <td class="px-4 py-3">
+                  <span class="inline-flex items-center gap-1.5 text-xs font-semibold" [ngClass]="getStatusClass(row.status)">
+                    <span class="h-1.5 w-1.5 rounded-full" [ngClass]="getStatusDotClass(row.status)"></span>
+                    {{ row.status }}
+                  </span>
+                </td>
+                <td class="px-4 py-3 text-right">
+                  <button
+                    type="button"
+                    class="text-[#98a2b3] transition-colors hover:text-[var(--color-selectedobj)]"
+                  >
+                    <i class="fa fa-ellipsis-v"></i>
+                  </button>
+                </td>
+              </tr>
+
+              <tr *ngIf="filteredRows.length === 0">
+                <td colspan="6" class="px-4 py-8 text-center text-sm font-medium text-[#98a2b3]">
+                  No stock items match the selected filters.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="flex flex-col gap-2 border-t border-[#eaecf0] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p class="text-xs font-medium text-[#98a2b3]">
+            Showing {{ filteredRows.length }} of {{ stockRows.length }} items
+          </p>
+          <div class="flex items-center gap-1">
+            <button type="button" class="h-7 min-w-7 rounded border border-[#eaecf0] px-2 text-xs font-semibold text-[#667085]">1</button>
+            <button type="button" class="h-7 min-w-7 rounded border border-[#eaecf0] px-2 text-xs font-semibold text-[#667085]">2</button>
+            <button type="button" class="h-7 min-w-7 rounded border border-[#eaecf0] px-2 text-xs font-semibold text-[#667085]">3</button>
+            <span class="px-1 text-[#98a2b3]">...</span>
+            <button type="button" class="h-7 min-w-7 rounded border border-[#eaecf0] px-2 text-xs font-semibold text-[#667085]">45</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rounded-xl border border-[#e4e7ec] bg-white p-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h4 class="text-lg font-bold text-[#101828]">Global Inventory Distribution</h4>
+          <p class="text-sm text-[#667085]">
+            Active stock monitoring across 12 locations worldwide.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 text-sm font-semibold text-[var(--color-selectedobj)] transition-opacity hover:opacity-80"
+        >
+          View Map
+          <i class="fa fa-external-link"></i>
+        </button>
+      </div>
+
+      <div class="stock-map-canvas relative mt-4 h-64 overflow-hidden rounded-xl border border-[#eaecf0]">
+        <div class="stock-map-grid"></div>
+        <div class="stock-map-routes"></div>
+
+        <div
+          *ngFor="let marker of mapMarkers; trackBy: trackByMarker"
+          class="absolute -translate-x-1/2 -translate-y-1/2"
+          [ngStyle]="{ top: marker.top, left: marker.left }"
+        >
+          <span class="inline-flex h-3.5 w-3.5 rounded-full" [ngClass]="getMarkerClass(marker.tone)"></span>
+        </div>
+      </div>
     </div>
   </div>
-</section>
+</ng-container>
+
+<ng-template #transferFlow>
+  <ng-container *ngIf="currentView === 'adjustment'; else stockTransferFlow">
+    <div class="space-y-4 rounded-2xl border border-[#e4e7ec] p-4 md:p-6">
+      <div class="flex items-center justify-between">
+        <button
+          type="button"
+          (click)="backToInventoryOverview()"
+          class="inline-flex items-center gap-2 text-sm font-semibold text-[#667085] transition-colors hover:text-[var(--color-selectedobj)]"
+        >
+          <i class="fa fa-arrow-left"></i>
+          Back To Inventory
+        </button>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            class="rounded-lg border border-[#d0d5dd] bg-white px-4 py-2 text-sm font-semibold text-[#344054] transition-colors hover:bg-[#f9fafb]"
+          >
+            Save Draft
+          </button>
+          <button
+            type="button"
+            (click)="backToInventoryOverview()"
+            class="rounded-lg bg-[var(--color-selectedobj)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            Finalize Count Initiation
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-[0.08em] text-[#98a2b3]">
+          Inventory &nbsp; &gt; &nbsp; Stock Control &nbsp; &gt; &nbsp; New Initiation
+        </p>
+        <h2 class="mt-1 text-4xl font-bold leading-none text-[#101828]">
+          Inventory Adjustment &amp; Count
+        </h2>
+        <p class="mt-1 text-sm font-medium text-[#667085]">
+          Initiate a formal stock count or execute immediate bulk adjustments.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <div class="space-y-4 xl:col-span-8">
+          <div class="rounded-xl border border-[#e4e7ec] bg-white p-4">
+            <div class="flex items-center gap-2">
+              <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#f4f3ff] text-xs font-bold text-[var(--color-selectedobj)]">1</span>
+              <h4 class="text-2xl font-bold text-[#101828]">Location &amp; Store Selection</h4>
+            </div>
+            <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div>
+                <label class="text-xs font-semibold text-[#667085]">Target Store</label>
+                <select
+                  [(ngModel)]="adjustmentTargetStore"
+                  class="mt-1 h-10 w-full rounded-lg border border-[#d0d5dd] px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+                >
+                  <option *ngFor="let option of adjustmentStoreOptions" [value]="option">{{ option }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-[#667085]">Storage Location (Aisle/Bin)</label>
+                <select
+                  [(ngModel)]="adjustmentStorageLocation"
+                  class="mt-1 h-10 w-full rounded-lg border border-[#d0d5dd] px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+                >
+                  <option *ngFor="let option of adjustmentStorageOptions" [value]="option">{{ option }}</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="overflow-hidden rounded-xl border border-[#e4e7ec] bg-white">
+            <div class="flex items-center justify-between border-b border-[#eaecf0] px-4 py-3">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#f4f3ff] text-xs font-bold text-[var(--color-selectedobj)]">2</span>
+                <h4 class="text-2xl font-bold text-[#101828]">Stock Adjustment Lines</h4>
+              </div>
+              <button
+                type="button"
+                class="rounded-lg bg-[#f4f3ff] px-3 py-1.5 text-xs font-semibold text-[var(--color-selectedobj)]"
+              >
+                <i class="fa fa-plus mr-1"></i>
+                Add Products
+              </button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="min-w-full">
+                <thead class="bg-[#f9fafb]">
+                  <tr class="text-left text-[10px] uppercase tracking-[0.06em] text-[#98a2b3]">
+                    <th class="px-4 py-3 font-semibold">Product Info</th>
+                    <th class="px-4 py-3 font-semibold">Current Stock</th>
+                    <th class="px-4 py-3 font-semibold">New Count</th>
+                    <th class="px-4 py-3 font-semibold">Adjustment</th>
+                    <th class="px-4 py-3 font-semibold">Reason Code</th>
+                    <th class="px-4 py-3 text-right font-semibold">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#eaecf0]">
+                  <tr *ngFor="let line of adjustmentLines; trackBy: trackByAdjustmentLine" class="text-sm text-[#344054]">
+                    <td class="px-4 py-3">
+                      <p class="font-semibold text-[#101828]">{{ line.productName }}</p>
+                      <p class="text-xs text-[#667085]">SKU: {{ line.sku }}</p>
+                      <p class="text-xs text-[#98a2b3]">{{ line.variant }}</p>
+                    </td>
+                    <td class="px-4 py-3 text-sm font-semibold text-[#101828]">
+                      {{ line.currentStock }} Units
+                    </td>
+                    <td class="px-4 py-3">
+                      <input
+                        type="number"
+                        min="0"
+                        [(ngModel)]="line.newCount"
+                        class="h-9 w-24 rounded-md border border-[#d0d5dd] px-2 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+                      />
+                    </td>
+                    <td class="px-4 py-3">
+                      <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold" [ngClass]="getAdjustmentDeltaClass(line)">
+                        {{ getAdjustmentDeltaLabel(line) }}
+                      </span>
+                    </td>
+                    <td class="px-4 py-3">
+                      <select
+                        [(ngModel)]="line.reasonCode"
+                        class="h-9 w-full min-w-[140px] rounded-md border border-[#d0d5dd] px-2 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+                      >
+                        <option *ngFor="let reason of adjustmentReasonOptions" [value]="reason">{{ reason }}</option>
+                      </select>
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        class="text-[#98a2b3] transition-colors hover:text-[#d92d20]"
+                      >
+                        <i class="fa fa-trash"></i>
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 border-t border-[#eaecf0] px-4 py-3">
+              <p class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#98a2b3]">
+                Bulk Actions:
+              </p>
+              <button
+                type="button"
+                (click)="applyReasonToAll()"
+                class="rounded border border-[#d0d5dd] bg-white px-3 py-1.5 text-xs font-semibold text-[#475467] hover:bg-[#f9fafb]"
+              >
+                Apply Reason To All
+              </button>
+              <button
+                type="button"
+                (click)="zeroOutAllLines()"
+                class="rounded border border-[#d0d5dd] bg-white px-3 py-1.5 text-xs font-semibold text-[#475467] hover:bg-[#f9fafb]"
+              >
+                Zero Out All Lines
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-4 xl:col-span-4">
+          <div class="rounded-xl bg-[var(--color-selectedobj)] p-4 text-white">
+            <h4 class="text-2xl font-bold">Financial Preview</h4>
+            <p class="mt-2 text-sm text-white/80">
+              Estimated impact on COGS based on current FIFO valuation.
+            </p>
+            <div class="mt-4 space-y-2 border-t border-white/20 pt-3">
+              <div class="flex items-center justify-between text-sm">
+                <span class="text-white/80">Total Gains</span>
+                <span class="font-bold">{{ formatSignedCurrency(totalAdjustmentGains) }}</span>
+              </div>
+              <div class="flex items-center justify-between text-sm">
+                <span class="text-white/80">Total Losses</span>
+                <span class="font-bold">-{{ formatCurrency(totalAdjustmentLosses) }}</span>
+              </div>
+            </div>
+            <div class="mt-3 flex items-center justify-between border-t border-white/20 pt-3">
+              <span class="text-xs font-bold uppercase tracking-[0.06em] text-white/80">Net Impact</span>
+              <span class="text-3xl font-bold">{{ formatSignedCurrency(netAdjustmentImpact) }}</span>
+            </div>
+            <div class="mt-3 rounded-lg bg-white/15 p-3 text-xs">
+              <i class="fa fa-warning mr-1"></i>
+              Adjustments exceeding $1,000 require additional managerial approval before inventory syncing.
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-[#e4e7ec] bg-white p-4">
+            <h4 class="text-sm font-bold uppercase tracking-[0.06em] text-[#101828]">
+              Adjustment Metadata
+            </h4>
+            <div class="mt-3 space-y-3">
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#98a2b3]">
+                  Adjustment Reference
+                </p>
+                <p class="text-sm font-semibold text-[#475467]">{{ adjustmentReferenceId }}</p>
+              </div>
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#98a2b3]">
+                  Initiated By
+                </p>
+                <p class="text-sm font-semibold text-[#475467]">{{ adjustmentInitiatedBy }}</p>
+              </div>
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#98a2b3]">
+                  Stock Count Type
+                </p>
+                <div class="mt-1 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    (click)="adjustmentCountType = 'Cycle Count'"
+                    class="rounded px-2 py-1 text-[10px] font-bold uppercase"
+                    [ngClass]="adjustmentCountType === 'Cycle Count' ? 'bg-[#eff8ff] text-[#175cd3]' : 'bg-[#f2f4f7] text-[#667085]'"
+                  >
+                    Cycle Count
+                  </button>
+                  <button
+                    type="button"
+                    (click)="adjustmentCountType = 'Manual Adjustment'"
+                    class="rounded px-2 py-1 text-[10px] font-bold uppercase"
+                    [ngClass]="adjustmentCountType === 'Manual Adjustment' ? 'bg-[#f4f3ff] text-[var(--color-selectedobj)]' : 'bg-[#f2f4f7] text-[#667085]'"
+                  >
+                    Manual Adjustment
+                  </button>
+                </div>
+              </div>
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#98a2b3]">
+                  General Remarks
+                </p>
+                <textarea
+                  rows="3"
+                  [(ngModel)]="adjustmentRemarks"
+                  placeholder="Optional notes for the audit trail..."
+                  class="mt-1 w-full rounded-lg border border-[#d0d5dd] px-3 py-2 text-sm text-[#344054] outline-none placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+                ></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <ng-template #stockTransferFlow>
+    <div class="transfer-grid-surface space-y-4 rounded-2xl border border-[#e4e7ec] p-4 md:p-6">
+    <button
+      type="button"
+      (click)="backToInventoryOverview()"
+      class="inline-flex items-center gap-2 text-sm font-semibold text-[#667085] transition-colors hover:text-[var(--color-selectedobj)]"
+    >
+      <i class="fa fa-arrow-left"></i>
+      Back To Inventory
+    </button>
+
+    <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-[0.08em] text-[#98a2b3]">
+          Inventory &nbsp; &gt; &nbsp; Stock Transfer
+        </p>
+        <h2 class="mt-1 text-4xl font-bold leading-none text-[#101828]">
+          {{ currentView === "transfer-step-1" ? "Transfer Stock" : "Stock Transfer Wizard" }}
+        </h2>
+        <p class="mt-1 text-sm font-medium text-[#667085]">
+          {{
+            currentView === "transfer-step-1"
+              ? "Move inventory securely between organizational locations."
+              : currentView === "transfer-step-2"
+                ? "Step 2: Add items from the source location to your transfer list."
+                : "Final Step: Verify all items and locations before initiating transfer."
+          }}
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="rounded-lg border border-[#d0d5dd] bg-white px-4 py-2 text-sm font-semibold text-[#344054] transition-colors hover:bg-[#f9fafb]"
+        >
+          Save Draft
+        </button>
+        <button
+          type="button"
+          (click)="backToInventoryOverview()"
+          class="rounded-lg border border-[#d0d5dd] bg-[#f2f4f7] px-4 py-2 text-sm font-semibold text-[#344054] transition-colors hover:bg-[#eaecf0]"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+
+    <div>
+      <div class="h-1.5 rounded-full bg-[#e4e7ec]">
+        <div
+          class="h-1.5 rounded-full bg-[var(--color-selectedobj)] transition-all"
+          [ngStyle]="{ width: transferProgressPercent + '%' }"
+        ></div>
+      </div>
+      <div class="mt-3 grid grid-cols-3 gap-3 text-center">
+        <div>
+          <span class="mx-auto inline-flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold" [ngClass]="stepCircleClass(1)">1</span>
+          <p class="mt-1 text-sm font-semibold" [ngClass]="stepLabelClass(1)">Source &amp; Destination</p>
+        </div>
+        <div>
+          <span class="mx-auto inline-flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold" [ngClass]="stepCircleClass(2)">2</span>
+          <p class="mt-1 text-sm font-semibold" [ngClass]="stepLabelClass(2)">Item Selection</p>
+        </div>
+        <div>
+          <span class="mx-auto inline-flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold" [ngClass]="stepCircleClass(3)">3</span>
+          <p class="mt-1 text-sm font-semibold" [ngClass]="stepLabelClass(3)">Review &amp; Confirm</p>
+        </div>
+      </div>
+    </div>
+
+    <ng-container *ngIf="currentView === 'transfer-step-1'">
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <div class="space-y-4 xl:col-span-8">
+          <div class="rounded-xl border border-[#e4e7ec] bg-white p-4">
+            <h4 class="text-2xl font-bold text-[#101828]">Originating Store</h4>
+            <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div>
+                <label class="text-xs font-semibold text-[#667085]">Select Store</label>
+                <select
+                  [(ngModel)]="originStore"
+                  class="mt-1 h-10 w-full rounded-lg border border-[#d0d5dd] px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+                >
+                  <option *ngFor="let option of originStoreOptions" [value]="option">{{ option }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-[#667085]">Storage Location</label>
+                <select
+                  [(ngModel)]="originStorageLocation"
+                  class="mt-1 h-10 w-full rounded-lg border border-[#d0d5dd] px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+                >
+                  <option *ngFor="let option of originLocationOptions" [value]="option">{{ option }}</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-center">
+            <span class="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-selectedobj)] text-white">
+              <i class="fa fa-arrow-down"></i>
+            </span>
+          </div>
+
+          <div class="rounded-xl border border-[#e4e7ec] bg-white p-4">
+            <h4 class="text-2xl font-bold text-[#101828]">Destination Store</h4>
+            <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div>
+                <label class="text-xs font-semibold text-[#667085]">Select Store</label>
+                <select
+                  [(ngModel)]="destinationStore"
+                  class="mt-1 h-10 w-full rounded-lg border border-[#d0d5dd] px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+                >
+                  <option *ngFor="let option of destinationStoreOptions" [value]="option">{{ option }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-[#667085]">Storage Location</label>
+                <select
+                  [(ngModel)]="destinationStorageLocation"
+                  class="mt-1 h-10 w-full rounded-lg border border-[#d0d5dd] px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+                >
+                  <option *ngFor="let option of destinationLocationOptions" [value]="option">{{ option }}</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <p class="text-sm italic text-[#667085]">Auto-calculated transit time: 4-6 hours</p>
+            <button
+              type="button"
+              (click)="goToTransferStep(2)"
+              class="inline-flex items-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-6 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            >
+              Next: Item Selection
+              <i class="fa fa-arrow-right"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-4 xl:col-span-4">
+          <div class="rounded-xl bg-[#1d2939] p-4 text-white">
+            <h4 class="text-2xl font-bold">Transfer Policy</h4>
+            <p class="mt-2 text-sm text-[#d0d5dd]">
+              Please ensure all items being moved are palletized and labeled with auto-generated transfer ID.
+            </p>
+            <ul class="mt-3 space-y-1.5 text-sm text-[#d0d5dd]">
+              <li class="inline-flex items-center gap-2">
+                <i class="fa fa-check-circle text-[#12b76a]"></i>
+                Verify stock counts before initiating
+              </li>
+              <li class="inline-flex items-center gap-2">
+                <i class="fa fa-check-circle text-[#12b76a]"></i>
+                High-value items require dual-signoff
+              </li>
+            </ul>
+          </div>
+
+          <div class="rounded-xl border border-[#e4e7ec] bg-white p-4">
+            <h4 class="text-xl font-bold text-[#101828]">Draft Details</h4>
+            <div class="mt-3 space-y-2">
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#98a2b3]">
+                  Initiated By
+                </p>
+                <p class="text-sm font-semibold text-[#344054]">{{ transferInitiatedBy }}</p>
+              </div>
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#98a2b3]">
+                  Reference ID
+                </p>
+                <p class="text-base font-bold text-[var(--color-selectedobj)]">{{ transferReferenceId }}</p>
+              </div>
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#98a2b3]">Status</p>
+                <p class="inline-flex items-center gap-1 text-sm font-semibold text-[#b54708]">
+                  <span class="h-1.5 w-1.5 rounded-full bg-[#f59e0b]"></span>
+                  Drafting
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </ng-container>
+
+    <ng-container *ngIf="currentView === 'transfer-step-2'">
+      <div class="rounded-xl border border-[#e4e7ec] bg-white p-4">
+        <div class="grid grid-cols-1 gap-2 md:grid-cols-[1fr_auto]">
+          <input
+            type="text"
+            [(ngModel)]="transferSearchTerm"
+            placeholder="Search by Product Name, SKU, or Scan Barcode..."
+            class="h-10 rounded-lg border border-[#d0d5dd] px-3 text-sm text-[#344054] outline-none placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+          />
+          <button
+            type="button"
+            (click)="addTransferItem()"
+            class="rounded-lg bg-[var(--color-selectedobj)] px-5 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            + Add Item
+          </button>
+        </div>
+        <div class="mt-3 flex flex-wrap items-center gap-1">
+          <span class="text-[10px] font-semibold text-[#98a2b3]">Quick filters:</span>
+          <button type="button" class="rounded bg-[#f4f3ff] px-2 py-1 text-[10px] font-semibold text-[var(--color-selectedobj)]">Low Stock Items</button>
+          <button type="button" class="rounded bg-[#f2f4f7] px-2 py-1 text-[10px] font-semibold text-[#667085]">Recent Transfers</button>
+          <button type="button" class="rounded bg-[#f2f4f7] px-2 py-1 text-[10px] font-semibold text-[#667085]">Categories</button>
+        </div>
+      </div>
+
+      <div class="overflow-hidden rounded-xl border border-[#e4e7ec] bg-white">
+        <div class="border-b border-[#eaecf0] px-4 py-3">
+          <h4 class="text-base font-bold text-[#101828]">Selected Items ({{ transferItems.length }})</h4>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full">
+            <thead class="bg-[#f9fafb]">
+              <tr class="text-left text-[10px] uppercase tracking-[0.06em] text-[#98a2b3]">
+                <th class="px-4 py-3 font-semibold">Item Details</th>
+                <th class="px-4 py-3 font-semibold">SKU / Barcode</th>
+                <th class="px-4 py-3 font-semibold">Available Stock</th>
+                <th class="px-4 py-3 font-semibold">Transfer Qty</th>
+                <th class="px-4 py-3 text-center font-semibold">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#eaecf0]">
+              <tr *ngFor="let item of filteredTransferItems; trackBy: trackByTransferItem" class="text-sm text-[#344054]">
+                <td class="px-4 py-3">
+                  <p class="font-semibold text-[#101828]">{{ item.name }}</p>
+                  <p class="text-xs text-[#667085]">{{ item.categoryPath }}</p>
+                </td>
+                <td class="px-4 py-3 text-xs font-semibold text-[#475467]">{{ item.sku }}</td>
+                <td class="px-4 py-3">
+                  <span class="inline-flex rounded px-2 py-1 text-xs font-semibold" [ngClass]="getTransferStockClass(item.availableStock)">
+                    {{ item.availableStock }} {{ item.unit }}
+                  </span>
+                </td>
+                <td class="px-4 py-3">
+                  <input
+                    type="number"
+                    min="0"
+                    [(ngModel)]="item.transferQty"
+                    class="h-9 w-24 rounded-md border border-[#d0d5dd] px-2 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+                  />
+                </td>
+                <td class="px-4 py-3 text-center">
+                  <button
+                    type="button"
+                    (click)="removeTransferItem(item.id)"
+                    class="text-[#98a2b3] transition-colors hover:text-[#d92d20]"
+                  >
+                    <i class="fa fa-trash"></i>
+                  </button>
+                </td>
+              </tr>
+
+              <tr *ngIf="filteredTransferItems.length === 0">
+                <td colspan="5" class="px-4 py-8 text-center text-sm font-medium text-[#98a2b3]">
+                  No transfer items match your search.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="flex justify-end gap-6 border-t border-[#eaecf0] px-4 py-3 text-sm text-[#667085]">
+          <p>Total Items: <span class="font-bold text-[#101828]">{{ transferItems.length }}</span></p>
+          <p>Total Quantity: <span class="font-bold text-[#101828]">{{ totalTransferQty }}</span></p>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <button
+          type="button"
+          (click)="goToTransferStep(1)"
+          class="inline-flex items-center gap-2 text-sm font-semibold text-[#667085] transition-colors hover:text-[var(--color-selectedobj)]"
+        >
+          <i class="fa fa-arrow-left"></i>
+          Back: Warehouse Selection
+        </button>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            (click)="backToInventoryOverview()"
+            class="rounded-lg border border-[#d0d5dd] bg-white px-4 py-2 text-sm font-semibold text-[#344054] transition-colors hover:bg-[#f9fafb]"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            (click)="goToTransferStep(3)"
+            class="inline-flex items-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-5 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            Next: Review &amp; Confirm
+            <i class="fa fa-arrow-right"></i>
+          </button>
+        </div>
+      </div>
+    </ng-container>
+
+    <ng-container *ngIf="currentView === 'transfer-step-3'">
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <div class="space-y-4 xl:col-span-8">
+          <div class="overflow-hidden rounded-xl border border-[#e4e7ec] bg-white">
+            <div class="border-b border-[#eaecf0] px-4 py-3">
+              <h4 class="text-xl font-bold text-[#101828]">Transfer Items</h4>
+            </div>
+            <table class="min-w-full">
+              <thead class="bg-[#f9fafb]">
+                <tr class="text-left text-[10px] uppercase tracking-[0.06em] text-[#98a2b3]">
+                  <th class="px-4 py-3 font-semibold">SKU / Item Name</th>
+                  <th class="px-4 py-3 text-right font-semibold">Quantity</th>
+                  <th class="px-4 py-3 text-right font-semibold">Unit</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#eaecf0]">
+                <tr *ngFor="let item of transferItems; trackBy: trackByTransferItem" class="text-sm text-[#344054]">
+                  <td class="px-4 py-3">
+                    <p class="font-semibold text-[#101828]">{{ item.sku }}</p>
+                    <p class="text-xs text-[#667085]">{{ item.name }}</p>
+                  </td>
+                  <td class="px-4 py-3 text-right font-semibold text-[#101828]">{{ item.transferQty }}</td>
+                  <td class="px-4 py-3 text-right text-[#667085]">{{ item.unit }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="rounded-xl border border-[#e4e7ec] bg-white p-4">
+            <h4 class="text-lg font-bold text-[#101828]">Transfer Remarks</h4>
+            <textarea
+              rows="4"
+              [(ngModel)]="transferRemarks"
+              placeholder="Add any special instructions or notes for this transfer..."
+              class="mt-3 w-full rounded-lg border border-[#d0d5dd] px-3 py-2 text-sm text-[#344054] outline-none placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="space-y-4 xl:col-span-4">
+          <div class="rounded-xl border border-[#e4e7ec] bg-white p-4">
+            <p class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#98a2b3]">Reference ID</p>
+            <p class="mt-1 text-2xl font-bold text-[var(--color-selectedobj)]">{{ transferReferenceId }}</p>
+
+            <div class="mt-4">
+              <p class="text-sm font-bold text-[#101828]">Route Details</p>
+              <div class="mt-2 space-y-1.5 text-sm text-[#475467]">
+                <p><span class="font-semibold">Source:</span> {{ originStore }}</p>
+                <p><span class="font-semibold">Destination:</span> {{ destinationStore || "Select destination" }}</p>
+                <p><span class="font-semibold">Est. Transit:</span> 2-3 Business Days</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-[#e4e7ec] bg-white p-2">
+            <div class="transfer-mini-map h-32 rounded-lg"></div>
+            <p class="px-2 py-2 text-xs italic text-[#98a2b3]">
+              Transit route optimized via Central Logistics Hub
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <button
+          type="button"
+          (click)="goToTransferStep(2)"
+          class="inline-flex items-center gap-2 rounded-lg border border-[#d0d5dd] bg-white px-4 py-2 text-sm font-semibold text-[#344054] transition-colors hover:bg-[#f9fafb]"
+        >
+          <i class="fa fa-arrow-left"></i>
+          Back To Items
+        </button>
+        <button
+          type="button"
+          (click)="confirmTransfer()"
+          class="inline-flex items-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-5 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+        >
+          Confirm &amp; Initiate Transfer
+          <i class="fa fa-arrow-right"></i>
+        </button>
+      </div>
+    </ng-container>
+  </div>
+</ng-template>
+</ng-template>

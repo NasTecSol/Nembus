@@ -321,6 +321,7 @@
           </div>
           <button
             type="button"
+            (click)="openUpdateStockModal()"
             class="inline-flex items-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
           >
             <i class="fa fa-pencil"></i>
@@ -328,6 +329,7 @@
           </button>
           <button
             type="button"
+            (click)="openHistoryModal()"
             class="inline-flex items-center gap-2 rounded-lg border border-[#e4e7ec] bg-white px-4 py-2 text-sm font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb]"
           >
             <i class="fa fa-clock-o"></i>
@@ -563,6 +565,327 @@
             >
               Submit Adjustment
             </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      *ngIf="isUpdateStockModalOpen"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-[#101828]/60 px-3 py-4"
+      (click)="closeUpdateStockModal()"
+    >
+      <div
+        class="w-full max-w-3xl overflow-hidden rounded-xl border border-[#d0d5dd] bg-white shadow-2xl"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="flex items-center justify-between bg-[#1d2939] px-5 py-3 text-white">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex h-6 w-6 items-center justify-center rounded bg-[#0f766e] text-xs">
+              <i class="fa fa-cube"></i>
+            </span>
+            <h5 class="text-sm font-semibold">Update Stock Levels</h5>
+          </div>
+          <button
+            type="button"
+            (click)="closeUpdateStockModal()"
+            class="text-[#98a2b3] transition-colors hover:text-white"
+          >
+            <i class="fa fa-times text-base"></i>
+          </button>
+        </div>
+
+        <div class="space-y-4 bg-[#f8fafc] p-5">
+          <div class="rounded-lg border border-[#eaecf0] bg-[#f2f4f7] p-4">
+            <p class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#667085]">
+              Product Information
+            </p>
+            <div class="mt-2 grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div>
+                <p class="text-[10px] font-semibold uppercase tracking-[0.05em] text-[#98a2b3]">Product Name</p>
+                <p class="text-sm font-semibold text-[#101828]">{{ selectedProduct?.name }}</p>
+              </div>
+              <div>
+                <p class="text-[10px] font-semibold uppercase tracking-[0.05em] text-[#98a2b3]">SKU</p>
+                <p class="text-xs font-semibold text-[#475467]">{{ selectedProduct?.sku }}</p>
+              </div>
+              <div>
+                <p class="text-[10px] font-semibold uppercase tracking-[0.05em] text-[#98a2b3]">Current Stock</p>
+                <p class="text-sm font-bold text-[var(--color-selectedobj)]">
+                  {{ selectedProductTotalOnHand | number: "1.0-0" }} Units
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div>
+              <label class="text-xs font-semibold text-[#344054]">Warehouse / Store Location</label>
+              <select
+                [(ngModel)]="stockUpdateForm.locationStockId"
+                class="mt-1 h-10 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+              >
+                <option *ngFor="let option of stockLocationOptions" [value]="option.value">
+                  {{ option.label }}
+                </option>
+              </select>
+            </div>
+
+            <div>
+              <label class="text-xs font-semibold text-[#344054]">Adjustment Type</label>
+              <select
+                [(ngModel)]="stockUpdateForm.adjustmentType"
+                class="mt-1 h-10 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+              >
+                <option *ngFor="let type of stockUpdateAdjustmentTypes" [value]="type">
+                  {{ type }}
+                </option>
+              </select>
+            </div>
+
+            <div>
+              <label class="text-xs font-semibold text-[#344054]">Quantity</label>
+              <div class="mt-1 grid grid-cols-[1fr_auto] overflow-hidden rounded-md border border-[#d0d5dd] bg-white">
+                <input
+                  type="number"
+                  min="0"
+                  [(ngModel)]="stockUpdateForm.quantity"
+                  class="h-10 px-3 text-sm text-[#344054] outline-none"
+                  placeholder="0.00"
+                />
+                <span class="inline-flex items-center border-l border-[#d0d5dd] px-3 text-xs font-medium text-[#98a2b3]">
+                  Units
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label class="text-xs font-semibold text-[#344054]">Reason Code</label>
+              <select
+                [(ngModel)]="stockUpdateForm.reasonCode"
+                class="mt-1 h-10 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+              >
+                <option *ngFor="let reason of stockUpdateReasonCodes" [value]="reason">
+                  {{ reason }}
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="text-xs font-semibold text-[#344054]">Reference Number <span class="text-[#98a2b3]">(Optional)</span></label>
+            <input
+              type="text"
+              [(ngModel)]="stockUpdateForm.referenceNumber"
+              placeholder="PO-12345 or Return ID"
+              class="mt-1 h-10 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+            />
+          </div>
+
+          <div>
+            <label class="text-xs font-semibold text-[#344054]">Notes</label>
+            <textarea
+              rows="3"
+              [(ngModel)]="stockUpdateForm.notes"
+              placeholder="Additional details about this stock adjustment..."
+              class="mt-1 w-full rounded-md border border-[#d0d5dd] bg-white px-3 py-2 text-sm text-[#344054] outline-none placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+            ></textarea>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              (click)="closeUpdateStockModal()"
+              class="rounded-md border border-[#d0d5dd] bg-white px-4 py-2 text-sm font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb]"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              (click)="confirmStockUpdate()"
+              class="rounded-md bg-[var(--color-selectedobj)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+              [disabled]="stockUpdateForm.quantity <= 0"
+            >
+              Confirm Update
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      *ngIf="isHistoryModalOpen"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-[#101828]/60 px-3 py-4"
+      (click)="closeHistoryModal()"
+    >
+      <div
+        class="w-full max-w-6xl overflow-hidden rounded-xl border border-[#d0d5dd] bg-white shadow-2xl"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="flex items-center justify-between bg-[#1d2939] px-5 py-3 text-white">
+          <div>
+            <h5 class="text-lg font-semibold leading-tight">Stock Movement History</h5>
+            <p class="mt-1 text-xs text-[#d0d5dd]">
+              {{ selectedProduct?.name }}
+              <span class="mx-2 text-[#98a2b3]">|</span>
+              SKU: {{ selectedProduct?.sku }}
+            </p>
+          </div>
+          <button
+            type="button"
+            (click)="closeHistoryModal()"
+            class="text-[#98a2b3] transition-colors hover:text-white"
+          >
+            <i class="fa fa-times text-base"></i>
+          </button>
+        </div>
+
+        <div class="space-y-3 bg-[#f8fafc] p-4">
+          <div class="rounded-lg border border-[#eaecf0] bg-white p-3">
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-[1.6fr_1fr_1fr_auto_auto]">
+              <div>
+                <label class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#667085]">
+                  Date Range
+                </label>
+                <input
+                  type="text"
+                  [(ngModel)]="historyDateRange"
+                  class="mt-1 h-9 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+                />
+              </div>
+
+              <div>
+                <label class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#667085]">
+                  Movement Type
+                </label>
+                <select
+                  [(ngModel)]="selectedHistoryMovementType"
+                  class="mt-1 h-9 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+                >
+                  <option *ngFor="let option of historyMovementTypeOptions" [value]="option">
+                    {{ option }}
+                  </option>
+                </select>
+              </div>
+
+              <div>
+                <label class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#667085]">
+                  Store Location
+                </label>
+                <select
+                  [(ngModel)]="selectedHistoryLocation"
+                  class="mt-1 h-9 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]"
+                >
+                  <option *ngFor="let option of historyLocationOptions" [value]="option">
+                    {{ option }}
+                  </option>
+                </select>
+              </div>
+
+              <button
+                type="button"
+                class="mt-5 h-9 rounded-md bg-[var(--color-selectedobj)] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+              >
+                Apply Filters
+              </button>
+
+              <button
+                type="button"
+                (click)="resetHistoryFilters()"
+                class="mt-5 h-9 rounded-md border border-[#d0d5dd] bg-white px-4 text-xs font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb]"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-hidden rounded-lg border border-[#eaecf0] bg-white">
+            <div class="overflow-x-auto">
+              <table class="min-w-full">
+                <thead class="bg-[#f9fafb]">
+                  <tr class="text-left text-[10px] uppercase tracking-[0.06em] text-[#667085]">
+                    <th class="px-3 py-2 font-semibold">Date &amp; Time</th>
+                    <th class="px-3 py-2 font-semibold">Type</th>
+                    <th class="px-3 py-2 font-semibold">Reference</th>
+                    <th class="px-3 py-2 font-semibold">From / To</th>
+                    <th class="px-3 py-2 font-semibold">Qty</th>
+                    <th class="px-3 py-2 font-semibold">Performed By</th>
+                    <th class="px-3 py-2 font-semibold">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#eaecf0]">
+                  <tr
+                    *ngFor="let row of filteredHistoryRows; trackBy: trackByHistoryRow"
+                    class="text-sm text-[#344054]"
+                  >
+                    <td class="px-3 py-2 text-xs text-[#667085]">{{ row.dateTime }}</td>
+                    <td class="px-3 py-2">
+                      <span
+                        class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                        [ngClass]="getHistoryTypeClass(row.movementType)"
+                      >
+                        {{ row.movementType }}
+                      </span>
+                    </td>
+                    <td class="px-3 py-2 text-xs font-semibold text-[var(--color-selectedobj)]">
+                      {{ row.reference }}
+                    </td>
+                    <td class="px-3 py-2 text-xs text-[#475467]">{{ row.fromTo }}</td>
+                    <td
+                      class="px-3 py-2 text-xs font-semibold"
+                      [ngClass]="getHistoryQuantityClass(row.quantity)"
+                    >
+                      {{ formatSignedQuantity(row.quantity) }}
+                    </td>
+                    <td class="px-3 py-2 text-xs text-[#667085]">{{ row.performedBy }}</td>
+                    <td class="px-3 py-2 text-xs">
+                      <span class="inline-flex items-center gap-1.5" [ngClass]="getHistoryStatusClass(row.status)">
+                        <span
+                          class="h-1.5 w-1.5 rounded-full"
+                          [ngClass]="getHistoryStatusDotClass(row.status)"
+                        ></span>
+                        {{ row.status }}
+                      </span>
+                    </td>
+                  </tr>
+
+                  <tr *ngIf="filteredHistoryRows.length === 0">
+                    <td colspan="7" class="px-3 py-8 text-center text-sm text-[#98a2b3]">
+                      No movement history for selected filters.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="flex flex-col gap-2 border-t border-[#eaecf0] px-3 py-2 md:flex-row md:items-center md:justify-between">
+              <p class="text-xs text-[#98a2b3]">
+                Showing 1-{{ filteredHistoryRows.length }} of {{ filteredHistoryRows.length }} entries
+              </p>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-md border border-[#d0d5dd] bg-white px-3 py-1.5 text-xs font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb]"
+                >
+                  <i class="fa fa-file-text-o"></i>
+                  Export CSV
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-md border border-[#d0d5dd] bg-white px-3 py-1.5 text-xs font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb]"
+                >
+                  <i class="fa fa-file-pdf-o"></i>
+                  Export PDF
+                </button>
+                <button
+                  type="button"
+                  (click)="closeHistoryModal()"
+                  class="rounded-md border border-[#d0d5dd] bg-white px-3 py-1.5 text-xs font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb]"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
