@@ -33,10 +33,14 @@ export interface Product {
   categoryId: number;
   price: number;
   image: string;
-  stockQuantity: number;
+  stockQuantity: number;     // quantity_available
+  stockOnHand?: number;      // quantity_on_hand
+  stockAllocated?: number;   // quantity_allocated
   sku?: string;
+  brandName?: string;
   description?: string;
   packages?: ProductPackage[];
+  variants?: any[];          // product_variants from backend
   allowDecimalQuantity?: boolean;
   decimalPlaces?: number;
   taxRate?: number;
@@ -147,7 +151,10 @@ export class ProductService {
       price: backendProduct.effective_price,
       image: this.defaultImages[backendProduct.category_id] || './assets/images/products/image-1.png',
       stockQuantity: backendProduct.quantity_available,
+      stockOnHand: backendProduct.quantity_on_hand,
+      stockAllocated: backendProduct.quantity_allocated,
       sku: backendProduct.sku,
+      brandName: backendProduct.brand_name || undefined,
       description: backendProduct.description,
       packages: (() => {
         let raw = backendProduct.package_n_price;
@@ -164,6 +171,7 @@ export class ProductService {
         }
         return [];
       })(),
+      variants: (backendProduct as any).product_variants || [],
       allowDecimalQuantity: backendProduct.allow_decimal_quantity,
       decimalPlaces: backendProduct.decimal_places,
       taxRate: backendProduct.tax_rate,

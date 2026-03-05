@@ -75,6 +75,12 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
     // Cart visibility state
     public isCartVisible: boolean = false;
 
+    // Detail panel state
+    public showDetail: boolean = false;
+    public selectedDetailProduct: Product | null = null;
+    public detailQty: number = 1;
+    public detailPackage: ProductPackage | null = null;
+
     private subscriptions: Subscription[] = [];
 
     constructor(
@@ -256,6 +262,81 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
     // Check if product has multiple packages
     hasMultiplePackages(product: Product): boolean {
         return (product.packages?.length ?? 0) > 1;
+    }
+
+    /** Open the detail panel (View button) */
+    openProductDetail(product: Product, event: Event): void {
+        event.stopPropagation();
+        this.selectedDetailProduct = product;
+        this.detailQty = 1;
+        // Auto-select first package
+        this.detailPackage = product.packages?.[0] ?? null;
+        // Pre-load UOM conversions for this product
+        const backendProduct = (product as any).__backend_data;
+        this.uomConversions = backendProduct?.product_uom_conversions || [];
+        this.showDetail = true;
+    }
+
+    /** Close the detail panel */
+    closeDetail(): void {
+        this.showDetail = false;
+        this.selectedDetailProduct = null;
+        this.detailPackage = null;
+        this.detailQty = 1;
+        this.uomConversions = [];
+    }
+
+    /** Set the package selected in the detail panel */
+    setDetailPackage(pkg: ProductPackage): void {
+        this.detailPackage = pkg;
+        this.detailQty = pkg.min_quantity;
+    }
+
+    /** Get display price for detail panel: from selected package */
+    getDetailDisplayPrice(): string {
+        const pkg = this.detailPackage;
+        if (!pkg) return '—';
+        return `${pkg.currency_code || 'SAR'} ${(pkg.price * this.detailQty).toFixed(2)}`;
+    }
+
+    /** Returns packages filtered by type for the detail panel price table */
+    getDetailPackagesByType(type: string): ProductPackage[] {
+        return (this.selectedDetailProduct?.packages ?? []).filter(
+            p => (p.price_list_type ?? '') === type
+        );
+    }
+
+    /** Increase detail qty */
+    incDetailQty(): void {
+        if (!this.detailPackage) { this.detailQty++; return; }
+        const max = this.detailPackage.max_quantity;
+        if (!max || this.detailQty < max) {
+            this.detailQty += this.detailPackage.min_quantity;
+        }
+    }
+
+    /** Decrease detail qty */
+    decDetailQty(): void {
+        const min = this.detailPackage?.min_quantity ?? 1;
+        if (this.detailQty > min) {
+            this.detailQty -= (this.detailPackage?.min_quantity ?? 1);
+        }
+    }
+
+    /** Add to cart from detail panel */
+    async addFromDetail(): Promise<void> {
+        if (!this.selectedDetailProduct || !this.detailPackage) return;
+        await this.addToCartWithPackage(this.selectedDetailProduct, this.detailPackage, this.detailQty);
+        this.closeDetail();
+    }
+
+    /** Get badge colour class for a package type */
+    getPkgTypeBadgeClass(type: string): string {
+        switch (type) {
+            case 'promotional': return 'bg-orange-100 text-orange-700 border-orange-200';
+            case 'wholesale':   return 'bg-purple-100 text-purple-700 border-purple-200';
+            default:            return 'bg-blue-100 text-blue-700 border-blue-200';
+        }
     }
 
     // Handle product click - open modal if multiple packages, otherwise add directly
