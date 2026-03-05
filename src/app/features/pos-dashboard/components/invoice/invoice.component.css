@@ -1,0 +1,137 @@
+/* ============================================================
+   Receipt component styles — optimised for 80mm thermal printers
+   Using :host to ensure styles apply to the component root
+   ============================================================ */
+
+:host {
+    display: block;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 11px;
+    line-height: 1.4;
+    color: #000;
+    background: #fff;
+}
+
+.receipt {
+    width: 80mm;
+    max-width: 80mm;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 11px;
+    line-height: 1.45;
+    color: #000;
+    background: #fff;
+    padding: 4mm 3mm 2mm 3mm;
+    box-sizing: border-box;
+}
+
+.receipt-center {
+    text-align: center;
+}
+
+.receipt-right {
+    text-align: right;
+}
+
+.receipt-left {
+    text-align: left;
+}
+
+.receipt-title {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin: 0 0 1mm 0;
+}
+
+.receipt-subtitle {
+    font-size: 10px;
+    margin: 0 0 0.5mm 0;
+}
+
+.divider-solid {
+    border: none;
+    border-top: 1px solid #000;
+    margin: 2mm 0;
+}
+
+.divider-dashed {
+    border: none;
+    border-top: 1px dashed #000;
+    margin: 2mm 0;
+}
+
+/* Items table */
+.receipt-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10px;
+}
+
+.receipt-table th {
+    font-weight: 700;
+    padding: 0 0 1.5mm 0;
+    white-space: nowrap;
+}
+
+.receipt-table td {
+    padding: 1mm 0;
+    vertical-align: top;
+}
+
+/* Fixed column widths */
+.col-num {
+    width: 5mm;
+    text-align: left;
+}
+
+.col-qty {
+    width: 8mm;
+    text-align: center;
+}
+
+.col-price {
+    width: 16mm;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.col-total {
+    width: 18mm;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.item-name {
+    max-width: 28mm;
+    word-wrap: break-word;
+    word-break: break-word;
+}
+
+.item-size {
+    font-size: 9px;
+    color: #444;
+}
+
+/* Totals rows */
+.totals-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    margin: 0.8mm 0;
+}
+
+.totals-row.grand-total {
+    font-size: 12px;
+    font-weight: 700;
+    margin-top: 2mm;
+    padding-top: 1.5mm;
+    border-top: 1px solid #000;
+}
+
+.footer-text {
+    font-size: 10px;
+    text-align: center;
+    margin: 0;
+    padding: 0;
+    line-height: 1.6;
+}

@@ -398,7 +398,9 @@ export class DashboardHomeComponent implements OnInit {
   }
 
   selectSalesMode(mode: 'retail' | 'wholesale'): void {
-    this.storeService.setSalesMode(mode);
+    // Clicking the active mode again deselects it → back to 'all'
+    const next = this.selectedSalesMode === mode ? 'all' : mode;
+    this.storeService.setSalesMode(next);
   }
 
   hasMode(mode: 'retail' | 'wholesale'): boolean {

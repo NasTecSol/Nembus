@@ -1,13 +1,14 @@
-import { Component, Input, Output, EventEmitter, OnInit, OnDestroy } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnInit, OnDestroy, ViewEncapsulation } from '@angular/core';
 import { CartStateModel } from '../../../../core/store/cart/cart.model';
 import { CommonModule } from '@angular/common';
-import { NgxPrintModule } from 'ngx-print';
 
 @Component({
   selector: 'app-invoice',
   standalone: true,
-  imports: [CommonModule ],
-  templateUrl: './invoice.component.html'
+  imports: [CommonModule],
+  templateUrl: './invoice.component.html',
+  styleUrl: './invoice.component.css',
+  encapsulation: ViewEncapsulation.None
 })
 
 export class InvoiceComponent implements OnInit, OnDestroy {
