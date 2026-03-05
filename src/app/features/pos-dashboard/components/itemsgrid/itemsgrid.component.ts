@@ -532,6 +532,26 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
         return `${pkg.uom_name} (${pkg.uom_code})`;
     }
 
+    // Helper: Get currency code for a product (from first package, fallback SAR)
+    getCurrency(product: Product): string {
+        return product.packages?.[0]?.currency_code || 'SAR';
+    }
+
+    // Returns true if any of the product's packages are retail type
+    hasRetailPackage(product: Product): boolean {
+        return (product.packages ?? []).some(p => (p.price_list_type ?? '') === 'retail');
+    }
+
+    // Returns true if any of the product's packages are wholesale type
+    hasWholesalePackage(product: Product): boolean {
+        return (product.packages ?? []).some(p => (p.price_list_type ?? '') === 'wholesale');
+    }
+
+    // Returns true if any package is promotional
+    hasPromoPackage(product: Product): boolean {
+        return (product.packages ?? []).some(p => (p.price_list_type ?? '') === 'promotional');
+    }
+
     // Helper: Format price
     formatPrice(price: number, currencyCode: string = 'SAR'): string {
         return `${currencyCode} ${price.toFixed(2)}`;
