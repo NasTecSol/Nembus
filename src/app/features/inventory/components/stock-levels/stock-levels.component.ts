@@ -1,11 +1,14 @@
 import { CommonModule } from "@angular/common";
-import { Component } from "@angular/core";
+import { HttpClient } from "@angular/common/http";
+import { Component, OnInit } from "@angular/core";
 import { FormsModule } from "@angular/forms";
+import { ActivatedRoute } from "@angular/router";
+import { catchError, forkJoin, map, of } from "rxjs";
+import { environment } from "../../../../../environments/environment";
 
 type StockStatus = "In Stock" | "Low Stock" | "Out of Stock";
 type TrendDirection = "up" | "down";
 type MarkerTone = "teal" | "violet";
-type HubTab = "All Hubs" | "Main WH" | "Regional Hub" | "Coastal Center";
 type ViewMode =
   | "overview"
   | "adjustment"
@@ -14,6 +17,7 @@ type ViewMode =
   | "transfer-step-3";
 
 interface StockLevelRow {
+  rowId: string;
   sku: string;
   itemName: string;
   category: string;
@@ -21,7 +25,51 @@ interface StockLevelRow {
   inStock: number;
   unitValue: number;
   status: StockStatus;
-  hub: HubTab;
+  storeId: number;
+  storeName: string;
+}
+
+interface StoreApiItem {
+  id: number;
+  name: string;
+  code?: string;
+  is_active?: boolean;
+}
+
+interface StoreApiResponse {
+  data?: StoreApiItem[];
+}
+
+interface StoreTab {
+  id: number | "all";
+  name: string;
+  fullName: string;
+}
+
+interface PosStoreProduct {
+  sku?: string;
+  barcode?: string;
+  name?: string;
+  category_name?: string;
+  effective_price?: number;
+  is_in_stock?: boolean;
+  is_low_stock?: boolean;
+  location?: string;
+  storage_location_name?: string;
+  quantity_on_hand?: number;
+  quantity_available?: number;
+  stock?: number;
+  current_stock?: number;
+  package_n_price?: Array<{
+    price?: number;
+    product_name?: string;
+    barcodes?: string[];
+  }>;
+  [key: string]: any;
+}
+
+interface PosStoreProductsResponse {
+  data?: PosStoreProduct[];
 }
 
 interface QuickAction {
@@ -75,14 +123,43 @@ interface AdjustmentLine {
   templateUrl: "./stock-levels.component.html",
   styleUrl: "./stock-levels.component.scss",
 })
-export class StockLevelsComponent {
+export class StockLevelsComponent implements OnInit {
+  private readonly apiUrl = environment.baseUrl;
   public currentView: ViewMode = "overview";
+  public isHeaderFilterOpen = false;
+  public isLoadingStores = false;
+  public isLoadingProducts = false;
+  public overviewErrorMessage = "";
 
-  public selectedHub: HubTab = "All Hubs";
+  public stores: StoreApiItem[] = [];
+  public selectedStoreId: number | "all" = "all";
   public selectedCategory = "All Categories";
   public selectedLocation = "All Locations";
   public selectedStatus: StockStatus | "All Statuses" = "All Statuses";
-  public isHeaderFilterOpen = false;
+  public stockRows: StockLevelRow[] = [];
+  public currentPage = 1;
+  public pageSize = 10;
+
+  constructor(
+    private readonly route: ActivatedRoute,
+    private readonly http: HttpClient
+  ) {}
+
+  ngOnInit(): void {
+    this.route.queryParamMap.subscribe((params) => {
+      const view = params.get("view");
+      if (
+        view === "adjustment" ||
+        view === "transfer-step-1" ||
+        view === "transfer-step-2" ||
+        view === "transfer-step-3"
+      ) {
+        this.currentView = view;
+      }
+    });
+
+    this.fetchStores();
+  }
 
   public originStore = "Main Distribution Center - North";
   public originStorageLocation = "Warehouse A - Row 12 (Ambient)";
@@ -100,18 +177,13 @@ export class StockLevelsComponent {
     "Manual Adjustment";
   public adjustmentRemarks = "";
 
-  public readonly hubTabs: HubTab[] = [
-    "All Hubs",
-    "Main WH",
-    "Regional Hub",
-    "Coastal Center",
-  ];
-
   public readonly quickActions: QuickAction[] = [
     { id: "adjust", title: "Adjust Stock", iconClass: "fa fa-pencil" },
     { id: "transfer", title: "Initiate Transfer", iconClass: "fa fa-random" },
     { id: "count", title: "Start Stock Count", iconClass: "fa fa-check-square-o" },
   ];
+
+  public readonly pageSizeOptions: number[] = [10, 20, 50];
 
   public readonly statusOptions: Array<StockStatus | "All Statuses"> = [
     "All Statuses",
@@ -166,49 +238,6 @@ export class StockLevelsComponent {
     { label: "Chicago Hub", top: "62%", left: "38%", tone: "violet" },
     { label: "Dallas DC", top: "66%", left: "50%", tone: "teal" },
     { label: "Atlanta Store", top: "58%", left: "62%", tone: "violet" },
-  ];
-
-  public readonly stockRows: StockLevelRow[] = [
-    {
-      sku: "ELC-204-X",
-      itemName: "Industrial Circuit Breaker",
-      category: "Electronics",
-      location: "Warehouse Alpha - Rack B4",
-      inStock: 1240,
-      unitValue: 130,
-      status: "In Stock",
-      hub: "Main WH",
-    },
-    {
-      sku: "MCH-452-S",
-      itemName: "Precision Lathe Head",
-      category: "Machinery",
-      location: "Distribution Ctr - A2",
-      inStock: 8,
-      unitValue: 1880,
-      status: "Low Stock",
-      hub: "Regional Hub",
-    },
-    {
-      sku: "FRN-909-W",
-      itemName: "Ergonomic Task Chair",
-      category: "Furniture",
-      location: "Showroom (CA)",
-      inStock: 0,
-      unitValue: 220,
-      status: "Out of Stock",
-      hub: "Coastal Center",
-    },
-    {
-      sku: "ELC-101-B",
-      itemName: "LED Panel Light 60x60",
-      category: "Electronics",
-      location: "Warehouse Alpha - Rack G1",
-      inStock: 540,
-      unitValue: 95,
-      status: "In Stock",
-      hub: "Main WH",
-    },
   ];
 
   public transferItems: TransferItem[] = [
@@ -321,6 +350,17 @@ export class StockLevelsComponent {
     return this.totalAdjustmentGains - this.totalAdjustmentLosses;
   }
 
+  public get storeTabs(): StoreTab[] {
+    return [
+      { id: "all", name: "All Stores", fullName: "All Stores" },
+      ...this.stores.map((store) => ({
+        id: store.id,
+        name: this.truncateText(store.name, 16),
+        fullName: store.name,
+      })),
+    ];
+  }
+
   public get categoryOptions(): string[] {
     const categories = Array.from(
       new Set(this.stockRows.map((row) => row.category))
@@ -337,7 +377,6 @@ export class StockLevelsComponent {
 
   public get filteredRows(): StockLevelRow[] {
     return this.stockRows.filter((row) => {
-      const matchesHub = this.selectedHub === "All Hubs" || row.hub === this.selectedHub;
       const matchesCategory =
         this.selectedCategory === "All Categories" ||
         row.category === this.selectedCategory;
@@ -346,8 +385,54 @@ export class StockLevelsComponent {
         row.location === this.selectedLocation;
       const matchesStatus =
         this.selectedStatus === "All Statuses" || row.status === this.selectedStatus;
-      return matchesHub && matchesCategory && matchesLocation && matchesStatus;
+      return matchesCategory && matchesLocation && matchesStatus;
     });
+  }
+
+  public get paginatedRows(): StockLevelRow[] {
+    const start = (this.currentPage - 1) * this.pageSize;
+    return this.filteredRows.slice(start, start + this.pageSize);
+  }
+
+  public get totalPages(): number {
+    return Math.max(1, Math.ceil(this.filteredRows.length / this.pageSize));
+  }
+
+  public get showingFrom(): number {
+    if (this.filteredRows.length === 0) {
+      return 0;
+    }
+    return (this.currentPage - 1) * this.pageSize + 1;
+  }
+
+  public get showingTo(): number {
+    return Math.min(this.currentPage * this.pageSize, this.filteredRows.length);
+  }
+
+  public get pageTokens(): Array<number | "..."> {
+    const total = this.totalPages;
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, index) => index + 1);
+    }
+
+    const tokens: Array<number | "..."> = [1];
+    const start = Math.max(2, this.currentPage - 1);
+    const end = Math.min(total - 1, this.currentPage + 1);
+
+    if (start > 2) {
+      tokens.push("...");
+    }
+
+    for (let page = start; page <= end; page += 1) {
+      tokens.push(page);
+    }
+
+    if (end < total - 1) {
+      tokens.push("...");
+    }
+
+    tokens.push(total);
+    return tokens;
   }
 
   public get filteredTransferItems(): TransferItem[] {
@@ -418,20 +503,210 @@ export class StockLevelsComponent {
     ];
   }
 
-  public setHub(hub: HubTab): void {
-    this.selectedHub = hub;
+  public setStoreTab(storeId: number | "all"): void {
+    if (this.selectedStoreId === storeId) {
+      return;
+    }
+    this.selectedStoreId = storeId;
+    this.currentPage = 1;
+    this.fetchProductsForSelectedStore();
   }
 
   public toggleHeaderFilterPanel(): void {
     this.isHeaderFilterOpen = !this.isHeaderFilterOpen;
   }
 
+  public onFilterChange(): void {
+    this.currentPage = 1;
+  }
+
+  public onPageSizeChange(): void {
+    this.currentPage = 1;
+  }
+
+  public goToPreviousPage(): void {
+    if (this.currentPage > 1) {
+      this.currentPage -= 1;
+    }
+  }
+
+  public goToNextPage(): void {
+    if (this.currentPage < this.totalPages) {
+      this.currentPage += 1;
+    }
+  }
+
+  public setPage(page: number): void {
+    if (page < 1 || page > this.totalPages || page === this.currentPage) {
+      return;
+    }
+    this.currentPage = page;
+  }
+
   public clearFilters(): void {
     this.selectedCategory = "All Categories";
     this.selectedLocation = "All Locations";
     this.selectedStatus = "All Statuses";
-    this.selectedHub = "All Hubs";
+    this.currentPage = 1;
     this.isHeaderFilterOpen = false;
+  }
+
+  private fetchStores(): void {
+    this.isLoadingStores = true;
+    this.overviewErrorMessage = "";
+
+    this.http.get<StoreApiResponse>(`${this.apiUrl}/api/stores`).subscribe({
+      next: (response) => {
+        const stores = Array.isArray(response?.data) ? response.data : [];
+        this.stores = stores.filter(
+          (store) => store?.id && store?.name && store.is_active !== false
+        );
+        this.isLoadingStores = false;
+        if (this.stores.length === 0) {
+          this.overviewErrorMessage = "No active stores found.";
+          this.stockRows = [];
+          return;
+        }
+        this.fetchProductsForSelectedStore();
+      },
+      error: (error) => {
+        console.error("Failed to fetch stores:", error);
+        this.stores = [];
+        this.stockRows = [];
+        this.isLoadingStores = false;
+        this.overviewErrorMessage = "Unable to load stores right now.";
+      },
+    });
+  }
+
+  private fetchProductsForSelectedStore(): void {
+    if (this.stores.length === 0) {
+      this.stockRows = [];
+      return;
+    }
+
+    this.isLoadingProducts = true;
+    this.overviewErrorMessage = "";
+
+    if (this.selectedStoreId === "all") {
+      const requests = this.stores.map((store) =>
+        this.http
+          .get<PosStoreProductsResponse>(
+            `${this.apiUrl}/api/pos/stores/${store.id}/products`
+          )
+          .pipe(
+            map((response) => this.mapStoreProducts(response, store)),
+            catchError((error) => {
+              console.error(`Failed to fetch products for store ${store.id}:`, error);
+              return of([] as StockLevelRow[]);
+            })
+          )
+      );
+
+      forkJoin(requests).subscribe({
+        next: (rowsByStore) => {
+          this.stockRows = rowsByStore.flat();
+          this.currentPage = 1;
+          this.isLoadingProducts = false;
+        },
+        error: () => {
+          this.stockRows = [];
+          this.isLoadingProducts = false;
+          this.overviewErrorMessage = "Unable to load products for stores.";
+        },
+      });
+      return;
+    }
+
+    const selectedStore = this.stores.find(
+      (store) => store.id === this.selectedStoreId
+    );
+    if (!selectedStore) {
+      this.stockRows = [];
+      this.isLoadingProducts = false;
+      return;
+    }
+
+    this.http
+      .get<PosStoreProductsResponse>(
+        `${this.apiUrl}/api/pos/stores/${selectedStore.id}/products`
+      )
+      .subscribe({
+        next: (response) => {
+          this.stockRows = this.mapStoreProducts(response, selectedStore);
+          this.currentPage = 1;
+          this.isLoadingProducts = false;
+        },
+        error: (error) => {
+          console.error("Failed to fetch store products:", error);
+          this.stockRows = [];
+          this.isLoadingProducts = false;
+          this.overviewErrorMessage = "Unable to load products for selected store.";
+        },
+      });
+  }
+
+  private mapStoreProducts(
+    response: PosStoreProductsResponse,
+    store: StoreApiItem
+  ): StockLevelRow[] {
+    const products = Array.isArray(response?.data) ? response.data : [];
+
+    return products.map((product, index) => {
+      const inStock = this.extractNumber([
+        product.quantity_on_hand,
+        product.quantity_available,
+        product.stock,
+        product.current_stock,
+      ]);
+      const unitValue = this.extractNumber([
+        product.effective_price,
+        product.package_n_price?.[0]?.price,
+      ]);
+      const nameCandidate =
+        product.name ||
+        product.package_n_price?.[0]?.product_name ||
+        "Unnamed Product";
+      const skuCandidate =
+        product.sku ||
+        product.barcode ||
+        product.package_n_price?.[0]?.barcodes?.[0] ||
+        `SKU-${store.id}-${index + 1}`;
+
+      return {
+        rowId: `${store.id}-${skuCandidate}-${index}`,
+        sku: String(skuCandidate),
+        itemName: String(nameCandidate),
+        category: String(product.category_name || "Uncategorized"),
+        location: String(
+          product.storage_location_name || product.location || store.name
+        ),
+        inStock,
+        unitValue,
+        status: this.resolveStockStatus(product, inStock),
+        storeId: store.id,
+        storeName: store.name,
+      };
+    });
+  }
+
+  private resolveStockStatus(
+    product: PosStoreProduct,
+    inStock: number
+  ): StockStatus {
+    if (product.is_low_stock === true) {
+      return "Low Stock";
+    }
+
+    if (product.is_in_stock === false || inStock <= 0) {
+      return "Out of Stock";
+    }
+
+    if (inStock <= 10) {
+      return "Low Stock";
+    }
+
+    return "In Stock";
   }
 
   public onQuickAction(actionId: QuickAction["id"]): void {
@@ -598,7 +873,7 @@ export class StockLevelsComponent {
   }
 
   public trackBySku(_index: number, row: StockLevelRow): string {
-    return row.sku;
+    return row.rowId;
   }
 
   public trackByMarker(_index: number, marker: MapMarker): string {
@@ -611,6 +886,24 @@ export class StockLevelsComponent {
 
   public trackByAdjustmentLine(_index: number, line: AdjustmentLine): string {
     return line.id;
+  }
+
+  private extractNumber(values: unknown[]): number {
+    for (const value of values) {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed)) {
+        return parsed;
+      }
+    }
+    return 0;
+  }
+
+  private truncateText(value: string, maxLength: number): string {
+    const normalized = (value || "").trim();
+    if (normalized.length <= maxLength) {
+      return normalized;
+    }
+    return `${normalized.slice(0, maxLength - 1)}…`;
   }
 
   public formatCurrency(value: number): string {

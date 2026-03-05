@@ -38,6 +38,9 @@ interface CatalogInventory {
   storage_location_id: number;
   storage_location_code: string;
   storage_location_name: string;
+  quantity_in_transit?: number;
+  metadata?: Record<string, any>;
+  product_id?: number;
 }
 
 interface CatalogProductResponseItem {
@@ -125,6 +128,7 @@ interface LocationStockRow {
 }
 
 interface QuickAction {
+  id: "transfer" | "barcode" | "supplier";
   title: string;
   subtitle: string;
   iconClass: string;
@@ -151,6 +155,22 @@ interface StockMovementHistoryRow {
   status: StockMovementStatus;
 }
 
+interface InventoryStockUpsertPayload {
+  max_stock_level: string;
+  metadata: Record<string, any>;
+  product_id: number;
+  product_variant_id: number | null;
+  quantity_allocated: string;
+  quantity_available: string;
+  quantity_in_transit: string;
+  quantity_on_hand: string;
+  quantity_on_order: string;
+  reorder_level: string;
+  reorder_quantity: string;
+  storage_location_id: number;
+  store_id: number;
+}
+
 @Component({
   selector: "app-itemslist",
   standalone: true,
@@ -170,16 +190,19 @@ export class ItemslistComponent implements OnInit {
 
   public readonly quickActions: QuickAction[] = [
     {
+      id: "transfer",
       title: "Initiate Transfer",
       subtitle: "Move stock between locations",
       iconClass: "fa fa-random",
     },
     {
+      id: "barcode",
       title: "Print Barcode",
       subtitle: "Generate labels for this item",
       iconClass: "fa fa-barcode",
     },
     {
+      id: "supplier",
       title: "Notify Supplier",
       subtitle: "Send low stock alert",
       iconClass: "fa fa-envelope",
@@ -227,6 +250,10 @@ export class ItemslistComponent implements OnInit {
   public errorMessage = "";
   public isUpdateStockModalOpen = false;
   public isHistoryModalOpen = false;
+  public isUpdatingStock = false;
+  public stockUpdateErrorMessage = "";
+  public selectedVariantId: number | null = null;
+  public selectedStockId: number | null = null;
 
   public totalProducts = 0;
   public selectedProduct: ProductRow | null = null;
@@ -376,11 +403,7 @@ export class ItemslistComponent implements OnInit {
   }
 
   public get stockByLocationRows(): LocationStockRow[] {
-    if (!this.selectedProduct) {
-      return [];
-    }
-
-    return this.selectedProduct.inventory.map((row) => {
+    return this.getSelectedVariantInventoryRows().map((row) => {
       const onHand = this.toNumber(row.quantity_on_hand);
       const allocated = this.toNumber(row.quantity_allocated);
       const available = this.toNumber(row.quantity_available);
@@ -402,6 +425,22 @@ export class ItemslistComponent implements OnInit {
     });
   }
 
+  public get hasVariants(): boolean {
+    return !!this.selectedProduct && this.selectedProduct.variants.length > 0;
+  }
+
+  public get selectedVariantName(): string {
+    if (!this.selectedProduct || !this.hasVariants) {
+      return "Default Variant";
+    }
+
+    return (
+      this.selectedProduct.variants.find(
+        (variant) => variant.id === this.selectedVariantId
+      )?.variant_name ?? this.selectedProduct.variants[0]?.variant_name ?? "Variant"
+    );
+  }
+
   public get storageLocations(): string[] {
     const locations = this.stockByLocationRows.map((row) => row.store);
     const unique = Array.from(new Set(locations));
@@ -417,6 +456,26 @@ export class ItemslistComponent implements OnInit {
     return options.length > 0
       ? options
       : [{ value: "default", label: "Default Location" }];
+  }
+
+  public get selectedStockLocationLabel(): string {
+    if (!this.selectedStockId) {
+      return "N/A";
+    }
+
+    return (
+      this.stockLocationOptions.find(
+        (option) => this.toNumber(option.value) === this.selectedStockId
+      )?.label ?? "N/A"
+    );
+  }
+
+  public get canSubmitStockUpdate(): boolean {
+    return (
+      !!this.getSelectedInventoryForUpdate() &&
+      this.stockUpdateForm.quantity >= 0 &&
+      !this.isUpdatingStock
+    );
   }
 
   public get historyMovementTypeOptions(): Array<StockMovementType | "All Movements"> {
@@ -546,24 +605,43 @@ export class ItemslistComponent implements OnInit {
 
   public openEditView(product: ProductRow): void {
     this.selectedProduct = product;
+    this.selectedVariantId = product.variants[0]?.id ?? null;
+    this.syncSelectedStockId();
     this.adjustmentForm.storageLocation = this.storageLocations[0] ?? "";
     this.stockUpdateForm = this.createDefaultStockUpdateForm();
+    this.stockUpdateErrorMessage = "";
     this.isEditMode = true;
   }
 
   public backToList(): void {
     this.isUpdateStockModalOpen = false;
     this.isHistoryModalOpen = false;
+    this.stockUpdateErrorMessage = "";
+    this.selectedStockId = null;
+    this.selectedVariantId = null;
     this.isEditMode = false;
   }
 
+  public onVariantChange(): void {
+    this.syncSelectedStockId();
+    this.stockUpdateForm = this.createDefaultStockUpdateForm();
+  }
+
+  public selectStockRow(row: LocationStockRow): void {
+    this.selectedStockId = row.stockId;
+    this.stockUpdateForm.locationStockId = String(row.stockId);
+  }
+
   public openUpdateStockModal(): void {
+    this.syncSelectedStockId();
     this.stockUpdateForm = this.createDefaultStockUpdateForm();
     this.isHistoryModalOpen = false;
+    this.stockUpdateErrorMessage = "";
     this.isUpdateStockModalOpen = true;
   }
 
   public closeUpdateStockModal(): void {
+    this.stockUpdateErrorMessage = "";
     this.isUpdateStockModalOpen = false;
   }
 
@@ -589,67 +667,70 @@ export class ItemslistComponent implements OnInit {
   }
 
   public confirmStockUpdate(): void {
-    if (!this.selectedProduct || this.stockUpdateForm.quantity <= 0) {
+    if (!this.selectedProduct || this.isUpdatingStock) {
       return;
     }
 
-    const selectedStockId = Number(this.stockUpdateForm.locationStockId);
-    const targetInventory =
-      this.selectedProduct.inventory.find(
-        (row) => this.toNumber(row.stock_id) === selectedStockId
-      ) ?? this.selectedProduct.inventory[0];
+    const targetInventory = this.getSelectedInventoryForUpdate();
 
     if (!targetInventory) {
       this.isUpdateStockModalOpen = false;
       return;
     }
 
-    const quantity = this.toNumber(this.stockUpdateForm.quantity);
-    const available = this.toNumber(targetInventory.quantity_available);
-    const onHand = this.toNumber(targetInventory.quantity_on_hand);
+    const quantityOnHand = Math.max(0, this.toNumber(this.stockUpdateForm.quantity));
+    const previousOnHand = this.toNumber(targetInventory.quantity_on_hand);
+    const payload = this.buildInventoryUpsertPayload(targetInventory, quantityOnHand);
 
-    let nextAvailable = available;
-    if (this.stockUpdateForm.adjustmentType === "Increment (+)") {
-      nextAvailable = available + quantity;
-    } else if (this.stockUpdateForm.adjustmentType === "Decrement (-)") {
-      nextAvailable = Math.max(0, available - quantity);
-    } else {
-      nextAvailable = Math.max(0, quantity);
+    this.isUpdatingStock = true;
+    this.stockUpdateErrorMessage = "";
+
+    this.http
+      .patch(`${this.apiUrl}/api/inventory-stock/upsert`, payload)
+      .subscribe({
+        next: () => {
+          targetInventory.quantity_on_hand = quantityOnHand;
+          this.selectedProduct!.stock = this.selectedProduct!.inventory.reduce(
+            (sum, row) => sum + this.toNumber(row.quantity_on_hand),
+            0
+          );
+
+          const quantityDelta = quantityOnHand - previousOnHand;
+          this.historyRows = [
+            {
+              id: `manual-${Date.now()}`,
+              dateTime: this.formatDateTime(new Date()),
+              movementType: "Adjustment",
+              reference:
+                this.stockUpdateForm.referenceNumber.trim() || "MANUAL-ADJUSTMENT",
+              fromTo: this.stockUpdateForm.reasonCode,
+              location: this.selectedStockLocationLabel,
+              quantity: quantityDelta,
+              performedBy: "Current User",
+              status: "Completed",
+            },
+            ...this.historyRows,
+          ];
+
+          this.isUpdatingStock = false;
+          this.isUpdateStockModalOpen = false;
+          this.stockUpdateForm = this.createDefaultStockUpdateForm();
+          this.fetchProducts();
+        },
+        error: (error) => {
+          console.error("Failed to upsert inventory stock:", error);
+          this.stockUpdateErrorMessage = "Unable to update stock. Please try again.";
+          this.isUpdatingStock = false;
+        },
+      });
+  }
+
+  public onQuickAction(actionId: QuickAction["id"]): void {
+    if (actionId === "transfer") {
+      void this.router.navigate(["/inventory/overview/levels"], {
+        queryParams: { view: "transfer-step-1" },
+      });
     }
-
-    const delta = nextAvailable - available;
-    targetInventory.quantity_available = nextAvailable;
-    targetInventory.quantity_on_hand = Math.max(0, onHand + delta);
-
-    this.selectedProduct.stock = this.selectedProduct.inventory.reduce(
-      (sum, row) => sum + this.toNumber(row.quantity_available),
-      0
-    );
-
-    this.historyRows = [
-      {
-        id: `manual-${Date.now()}`,
-        dateTime: this.formatDateTime(new Date()),
-        movementType: this.getHistoryTypeFromAdjustment(this.stockUpdateForm.adjustmentType),
-        reference:
-          this.stockUpdateForm.referenceNumber.trim() || "MANUAL-ADJUSTMENT",
-        fromTo: this.stockUpdateForm.reasonCode,
-        location:
-          this.stockLocationOptions.find(
-            (option) => option.value === this.stockUpdateForm.locationStockId
-          )?.label ?? "Default Location",
-        quantity:
-          this.stockUpdateForm.adjustmentType === "Decrement (-)"
-            ? -quantity
-            : quantity,
-        performedBy: "Current User",
-        status: "Completed",
-      },
-      ...this.historyRows,
-    ];
-
-    this.isUpdateStockModalOpen = false;
-    this.stockUpdateForm = this.createDefaultStockUpdateForm();
   }
 
   public setAdjustmentAction(action: AdjustmentAction): void {
@@ -838,7 +919,7 @@ export class ItemslistComponent implements OnInit {
 
     const basePriceValue = this.getBasePrice(item);
     const stock = inventory.reduce(
-      (sum, row) => sum + this.toNumber(row.quantity_available),
+      (sum, row) => sum + this.toNumber(row.quantity_on_hand),
       0
     );
 
@@ -1009,13 +1090,86 @@ export class ItemslistComponent implements OnInit {
   }
 
   private createDefaultStockUpdateForm(): StockUpdateForm {
+    const stockId = this.selectedStockId ?? this.stockByLocationRows[0]?.stockId ?? null;
+    const selectedInventory = this.getSelectedVariantInventoryRows().find(
+      (row) => this.toNumber(row.stock_id) === stockId
+    );
+
     return {
-      locationStockId: this.stockLocationOptions[0]?.value ?? "default",
-      adjustmentType: "Increment (+)",
-      quantity: 0,
+      locationStockId: stockId ? String(stockId) : "default",
+      adjustmentType: "Set Exact Quantity",
+      quantity: this.toNumber(selectedInventory?.quantity_on_hand),
       reasonCode: this.stockUpdateReasonCodes[0],
       referenceNumber: "",
       notes: "",
+    };
+  }
+
+  private getSelectedVariantInventoryRows(): CatalogInventory[] {
+    if (!this.selectedProduct) {
+      return [];
+    }
+
+    const allRows = this.selectedProduct.inventory ?? [];
+    if (this.selectedVariantId === null) {
+      return allRows;
+    }
+
+    const filtered = allRows.filter(
+      (row) => this.toNumber(row.product_variant_id) === this.selectedVariantId
+    );
+
+    return filtered.length > 0 ? filtered : allRows;
+  }
+
+  private syncSelectedStockId(): void {
+    const rows = this.getSelectedVariantInventoryRows();
+    const firstStockId = this.toNumber(rows[0]?.stock_id);
+    this.selectedStockId = firstStockId > 0 ? firstStockId : null;
+  }
+
+  private getSelectedInventoryForUpdate(): CatalogInventory | null {
+    const rows = this.getSelectedVariantInventoryRows();
+    if (rows.length === 0) {
+      return null;
+    }
+
+    const selectedStockId =
+      this.toNumber(this.stockUpdateForm.locationStockId) || this.selectedStockId;
+    const selectedRow = rows.find(
+      (row) => this.toNumber(row.stock_id) === selectedStockId
+    );
+
+    if (selectedRow) {
+      return selectedRow;
+    }
+
+    return rows[0];
+  }
+
+  private buildInventoryUpsertPayload(
+    inventory: CatalogInventory,
+    quantityOnHand: number
+  ): InventoryStockUpsertPayload {
+    const variantId = this.toNumber(inventory.product_variant_id);
+
+    return {
+      max_stock_level: String(this.toNumber(inventory.max_stock_level)),
+      metadata:
+        inventory.metadata && typeof inventory.metadata === "object"
+          ? inventory.metadata
+          : {},
+      product_id: this.toNumber(inventory.product_id) || this.selectedProduct?.id || 0,
+      product_variant_id: variantId > 0 ? variantId : null,
+      quantity_allocated: String(this.toNumber(inventory.quantity_allocated)),
+      quantity_available: String(this.toNumber(inventory.quantity_available)),
+      quantity_in_transit: String(this.toNumber(inventory.quantity_in_transit)),
+      quantity_on_hand: String(quantityOnHand),
+      quantity_on_order: String(this.toNumber(inventory.quantity_on_order)),
+      reorder_level: String(this.toNumber(inventory.reorder_level)),
+      reorder_quantity: String(this.toNumber(inventory.reorder_quantity)),
+      storage_location_id: this.toNumber(inventory.storage_location_id),
+      store_id: this.toNumber(inventory.store_id),
     };
   }
 
