@@ -4,6 +4,7 @@ import { TranslateModule } from "@ngx-translate/core";
 
 @Component({
   selector: "add-item-detail",
+  standalone: true,
   imports: [CommonModule,TranslateModule],
   templateUrl: "./item-detail.component.html",
 })
@@ -14,6 +15,8 @@ export class ItemDetailComponent implements OnInit {
   onClickPlusIcon() {
     this.isTyping = true;
   }
+
+  ngOnInit(): void {}
 
   onConfirm() {
     // Logic to save the value

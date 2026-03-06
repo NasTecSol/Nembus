@@ -14,6 +14,7 @@ import { forkJoin, Subscription } from "rxjs";
 import { environment } from "../../../../../../../environments/environment";
 import { AddProductService } from "../../../../../../core/services/add-product.service";
 import { ToastyService } from "../../../../../../core/services/toasty.service";
+import { CheckIconComponent } from "../../../../../../shared/icons/check.component";
 
 export interface PricingRow {
   priceListId: number | null;
@@ -40,9 +41,10 @@ export interface UomRow {
 }
 
 @Component({
-  selector: 'add-price',
-  imports: [CheckIconComponent,TranslateModule],
-  templateUrl: './price.component.html',
+  selector: "add-price",
+  standalone: true,
+  imports: [CommonModule, FormsModule, CheckIconComponent, TranslateModule],
+  templateUrl: "./price.component.html",
 })
 export class PriceComponent implements OnInit, OnDestroy {
   @Output() stepComplete = new EventEmitter<void>();
@@ -378,11 +380,35 @@ export class PriceComponent implements OnInit, OnDestroy {
       .filter((variant) => variant.id > 0 && !!variant.name);
   }
 
-  private buildVariantBarcodeRequests(productId: number) {
+  private buildVariantBarcodeRequests(productId: number): any[] {
     const rows = [...this.pricingRows, ...this.uomRows] as Array<{
       productVariantId: number | null;
       barcode: string;
     }>;
     const seen = new Set<string>();
-
+    return rows
+      .map((row) => ({
+        productVariantId: row.productVariantId ? Number(row.productVariantId) : null,
+        barcode: (row.barcode || "").trim(),
+      }))
+      .filter((row) => !!row.productVariantId && !!row.barcode)
+      .filter((row) => {
+        const key = `${row.productVariantId}:${row.barcode}`;
+        if (seen.has(key)) {
+          return false;
+        }
+        seen.add(key);
+        return true;
+      })
+      .map((row) =>
+        this.http.post(`${this.addProductService.apiUrl}/api/product-barcodes`, {
+          barcode: row.barcode,
+          barcode_type: "EAN13",
+          is_primary: true,
+          metadata: {},
+          product_id: productId,
+          product_variant_id: row.productVariantId,
+        })
+      );
+  }
 }
