@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { Component, OnInit } from "@angular/core";
+import { Component, EventEmitter, OnInit, Output } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
 import { environment } from "../../../../../../../environments/environment";
 import { HttpClient } from '@angular/common/http';
@@ -13,6 +13,7 @@ import { CheckIconComponent } from "../../../../../../shared/icons/check.compone
   templateUrl: "./item-detail.component.html",
 })
 export class ItemDetailComponent implements OnInit {
+  @Output() stepComplete = new EventEmitter<void>();
   public isTyping: boolean = false;
   public hasVariants: boolean = true;
   apiUrl = environment.baseUrl;
@@ -189,6 +190,10 @@ onHasVariantsChange(event: Event) {
 
   onCancel() {
     this.isTyping = false;
+  }
+
+  onNext(): void {
+    this.stepComplete.emit();
   }
 
   private extractVariantAttributes(category: any): string[] {

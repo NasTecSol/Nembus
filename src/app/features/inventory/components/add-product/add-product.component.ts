@@ -10,6 +10,7 @@ import { TranslateModule } from "@ngx-translate/core";
 import { PackagingComponent } from "./components/packaging/packaging.component";
 import { AddProductService } from "../../../../core/services/add-product.service";
 import { Subscription } from "rxjs";
+import { Router } from "@angular/router";
 
 @Component({
   selector: "app-add-product",
@@ -59,7 +60,8 @@ export class AddProductComponent implements OnInit, OnDestroy {
 
   constructor(
     private location: Location,
-    private addProductService: AddProductService
+    private addProductService: AddProductService,
+    private router: Router
   ) {}
 
   ngOnInit(): void {
@@ -83,6 +85,15 @@ export class AddProductComponent implements OnInit, OnDestroy {
     if (nextTab) {
       this.roleActiveTab = nextTab;
     }
+  }
+
+  onStepComplete(): void {
+    if (this.roleActiveTab === "Prices") {
+      void this.router.navigate(["/products/list"]);
+      return;
+    }
+
+    this.markCurrentTabCompleteAndAdvance();
   }
 
   goBack() {

@@ -42,7 +42,6 @@ onTaxChange(taxId: number) {
         console.log('Product created successfully:', res);
         this.addProductService.setCreatedProduct(res.data);
         this.addProductService.clearCreatedProductVariants();
-        this.stepComplete.emit();
 
         const productId = Number(this.addProductService.getCreatedProduct()?.id || 0);
         const hasVariants = !!this.addProductService.getPayload()?.has_variants;
@@ -53,10 +52,15 @@ onTaxChange(taxId: number) {
         }
 
         if (!hasVariants) {
-          this.postBarcode(productId);
+          this.postBarcode(productId, () => {
+            this.toasty.success('Product added successfully');
+            this.stepComplete.emit();
+          });
+          return;
         }
 
         this.toasty.success('Product added successfully');
+        this.stepComplete.emit();
       },
       error: (err) => {
         console.error('Error while adding product:', err);
@@ -65,7 +69,7 @@ onTaxChange(taxId: number) {
     });
   }
 
-  postBarcode(productId: number) {
+  postBarcode(productId: number, onSuccess?: () => void) {
     const payload = {
       barcode: this.addProductService.getPayload().barcode || '',
       barcode_type: 'EAN13',
@@ -79,9 +83,11 @@ onTaxChange(taxId: number) {
       .subscribe({
         next: (res) => {
           console.log('Barcode created successfully:', res);
+          onSuccess?.();
         },
         error: (err) => {
           console.error('Failed to create barcode:', err);
+          this.toasty.error('Failed to create barcode');
         }
       });
   }

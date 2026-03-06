@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from "@angular/core";
+import { Component, EventEmitter, OnDestroy, OnInit, Output } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
@@ -27,6 +27,7 @@ interface VariantRow {
   styleUrl: "./packaging.component.scss",
 })
 export class PackagingComponent implements OnInit, OnDestroy {
+  @Output() stepComplete = new EventEmitter<void>();
   newAttributeName = "";
   attributes: VariantAttribute[] = [];
   variantRows: VariantRow[] = [];
@@ -195,7 +196,7 @@ export class PackagingComponent implements OnInit, OnDestroy {
 
     const nameOrder = activeAttributes.map(attribute => attribute.name);
     const existingRows = new Map(this.variantRows.map(row => [row.key, row]));
-    const combinations = this.getCombinations(activeAttributes);
+    const combinations = this.getRowWiseCombinations(activeAttributes);
     const baseSku = (this.addProductService.getPayload()?.sku || "VAR")
       .toString()
       .trim();
@@ -217,25 +218,32 @@ export class PackagingComponent implements OnInit, OnDestroy {
     this.syncVariantsToService();
   }
 
-  private getCombinations(attributes: VariantAttribute[]): Record<string, string>[] {
-    let combinations: Record<string, string>[] = [{}];
+  private getRowWiseCombinations(
+    attributes: VariantAttribute[]
+  ): Record<string, string>[] {
+    const rowCount = Math.max(...attributes.map(attribute => attribute.values.length), 0);
+    if (rowCount === 0) {
+      return [];
+    }
 
-    attributes.forEach(attribute => {
-      const next: Record<string, string>[] = [];
+    const rows: Record<string, string>[] = [];
 
-      combinations.forEach(combination => {
-        attribute.values.forEach(value => {
-          next.push({
-            ...combination,
-            [attribute.name]: value,
-          });
-        });
+    for (let index = 0; index < rowCount; index += 1) {
+      const row: Record<string, string> = {};
+
+      attributes.forEach(attribute => {
+        const lastValue = attribute.values[attribute.values.length - 1];
+        const value = attribute.values[index] ?? lastValue;
+
+        if (value) {
+          row[attribute.name] = value;
+        }
       });
 
-      combinations = next;
-    });
+      rows.push(row);
+    }
 
-    return combinations;
+    return rows;
   }
 
   private getCombinationKey(
@@ -326,6 +334,7 @@ export class PackagingComponent implements OnInit, OnDestroy {
         const createdVariants = (res || []).map((item: any) => item?.data ?? item);
         this.addProductService.setCreatedProductVariants(createdVariants);
         this.toasty.success("Product variants saved successfully");
+        this.stepComplete.emit();
       },
       error: (err) => {
         console.error("Failed to create product variants:", err);
