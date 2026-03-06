@@ -75,10 +75,15 @@
             <i class="fas fa-search"></i>
           </span>
           <input
+            #searchInput
             id="search"
             type="text"
             placeholder="Search"
             class="w-full bg-transparent py-4 pr-4 pl-10 outline-none"
+            [value]="searchQuery"
+            (input)="onSearchInput($any($event.target).value)"
+            (keydown.enter)="onSearchSubmit()"
+            autocomplete="off"
           />
         </div>
 
