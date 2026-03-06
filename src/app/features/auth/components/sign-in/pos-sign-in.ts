@@ -21,11 +21,6 @@ export class PosSignInComponent implements OnInit {
   public errorMsg = "";
 
   apiUrl = environment.baseUrl;
-  showDropdown = false;
-  showLoginForm = false;
-  tenants: any[] = [];
-  selectedTenant: any = null;
-  loadingTenants = false;
 
   // Cashier login flow
   showCashierLogin = false;
@@ -46,7 +41,7 @@ export class PosSignInComponent implements OnInit {
 
   // TODO: replace with real flow; kept to match provided POS code.
   hardcodedToken =
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NzI3MDEwNzMsImlhdCI6MTc3MjYxNDY3MywidXNlcl9pZCI6IjQiLCJ1c2VyX2xvZ2luIjoiY2FzaGllcjEifQ.OhLAIx55ZiSCTe9tp3EQYCnFuxHc5khsfNEFfnlMSq8";
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NzI4NjM1MjEsImlhdCI6MTc3Mjc3NzEyMSwidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.JlVhBp8FhkAENRUmoTkvxRQMr5hnvC2cqzvB9gu5xnk";
   private loginUrl = `${this.apiUrl}/api/auth/login`;
 
   constructor(
@@ -57,56 +52,11 @@ export class PosSignInComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.fetchTenants();
+    // Direct login view: no tenant selection/fetching.
   }
 
-  fetchTenants() {
-    this.loadingTenants = true;
-    localStorage.setItem("x-tenant-id", "masterdb");
-
-    interface TenantResponse {
-      statusCode: number;
-      message: string;
-      data: any[];
-    }
-
-    this.http.get<TenantResponse>(`${this.apiUrl}/api/tenants/active`).subscribe({
-      next: (response) => {
-        this.tenants = response.data;
-        this.loadingTenants = false;
-      },
-      error: () => {
-        this.errorMsg = "Failed to load tenants. Please try again.";
-        this.loadingTenants = false;
-      },
-    });
-  }
-
-  toggleDropdown() {
-    this.showDropdown = !this.showDropdown;
-  }
-
-  selectTenant(tenant: any) {
-    this.selectedTenant = tenant;
-    localStorage.setItem("x-tenant-id", tenant.slug);
-    this.showDropdown = false;
-    this.showLoginForm = true;
-  }
-
-  goBack() {
-    this.showLoginForm = false;
-    this.showDropdown = false;
-    this.showCashierLogin = false;
-    this.cashierStep = "store";
-
-    this.email = "";
-    this.password = "";
-    this.errorMsg = "";
-
-    this.cashierPin = "";
-    this.selectedStore = null;
-    this.selectedTerminal = null;
-    this.selectedCashier = null;
+  private navigateToDashboard(): void {
+    this.router.navigateByUrl("/dashboard");
   }
 
   switchToCashierLogin() {
@@ -323,10 +273,12 @@ export class PosSignInComponent implements OnInit {
             next: (navRes) => {
               sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
               this.toasty.success("Cashier login successful");
-              this.router.navigateByUrl("/dashboard");
+              this.navigateToDashboard();
             },
             error: () => {
-              this.toasty.error("Failed to load user navigation");
+              sessionStorage.setItem("UI-navigations", "[]");
+              this.toasty.warning("Failed to load user navigation");
+              this.navigateToDashboard();
             },
           });
         },
@@ -378,10 +330,12 @@ export class PosSignInComponent implements OnInit {
           next: (navRes) => {
             sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
             this.toasty.success("Login is successful");
-            this.router.navigateByUrl("/dashboard");
+            this.navigateToDashboard();
           },
           error: () => {
-            this.toasty.error("Failed to load user navigation");
+            sessionStorage.setItem("UI-navigations", "[]");
+            this.toasty.warning("Failed to load user navigation");
+            this.navigateToDashboard();
           },
         });
       },

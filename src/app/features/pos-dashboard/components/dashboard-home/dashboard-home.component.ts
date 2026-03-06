@@ -480,7 +480,7 @@ export class DashboardHomeComponent implements OnInit {
     this.authService.logout();
     this.sessionService.clearSession();
     this.storeService.clearStoreData();
-    this.router.navigate(['/auth/login']);
+    this.router.navigate(['/login']);
   }
 
   onModalCancelled(): void {
