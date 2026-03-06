@@ -2,6 +2,11 @@
   <div class="container px-3 py-1">
     <!-- Page Title -->
     <div class="mb-3 flex items-center gap-3">
+      <!-- <div>
+        <button (click)="goBack()">
+          <i class="fa fa-circle-chevron-left btn-back"></i>
+        </button>
+      </div> -->
       <h2 translate>INVENTORY.ADD_PRODUCT</h2>
     </div>
 
@@ -9,20 +14,13 @@
     <div class="mb-3 grid grid-cols-1">
       <div class="tabs-container" role="tablist">
         <button
-          *ngFor="let tab of roleTabs; let i = index"
+          *ngFor="let tab of roleTabs"
           (click)="setActiveTab(tab)"
           class="btn-tab"
           [ngClass]="[
-            roleActiveTab === tab
-              ? 'btn-tab-active'
-              : 'btn-tab-not-active'
-          ]">
-
-          <!-- Step indicator -->
-          <span class="tab-step-indicator">
-            {{ i + 1 }}
-          </span>
-
+            roleActiveTab === tab ? 'btn-tab-active' : 'btn-tab-not-active',
+          ]"
+        >
           {{ tabTranslationMap[tab] | translate }}
         </button>
       </div>
@@ -30,7 +28,8 @@
 
     <!-- Form Card -->
     <div
-      class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
+      class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3"
+    >
       <div *ngIf="roleActiveTab === 'Item Details'">
         <add-item-detail (stepComplete)="onStepComplete()"></add-item-detail>
       </div>

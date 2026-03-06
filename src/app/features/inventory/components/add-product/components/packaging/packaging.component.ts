@@ -2,29 +2,17 @@ import { Component, EventEmitter, OnDestroy, OnInit, Output } from "@angular/cor
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
-import { forkJoin, Subscription } from "rxjs";
-import { AddProductService } from "../../../../../../core/services/add-product.service";
-import { ToastyService } from "../../../../../../core/services/toasty.service";
 
-interface VariantAttribute {
-  name: string;
-  inputValue: string;
-  values: string[];
-}
-
-interface VariantRow {
-  key: string;
-  attributes: Record<string, string>;
-  variantName: string;
-  sku: string;
-  active: boolean;
+interface PackagingConversion {
+  unitType: string;
+  value: number | null;
 }
 
 @Component({
-  selector: "app-packaging",
+  selector: 'app-packaging',
   imports: [CommonModule, FormsModule, TranslateModule],
-  templateUrl: "./packaging.component.html",
-  styleUrl: "./packaging.component.scss",
+  templateUrl: './packaging.component.html',
+  styleUrl: './packaging.component.scss'
 })
 export class PackagingComponent implements OnInit, OnDestroy {
   @Output() stepComplete = new EventEmitter<void>();
@@ -79,100 +67,29 @@ export class PackagingComponent implements OnInit, OnDestroy {
     if (names.length === 0) {
       return;
     }
+  ];
 
-    const existingNames = new Set(
-      this.attributes.map(attribute => attribute.name.toLowerCase())
-    );
+  ngOnInit(): void {
+    // Initialize with base unit from service or parent component
+    // this.baseUnit = this.productService.getBaseUnit();
+  }
 
-    const nextAttributes = [...this.attributes];
-    names.forEach(name => {
-      const lowerName = name.toLowerCase();
-      if (existingNames.has(lowerName)) {
-        return;
-      }
-
-      nextAttributes.push({
-        name,
-        inputValue: "",
-        values: [],
-      });
-      existingNames.add(lowerName);
+  addConversion(): void {
+    this.packagingConversions.push({
+      unitType: '',
+      value: null
     });
-
-    this.attributes = nextAttributes;
-    this.newAttributeName = "";
-    this.syncAttributeNamesToService();
-    this.rebuildVariantRows();
   }
 
-  addAttributeByEnter(event: KeyboardEvent): void {
-    if (event.key !== "Enter") {
-      return;
+  removeConversion(index: number): void {
+    if (this.packagingConversions.length > 1) {
+      this.packagingConversions.splice(index, 1);
     }
-
-    event.preventDefault();
-    this.addAttribute();
-  }
-
-  removeAttribute(index: number): void {
-    this.attributes.splice(index, 1);
-    this.syncAttributeNamesToService();
-    this.rebuildVariantRows();
-  }
-
-  addAllAttributeValues(): void {
-    let hasChanges = false;
-
-    this.attributes.forEach(attribute => {
-      const enteredValues = attribute.inputValue
-        .split(",")
-        .map(value => value.trim())
-        .filter(Boolean);
-
-      enteredValues.forEach(value => {
-        const duplicate = attribute.values.some(
-          existing => existing.toLowerCase() === value.toLowerCase()
-        );
-
-        if (!duplicate) {
-          attribute.values.push(value);
-          hasChanges = true;
-        }
-      });
-
-      attribute.inputValue = "";
-    });
-
-    if (hasChanges) {
-      this.rebuildVariantRows();
-    }
-  }
-
-  addValueByEnter(event: KeyboardEvent): void {
-    if (event.key !== "Enter") {
-      return;
-    }
-
-    event.preventDefault();
-    this.addAllAttributeValues();
-  }
-
-  hasPendingValues(): boolean {
-    return this.attributes.some(attribute => attribute.inputValue.trim().length > 0);
-  }
-
-  removeAttributeValue(attributeIndex: number, valueIndex: number): void {
-    this.attributes[attributeIndex]?.values.splice(valueIndex, 1);
-    this.rebuildVariantRows();
-  }
-
-  onVariantRowChange(): void {
-    this.syncVariantsToService();
   }
 
   onSubmit(): void {
-    this.syncVariantsToService();
-    this.saveProductVariants();
+    // Validate and save packaging conversions
+    console.log('Packaging conversions:', this.packagingConversions);
   }
 
   trackByAttribute(_: number, attribute: VariantAttribute): string {

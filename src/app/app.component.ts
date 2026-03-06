@@ -1,48 +1,42 @@
-import { DOCUMENT } from "@angular/common";
-import { Component, Inject } from "@angular/core";
-import {
-  NavigationCancel,
-  NavigationEnd,
-  NavigationError,
-  NavigationStart,
-  Router,
-  RouterOutlet,
-} from "@angular/router";
-import { LoaderService } from "./core/services/loader.service";
-import { environment } from "../environments/environment";
+// app.component.ts
+import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { RouterOutlet, Router } from '@angular/router';
 
 @Component({
-  selector: "app-root",
+  selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet],
-  templateUrl: "./app.component.html",
+  imports: [CommonModule, RouterOutlet],
+  templateUrl: './app.component.html',
+  styleUrl: './app.component.scss'
 })
-export class AppComponent {
-  public title = "backoffice-frontend";
+export class AppComponent implements OnInit {
+  constructor(private router: Router) { }
 
-  constructor(
-    private router: Router,
-    private loaderService: LoaderService,
-    @Inject(DOCUMENT) private document: Document
-  ) {
-    const themeClass = environment.pos ? "pos-theme" : "bofc-theme";
-    this.document.documentElement.classList.remove("pos-theme", "bofc-theme");
-    this.document.body.classList.remove("pos-theme", "bofc-theme");
-    this.document.documentElement.classList.add(themeClass);
-    this.document.body.classList.add(themeClass);
+  async ngOnInit() {
+    console.log('AppComponent initialized');
 
-    this.router.events.subscribe((event) => {
-      if (event instanceof NavigationStart) {
-        this.loaderService.show(); // Show loader
-      } else if (
-        event instanceof NavigationEnd ||
-        event instanceof NavigationCancel ||
-        event instanceof NavigationError
-      ) {
-        setTimeout(() => {
-          this.loaderService.hide();
-        }, 1000);
+    try {
+      // @ts-ignore
+      if (window.go && window.go.main && window.go.main.App) {
+        // @ts-ignore
+        const isSetup = await window.go.main.App.IsAppSetup();
+        console.log('Is app setup?', isSetup);
+
+        if (isSetup) {
+          console.log('Navigating to login...');
+          await this.router.navigate(['/auth/login']);
+        } else {
+          console.log('Navigating to setup...');
+          await this.router.navigate(['/auth/setup']);
+        }
+      } else {
+        console.warn('Wails not ready, navigating to setup');
+        await this.router.navigate(['/auth/setup']);
       }
-    });
+    } catch (err) {
+      console.error('Error checking setup status:', err);
+      await this.router.navigate(['/auth/setup']);
+    }
   }
 }

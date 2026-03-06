@@ -40,10 +40,9 @@ export interface UomRow {
 }
 
 @Component({
-  selector: "add-price",
-  standalone: true,
-  imports: [TranslateModule, FormsModule, CommonModule],
-  templateUrl: "./price.component.html",
+  selector: 'add-price',
+  imports: [CheckIconComponent,TranslateModule],
+  templateUrl: './price.component.html',
 })
 export class PriceComponent implements OnInit, OnDestroy {
   @Output() stepComplete = new EventEmitter<void>();
@@ -386,28 +385,4 @@ export class PriceComponent implements OnInit, OnDestroy {
     }>;
     const seen = new Set<string>();
 
-    return rows
-      .map((row) => ({
-        variantId: Number(row.productVariantId || 0),
-        barcode: (row.barcode || "").trim(),
-      }))
-      .filter((row) => row.variantId > 0 && !!row.barcode)
-      .filter((row) => {
-        const key = `${row.variantId}|${row.barcode}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
-      .map((row) => {
-        const payload = {
-          barcode: row.barcode,
-          barcode_type: "EAN13",
-          is_primary: true,
-          metadata: {},
-          product_id: productId,
-          product_variant_id: row.variantId,
-        };
-        return this.http.post(`${this.addProductService.apiUrl}/api/product-barcodes`, payload);
-      });
-  }
 }

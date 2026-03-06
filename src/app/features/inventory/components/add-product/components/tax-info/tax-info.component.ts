@@ -1,15 +1,9 @@
-import { CommonModule } from "@angular/common";
-import { Component, EventEmitter, OnInit, Output } from "@angular/core";
-import { TranslateModule } from "@ngx-translate/core";
-import { environment } from "../../../../../../../environments/environment";
-import { HttpClient } from '@angular/common/http';
-import { FormsModule } from "@angular/forms";
-import { AddProductService } from "../../../../../../core/services/add-product.service";
-import { ToastyService } from "../../../../../../core/services/toasty.service";
+import { Component } from '@angular/core';
+import { TranslateModule } from '@ngx-translate/core';
 
 @Component({
   selector: 'add-tax-info',
-  imports: [CommonModule, TranslateModule, FormsModule],
+  imports: [TranslateModule],
   templateUrl: './tax-info.component.html',
 
 })
