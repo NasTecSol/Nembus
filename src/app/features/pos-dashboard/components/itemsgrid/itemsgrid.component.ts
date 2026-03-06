@@ -13,6 +13,7 @@ import { StoreService, PriceListTab, SalesMode } from '../../../../core/services
 import { CartUIService } from '../../../../core/services/cart-ui.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { Subscription } from 'rxjs';
+import { HeaderService } from '../../../../core/services/header.service';
 
 interface Category {
     id: number;
@@ -37,6 +38,7 @@ interface UOMConversion {
 export class ItemsgridComponent implements OnInit, OnDestroy {
     public products: Product[] = [];
     public filteredProducts: Product[] = [];
+    public searchQuery: string = '';
     public isLoading: boolean = false;
     public isCategoriesLoading: boolean = false;
     
@@ -97,7 +99,8 @@ public selectedSubcategory: any = null;
         private toasty: ToastrService,
         private storeService: StoreService,
         private cartUIService: CartUIService,
-        private cartApi: CartApiService
+        private cartApi: CartApiService,
+        private headerService: HeaderService
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -131,6 +134,19 @@ public selectedSubcategory: any = null;
                 if (this.selectedCategory) {
                     await this.loadProductsByCategory(this.selectedCategory.id);
                 }
+            })
+        );
+
+        this.subscriptions.push(
+            this.headerService.searchQuery$.subscribe((query) => {
+                this.searchQuery = query ?? '';
+                this.applySearchFilter();
+            })
+        );
+
+        this.subscriptions.push(
+            this.headerService.searchSubmit$.subscribe((query) => {
+                void this.handleSearchSubmit(query);
             })
         );
 
@@ -323,7 +339,7 @@ getCategoryEmoji(code: string): string {
                 console.log(`✅ Filtered ${this.products.length} products for mode: ${this.currentSalesMode}`);
             }
             
-            this.filteredProducts = this.products;
+            this.applySearchFilter();
             console.log(`Loaded ${this.products.length} products for category ${categoryId}`);
         } catch (error) {
             console.error('Error loading products:', error);
@@ -331,6 +347,56 @@ getCategoryEmoji(code: string): string {
         } finally {
             this.isLoading = false;
         }
+    }
+
+    private async handleSearchSubmit(rawQuery: string): Promise<void> {
+        const query = (rawQuery || '').trim().toLowerCase();
+        if (!query) {
+            this.headerService.requestSearchFocus();
+            return;
+        }
+
+        const matchedProduct = this.products.find((product) => {
+            const productBarcode = String(product.barcode || '').toLowerCase();
+            const packageBarcodes = (product.packages || [])
+                .flatMap((pkg) => pkg.barcodes || [])
+                .map((barcode) => String(barcode).toLowerCase());
+
+            return productBarcode === query || packageBarcodes.includes(query);
+        });
+
+        // Always reset and refocus to prepare for the next scanner read.
+        this.headerService.setSearchQuery('');
+        this.headerService.requestSearchFocus();
+
+        if (!matchedProduct) {
+            return;
+        }
+
+        await this.addToCart(matchedProduct);
+    }
+
+    private applySearchFilter(): void {
+        const query = (this.searchQuery || '').trim().toLowerCase();
+
+        if (!query) {
+            this.filteredProducts = this.products;
+            return;
+        }
+
+        this.filteredProducts = this.products.filter((product) => {
+            const productName = (product.name || '').toLowerCase();
+            const productBarcode = String(product.barcode || '').toLowerCase();
+            const packageBarcodes = (product.packages || [])
+                .flatMap((pkg) => pkg.barcodes || [])
+                .map((barcode) => String(barcode).toLowerCase());
+
+            return (
+                productName.includes(query) ||
+                productBarcode.includes(query) ||
+                packageBarcodes.some((barcode) => barcode.includes(query))
+            );
+        });
     }
 
     /**

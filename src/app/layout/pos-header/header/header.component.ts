@@ -1,11 +1,13 @@
 import { CommonModule, DOCUMENT } from '@angular/common';
 import {
+  AfterViewInit,
   Component,
   ElementRef,
   HostListener,
   Inject,
   OnDestroy,
-  OnInit
+  OnInit,
+  ViewChild
 } from '@angular/core';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -29,10 +31,11 @@ import { NavMenuItem, NavPermissionService } from '../../../core/services/nav-pe
   imports: [RouterLink, CommonModule, CloseSessionModalComponent, CashierSessionModalComponent],
   templateUrl: './header.component.html',
 })
-export class HeaderComponent implements OnInit, OnDestroy {
+export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   // UI State
   public activeTab: string = 'items';
   public activeItemTab: 'grid' | 'list' = 'list';
+  public searchQuery: string = '';
   public isDropdownOpen: boolean = false;
 
   // Price List Tabs
@@ -56,6 +59,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
   public canCloseSession: boolean = true;
   public canAccessCashRegister: boolean = true;
   public hamburgerMenuItems: NavMenuItem[] = [];
+  @ViewChild('searchInput') private searchInputRef?: ElementRef<HTMLInputElement>;
 
   private subscription: Subscription[] = [];
 
@@ -99,6 +103,18 @@ export class HeaderComponent implements OnInit, OnDestroy {
       })
     );
 
+    this.subscription.push(
+      this.headerService.searchQuery$.subscribe(query => {
+        this.searchQuery = query;
+      })
+    );
+
+    this.subscription.push(
+      this.headerService.searchFocusRequest$.subscribe(() => {
+        this.focusSearchInput(true);
+      })
+    );
+
     // Subscribe to price list tabs from store
     this.subscription.push(
       this.storeService.priceListTabs$.subscribe(tabs => {
@@ -128,6 +144,10 @@ export class HeaderComponent implements OnInit, OnDestroy {
     );
   }
 
+  ngAfterViewInit(): void {
+    this.focusSearchInput();
+  }
+
   private loadPermissions(): void {
     this.canAccessItems        = this.navPermission.canAccessItems();
     this.canCloseSession       = this.navPermission.canAccessCloseSession();
@@ -154,6 +174,21 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
   setActiveTab(tab: string): void {
     this.headerService.setActiveTab(tab);
+  }
+
+  onSearchInput(value: string): void {
+    this.searchQuery = value;
+    this.headerService.setSearchQuery(value);
+  }
+
+  onSearchSubmit(): void {
+    const query = (this.searchQuery || '').trim();
+    if (!query) {
+      this.focusSearchInput(true);
+      return;
+    }
+
+    this.headerService.submitSearchQuery(query);
   }
 
   toggleLanguageDropdown(): void {
@@ -345,12 +380,14 @@ export class HeaderComponent implements OnInit, OnDestroy {
     if (url.startsWith('/dashboard/items-grid') || url.startsWith('/dashboard/pos')) {
       this.headerService.setActiveTab('items');
       this.headerService.setItemViewMode('grid');
+      this.focusSearchInput();
       return;
     }
 
     if (url.startsWith('/dashboard/items-list')) {
       this.headerService.setActiveTab('items');
       this.headerService.setItemViewMode('list');
+      this.focusSearchInput();
       return;
     }
 
@@ -393,5 +430,17 @@ export class HeaderComponent implements OnInit, OnDestroy {
   private applyLanguageSettings(language: 'en' | 'ar'): void {
     this.document.documentElement.lang = language;
     this.document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+  }
+
+  private focusSearchInput(selectExisting: boolean = false): void {
+    setTimeout(() => {
+      const input = this.searchInputRef?.nativeElement;
+      if (!input) return;
+
+      input.focus();
+      if (selectExisting && input.value) {
+        input.select();
+      }
+    }, 0);
   }
 }

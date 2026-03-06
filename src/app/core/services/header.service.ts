@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class HeaderService {
@@ -11,6 +11,15 @@ export class HeaderService {
 
   private itemViewMode = new BehaviorSubject<'list' | 'grid'>('list');
   public itemViewMode$ = this.itemViewMode.asObservable();
+
+  private searchQuery = new BehaviorSubject<string>('');
+  public searchQuery$ = this.searchQuery.asObservable();
+
+  private searchSubmit = new Subject<string>();
+  public searchSubmit$ = this.searchSubmit.asObservable();
+
+  private searchFocusRequest = new Subject<void>();
+  public searchFocusRequest$ = this.searchFocusRequest.asObservable();
 
   constructor() {}
 
@@ -40,12 +49,28 @@ export class HeaderService {
     this.itemViewMode.next(mode);
   }
 
+  setSearchQuery(query: string) {
+    this.searchQuery.next(query);
+  }
+
+  submitSearchQuery(query: string) {
+    this.searchSubmit.next(query);
+  }
+
+  requestSearchFocus() {
+    this.searchFocusRequest.next();
+  }
+
   getCurrentTab() {
     return this.activeTab.getValue();
   }
 
   getCurrentViewMode() {
     return this.itemViewMode.getValue();
+  }
+
+  getCurrentSearchQuery() {
+    return this.searchQuery.getValue();
   }
 
   private getStoredTab(): string | null {
