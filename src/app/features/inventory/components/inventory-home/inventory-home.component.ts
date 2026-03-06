@@ -3,7 +3,7 @@ import { Component } from "@angular/core";
 import { Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { ItemsgridComponent } from "../itemsgrid/itemsgrid.component";
-import { ItemslistComponent } from "../itemslist";
+import { ItemslistComponent } from "../itemslist/itemslist.component";
 import { BillsComponent } from "../bills/bills.component";
 
 @Component({
