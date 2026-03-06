@@ -87,4 +87,11 @@
   <p class="footer-text">** Thank you for your purchase! **</p>
   <p class="footer-text">Powered by NASpos</p>
 
+  <!-- Order Barcode -->
+  <div *ngIf="cart?.orderId" class="receipt-center barcode-block">
+    <hr class="divider-dashed">
+    <p class="barcode-label">Order ID: {{ cart.orderId }}</p>
+    <svg #orderBarcodeSvg class="order-barcode"></svg>
+  </div>
+
 </div>

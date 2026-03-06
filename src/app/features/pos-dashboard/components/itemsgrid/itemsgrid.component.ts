@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ItemSidebarComponent } from '../item-sidebar/item-sidebar.component';
@@ -13,6 +13,7 @@ import { StoreService, PriceListTab, SalesMode } from '../../../../core/services
 import { CartUIService } from '../../../../core/services/cart-ui.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { Subscription } from 'rxjs';
+import { HeaderService } from '../../../../core/services/header.service';
 
 interface Category {
     id: number;
@@ -37,6 +38,7 @@ interface UOMConversion {
 export class ItemsgridComponent implements OnInit, OnDestroy {
     public products: Product[] = [];
     public filteredProducts: Product[] = [];
+    public searchQuery: string = '';
     public isLoading: boolean = false;
     public isCategoriesLoading: boolean = false;
     
@@ -48,7 +50,11 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
     
     // UOM Conversions
     public uomConversions: UOMConversion[] = [];
-    
+    // Category navigation properties
+public parentCategories: any[] = [];
+public subcategories: any[] = [];
+public selectedParentCategory: any = null;
+public selectedSubcategory: any = null;
     // Dynamic categories from API
     public categories: Category[] = [];
 
@@ -74,7 +80,16 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
 
     // Cart visibility state
     public isCartVisible: boolean = false;
+    public selectedDetailVariant: any = null
 
+    // Detail panel state
+    public showDetail: boolean = false;
+    public selectedDetailProduct: Product | null = null;
+    public detailQty: number = 1;
+    public detailPackage: ProductPackage | null = null;
+// ViewChild for scrolling
+@ViewChild('parentCategoriesScroll') parentCategoriesScroll!: ElementRef;
+@ViewChild('subcategoriesScroll') subcategoriesScroll!: ElementRef;
     private subscriptions: Subscription[] = [];
 
     constructor(
@@ -84,7 +99,8 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
         private toasty: ToastrService,
         private storeService: StoreService,
         private cartUIService: CartUIService,
-        private cartApi: CartApiService
+        private cartApi: CartApiService,
+        private headerService: HeaderService
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -121,13 +137,24 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
             })
         );
 
+        this.subscriptions.push(
+            this.headerService.searchQuery$.subscribe((query) => {
+                this.searchQuery = query ?? '';
+                this.applySearchFilter();
+            })
+        );
+
+        this.subscriptions.push(
+            this.headerService.searchSubmit$.subscribe((query) => {
+                void this.handleSearchSubmit(query);
+            })
+        );
+
         // Load categories first
         await this.loadCategories();
         
         // Then load all products for the default "All" category
-        if (this.selectedCategory) {
-            await this.loadProductsByCategory(this.selectedCategory.id);
-        }
+         await this.loadProductsByCategory(0);
     }
 
     ngOnDestroy(): void {
@@ -135,47 +162,159 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
     }
 
     // Load categories from API
-    async loadCategories(): Promise<void> {
-        this.isCategoriesLoading = true;
-        try {
-            const apiCategories = await this.productService.getCategories();
+    // async loadCategories(): Promise<void> {
+    //     this.isCategoriesLoading = true;
+    //     try {
+    //         const apiCategories = await this.productService.getCategories();
             
-            // Add "All" category at the beginning
-            this.categories = [
-                { 
-                    id: 0, 
-                    name: 'All', 
-                    image: this.defaultImages[1] || './assets/images/products/image-1.png' 
-                },
-                ...apiCategories.map((cat: any, index: number) => ({
-                    id: cat.category_id || cat.id,
-                    name: cat.category_name || cat.name,
-                    image: cat.image_url || this.defaultImages[cat.category_id] || this.defaultImages[index + 1] || './assets/images/products/image-1.png'
-                }))
-            ];
+    //         // Add "All" category at the beginning
+    //         this.categories = [
+    //             { 
+    //                 id: 0, 
+    //                 name: 'All', 
+    //                 image: this.defaultImages[1] || './assets/images/products/image-1.png' 
+    //             },
+    //             ...apiCategories.map((cat: any, index: number) => ({
+    //                 id: cat.category_id || cat.id,
+    //                 name: cat.category_name || cat.name,
+    //                 image: cat.image_url || this.defaultImages[cat.category_id] || this.defaultImages[index + 1] || './assets/images/products/image-1.png'
+    //             }))
+    //         ];
             
-            // Select "All" category by default
-            this.selectedCategory = this.categories[0];
+    //         // Select "All" category by default
+    //         this.selectedCategory = this.categories[0];
             
-            console.log('Loaded categories:', this.categories);
-        } catch (error) {
-            console.error('Error loading categories:', error);
-            this.toasty.error('Failed to load categories');
+    //         console.log('Loaded categories:', this.categories);
+    //     } catch (error) {
+    //         console.error('Error loading categories:', error);
+    //         this.toasty.error('Failed to load categories');
             
-            // Fallback to hardcoded categories
-            this.categories = [
-                { id: 0, name: 'All', image: './assets/images/products/image-1.png' },
-                { id: 2, name: 'Fruits', image: './assets/images/products/image-5.png' },
-                { id: 3, name: 'Vegetables', image: './assets/images/products/image-11.png' },
-                { id: 4, name: 'Bakery', image: './assets/images/products/image-3.png' },
-                { id: 5, name: 'Dairy & Eggs', image: './assets/images/products/image-2.png' },
-            ];
-            this.selectedCategory = this.categories[0];
-        } finally {
-            this.isCategoriesLoading = false;
-        }
+    //         // Fallback to hardcoded categories
+    //         this.categories = [
+    //             { id: 0, name: 'All', image: './assets/images/products/image-1.png' },
+    //             { id: 2, name: 'Fruits', image: './assets/images/products/image-5.png' },
+    //             { id: 3, name: 'Vegetables', image: './assets/images/products/image-11.png' },
+    //             { id: 4, name: 'Bakery', image: './assets/images/products/image-3.png' },
+    //             { id: 5, name: 'Dairy & Eggs', image: './assets/images/products/image-2.png' },
+    //         ];
+    //         this.selectedCategory = this.categories[0];
+    //     } finally {
+    //         this.isCategoriesLoading = false;
+    //     }
+    // }
+// Add this method to load categories (replace your existing loadCategories):
+async loadCategories(): Promise<void> {
+    this.isCategoriesLoading = true;
+    try {
+        const apiCategories = await this.productService.getCategories();
+        
+        // Separate parent categories (no parent_category_id)
+        this.parentCategories = apiCategories.filter(
+            (cat: any) => !cat.parent_category_id
+        );
+        
+        // Select "All" by default (null means show all)
+        this.selectedParentCategory = null;
+        this.selectedSubcategory = null;
+        
+        console.log('✅ Loaded parent categories:', this.parentCategories.length);
+    } catch (error) {
+        console.error('❌ Error loading categories:', error);
+        this.toasty.error('Failed to load categories');
+    } finally {
+        this.isCategoriesLoading = false;
     }
+}
 
+/**
+ * Select a parent category and load its subcategories
+ */
+async selectParentCategory(parent: any): Promise<void> {
+    this.selectedParentCategory = parent;
+    this.selectedSubcategory = null;
+    
+    if (parent) {
+        // Load subcategories for this parent
+        const apiCategories = await this.productService.getCategories();
+        this.subcategories = apiCategories.filter(
+            (cat: any) => cat.parent_category_id === parent.category_id
+        );
+        
+        console.log(`✅ Loaded ${this.subcategories.length} subcategories for: ${parent.category_name}`);
+        
+        // Load products for this parent category
+        await this.loadProductsByCategory(parent.category_id);
+    } else {
+        // "All" selected - clear subcategories and load all products
+        this.subcategories = [];
+        await this.loadProductsByCategory(0); // 0 = all products
+    }
+}
+
+/**
+ * Select a subcategory
+ */
+async selectSubcategory(sub: any): Promise<void> {
+    this.selectedSubcategory = sub;
+    
+    if (sub) {
+        // Load products for this subcategory
+        await this.loadProductsByCategory(sub.category_id);
+    } else if (this.selectedParentCategory) {
+        // "All" subcategories selected - load parent category products
+        await this.loadProductsByCategory(this.selectedParentCategory.category_id);
+    }
+}
+
+/**
+ * Scroll parent categories horizontally
+ */
+scrollParentCategories(direction: 'left' | 'right'): void {
+    const element = this.parentCategoriesScroll?.nativeElement;
+    if (!element) return;
+    
+    const scrollAmount = 200;
+    const newPosition = direction === 'left' 
+        ? element.scrollLeft - scrollAmount 
+        : element.scrollLeft + scrollAmount;
+    
+    element.scrollTo({ left: newPosition, behavior: 'smooth' });
+}
+
+/**
+ * Scroll subcategories horizontally
+ */
+scrollSubcategories(direction: 'left' | 'right'): void {
+    const element = this.subcategoriesScroll?.nativeElement;
+    if (!element) return;
+    
+    const scrollAmount = 200;
+    const newPosition = direction === 'left' 
+        ? element.scrollLeft - scrollAmount 
+        : element.scrollLeft + scrollAmount;
+    
+    element.scrollTo({ left: newPosition, behavior: 'smooth' });
+}
+
+/**
+ * Get emoji icon for category code
+ */
+getCategoryEmoji(code: string): string {
+    const emojiMap: { [key: string]: string } = {
+        'BAKERY': '🍞',
+        'BEVERAGES': '🧃',
+        'DAIRY': '🥛',
+        'ELECTRONICS': '📱',
+        'FOOD': '🛒',
+        'FROZEN': '❄️',
+        'HOUSEHOLD': '🧹',
+        'MENU_FIN': '🍽️',
+        'PERSONAL_CARE': '🧴',
+        'REST_ING': '🥗',
+    };
+    
+    return emojiMap[code] || '📦';
+}
     // Load products by category and filter by active price list
     async loadProductsByCategory(categoryId: number): Promise<void> {
         this.isLoading = true;
@@ -200,7 +339,7 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
                 console.log(`✅ Filtered ${this.products.length} products for mode: ${this.currentSalesMode}`);
             }
             
-            this.filteredProducts = this.products;
+            this.applySearchFilter();
             console.log(`Loaded ${this.products.length} products for category ${categoryId}`);
         } catch (error) {
             console.error('Error loading products:', error);
@@ -208,6 +347,56 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
         } finally {
             this.isLoading = false;
         }
+    }
+
+    private async handleSearchSubmit(rawQuery: string): Promise<void> {
+        const query = (rawQuery || '').trim().toLowerCase();
+        if (!query) {
+            this.headerService.requestSearchFocus();
+            return;
+        }
+
+        const matchedProduct = this.products.find((product) => {
+            const productBarcode = String(product.barcode || '').toLowerCase();
+            const packageBarcodes = (product.packages || [])
+                .flatMap((pkg) => pkg.barcodes || [])
+                .map((barcode) => String(barcode).toLowerCase());
+
+            return productBarcode === query || packageBarcodes.includes(query);
+        });
+
+        // Always reset and refocus to prepare for the next scanner read.
+        this.headerService.setSearchQuery('');
+        this.headerService.requestSearchFocus();
+
+        if (!matchedProduct) {
+            return;
+        }
+
+        await this.addToCart(matchedProduct);
+    }
+
+    private applySearchFilter(): void {
+        const query = (this.searchQuery || '').trim().toLowerCase();
+
+        if (!query) {
+            this.filteredProducts = this.products;
+            return;
+        }
+
+        this.filteredProducts = this.products.filter((product) => {
+            const productName = (product.name || '').toLowerCase();
+            const productBarcode = String(product.barcode || '').toLowerCase();
+            const packageBarcodes = (product.packages || [])
+                .flatMap((pkg) => pkg.barcodes || [])
+                .map((barcode) => String(barcode).toLowerCase());
+
+            return (
+                productName.includes(query) ||
+                productBarcode.includes(query) ||
+                packageBarcodes.some((barcode) => barcode.includes(query))
+            );
+        });
     }
 
     /**
@@ -256,6 +445,189 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
     // Check if product has multiple packages
     hasMultiplePackages(product: Product): boolean {
         return (product.packages?.length ?? 0) > 1;
+    }
+
+
+/**
+ * Update openProductDetail to reset variant selection
+ */
+openProductDetail(product: Product, event: Event): void {
+    event.stopPropagation();
+    this.selectedDetailProduct = product;
+    this.detailQty = 1;
+    
+    // Auto-select first package
+    this.detailPackage = product.packages?.[0] ?? null;
+    
+    // Reset variant selection
+    this.selectedDetailVariant = null;
+    
+    // Auto-select first variant if only one exists
+    if (product.variants && product.variants.length === 1) {
+        this.selectedDetailVariant = product.variants[0];
+    }
+    
+    // Pre-load UOM conversions for this product
+    const backendProduct = (product as any).__backend_data;
+    this.uomConversions = backendProduct?.product_uom_conversions || [];
+    
+    this.showDetail = true;
+}
+
+/**
+ * Update closeDetail to reset variant selection
+ */
+closeDetail(): void {
+    this.showDetail = false;
+    this.selectedDetailProduct = null;
+    this.detailPackage = null;
+    this.detailQty = 1;
+    this.selectedDetailVariant = null; // Reset variant
+    this.uomConversions = [];
+}
+
+    /** Set the package selected in the detail panel */
+    setDetailPackage(pkg: ProductPackage): void {
+        this.detailPackage = pkg;
+        this.detailQty = pkg.min_quantity;
+    }
+
+    /** Get display price for detail panel: from selected package */
+    getDetailDisplayPrice(): string {
+        const pkg = this.detailPackage;
+        if (!pkg) return '—';
+        return `${pkg.currency_code || 'SAR'} ${(pkg.price * this.detailQty).toFixed(2)}`;
+    }
+
+    /** Returns packages filtered by type for the detail panel price table */
+    getDetailPackagesByType(type: string): ProductPackage[] {
+        return (this.selectedDetailProduct?.packages ?? []).filter(
+            p => (p.price_list_type ?? '') === type
+        );
+    }
+
+    /** Increase detail qty */
+    incDetailQty(): void {
+        if (!this.detailPackage) { this.detailQty++; return; }
+        const max = this.detailPackage.max_quantity;
+        if (!max || this.detailQty < max) {
+            this.detailQty += this.detailPackage.min_quantity;
+        }
+    }
+
+    /** Decrease detail qty */
+    decDetailQty(): void {
+        const min = this.detailPackage?.min_quantity ?? 1;
+        if (this.detailQty > min) {
+            this.detailQty -= (this.detailPackage?.min_quantity ?? 1);
+        }
+    }
+
+/**
+ * Update addFromDetail to include variant information
+ */
+async addFromDetail(): Promise<void> {
+    if (!this.selectedDetailProduct || !this.detailPackage) {
+        this.toasty.warning('Please select a package');
+        return;
+    }
+    
+    // Check variant selection if variants exist
+    if (this.hasVariants() && !this.selectedDetailVariant) {
+        this.toasty.warning('Please select a variant');
+        return;
+    }
+    
+    // Pass variant info to addToCart
+    await this.addToCartWithPackageAndVariant(
+        this.selectedDetailProduct, 
+        this.detailPackage, 
+        this.detailQty,
+        this.selectedDetailVariant
+    );
+    
+    this.closeDetail();
+}
+/**
+ * New method: Add to cart with package AND variant
+ */
+async addToCartWithPackageAndVariant(
+    product: Product, 
+    pkg: ProductPackage, 
+    quantity: number,
+    variant: any = null
+): Promise<void> {
+    // Guard: cart must be initialized
+    const cartState = this.store.selectSnapshot(CartState.selectCart);
+    const cartId = cartState?.cartId;
+
+    if (!cartId) {
+        this.toasty.warning('Please add a customer first to start the cart');
+        return;
+    }
+
+    if (product.stockQuantity > 0) {
+        // Build cart item name with variant info
+        let itemName = product.name;
+        if (variant) {
+            itemName = variant.variant_name || itemName;
+        }
+        
+        const cartItem: CartItem = {
+            id: product.id,
+            name: itemName,
+            quantity: quantity,
+            price: variant?.price || pkg.price, // Use variant price if available
+            barcode: pkg.barcodes[0] || product.barcode,
+            itemNo: product.itemNo,
+            size: `${pkg.uom_name} (${pkg.uom_code})`,
+            category: product.category,
+            image: product.image,
+        };
+
+        // 1. Optimistic local update
+        this.store.dispatch(new AddItem(cartItem));
+        
+        const variantLabel = variant ? ` - ${variant.variant_name}` : '';
+        this.toasty.success(`Added ${quantity} ${pkg.uom_name}(s)${variantLabel} to cart`);
+
+        // 2. Persist to backend
+        try {
+            const backendItemId = await this.cartApi.addItemToCart(cartId, {
+                product_id: product.id,
+                product_variant_id: variant?.id || 0, // Pass variant ID
+                quantity: quantity,
+                uom_id: pkg.uom_id ?? 1,
+                price_list_id: this.activePriceList?.id ?? 1,
+            });
+            
+            // 3. Store the backend cart item UUID
+            if (backendItemId) {
+                this.store.dispatch(new UpdateItem({ 
+                    ...cartItem, 
+                    cartItemId: backendItemId 
+                }));
+            }
+            
+            // 4. Refresh server totals (debounced)
+            this.cartApi.scheduleCartRefresh(cartId, this.store);
+        } catch (err: any) {
+            console.error('❌ Failed to add item to cart API:', err);
+            this.toasty.error('Failed to sync item with server. Please try again.');
+            this.store.dispatch(new RemoveItem(product.id));
+        }
+    } else {
+        this.toasty.warning('Product out of stock');
+    }
+}
+
+    /** Get badge colour class for a package type */
+    getPkgTypeBadgeClass(type: string): string {
+        switch (type) {
+            case 'promotional': return 'bg-orange-100 text-orange-700 border-orange-200';
+            case 'wholesale':   return 'bg-purple-100 text-purple-700 border-purple-200';
+            default:            return 'bg-blue-100 text-blue-700 border-blue-200';
+        }
     }
 
     // Handle product click - open modal if multiple packages, otherwise add directly
@@ -415,59 +787,13 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
         this.closeModal();
     }
 
-    // Add to cart with specific package and quantity
-    async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: number): Promise<void> {
-        // Guard: cart must be initialized (customer must be added first)
-        const cartState = this.store.selectSnapshot(CartState.selectCart);
-        const cartId = cartState?.cartId;
-
-        if (!cartId) {
-            this.toasty.warning('Please add a customer first to start the cart');
-            return;
-        }
-
-        if (product.stockQuantity > 0) {
-            const cartItem: CartItem = {
-                id: product.id,
-                name: product.name,
-                quantity: quantity,
-                price: pkg.price,
-                barcode: pkg.barcodes[0] || product.barcode,
-                itemNo: product.itemNo,
-                size: `${pkg.uom_name} (${pkg.uom_code})`,
-                category: product.category,
-            };
-
-            // 1. Optimistic local update
-            this.store.dispatch(new AddItem(cartItem));
-            this.toasty.success(`Added ${quantity} ${pkg.uom_name}(s) to cart`);
-
-            // 2. Persist to backend
-            try {
-                const backendItemId = await this.cartApi.addItemToCart(cartId, {
-                    product_id: product.id,
-                    product_variant_id: 0,
-                    quantity: quantity,
-                    uom_id: pkg.uom_id ?? 1,
-                    price_list_id: this.activePriceList?.id ?? 1,
-                });
-                // 3. Store the backend cart item UUID on the local CartItem
-                if (backendItemId) {
-                    this.store.dispatch(new UpdateItem({ ...cartItem, cartItemId: backendItemId }));
-                }
-                // 4. Refresh server totals (debounced)
-                this.cartApi.scheduleCartRefresh(cartId, this.store);
-            } catch (err: any) {
-                console.error('❌ Failed to add item to cart API:', err);
-                this.toasty.error('Failed to sync item with server. Please try again.');
-                // Revert: remove the optimistically added item
-                this.store.dispatch(new RemoveItem(product.id));
-            }
-        } else {
-            this.toasty.warning('Product out of stock');
-        }
-    }
-
+/**
+ * Update your existing addToCartWithPackage to use the new method
+ */
+async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: number): Promise<void> {
+    // Just call the new method with no variant
+    await this.addToCartWithPackageAndVariant(product, pkg, quantity, null);
+}
     // Original add to cart method (for products without multiple packages)
     async addToCart(product: Product): Promise<void> {
         // Guard: cart must be initialized (customer must be added first)
@@ -571,4 +897,48 @@ export class ItemsgridComponent implements OnInit, OnDestroy {
         const priceListId = (pkg as any).price_list_id ?? 0;
         return `${pkg.uom_id}-${priceListId}-${index}`;
     }
+    hasVariants(): boolean {
+    return !!(this.selectedDetailProduct?.variants && 
+              this.selectedDetailProduct.variants.length > 0);
+}
+
+/**
+ * Select a variant in the detail panel
+ */
+selectDetailVariant(variant: any): void {
+    this.selectedDetailVariant = variant;
+    
+    // If variant has a price, we might want to update the display
+    // But packages typically override this anyway
+    console.log('✅ Selected variant:', variant.variant_name);
+}
+
+/**
+ * Get variant attributes as an array for display
+ */
+getVariantAttributesArray(variant: any): Array<{key: string, value: any}> {
+    if (!variant.variant_attributes) return [];
+    
+    return Object.entries(variant.variant_attributes).map(([key, value]) => ({
+        key: key.charAt(0).toUpperCase() + key.slice(1), // Capitalize first letter
+        value: value
+    }));
+}
+
+/**
+ * Check if user can add to cart (variant must be selected if variants exist)
+ */
+canAddToCart(): boolean {
+    // Must have a package selected
+    if (!this.detailPackage) {
+        return false;
+    }
+    
+    // If product has variants, one must be selected
+    if (this.hasVariants() && !this.selectedDetailVariant) {
+        return false;
+    }
+    
+    return true;
+}
 }

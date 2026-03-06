@@ -10,6 +10,9 @@ import { PriceComponent } from "./components/price/price.component";
 import { Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { PackagingComponent } from "./components/packaging/packaging.component";
+import { AddProductService } from "../../../../core/services/add-product.service";
+import { Subscription } from "rxjs";
+import { Router } from "@angular/router";
 
 @Component({
   selector: "app-add-product",
@@ -48,13 +51,45 @@ export class AddProductComponent {
     'Prices': 'INVENTORY.PRICES',
   };
 
-  constructor(private location:Location){
+  constructor(
+    private location: Location,
+    private addProductService: AddProductService,
+    private router: Router
+  ) {}
+
+  ngOnInit(): void {
+    this.updateTabs(this.addProductService.getHasVariants());
+    this.hasVariantsSub = this.addProductService
+      .getHasVariants$()
+      .subscribe((hasVariants) => this.updateTabs(hasVariants));
+  }
+
+  ngOnDestroy(): void {
+    this.hasVariantsSub?.unsubscribe();
   }
 
   setActiveTab(tab: string) {
     this.roleActiveTab = tab;
   }
-  goBack(){
+
+  markCurrentTabCompleteAndAdvance() {
+    const currentIndex = this.roleTabs.indexOf(this.roleActiveTab);
+    const nextTab = this.roleTabs[currentIndex + 1];
+    if (nextTab) {
+      this.roleActiveTab = nextTab;
+    }
+  }
+
+  onStepComplete(): void {
+    if (this.roleActiveTab === "Prices") {
+      void this.router.navigate(["/products/list"]);
+      return;
+    }
+
+    this.markCurrentTabCompleteAndAdvance();
+  }
+
+  goBack() {
     this.location.back();
   }
 }
