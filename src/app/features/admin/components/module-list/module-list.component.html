@@ -9,20 +9,19 @@
     <!-- Header -->
     <div class="mb-6 flex flex-col justify-between sm:flex-row sm:items-center">
       <div>
-        <h2 class="text-2xl font-bold tracking-tight text-[var(--color-primary)]">System Hierarchy</h2>
-        <p class="text-[var(--color-gray)]">Manage the structure of modules, menus, and submenus across the enterprise
-          platform.</p>
+        <h2 class="text-2xl font-bold tracking-tight text-[var(--color-primary)]">{{ "MODULE_LIST.TITLE" | translate }}</h2>
+        <p class="text-[var(--color-gray)]">{{ "MODULE_LIST.SUBTITLE" | translate }}</p>
       </div>
       <div class="mt-4 flex gap-3 sm:mt-0">
         <button
           class="flex items-center gap-2 rounded-md bg-[var(--color-secondary)] px-4 py-2 text-[var(--color-primary)] hover:bg-gray-200">
           <span class="material-icons text-sm">download</span>
-          Export Schema
+          {{ "MODULE_LIST.EXPORT_SCHEMA" | translate }}
         </button>
         <button (click)="openCreateForm()"
           class="flex items-center gap-2 rounded-md bg-[var(--color-selectedobj)] px-4 py-2 text-white hover:opacity-90 transition-opacity">
           <span class="material-icons text-sm">add</span>
-          New Module
+          {{ "MODULE_LIST.NEW_MODULE" | translate }}
         </button>
       </div>
     </div>
@@ -37,16 +36,16 @@
           <button
             class="flex items-center gap-2 rounded-md border border-[var(--color-gray-light2)] px-3 py-1.5 text-[var(--color-gray)] hover:bg-[var(--color-gray-light3)]">
             <span class="material-icons text-sm">filter_list</span>
-            Filter
+            {{ "MODULE_LIST.FILTER" | translate }}
           </button>
           <button
             class="flex items-center gap-2 rounded-md border border-[var(--color-gray-light2)] px-3 py-1.5 text-[var(--color-gray)] hover:bg-[var(--color-gray-light3)]">
             <span class="material-icons text-sm">swap_vert</span>
-            Sort
+            {{ "MODULE_LIST.SORT" | translate }}
           </button>
         </div>
         <div class="text-sm font-semibold text-[var(--color-gray)] tracking-wider">
-          {{ activeModulesCount }} ACTIVE MODULES
+          {{ "MODULE_LIST.ACTIVE_MODULES" | translate:{ count: activeModulesCount } }}
         </div>
       </div>
 
@@ -56,7 +55,7 @@
         <div
           class="h-10 w-10 animate-spin rounded-full border-4 border-[var(--color-gray-light2)] border-t-[var(--color-selectedobj)]">
         </div>
-        <p class="text-sm text-[var(--color-gray)]">Loading modules...</p>
+        <p class="text-sm text-[var(--color-gray)]">{{ "MODULE_LIST.LOADING_MODULES" | translate }}</p>
       </div>
       }
 
@@ -68,7 +67,7 @@
         <button (click)="loadModules()"
           class="flex items-center gap-2 rounded-md bg-[var(--color-selectedobj)] px-4 py-2 text-white hover:opacity-90 text-sm">
           <span class="material-icons text-sm">refresh</span>
-          Retry
+          {{ "MODULE_LIST.RETRY" | translate }}
         </button>
       </div>
       }
@@ -81,19 +80,19 @@
               class="w-12 px-4 py-3 text-left text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">
               #</th>
             <th class="px-4 py-3 text-left text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">
-              Module Name</th>
+              {{ "MODULE_LIST.TABLE.MODULE_NAME" | translate }}</th>
             <th
               class="w-36 px-4 py-3 text-left text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">
-              Code</th>
+              {{ "MODULE_LIST.TABLE.CODE" | translate }}</th>
             <th
               class="w-36 px-4 py-3 text-left text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">
-              Display Order</th>
+              {{ "MODULE_LIST.TABLE.DISPLAY_ORDER" | translate }}</th>
             <th
               class="w-40 px-4 py-3 text-left text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">
-              Status</th>
+              {{ "MODULE_LIST.TABLE.STATUS" | translate }}</th>
             <th
               class="w-20 px-4 py-3 text-right text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">
-              Actions</th>
+              {{ "MODULE_LIST.TABLE.ACTIONS" | translate }}</th>
           </tr>
         </thead>
         <tbody>
@@ -129,7 +128,7 @@
                 </div>
                 <span class="text-sm font-medium"
                   [style.color]="module.is_active ? 'var(--color-selectedobj)' : 'var(--color-gray)'">
-                  {{ module.is_active ? 'Active' : 'Disabled' }}
+                  {{ module.is_active ? ("MODULE_LIST.STATUS_ACTIVE" | translate) : ("MODULE_LIST.STATUS_DISABLED" | translate) }}
                 </span>
               </div>
             </td>
@@ -144,7 +143,7 @@
           <tr>
             <td colspan="6" class="py-16 text-center">
               <span class="material-icons text-4xl text-[var(--color-gray-light2)]">layers_clear</span>
-              <p class="mt-2 text-sm text-[var(--color-gray)]">No modules found.</p>
+              <p class="mt-2 text-sm text-[var(--color-gray)]">{{ "MODULE_LIST.NO_MODULES" | translate }}</p>
             </td>
           </tr>
           }
@@ -156,8 +155,7 @@
     <!-- Pagination -->
     <div class="my-4 flex items-center justify-between">
       <div class="text-sm text-[var(--color-gray)]">
-        Showing <span class="font-bold text-[var(--color-primary)]">1-{{ modules.length }}</span> of
-        <span class="font-bold text-[var(--color-primary)]">{{ modules.length }}</span> modules
+        {{ "MODULE_LIST.PAGINATION_SUMMARY" | translate:{ start: 1, end: modules.length, total: modules.length } }}
       </div>
       <div class="flex gap-1">
         <button
@@ -182,26 +180,23 @@
       <div class="rounded-lg bg-[var(--color-gray-light3)] p-4">
         <div class="flex items-center gap-2 mb-2">
           <span class="material-icons text-[var(--color-selectedobj)]">info</span>
-          <h4 class="font-bold text-[var(--color-primary)]">Naming Conventions</h4>
+          <h4 class="font-bold text-[var(--color-primary)]">{{ "MODULE_LIST.INFO.NAMING_TITLE" | translate }}</h4>
         </div>
-        <p class="text-xs text-[var(--color-gray)]">Use unique 3-4 letter uppercase codes for modules (e.g. MKTG) to
-          ensure routing consistency.</p>
+        <p class="text-xs text-[var(--color-gray)]">{{ "MODULE_LIST.INFO.NAMING_DESC" | translate }}</p>
       </div>
       <div class="rounded-lg bg-[var(--color-gray-light3)] p-4">
         <div class="flex items-center gap-2 mb-2">
           <span class="material-icons text-[var(--color-selectedobj)]">sort</span>
-          <h4 class="font-bold text-[var(--color-primary)]">Display Order</h4>
+          <h4 class="font-bold text-[var(--color-primary)]">{{ "MODULE_LIST.INFO.DISPLAY_ORDER_TITLE" | translate }}</h4>
         </div>
-        <p class="text-xs text-[var(--color-gray)]">Integer values determine the sort order on the main application
-          sidebar navigation.</p>
+        <p class="text-xs text-[var(--color-gray)]">{{ "MODULE_LIST.INFO.DISPLAY_ORDER_DESC" | translate }}</p>
       </div>
       <div class="rounded-lg bg-[var(--color-gray-light3)] p-4">
         <div class="flex items-center gap-2 mb-2">
           <span class="material-icons text-[var(--color-selectedobj)]">visibility</span>
-          <h4 class="font-bold text-[var(--color-primary)]">Active Status</h4>
+          <h4 class="font-bold text-[var(--color-primary)]">{{ "MODULE_LIST.INFO.ACTIVE_STATUS_TITLE" | translate }}</h4>
         </div>
-        <p class="text-xs text-[var(--color-gray)]">Disabling a module immediately hides all associated menus and
-          submenus for all users.</p>
+        <p class="text-xs text-[var(--color-gray)]">{{ "MODULE_LIST.INFO.ACTIVE_STATUS_DESC" | translate }}</p>
       </div>
     </div>
 
@@ -220,12 +215,11 @@
         <button (click)="cancelCreate()"
           class="flex items-center gap-1 text-sm text-[var(--color-gray)] hover:text-[var(--color-primary)] transition-colors">
           <span class="material-icons text-sm">arrow_back</span>
-          Back
+          {{ "MODULE_LIST.BACK" | translate }}
         </button>
       </div>
-      <h2 class="text-2xl font-bold tracking-tight text-[var(--color-primary)]">Create New Module</h2>
-      <p class="text-[var(--color-gray)]">Define a high-level architectural block for the system. Modules group related
-        features and permissions.</p>
+      <h2 class="text-2xl font-bold tracking-tight text-[var(--color-primary)]">{{ "MODULE_LIST.CREATE.TITLE" | translate }}</h2>
+      <p class="text-[var(--color-gray)]">{{ "MODULE_LIST.CREATE.SUBTITLE" | translate }}</p>
     </div>
 
     <!-- Two-column layout -->
@@ -240,26 +234,26 @@
             <div class="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--color-selectedobj)]/10">
               <span class="material-icons text-sm text-[var(--color-selectedobj)]">info</span>
             </div>
-            <h3 class="font-bold text-[var(--color-primary)]">General Information</h3>
+            <h3 class="font-bold text-[var(--color-primary)]">{{ "MODULE_LIST.CREATE.GENERAL_INFO" | translate }}</h3>
           </div>
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label class="block text-sm font-medium text-[var(--color-primary)] mb-1">Module Name <span
+              <label class="block text-sm font-medium text-[var(--color-primary)] mb-1">{{ "MODULE_LIST.CREATE.MODULE_NAME" | translate }} <span
                   class="text-red-400">*</span></label>
-              <input type="text" [(ngModel)]="newModule.name" placeholder="e.g., Inventory Management"
+              <input type="text" [(ngModel)]="newModule.name" [placeholder]="'MODULE_LIST.CREATE.MODULE_NAME_PLACEHOLDER' | translate"
                 class="w-full rounded-md border border-[var(--color-gray-light2)] px-3 py-2 text-sm text-[var(--color-primary)] placeholder-[var(--color-gray-light)] focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
             </div>
             <div>
-              <label class="block text-sm font-medium text-[var(--color-primary)] mb-1">Unique Code <span
+              <label class="block text-sm font-medium text-[var(--color-primary)] mb-1">{{ "MODULE_LIST.CREATE.UNIQUE_CODE" | translate }} <span
                   class="text-red-400">*</span></label>
-              <input type="text" [(ngModel)]="newModule.code" placeholder="e.g., INV_MGMT"
+              <input type="text" [(ngModel)]="newModule.code" [placeholder]="'MODULE_LIST.CREATE.UNIQUE_CODE_PLACEHOLDER' | translate"
                 class="w-full rounded-md border border-[var(--color-gray-light2)] px-3 py-2 text-sm text-[var(--color-primary)] placeholder-[var(--color-gray-light)] focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] uppercase" />
             </div>
           </div>
           <div class="mt-4">
-            <label class="block text-sm font-medium text-[var(--color-primary)] mb-1">Description</label>
+            <label class="block text-sm font-medium text-[var(--color-primary)] mb-1">{{ "MODULE_LIST.CREATE.DESCRIPTION" | translate }}</label>
             <textarea [(ngModel)]="newModule.description" rows="3"
-              placeholder="Briefly describe the purpose of this module..."
+              [placeholder]="'MODULE_LIST.CREATE.DESCRIPTION_PLACEHOLDER' | translate"
               class="w-full rounded-md border border-[var(--color-gray-light2)] px-3 py-2 text-sm text-[var(--color-primary)] placeholder-[var(--color-gray-light)] focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] resize-none"></textarea>
           </div>
         </div>
@@ -270,9 +264,9 @@
             <div class="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--color-selectedobj)]/10">
               <span class="material-icons text-sm text-[var(--color-selectedobj)]">palette</span>
             </div>
-            <h3 class="font-bold text-[var(--color-primary)]">Visual Configuration</h3>
+            <h3 class="font-bold text-[var(--color-primary)]">{{ "MODULE_LIST.CREATE.VISUAL_CONFIGURATION" | translate }}</h3>
           </div>
-          <label class="block text-sm font-medium text-[var(--color-primary)] mb-3">Select Module Icon</label>
+          <label class="block text-sm font-medium text-[var(--color-primary)] mb-3">{{ "MODULE_LIST.CREATE.SELECT_ICON" | translate }}</label>
           <div class="flex flex-wrap gap-2 rounded-lg border border-[var(--color-gray-light2)] p-3">
             @for (icon of availableIcons; track icon.name) {
             <button type="button" (click)="newModule.icon = icon.name"
@@ -285,15 +279,15 @@
           </div>
           <div class="mt-4 grid grid-cols-2 gap-4">
             <div>
-              <label class="block text-sm font-medium text-[var(--color-primary)] mb-1">Display Order</label>
+              <label class="block text-sm font-medium text-[var(--color-primary)] mb-1">{{ "MODULE_LIST.TABLE.DISPLAY_ORDER" | translate }}</label>
               <div class="flex items-center gap-3">
                 <input type="number" [(ngModel)]="newModule.displayOrder" min="1"
                   class="w-24 rounded-md border border-[var(--color-gray-light2)] px-3 py-2 text-sm text-[var(--color-primary)] focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
-                <span class="text-xs text-[var(--color-gray)]">Lower values appear first</span>
+                <span class="text-xs text-[var(--color-gray)]">{{ "MODULE_LIST.CREATE.DISPLAY_ORDER_HINT" | translate }}</span>
               </div>
             </div>
             <div>
-              <label class="block text-sm font-medium text-[var(--color-primary)] mb-1">Active Status</label>
+              <label class="block text-sm font-medium text-[var(--color-primary)] mb-1">{{ "MODULE_LIST.INFO.ACTIVE_STATUS_TITLE" | translate }}</label>
               <div class="flex items-center gap-3 mt-1">
                 <button type="button" (click)="newModule.isActive = !newModule.isActive"
                   class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out"
@@ -303,7 +297,7 @@
                 </button>
                 <span class="text-sm font-medium"
                   [style.color]="newModule.isActive ? 'var(--color-selectedobj)' : 'var(--color-gray)'">
-                  {{ newModule.isActive ? 'Enabled' : 'Disabled' }}
+                  {{ newModule.isActive ? ("MODULE_LIST.STATUS_ENABLED" | translate) : ("MODULE_LIST.STATUS_DISABLED" | translate) }}
                 </span>
               </div>
             </div>
@@ -316,12 +310,13 @@
             <div class="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--color-selectedobj)]/10">
               <span class="material-icons text-sm text-[var(--color-selectedobj)]">lock</span>
             </div>
-            <h3 class="font-bold text-[var(--color-primary)]">Default Permissions</h3>
+            <h3 class="font-bold text-[var(--color-primary)]">{{ "MODULE_LIST.CREATE.DEFAULT_PERMISSIONS" | translate }}</h3>
           </div>
           <p class="text-xs text-[var(--color-gray)] mb-4">
-            Select the permissions to auto-generate for this module.
-            Each will be created as <code class="rounded bg-gray-100 px-1 text-xs">module_name:permission</code>
-            and linked to the module automatically.
+            {{ "MODULE_LIST.CREATE.PERMISSIONS_DESC_1" | translate }}
+            {{ "MODULE_LIST.CREATE.PERMISSIONS_DESC_2" | translate }}
+            <code class="rounded bg-gray-100 px-1 text-xs">module_name:permission</code>
+            {{ "MODULE_LIST.CREATE.PERMISSIONS_DESC_3" | translate }}
           </p>
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
             @for (perm of permissionKeys; track perm.key) {
@@ -339,7 +334,7 @@
           <!-- Preview of what will be sent -->
           @if (newModule.name) {
           <div class="mt-4 rounded-lg border border-dashed border-[var(--color-gray-light2)] p-3">
-            <p class="text-xs font-semibold text-[var(--color-gray)] mb-2">Will create permissions:</p>
+            <p class="text-xs font-semibold text-[var(--color-gray)] mb-2">{{ "MODULE_LIST.CREATE.WILL_CREATE_PERMISSIONS" | translate }}</p>
             <div class="flex flex-wrap gap-1">
               @for (perm of permissionKeys; track perm.key) {
               @if (getPermission(perm.key)) {
@@ -350,7 +345,7 @@
               }
               }
               @if (!hasSelectedPermissions) {
-              <span class="text-xs text-[var(--color-gray)] italic">No permissions selected — module only.</span>
+              <span class="text-xs text-[var(--color-gray)] italic">{{ "MODULE_LIST.CREATE.NO_PERMISSIONS_SELECTED" | translate }}</span>
               }
             </div>
           </div>
@@ -361,9 +356,9 @@
         <div
           class="flex flex-col gap-3 rounded-lg bg-[var(--color-gray-light3)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex items-center gap-3">
-            <span class="text-sm text-[var(--color-gray)]">Form Progress:</span>
+            <span class="text-sm text-[var(--color-gray)]">{{ "MODULE_LIST.CREATE.FORM_PROGRESS" | translate }}</span>
             <span class="text-sm font-bold" [style.color]="'var(--color-selectedobj)'">{{ formProgress }}%
-              Complete</span>
+              {{ "MODULE_LIST.CREATE.COMPLETE" | translate }}</span>
             <div class="h-2 w-32 rounded-full bg-[var(--color-gray-light2)]">
               <div class="h-2 rounded-full transition-all duration-300" [style.width.%]="formProgress"
                 [style.background-color]="'var(--color-selectedobj)'"></div>
@@ -379,16 +374,16 @@
             }
             <button type="button" (click)="cancelCreate()" [disabled]="isCreating"
               class="rounded-md border border-[var(--color-gray-light2)] px-5 py-2 text-sm text-[var(--color-gray)] hover:bg-white transition-colors disabled:opacity-50">
-              Discard Changes
+              {{ "MODULE_LIST.CREATE.DISCARD_CHANGES" | translate }}
             </button>
             <button type="button" (click)="createModule()" [disabled]="!newModule.name || !newModule.code || isCreating"
               class="flex items-center gap-2 rounded-md bg-[var(--color-selectedobj)] px-5 py-2 text-sm text-white hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed min-w-[160px] justify-center">
               @if (isCreating) {
               <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
-              {{ savingStep || 'Saving...' }}
+              {{ savingStep || ("MODULE_LIST.SAVING" | translate) }}
               } @else {
               <span class="material-icons text-sm">add_circle</span>
-              Create Module
+              {{ "MODULE_LIST.CREATE.CREATE_MODULE" | translate }}
               }
             </button>
           </div>
@@ -401,7 +396,7 @@
 
         <!-- Navigation Preview -->
         <div class="dashboard-card custom-shadow border-white-light bg-[var(--color-white-snow)] rounded-lg p-5">
-          <p class="text-xs font-bold tracking-wider text-[var(--color-gray)] uppercase mb-4">Navigation Preview</p>
+          <p class="text-xs font-bold tracking-wider text-[var(--color-gray)] uppercase mb-4">{{ "MODULE_LIST.CREATE.NAVIGATION_PREVIEW" | translate }}</p>
           <div class="rounded-lg border border-[var(--color-gray-light2)] overflow-hidden">
             <div class="bg-[var(--color-gray-light3)] px-3 py-2">
               <div class="h-2 w-24 rounded-full bg-[var(--color-gray-light2)]"></div>
@@ -421,9 +416,8 @@
             }
           </div>
           <div class="mt-4">
-            <p class="text-xs font-semibold text-[var(--color-primary)] mb-1">Live Preview Notes:</p>
-            <p class="text-xs text-[var(--color-gray)]">Changes to name and icon are reflected immediately in the system
-              sidebar.</p>
+            <p class="text-xs font-semibold text-[var(--color-primary)] mb-1">{{ "MODULE_LIST.CREATE.LIVE_PREVIEW_NOTES" | translate }}</p>
+            <p class="text-xs text-[var(--color-gray)]">{{ "MODULE_LIST.CREATE.LIVE_PREVIEW_DESC" | translate }}</p>
           </div>
         </div>
 
@@ -431,26 +425,26 @@
         <div class="rounded-lg border border-[var(--color-selectedobj)]/30 bg-[var(--color-selectedobj)]/5 p-4">
           <div class="flex items-start gap-2 mb-3">
             <span class="material-icons text-sm text-[var(--color-selectedobj)] mt-0.5">info</span>
-            <p class="text-sm font-bold text-[var(--color-primary)]">Save Flow</p>
+            <p class="text-sm font-bold text-[var(--color-primary)]">{{ "MODULE_LIST.CREATE.SAVE_FLOW" | translate }}</p>
           </div>
           <ol class="space-y-2">
             <li class="flex items-start gap-2 text-xs text-[var(--color-gray)]">
               <span
                 class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-white text-[10px] font-bold mt-0.5"
                 style="background-color: var(--color-selectedobj);">1</span>
-              Create the module record
+              {{ "MODULE_LIST.CREATE.SAVE_FLOW_STEP_1" | translate }}
             </li>
             <li class="flex items-start gap-2 text-xs text-[var(--color-gray)]">
               <span
                 class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-white text-[10px] font-bold mt-0.5"
                 style="background-color: var(--color-selectedobj);">2</span>
-              Create selected permissions (e.g. <code class="font-mono">module:view</code>)
+              {{ "MODULE_LIST.CREATE.SAVE_FLOW_STEP_2_PREFIX" | translate }} <code class="font-mono">module:view</code>{{ "MODULE_LIST.CREATE.SAVE_FLOW_STEP_2_SUFFIX" | translate }}
             </li>
             <li class="flex items-start gap-2 text-xs text-[var(--color-gray)]">
               <span
                 class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-white text-[10px] font-bold mt-0.5"
                 style="background-color: var(--color-selectedobj);">3</span>
-              Link all permissions to the module
+              {{ "MODULE_LIST.CREATE.SAVE_FLOW_STEP_3" | translate }}
             </li>
           </ol>
         </div>
@@ -460,9 +454,8 @@
           <div class="flex items-start gap-2">
             <span class="material-icons text-sm text-[var(--color-selectedobj)] mt-0.5">account_tree</span>
             <div>
-              <p class="text-sm font-bold text-[var(--color-primary)] mb-1">Hierarchy Rule</p>
-              <p class="text-xs text-[var(--color-gray)]">Modules are the top-level containers. Menus and submenus can
-                only be nested under an existing Module.</p>
+              <p class="text-sm font-bold text-[var(--color-primary)] mb-1">{{ "MODULE_LIST.CREATE.HIERARCHY_RULE" | translate }}</p>
+              <p class="text-xs text-[var(--color-gray)]">{{ "MODULE_LIST.CREATE.HIERARCHY_RULE_DESC" | translate }}</p>
             </div>
           </div>
         </div>

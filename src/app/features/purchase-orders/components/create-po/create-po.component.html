@@ -2,15 +2,18 @@
   <div class="container po-container">
     <header class="po-header">
       <div>
-        <h2 class="po-title">Create Purchase Order</h2>
-        <p class="po-breadcrumb">Purchase Orders <span>/</span> New Order</p>
+        <h2 class="po-title">{{ "PURCHASING.CREATE_NEW_ORDER" | translate }}</h2>
+        <p class="po-breadcrumb">
+          {{ "SIDEBAR.PURCHASE_ORDERS" | translate }} <span>/</span>
+          {{ "PURCHASING.NEW_ORDER" | translate }}
+        </p>
       </div>
 
       <div class="po-actions">
-        <button type="button" class="po-btn po-btn-ghost">Cancel</button>
+        <button type="button" class="po-btn po-btn-ghost">{{ "USER_ROLES.CANCEL" | translate }}</button>
         <button type="button" class="po-btn po-btn-primary">
           <i class="fa fa-check"></i>
-          Save Order
+          {{ "PURCHASING.SAVE_ORDER" | translate }}
         </button>
       </div>
     </header>
@@ -19,14 +22,14 @@
       <div class="po-card po-order-card">
         <h3 class="po-card-title">
           <i class="fa fa-circle-info"></i>
-          Order Information
+          {{ "PURCHASING.ORDER_INFORMATION" | translate }}
         </h3>
 
         <div class="po-form-grid">
           <div>
-            <label class="po-label">Supplier</label>
+            <label class="po-label">{{ "PURCHASING.SUPPLIER_NAME" | translate }}</label>
             <select class="po-input" [(ngModel)]="po.supplierId" name="supplierId">
-              <option value="">Select a supplier...</option>
+              <option value="">{{ "PURCHASING.SELECT_SUPPLIER" | translate }}</option>
               <option *ngFor="let supplier of supplierOptions" [value]="supplier.id">
                 {{ supplier.name }}
               </option>
@@ -34,9 +37,9 @@
           </div>
 
           <div>
-            <label class="po-label">Destination Warehouse</label>
+            <label class="po-label">{{ "PURCHASING.DESTINATION_WAREHOUSE" | translate }}</label>
             <select class="po-input" [(ngModel)]="po.warehouseId" name="warehouseId">
-              <option value="">Select warehouse...</option>
+              <option value="">{{ "PURCHASING.SELECT_WAREHOUSE" | translate }}</option>
               <option *ngFor="let warehouse of warehouseOptions" [value]="warehouse.id">
                 {{ warehouse.name }}
               </option>
@@ -44,35 +47,32 @@
           </div>
 
           <div>
-            <label class="po-label">Expected Delivery Date</label>
+            <label class="po-label">{{ "PURCHASING.DELIVERY_DATE" | translate }}</label>
             <input class="po-input" type="date" [(ngModel)]="po.expectedDate" name="expectedDate" />
           </div>
 
           <div>
-            <label class="po-label">Reference Number</label>
-            <input class="po-input" type="text" placeholder="e.g. REF-2024-001" [(ngModel)]="po.referenceNumber"
-              name="referenceNumber" />
+            <label class="po-label">{{ "PURCHASING.REFERENCE_NO" | translate }}</label>
+            <input class="po-input" type="text" [placeholder]="'PURCHASING.REFERENCE_EXAMPLE' | translate"
+              [(ngModel)]="po.referenceNumber" name="referenceNumber" />
           </div>
         </div>
       </div>
 
       <div class="po-side-column">
         <div class="po-card">
-          <h3 class="po-card-title po-card-title-muted">Order Status</h3>
+          <h3 class="po-card-title po-card-title-muted">{{ "PURCHASING.ORDER_STATUS" | translate }}</h3>
           <div class="po-status-chip">
             <span></span>
-            Draft
+            {{ "PURCHASING.DRAFT" | translate }}
           </div>
-          <p class="po-note">
-            This order is currently in draft mode. Saving will generate a PO number and allow you to send it to the
-            supplier.
-          </p>
+          <p class="po-note">{{ "PURCHASING.DRAFT_MODE_NOTE" | translate }}</p>
         </div>
 
         <div class="po-card">
-          <h3 class="po-card-title po-card-title-muted">Internal Notes</h3>
-          <textarea class="po-input po-textarea" placeholder="Add private notes here..." [(ngModel)]="po.internalNotes"
-            name="internalNotes"></textarea>
+          <h3 class="po-card-title po-card-title-muted">{{ "PURCHASING.INTERNAL_NOTES" | translate }}</h3>
+          <textarea class="po-input po-textarea" [placeholder]="'PURCHASING.ADD_PRIVATE_NOTES' | translate"
+            [(ngModel)]="po.internalNotes" name="internalNotes"></textarea>
         </div>
       </div>
     </div>
@@ -81,11 +81,11 @@
       <div class="po-lines-header">
         <h3 class="po-card-title">
           <i class="fa fa-table-list"></i>
-          Product Lines
+          {{ "PURCHASING.PRODUCT_LINES" | translate }}
         </h3>
         <button type="button" class="po-link-btn" (click)="addLine()">
           <i class="fa fa-plus"></i>
-          Add Row
+          {{ "PURCHASING.ADD_ROW" | translate }}
         </button>
       </div>
 
@@ -93,13 +93,13 @@
         <table class="po-table">
           <thead>
             <tr>
-              <th>SKU / CODE</th>
-              <th>PRODUCT NAME</th>
-              <th>QTY</th>
-              <th>UOM</th>
-              <th>UNIT PRICE</th>
-              <th>TAX (%)</th>
-              <th>SUBTOTAL</th>
+              <th>{{ "PURCHASING.SKU_CODE" | translate }}</th>
+              <th>{{ "PURCHASING.PRODUCT_NAME" | translate }}</th>
+              <th>{{ "PURCHASING.QTY" | translate }}</th>
+              <th>{{ "PURCHASING.UOM" | translate }}</th>
+              <th>{{ "PURCHASING.PRICE_PER_UNIT" | translate }}</th>
+              <th>{{ "PURCHASING.TAX_PERCENT" | translate }}</th>
+              <th>{{ "PURCHASING.SUBTOTAL" | translate }}</th>
               <th></th>
             </tr>
           </thead>
@@ -131,48 +131,48 @@
 
       <button type="button" class="po-search-btn">
         <i class="fa fa-circle-plus"></i>
-        Search Products or Add New Item
+        {{ "PURCHASING.SEARCH_OR_ADD_ITEM" | translate }}
       </button>
     </div>
 
     <div class="po-bottom-grid">
       <div class="po-card">
-        <h3 class="po-card-title po-card-title-muted">Shipping Information</h3>
+        <h3 class="po-card-title po-card-title-muted">{{ "PURCHASING.SHIPPING_INFORMATION" | translate }}</h3>
         <div class="po-form-grid">
           <div>
-            <label class="po-label">Carrier</label>
-            <input class="po-input" type="text" placeholder="FedEx, UPS, etc." />
+            <label class="po-label">{{ "PURCHASING.CARRIER" | translate }}</label>
+            <input class="po-input" type="text" [placeholder]="'PURCHASING.CARRIER_PLACEHOLDER' | translate" />
           </div>
           <div>
-            <label class="po-label">Shipping Method</label>
-            <input class="po-input" type="text" placeholder="Expedited, Ground" />
+            <label class="po-label">{{ "PURCHASING.SHIPPING_METHOD" | translate }}</label>
+            <input class="po-input" type="text" [placeholder]="'PURCHASING.SHIPPING_METHOD_PLACEHOLDER' | translate" />
           </div>
           <div class="po-full-span">
-            <label class="po-label">Terms & Conditions</label>
-            <textarea class="po-input po-textarea-sm" placeholder="Standard terms apply..."></textarea>
+            <label class="po-label">{{ "PURCHASING.TERMS_AND_CONDITIONS" | translate }}</label>
+            <textarea class="po-input po-textarea-sm" [placeholder]="'PURCHASING.TERMS_PLACEHOLDER' | translate"></textarea>
           </div>
         </div>
       </div>
 
       <div class="po-summary">
-        <h3><i class="fa fa-file-invoice"></i> Order Summary</h3>
+        <h3><i class="fa fa-file-invoice"></i> {{ "PURCHASING.ORDER_SUMMARY" | translate }}</h3>
         <div class="po-summary-row">
-          <span>Subtotal ({{ lines.length }} items)</span>
+          <span>{{ "PURCHASING.SUBTOTAL_ITEMS" | translate:{ count: lines.length } }}</span>
           <strong>{{ subtotal | number: "1.2-2" }}</strong>
         </div>
         <div class="po-summary-row">
-          <span>Total Tax (8%)</span>
+          <span>{{ "PURCHASING.TOTAL_TAX_RATE" | translate:{ rate: 8 } }}</span>
           <strong>{{ taxTotal | number: "1.2-2" }}</strong>
         </div>
         <div class="po-summary-row">
-          <span>Shipping Cost</span>
+          <span>{{ "PURCHASING.SHIPPING_COST" | translate }}</span>
           <div class="po-summary-input-wrap">
             <span>$</span>
             <input type="number" min="0" step="0.01" [(ngModel)]="po.shippingCost" name="shippingCost" />
           </div>
         </div>
         <div class="po-total">
-          <span>Total Amount</span>
+          <span>{{ "PURCHASING.TOTAL_AMOUNT" | translate }}</span>
           <p>{{ grandTotal | number: "1.2-2" }}</p>
         </div>
       </div>
