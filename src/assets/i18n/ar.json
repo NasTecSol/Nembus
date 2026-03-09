@@ -692,6 +692,15 @@
     "SAVING": "جارٍ الحفظ..."
   },
 
+  "CUSTOMERS": {
+    "ADD_CUSTOMER": "إضافة عميل",
+    "CUSTOMER_HISTORY": "سجل العملاء",
+    "CUSTOMER_LIST": "قائمة العملاء",
+    "CODE_TEXT": "الرمز:",
+    "ADD_CUSTOMER_SUBMENU_ID": "مكون إضافة عميل - معرف القائمة الفرعية:",
+    "CUSTOMER_HISTORY_SUBMENU_ID": "مكون سجل العملاء - معرف القائمة الفرعية:",
+    "CUSTOMER_LIST_SUBMENU_ID": "مكون قائمة العملاء - معرف القائمة الفرعية:"
+  },
   "role_builder.title": "منشئ الأدوار",
   "role_builder.subtitle": "إنشاء أدوار مخصصة مع أذونات محددة",
   "role_builder.button.clone_existing": "استنساخ موجود",

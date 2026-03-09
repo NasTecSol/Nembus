@@ -742,6 +742,15 @@
     "SAVE_ORGANIZATION": "Save Organization",
     "SAVING": "Saving..."
   },
+  "CUSTOMERS": {
+    "ADD_CUSTOMER": "Add Customer",
+    "CUSTOMER_HISTORY": "Customer History",
+    "CUSTOMER_LIST": "Customer List",
+    "CODE_TEXT": "Code:",
+    "ADD_CUSTOMER_SUBMENU_ID": "Add Customer Component - Submenu ID:",
+    "CUSTOMER_HISTORY_SUBMENU_ID": "Customer History Component - Submenu ID:",
+    "CUSTOMER_LIST_SUBMENU_ID": "Customer List Component - Submenu ID:"
+  },
   "role_builder.title": "Role Builder",
   "role_builder.subtitle": "Create custom roles with specific permissions",
   "role_builder.button.clone_existing": "Clone Existing",
