@@ -4,8 +4,8 @@
     <!-- HEADER — LIST VIEW -->
     <div class="mb-4 flex items-center justify-between" *ngIf="currentView === 'list'">
       <div>
-        <h2 class="text-2xl font-bold text-gray-800" translate>MENU MANAGEMENT</h2>
-        <p class="text-sm text-gray-500 mt-0.5">Configure navigation menus, routes, and visibility.</p>
+        <h2 class="text-2xl font-bold text-gray-800" translate>{{"MENU MANAGEMENT" | translate}}</h2>
+        <p class="text-sm text-gray-500 mt-0.5">{{"Configure navigation menus, routes, and visibility." | translate}}</p>
       </div>
       <button (click)="openTypeSelector()"
         class="flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium transition hover:opacity-90"
@@ -14,19 +14,19 @@
           stroke-width="2.5">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
         </svg>
-        Add New Menu
+        {{'Add New Menu' | translate}}
       </button>
     </div>
 
     <!-- HEADER — ADD/EDIT VIEWS -->
     <div class="mb-4 flex items-center justify-between" *ngIf="currentView !== 'list'">
       <div>
-        <p class="text-xs text-gray-400 mb-0.5">Menu Management › {{ getBreadcrumb() }}</p>
+        <p class="text-xs text-gray-400 mb-0.5">{{'Menu Management' | translate}} › {{ getBreadcrumb() }}</p>
         <h2 class="text-2xl font-bold text-gray-800">
           {{ currentView === 'add-menu' ? 'Configure Menu Item' : currentView === 'add-submenu' ? 'Configure Submenu
           Item' : 'Edit: ' + (editingMenu?.name || '') }}
         </h2>
-        <p class="text-sm text-gray-500 mt-0.5">Manage hierarchy and permissions for system navigation</p>
+        <p class="text-sm text-gray-500 mt-0.5">{{'Manage hierarchy and permissions for system navigation' | translate}}</p>
       </div>
       <button (click)="backToList()"
         class="flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition">
@@ -50,18 +50,18 @@
               d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
           </svg>
           <input type="text" [(ngModel)]="searchQuery" (input)="applyFilters()"
-            placeholder="Search menus, codes, or paths..."
+            [placeholder]="'Search menus, codes, or paths...' | translate "
             class="w-full pl-10 pr-4 py-2 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none" />
         </div>
         <select [(ngModel)]="statusFilter" (change)="applyFilters()"
           class="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white text-gray-600 focus:outline-none cursor-pointer">
-          <option value="all">Status: All</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
+          <option value="all">{{'Status: All' | translate}}</option>
+          <option value="active">{{'Active' | translate}}</option>
+          <option value="inactive">{{'Inactive'| translate}}</option>
         </select>
         <button (click)="resetFilters()"
           class="text-sm px-4 py-2 border border-gray-200 rounded-lg text-gray-600 hover:bg-gray-50 transition">
-          Reset Filters
+         {{'Reset Filters' | translate}}
         </button>
       </div>
 
@@ -74,7 +74,7 @@
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
           </svg>
-          Loading menus...
+          {{'Loading menus...'| translate}}
         </div>
 
         <!-- Error -->
@@ -91,13 +91,12 @@
           <table class="w-full text-sm">
             <thead>
               <tr class="border-b border-gray-100">
-                <th class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3 pl-2">Icon &amp;
-                  Name</th>
-                <th class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3">Code</th>
-                <th class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3">Route Path</th>
-                <th class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3">Order</th>
-                <th class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3">Status</th>
-                <th class="text-right text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3 pr-2">Actions
+                <th class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3 pl-2">{{'Name' | translate}}</th>
+                <th class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3">{{'Code' | translate}}</th>
+                <th class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3">{{'Route Path' | translate}}</th>
+                <th class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3">{{'Order' | translate}}</th>
+                <th class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3">{{'Status' | translate}}</th>
+                <th class="text-right text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3 pr-2">{{'Actions' | translate}}
                 </th>
               </tr>
             </thead>
@@ -110,7 +109,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                       d="M4 6h16M4 12h16M4 18h7" />
                   </svg>
-                  No menus found.
+                  {{'No menus found.' | translate}}
                 </td>
               </tr>
 
@@ -297,8 +296,8 @@
       class="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm"
       (click)="closeTypeSelector()">
       <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-lg w-full mx-4" (click)="$event.stopPropagation()">
-        <h3 class="text-xl font-bold text-gray-800 mb-1">What would you like to add?</h3>
-        <p class="text-sm text-gray-500 mb-6">Choose the type of navigation item to create.</p>
+        <h3 class="text-xl font-bold text-gray-800 mb-1">{{'What would you like to add?'| translate}}</h3>
+        <p class="text-sm text-gray-500 mb-6">{{'Choose the type of navigation item to create.'| translate}}</p>
         <div class="grid grid-cols-2 gap-4">
           <button (click)="selectType('menu')" class="relative border-2 rounded-xl p-6 text-left transition-all"
             [style.border-color]="selectedType === 'menu' ? 'var(--color-selectedobj)' : '#E5E7EB'">
@@ -316,8 +315,8 @@
                   style="background-color: var(--color-selectedobj);"></div>
               </div>
             </div>
-            <p class="font-semibold text-gray-800 mb-1">Menu</p>
-            <p class="text-xs text-gray-500">Navigable entry point within a module.</p>
+            <p class="font-semibold text-gray-800 mb-1">{{'Menu' | translate}}</p>
+            <p class="text-xs text-gray-500">{{'Navigable entry point within a module.'| translate}}</p>
           </button>
           <button (click)="selectType('submenu')" class="relative border-2 rounded-xl p-6 text-left transition-all"
             [style.border-color]="selectedType === 'submenu' ? 'var(--color-selectedobj)' : '#E5E7EB'">
@@ -335,16 +334,16 @@
                   style="background-color: var(--color-selectedobj);"></div>
               </div>
             </div>
-            <p class="font-semibold text-gray-800 mb-1">Submenu</p>
-            <p class="text-xs text-gray-500">Nested item for detailed navigation.</p>
+            <p class="font-semibold text-gray-800 mb-1">{{'Submenu' | translate}}</p>
+            <p class="text-xs text-gray-500">{{'Nested item for detailed navigation.'| translate}}</p>
           </button>
         </div>
         <div class="flex justify-end gap-3 mt-6">
           <button (click)="closeTypeSelector()"
-            class="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition">Cancel</button>
+            class="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition">{{'Cancel' | translate}}</button>
           <button (click)="confirmTypeAndNavigate()" [disabled]="!selectedType"
             class="px-5 py-2 text-sm text-white rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-90"
-            style="background-color: var(--color-selectedobj);">Continue</button>
+            style="background-color: var(--color-selectedobj);">{{'Continue' | translate}}</button>
         </div>
       </div>
     </div>

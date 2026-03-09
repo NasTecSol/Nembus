@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
-
+import { TranslateModule } from "@ngx-translate/core";
 export interface Menu {
   id: number;
   module_id: number;
@@ -83,7 +83,7 @@ export interface CreateSubmenuPayload {
 @Component({
   selector: 'app-menue-manage',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: './menue-manage.component.html',
   styleUrl: './menue-manage.component.scss'
 })
