@@ -1,11 +1,4 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  EventEmitter,
-  OnDestroy,
-  OnInit,
-  Output,
-} from "@angular/core";
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
@@ -14,7 +7,6 @@ import { forkJoin, Subscription } from "rxjs";
 import { environment } from "../../../../../../../environments/environment";
 import { AddProductService } from "../../../../../../core/services/add-product.service";
 import { ToastyService } from "../../../../../../core/services/toasty.service";
-import { CheckIconComponent } from "../../../../../../shared/icons/check.component";
 
 export interface PricingRow {
   priceListId: number | null;
@@ -43,11 +35,10 @@ export interface UomRow {
 @Component({
   selector: "add-price",
   standalone: true,
-  imports: [CommonModule, FormsModule, CheckIconComponent, TranslateModule],
+  imports: [TranslateModule, FormsModule, CommonModule],
   templateUrl: "./price.component.html",
 })
 export class PriceComponent implements OnInit, OnDestroy {
-  @Output() stepComplete = new EventEmitter<void>();
   apiUrl = environment.baseUrl;
   baseUnit: string = "";
   baseUomId: number | null = null;
@@ -67,7 +58,7 @@ export class PriceComponent implements OnInit, OnDestroy {
     private addProductService: AddProductService,
     private cdr: ChangeDetectorRef,
     private toasty: ToastyService
-  ) {}
+  ) { }
 
   ngOnInit(): void {
     this.fetchPriceLists();
@@ -361,7 +352,6 @@ export class PriceComponent implements OnInit, OnDestroy {
     forkJoin(requests).subscribe({
       next: () => {
         this.toasty.success("Prices saved successfully!");
-        this.stepComplete.emit();
       },
       error: (err) => {
         console.error("Price/barcode creation failed", err);
@@ -380,35 +370,35 @@ export class PriceComponent implements OnInit, OnDestroy {
       .filter((variant) => variant.id > 0 && !!variant.name);
   }
 
-  private buildVariantBarcodeRequests(productId: number): any[] {
+  private buildVariantBarcodeRequests(productId: number) {
     const rows = [...this.pricingRows, ...this.uomRows] as Array<{
       productVariantId: number | null;
       barcode: string;
     }>;
     const seen = new Set<string>();
+
     return rows
       .map((row) => ({
-        productVariantId: row.productVariantId ? Number(row.productVariantId) : null,
+        variantId: Number(row.productVariantId || 0),
         barcode: (row.barcode || "").trim(),
       }))
-      .filter((row) => !!row.productVariantId && !!row.barcode)
+      .filter((row) => row.variantId > 0 && !!row.barcode)
       .filter((row) => {
-        const key = `${row.productVariantId}:${row.barcode}`;
-        if (seen.has(key)) {
-          return false;
-        }
+        const key = `${row.variantId}|${row.barcode}`;
+        if (seen.has(key)) return false;
         seen.add(key);
         return true;
       })
-      .map((row) =>
-        this.http.post(`${this.addProductService.apiUrl}/api/product-barcodes`, {
+      .map((row) => {
+        const payload = {
           barcode: row.barcode,
           barcode_type: "EAN13",
           is_primary: true,
           metadata: {},
           product_id: productId,
-          product_variant_id: row.productVariantId,
-        })
-      );
+          product_variant_id: row.variantId,
+        };
+        return this.http.post(`${this.addProductService.apiUrl}/api/product-barcodes`, payload);
+      });
   }
 }

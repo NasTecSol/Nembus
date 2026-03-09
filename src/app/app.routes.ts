@@ -9,14 +9,6 @@ const SETUP_AUTH_ROUTES: Routes = [
   },
 ];
 
-const LOGIN_ROUTES: Routes = [
-  {
-    path: "",
-    loadChildren: () =>
-      import("./features/auth/auth.routes").then((m) => m.AUTH_ROUTES),
-  },
-];
-
 export const routes: Routes = environment.pos
   ? [
       ...SETUP_AUTH_ROUTES,
@@ -27,15 +19,18 @@ export const routes: Routes = environment.pos
             "./features/pos-dashboard-layout/pos-dashboard-layout.routes"
           ).then((m) => m.POS_DASHBOARD_LAYOUT_ROUTES),
       },
-      ...LOGIN_ROUTES,
+      {
+        path: "",
+        pathMatch: "full",
+        redirectTo: "auth/login",
+      },
       {
         path: "**",
-        redirectTo: "auth/setup",
+        redirectTo: "auth/login",
       },
     ]
   : [
       ...SETUP_AUTH_ROUTES,
-      ...LOGIN_ROUTES,
       {
         path: "",
         loadChildren: () =>
@@ -45,6 +40,6 @@ export const routes: Routes = environment.pos
       },
       {
         path: "**",
-        redirectTo: "auth/setup",
+        redirectTo: "auth/login",
       },
     ];

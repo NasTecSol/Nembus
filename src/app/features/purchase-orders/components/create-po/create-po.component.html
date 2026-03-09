@@ -1,10 +1,181 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>PURCHASE_ORDERS.CREATE_PO</h2>
+<section class="po-page">
+  <div class="container po-container">
+    <header class="po-header">
+      <div>
+        <h2 class="po-title">Create Purchase Order</h2>
+        <p class="po-breadcrumb">Purchase Orders <span>/</span> New Order</p>
+      </div>
+
+      <div class="po-actions">
+        <button type="button" class="po-btn po-btn-ghost">Cancel</button>
+        <button type="button" class="po-btn po-btn-primary">
+          <i class="fa fa-check"></i>
+          Save Order
+        </button>
+      </div>
+    </header>
+
+    <div class="po-top-grid">
+      <div class="po-card po-order-card">
+        <h3 class="po-card-title">
+          <i class="fa fa-circle-info"></i>
+          Order Information
+        </h3>
+
+        <div class="po-form-grid">
+          <div>
+            <label class="po-label">Supplier</label>
+            <select class="po-input" [(ngModel)]="po.supplierId" name="supplierId">
+              <option value="">Select a supplier...</option>
+              <option *ngFor="let supplier of supplierOptions" [value]="supplier.id">
+                {{ supplier.name }}
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label class="po-label">Destination Warehouse</label>
+            <select class="po-input" [(ngModel)]="po.warehouseId" name="warehouseId">
+              <option value="">Select warehouse...</option>
+              <option *ngFor="let warehouse of warehouseOptions" [value]="warehouse.id">
+                {{ warehouse.name }}
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label class="po-label">Expected Delivery Date</label>
+            <input class="po-input" type="date" [(ngModel)]="po.expectedDate" name="expectedDate" />
+          </div>
+
+          <div>
+            <label class="po-label">Reference Number</label>
+            <input class="po-input" type="text" placeholder="e.g. REF-2024-001" [(ngModel)]="po.referenceNumber"
+              name="referenceNumber" />
+          </div>
+        </div>
+      </div>
+
+      <div class="po-side-column">
+        <div class="po-card">
+          <h3 class="po-card-title po-card-title-muted">Order Status</h3>
+          <div class="po-status-chip">
+            <span></span>
+            Draft
+          </div>
+          <p class="po-note">
+            This order is currently in draft mode. Saving will generate a PO number and allow you to send it to the
+            supplier.
+          </p>
+        </div>
+
+        <div class="po-card">
+          <h3 class="po-card-title po-card-title-muted">Internal Notes</h3>
+          <textarea class="po-input po-textarea" placeholder="Add private notes here..." [(ngModel)]="po.internalNotes"
+            name="internalNotes"></textarea>
+        </div>
+      </div>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Create Purchase Order Component - Submenu ID: {{ submenuId }}, Code: {{ submenuCode }}</p>
+
+    <div class="po-card po-lines">
+      <div class="po-lines-header">
+        <h3 class="po-card-title">
+          <i class="fa fa-table-list"></i>
+          Product Lines
+        </h3>
+        <button type="button" class="po-link-btn" (click)="addLine()">
+          <i class="fa fa-plus"></i>
+          Add Row
+        </button>
+      </div>
+
+      <div class="po-table-wrap">
+        <table class="po-table">
+          <thead>
+            <tr>
+              <th>SKU / CODE</th>
+              <th>PRODUCT NAME</th>
+              <th>QTY</th>
+              <th>UOM</th>
+              <th>UNIT PRICE</th>
+              <th>TAX (%)</th>
+              <th>SUBTOTAL</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let line of lines; let i = index">
+              <td><input class="po-table-input" type="text" [(ngModel)]="line.sku" [name]="'sku' + i" /></td>
+              <td><input class="po-table-input" type="text" [(ngModel)]="line.productName" [name]="'productName' + i" />
+              </td>
+              <td><input class="po-table-input" type="number" min="0" [(ngModel)]="line.qty" [name]="'qty' + i" /></td>
+              <td>
+                <select class="po-table-input" [(ngModel)]="line.uom" [name]="'uom' + i">
+                  <option *ngFor="let uom of uomOptions" [value]="uom">{{ uom }}</option>
+                </select>
+              </td>
+              <td><input class="po-table-input" type="number" min="0" step="0.01" [(ngModel)]="line.unitPrice"
+                  [name]="'unitPrice' + i" /></td>
+              <td><input class="po-table-input" type="number" min="0" step="0.01" [(ngModel)]="line.taxPercent"
+                  [name]="'taxPercent' + i" /></td>
+              <td class="po-subtotal">{{ lineSubtotal(line) | number: "1.2-2" }}</td>
+              <td class="po-action-cell">
+                <button type="button" class="po-delete-btn" (click)="removeLine(i)">
+                  <i class="fa fa-trash"></i>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <button type="button" class="po-search-btn">
+        <i class="fa fa-circle-plus"></i>
+        Search Products or Add New Item
+      </button>
+    </div>
+
+    <div class="po-bottom-grid">
+      <div class="po-card">
+        <h3 class="po-card-title po-card-title-muted">Shipping Information</h3>
+        <div class="po-form-grid">
+          <div>
+            <label class="po-label">Carrier</label>
+            <input class="po-input" type="text" placeholder="FedEx, UPS, etc." />
+          </div>
+          <div>
+            <label class="po-label">Shipping Method</label>
+            <input class="po-input" type="text" placeholder="Expedited, Ground" />
+          </div>
+          <div class="po-full-span">
+            <label class="po-label">Terms & Conditions</label>
+            <textarea class="po-input po-textarea-sm" placeholder="Standard terms apply..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="po-summary">
+        <h3><i class="fa fa-file-invoice"></i> Order Summary</h3>
+        <div class="po-summary-row">
+          <span>Subtotal ({{ lines.length }} items)</span>
+          <strong>{{ subtotal | number: "1.2-2" }}</strong>
+        </div>
+        <div class="po-summary-row">
+          <span>Total Tax (8%)</span>
+          <strong>{{ taxTotal | number: "1.2-2" }}</strong>
+        </div>
+        <div class="po-summary-row">
+          <span>Shipping Cost</span>
+          <div class="po-summary-input-wrap">
+            <span>$</span>
+            <input type="number" min="0" step="0.01" [(ngModel)]="po.shippingCost" name="shippingCost" />
+          </div>
+        </div>
+        <div class="po-total">
+          <span>Total Amount</span>
+          <p>{{ grandTotal | number: "1.2-2" }}</p>
+        </div>
+      </div>
     </div>
   </div>
 </section>

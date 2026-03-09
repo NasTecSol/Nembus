@@ -13,7 +13,7 @@ export const AuthGuard: CanActivateChildFn = () => {
   const isLoggedIn = authService.isLoggedIn();
 
   if (!isLoggedIn) {
-    router.navigate(['/login']);
+    router.navigate(['/auth/login']);
   }
 
   return isLoggedIn;

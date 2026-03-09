@@ -4,6 +4,7 @@ import { Component, OnDestroy, OnInit } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { environment } from "../../../../../environments/environment";
+import { TranslateModule } from "@ngx-translate/core";
 
 type BrandStatusFilter = "All Statuses" | "Active" | "Inactive";
 
@@ -59,7 +60,7 @@ interface BrandRow {
 
 @Component({
   selector: "app-brand-list",
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: "./brand-list.component.html",
   styleUrl: "./brand-list.component.scss",
 })

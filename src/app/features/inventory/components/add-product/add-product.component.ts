@@ -56,8 +56,7 @@ export class AddProductComponent implements OnInit, OnDestroy {
     "Inventory Details": "INVENTORY.INVENTORY_DETAILS",
     "Tax Info": "INVENTORY.TAX_INFO",
     "WholeSale & UoM": "INVENTORY.WHOLESALE_UOM",
-    "Product Variants": "INVENTORY.PACKAGING",
-    "Packaging": "INVENTORY.PACKAGING",
+    "Product Variants": "INVENTORY.PRODUCT_VARIANTS",
     "Prices": "INVENTORY.PRICES",
   };
 
@@ -65,7 +64,7 @@ export class AddProductComponent implements OnInit, OnDestroy {
     private location: Location,
     private addProductService: AddProductService,
     private router: Router
-  ) {}
+  ) { }
 
   ngOnInit(): void {
     this.updateTabs(this.addProductService.getHasVariants());
