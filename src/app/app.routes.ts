@@ -20,6 +20,13 @@ export const routes: Routes = environment.pos
           ).then((m) => m.POS_DASHBOARD_LAYOUT_ROUTES),
       },
       {
+        path: "backoffice",
+        loadChildren: () =>
+          import("./features/dashboard-layout/dashboard-layout.routes").then(
+            (m) => m.DASHBOARD_LAYOUT_ROUTES
+          ),
+      },
+      {
         path: "",
         pathMatch: "full",
         redirectTo: "auth/login",

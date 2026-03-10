@@ -9,6 +9,7 @@ import { environment } from "../../../../../environments/environment";
 import { StoreService } from "../../../../core/services/store.service";
 import { ToastyService } from "../../../../core/services/toasty.service";
 import { TranslateModule } from "@ngx-translate/core";
+import { AuthService } from "../../../../core/services/auth.service";
 
 @Component({
   selector: "app-auth",
@@ -49,7 +50,8 @@ export class PosSignInComponent implements OnInit {
     private router: Router,
     private toasty: ToastyService,
     private http: HttpClient,
-    private storeService: StoreService
+    private storeService: StoreService,
+    private authService: AuthService
   ) { }
 
   ngOnInit(): void {
@@ -58,6 +60,11 @@ export class PosSignInComponent implements OnInit {
 
   private navigateToDashboard(): void {
     this.router.navigateByUrl("/dashboard");
+  }
+
+  private navigateToBackoffice(): void {
+    const backofficeUrl = environment.pos ? "/backoffice/dashboard" : "/dashboard";
+    this.router.navigateByUrl(backofficeUrl);
   }
 
   switchToCashierLogin() {
@@ -331,12 +338,12 @@ export class PosSignInComponent implements OnInit {
           next: (navRes) => {
             sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
             this.toasty.success("Login is successful");
-            this.navigateToDashboard();
+            this.navigateToBackoffice();
           },
           error: () => {
             sessionStorage.setItem("UI-navigations", "[]");
             this.toasty.warning("Failed to load user navigation");
-            this.navigateToDashboard();
+            this.navigateToBackoffice();
           },
         });
       },
