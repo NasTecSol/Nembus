@@ -1124,8 +1124,7 @@
       "PER": "per",
       "EACH": "each"
     }
-  }
-}
+  },
   "PERMISSION_MATRIX": {
     "TITLE": "Permission Matrix",
     "SUBTITLE": "Manage role-based access control across all modules",
