@@ -14,27 +14,27 @@ import { ToastyService } from "../../../../../../core/services/toasty.service";
 
 })
 export class TaxInfoComponent implements OnInit {
-   @Output() stepComplete = new EventEmitter<void>();
+  @Output() stepComplete = new EventEmitter<void>();
   apiUrl = environment.baseUrl;
- tax: any[] = [];
-selectedTaxId!: number;
-selectedTax: any = null;
-  constructor(private http: HttpClient, public addProductService: AddProductService,private toasty: ToastyService,) { }
+  tax: any[] = [];
+  selectedTaxId!: number;
+  selectedTax: any = null;
+  constructor(private http: HttpClient, public addProductService: AddProductService, private toasty: ToastyService,) { }
 
   ngOnInit(): void {
     this.fetchTax();
 
   }
   fetchTax() {
-  this.http.get<any>(`${this.apiUrl}/api/tax-categories/active`).subscribe(res => {
-    this.tax = res.data; // keep full objects
-  });
-}
-onTaxChange(taxId: number) {
-  this.selectedTaxId = Number(taxId);
-  this.selectedTax = this.tax.find(t => t.id === this.selectedTaxId);
-  this.addProductService.setField('tax_category_id', this.selectedTaxId);
-}
+    this.http.get<any>(`${this.apiUrl}/api/tax-categories/active`).subscribe(res => {
+      this.tax = res.data; // keep full objects
+    });
+  }
+  onTaxChange(taxId: number) {
+    this.selectedTaxId = Number(taxId);
+    this.selectedTax = this.tax.find(t => t.id === this.selectedTaxId);
+    this.addProductService.setField('tax_category_id', this.selectedTaxId);
+  }
 
   onSubmit() {
     this.addProductService.submitProduct().subscribe({

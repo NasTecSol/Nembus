@@ -2,10 +2,12 @@ import { CommonModule, Location } from "@angular/common";
 import { Component, OnDestroy, OnInit } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { ItemDetailComponent } from "./components/item-detail/item-detail.component";
+import { DimensionComponent } from "./components/dimension/dimension.component";
 import { InventoryDetailComponent } from "./components/inventory-detail/inventory-detail.component";
 import { TaxInfoComponent } from "./components/tax-info/tax-info.component";
 import { WholesaleComponent } from "./components/wholesale/wholesale.component";
 import { PriceComponent } from "./components/price/price.component";
+import { Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { PackagingComponent } from "./components/packaging/packaging.component";
 import { AddProductService } from "../../../../core/services/add-product.service";
@@ -13,6 +15,7 @@ import { Subscription } from "rxjs";
 
 @Component({
   selector: "app-add-product",
+  standalone: true,
   imports: [
     FormsModule,
     CommonModule,
@@ -20,14 +23,14 @@ import { Subscription } from "rxjs";
     ItemDetailComponent,
     InventoryDetailComponent,
     TaxInfoComponent,
-    PackagingComponent,
     WholesaleComponent,
     PriceComponent,
+    PackagingComponent,
   ],
   templateUrl: "./add-product.component.html",
 })
 export class AddProductComponent implements OnInit, OnDestroy {
-  private readonly roleTabsWithVariants: string[] = [
+  private readonly tabsWithVariants: string[] = [
     "Item Details",
     "Tax Info",
     "Product Variants",
@@ -35,32 +38,33 @@ export class AddProductComponent implements OnInit, OnDestroy {
     "WholeSale & UoM",
     "Prices",
   ];
-  private readonly roleTabsWithoutVariants: string[] = [
+  private readonly tabsWithoutVariants: string[] = [
     "Item Details",
     "Tax Info",
     "Inventory Details",
     "WholeSale & UoM",
     "Prices",
   ];
+
   private hasVariantsSub?: Subscription;
 
-  public roleTabs: string[] = [...this.roleTabsWithVariants];
-
+  public roleTabs: string[] = [...this.tabsWithVariants];
   public roleActiveTab: string = "Item Details";
-
-  tabTranslationMap: any = {
+  tabTranslationMap: Record<string, string> = {
     "Item Details": "INVENTORY.ITEM_DETAILS",
-    "Tax Info": "INVENTORY.TAX_INFO",
-    "Product Variants":"INVENTORY.PRODUCT_VARIANTS",
+    "Dimensions": "INVENTORY.DIMENSIONS",
     "Inventory Details": "INVENTORY.INVENTORY_DETAILS",
+    "Tax Info": "INVENTORY.TAX_INFO",
     "WholeSale & UoM": "INVENTORY.WHOLESALE_UOM",
+    "Product Variants": "INVENTORY.PRODUCT_VARIANTS",
     "Prices": "INVENTORY.PRICES",
   };
 
   constructor(
     private location: Location,
-    private addProductService: AddProductService
-  ) {}
+    private addProductService: AddProductService,
+    private router: Router
+  ) { }
 
   ngOnInit(): void {
     this.updateTabs(this.addProductService.getHasVariants());
@@ -71,6 +75,16 @@ export class AddProductComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.hasVariantsSub?.unsubscribe();
+  }
+
+  private updateTabs(hasVariants: boolean): void {
+    this.roleTabs = hasVariants
+      ? [...this.tabsWithVariants]
+      : [...this.tabsWithoutVariants];
+
+    if (!this.roleTabs.includes(this.roleActiveTab)) {
+      this.roleActiveTab = this.roleTabs[0];
+    }
   }
 
   setActiveTab(tab: string) {
@@ -85,17 +99,16 @@ export class AddProductComponent implements OnInit, OnDestroy {
     }
   }
 
-  goBack() {
-    this.location.back();
+  onStepComplete(): void {
+    if (this.roleActiveTab === "Prices") {
+      void this.router.navigate(["/products/list"]);
+      return;
+    }
+
+    this.markCurrentTabCompleteAndAdvance();
   }
 
-  private updateTabs(hasVariants: boolean): void {
-    this.roleTabs = hasVariants
-      ? [...this.roleTabsWithVariants]
-      : [...this.roleTabsWithoutVariants];
-
-    if (!this.roleTabs.includes(this.roleActiveTab)) {
-      this.roleActiveTab = "Inventory Details";
-    }
+  goBack() {
+    this.location.back();
   }
 }

@@ -1,0 +1,200 @@
+<div class="sidebar-wrapper">
+ <div class="overflow-x-auto">
+   <!-- No Bill View -->
+  <h3 *ngIf="!showBillItem" class="text-xl font-bold my-6">Bill Items</h3>
+
+  <div *ngIf="!showBillItem" class="flex-box-row py-50">
+    <div class="flex flex-col items-center justify-center">
+      <p class="text-primary text-xl font-bold text-center mx-30">
+        Click On A Bill To View Products
+      </p>
+      <div>
+        <img src="./assets/images/no-bill.svg" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Bill Item View -->
+  <div *ngIf="showBillItem">
+    <div *ngIf="!isLogBill" class="mb-20">
+      <!-- User Info -->
+      <div class="flex-box-row-between flex-wrap gap-3">
+        <div class="flex items-center gap-3">
+          <img
+            [src]="selectedCustomer.avatar"
+            alt="Avatar Bottom"
+            class="block w-12 h-12 rounded-full object-cover"
+          />
+          <div class="flex flex-col">
+            <p class="text-dark-bold-lg">{{ selectedCustomer.name }}</p>
+            <p class="text-gray text-lg">{{ selectedCustomer.role }}</p>
+          </div>
+        </div>
+        <button *ngIf="!showCustomers" class="btn-primary px-6" (click)="changeCustomer()">
+          <i class="fa fa-shuffle"></i> Change
+        </button>
+      </div>
+
+      <!-- All Users View -->
+      <div *ngIf="showCustomers">
+        <h3 class="text-xl font-bold my-3">Customers</h3>
+
+        <div class="text-slate-gray relative rounded-lg bg-secondary">
+          <span class="absolute top-1/2 left-3 -translate-y-1/2 transform text-gray-500">
+            <i class="fas fa-search"></i>
+          </span>
+          <input
+            id="search"
+            type="text"
+            placeholder="Search"
+            class="w-full bg-transparent py-4 pr-4 pl-10 outline-none"
+          />
+        </div>
+
+        <p class="text-xl font-semibold my-5">Click To Swap Customer</p>
+
+        <ul *ngFor="let customer of customers">
+          <li
+            class="flex items-center gap-3 my-2 cursor-pointer"
+            (click)="selectCustomer(customer.id)"
+          >
+            <img
+              [src]="customer.avatar"
+              alt="Avatar Bottom"
+              class="block w-12 h-12 rounded-full object-cover"
+            />
+            <div class="flex flex-col">
+              <p class="text-dark-bold-lg">{{ customer.name }}</p>
+              <p class="text-gray text-lg">{{ customer.mobileNo }}</p>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Empty Cart Message View -->
+      <h3 *ngIf="data.billItems.length === 0 || isEditBill" class="text-xl font-bold my-6">
+        Edit Items Or Return Whole Bill
+      </h3>
+
+      <div *ngIf="data.billItems.length === 0">
+        <div class="flex-box-row py-10">
+          <div class="flex flex-col items-center justify-center">
+            <p class="text-xl font-bold text-center mx-30">
+              Your Cart is Empty......
+            </p>
+            <div>
+              <img src="./assets/images/empty-cart.svg" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bill Items View -->
+      <div *ngIf="data.billItems.length > 0 && !showCustomers">
+        <h3 *ngIf="!isEditBill" class="text-xl font-bold my-6">Bill Items</h3>
+
+        <ul *ngFor="let item of data.billItems">
+          <!-- View Mode -->
+          <li *ngIf="!isEditBill" class="my-4 flex items-center gap-5">
+            <div class="bg-gray/10 w-20 h-20 rounded-lg flex-box-row">
+              <img [src]="item.image" class="w-15 h-15 object-cover" />
+            </div>
+            <div class="flex flex-col gap-3 flex-1">
+              <p class="font-bold">{{ item.name }}</p>
+              <div class="flex gap-32">
+                <p>&times;{{ item.quantity }}</p>
+                <p class="font-bold">{{ item.totalPrice }}</p>
+              </div>
+            </div>
+          </li>
+
+          <!-- Edit Mode -->
+          <li *ngIf="isEditBill" class="my-4 gap-5">
+            <p class="font-bold">{{ item.name }}</p>
+            <div class="flex-box-row-between mt-3">
+              <button class="btn-square">
+                <i class="fa-regular fa-trash-can text-red-difference"></i>
+              </button>
+              <div class="flex-box-row gap-3">
+                <button class="btn-square">-</button>
+                <p class="btn-square">{{ item.quantity }}</p>
+                <button class="btn-square">+</button>
+              </div>
+              <p class="font-bold">{{ item.totalPrice }}</p>
+            </div>
+          </li>
+        </ul>
+
+        <!-- Edit Actions -->
+        <div *ngIf="isEditBill" class="flex-box-row gap-4 mt-10">
+          <button class="btn-primary bg-red" (click)="returnToCart()">
+            <i class="fa fa-shopping-cart"></i> Return
+          </button>
+          <button class="btn-primary bg-secondary text-primary" (click)="saveBill()">
+            <i class="fa fa-save"></i> Save
+          </button>
+        </div>
+      </div>
+    </div>
+    <div *ngIf="isLogBill" class="mb-20">
+     <h3 class="text-xl font-bold my-3">Log Bill</h3>
+     <div class="grid grid-cols-1 overflow-x-auto">
+       <table class="log-table">
+         <thead>
+           <tr>
+             <th class="border-s-0 border-t-0 border-b-0">Time</th>
+             <th class="border-0">Description</th>
+           </tr>
+         </thead>
+         <tbody>
+          <tr *ngFor="let item of logItems">
+            <td class="border-s-0 border-b-0">{{item.time}}</td>
+            <td class="border-s-0 border-e-0 border-b-0">{{item.description}}</td>
+          </tr>
+         </tbody>
+       </table>
+     </div>
+    </div>
+
+    <!-- Actions -->
+    <div>
+      <p class="text-xl font-bold">Actions</p>
+      <div class="flex justify-evenly items-center gap-4 my-6">
+        <button
+          (click)="toggleLogBill()"
+          [disabled]="showCustomers"
+          class="btn-tab-discounts relative"
+          [ngClass]="activeTab === 'log' ? 'btn-active' : 'btn-inactive'"
+        >
+          <span class="block">
+            <i class="fa fa-search text-xl"></i>
+          </span>
+          <span class="block mt-3">Log Bill</span>
+        </button>
+
+        <button
+          (click)="toggleEditBill()"
+          [disabled]="showCustomers"
+          class="btn-tab-discounts relative"
+          [ngClass]="activeTab === 'edit' ? 'btn-active' : 'btn-inactive'"
+        >
+          <span class="block">
+            <i class="fa fa-edit text-xl"></i>
+          </span>
+          <span class="block mt-3">Edit Bill</span>
+        </button>
+        <button
+          [disabled]="showCustomers"
+          class="btn-tab-discounts relative"
+          [ngClass]="activeTab === 'log' ? 'btn-active' : 'btn-inactive'"
+        >
+          <span class="block">
+            <i class="fa fa-print text-xl"></i>
+          </span>
+          <span class="block mt-3">Print</span>
+        </button>
+      </div>
+    </div>
+  </div>
+ </div>
+</div>

@@ -31,15 +31,16 @@
   <p class="mb-4 text-xs text-gray-400" translate>PRICING.SECTION_PRICING_DESC</p>
 
   <!-- Column Headers -->
-  <div class="mb-1 grid items-center gap-3"
-       [style.grid-template-columns]="pricingGridTemplate">
+  <div class="mb-1 grid items-center gap-3" [style.grid-template-columns]="pricingGridTemplate">
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.BASE_UNIT_COL</span>
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.PRICE_LIST</span>
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.UNIT_PRICE</span>
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.MIN_QTY</span>
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.MAX_QTY</span>
-    <span *ngIf="hasVariants" class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>INVENTORY.PRODUCT_VARIANT</span>
-    <span *ngIf="hasVariants" class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>INVENTORY.CODE_BAR</span>
+    <span *ngIf="hasVariants" class="text-xs font-semibold uppercase tracking-wide text-gray-400"
+      translate>INVENTORY.PRODUCT_VARIANT</span>
+    <span *ngIf="hasVariants" class="text-xs font-semibold uppercase tracking-wide text-gray-400"
+      translate>INVENTORY.CODE_BAR</span>
     <span></span>
   </div>
 
@@ -47,106 +48,60 @@
   <div class="space-y-1">
     <ng-container *ngFor="let row of pricingRows; let i = index; let last = last">
 
-      <div class="grid items-center gap-3"
-           [style.grid-template-columns]="pricingGridTemplate">
+      <div class="grid items-center gap-3" [style.grid-template-columns]="pricingGridTemplate">
 
         <!-- Base Unit — fixed, disabled -->
-        <input
-          class="input border-white-light bg-gray-50 text-center font-semibold text-gray-600"
-          type="text"
-          [value]="baseUnit"
-          readonly
-          disabled
-        />
+        <input class="input border-white-light bg-gray-50 text-center font-semibold text-gray-600" type="text"
+          [value]="baseUnit" readonly disabled />
 
         <!-- Price List -->
-        <select
-          class="input border-white-light"
-          [class.border-red-400]="row.duplicateError"
-          [(ngModel)]="row.priceListId"
-          [name]="'pl_' + i"
-          (ngModelChange)="onPricingChange(i)"
-        >
+        <select class="input border-white-light" [class.border-red-400]="row.duplicateError"
+          [(ngModel)]="row.priceListId" [name]="'pl_' + i" (ngModelChange)="onPricingChange(i)">
           <option value="" translate>PRICING.SELECT</option>
           <option *ngFor="let pl of availablePriceLists(i)" [value]="pl.id">{{ pl.name }}</option>
         </select>
 
         <!-- Unit Price -->
         <div class="relative">
-          <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-gray-400">
+          <span
+            class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-gray-400">
             {{ currencySymbol }}
           </span>
-          <input
-            class="input border-white-light pl-10"
-            type="number"
-            step="0.01"
-            min="0"
-            [(ngModel)]="row.price"
-            [name]="'price_' + i"
-            placeholder="0.00"
-          />
+          <input class="input border-white-light pl-10" type="number" step="0.01" min="0" [(ngModel)]="row.price"
+            [name]="'price_' + i" placeholder="0.00" />
         </div>
 
         <!-- Min Qty -->
-        <input
-          class="input border-white-light"
-          type="number"
-          min="0"
-          [(ngModel)]="row.minQty"
-          [name]="'minQty_' + i"
-          placeholder="0"
-        />
+        <input class="input border-white-light" type="number" min="0" [(ngModel)]="row.minQty" [name]="'minQty_' + i"
+          placeholder="0" />
 
         <!-- Max Qty -->
-        <input
-          class="input border-white-light"
-          type="number"
-          min="0"
-          [(ngModel)]="row.maxQty"
-          [name]="'maxQty_' + i"
-          placeholder="∞"
-        />
+        <input class="input border-white-light" type="number" min="0" [(ngModel)]="row.maxQty" [name]="'maxQty_' + i"
+          placeholder="∞" />
 
-        <select
-          *ngIf="hasVariants"
-          class="input border-white-light"
-          [(ngModel)]="row.productVariantId"
-          [name]="'baseVariant_' + i"
-          (ngModelChange)="onPricingChange(i)"
-        >
+        <select *ngIf="hasVariants" class="input border-white-light" [(ngModel)]="row.productVariantId"
+          [name]="'baseVariant_' + i" (ngModelChange)="onPricingChange(i)">
           <option [ngValue]="null" translate>INVENTORY.SELECT_PRODUCT_VARIANT</option>
           <option *ngFor="let variant of productVariants" [ngValue]="variant.id">
             {{ variant.name }}
           </option>
         </select>
 
-        <input
-          *ngIf="hasVariants"
-          class="input border-white-light"
-          type="text"
-          [(ngModel)]="row.barcode"
-          [name]="'baseBarcode_' + i"
-          [placeholder]="'INVENTORY.ENTER' | translate"
-        />
+        <input *ngIf="hasVariants" class="input border-white-light" type="text" [(ngModel)]="row.barcode"
+          [name]="'baseBarcode_' + i" [placeholder]="'INVENTORY.ENTER' | translate" />
 
         <!-- Actions -->
         <div class="flex items-center gap-1">
-          <button
-            *ngIf="last"
-            type="button"
+          <button *ngIf="last" type="button"
             class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-white transition-all hover:opacity-90 active:scale-95"
-            (click)="addPricingRow()"
-          >
+            (click)="addPricingRow()">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
             </svg>
           </button>
-          <button
-            *ngIf="pricingRows.length > 1"
-            type="button"
+          <button *ngIf="pricingRows.length > 1" type="button"
             class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-400 transition-all hover:bg-red-100 hover:text-red-600 active:scale-95"
-            (click)="removePricingRow(i)"
-          >
+            (click)="removePricingRow(i)">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
                 d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -156,10 +111,7 @@
       </div>
 
       <!-- Duplicate error -->
-      <div
-        *ngIf="row.duplicateError"
-        class="mb-1 flex items-center gap-1.5 pl-[112px] text-xs text-red-500"
-      >
+      <div *ngIf="row.duplicateError" class="mb-1 flex items-center gap-1.5 pl-[112px] text-xs text-red-500">
         <svg class="h-3.5 w-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
           <path fill-rule="evenodd"
             d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
@@ -185,8 +137,7 @@
   <p class="mb-4 text-xs text-gray-400" translate>PRICING.SECTION_PACKAGING_DESC</p>
 
   <!-- Column Headers -->
-  <div class="mb-1 grid items-center gap-3"
-       [style.grid-template-columns]="uomGridTemplate">
+  <div class="mb-1 grid items-center gap-3" [style.grid-template-columns]="uomGridTemplate">
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.QTY</span>
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.UOM</span>
     <span></span>
@@ -196,8 +147,10 @@
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.MIN_QTY</span>
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.MAX_QTY</span>
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.PRICE</span>
-    <span *ngIf="hasVariants" class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>INVENTORY.PRODUCT_VARIANT</span>
-    <span *ngIf="hasVariants" class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>INVENTORY.CODE_BAR</span>
+    <span *ngIf="hasVariants" class="text-xs font-semibold uppercase tracking-wide text-gray-400"
+      translate>INVENTORY.PRODUCT_VARIANT</span>
+    <span *ngIf="hasVariants" class="text-xs font-semibold uppercase tracking-wide text-gray-400"
+      translate>INVENTORY.CODE_BAR</span>
     <span></span>
   </div>
 
@@ -205,26 +158,15 @@
   <div class="space-y-1">
     <ng-container *ngFor="let row of uomRows; let i = index; let last = last">
 
-      <div class="grid items-center gap-3"
-           [style.grid-template-columns]="uomGridTemplate">
+      <div class="grid items-center gap-3" [style.grid-template-columns]="uomGridTemplate">
 
         <!-- Fixed Qty = 1 -->
-        <input
-          class="input border-white-light bg-gray-50 text-center font-semibold text-gray-500"
-          type="text"
-          value="1"
-          readonly
-          disabled
-        />
+        <input class="input border-white-light bg-gray-50 text-center font-semibold text-gray-500" type="text" value="1"
+          readonly disabled />
 
         <!-- Packaging UOM -->
-        <select
-          class="input border-white-light"
-          [class.border-red-400]="row.duplicateError"
-          [(ngModel)]="row.uomId"
-          [name]="'uom_' + i"
-          (ngModelChange)="onUomChange(i)"
-        >
+        <select class="input border-white-light" [class.border-red-400]="row.duplicateError" [(ngModel)]="row.uomId"
+          [name]="'uom_' + i" (ngModelChange)="onUomChange(i)">
           <option value="" translate>PRICING.SELECT_UOM</option>
           <option *ngFor="let u of uomOptions" [value]="u.value">{{ u.label }}</option>
         </select>
@@ -233,113 +175,62 @@
         <span class="text-center text-base font-bold text-gray-300">=</span>
 
         <!-- Conversion Factor -->
-        <input
-          class="input border-white-light"
-          type="number"
-          step="0.01"
-          min="0.01"
-          [(ngModel)]="row.convFactor"
-          [name]="'conv_' + i"
-          placeholder="0"
-        />
+        <input class="input border-white-light" type="number" step="0.01" min="0.01" [(ngModel)]="row.convFactor"
+          [name]="'conv_' + i" placeholder="0" />
 
         <!-- Conv Unit Dropdown: baseUnit + previous rows' uomNames -->
-        <select
-          class="input border-white-light"
-          [(ngModel)]="row.convUnit"
-          [name]="'convUnit_' + i"
-        >
+        <select class="input border-white-light" [(ngModel)]="row.convUnit" [name]="'convUnit_' + i">
           <option *ngFor="let opt of getConvUnitOptions(i)" [value]="opt">{{ opt }}</option>
         </select>
 
         <!-- Price List -->
-        <select
-          class="input border-white-light"
-          [class.border-red-400]="row.duplicateError"
-          [(ngModel)]="row.priceListId"
-          [name]="'uomPl_' + i"
-          (ngModelChange)="onUomPriceListChange(i)"
-        >
+        <select class="input border-white-light" [class.border-red-400]="row.duplicateError"
+          [(ngModel)]="row.priceListId" [name]="'uomPl_' + i" (ngModelChange)="onUomPriceListChange(i)">
           <option value="" translate>PRICING.SELECT</option>
           <option *ngFor="let pl of priceList" [value]="pl.id">{{ pl.name }}</option>
         </select>
 
         <!-- Min Qty -->
-        <input
-          class="input border-white-light"
-          type="number"
-          min="0"
-          [(ngModel)]="row.minQty"
-          [name]="'uomMin_' + i"
-          placeholder="0"
-        />
+        <input class="input border-white-light" type="number" min="0" [(ngModel)]="row.minQty" [name]="'uomMin_' + i"
+          placeholder="0" />
 
         <!-- Max Qty -->
-        <input
-          class="input border-white-light"
-          type="number"
-          min="0"
-          [(ngModel)]="row.maxQty"
-          [name]="'uomMax_' + i"
-          placeholder="∞"
-        />
+        <input class="input border-white-light" type="number" min="0" [(ngModel)]="row.maxQty" [name]="'uomMax_' + i"
+          placeholder="∞" />
 
         <!-- Price -->
         <div class="relative">
-          <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-gray-400">
+          <span
+            class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-gray-400">
             {{ currencySymbol }}
           </span>
-          <input
-            class="input border-white-light pl-10"
-            type="number"
-            step="0.01"
-            min="0"
-            [(ngModel)]="row.price"
-            [name]="'uomPrice_' + i"
-            placeholder="0.00"
-          />
+          <input class="input border-white-light pl-10" type="number" step="0.01" min="0" [(ngModel)]="row.price"
+            [name]="'uomPrice_' + i" placeholder="0.00" />
         </div>
 
-        <select
-          *ngIf="hasVariants"
-          class="input border-white-light"
-          [(ngModel)]="row.productVariantId"
-          [name]="'uomVariant_' + i"
-          (ngModelChange)="onUomPriceListChange(i)"
-        >
+        <select *ngIf="hasVariants" class="input border-white-light" [(ngModel)]="row.productVariantId"
+          [name]="'uomVariant_' + i" (ngModelChange)="onUomPriceListChange(i)">
           <option [ngValue]="null" translate>INVENTORY.SELECT_PRODUCT_VARIANT</option>
           <option *ngFor="let variant of productVariants" [ngValue]="variant.id">
             {{ variant.name }}
           </option>
         </select>
 
-        <input
-          *ngIf="hasVariants"
-          class="input border-white-light"
-          type="text"
-          [(ngModel)]="row.barcode"
-          [name]="'uomBarcode_' + i"
-          [placeholder]="'INVENTORY.ENTER' | translate"
-        />
+        <input *ngIf="hasVariants" class="input border-white-light" type="text" [(ngModel)]="row.barcode"
+          [name]="'uomBarcode_' + i" [placeholder]="'INVENTORY.ENTER' | translate" />
 
         <!-- Actions -->
         <div class="flex items-center gap-1">
-          <button
-            *ngIf="last"
-            type="button"
+          <button *ngIf="last" type="button"
             class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-white transition-all hover:opacity-90 active:scale-95"
-            (click)="addUomRow()"
-          >
+            (click)="addUomRow()">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
             </svg>
           </button>
-          <button
-            *ngIf="uomRows.length > 1"
-            type="button"
+          <button *ngIf="uomRows.length > 1" type="button"
             class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-400 transition-all hover:bg-red-100 hover:text-red-600 active:scale-95"
-            (click)="removeUomRow(i)"
-          >
+            (click)="removeUomRow(i)">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
                 d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -349,11 +240,8 @@
       </div>
 
       <!-- Duplicate error -->
-      <div
-        *ngIf="row.duplicateError"
-        class="mb-1 flex items-center gap-1.5 text-xs text-red-500"
-        style="padding-left: 56px;"
-      >
+      <div *ngIf="row.duplicateError" class="mb-1 flex items-center gap-1.5 text-xs text-red-500"
+        style="padding-left: 56px;">
         <svg class="h-3.5 w-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
           <path fill-rule="evenodd"
             d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
@@ -420,7 +308,8 @@
 
             <td class="px-4 py-3 text-gray-600">{{ row.minQty ?? '—' }}</td>
             <td class="px-4 py-3 text-gray-600">{{ row.maxQty ?? '—' }}</td>
-            <td *ngIf="hasVariants" class="px-4 py-3 text-gray-600">{{ getVariantName(row.productVariantId) ?? '—' }}</td>
+            <td *ngIf="hasVariants" class="px-4 py-3 text-gray-600">{{ getVariantName(row.productVariantId) ?? '—' }}
+            </td>
             <td *ngIf="hasVariants" class="px-4 py-3 text-gray-600">{{ row.barcode || '—' }}</td>
             <td class="px-4 py-3 text-right font-semibold text-gray-800">
               {{ currencySymbol }}{{ row.price }}
@@ -456,7 +345,8 @@
 
             <td class="px-4 py-3 text-gray-600">{{ row.minQty ?? '—' }}</td>
             <td class="px-4 py-3 text-gray-600">{{ row.maxQty ?? '—' }}</td>
-            <td *ngIf="hasVariants" class="px-4 py-3 text-gray-600">{{ getVariantName(row.productVariantId) ?? '—' }}</td>
+            <td *ngIf="hasVariants" class="px-4 py-3 text-gray-600">{{ getVariantName(row.productVariantId) ?? '—' }}
+            </td>
             <td *ngIf="hasVariants" class="px-4 py-3 text-gray-600">{{ row.barcode || '—' }}</td>
             <td class="px-4 py-3 text-right font-semibold text-gray-800">
               {{ currencySymbol }}{{ row.price }}

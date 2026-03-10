@@ -15,16 +15,10 @@
         INVENTORY.PRODUCT_VARIANTS_ADD_ATTRIBUTE
       </label>
       <div class="flex flex-col gap-2 md:flex-row">
-        <input
-          class="input mt-0 border-white-light md:flex-1"
-          type="text"
-          [(ngModel)]="newAttributeName"
-          [name]="'newAttributeName'"
-          [placeholder]="'INVENTORY.PRODUCT_VARIANTS_ATTRIBUTE_PLACEHOLDER' | translate"
-          (keydown)="addAttributeByEnter($event)"
-        />
-        <button
-          type="button"
+        <input class="input mt-0 border-white-light md:flex-1" type="text" [(ngModel)]="newAttributeName"
+          [name]="'newAttributeName'" [placeholder]="'INVENTORY.PRODUCT_VARIANTS_ATTRIBUTE_PLACEHOLDER' | translate"
+          (keydown)="addAttributeByEnter($event)" />
+        <button type="button"
           class="rounded-md bg-selectedobj px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
           (click)="addAttribute()">
           <span translate>INVENTORY.PRODUCT_VARIANTS_ADD</span>
@@ -32,44 +26,35 @@
       </div>
     </div>
 
+    <div class="mb-3 flex justify-end" *ngIf="attributes.length > 0">
+      <button type="button"
+        class="rounded-md border border-primary px-3 py-2 text-xs font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-50"
+        [disabled]="!hasPendingValues()" (click)="addAllAttributeValues()">
+        <span translate>INVENTORY.PRODUCT_VARIANTS_ADD</span>
+      </button>
+    </div>
+
     <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3" *ngIf="attributes.length > 0; else noAttributes">
-      <div
-        *ngFor="let attribute of attributes; let i = index; trackBy: trackByAttribute"
+      <div *ngFor="let attribute of attributes; let i = index; trackBy: trackByAttribute"
         class="rounded-lg border border-white-light p-3">
         <div class="mb-2 flex items-center justify-between gap-2">
           <p class="text-sm font-semibold text-primary">{{ attribute.name }}</p>
-          <button
-            type="button"
-            class="text-xs text-red-500 hover:text-red-600"
-            (click)="removeAttribute(i)">
+          <button type="button" class="text-xs text-red-500 hover:text-red-600" (click)="removeAttribute(i)">
             <span translate>INVENTORY.PRODUCT_VARIANTS_REMOVE</span>
           </button>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button
-            *ngFor="let value of attribute.values; let valueIndex = index"
-            type="button"
+          <button *ngFor="let value of attribute.values; let valueIndex = index" type="button"
             class="rounded-md border border-white-light px-2 py-1 text-xs text-primary"
             (click)="removeAttributeValue(i, valueIndex)">
             {{ value }} <i class="fa fa-times"></i>
           </button>
 
-          <input
-            class="input mt-0 min-w-[150px] flex-1 border-white-light"
-            type="text"
-            [(ngModel)]="attribute.inputValue"
-            [name]="'attributeInput_' + i"
+          <input class="input mt-0 min-w-[150px] flex-1 border-white-light" type="text"
+            [(ngModel)]="attribute.inputValue" [name]="'attributeInput_' + i"
             [placeholder]="'INVENTORY.PRODUCT_VARIANTS_ADD_VALUE_PLACEHOLDER' | translate:{ attribute: attribute.name }"
-            (keydown)="addValueByEnter($event, i)"
-          />
-
-          <button
-            type="button"
-            class="rounded-md border border-primary px-3 py-2 text-xs font-semibold text-primary"
-            (click)="addAttributeValue(i)">
-            <span translate>INVENTORY.PRODUCT_VARIANTS_ADD</span>
-          </button>
+            (keydown)="addValueByEnter($event)" />
         </div>
       </div>
     </div>
@@ -104,27 +89,18 @@
               <p class="font-medium text-primary">{{ variant.variantName }}</p>
             </td>
             <td class="px-4 py-3">
-              <input
-                class="table-input"
-                type="text"
-                [(ngModel)]="variant.sku"
-                [name]="'variantSku_' + i"
-                (ngModelChange)="onVariantRowChange()"
-              />
+              <input class="table-input" type="text" [(ngModel)]="variant.sku" [name]="'variantSku_' + i"
+                (ngModelChange)="onVariantRowChange()" />
             </td>
             <td class="px-4 py-3">
               <label class="inline-flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  [(ngModel)]="variant.active"
-                  [name]="'variantStatus_' + i"
-                  (ngModelChange)="onVariantRowChange()"
-                />
+                <input type="checkbox" [(ngModel)]="variant.active" [name]="'variantStatus_' + i"
+                  (ngModelChange)="onVariantRowChange()" />
                 <span class="text-xs text-gray-700">
                   {{
-                    variant.active
-                      ? ("INVENTORY.PRODUCT_VARIANTS_STATUS_ACTIVE" | translate)
-                      : ("INVENTORY.PRODUCT_VARIANTS_STATUS_INACTIVE" | translate)
+                  variant.active
+                  ? ("INVENTORY.PRODUCT_VARIANTS_STATUS_ACTIVE" | translate)
+                  : ("INVENTORY.PRODUCT_VARIANTS_STATUS_INACTIVE" | translate)
                   }}
                 </span>
               </label>

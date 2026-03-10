@@ -1,0 +1,248 @@
+<div class="relative">
+  <!-- Cart-creation loading overlay -->
+  <div *ngIf="isLoading" class="absolute inset-0 bg-white/80 flex items-center justify-center z-20 rounded-lg">
+    <div class="flex flex-col items-center gap-2 text-primary">
+      <i class="fas fa-circle-notch fa-spin text-3xl"></i>
+      <span class="text-sm font-semibold">{{ 'POS.CUSTOMER.CREATING_CART' | translate }}</span>
+    </div>
+  </div>
+
+  <!-- Search Input -->
+  <div class="text-slate-gray relative rounded-lg bg-secondary mt-3">
+    <span class="absolute top-1/2 start-3 -translate-y-1/2 transform text-gray-500">
+      <i class="fas fa-search"></i>
+    </span>
+    <input
+      id="search"
+      type="text"
+      [placeholder]="'POS.CUSTOMER.SEARCH_PLACEHOLDER' | translate"
+      [(ngModel)]="searchTerm"
+      (ngModelChange)="searchCustomers()"
+      class="w-full bg-transparent py-4 pe-4 ps-10 outline-none"
+    />
+  </div>
+
+  <!-- Add/Save Buttons -->
+  <div class="flex-box-row-between mt-3 gap-2">
+    <p *ngIf="showCustomers" class="text-xl font-semibold">
+      {{ isCustomersLoading ? ('POS.CUSTOMER.LOADING' | translate) : ('POS.CUSTOMER.CLICK_TO_ADD' | translate) }}
+    </p>
+    <p *ngIf="isAddCustomer" class="text-xl font-semibold">{{ 'POS.CUSTOMER.FILL_DETAILS' | translate }}</p>
+
+    <!-- API-backed guest customer button (permission-gated) -->
+    <button
+      *ngIf="showCustomers && canCreateGuest"
+      class="btn-secondary py-2 flex items-center gap-1 border border-primary text-primary rounded-lg px-3 hover:bg-primary hover:text-white transition-colors"
+      (click)="openGuestForm()"
+    >
+      <i class="fas fa-user-plus text-sm"></i>
+      {{ 'POS.CUSTOMER.NEW_GUEST' | translate }}
+    </button>
+  </div>
+
+  <!-- Customers List -->
+  <div *ngIf="showCustomers">
+
+    <!-- Loading skeleton -->
+    <div *ngIf="isCustomersLoading" class="mt-2 space-y-3">
+      <div *ngFor="let _ of [1,2,3]" class="flex items-center gap-3 animate-pulse">
+        <div class="w-12 h-12 rounded-full bg-gray-200"></div>
+        <div class="flex-1 space-y-2">
+          <div class="h-3 bg-gray-200 rounded w-3/4"></div>
+          <div class="h-3 bg-gray-200 rounded w-1/2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Empty state -->
+    <div *ngIf="!isCustomersLoading && filteredCustomers.length === 0"
+         class="mt-4 flex flex-col items-center justify-center text-center py-6 text-gray-400">
+      <i class="fas fa-users text-4xl mb-2"></i>
+      <p class="font-semibold">{{ 'POS.CUSTOMER.NO_CUSTOMERS' | translate }}</p>
+      <p class="text-sm mt-1">{{ 'POS.CUSTOMER.NO_CUSTOMERS_DESC' | translate }}</p>
+    </div>
+
+    <!-- Customer items -->
+    <ul *ngIf="!isCustomersLoading && filteredCustomers.length > 0">
+      <li
+        *ngFor="let customer of filteredCustomers"
+        class="flex items-center gap-3 my-2 cursor-pointer hover:bg-gray-50 rounded-lg px-2 py-1 transition-colors"
+        (click)="onSelectCustomer(customer)"
+      >
+        <img
+          [src]="customer.avatar"
+          alt="Avatar"
+          class="block w-12 h-12 rounded-full object-cover flex-shrink-0"
+        />
+        <div class="flex flex-col min-w-0">
+          <p class="text-dark-bold-lg truncate">{{ customer.name }}</p>
+          <p class="text-gray text-lg truncate">{{ customer.mobileNo }}</p>
+        </div>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Add Customer Form -->
+  <form
+   *ngIf="isAddCustomer"
+    id="customerForm"
+    (ngSubmit)="saveCustomer()"
+    #customerFormRef="ngForm"
+    novalidate
+   >
+    <div class="form-group">
+      <label class="text-xl font-bold">{{ 'POS.CUSTOMER.LABEL_NAME' | translate }}</label>
+      <input
+        class="custom-input"
+        type="text"
+        [(ngModel)]="customer.name"
+        [placeholder]="'POS.CUSTOMER.LABEL_NAME' | translate"
+        name="name"
+        required
+        #name="ngModel"
+        pattern="^(?=.*\S).{4,}$"
+      />
+    </div>
+    <div *ngIf="name.invalid && (name.dirty || name.touched)" class="error-message">
+      <small *ngIf="name.errors?.['required']">{{ 'POS.CUSTOMER.NAME_REQUIRED' | translate }}</small>
+      <small *ngIf="name.errors?.['pattern']">{{ 'POS.CUSTOMER.NAME_PATTERN' | translate }}</small>
+    </div>
+
+    <div class="form-group">
+      <label class="text-xl font-bold">{{ 'POS.CUSTOMER.LABEL_PHONE' | translate }}</label>
+      <input
+        class="custom-input"
+        type="tel"
+        [(ngModel)]="customer.mobileNo"
+        name="phoneNumber"
+        placeholder="e.g. +15551234567"
+        #phone="ngModel"
+        pattern="^\+?[0-9]{7,15}$"
+        required
+      />
+    </div>
+    <div *ngIf="phone.invalid && (phone.dirty || phone.touched)" class="error-message">
+      <small *ngIf="phone.errors?.['required']">{{ 'POS.CUSTOMER.PHONE_REQUIRED' | translate }}</small>
+      <small *ngIf="phone.errors?.['pattern']">{{ 'POS.CUSTOMER.PHONE_PATTERN' | translate }}</small>
+    </div>
+
+    <div class="form-group">
+      <label class="text-xl font-bold">
+        {{ 'POS.CUSTOMER.LABEL_TAX' | translate }} &nbsp; {{ 'POS.CUSTOMER.OPTIONAL' | translate }}
+      </label>
+      <input
+        class="custom-input"
+        type="text"
+        [(ngModel)]="customer.taxNumber"
+        [placeholder]="'POS.CUSTOMER.LABEL_TAX' | translate"
+        name="taxNumber"
+      />
+    </div>
+
+    <div class="form-group">
+      <button
+       *ngIf="isAddCustomer"
+       type="submit"
+       [disabled]="customerFormRef.invalid || isLoading"
+       class="btn-primary py-2 w-full flex items-center justify-center gap-2"
+    >
+      <i *ngIf="isLoading" class="fas fa-circle-notch fa-spin"></i>
+      <span>{{ isLoading ? ('POS.CUSTOMER.CREATING_CART' | translate) : ('POS.CUSTOMER.SAVE_START_CART' | translate) }}</span>
+    </button>
+    </div>
+
+  </form>
+  <!-- ─── Guest Customer Form (API-backed) ─────────────────────────── -->
+  <div *ngIf="showGuestForm" class="mt-4 space-y-4">
+    <!-- Loading overlay -->
+    <div *ngIf="isGuestLoading" class="absolute inset-0 bg-white/80 flex items-center justify-center z-20 rounded-lg">
+      <div class="flex flex-col items-center gap-2 text-primary">
+        <i class="fas fa-circle-notch fa-spin text-3xl"></i>
+        <span class="text-sm font-semibold">{{ 'POS.CUSTOMER.CREATING' | translate }}</span>
+      </div>
+    </div>
+
+    <div class="p-4 bg-purple-50 border border-purple-200 rounded-lg">
+      <p class="text-sm text-purple-700 font-medium">
+        <i class="fas fa-user-tag me-1"></i>
+        {{ 'POS.CUSTOMER.GUEST_INFO' | translate }}
+      </p>
+    </div>
+
+    <!-- Name (required) -->
+    <div class="form-group">
+      <label class="text-xl font-bold">{{ 'POS.CUSTOMER.GUEST_LABEL_NAME' | translate }} <span class="text-red-500">*</span></label>
+      <input
+        class="custom-input"
+        type="text"
+        [(ngModel)]="guestForm.name"
+        [placeholder]="'POS.CUSTOMER.GUEST_LABEL_NAME' | translate"
+        name="guestName"
+        required
+        [disabled]="isGuestLoading"
+      />
+    </div>
+
+    <!-- Phone (optional) -->
+    <div class="form-group">
+      <label class="text-xl font-bold">{{ 'POS.CUSTOMER.GUEST_LABEL_PHONE' | translate }} <span class="text-gray-400 text-sm font-normal">{{ 'POS.CUSTOMER.GUEST_OPTIONAL' | translate }}</span></label>
+      <input
+        class="custom-input"
+        type="tel"
+        [(ngModel)]="guestForm.phone"
+        placeholder="e.g. +15551234567"
+        name="guestPhone"
+        [disabled]="isGuestLoading"
+      />
+    </div>
+
+    <!-- Email (optional) -->
+    <div class="form-group">
+      <label class="text-xl font-bold">{{ 'POS.CUSTOMER.GUEST_LABEL_EMAIL' | translate }} <span class="text-gray-400 text-sm font-normal">{{ 'POS.CUSTOMER.GUEST_OPTIONAL' | translate }}</span></label>
+      <input
+        class="custom-input"
+        type="email"
+        [(ngModel)]="guestForm.email"
+        placeholder="e.g. guest@example.com"
+        name="guestEmail"
+        [disabled]="isGuestLoading"
+      />
+    </div>
+
+    <!-- Address (optional) -->
+    <div class="form-group">
+      <label class="text-xl font-bold">{{ 'POS.CUSTOMER.GUEST_LABEL_ADDRESS' | translate }} <span class="text-gray-400 text-sm font-normal">{{ 'POS.CUSTOMER.GUEST_OPTIONAL' | translate }}</span></label>
+      <input
+        class="custom-input"
+        type="text"
+        [(ngModel)]="guestForm.address"
+        placeholder="e.g. 123 Main St"
+        name="guestAddress"
+        [disabled]="isGuestLoading"
+      />
+    </div>
+
+    <!-- Actions -->
+    <div class="flex gap-2">
+      <button
+        type="button"
+        (click)="cancelGuestForm()"
+        [disabled]="isGuestLoading"
+        class="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 transition-colors font-semibold"
+      >
+        {{ 'POS.CUSTOMER.CANCEL' | translate }}
+      </button>
+      <button
+        type="button"
+        (click)="saveGuestCustomer()"
+        [disabled]="isGuestLoading || !guestForm.name.trim()"
+        [class.opacity-50]="isGuestLoading || !guestForm.name.trim()"
+        class="flex-1 btn-primary py-2 flex items-center justify-center gap-2"
+      >
+        <i *ngIf="isGuestLoading" class="fas fa-circle-notch fa-spin"></i>
+        <span>{{ isGuestLoading ? ('POS.CUSTOMER.CREATING' | translate) : ('POS.CUSTOMER.CREATE_GUEST' | translate) }}</span>
+      </button>
+    </div>
+  </div>
+
+</div>

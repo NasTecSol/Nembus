@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { TranslateModule } from '@ngx-translate/core';
 import { NavigationService, ModuleItem, CreateModulePayload } from '../../../../core/services/navigation.service';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
@@ -40,7 +41,7 @@ interface AssignPermissionPayload {
 @Component({
   selector: 'app-module-list',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: './module-list.component.html',
   styleUrl: './module-list.component.scss'
 })

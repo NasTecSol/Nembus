@@ -10,12 +10,12 @@ import { Observable } from 'rxjs';
 export class TenantInterceptor implements HttpInterceptor {
 
   intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
-    const tenantId = localStorage.getItem('x-tenant-id') || '';
+    const tenantId = localStorage.getItem('last_cloned_tenant') || '';
 
     if (req.url.includes('/api/auth/login')) {
       const loginRequest = req.clone({
         setHeaders: {
-          'x-tenant-id': tenantId,
+          'x-tenant-id': "qitaf",
           'Content-Type': 'application/json',
         }
       });
@@ -24,7 +24,7 @@ export class TenantInterceptor implements HttpInterceptor {
     const token = localStorage.getItem('token');
     const authRequest = req.clone({
       setHeaders: {
-        'x-tenant-id': tenantId,
+        'x-tenant-id': "qitaf",
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       }

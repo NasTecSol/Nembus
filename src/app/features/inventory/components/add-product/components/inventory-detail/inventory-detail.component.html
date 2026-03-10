@@ -1,14 +1,45 @@
 <form class="flex-grow" (ngSubmit)="onSubmit()">
+  <div class="mb-4 space-y-3" *ngIf="hasVariants && selectedVariantCards.length > 0">
+    <div *ngFor="let variantCard of selectedVariantCards; trackBy: trackByVariantCard"
+      class="custom-shadow flex flex-col justify-between gap-4 rounded-xl border border-white-light bg-white p-4 md:flex-row md:items-center">
+      <div class="min-w-0 flex-1">
+        <div class="mb-2 flex flex-wrap items-center gap-2 text-xs">
+          <span class="rounded bg-secondary px-2 py-1 font-semibold text-primary">PRODUCT INFO</span>
+          <span class="text-gray-500">SKU: {{ variantCard.variant_sku || "-" }}</span>
+          <span class="rounded px-2 py-1 font-medium"
+            [ngClass]="variantCard.is_active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'">
+            {{ variantCard.is_active ? "Active" : "Inactive" }}
+          </span>
+        </div>
+
+        <h4 class="truncate text-lg font-semibold text-primary">
+          {{ variantCard.variant_name }}
+        </h4>
+
+        <div class="mt-2 flex flex-wrap gap-2">
+          <ng-container *ngIf="(variantCard.variant_attributes | keyvalue).length > 0; else noVariantAttributes">
+            <span *ngFor="let attr of variantCard.variant_attributes | keyvalue"
+              class="rounded bg-secondary px-2 py-1 text-xs text-gray-700">
+              {{ attr.key }}: {{ attr.value }}
+            </span>
+          </ng-container>
+          <ng-template #noVariantAttributes>
+            <span class="text-xs text-gray-500">No variant attributes</span>
+          </ng-template>
+        </div>
+      </div>
+
+      <img [src]="variantCard.image_url || defaultVariantImage" (error)="onVariantImageError($event)"
+        [alt]="variantCard.variant_name" class="h-24 w-24 rounded-lg border border-white-light object-cover" />
+    </div>
+  </div>
+
   <!-- First Grid Section -->
   <div class="form-row">
     <div class="form-group">
       <label class="block" translate>INVENTORY.STORE</label>
-      <select
-        class="input border-white-light"
-        name="storeId"
-        [(ngModel)]="inventoryPayload.store_id"
-        (ngModelChange)="onStoreChange($event)"
-        [ngModelOptions]="{ standalone: true }">
+      <select class="input border-white-light" name="storeId" [(ngModel)]="inventoryPayload.store_id"
+        (ngModelChange)="onStoreChange($event)" [ngModelOptions]="{ standalone: true }">
         <option [ngValue]="null">
           {{ "INVENTORY.SELECT_STORE" | translate }}
         </option>
@@ -20,16 +51,13 @@
 
     <div class="form-group">
       <label class="block" translate>INVENTORY.STORAGE_LOCATION</label>
-      <select
-        class="input border-white-light"
-        name="storageLocationId"
-        [(ngModel)]="inventoryPayload.storage_location_id"
-        [ngModelOptions]="{ standalone: true }"
+      <select class="input border-white-light" name="storageLocationId"
+        [(ngModel)]="inventoryPayload.storage_location_id" [ngModelOptions]="{ standalone: true }"
         [disabled]="!inventoryPayload.store_id || storageLocations.length === 0">
         <option [ngValue]="null">
           {{ storageLocations.length === 0 && inventoryPayload.store_id
-              ? ("INVENTORY.NO_LOCATIONS" | translate)
-              : ("INVENTORY.SELECT_STORAGE_LOCATION" | translate) }}
+          ? ("INVENTORY.NO_LOCATIONS" | translate)
+          : ("INVENTORY.SELECT_STORAGE_LOCATION" | translate) }}
         </option>
         <option *ngFor="let location of storageLocations" [value]="location.id">
           {{ location.name }}
@@ -39,16 +67,13 @@
 
     <div class="form-group" *ngIf="hasVariants">
       <label class="block" translate>INVENTORY.PRODUCT_VARIANT</label>
-      <select
-        class="input border-white-light"
-        name="productVariantId"
-        [(ngModel)]="inventoryPayload.product_variant_id"
-        [ngModelOptions]="{ standalone: true }"
+      <select class="input border-white-light" name="productVariantId" [(ngModel)]="inventoryPayload.product_variant_id"
+        (ngModelChange)="onVariantSelectionChange($event)" [ngModelOptions]="{ standalone: true }"
         [disabled]="productVariants.length === 0">
         <option [ngValue]="null">
           {{ productVariants.length === 0
-              ? ("INVENTORY.NO_PRODUCT_VARIANTS" | translate)
-              : ("INVENTORY.SELECT_PRODUCT_VARIANT" | translate) }}
+          ? ("INVENTORY.NO_PRODUCT_VARIANTS" | translate)
+          : ("INVENTORY.SELECT_PRODUCT_VARIANT" | translate) }}
         </option>
         <option *ngFor="let variant of productVariants" [ngValue]="variant.id">
           {{ variant.variant_name }}
@@ -58,114 +83,58 @@
 
     <div class="form-group">
       <label for="quantityOnHand" translate>INVENTORY.ON_HAND</label>
-      <input
-        id="quantityOnHand"
-        name="quantityOnHand"
-        class="input border-white-light"
-        type="number"
-        min="0"
-        [(ngModel)]="inventoryPayload.quantity_on_hand"
-        [placeholder]="'INVENTORY.ENTER' | translate"
-        required />
+      <input id="quantityOnHand" name="quantityOnHand" class="input border-white-light" type="number" min="0"
+        [(ngModel)]="inventoryPayload.quantity_on_hand" [placeholder]="'INVENTORY.ENTER' | translate" required />
     </div>
 
-    
+
   </div>
 
   <!-- Second Grid Section -->
   <div class="form-row">
     <div class="form-group">
       <label for="quantityAvailable" translate>INVENTORY.QUANTITY_AVAILABLE</label>
-      <input
-        id="quantityAvailable"
-        name="quantityAvailable"
-        class="input border-white-light"
-        type="number"
-        min="0"
-        [(ngModel)]="inventoryPayload.quantity_available"
-        [placeholder]="'INVENTORY.ENTER' | translate"
-        required />
+      <input id="quantityAvailable" name="quantityAvailable" class="input border-white-light" type="number" min="0"
+        [(ngModel)]="inventoryPayload.quantity_available" [placeholder]="'INVENTORY.ENTER' | translate" required />
     </div>
     <div class="form-group">
       <label for="quantityAllocated" translate>INVENTORY.QUANTITY_ALLOCATED</label>
-      <input
-        id="quantityAllocated"
-        name="quantityAllocated"
-        class="input border-white-light"
-        type="number"
-        min="0"
-        [(ngModel)]="inventoryPayload.quantity_allocated"
-        [placeholder]="'INVENTORY.ENTER' | translate"
-        required />
+      <input id="quantityAllocated" name="quantityAllocated" class="input border-white-light" type="number" min="0"
+        [(ngModel)]="inventoryPayload.quantity_allocated" [placeholder]="'INVENTORY.ENTER' | translate" required />
     </div>
 
     <div class="form-group">
       <label for="quantityOnOrder" translate>INVENTORY.QUANTITY_ON_ORDER</label>
-      <input
-        id="quantityOnOrder"
-        name="quantityOnOrder"
-        class="input border-white-light"
-        type="number"
-        min="0"
-        [(ngModel)]="inventoryPayload.quantity_on_order"
-        [placeholder]="'INVENTORY.ENTER' | translate"
-        required />
+      <input id="quantityOnOrder" name="quantityOnOrder" class="input border-white-light" type="number" min="0"
+        [(ngModel)]="inventoryPayload.quantity_on_order" [placeholder]="'INVENTORY.ENTER' | translate" required />
     </div>
 
     <div class="form-group">
       <label for="quantityInTransit" translate>INVENTORY.QUANTITY_IN_TRANSIT</label>
-      <input
-        id="quantityInTransit"
-        name="quantityInTransit"
-        class="input border-white-light"
-        type="number"
-        min="0"
-        [(ngModel)]="inventoryPayload.quantity_in_transit"
-        [placeholder]="'INVENTORY.ENTER' | translate"
-        required />
+      <input id="quantityInTransit" name="quantityInTransit" class="input border-white-light" type="number" min="0"
+        [(ngModel)]="inventoryPayload.quantity_in_transit" [placeholder]="'INVENTORY.ENTER' | translate" required />
     </div>
 
-    
+
   </div>
 
   <!-- Third Grid Section -->
   <div class="form-row">
     <div class="form-group">
       <label for="reorderLevel" translate>INVENTORY.REORDER_LEVEL</label>
-      <input
-        id="reorderLevel"
-        name="reorderLevel"
-        class="input border-white-light"
-        type="number"
-        min="0"
-        [(ngModel)]="inventoryPayload.reorder_level"
-        [placeholder]="'INVENTORY.ENTER' | translate"
-        required />
+      <input id="reorderLevel" name="reorderLevel" class="input border-white-light" type="number" min="0"
+        [(ngModel)]="inventoryPayload.reorder_level" [placeholder]="'INVENTORY.ENTER' | translate" required />
     </div>
     <div class="form-group">
       <label for="reorderQuantity" translate>INVENTORY.REORDER_QUANTITY</label>
-      <input
-        id="reorderQuantity"
-        name="reorderQuantity"
-        class="input border-white-light"
-        type="number"
-        min="0"
-        [(ngModel)]="inventoryPayload.reorder_quantity"
-        [placeholder]="'INVENTORY.ENTER' | translate"
-        required />
+      <input id="reorderQuantity" name="reorderQuantity" class="input border-white-light" type="number" min="0"
+        [(ngModel)]="inventoryPayload.reorder_quantity" [placeholder]="'INVENTORY.ENTER' | translate" required />
     </div>
 
     <div class="form-group">
       <label for="maxStockLevel" translate>INVENTORY.MAX_STOCK_LEVEL</label>
-      <input
-        id="maxStockLevel"
-        name="maxStockLevel"
-        class="input border-white-light"
-        type="number"
-        min="0"
-        [(ngModel)]="inventoryPayload.max_stock_level"
-        [placeholder]="'INVENTORY.ENTER' | translate"
-        required />
+      <input id="maxStockLevel" name="maxStockLevel" class="input border-white-light" type="number" min="0"
+        [(ngModel)]="inventoryPayload.max_stock_level" [placeholder]="'INVENTORY.ENTER' | translate" required />
     </div>
   </div>
 
@@ -179,22 +148,14 @@
 
   <!-- Submit button: pinned at bottom center on md+ -->
   <div class="absolute right-0 bottom-50 left-0 hidden justify-center md:flex">
-    <button
-      type="submit"
-      class="btn-primary h-12 md:w-30"
-      [disabled]="isSubmitting"
-      translate>
+    <button type="submit" class="btn-primary h-12 md:w-30" [disabled]="isSubmitting" translate>
       {{ isSubmitting ? ('INVENTORY.SUBMITTING' | translate) : ('INVENTORY.SUBMIT' | translate) }}
     </button>
   </div>
 
   <!-- Submit button for small screens -->
   <div class="mt-5 flex justify-center md:hidden">
-    <button
-      type="submit"
-      class="btn-primary h-12 md:w-30"
-      [disabled]="isSubmitting"
-      translate>
+    <button type="submit" class="btn-primary h-12 md:w-30" [disabled]="isSubmitting" translate>
       {{ isSubmitting ? ('INVENTORY.SUBMITTING' | translate) : ('INVENTORY.SUBMIT' | translate) }}
     </button>
   </div>

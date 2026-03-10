@@ -8,6 +8,15 @@ import { AddProductService } from "../../../../../../core/services/add-product.s
 import { ToastyService } from "../../../../../../core/services/toasty.service";
 import { Subscription } from "rxjs";
 
+interface ProductVariantOption {
+  id: number;
+  variant_name: string;
+  variant_sku: string;
+  is_active: boolean;
+  variant_attributes: Record<string, string>;
+  image_url: string;
+}
+
 @Component({
   selector: "add-inventory-detail",
   imports: [TranslateModule, CommonModule, FormsModule],
@@ -22,7 +31,9 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
   errorMessage = "";
   successMessage = "";
   hasVariants = false;
-  productVariants: { id: number; variant_name: string }[] = [];
+  defaultVariantImage = "/images/products/image-1.png";
+  productVariants: ProductVariantOption[] = [];
+  selectedVariantCards: ProductVariantOption[] = [];
   private variantsSub?: Subscription;
   inventoryPayload: {
     max_stock_level: string;
@@ -39,26 +50,26 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
     storage_location_id: number | null;
     store_id: number | null;
   } = {
-    max_stock_level: "",
-    metadata: {},
-    product_id: 0,
-    product_variant_id: null,
-    quantity_allocated: "",
-    quantity_available: "",
-    quantity_in_transit: "",
-    quantity_on_hand: "",
-    quantity_on_order: "",
-    reorder_level: "",
-    reorder_quantity: "",
-    storage_location_id: null,
-    store_id: null,
-  };
+      max_stock_level: "",
+      metadata: {},
+      product_id: 0,
+      product_variant_id: null,
+      quantity_allocated: "",
+      quantity_available: "",
+      quantity_in_transit: "",
+      quantity_on_hand: "",
+      quantity_on_order: "",
+      reorder_level: "",
+      reorder_quantity: "",
+      storage_location_id: null,
+      store_id: null,
+    };
 
   constructor(
     private http: HttpClient,
     public addProductService: AddProductService,
     private toasty: ToastyService
-  ) {}
+  ) { }
 
   ngOnInit(): void {
     this.fetchStores();
@@ -114,6 +125,23 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
       });
   }
 
+  onVariantSelectionChange(variantId: number | null): void {
+    this.addVariantCardById(variantId);
+  }
+
+  onVariantImageError(event: Event): void {
+    const element = event.target as HTMLImageElement;
+    if (element.src.includes(this.defaultVariantImage)) {
+      return;
+    }
+
+    element.src = this.defaultVariantImage;
+  }
+
+  trackByVariantCard(_: number, variant: ProductVariantOption): number {
+    return variant.id;
+  }
+
   onSubmit(): void {
     this.errorMessage = "";
     this.successMessage = "";
@@ -145,6 +173,8 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
       }
     }
 
+    this.addVariantCardById(this.inventoryPayload.product_variant_id);
+
     this.isSubmitting = true;
     const payload = {
       ...this.inventoryPayload,
@@ -169,7 +199,7 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
         console.log("Inventory posted successfully:", res);
         this.successMessage = "Inventory details saved successfully.";
         this.stepComplete.emit();
-         this.toasty.success('Inventory details saved successfully.');
+        this.toasty.success('Inventory details saved successfully.');
         this.isSubmitting = false;
       },
       error: (err) => {
@@ -187,6 +217,12 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
       .map((variant: any) => ({
         id: Number(variant?.id || 0),
         variant_name: variant?.variant_name || "",
+        variant_sku: variant?.variant_sku || "",
+        is_active: variant?.is_active ?? true,
+        variant_attributes: this.normalizeVariantAttributes(
+          variant?.variant_attributes || variant?.metadata?.variant_attributes
+        ),
+        image_url: this.resolveVariantImage(variant),
       }))
       .filter(variant => variant.id > 0 && !!variant.variant_name);
 
@@ -200,5 +236,121 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
     if (!stillExists) {
       this.inventoryPayload.product_variant_id = null;
     }
+
+    this.syncSelectedVariantCards();
+
+    if (stillExists) {
+      this.addVariantCardById(selectedVariantId);
+    }
+  }
+
+  private addVariantCardById(variantId: number | null): void {
+    const id = Number(variantId || 0);
+    if (!id) {
+      return;
+    }
+
+    const selected = this.productVariants.find(variant => variant.id === id);
+    if (!selected) {
+      return;
+    }
+
+    const exists = this.selectedVariantCards.some(variant => variant.id === id);
+    if (exists) {
+      return;
+    }
+
+    this.selectedVariantCards = [...this.selectedVariantCards, selected];
+  }
+
+  private syncSelectedVariantCards(): void {
+    if (this.selectedVariantCards.length === 0) {
+      return;
+    }
+
+    const variantMap = new Map(this.productVariants.map(variant => [variant.id, variant]));
+    this.selectedVariantCards = this.selectedVariantCards.map(card => {
+      return variantMap.get(card.id) || card;
+    });
+  }
+
+  private resolveVariantImage(variant: any): string {
+    const metadata = this.parseMetadata(variant?.metadata);
+    const product = this.addProductService.getCreatedProduct() || {};
+    const productMetadata = this.parseMetadata(product?.metadata);
+
+    const candidates = [
+      variant?.image_url,
+      variant?.image,
+      variant?.thumbnail_url,
+      variant?.thumbnail,
+      variant?.photo_url,
+      metadata?.["image_url"],
+      metadata?.["image"],
+      metadata?.["thumbnail_url"],
+      metadata?.["thumbnail"],
+      product?.image_url,
+      product?.image,
+      productMetadata?.["image_url"],
+      productMetadata?.["image"],
+    ];
+
+    const firstValid = candidates.find(
+      candidate => typeof candidate === "string" && candidate.trim().length > 0
+    );
+
+    return firstValid || this.defaultVariantImage;
+  }
+
+  private parseMetadata(metadata: any): Record<string, any> {
+    if (!metadata) {
+      return {};
+    }
+
+    if (typeof metadata === "object") {
+      return metadata;
+    }
+
+    if (typeof metadata === "string") {
+      try {
+        return JSON.parse(metadata);
+      } catch {
+        return {};
+      }
+    }
+
+    return {};
+  }
+
+  private normalizeVariantAttributes(
+    variantAttributes: any
+  ): Record<string, string> {
+    if (!variantAttributes) {
+      return {};
+    }
+
+    if (typeof variantAttributes === "string") {
+      try {
+        const parsed = JSON.parse(variantAttributes);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          return Object.entries(parsed).reduce((acc, [key, value]) => {
+            acc[String(key)] = String(value ?? "");
+            return acc;
+          }, {} as Record<string, string>);
+        }
+      } catch {
+        return {};
+      }
+      return {};
+    }
+
+    if (typeof variantAttributes === "object" && !Array.isArray(variantAttributes)) {
+      return Object.entries(variantAttributes).reduce((acc, [key, value]) => {
+        acc[String(key)] = String(value ?? "");
+        return acc;
+      }, {} as Record<string, string>);
+    }
+
+    return {};
   }
 }

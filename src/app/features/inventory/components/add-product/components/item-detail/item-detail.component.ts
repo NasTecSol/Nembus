@@ -9,7 +9,7 @@ import { CheckIconComponent } from "../../../../../../shared/icons/check.compone
 
 @Component({
   selector: "add-item-detail",
-  imports: [CommonModule, TranslateModule, FormsModule,CheckIconComponent],
+  imports: [CommonModule, TranslateModule, FormsModule, CheckIconComponent],
   templateUrl: "./item-detail.component.html",
 })
 export class ItemDetailComponent implements OnInit {
@@ -29,9 +29,9 @@ export class ItemDetailComponent implements OnInit {
   selectedStoreId: number | null = null;
   selectedChildCategoryId: number | null = null;
 
-  uom: { id: number; name: string ;code:string;type:string}[] = [];
-selectedUomId: number | null = null;
-barcodeValue: string = '';
+  uom: { id: number; name: string; code: string; type: string }[] = [];
+  selectedUomId: number | null = null;
+  barcodeValue: string = '';
   brands: { id: number; name: string }[] = [];
   selectedBrandId: number | null = null;
 
@@ -54,12 +54,12 @@ barcodeValue: string = '';
     });
   }
 
-    onStoreChange(value: string) {
-    this.addProductService.setField('organization_id',Number(value));
+  onStoreChange(value: string) {
+    this.addProductService.setField('organization_id', Number(value));
   }
 
-  fetchBrands(){
-     this.http.get<any>(`${this.apiUrl}/api/brands/active`).subscribe(res => {
+  fetchBrands() {
+    this.http.get<any>(`${this.apiUrl}/api/brands/active`).subscribe(res => {
       this.brands = res.data.map((brand: any) => ({
         id: brand.id,
         name: brand.name
@@ -67,8 +67,8 @@ barcodeValue: string = '';
     });
 
   }
-      onBrandChange(value: string) {
-    this.addProductService.setField('brand_id',Number(value));
+  onBrandChange(value: string) {
+    this.addProductService.setField('brand_id', Number(value));
   }
 
   fetchParentCategories() {
@@ -111,16 +111,16 @@ barcodeValue: string = '';
 
     console.log('Saved category_id in service:', this.selectedChildCategoryId);
   }
-  fetchUOM(){
-   this.http.get<any>(`${this.apiUrl}/api/uoms/active`).subscribe(res => {
-    this.uom = res.data.map((uom: any) => ({
-      id: uom.id,
-      name: uom.name,
-      type:uom.uom_type,
-      code:uom.code
-    }));
-  });
-}
+  fetchUOM() {
+    this.http.get<any>(`${this.apiUrl}/api/uoms/active`).subscribe(res => {
+      this.uom = res.data.map((uom: any) => ({
+        id: uom.id,
+        name: uom.name,
+        type: uom.uom_type,
+        code: uom.code
+      }));
+    });
+  }
 
   onDescriptionChange(value: string) {
     this.addProductService.setField('description', value);
@@ -141,7 +141,7 @@ barcodeValue: string = '';
     this.addProductService.setField('product_type', value);
   }
 
-    onSellableChange(event: Event) {
+  onSellableChange(event: Event) {
     const checked = (event.target as HTMLInputElement).checked;
     this.addProductService.setField('is_sellable', checked);
   }
@@ -150,35 +150,35 @@ barcodeValue: string = '';
     return this.addProductService.getPayload().is_sellable;
   }
   onPurchasableChange(event: Event) {
-  const checked = (event.target as HTMLInputElement).checked;
-  this.addProductService.setField('is_purchasable', checked);
-}
-
-get isPurchasable(): boolean {
-  return this.addProductService.getPayload().is_purchasable;
-}
-
-
-onUomChange(value: string) {
-  this.addProductService.setField('base_uom_id', Number(value));
-}
-onBarcodeChange(value: string) {
-  this.barcodeValue = value;
-  // Save in main product payload
-  this.addProductService.setField('barcode', value);
-}
-
-onHasVariantsChange(event: Event) {
-  const checked = (event.target as HTMLInputElement).checked;
-  this.hasVariants = checked;
-  this.addProductService.setField("has_variants", checked);
-
-  if (checked) {
-    this.isTyping = false;
-    this.barcodeValue = "";
-    this.addProductService.setField("barcode", "");
+    const checked = (event.target as HTMLInputElement).checked;
+    this.addProductService.setField('is_purchasable', checked);
   }
-}
+
+  get isPurchasable(): boolean {
+    return this.addProductService.getPayload().is_purchasable;
+  }
+
+
+  onUomChange(value: string) {
+    this.addProductService.setField('base_uom_id', Number(value));
+  }
+  onBarcodeChange(value: string) {
+    this.barcodeValue = value;
+    // Save in main product payload
+    this.addProductService.setField('barcode', value);
+  }
+
+  onHasVariantsChange(event: Event) {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.hasVariants = checked;
+    this.addProductService.setField("has_variants", checked);
+
+    if (checked) {
+      this.isTyping = false;
+      this.barcodeValue = "";
+      this.addProductService.setField("barcode", "");
+    }
+  }
 
   onClickPlusIcon() {
     this.isTyping = true;

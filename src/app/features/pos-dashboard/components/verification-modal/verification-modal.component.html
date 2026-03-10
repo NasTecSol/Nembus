@@ -1,0 +1,15 @@
+<div *ngIf="isOpen" class="fixed inset-0 bg-[#532b2b] bg-opacity-50 flex items-center justify-center z-50">
+  <div class="relative overflow-y-auto h-[300px] min-w-[550px] bg-white py-1 shadow-lg rounded-3xl">
+    <div class="px-5">
+      <div class="flex justify-end mt-5">
+        <button (click)="closeModal()" class="flex-box-row w-8 h-8 bg-[#444658] rounded-full">
+          <i class="fa fa-times text-xl text-white"></i>
+        </button>
+      </div>
+      <div class="p-15 flex-box-row-between">
+          <h1 class="text-base font-semibold">{{ 'POS.VERIFICATION.BIOMETRIC' | translate }}</h1>
+          <i class="fa fa-fingerprint text-7xl"></i>
+      </div>
+    </div>
+  </div>
+</div>

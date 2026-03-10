@@ -3,13 +3,10 @@
     <div class="form-group">
       <label class="block" translate>INVENTORY.TAX</label>
 
-      <select
-        class="input border-white-light"
-        [(ngModel)]="selectedTaxId"
-        (ngModelChange)="onTaxChange($event)"
+      <select class="input border-white-light" [(ngModel)]="selectedTaxId" (ngModelChange)="onTaxChange($event)"
         [ngModelOptions]="{ standalone: true }">
 
-        <option >
+        <option>
           {{ "INVENTORY.SELECT_TAX" | translate }}
         </option>
 
@@ -21,19 +18,17 @@
 
     <div class="form-group">
       <label translate>INVENTORY.TAX_CODE</label>
-      <input
-        class="input border-white-light"
-        type="text"
-        [value]="selectedTax?.code || ''"
-        readonly />
+      <input class="input border-white-light" type="text" [value]="selectedTax?.code || ''" readonly />
     </div>
     <div class="form-group">
       <label translate>INVENTORY.TAX_RATE</label>
-      <input
-        class="input border-white-light"
-        type="text"
-        [value]="selectedTax?.tax_rate || ''"
-        readonly />
+      <input class="input border-white-light" type="text" [value]="selectedTax?.tax_rate || ''" readonly />
+    </div>
+
+    <div class="form-group flex items-end">
+      <button type="button" class="btn-primary h-10 w-full md:w-30" translate (click)="onSubmit()">
+        INVENTORY.SUBMIT
+      </button>
     </div>
   </div>
 
@@ -48,28 +43,6 @@
       readonly
     />
   </div> -->
-  </div>
-
-  <!-- Submit button: pinned at bottom center on md+ -->
-  <div class="absolute right-0 bottom-10 left-0 hidden justify-center md:flex">
-    <button
-      type="button"
-      class="btn-primary h-12 md:w-30"
-      translate
-      (click)="onSubmit()">
-      INVENTORY.SUBMIT
-    </button>
-  </div>
-
-  <!-- Submit button for small screens -->
-  <div class="mt-5 flex justify-center md:hidden">
-    <button
-      type="button"
-      class="btn-primary h-12 md:w-30"
-      translate
-      (click)="onSubmit()">
-      INVENTORY.SUBMIT
-    </button>
   </div>
 
 </form>

@@ -3,12 +3,8 @@
     <div class="form-group">
       <label class="block" translate>INVENTORY.ORGANIZATION</label>
 
-      <select
-        class="input border-white-light"
-        name="store"
-        [(ngModel)]="selectedStoreId"
-        (ngModelChange)="onStoreChange($event)"
-        [ngModelOptions]="{ standalone: true }">
+      <select class="input border-white-light" name="store" [(ngModel)]="selectedStoreId"
+        (ngModelChange)="onStoreChange($event)" [ngModelOptions]="{ standalone: true }">
         <option [ngValue]="null">
           {{ "INVENTORY.SELECT_ORGANIZATION" | translate }}
         </option>
@@ -21,12 +17,8 @@
     <div class="form-group">
       <label class="block" translate>INVENTORY.BRAND</label>
 
-      <select
-        class="input border-white-light"
-        name="brand"
-        [(ngModel)]="selectedBrandId"
-        (ngModelChange)="onBrandChange($event)"
-        [ngModelOptions]="{ standalone: true }">
+      <select class="input border-white-light" name="brand" [(ngModel)]="selectedBrandId"
+        (ngModelChange)="onBrandChange($event)" [ngModelOptions]="{ standalone: true }">
         <option [ngValue]="null">
           {{ "INVENTORY.SELECT_BRAND" | translate }}
         </option>
@@ -39,23 +31,14 @@
 
     <div class="form-group">
       <label translate>INVENTORY.ITEM_NAME</label>
-      <input
-        class="input border-white-light"
-        type="text"
-        name="productName"
-        [(ngModel)]="productName"
-        (ngModelChange)="onNameChange($event)"
-        [placeholder]="'INVENTORY.ENTER' | translate"
-        required />
+      <input class="input border-white-light" type="text" name="productName" [(ngModel)]="productName"
+        (ngModelChange)="onNameChange($event)" [placeholder]="'INVENTORY.ENTER' | translate" required />
     </div>
     <div class="form-group">
       <label class="mb-2 block invisible">.</label>
       <div class="custom-checkbox-wrapper">
         <label>
-          <input
-            type="checkbox"
-            class="peer checkbox-teal"
-            [checked]="isSellable"
+          <input type="checkbox" class="peer checkbox-teal" [checked]="isSellable"
             (change)="onSellableChange($event)" />
           <span class="checkbox-svg">
             <check-icon />
@@ -70,17 +53,12 @@
 
   </div>
 
-  <div
-    class="col-span-4 grid w-full grid-cols-1 gap-3 md:mt-2 md:grid-cols-2 lg:grid-cols-4">
+  <div class="col-span-4 grid w-full grid-cols-1 gap-3 md:mt-2 md:grid-cols-2 lg:grid-cols-4">
     <div class="form-group">
       <label class="block" translate>INVENTORY.ITEM_TYPE</label>
 
-      <select
-        class="input border-white-light"
-        name="itemType"
-        [(ngModel)]="productType"
-        [ngModelOptions]="{ standalone: true }"
-        (ngModelChange)="onItemTypeChange($event)">
+      <select class="input border-white-light" name="itemType" [(ngModel)]="productType"
+        [ngModelOptions]="{ standalone: true }" (ngModelChange)="onItemTypeChange($event)">
         <option value>
           {{ "INVENTORY.SELECT_ITEM_TYPE" | translate }}
         </option>
@@ -106,10 +84,7 @@
     <div class="form-group">
       <label class="block" translate>INVENTORY.CATEGORY_GROUP</label>
 
-      <select
-        class="input border-white-light"
-        name="parentCategory"
-        [(ngModel)]="selectedParentId"
+      <select class="input border-white-light" name="parentCategory" [(ngModel)]="selectedParentId"
         (ngModelChange)="onParentChange($event)">
         <option [ngValue]="null">
           {{ "INVENTORY.SELECT_CATEGORY_GROUP" | translate }}
@@ -123,17 +98,13 @@
     <div class="form-group">
       <label class="block" translate>INVENTORY.CHILD_CATEGORY</label>
 
-      <select
-        class="input border-white-light"
-        name="childCategory"
-        [(ngModel)]="selectedChildCategoryId"
+      <select class="input border-white-light" name="childCategory" [(ngModel)]="selectedChildCategoryId"
         (ngModelChange)="onChildCategoryChange($event)">
         <option [ngValue]="null">
           {{ "INVENTORY.SELECT_CATEGORY" | translate }}
         </option>
 
-        <option *ngFor="let child of childCategories"
-          [value]="child.category_id">
+        <option *ngFor="let child of childCategories" [value]="child.category_id">
           {{ child.category_name }}
         </option>
       </select>
@@ -143,10 +114,7 @@
       <label class="mb-2 block invisible">.</label>
       <div class="custom-checkbox-wrapper">
         <label>
-          <input
-            type="checkbox"
-            class="peer checkbox-teal"
-            [checked]="isPurchasable"
+          <input type="checkbox" class="peer checkbox-teal" [checked]="isPurchasable"
             (change)="onPurchasableChange($event)" />
           <span class="checkbox-svg">
             <check-icon />
@@ -158,31 +126,22 @@
         </span>
       </div>
     </div>
-    
+
 
   </div>
 
-  <div
-    class="grid w-full grid-cols-1 gap-3 md:mt-2 md:grid-cols-2 lg:grid-cols-4">
+  <div class="grid w-full grid-cols-1 gap-3 md:mt-2 md:grid-cols-2 lg:grid-cols-4">
 
     <div class="form-group">
       <label translate>INVENTORY.DESCRIPTION</label>
-      <input
-        class="input border-white-light"
-        type="text"
-        name="productDescription"
-        [(ngModel)]="productDescription"
-        (ngModelChange)="onDescriptionChange($event)"
-        [placeholder]="'INVENTORY.ENTER' | translate" />
+      <input class="input border-white-light" type="text" name="productDescription" [(ngModel)]="productDescription"
+        (ngModelChange)="onDescriptionChange($event)" [placeholder]="'INVENTORY.ENTER' | translate" />
     </div>
 
     <div class="form-group">
       <label class="block" translate>INVENTORY.UOM</label>
 
-      <select
-        class="input border-white-light"
-        [(ngModel)]="selectedUomId"
-        (ngModelChange)="onUomChange($event)"
+      <select class="input border-white-light" [(ngModel)]="selectedUomId" (ngModelChange)="onUomChange($event)"
         [ngModelOptions]="{ standalone: true }">
 
         <option [ngValue]="null">
@@ -200,10 +159,7 @@
       <label class="mb-2 block invisible">.</label>
       <div class="custom-checkbox-wrapper">
         <label>
-          <input
-            type="checkbox"
-            class="peer checkbox-teal"
-            [checked]="hasVariants"
+          <input type="checkbox" class="peer checkbox-teal" [checked]="hasVariants"
             (change)="onHasVariantsChange($event)" />
           <span class="checkbox-svg">
             <check-icon />
@@ -216,14 +172,9 @@
     <div class="form-group col-span-2" *ngIf="!hasVariants">
       <label translate>INVENTORY.CODE_BAR</label>
       <div class="flex justify-between gap-3 md:justify-start">
-        <input
-          class="input border-white-light md:w-1/2"
-          [ngClass]="{ 'bg-white-snow': isTyping }"
-          type="text"
-          [placeholder]="'INVENTORY.ENTER' | translate"
-          [(ngModel)]="barcodeValue"
-          (ngModelChange)="onBarcodeChange($event)"
-          [ngModelOptions]="{ standalone: true }" />
+        <input class="input border-white-light md:w-1/2" [ngClass]="{ 'bg-white-snow': isTyping }" type="text"
+          [placeholder]="'INVENTORY.ENTER' | translate" [(ngModel)]="barcodeValue"
+          (ngModelChange)="onBarcodeChange($event)" [ngModelOptions]="{ standalone: true }" />
 
         <div class="mt-1 flex gap-2">
           <button (click)="onClickPlusIcon()" *ngIf="!isTyping">

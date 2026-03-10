@@ -58,7 +58,7 @@ export class PriceComponent implements OnInit, OnDestroy {
     private addProductService: AddProductService,
     private cdr: ChangeDetectorRef,
     private toasty: ToastyService
-  ) {}
+  ) { }
 
   ngOnInit(): void {
     this.fetchPriceLists();

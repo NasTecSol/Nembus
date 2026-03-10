@@ -1,0 +1,48 @@
+// Single item structure
+export interface CartItem {
+    id: any;
+    name: string;
+    price: number;
+    quantity: number;
+    /** UUID of this line in the backend cart (from POST /api/carts/{id}/items response) */
+    cartItemId?: string;
+
+    barcode?: any;
+    itemNo?: string;
+    size?: string;
+    category?: string;
+    image?: string;
+}
+
+// Optional: customer info structure
+export interface CustomerInfo {
+    id: any;
+    name: string;
+    mobileNo: string;
+    avatar: string;
+    taxNumber: string;
+    /** guest_email from the API cart response */
+    email?: string;
+    /** guest_identifier from the API cart response */
+    guestIdentifier?: string;
+}
+
+// Cart state structure
+export interface CartStateModel {
+    items: CartItem[];
+    subTotal: number;      // Subtotal (server-accurate after refresh, optimistic before)
+    taxAmount: number;     // Tax amount — set from server on every cart refresh
+    totalAmount: number;   // Grand total (server-accurate after refresh, optimistic before)
+    totalQuantity: number;
+
+    discount?: number;
+    serviceCharge?: number;
+    customer?: CustomerInfo;
+
+    isDraft?: boolean;
+    /** Backend cart UUID from POST /api/carts */
+    cartId?: string | null;
+    /** Backend order UUID returned from POST /api/carts/{id}/checkout */
+    orderId?: string | null;
+}
+

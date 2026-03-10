@@ -1,0 +1,113 @@
+import { Component, OnInit, Output, EventEmitter, OnDestroy } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { CartApiService } from '../../../../core/services/cart-api.service';
+import { Store } from '@ngxs/store';
+import { ToastrService } from 'ngx-toastr';
+import { Subject, takeUntil } from 'rxjs';
+import { RefreshCartTotals, SetCartId, LoadCartItems } from '../../../../core/store/cart/cart.actions';
+
+@Component({
+  selector: 'app-abandoned-orders',
+  standalone: true,
+  imports: [CommonModule],
+  template: `
+    <div class="h-full flex flex-col bg-white">
+      <div *ngIf="isLoading" class="flex-1 flex justify-center items-center">
+        <i class="fas fa-spinner fa-spin text-3xl text-primary"></i>
+      </div>
+
+      <div *ngIf="!isLoading && abandonedCarts.length === 0" class="flex-1 flex flex-col justify-center items-center text-gray-500">
+        <i class="fas fa-box-open text-5xl mb-4 text-gray-300"></i>
+        <p class="font-semibold text-lg">No abandoned orders found.</p>
+      </div>
+
+      <div *ngIf="!isLoading && abandonedCarts.length > 0" class="flex-1 overflow-y-auto p-4 space-y-3">
+        <div *ngFor="let cart of abandonedCarts" 
+             class="border border-gray-200 rounded-xl p-4 hover:border-primary cursor-pointer transition-colors shadow-sm bg-gray-50 hover:bg-white"
+             (click)="resumeCart(cart.cart_number)">
+          <div class="flex justify-between items-start mb-2">
+            <div>
+              <p class="font-bold text-gray-800 text-sm">#{{ cart.cart_number }}</p>
+              <p class="text-xs text-gray-500">{{ cart.customer_name || 'Guest' }}</p>
+            </div>
+            <span class="bg-yellow-100 text-yellow-800 text-xs font-semibold px-2 py-1 rounded-md">Draft</span>
+          </div>
+          <div class="flex justify-between items-end mt-3">
+            <p class="text-xs text-gray-400"><i class="far fa-clock mr-1"></i> {{ cart.created_at | date:'short' }}</p>
+            <p class="font-bold text-primary">SAR {{ cart.total_amount | number:'1.2-2' }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  `
+})
+export class AbandonedOrdersComponent implements OnInit, OnDestroy {
+  @Output() clearActive = new EventEmitter<void>();
+
+  abandonedCarts: any[] = [];
+  isLoading = false;
+  private destroy$ = new Subject<void>();
+
+  constructor(
+    private cartApi: CartApiService,
+    private store: Store,
+    private toasty: ToastrService
+  ) {}
+
+  ngOnInit(): void {
+    this.fetchAbandonedCarts();
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  async fetchAbandonedCarts(): Promise<void> {
+    this.isLoading = true;
+    try {
+      const response = await this.cartApi.getAbandonedCarts();
+      this.abandonedCarts = response?.data?.carts || response?.carts || response || [];
+    } catch (err: any) {
+      console.error('Failed to fetch abandoned carts:', err);
+      this.toasty.error(err?.error?.message ?? 'Failed to load abandoned carts.');
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  async resumeCart(cartNumber: string): Promise<void> {
+    try {
+      this.toasty.info('Resuming cart...');
+      const response = await this.cartApi.getCartByNumber(cartNumber);
+      const cart = response?.data?.cart || response?.cart || response;
+
+      if (cart && cart.id) {
+        // Map backend items to frontend CartItem model
+        const mappedItems: any[] = (cart.items || []).map((item: any) => ({
+          id: item.product?.id || item.product_id,
+          name: item.product?.name || 'Unknown Item',
+          price: parseFloat(item.price) || 0,
+          quantity: item.quantity,
+          cartItemId: item.id, // THE UUID to use for quantity updates later
+          barcode: item.product?.sku || item.product?.barcode,
+          itemNo: item.product?.item_code || '',
+          category: item.product?.category?.name || '',
+          image: item.product?.image_url || undefined,
+        }));
+
+        this.store.dispatch(new SetCartId(cart.id));
+        this.store.dispatch(new LoadCartItems(mappedItems));
+        this.cartApi.scheduleCartRefresh(cart.id, this.store);
+        
+        this.toasty.success('Cart resumed successfully!');
+        this.clearActive.emit();
+      } else {
+        throw new Error('Invalid cart data received');
+      }
+    } catch (err: any) {
+      console.error('Failed to resume cart:', err);
+      this.toasty.error(err?.error?.message ?? 'Failed to resume cart.');
+    }
+  }
+}

@@ -20,12 +20,6 @@ export class SignInComponent implements OnInit {
   public password = "";
   public errorMsg = "";
   apiUrl = environment.baseUrl;
-  showDropdown: boolean = false;
-  showLoginForm: boolean = false;
-  selectedLoginType: string = '';
-  tenants: any[] = [];
-  selectedTenant: any = null;
-  loadingTenants: boolean = false;
   private loginUrl = `${this.apiUrl}/api/auth/login`;
   constructor(
     private authService: AuthService,
@@ -34,56 +28,10 @@ export class SignInComponent implements OnInit {
     private http: HttpClient
   ) { }
   ngOnInit(): void {
-    this.fetchTenants();
+
   }
 
-  fetchTenants() {
-    this.loadingTenants = true;
-     localStorage.setItem('x-tenant-id', 'masterdb');
-    // localStorage.setItem('token', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NzA5NjUzNTcsImlhdCI6MTc3MDg3ODk1NywidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.fBgjaIIzWvqi-E5u03zCWwv3BsEPil7TR240OZhLqEE');
-    interface TenantResponse {
-      statusCode: number;
-      message: string;
-      data: any[];
-    }
 
-    this.http.get<TenantResponse>(`${this.apiUrl}/api/tenants/active`).subscribe({
-      next: (response) => {
-        this.tenants = response.data;
-        this.loadingTenants = false;
-        console.log('Tenants loaded:', this.tenants);
-      },
-      error: (error) => {
-        console.error('Error fetching tenants:', error);
-        this.errorMsg = 'Failed to load tenants. Please try again.';
-        this.loadingTenants = false;
-      }
-    });
-  }
-
-  toggleDropdown() {
-    this.showDropdown = !this.showDropdown;
-  }
-  selectTenant(tenant: any) {
-    this.selectedTenant = tenant;
-    localStorage.setItem('x-tenant-id', tenant.slug);
-    this.showDropdown = false;
-    this.showLoginForm = true;
-  }
-
-  selectLoginOption(option: string) {
-    this.selectedLoginType = option;
-    this.showDropdown = false;
-    this.showLoginForm = true;
-  }
-  goBack() {
-    this.showLoginForm = false;
-    this.showDropdown = false;
-    this.selectedLoginType = '';
-    this.email = '';
-    this.password = '';
-    this.errorMsg = '';
-  }
 
   onLogin() {
     if (!this.email || !this.password) {
@@ -117,7 +65,8 @@ export class SignInComponent implements OnInit {
             console.log('Navigation response:', navRes);
             sessionStorage.setItem('UI-navigations', JSON.stringify(navRes));
             this.toasty.success('Login is successful');
-            this.router.navigateByUrl('/dashboard');
+            const backofficeUrl = environment.pos ? '/backoffice/dashboard' : '/dashboard';
+            this.router.navigateByUrl(backofficeUrl);
           },
           error: (navErr) => {
             console.error('Navigation API failed:', navErr);

@@ -1,0 +1,212 @@
+<div class="fixed inset-0 bg-gray-50 z-50 flex flex-col">
+  <!-- Header -->
+  <div class="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+    <button 
+      (click)="goBack()"
+      class="flex items-center gap-2 text-gray-600 hover:text-gray-800 transition-colors">
+      <i class="fas fa-arrow-start text-xl"></i>
+      <span class="font-semibold">{{ 'POS.CHECKOUT.BACK_TO_CART' | translate }}</span>
+    </button>
+    <h1 class="text-xl font-bold text-gray-800">{{ 'POS.CHECKOUT.CHECKOUT' | translate }}</h1>
+    <div class="w-24"></div> <!-- Spacer for center alignment -->
+  </div>
+
+  <!-- Main Content -->
+  <div class="flex-1 flex overflow-hidden">
+    
+    <!-- Left Side: Current Order -->
+    <div class="w-96 bg-white border-e border-gray-200 flex flex-col">
+      <div class="p-6 border-b border-gray-200">
+        <h2 class="text-sm font-semibold text-gray-500 uppercase tracking-wide">{{ 'POS.CHECKOUT.CURRENT_ORDER' | translate }}</h2>
+      </div>
+      
+      <!-- Order Items -->
+      <div class="flex-1 overflow-y-auto p-6 space-y-4">
+        <div *ngFor="let item of cart?.items" class="flex justify-between text-sm">
+          <div class="flex-1">
+            <p class="font-semibold text-gray-800">{{ item.name }} <span class="text-gray-500">x {{ item.quantity }}</span></p>
+            <p class="text-xs text-gray-500 mt-1">{{ item.size }}</p>
+          </div>
+          <p class="font-bold text-gray-800 ms-4">${{ (item.price * item.quantity).toFixed(2) }}</p>
+        </div>
+      </div>
+
+      <!-- Order Summary -->
+      <div class="border-t border-gray-200 p-6 space-y-3 bg-gray-50">
+        <div class="flex justify-between text-sm text-gray-600">
+          <span>{{ 'POS.CHECKOUT.SUBTOTAL' | translate }}</span>
+          <span class="font-semibold">SAR {{ cart?.subTotal | number:'1.2-2' }}</span>
+        </div>
+        <div class="flex justify-between text-sm text-gray-600">
+          <span>{{ 'POS.CHECKOUT.TAX_VAT' | translate }}</span>
+          <span class="font-semibold">SAR {{ calculateTax() | number:'1.2-2' }}</span>
+        </div>
+        <div *ngIf="hasDiscount()" class="flex justify-between text-sm text-green-600">
+          <span>{{ 'POS.CHECKOUT.DISCOUNT' | translate }} ({{ cart?.discount }}%)</span>
+          <span class="font-semibold">-SAR {{ calculateDiscount() | number:'1.2-2' }}</span>
+        </div>
+        <div class="flex justify-between text-2xl font-bold text-gray-800 pt-3 border-t-2 border-gray-200">
+          <span>{{ 'POS.CHECKOUT.TOTAL_DUE' | translate }}</span>
+          <span class="text-primary">SAR {{ getTotal() | number:'1.2-2' }}</span>
+        </div>
+      </div>
+
+      <!-- Loyalty Member (if applicable) -->
+      <div *ngIf="cart?.customer?.id" class="border-t border-gray-200 p-6 bg-green-50">
+        <div class="flex items-center gap-2 mb-2">
+          <i class="fas fa-star text-selectedobj"></i>
+          <span class="text-sm font-semibold text-gray-700">{{ 'POS.CHECKOUT.LOYALTY_MEMBER' | translate }}</span>
+        </div>
+        <p class="text-sm font-bold text-gray-800">{{ cart?.customer?.name }}</p>
+        <p class="text-xs text-gray-500">{{ 'POS.CHECKOUT.MEMBER_NO' | translate }} {{ cart?.customer?.id }}</p>
+      </div>
+    </div>
+
+    <!-- Right Side: Payment -->
+    <div class="flex-1 flex flex-col p-8">
+      
+      <!-- Payment Methods -->
+      <div class="mb-8">
+        <h3 class="text-lg font-bold text-gray-800 mb-4">{{ 'POS.CHECKOUT.SELECT_PAYMENT' | translate }}</h3>
+        <div class="grid grid-cols-3 gap-4">
+          <button
+            *ngFor="let option of paymentOptions"
+            (click)="selectPaymentMethod(option)"
+            [class.border-primary]="isPaymentMethodSelected(option)"
+            [class.bg-primary]="isPaymentMethodSelected(option)"
+            [class.border-gray-300]="!isPaymentMethodSelected(option)"
+            [class.bg-white]="!isPaymentMethodSelected(option)"
+            class="border-2 rounded-2xl p-8 hover:shadow-lg transition-all flex flex-col items-center justify-center gap-3">
+            <div 
+              [class.text-white]="isPaymentMethodSelected(option)"
+              [class.text-gray-500]="!isPaymentMethodSelected(option)"
+              class="text-5xl">
+              <i [class]="'fas ' + getPaymentIcon(option)"></i>
+            </div>
+            <span 
+              [class.text-white]="isPaymentMethodSelected(option)"
+              [class.text-gray-700]="!isPaymentMethodSelected(option)"
+              class="font-bold text-lg">
+              {{ getPaymentName(option) }}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Payment Area -->
+      <div class="flex-1 grid grid-cols-2 gap-8">
+        
+        <!-- Left Column: Amount & Quick Cash -->
+        <div class="flex flex-col gap-6">
+          <!-- Amount Tendered Display -->
+          <div class="bg-white border-2 border-selectedobj rounded-3xl p-8">
+            <label class="text-xs text-selectedobj font-bold uppercase tracking-wider mb-3 block">
+              {{ 'POS.CHECKOUT.AMOUNT_TENDERED' | translate }}
+            </label>
+            <div class="flex items-baseline">
+              <span class="text-2xl font-bold text-selectedobj me-3">$</span>
+              <span class="text-6xl font-bold text-primary">
+                {{ amountTendered || '0.00' }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Quick Cash Buttons -->
+          <div class="flex-1">
+            <label class="text-sm text-gray-600 font-bold uppercase tracking-wide mb-3 block">
+              {{ 'POS.CHECKOUT.QUICK_CASH' | translate }}
+            </label>
+            <div class="grid grid-cols-2 gap-4">
+              <button
+                *ngFor="let amount of quickCashAmounts"
+                (click)="setQuickCash(amount)"
+                class="bg-white border-2 border-gray-200 hover:border-primary hover:bg-purple-50 rounded-2xl py-6 font-bold text-gray-800 transition-all text-xl">
+                ${{ amount.toFixed(2) }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Change Due Display -->
+          <div 
+            *ngIf="amountTendered"
+            [class.bg-gradient-to-br]="true"
+            [class.from-green-50]="changeDue >= 0"
+            [class.to-green-100]="changeDue >= 0"
+            [class.border-green-300]="changeDue >= 0"
+            [class.from-red-50]="changeDue < 0"
+            [class.to-red-100]="changeDue < 0"
+            [class.border-red-300]="changeDue < 0"
+            class="border-2 rounded-3xl p-8">
+            <label class="text-xs font-bold uppercase tracking-wider mb-3 block"
+                   [class.text-green-700]="changeDue >= 0"
+                   [class.text-red-700]="changeDue < 0">
+              {{ changeDue >= 0 ? ('POS.CHECKOUT.CHANGE_DUE' | translate) : ('POS.CHECKOUT.AMOUNT_SHORT' | translate) }}
+            </label>
+            <div class="text-5xl font-bold"
+                 [class.text-green-600]="changeDue >= 0"
+                 [class.text-red-600]="changeDue < 0">
+              ${{ changeDue >= 0 ? changeDue.toFixed(2) : (changeDue * -1).toFixed(2) }}
+            </div>
+            <p *ngIf="changeDue < 0" class="text-sm text-red-600 mt-3 font-semibold">
+              <i class="fas fa-exclamation-circle me-2"></i>{{ 'POS.CHECKOUT.INSUFFICIENT' | translate }}
+            </p>
+          </div>
+        </div>
+
+        <!-- Right Column: Numberpad -->
+        <div class="flex flex-col">
+          <!-- Numberpad Grid -->
+          <div class="grid grid-cols-3 gap-4 flex-1">
+            <!-- Row 1 -->
+            <button (click)="addDigit('1')" class="numberpad-btn">1</button>
+            <button (click)="addDigit('2')" class="numberpad-btn">2</button>
+            <button (click)="addDigit('3')" class="numberpad-btn">3</button>
+            
+            <!-- Row 2 -->
+            <button (click)="addDigit('4')" class="numberpad-btn">4</button>
+            <button (click)="addDigit('5')" class="numberpad-btn">5</button>
+            <button (click)="addDigit('6')" class="numberpad-btn">6</button>
+            
+            <!-- Row 3 -->
+            <button (click)="addDigit('7')" class="numberpad-btn">7</button>
+            <button (click)="addDigit('8')" class="numberpad-btn">8</button>
+            <button (click)="addDigit('9')" class="numberpad-btn">9</button>
+            
+            <!-- Row 4 -->
+            <button (click)="addDigit('.')" class="numberpad-btn">.</button>
+            <button (click)="addDigit('0')" class="numberpad-btn">0</button>
+            <button (click)="clearAmount()" class="numberpad-btn bg-red-50 hover:bg-red-100 text-red-600">
+              <i class="fas fa-backspace text-2xl"></i>
+            </button>
+          </div>
+
+                   <!-- Complete Order Button -->
+          <button 
+            (click)="completeOrder()"
+            [disabled]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder"
+            [class.opacity-50]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder"
+            [class.cursor-not-allowed]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder"
+            class="mt-6 w-full bg-primary hover:bg-primary-dark text-white font-bold py-8 rounded-2xl transition-all shadow-xl text-xl flex items-center justify-center gap-3">
+            <ng-container *ngIf="!isCompletingOrder">
+              <i class="fas fa-check-circle text-3xl"></i>
+              <span>{{ 'POS.CHECKOUT.COMPLETE_ORDER' | translate }}</span>
+            </ng-container>
+            <ng-container *ngIf="isCompletingOrder">
+              <i class="fas fa-spinner fa-spin text-3xl"></i>
+              <span>{{ 'POS.CHECKOUT.PROCESSING' | translate }}</span>
+            </ng-container>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Invoice for Printing — positioned off-screen on screen, printed via @media print -->
+  <div *ngIf="showInvoice" class="invoice-print-section" style="position: fixed; top: -9999px; left: 0; width: 100%;">
+    <app-invoice
+      id="print-invoice"
+      (close)="closeInvoice()"
+      [cart]="cartSnapshot!">
+    </app-invoice>
+  </div>
+</div>
