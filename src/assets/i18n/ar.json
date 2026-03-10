@@ -1384,7 +1384,49 @@
   "Close Session":"إغلاق جلسة",
   "Need full control over your business operations?":"هل تحتاج إلى السيطرة الكاملة على عملياتك التجارية؟",
   "powers everything behind your POS.":"يدير كل شيء وراء نقاط البيع الخاصة بك.",
-  "NASPOS Backoffice":"NASPOS Backoffice"
+  "NASPOS Backoffice":"NASPOS Backoffice",
+  
+  "MENU_CONFIGURATION": {
+    "ADD_NEW_MENU": "إضافة قائمة جديدة",
+    "ADD_NEW_SUBMENU": "إضافة عنصر فرعي جديد",
+    "EDIT_MENU": "تعديل: {name}"
+  },
+  "Manage hierarchy and permissions for system navigation":"إدارة التسلسل الهرمي والصلاحيات لتصفح النظام",
+  "General Information":"المعلومات العامة",
+  "Display Order":"ترتيب العرض",
+  "Icon Selection":"اختيار الأيقونة",
+  "Selected:":"المحدد:",
+  "Behavior:":"السلوك:",
+  "Active Status":"الحالة النشطة",
+  "Enable this menu for all users":"تمكين هذه القائمة لجميع المستخدمين",
+  "Hide when no permissions":"إخفاء عندما لا توجد صلاحيات",
+  "Invisible to unauthorized users":"غير مرئي للمستخدمين غير المصرح لهم",
+  "Show in Sidebar":"عرض في الشريط الجانبي",
+  "Add to main navigation menu":"إضافة إلى قائمة التنقل الرئيسية",
+  "Permission Assignment":"تعيين الصلاحيات",
+  "permission":"صلاحية",
+  "Select All":"تحديد الجميع",
+  "Clear": "مسح",
+  "Loading permissions...":"جارٍ تحميل الصلاحيات...",
+  "No permissions match":"لا توجد صلاحيات تطابق بحثك.",
+  "Menu saved successfully! Redirecting...":"تم حفظ القائمة بنجاح! إعادة التوجيه...",
+  "Delete Menu":"حذف القائمة",
+  "Submenu Name":"اسم القائمة الفرعية",
+  "Parent Menu":"القائمة الأم",
+  "Parent route pre-filled. Edit to set the full submenu path.":"تم تعبئة المسار الأم مسبقًا. قم بتحريره لتعيين المسار الكامل للقائمة الفرعية.",
+  "Visual Representation":"التمثيل المرئي",
+  "Permission Mapping":"تعيين الصلاحيات",
+  "Enable or disable this entry":"تمكين أو تعطيل هذا الإدخال",
+  "Visible in main navigation":"مرئي في التنقل الرئيسي",
+   "Save Menu":"حفظ القائمة",
+   "Saving...":"جارٍ الحفظ...",
+   "Security Lock":"قفل الأمان",
+   "Sidebar Preview":"معاينة الشريط الجانبي",
+   "Dashboard":"لوحة القيادة",
+   "Storage Units":"وحدات التخزين",
+   "Employee Directory":"دليل الموظفين"
+   
+
 
    
   

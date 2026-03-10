@@ -1358,6 +1358,11 @@
       "SAVE_FLOW_STEP_3": "Link all permissions to the module",
       "HIERARCHY_RULE": "Hierarchy Rule",
       "HIERARCHY_RULE_DESC": "Modules are the top-level containers. Menus and submenus can only be nested under an existing Module."
-    }
+    },
+    "MENU_CONFIGURATION": {
+    "ADD_NEW_MENU": "Add New Menu",
+    "ADD_NEW_SUBMENU": "Add New Submenu",
+    "EDIT_MENU": "Edit: {name}"
+  }
   }
 }
