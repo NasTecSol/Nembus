@@ -3,15 +3,23 @@
   <div class="flex items-center justify-between p-4 border-b border-gray-200">
     <div class="flex items-center gap-2">
       <i class="fas fa-shopping-cart text-primary text-xl"></i>
-      <h3 class="text-lg font-bold">Active Cart ({{ cart.totalQuantity }})</h3>
+      <h3 class="text-lg font-bold">{{ 'POS.CART.ACTIVE_CART' | translate }} ({{ cart.totalQuantity }})</h3>
     </div>
-    <button 
-      *ngIf="cart.items.length > 0"
-      (click)="showCartModal()"
-      class="text-red-600 hover:text-red-700 text-sm font-semibold flex items-center gap-1">
-      <i class="fas fa-trash-alt"></i>
-      Clear
-    </button>
+    <div class="flex items-center gap-4">
+      <button 
+        (click)="toggleAbandonedOrdersView()"
+        class="text-blue-600 hover:text-blue-700 text-sm font-semibold flex items-center gap-1">
+        <i class="fas fa-list"></i>
+        {{ 'POS.CART.DRAFT_ORDERS' | translate }}
+      </button>
+      <button 
+        *ngIf="cart.items.length > 0"
+        (click)="showCartModal()"
+        class="text-red-600 hover:text-red-700 text-sm font-semibold flex items-center gap-1">
+        <i class="fas fa-trash-alt"></i>
+        {{ 'POS.CART.CLEAR' | translate }}
+      </button>
+    </div>
   </div>
 
   <!-- Customer Section -->
@@ -23,14 +31,14 @@
         <div class="w-10 h-10 bg-primary rounded-full flex items-center justify-center">
           <i class="fas fa-user text-white"></i>
         </div>
-        <div class="text-left">
-          <p class="text-xs text-gray-500">Customer</p>
+        <div class="text-start">
+          <p class="text-xs text-gray-500">{{ 'POS.CART.CUSTOMER' | translate }}</p>
           <p class="font-semibold text-gray-800">
-            {{ customer?.name || 'Add Customer' }}
+            {{ customer?.name || ('POS.CART.ADD_CUSTOMER' | translate) }}
           </p>
         </div>
       </div>
-      <i class="fas fa-chevron-right text-gray-400"></i>
+      <i class="fas fa-chevron-end text-gray-400"></i>
     </button>
   </div>
 
@@ -38,9 +46,9 @@
   <div *ngIf="activeTab === 'customer'" class="absolute inset-0 bg-white z-10 flex flex-col overflow-hidden">
     <div class="p-4 border-b border-gray-200 flex items-center gap-3 flex-shrink-0">
       <button (click)="toggleCartView()" class="text-gray-600">
-        <i class="fas fa-arrow-left text-xl"></i>
+        <i class="fas fa-arrow-start text-xl"></i>
       </button>
-      <h3 class="text-lg font-bold">Add Customer</h3>
+      <h3 class="text-lg font-bold">{{ 'POS.CART.ADD_CUSTOMER' | translate }}</h3>
     </div>
     <div class="p-4 flex-1 overflow-y-auto">
       <app-add-customer
@@ -55,9 +63,9 @@
   <div *ngIf="activeTab === 'discount'" class="absolute inset-0 bg-white z-10 flex flex-col overflow-hidden">
     <div class="p-4 border-b border-gray-200 flex items-center gap-3 flex-shrink-0">
       <button (click)="toggleCartView()" class="text-gray-600">
-        <i class="fas fa-arrow-left text-xl"></i>
+        <i class="fas fa-arrow-start text-xl"></i>
       </button>
-      <h3 class="text-lg font-bold">Discounts & Offers</h3>
+      <h3 class="text-lg font-bold">{{ 'POS.CART.DISCOUNTS_OFFERS' | translate }}</h3>
     </div>
     <div class="p-4 flex-1 overflow-y-auto">
       <app-discounts
@@ -67,13 +75,30 @@
     </div>
   </div>
 
+  <!-- Abandoned Orders Component (Full View) -->
+  <div *ngIf="activeTab === 'abandoned_orders'" class="absolute inset-0 bg-white z-10 flex flex-col overflow-hidden">
+    <div class="p-4 border-b border-gray-200 flex items-center justify-between flex-shrink-0">
+      <div class="flex items-center gap-3">
+        <button (click)="toggleCartView()" class="text-gray-600">
+          <i class="fas fa-arrow-start text-xl"></i>
+        </button>
+        <h3 class="text-lg font-bold">{{ 'POS.CART.ABANDONED_ORDERS' | translate }}</h3>
+      </div>
+    </div>
+    <div class="flex-1 overflow-hidden">
+      <app-abandoned-orders
+        (clearActive)="onClearActiveTab()"
+      ></app-abandoned-orders>
+    </div>
+  </div>
+
   <!-- Cart Items List (Scrollable) -->
   <div *ngIf="isCartView" class="flex-1 overflow-y-auto p-4">
     <!-- Empty Cart State -->
     <div *ngIf="cart.items.length === 0" class="flex flex-col items-center justify-center h-full text-center py-12">
       <i class="fas fa-shopping-cart text-6xl text-gray-300 mb-4"></i>
-      <p class="text-gray-500 text-lg font-semibold">Your cart is empty</p>
-      <p class="text-gray-400 text-sm mt-2">Add products to get started</p>
+      <p class="text-gray-500 text-lg font-semibold">{{ 'POS.CART.CART_EMPTY' | translate }}</p>
+      <p class="text-gray-400 text-sm mt-2">{{ 'POS.CART.CART_EMPTY_DESC' | translate }}</p>
     </div>
 
     <!-- Cart Items -->
@@ -93,7 +118,7 @@
           <!-- Product Info -->
           <div class="flex-1 min-w-0">
             <h4 class="font-bold text-gray-800 text-sm truncate">{{ item.name }}</h4>
-            <p class="text-xs text-gray-500 truncate">SKU: {{ item.barcode || item.itemNo }}</p>
+            <p class="text-xs text-gray-500 truncate">{{ 'POS.CART.SKU' | translate }} {{ item.barcode || item.itemNo }}</p>
             <p *ngIf="item.size" class="text-xs text-gray-500">{{ item.size }}</p>
             
             <!-- Quantity Controls -->
@@ -136,30 +161,30 @@
         <div class="w-10 h-10 bg-primary rounded-full flex items-center justify-center">
           <i class="fas fa-tag text-white"></i>
         </div>
-        <div class="text-left">
-          <p class="text-xs text-gray-500">Discount & Offers</p>
-          <p class="font-semibold text-green-600">{{ cart.discount }}% OFF</p>
+        <div class="text-start">
+          <p class="text-xs text-gray-500">{{ 'POS.CART.DISCOUNTS_OFFERS' | translate }}</p>
+          <p class="font-semibold text-green-600">{{ cart.discount }}{{ 'POS.CART.DISCOUNT_OFF' | translate }}</p>
         </div>
       </div>
-      <i class="fas fa-chevron-right text-gray-400"></i>
+      <i class="fas fa-chevron-end text-gray-400"></i>
     </button>
 
     <!-- Summary Breakdown -->
     <div class="space-y-2 text-sm">
       <div class="flex justify-between text-gray-600">
-        <span>Subtotal</span>
+        <span>{{ 'POS.CART.SUBTOTAL' | translate }}</span>
         <span>SAR {{ displaySubtotal | number:'1.2-2' }}</span>
       </div>
       <div class="flex justify-between text-gray-600">
-        <span>Tax (VAT)</span>
+        <span>{{ 'POS.CART.TAX_VAT' | translate }}</span>
         <span>SAR {{ displayTax | number:'1.2-2' }}</span>
       </div>
        <div class="flex justify-between text-green-600">
-        <span>Discount</span>
+        <span>{{ 'POS.CART.DISCOUNT' | translate }}</span>
         <span>-SAR {{ displayDiscount | number:'1.2-2' }}</span>
       </div>
       <div class="flex justify-between text-lg font-bold text-gray-800 pt-2 border-t border-gray-200">
-        <span>Total</span>
+        <span>{{ 'POS.CART.TOTAL' | translate }}</span>
         <span class="text-primary">SAR {{ displayTotal | number:'1.2-2' }}</span>
       </div>
     </div>
@@ -167,10 +192,10 @@
     <!-- Action Buttons -->
     <div class="flex gap-2">
       <button 
-        (click)="showCartModal()"
+        (click)="parkSale()"
         class="flex-1 px-4 py-3 bg-gray-100 text-gray-700 rounded-lg font-semibold hover:bg-gray-200 transition-colors flex items-center justify-center gap-2">
         <i class="fas fa-tag"></i>
-        Park Sale
+        {{ 'POS.CART.PARK_SALE' | translate }}
       </button>
     </div>
 
@@ -182,12 +207,12 @@
       [class.cursor-not-allowed]="!cart.customer?.name || isCheckingOut"
       class="w-full bg-primary hover:bg-primary-dark text-white font-bold py-4 rounded-lg transition-all flex items-center justify-center gap-2 shadow-lg">
       <ng-container *ngIf="!isCheckingOut">
-        <span>Proceed to Payment (F9)</span>
-        <i class="fas fa-arrow-right"></i>
+        <span>{{ 'POS.CART.PROCEED_PAYMENT' | translate }} (F9)</span>
+        <i class="fas fa-arrow-end"></i>
       </ng-container>
       <ng-container *ngIf="isCheckingOut">
         <i class="fas fa-circle-notch fa-spin"></i>
-        <span>Processing…</span>
+        <span>{{ 'POS.CART.PROCESSING' | translate }}</span>
       </ng-container>
     </button>
   </div>
@@ -196,7 +221,7 @@
   <app-confirm-modal
     [showModal]="isCartModalVisible"
     (close)="isCartModalVisible = false"
-    [title]="'Clear Cart'"
-    [message]="'Are you sure you want to empty the cart? You can also park this order.'"
+    [title]="'POS.CART.CLEAR_CART_TITLE' | translate"
+    [message]="'POS.CART.CLEAR_CART_MSG' | translate"
   />
 </div>

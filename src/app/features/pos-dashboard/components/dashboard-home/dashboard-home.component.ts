@@ -9,6 +9,7 @@ import { CloseSessionModalComponent } from "../close-session-modal/close-session
 import { SalesMode, StoreService } from '../../../../core/services/store.service';
 import { HeaderService } from '../../../../core/services/header.service';
 import { formatLocalTime, calculateDuration } from '../../../../core/utils/date-time.utils';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 interface QuickStat {
   label: string;
@@ -46,7 +47,7 @@ interface LowStockAlert {
 @Component({
   selector: 'app-dashboard-home',
   standalone: true,
-  imports: [CommonModule, CashierSessionModalComponent, CloseSessionModalComponent],
+  imports: [CommonModule, CashierSessionModalComponent, CloseSessionModalComponent, TranslateModule],
   templateUrl: './dashboard-home.component.html',
 })
 export class DashboardHomeComponent implements OnInit {
@@ -90,7 +91,8 @@ export class DashboardHomeComponent implements OnInit {
     private sessionService: CashierSessionService,
     private authService: AuthService,
     private storeService: StoreService,
-    private headerService: HeaderService
+    private headerService: HeaderService,
+    private translate: TranslateService
   ) {}
 
   async ngOnInit(): Promise<void> {
@@ -448,7 +450,9 @@ export class DashboardHomeComponent implements OnInit {
   }
 
   getSessionActionLabel(): string {
-    return this.hasActiveSession ? 'Close Session' : 'Start Session';
+    return this.hasActiveSession
+      ? this.translate.instant('POS.CLOSE_SESSION.CLOSE_SESSION_BTN')
+      : this.translate.instant('POS.SESSION_MODAL.START_SESSION');
   }
 
   getSessionActionIcon(): string {
@@ -498,7 +502,9 @@ export class DashboardHomeComponent implements OnInit {
   }
 
   getStatusLabel(status: string): string {
-    return status === 'paid' ? 'Paid' : 'On Credit';
+    return status === 'paid'
+      ? this.translate.instant('POS.DASHBOARD.PAID')
+      : this.translate.instant('POS.DASHBOARD.ON_CREDIT');
   }
 
   getTypeClass(type: string): string {

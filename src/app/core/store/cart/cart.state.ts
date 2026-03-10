@@ -16,6 +16,7 @@ import {
   SetCartId,
   SetOrderId,
   RefreshCartTotals,
+  LoadCartItems,
 } from './cart.actions';
 
 @State<CartStateModel>({
@@ -180,6 +181,15 @@ updateItem(ctx: StateContext<CartStateModel>, action: UpdateItem) {
         action: UpdateCustomerInfo
     ): void {
         ctx.patchState({ customer: action.customer });
+    }
+
+    @Action(LoadCartItems)
+    loadCartItems(
+        ctx: StateContext<CartStateModel>,
+        action: LoadCartItems
+    ): void {
+        const state = ctx.getState();
+        this.recalculateTotals(ctx, action.items);
     }
 
     @Action(SetCartId)

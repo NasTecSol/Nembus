@@ -10,10 +10,11 @@ import { UpdateCustomerInfo, SetCartId } from '../../../../core/store/cart/cart.
 import { CustomerInfo } from '../../../../core/store/cart/cart.model';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
+import { TranslateModule } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-add-customer',
-    imports: [CommonModule, FormsModule],
+    imports: [CommonModule, FormsModule, TranslateModule],
     templateUrl: './add-customer.component.html',
 })
 export class AddCustomerComponent implements OnInit {

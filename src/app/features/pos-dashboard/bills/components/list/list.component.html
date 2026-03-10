@@ -6,19 +6,19 @@
        <table class="bill-table">
       <thead>
         <tr>
-          <th>Bill No</th>
-          <th>Amount</th>
-          <th>User</th>
-          <th>Payment Method</th>
-          <th>Date & Time</th>
-          <th>Description</th>
+          <th>{{ 'POS.BILLS.BILL_NO' | translate }}</th>
+          <th>{{ 'POS.BILLS.AMOUNT' | translate }}</th>
+          <th>{{ 'POS.BILLS.USER' | translate }}</th>
+          <th>{{ 'POS.BILLS.PAYMENT_METHOD' | translate }}</th>
+          <th>{{ 'POS.BILLS.DATE_TIME' | translate }}</th>
+          <th>{{ 'POS.BILLS.DESCRIPTION' | translate }}</th>
         </tr>
       </thead>
       <tbody>
         <tr *ngIf="bills.length === 0 ">
           <td colspan="6" class="border-b-0">
             <div class="flex flex-col items-center justify-center py-32">
-              <p class="text-3xl">No Bill</p>
+              <p class="text-3xl">{{ 'POS.BILLS.NO_BILL' | translate }}</p>
               <div>
                 <img src="./assets/images/no-bill.svg" />
               </div>
@@ -30,19 +30,19 @@
           [ngClass]="{'bg-primary text-white transition duration-300':selectedBill===bill}"
           >
             <td class="text-default-black"
-              [ngClass]="{'rounded-s-lg text-white':selectedBill===bill}">
+              [ngClass]="{'rounded-ss-lg text-white':selectedBill===bill}">
               {{ bill.billNo }}
             </td>
             <td>{{ bill.amount }}</td>
             <td>{{ bill.user }}</td>
             <td>{{ bill.paymentMethod }}</td>
             <td>{{ bill.dateTime }}</td>
-            <td [ngClass]="{'rounded-e-lg':selectedBill===bill}"> {{bill.description}} </td>
+            <td [ngClass]="{'rounded-ee-lg':selectedBill===bill}"> {{bill.description}} </td>
         </tr>
       </tbody>
     </table>
     <div class="flex-box-row py-6">
-      <button class="btn-primary px-8">Load More</button>
+      <button class="btn-primary px-8">{{ 'POS.BILLS.LOAD_MORE' | translate }}</button>
     </div>
   </div>
     </div>
