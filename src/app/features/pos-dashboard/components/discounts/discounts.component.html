@@ -1,7 +1,7 @@
 <div>
   <!-- Section Header -->
   <h3 class="text-xl font-bold my-1">
-    Discounts & Offers
+    {{ 'POS.DISCOUNTS.TITLE' | translate }}
   </h3>
 
   <!-- Tabs -->
@@ -15,7 +15,7 @@
       <span class="block">
         <i class="fa fa-percentage text-2xl"></i>
       </span>
-      <span class="block">Discounts</span>
+      <span class="block">{{ 'POS.DISCOUNTS.TAB_DISCOUNTS' | translate }}</span>
     </button>
 
     <!-- Coupon Tab -->
@@ -27,7 +27,7 @@
       <span class="block">
         <i class="fa fa-ticket text-2xl"></i>
       </span>
-      <span class="block">Coupons</span>
+      <span class="block">{{ 'POS.DISCOUNTS.TAB_COUPONS' | translate }}</span>
     </button>
 
     <!-- Rewards Tab -->
@@ -39,7 +39,7 @@
       <span class="block">
         <i class="fa fa-gift text-2xl"></i>
       </span>
-      <span class="block">Rewards Points</span>
+      <span class="block">{{ 'POS.DISCOUNTS.TAB_REWARDS' | translate }}</span>
     </button>
 
     <!-- Promotions Tab -->
@@ -51,7 +51,7 @@
       <span class="block">
         <i class="fa fa-bullhorn text-2xl"></i>
       </span>
-      <span class="block">Promotions</span>
+      <span class="block">{{ 'POS.DISCOUNTS.TAB_PROMOTIONS' | translate }}</span>
     </button>
   </div>
 
@@ -63,7 +63,7 @@
       class="btn-primary w-full rounded-2xl py-3"
       (click)="isSelectOffer = true"
     >
-      Enter Manually <i class="fa fa-rotate text-xl ml-2"></i>
+      {{ 'POS.DISCOUNTS.ENTER_MANUALLY' | translate }} <i class="fa fa-rotate text-xl ms-2"></i>
     </button>
 
     <div *ngIf="isSelectOffer">
@@ -71,12 +71,12 @@
       class="btn-primary w-full rounded-2xl py-4 bg-secondary text-primary"
       (click)="isSelectOffer = false"
     >
-      Select Offer <i class="fa fa-rotate text-xl ml-2"></i>
+      {{ 'POS.DISCOUNTS.SELECT_OFFER' | translate }} <i class="fa fa-rotate text-xl ms-2"></i>
     </button>
 
     <!-- Manual input field -->
     <input
-      class="custom-input bg-secondary text-primary text-3xl rounded-2xl border-0 text-right py-4 px-4"
+      class="custom-input bg-secondary text-primary text-3xl rounded-2xl border-0 text-end py-4 px-4"
         type="text"
         [(ngModel)]="amount"
         readonly
@@ -112,7 +112,7 @@
       class="custom-input bg-secondary text-[#838383] text-base rounded-2xl border-0 py-4 px-4"
       type="text"
       name="coupon"
-      placeholder="Select or Search Coupons"
+      [placeholder]="'POS.DISCOUNTS.SEARCH_COUPONS' | translate"
       value=""
     />
 
@@ -135,7 +135,7 @@
 
   <!-- Rewards Tab Content -->
   <div *ngIf="discountActiveTab === 'Rewards'" class="my-3">
-    <h3>Rewards Point tab Content</h3>
+    <h3>{{ 'POS.DISCOUNTS.REWARDS_CONTENT' | translate }}</h3>
   </div>
 
   <!-- Promotions Tab Content -->
@@ -145,7 +145,7 @@
       class="custom-input bg-secondary text-[#838383] text-base rounded-2xl border-0 py-4 px-4"
       type="text"
       name="promotion"
-      placeholder="Select or Search Promotions"
+      [placeholder]="'POS.DISCOUNTS.SEARCH_PROMOTIONS' | translate"
       value=""
     />
 

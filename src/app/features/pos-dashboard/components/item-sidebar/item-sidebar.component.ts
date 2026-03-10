@@ -23,6 +23,7 @@ import {
 import { ToastrService } from 'ngx-toastr';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
+import { TranslateModule } from '@ngx-translate/core'; 
 
 @Component({
     selector: 'app-item-sidebar',
@@ -34,6 +35,7 @@ import { NavPermissionService } from '../../../../core/services/nav-permission.s
         DiscountsComponent,
         ConfirmModalComponent,
         AbandonedOrdersComponent,
+        TranslateModule
     ],
     templateUrl: './item-sidebar.component.html',
 })

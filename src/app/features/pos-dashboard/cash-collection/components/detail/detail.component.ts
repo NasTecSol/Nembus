@@ -2,11 +2,11 @@ import { CommonModule, Location } from "@angular/common";
 import { Component, OnInit } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router, ActivatedRoute } from "@angular/router";
-
+import { TranslateModule } from "@ngx-translate/core";
 
 @Component({
   selector: "app-detail",
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: "./detail.component.html",
 })
 export class DetailComponent {

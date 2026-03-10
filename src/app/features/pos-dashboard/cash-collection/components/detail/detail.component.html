@@ -3,7 +3,7 @@
     <div class="mx-2">
       
       <div class="flex flex-col items-center justify-center md:flex-row md:justify-between">
-        <h3 class="text-primary my-3 text-xl font-bold">Submit Cash Collection</h3>
+        <h3 class="text-primary my-3 text-xl font-bold">{{ 'POS.CASH_COLLECTION.SUBMIT_TITLE' | translate }}</h3>
       </div>
 
       <hr />
@@ -11,9 +11,9 @@
       <!-- Cash Total Section -->
       <div class="my-4">
         <p class="flex items-center gap-8">
-          <span class="font-bold">Cash</span>
+          <span class="font-bold">{{ 'POS.CASH_COLLECTION.CASH' | translate }}</span>
           <span class="text-slate-gray">
-            Total:&nbsp;&nbsp;<span class="font-bold text-black">5000</span>
+            {{ 'POS.CASH_COLLECTION.TOTAL' | translate }}&nbsp;&nbsp;<span class="font-bold text-black">5000</span>
           </span>
         </p>
       </div>
@@ -21,8 +21,8 @@
       <!-- Cash Notes Grid -->
       <div class="my-9 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-7">
         <div *ngFor="let note of notes" class="flex-box-row border-white-light rounded-lg border-1 px-4 py-2">
-          <div class="border-white-light w-50 border-r-1 text-center">
-            <p class="mr-10">{{note.quantity}}</p>
+          <div class="border-white-light w-50 border-e-1 text-center">
+            <p class="me-10">{{note.quantity}}</p>
           </div>
           <div class="w-50 text-center">
             <p class="text-slate-gray">&times;{{note.denomination}}</p>
@@ -33,9 +33,9 @@
       <!-- Credit Card Total -->
       <div class="my-4">
         <p class="flex items-center gap-8">
-          <span class="font-bold">Credit Card</span>
+          <span class="font-bold">{{ 'POS.CASH_COLLECTION.CREDIT_CARD' | translate }}</span>
           <span class="text-slate-gray">
-            Total:&nbsp;&nbsp;<span class="font-bold text-black">5000</span>
+            {{ 'POS.CASH_COLLECTION.TOTAL' | translate }}&nbsp;&nbsp;<span class="font-bold text-black">5000</span>
           </span>
         </p>
       </div>
@@ -43,8 +43,8 @@
       <!-- Credit Card Grid -->
       <div class="my-9 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-6">
         <div *ngFor="let card of creditCards " class="flex-box-row border-white-light rounded-lg border-1 px-4 py-2">
-          <div class="border-white-light w-50 border-r-1 text-center">
-            <p class="mr-10">{{card.amount}}</p>
+          <div class="border-white-light w-50 border-e-1 text-center">
+            <p class="me-10">{{card.amount}}</p>
           </div>
           <div class="w-50 text-center">
             <p class="text-slate-gray">{{card.cardType}}</p>
@@ -55,9 +55,9 @@
       <!-- Receipts & Coupons Total -->
       <div class="my-4">
         <p class="flex items-center gap-8">
-          <span class="font-bold">Receipts & Coupons</span>
+          <span class="font-bold">{{ 'POS.CASH_COLLECTION.RECEIPTS_COUPONS' | translate }}</span>
           <span class="text-slate-gray">
-            Total:&nbsp;&nbsp;<span class="font-bold text-black">5000</span>
+            {{ 'POS.CASH_COLLECTION.TOTAL' | translate }}&nbsp;&nbsp;<span class="font-bold text-black">5000</span>
           </span>
         </p>
       </div>
@@ -65,11 +65,11 @@
       <!-- Receipts Grid -->
       <div class="my-9 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-6">
         <div class="flex-box-row border-white-light rounded-lg border-1 px-4 py-2">
-          <div class="border-white-light w-50 border-r-1 text-center">
+          <div class="border-white-light w-50 border-e-1 text-center">
             <p>1000</p>
           </div>
           <div class="w-50 text-center">
-            <p class="text-slate-gray">Total</p>
+            <p class="text-slate-gray">{{ 'POS.CASH_COLLECTION.TOTAL' | translate }}</p>
           </div>
         </div>
       </div>
@@ -80,13 +80,13 @@
       <div class="flex-box-row-between my-4">
         <!-- Left Column -->
         <p class="flex items-center gap-2">
-          <span class="text-slate-gray">Leftover Amount:</span>
+          <span class="text-slate-gray">{{ 'POS.CASH_COLLECTION.LEFTOVER_AMOUNT' | translate }}</span>
           <span class="font-bold text-xl">1000</span>
         </p>
 
         <!-- Right Column -->
         <div class="flex items-center gap-2">
-          <p class="text-slate-gray">Net Total Amount:</p>
+          <p class="text-slate-gray">{{ 'POS.CASH_COLLECTION.NET_TOTAL' | translate }}</p>
           <p class="font-bold text-xl">8500</p>
         </div>
       </div>
@@ -95,7 +95,7 @@
     <!-- Action Buttons -->
     <div class="my-5 flex-box-row">
       <button class="btn-submit py-3">
-        Submit Cash Collection
+        {{ 'POS.CASH_COLLECTION.SUBMIT_BTN' | translate }}
       </button>
     </div>
   </div>

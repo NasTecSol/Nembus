@@ -14,6 +14,7 @@ import { CartUIService } from '../../../../core/services/cart-ui.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { Subscription } from 'rxjs';
 import { HeaderService } from '../../../../core/services/header.service';
+import { TranslateModule } from '@ngx-translate/core';
 
 interface Category {
     id: number;
@@ -32,7 +33,7 @@ interface UOMConversion {
 @Component({
     selector: 'app-itemsgrid',
     standalone: true,
-    imports: [CommonModule, ItemSidebarComponent, FormsModule],
+    imports: [CommonModule, ItemSidebarComponent, FormsModule, TranslateModule],
     templateUrl: './itemsgrid.component.html',
 })
 export class ItemsgridComponent implements OnInit, OnDestroy {

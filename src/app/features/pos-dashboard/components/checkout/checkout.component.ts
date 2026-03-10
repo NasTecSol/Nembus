@@ -12,11 +12,12 @@ import { CartApiService } from '../../../../core/services/cart-api.service';
 import { ToastrService } from 'ngx-toastr';
 import { InvoiceComponent } from '../invoice/invoice.component';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
+import { TranslateModule } from '@ngx-translate/core';
 
 @Component({
   selector: 'app-checkout',
   standalone: true,
-  imports: [CommonModule, FormsModule, InvoiceComponent],
+  imports: [CommonModule, FormsModule, InvoiceComponent, TranslateModule],
   templateUrl: './checkout.component.html',
 })
 export class CheckoutComponent implements OnInit, OnDestroy {

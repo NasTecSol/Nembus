@@ -3,11 +3,12 @@ import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { ToastrService } from 'ngx-toastr';
+import { TranslateModule } from '@ngx-translate/core';
 
 @Component({
   selector: 'app-cashier-session-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TranslateModule],
   template: `
     <div 
       *ngIf="isVisible" 
@@ -21,31 +22,31 @@ import { ToastrService } from 'ngx-toastr';
         <!-- Header -->
         <div class="flex items-center justify-between mb-4">
           <h2 class="text-2xl font-bold text-gray-800">
-            <i class="fas fa-cash-register text-primary mr-2"></i>
-            Start Cashier Session
+            <i class="fas fa-cash-register text-primary me-2"></i>
+            {{ 'POS.SESSION_MODAL.TITLE' | translate }}
           </h2>
         </div>
 
         <!-- Info Alert -->
         <div class="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
           <p class="text-sm text-blue-700">
-            <i class="fas fa-info-circle mr-2"></i>
-            You must start a session before accessing the POS system.
+            <i class="fas fa-info-circle me-2"></i>
+            {{ 'POS.SESSION_MODAL.INFO_ALERT' | translate }}
           </p>
         </div>
 
         <!-- Session Info -->
         <div class="mb-4 space-y-2">
           <div class="flex justify-between text-sm">
-            <span class="text-gray-600">Cashier:</span>
-            <span class="font-semibold text-gray-800">{{ cashierName || 'Unknown' }}</span>
+            <span class="text-gray-600">{{ 'POS.SESSION_MODAL.CASHIER' | translate }}</span>
+            <span class="font-semibold text-gray-800">{{ cashierName || ('POS.SESSION_MODAL.UNKNOWN' | translate) }}</span>
           </div>
           <div class="flex justify-between text-sm">
-            <span class="text-gray-600">Terminal:</span>
-            <span class="font-semibold text-gray-800">Terminal {{ terminalId || 'N/A' }}</span>
+            <span class="text-gray-600">{{ 'POS.SESSION_MODAL.TERMINAL' | translate }}</span>
+            <span class="font-semibold text-gray-800">{{ 'POS.SESSION_MODAL.TERMINAL' | translate }} {{ terminalId || ('POS.SESSION_MODAL.NA' | translate) }}</span>
           </div>
           <div class="flex justify-between text-sm">
-            <span class="text-gray-600">Date:</span>
+            <span class="text-gray-600">{{ 'POS.SESSION_MODAL.DATE' | translate }}</span>
             <span class="font-semibold text-gray-800">{{ currentDate }}</span>
           </div>
         </div>
@@ -53,7 +54,7 @@ import { ToastrService } from 'ngx-toastr';
         <!-- Opening Balance Input -->
         <div class="mb-6">
           <label for="openingBalance" class="block text-sm font-medium text-gray-700 mb-2">
-            Opening Balance (SAR) <span class="text-red-500">*</span>
+            {{ 'POS.SESSION_MODAL.OPENING_BALANCE_LABEL' | translate }} <span class="text-red-500">*</span>
           </label>
           <input
             id="openingBalance"
@@ -63,18 +64,18 @@ import { ToastrService } from 'ngx-toastr';
             [(ngModel)]="openingBalance"
             [disabled]="isLoading"
             class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-lg"
-            placeholder="Enter opening balance (e.g., 1000.00)"
+            [placeholder]="'POS.SESSION_MODAL.OPENING_BALANCE_PLACEHOLDER' | translate"
             (keyup.enter)="onStartSession()"
           />
           <p class="mt-1 text-xs text-gray-500">
-            Enter the cash amount in your drawer at the start of the shift
+            {{ 'POS.SESSION_MODAL.OPENING_BALANCE_HINT' | translate }}
           </p>
         </div>
 
         <!-- Error Message -->
         <div *ngIf="errorMessage" class="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
           <p class="text-sm text-red-700">
-            <i class="fas fa-exclamation-triangle mr-2"></i>
+            <i class="fas fa-exclamation-triangle me-2"></i>
             {{ errorMessage }}
           </p>
         </div>
@@ -89,12 +90,12 @@ import { ToastrService } from 'ngx-toastr';
             class="flex-1 bg-primary text-white px-6 py-3 rounded-lg font-semibold hover:bg-primary-dark transition-colors"
           >
             <span *ngIf="!isLoading">
-              <i class="fas fa-play-circle mr-2"></i>
-              Start Session
+              <i class="fas fa-play-circle me-2"></i>
+              {{ 'POS.SESSION_MODAL.START_SESSION' | translate }}
             </span>
             <span *ngIf="isLoading">
-              <i class="fas fa-spinner fa-spin mr-2"></i>
-              Starting...
+              <i class="fas fa-spinner fa-spin me-2"></i>
+              {{ 'POS.SESSION_MODAL.STARTING' | translate }}
             </span>
           </button>
 
@@ -106,14 +107,14 @@ import { ToastrService } from 'ngx-toastr';
             [class.cursor-not-allowed]="isLoading"
             class="px-6 py-3 border border-gray-300 rounded-lg font-semibold hover:bg-gray-50 transition-colors"
           >
-            Cancel
+            {{ 'POS.SESSION_MODAL.CANCEL' | translate }}
           </button>
         </div>
 
         <!-- Note -->
         <p class="mt-4 text-xs text-gray-500 text-center">
-          <i class="fas fa-lock mr-1"></i>
-          This session will be tracked for accounting purposes
+          <i class="fas fa-lock me-1"></i>
+          {{ 'POS.SESSION_MODAL.SESSION_TRACKED' | translate }}
         </p>
       </div>
     </div>

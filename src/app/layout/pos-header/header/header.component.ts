@@ -24,11 +24,12 @@ import { ClearCart } from '../../../core/store/cart/cart.actions';
 import { CloseSessionModalComponent } from "../../../features/pos-dashboard/components/close-session-modal/close-session-modal.component";
 import { CashierSessionModalComponent } from "../../../features/pos-dashboard/components/cashier-session-modal/cashier-session-modal.component";
 import { NavMenuItem, NavPermissionService } from '../../../core/services/nav-permission.service';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [RouterLink, CommonModule, CloseSessionModalComponent, CashierSessionModalComponent],
+  imports: [RouterLink, CommonModule, CloseSessionModalComponent, CashierSessionModalComponent, TranslateModule],
   templateUrl: './header.component.html',
 })
 export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
@@ -76,6 +77,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     private cartUIService: CartUIService,
     private store: Store,
     private navPermission: NavPermissionService,
+    private translateService: TranslateService,
     @Inject(DOCUMENT) private document: Document
   ) {}
 
@@ -448,6 +450,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   private applyLanguageSettings(language: 'en' | 'ar'): void {
     this.document.documentElement.lang = language;
     this.document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+    this.translateService.use(language);  // ← actually switch the translate pipe
   }
 
   private focusSearchInput(selectExisting: boolean = false): void {

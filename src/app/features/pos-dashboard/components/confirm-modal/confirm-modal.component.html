@@ -19,13 +19,13 @@
 
     <div class="w-full flex-box-row-between px-10">
       <button class="btn-primary" (click)="makeDraftOrder()">
-        <i class="fa fa-firstdraft text-xl"></i> Draft Order
+        <i class="fa fa-firstdraft text-xl"></i> {{ 'POS.CONFIRM_MODAL.DRAFT_ORDER' | translate }}
       </button>
       <button
         class="btn-primary bg-red text-white text-nowrap"
         (click)="emptyCart()"
       >
-        <i class="fa fa-shopping-cart text-xl"></i> Empty Cart
+        <i class="fa fa-shopping-cart text-xl"></i> {{ 'POS.CONFIRM_MODAL.EMPTY_CART' | translate }}
       </button>
     </div>
    </div>
