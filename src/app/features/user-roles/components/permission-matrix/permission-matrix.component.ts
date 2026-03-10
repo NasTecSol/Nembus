@@ -500,9 +500,10 @@ export class PermissionMatrixComponent implements OnInit {
       }
 
       if (toDelete.length > 0) {
-        console.log(`Role ${roleId} → DELETE payload:`, { permissions: toDelete });
+        const permissionIds = toDelete.map(p => p.permission_id);
+        console.log(`Role ${roleId} → DELETE payload:`, { permission_ids: permissionIds });
         saveRequests.push(
-          this.http.request('delete', `${this.apiBaseUrl}/api/roles/${roleId}/permissions`, { body: { permissions: toDelete } })
+          this.http.request('delete', `${this.apiBaseUrl}/api/roles/${roleId}/permissions`, { body: { permission_ids: permissionIds } })
         );
       }
     });
