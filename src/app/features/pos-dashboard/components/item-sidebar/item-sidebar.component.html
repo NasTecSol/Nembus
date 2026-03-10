@@ -5,13 +5,21 @@
       <i class="fas fa-shopping-cart text-primary text-xl"></i>
       <h3 class="text-lg font-bold">Active Cart ({{ cart.totalQuantity }})</h3>
     </div>
-    <button 
-      *ngIf="cart.items.length > 0"
-      (click)="showCartModal()"
-      class="text-red-600 hover:text-red-700 text-sm font-semibold flex items-center gap-1">
-      <i class="fas fa-trash-alt"></i>
-      Clear
-    </button>
+    <div class="flex items-center gap-4">
+      <button 
+        (click)="toggleAbandonedOrdersView()"
+        class="text-blue-600 hover:text-blue-700 text-sm font-semibold flex items-center gap-1">
+        <i class="fas fa-list"></i>
+        Draft Orders
+      </button>
+      <button 
+        *ngIf="cart.items.length > 0"
+        (click)="showCartModal()"
+        class="text-red-600 hover:text-red-700 text-sm font-semibold flex items-center gap-1">
+        <i class="fas fa-trash-alt"></i>
+        Clear
+      </button>
+    </div>
   </div>
 
   <!-- Customer Section -->
@@ -64,6 +72,23 @@
         [activeTab]="activeTab"
         (clearActive)="onClearActiveTab()"
       ></app-discounts>
+    </div>
+  </div>
+
+  <!-- Abandoned Orders Component (Full View) -->
+  <div *ngIf="activeTab === 'abandoned_orders'" class="absolute inset-0 bg-white z-10 flex flex-col overflow-hidden">
+    <div class="p-4 border-b border-gray-200 flex items-center justify-between flex-shrink-0">
+      <div class="flex items-center gap-3">
+        <button (click)="toggleCartView()" class="text-gray-600">
+          <i class="fas fa-arrow-left text-xl"></i>
+        </button>
+        <h3 class="text-lg font-bold">Abandoned Orders</h3>
+      </div>
+    </div>
+    <div class="flex-1 overflow-hidden">
+      <app-abandoned-orders
+        (clearActive)="onClearActiveTab()"
+      ></app-abandoned-orders>
     </div>
   </div>
 
@@ -167,7 +192,7 @@
     <!-- Action Buttons -->
     <div class="flex gap-2">
       <button 
-        (click)="showCartModal()"
+        (click)="parkSale()"
         class="flex-1 px-4 py-3 bg-gray-100 text-gray-700 rounded-lg font-semibold hover:bg-gray-200 transition-colors flex items-center justify-center gap-2">
         <i class="fas fa-tag"></i>
         Park Sale

@@ -41,7 +41,7 @@ export class PosSignInComponent implements OnInit {
 
   // TODO: replace with real flow; kept to match provided POS code.
   hardcodedToken =
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NzI4NjM1MjEsImlhdCI6MTc3Mjc3NzEyMSwidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.JlVhBp8FhkAENRUmoTkvxRQMr5hnvC2cqzvB9gu5xnk";
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NzMxMjU4ODMsImlhdCI6MTc3MzAzOTQ4MywidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.g7aqdgcOUThQ4s_bZw9OCUmeE3TtM5vXPaXXq1kPjKw";
   private loginUrl = `${this.apiUrl}/api/auth/login`;
 
   constructor(

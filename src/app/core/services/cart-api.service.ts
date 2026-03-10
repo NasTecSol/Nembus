@@ -215,24 +215,89 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
     console.log('✅ Item added to cart:', response);
 
     // Return the backend cart item UUID for future PATCH calls
-    const itemId = response?.data?.id ?? response?.data?.item?.id ?? response?.id ?? null;
+    const itemId = response?.data?.item_id ?? response?.data?.id ?? response?.id ?? null;
     return itemId ? String(itemId) : null;
   }
 
   /**
-   * PATCH /api/carts/{cartId}/items/{itemId}
-   * Updates the quantity of an existing cart item.
+   * DELETE /api/cart-items/{item_id}
+   * Deletes a single item from the cart.
+   */
+  async deleteCartItem(cartItemId: string): Promise<any> {
+    const url = `${this.apiUrl}/api/cart-items/${cartItemId}`;
+    console.log(`🗑️ Deleting cart item ${cartItemId}...`);
+    const response = await firstValueFrom(this.http.delete<any>(url));
+    console.log('✅ Cart item deleted:', response);
+    return response;
+  }
+
+  /**
+   * DELETE /api/carts/{id}
+   * Deletes the entire cart.
+   */
+  async deleteCart(cartId: string | number): Promise<any> {
+    const url = `${this.apiUrl}/api/carts/${cartId}`;
+    console.log(`🗑️ Deleting cart #${cartId}...`);
+    const response = await firstValueFrom(this.http.delete<any>(url));
+    console.log('✅ Cart deleted:', response);
+    return response;
+  }
+
+  /**
+   * PATCH /api/cart-items/{item_id}/quantity
+   * Updates the quantity of an existing cart item using delta quantity.
    */
   async updateCartItemQuantity(
-    cartId: string | number,
     cartItemId: string,
-    quantity: number
+    deltaQuantity: number
   ): Promise<void> {
-    const url = `${this.apiUrl}/api/carts/${cartId}/items/${cartItemId}`;
-    const payload = { quantity };
-    console.log(`✏️ Updating cart item qty (cartId=${cartId}, itemId=${cartItemId}, qty=${quantity})`);
+    const url = `${this.apiUrl}/api/cart-items/${cartItemId}/quantity`;
+    const payload = { delta_quantity: deltaQuantity.toFixed(2) };
+    console.log(`✏️ Updating cart item qty (itemId=${cartItemId}, delta=${deltaQuantity})`);
     const response = await firstValueFrom(this.http.patch<any>(url, payload));
     console.log('✅ Cart item qty updated:', response);
+  }
+
+  /**
+   * PUT /api/carts/{id}/status
+   * Parks a sale by marking it as active/draft.
+   */
+  async markCartAsDraft(cartId: string | number): Promise<any> {
+    const url = `${this.apiUrl}/api/carts/${cartId}/status`;
+    const payload = {
+      cart_status: 'active',
+      converted_at: new Date().toISOString(),
+      // converted_to_order_id can be passed if converting to an order
+    };
+    console.log(`⏸️ Parking cart #${cartId} as draft`);
+    const response = await firstValueFrom(this.http.put<any>(url, payload));
+    console.log('✅ Cart parked:', response);
+    return response;
+  }
+
+  /**
+   * GET /api/carts/abandoned
+   * Retrieves a list of abandoned carts.
+   */
+  async getAbandonedCarts(): Promise<any> {
+    const storeId = this.getStoreId();
+    const url = `${this.apiUrl}/api/carts/abandoned?store_id=${storeId}`;
+    console.log('🔍 Fetching abandoned carts for store', storeId, '...');
+    const response = await firstValueFrom(this.http.get<any>(url));
+    console.log('✅ Abandoned carts fetched:', response);
+    return response;
+  }
+
+  /**
+   * GET /api/carts/by-number/{cart_number}
+   * Retrieves a cart by its cart_number to resume it.
+   */
+  async getCartByNumber(cartNumber: string): Promise<any> {
+    const url = `${this.apiUrl}/api/carts/by-number/${cartNumber}`;
+    console.log(`🔍 Fetching cart by number #${cartNumber}...`);
+    const response = await firstValueFrom(this.http.get<any>(url));
+    console.log('✅ Cart fetched by number:', response);
+    return response;
   }
 
   /**

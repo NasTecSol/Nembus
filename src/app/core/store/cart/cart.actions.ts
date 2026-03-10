@@ -121,3 +121,11 @@ export class SaveDraft {
     public isDraft: boolean,
   ) {}
 }
+
+/**
+ * Loads a full cart payload into the store (used when resuming carts).
+ */
+export class LoadCartItems {
+  static readonly type = '[Cart] Load Cart Items';
+  constructor(public items: CartItem[]) {}
+}

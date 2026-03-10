@@ -53,6 +53,9 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   public isDashboardHomeRoute: boolean = false;
   public selectedLanguage: 'en' | 'ar' = 'en';
   public isLanguageDropdownOpen: boolean = false;
+  public isCashierMode: boolean = false;
+  public hasActiveSession: boolean = false;
+  public drawerAmount: number = 0;
 
   // Permission-driven UI flags
   public canAccessItems: boolean = true;
@@ -80,6 +83,9 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.initializeLanguage();
     this.loadPermissions();
     this.syncHeaderStateWithRoute(this.router.url);
+    this.isCashierMode = this.authService.isCashierMode();
+    this.hasActiveSession = this.sessionService.hasActiveSession();
+    this.drawerAmount = this.sessionService.getDrawerAmount();
 
     this.subscription.push(
       this.router.events
@@ -140,6 +146,18 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.subscription.push(
       this.store.select(CartState.selectCart).subscribe(cart => {
         this.cartItemCount = cart.totalQuantity || 0;
+      })
+    );
+
+    this.subscription.push(
+      this.sessionService.activeSession$.subscribe(session => {
+        this.hasActiveSession = !!session && (session.status === 'open' || session.status === 'active');
+      })
+    );
+
+    this.subscription.push(
+      this.sessionService.drawerAmount$.subscribe(amount => {
+        this.drawerAmount = amount;
       })
     );
   }

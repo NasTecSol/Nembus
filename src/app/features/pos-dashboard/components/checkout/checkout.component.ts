@@ -11,6 +11,7 @@ import { StoreService } from '../../../../core/services/store.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { ToastrService } from 'ngx-toastr';
 import { InvoiceComponent } from '../invoice/invoice.component';
+import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 
 @Component({
   selector: 'app-checkout',
@@ -51,7 +52,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     private router: Router,
     private storeService: StoreService,
     private cartApi: CartApiService,
-    private toasty: ToastrService
+    private toasty: ToastrService,
+    private sessionService: CashierSessionService
   ) {}
 
   ngOnInit(): void {
@@ -204,9 +206,15 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       const paidAmount = parseFloat(this.amountTendered) || 0;
       const paymentMethod = (this.selectedPaymentMethod?.name ?? 'cash').toLowerCase();
       const paymentGateway = 'pos';
+      const isCashPayment = paymentMethod === 'cash';
+      const changeGiven = Math.max(this.changeDue, 0);
+      const netDrawerDelta = isCashPayment ? Math.max(paidAmount - changeGiven, 0) : 0;
 
       // Step 1 → Step 2 → Step 3 (sequential)
       await this.cartApi.completeOrder(orderId, paymentStatus, paidAmount, paymentMethod, paymentGateway);
+      if (isCashPayment) {
+        this.sessionService.adjustDrawerAmount(netDrawerDelta);
+      }
 
       this.toasty.success('Order completed successfully!');
 

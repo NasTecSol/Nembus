@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
+import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export interface CashierSession {
@@ -29,6 +29,7 @@ export interface CashierSession {
 })
 export class CashierSessionService {
   private apiUrl = environment.baseUrl;
+  private readonly drawerAmountStorageKey = 'cashier_drawer_amount';
   
   // Track active session
   private activeSessionSubject = new BehaviorSubject<CashierSession | null>(null);
@@ -37,6 +38,10 @@ export class CashierSessionService {
   // Track if session is being opened (loading state)
   private isOpeningSessionSubject = new BehaviorSubject<boolean>(false);
   public isOpeningSession$ = this.isOpeningSessionSubject.asObservable();
+
+  // Running drawer amount for the active cashier session
+  private drawerAmountSubject = new BehaviorSubject<number>(0);
+  public drawerAmount$ = this.drawerAmountSubject.asObservable();
 
   constructor(private http: HttpClient) {
     this.loadSessionFromStorage();
@@ -49,14 +54,19 @@ export class CashierSessionService {
     const sessionStr = localStorage.getItem('cashier_session');
     if (sessionStr) {
       try {
-        const session = JSON.parse(sessionStr);
+        const session = JSON.parse(sessionStr) as CashierSession;
         this.activeSessionSubject.next(session);
+        this.initializeDrawerAmount(session);
         console.log('✅ Loaded active session from storage:', session);
       } catch (error) {
         console.error('❌ Failed to parse stored session:', error);
         localStorage.removeItem('cashier_session');
+        this.clearDrawerAmount();
       }
+      return;
     }
+
+    this.clearDrawerAmount();
   }
 
   /**
@@ -98,6 +108,21 @@ export class CashierSessionService {
   }
 
   /**
+   * Get current drawer amount for active session
+   */
+  getDrawerAmount(): number {
+    return this.drawerAmountSubject.value;
+  }
+
+  /**
+   * Apply signed drawer movement (cash in as +, cash out as -)
+   */
+  adjustDrawerAmount(delta: number): void {
+    const nextAmount = Math.max(0, this.drawerAmountSubject.value + delta);
+    this.setDrawerAmount(nextAmount);
+  }
+
+  /**
    * Fetch active session from API
    * GET /api/cashier-sessions/active/{cashier_id}
    */
@@ -129,6 +154,7 @@ export class CashierSessionService {
         // Save to state and storage
         this.activeSessionSubject.next(session);
         localStorage.setItem('cashier_session', JSON.stringify(session));
+        this.initializeDrawerAmount(session);
         console.log('✅ Active session found:', session);
       } else {
         console.log('ℹ️ No active session found for cashier:', targetCashierId);
@@ -195,6 +221,7 @@ export class CashierSessionService {
       // Save to state and storage
       this.activeSessionSubject.next(session);
       localStorage.setItem('cashier_session', JSON.stringify(session));
+      this.setDrawerAmount(parseFloat(formattedBalance) || 0);
 
       console.log('✅ Session opened successfully:', session);
 
@@ -291,5 +318,42 @@ export class CashierSessionService {
   clearSession(): void {
     this.activeSessionSubject.next(null);
     localStorage.removeItem('cashier_session');
+    this.clearDrawerAmount();
+  }
+
+  private initializeDrawerAmount(session: CashierSession): void {
+    const storedDrawer = this.parseAmount(localStorage.getItem(this.drawerAmountStorageKey));
+    if (storedDrawer !== null) {
+      this.drawerAmountSubject.next(storedDrawer);
+      return;
+    }
+
+    const expectedBalance = this.parseAmount(session.expected_balance);
+    if (expectedBalance !== null) {
+      this.setDrawerAmount(expectedBalance);
+      return;
+    }
+
+    const openingBalance = this.parseAmount(session.opening_balance) ?? 0;
+    this.setDrawerAmount(openingBalance);
+  }
+
+  private setDrawerAmount(amount: number): void {
+    const safeAmount = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+    this.drawerAmountSubject.next(safeAmount);
+    localStorage.setItem(this.drawerAmountStorageKey, safeAmount.toFixed(2));
+  }
+
+  private clearDrawerAmount(): void {
+    this.drawerAmountSubject.next(0);
+    localStorage.removeItem(this.drawerAmountStorageKey);
+  }
+
+  private parseAmount(value: unknown): number | null {
+    if (value === null || value === undefined || value === '') return null;
+
+    const parsed = parseFloat(String(value).replace(/,/g, '').trim());
+    return Number.isFinite(parsed) ? parsed : null;
   }
 }
+

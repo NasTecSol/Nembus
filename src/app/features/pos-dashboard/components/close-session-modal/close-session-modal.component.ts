@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnInit, Output, OnChanges, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CashierSessionService } from '../../../../core/services/cashier-session.service';
+import { CashierSession, CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { ToastrService } from 'ngx-toastr';
 import { formatLocalDateTime, calculateDuration } from '../../../../core/utils/date-time.utils';
 
@@ -119,13 +119,12 @@ interface SessionSummary {
               id="expectedBalance"
               type="number"
               step="0.01"
-              [(ngModel)]="closeData.expected_balance"
-              [disabled]="isLoading"
-              class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-              placeholder="Expected balance"
+              [value]="closeData.expected_balance || '0.00'"
+              readonly
+              class="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-700 cursor-not-allowed"
             />
             <p class="mt-1 text-xs text-gray-500">
-              Expected = Opening + Sales - Withdrawals
+              {{ getExpectedBalanceHint() }}
             </p>
           </div>
 
@@ -339,7 +338,8 @@ interface SessionSummary {
             </button>
             <button
               (click)="onStartNewSession()"
-              class="flex-1 bg-primary text-white px-6 py-3 rounded-lg font-semibold hover:bg-primary-dark transition-colors"
+              class="flex-1 bg-primary text-white px-6 py-3 rounded-lg font-semibold hover:bg-primary-dark transition-colors" style="
+    white-space: nowrap;"
             >
               <i class="fas fa-play-circle mr-2"></i>
               Start New Session
@@ -388,6 +388,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
   public sessionDuration: string = '';
   public cashierName: string = '';
   public terminalName: string = '';
+  private expectedBalanceSource: 'session' | 'summary' | 'drawer' = 'session';
 
   constructor(
     private sessionService: CashierSessionService,
@@ -395,25 +396,25 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
   ) {}
 
   ngOnInit(): void {
-    this.loadSessionInfo();
+    void this.loadSessionInfo();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
     // Reload session info when modal becomes visible
     if (changes['isVisible'] && changes['isVisible'].currentValue === true) {
       console.log('🔵 Modal opened, reloading session info...');
-      this.loadSessionInfo();
+      void this.loadSessionInfo();
     }
   }
 
-  private loadSessionInfo(): void {
+  private async loadSessionInfo(): Promise<void> {
     // Force reload from localStorage to get fresh session data
     const sessionStr = localStorage.getItem('cashier_session');
-    let session = null;
+    let session: CashierSession | null = null;
     
     if (sessionStr) {
       try {
-        session = JSON.parse(sessionStr);
+        session = JSON.parse(sessionStr) as CashierSession;
         console.log('🔵 Loading session from localStorage:', session);
       } catch (e) {
         console.error('❌ Failed to parse session from localStorage:', e);
@@ -479,12 +480,15 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
       }
 
       console.log('✅ Cashier:', this.cashierName, 'Terminal:', this.terminalName);
+      this.setExpectedBalance({ expected_balance: this.sessionService.getDrawerAmount() }, 'drawer');
+      await this.refreshExpectedBalanceFromSummary(session.id);
     } else {
       console.warn('⚠️ No active session found');
       this.cashierName = 'Unknown';
       this.terminalName = 'N/A';
       this.sessionDuration = 'N/A';
       this.openingBalance = '0.00';
+      this.closeData.expected_balance = '0.00';
     }
   }
 
@@ -521,6 +525,9 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
     this.errorMessage = '';
 
     try {
+      const expectedBalance = this.getExpectedBalanceForSubmit();
+      this.closeData.expected_balance = expectedBalance;
+
       // Calculate variance
       const variance = this.getVariance();
       
@@ -528,7 +535,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
       await this.sessionService.closeSession(
         session.id,
         this.closeData.closing_balance,
-        this.closeData.expected_balance || this.closeData.closing_balance,
+        expectedBalance,
         variance.toFixed(2),
         this.closeData.closing_note
       );
@@ -564,7 +571,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
         terminal_name: this.terminalName,
         opening_balance: this.openingBalance,
         closing_balance: this.closeData.closing_balance || '0.00',
-        expected_balance: this.closeData.expected_balance || this.closeData.closing_balance || '0.00',
+        expected_balance: this.closeData.expected_balance || '0.00',
         variance: this.getVariance().toFixed(2),
         closing_note: this.closeData.closing_note,
       };
@@ -620,7 +627,19 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
       closing_note: '',
       variance: '0.00'
     };
+    this.expectedBalanceSource = 'session';
     this.errorMessage = '';
+  }
+
+  getExpectedBalanceHint(): string {
+    if (this.expectedBalanceSource === 'summary') {
+      return 'Auto-calculated from live session totals.';
+    }
+    if (this.expectedBalanceSource === 'drawer') {
+      return 'Auto-calculated from running drawer amount (opening cash + cash sales - change/cash out).';
+    }
+
+    return 'Auto-calculated from session data (Opening + Cash Sales + Cash In - Cash Out).';
   }
 
   formatDateTime(dateStr: string | undefined): string {
@@ -660,5 +679,63 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
   getVarianceSign(varianceValue: number | string | undefined): string {
     const v = Number(varianceValue || 0);
     return v >= 0 ? '+' : '';
+  }
+
+  private async refreshExpectedBalanceFromSummary(sessionId: number): Promise<void> {
+    try {
+      const summary = await this.sessionService.fetchSessionSummary(sessionId);
+      const explicitExpected = this.parseAmount(summary?.expected_balance);
+      if (explicitExpected !== null) {
+        this.setExpectedBalance({ expected_balance: explicitExpected }, 'summary');
+      }
+    } catch (error) {
+      console.log('Live session summary not available. Using active session values for expected balance.');
+    }
+  }
+
+  private setExpectedBalance(
+    data: Partial<SessionSummary> | Partial<CashierSession>,
+    source: 'session' | 'summary' | 'drawer'
+  ): void {
+    const expected = this.computeExpectedBalance(data);
+    this.closeData.expected_balance = expected.toFixed(2);
+    this.expectedBalanceSource = source;
+  }
+
+  private getExpectedBalanceForSubmit(): string {
+    const expected = this.parseAmount(this.closeData.expected_balance);
+    if (expected !== null) {
+      return expected.toFixed(2);
+    }
+
+    const fallback =
+      this.parseAmount(this.sessionService.getDrawerAmount()) ??
+      this.parseAmount(this.openingBalance) ??
+      0;
+    return fallback.toFixed(2);
+  }
+
+  private computeExpectedBalance(data: Partial<SessionSummary> | Partial<CashierSession>): number {
+    const explicitExpected = this.parseAmount(data.expected_balance);
+    if (explicitExpected !== null) {
+      return explicitExpected;
+    }
+
+    const opening = this.parseAmount(data.opening_balance) ?? 0;
+    const cashSales = this.parseAmount((data as SessionSummary).cash_sales) ?? 0;
+    const totalCashIn = this.parseAmount((data as SessionSummary).total_cash_in) ?? 0;
+    const totalCashOut = this.parseAmount((data as SessionSummary).total_cash_out) ?? 0;
+
+    return opening + cashSales + totalCashIn - totalCashOut;
+  }
+
+  private parseAmount(value: unknown): number | null {
+    if (value === null || value === undefined) return null;
+
+    const raw = String(value).replace(/,/g, '').trim();
+    if (!raw) return null;
+
+    const parsed = parseFloat(raw);
+    return Number.isFinite(parsed) ? parsed : null;
   }
 }
