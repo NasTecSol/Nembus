@@ -1,6 +1,11 @@
 // Overlay backdrop with light blur
 .overlay-backdrop {
-  @apply fixed top-0 right-0 bottom-0 left-0 flex items-center justify-center z-50;
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  @apply flex items-center justify-center z-50;
   // background-color: rgba(0, 0, 0, 0.15);
   backdrop-filter: blur(1px);
   animation: fadeIn 0.2s ease-in-out;
@@ -55,7 +60,10 @@
     
     &::after {
       content: '';
-      @apply absolute top-0.5 left-0.5 bg-white rounded-full h-5 w-5;
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      @apply bg-white rounded-full h-5 w-5;
       transition: transform 0.2s;
     }
   }
