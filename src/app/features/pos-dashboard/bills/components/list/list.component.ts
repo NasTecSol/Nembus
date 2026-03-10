@@ -2,10 +2,11 @@ import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {BillSidebarComponent } from '../bill-sidebar/bill-sidebar.component';
+import { TranslateModule } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-bills-list',
-    imports: [CommonModule, FormsModule, BillSidebarComponent],
+    imports: [CommonModule, FormsModule, BillSidebarComponent, TranslateModule],
     templateUrl: './list.component.html',
 })
 export class BillsListComponent {

@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { AddCustomerComponent } from '../add-customer/add-customer.component';
 import { DiscountsComponent } from '../discounts/discounts.component';
 import { ConfirmModalComponent } from '../confirm-modal/confirm-modal.component';
+import { AbandonedOrdersComponent } from '../abandoned-orders/abandoned-orders.component';
 import { Subject, takeUntil } from 'rxjs';
 import {
     CartStateModel,
@@ -22,6 +23,7 @@ import {
 import { ToastrService } from 'ngx-toastr';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
+import { TranslateModule } from '@ngx-translate/core'; 
 
 @Component({
     selector: 'app-item-sidebar',
@@ -32,6 +34,8 @@ import { NavPermissionService } from '../../../../core/services/nav-permission.s
         AddCustomerComponent,
         DiscountsComponent,
         ConfirmModalComponent,
+        AbandonedOrdersComponent,
+        TranslateModule
     ],
     templateUrl: './item-sidebar.component.html',
 })
@@ -111,6 +115,12 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         this.isCartView = false;
     }
 
+    /** Toggle abandoned orders view */
+    toggleAbandonedOrdersView() {
+        this.activeTab = 'abandoned_orders';
+        this.isCartView = false;
+    }
+
     /** Toggle back to cart view */
     toggleCartView() {
         this.activeTab = '';
@@ -130,7 +140,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         this.store.dispatch(new UpdateItem(updatedItem));
 
         // Persist to backend if we have the backend item ID
-        await this.patchItemQtyIfPossible(item, newQty);
+        await this.patchItemQtyIfPossible(item, 1);
         this.triggerServerRefresh();
     }
 
@@ -140,7 +150,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
             const newQty = item.quantity - 1;
             const updatedItem: CartItem = { ...item, quantity: newQty };
             this.store.dispatch(new UpdateItem(updatedItem));
-            await this.patchItemQtyIfPossible(item, newQty);
+            await this.patchItemQtyIfPossible(item, -1);
         } else {
             this.removeItem(item);
         }
@@ -148,21 +158,32 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     }
 
     /** Remove a specific item from cart */
-    removeItem(item: CartItem): void {
+    async removeItem(item: CartItem): Promise<void> {
         this.store.dispatch(new RemoveItem(item.id));
         this.toasty.info('Item removed from cart');
+
+        if (item.cartItemId) {
+            try {
+                await this.cartApi.deleteCartItem(item.cartItemId);
+            } catch (err: any) {
+                console.error('❌ Failed to delete item from server:', err);
+                // Optionally show error tooty, but we already removed it optimistically
+                this.toasty.error(err?.error?.message ?? 'Failed to remove item on server.');
+            }
+        }
+
         this.triggerServerRefresh();
     }
 
     /** Calls PATCH to update item qty on the server if cartItemId is known */
-    private async patchItemQtyIfPossible(item: CartItem, newQty: number): Promise<void> {
+    private async patchItemQtyIfPossible(item: CartItem, deltaQty: number): Promise<void> {
         const cartId = this.cart?.cartId;
         if (!cartId || !item.cartItemId) {
-            console.warn('⚠️ Cannot PATCH qty — no cartId or cartItemId on item:', item);
+            console.warn('⚠️ Cannot update qty — no cartId or cartItemId on item:', item);
             return;
         }
         try {
-            await this.cartApi.updateCartItemQuantity(cartId, item.cartItemId, newQty);
+            await this.cartApi.updateCartItemQuantity(item.cartItemId, deltaQty);
         } catch (err: any) {
             console.error('❌ Failed to update item qty on server:', err);
             this.toasty.error(err?.error?.message ?? 'Failed to update quantity. Please try again.');
@@ -183,10 +204,41 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     }
 
     /** Clear entire cart */
-    clearCart() {
-        this.store.dispatch(new ClearCart());
+    async clearCart(): Promise<void> {
         this.isCartModalVisible = false;
+
+        const cartId = this.cart?.cartId;
+        if (cartId) {
+            try {
+                await this.cartApi.deleteCart(cartId);
+            } catch (err: any) {
+                console.error('❌ Failed to delete cart on server:', err);
+                this.toasty.error(err?.error?.message ?? 'Failed to delete cart on server.');
+            }
+        }
+
+        this.store.dispatch(new ClearCart());
         this.toasty.success('Cart cleared');
+    }
+
+    /**
+     * Park Sale: Marks the current cart as draft/parked.
+     */
+    async parkSale(): Promise<void> {
+        const cartId = this.cart?.cartId;
+        if (!cartId) {
+            this.toasty.warning('No active cart to park');
+            return;
+        }
+
+        try {
+            await this.cartApi.markCartAsDraft(cartId);
+            this.toasty.success('Sale parked successfully');
+            this.store.dispatch(new ClearCart());
+        } catch (err: any) {
+            console.error('❌ Failed to park sale:', err);
+            this.toasty.error(err?.error?.message ?? 'Failed to park sale. Please try again.');
+        }
     }
 
     /**
