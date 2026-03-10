@@ -19,6 +19,7 @@ export class AppComponent implements OnInit {
     try {
       // @ts-ignore
       if (window.go && window.go.main && window.go.main.App) {
+        // Running inside Wails desktop app — check if already configured
         // @ts-ignore
         const isSetup = await window.go.main.App.IsAppSetup();
         console.log('Is app setup?', isSetup);
@@ -30,13 +31,12 @@ export class AppComponent implements OnInit {
           console.log('Navigating to setup...');
           await this.router.navigate(['/auth/setup']);
         }
-      } else {
-        console.warn('Wails not ready, navigating to setup');
-        await this.router.navigate(['/auth/setup']);
       }
+      // Running in browser — do nothing here.
+      // Angular router + AuthGuard handle all navigation automatically.
     } catch (err) {
       console.error('Error checking setup status:', err);
-      await this.router.navigate(['/auth/setup']);
+      // Do NOT redirect to auth/setup on error in browser mode.
     }
   }
 }

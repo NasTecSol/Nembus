@@ -8,12 +8,13 @@ import { firstValueFrom } from "rxjs";
 import { environment } from "../../../../../environments/environment";
 import { StoreService } from "../../../../core/services/store.service";
 import { ToastyService } from "../../../../core/services/toasty.service";
+import { TranslateModule } from "@ngx-translate/core";
 
 @Component({
   selector: "app-auth",
   templateUrl: "./pos-sign-in.html",
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, TranslateModule],
 })
 export class PosSignInComponent implements OnInit {
   public email = "";
@@ -49,7 +50,7 @@ export class PosSignInComponent implements OnInit {
     private toasty: ToastyService,
     private http: HttpClient,
     private storeService: StoreService
-  ) {}
+  ) { }
 
   ngOnInit(): void {
     // Direct login view: no tenant selection/fetching.
