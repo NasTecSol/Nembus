@@ -1,88 +1,60 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { PosTransaction, PosTransactionLine } from '../../../../../core/services/pos-transaction.service';
 
 @Component({
     selector: 'app-bill-sidebar',
     imports: [CommonModule, FormsModule],
     templateUrl: './bill-sidebar.component.html',
 })
-export class BillSidebarComponent {
+export class BillSidebarComponent implements OnChanges {
     @Input() showBillItem: boolean = false;
-    @Input() data: any;
+    @Input() transaction: PosTransaction | null = null;
 
-    public showCustomers: boolean = false;
-    public isEditBill: boolean = false;
     public isLogBill: boolean = false;
+    public isEditBill: boolean = false;
+    public activeTab: string = '';
 
-    public tabs: string[] = ['log', 'edit'];
-    public activeTab: any;
-
-    public logItems = [
-        {
-            time: '09:22:01',
-            description:
-                'Bill no 02938748 has been opened.',
-        },
-        {
-            time: '10:45:13',
-            description:
-                'Payment received for bill 02938748.',
-        },
-        {
-            time: '11:01:59',
-            description:
-                'Bill no 02938749 has been opened.',
-        },
-    ];
-
-    public customers = [
-        {
-            id: 1,
-            name: 'Badshah',
-            avatar: 'https://i.pravatar.cc/300',
-            mobileNo: '+93265893679',
-            role: 'customer',
-        },
-        {
-            id: 2,
-            name: 'Akram',
-            avatar: 'https://i.pravatar.cc/300',
-            mobileNo: '+93265893679',
-            role: 'customer',
-        },
-    ];
-    public selectedCustomer: any = this.customers[0];
-
-    setActiveTab(tab: any) {
-        this.activeTab = tab;
-    }
-    changeCustomer() {
-        this.showCustomers = !this.showCustomers;
+    get lines(): PosTransactionLine[] {
+        return this.transaction?.lines ?? [];
     }
 
-    selectCustomer(activeId: number) {
-        const foundCustomer = this.customers.find(
-            (customer) => customer.id === activeId
-        );
-        if (foundCustomer) {
-            this.selectedCustomer = foundCustomer;
-            this.showCustomers = false;
+    ngOnChanges(changes: SimpleChanges): void {
+        if (changes['transaction']) {
+            // Reset view when a new bill is selected
+            this.isLogBill = false;
+            this.isEditBill = false;
+            this.activeTab = '';
         }
     }
-    toggleEditBill() {
-        this.setActiveTab('edit');
-        this.isLogBill = false
-        this.isEditBill = true;
+
+    formatAmount(amount: number): string {
+        return (amount ?? 0).toFixed(2) + ' SAR';
     }
-    toggleLogBill() {
-        this.setActiveTab('log');
+
+    formatDate(dateStr: string): string {
+        if (!dateStr) return '';
+        const d = new Date(dateStr);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    toggleLogBill(): void {
+        this.activeTab = 'log';
         this.isLogBill = true;
-    }
-    returnToCart() {
         this.isEditBill = false;
     }
-    saveBill() {
+
+    toggleEditBill(): void {
+        this.activeTab = 'edit';
+        this.isEditBill = true;
+        this.isLogBill = false;
+    }
+
+    backToItems(): void {
+        this.isLogBill = false;
         this.isEditBill = false;
+        this.activeTab = '';
     }
 }
