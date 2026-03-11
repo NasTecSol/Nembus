@@ -7,6 +7,7 @@ import { catchError, forkJoin, map, of } from "rxjs";
 import { environment } from "../../../../../environments/environment";
 import { TranslateModule } from "@ngx-translate/core";
 import { TranslateService } from "@ngx-translate/core";
+import { AuthService } from "../../../../core/services/auth.service";
 
 type StockStatus = "In Stock" | "Low Stock" | "Out of Stock";
 type TrendDirection = "up" | "down";
@@ -29,6 +30,12 @@ interface StockLevelRow {
   status: StockStatus;
   storeId: number;
   storeName: string;
+  productId: number;
+  productVariantId: number | null;
+  uomId: number | null;
+  storageLocationId: number | null;
+  batchNumber?: string;
+  serialNumber?: string;
 }
 
 interface StoreApiItem {
@@ -40,6 +47,22 @@ interface StoreApiItem {
 
 interface StoreApiResponse {
   data?: StoreApiItem[];
+}
+
+interface StorageLocation {
+  id: number;
+  store_id: number;
+  code?: string;
+  name?: string;
+  location_type?: string;
+  parent_location_id?: number | null;
+  is_active?: boolean;
+  metadata?: string;
+  created_at?: string;
+}
+
+interface StorageLocationResponse {
+  data?: StorageLocation[];
 }
 
 interface StoreTab {
@@ -66,6 +89,13 @@ interface PosStoreProduct {
     price?: number;
     product_name?: string;
     barcodes?: string[];
+    uom?: string;
+    uom_id?: number;
+    uomId?: number;
+    unit_id?: number;
+    unitId?: number;
+    uom_code?: string;
+    uom_name?: string;
   }>;
   [key: string]: any;
 }
@@ -106,6 +136,13 @@ interface TransferItem {
   availableStock: number;
   transferQty: number;
   unit: string;
+  productId: number;
+  productVariantId: number | null;
+  uomId: number | null;
+  unitCost: number;
+  sourceRowId: string;
+  batchNumber?: string;
+  serialNumber?: string;
 }
 
 interface AdjustmentLine {
@@ -131,7 +168,15 @@ export class StockLevelsComponent implements OnInit {
   public isHeaderFilterOpen = false;
   public isLoadingStores = false;
   public isLoadingProducts = false;
+  public isLoadingOriginLocations = false;
+  public isLoadingDestinationLocations = false;
+  public isLoadingTransferProducts = false;
+  public isSubmittingTransfer = false;
   public overviewErrorMessage = "";
+  public originLocationsErrorMessage = "";
+  public destinationLocationsErrorMessage = "";
+  public transferProductErrorMessage = "";
+  public transferSubmitErrorMessage = "";
 
   public stores: StoreApiItem[] = [];
   public selectedStoreId: number | "all" = "all";
@@ -141,11 +186,15 @@ export class StockLevelsComponent implements OnInit {
   public stockRows: StockLevelRow[] = [];
   public currentPage = 1;
   public pageSize = 10;
+  private pendingTransferDefaults = false;
+  private readonly storageLocationsCache = new Map<number, StorageLocation[]>();
+  private readonly transferProductsByStore = new Map<number, StockLevelRow[]>();
 
   constructor(
     private readonly route: ActivatedRoute,
     private readonly http: HttpClient,
-    private readonly translate: TranslateService
+    private readonly translate: TranslateService,
+    private readonly auth: AuthService
   ) { }
 
   ngOnInit(): void {
@@ -158,16 +207,22 @@ export class StockLevelsComponent implements OnInit {
         view === "transfer-step-3"
       ) {
         this.currentView = view;
+        if (view.startsWith("transfer")) {
+          this.pendingTransferDefaults = true;
+          this.ensureTransferDefaults();
+        }
       }
     });
 
     this.fetchStores();
   }
 
-  public originStore = "Main Distribution Center - North";
-  public originStorageLocation = "Warehouse A - Row 12 (Ambient)";
-  public destinationStore = "";
-  public destinationStorageLocation = "Main Floor - Section G";
+  public originStoreId: number | null = null;
+  public originStorageLocationId: number | null = null;
+  public destinationStoreId: number | null = null;
+  public destinationStorageLocationId: number | null = null;
+  public originStorageLocations: StorageLocation[] = [];
+  public destinationStorageLocations: StorageLocation[] = [];
   public transferInitiatedBy = "Alex Chen (Inventory Mgr)";
   public transferReferenceId = "TRF-2023-00942";
   public transferRemarks = "";
@@ -195,30 +250,6 @@ export class StockLevelsComponent implements OnInit {
     "Out of Stock",
   ];
 
-  public readonly originStoreOptions: string[] = [
-    "Main Distribution Center - North",
-    "Central Warehouse (WH-01)",
-    "Main Warehouse - South",
-  ];
-
-  public readonly originLocationOptions: string[] = [
-    "Warehouse A - Row 12 (Ambient)",
-    "Rack B4 - Electronics",
-    "Bulk Zone - Row 05",
-  ];
-
-  public readonly destinationStoreOptions: string[] = [
-    "Choose destination...",
-    "Downtown Retail Outlet (STR-05)",
-    "Regional Hub - East",
-    "Coastal Center",
-  ];
-
-  public readonly destinationLocationOptions: string[] = [
-    "Main Floor - Section G",
-    "Back Store - Shelf C",
-    "Receiving Dock - Bay 2",
-  ];
   public readonly adjustmentReasonOptions: string[] = [
     "Cycle Count",
     "Damaged Stock",
@@ -243,35 +274,7 @@ export class StockLevelsComponent implements OnInit {
     { label: "Atlanta Store", top: "58%", left: "62%", tone: "violet" },
   ];
 
-  public transferItems: TransferItem[] = [
-    {
-      id: "item-1",
-      name: "Industrial Ceiling Fan (Silver)",
-      categoryPath: "Electronics - Home Appliances",
-      sku: "FAN-IND-22-SLV",
-      availableStock: 142,
-      transferQty: 12,
-      unit: "Units",
-    },
-    {
-      id: "item-2",
-      name: "LED Workshop Light Bar",
-      categoryPath: "Lighting - Industrial",
-      sku: "LIT-WS-900X",
-      availableStock: 24,
-      transferQty: 5,
-      unit: "Units",
-    },
-    {
-      id: "item-3",
-      name: "Heavy Duty Storage Rack",
-      categoryPath: "Furniture - Storage",
-      sku: "STR-RCK-HD-B",
-      availableStock: 8,
-      transferQty: 2,
-      unit: "Units",
-    },
-  ];
+  public transferItems: TransferItem[] = [];
 
   public adjustmentLines: AdjustmentLine[] = [
     {
@@ -439,18 +442,7 @@ export class StockLevelsComponent implements OnInit {
   }
 
   public get filteredTransferItems(): TransferItem[] {
-    const term = this.transferSearchTerm.trim().toLowerCase();
-    if (!term) {
-      return this.transferItems;
-    }
-
-    return this.transferItems.filter((item) => {
-      return (
-        item.name.toLowerCase().includes(term) ||
-        item.sku.toLowerCase().includes(term) ||
-        item.categoryPath.toLowerCase().includes(term)
-      );
-    });
+    return this.transferItems;
   }
 
   public get totalTransferQty(): number {
@@ -504,6 +496,53 @@ export class StockLevelsComponent implements OnInit {
         iconBgClass: "bg-[#fffbeb]",
       },
     ];
+  }
+
+  public get originStoreLabel(): string {
+    return this.getStoreLabel(this.originStoreId);
+  }
+
+  public get destinationStoreLabel(): string {
+    return this.getStoreLabel(this.destinationStoreId);
+  }
+
+  public get originStorageLocationLabel(): string {
+    return this.getStorageLocationLabel(
+      this.originStorageLocations,
+      this.originStorageLocationId
+    );
+  }
+
+  public get destinationStorageLocationLabel(): string {
+    return this.getStorageLocationLabel(
+      this.destinationStorageLocations,
+      this.destinationStorageLocationId
+    );
+  }
+
+  public get transferProductOptions(): StockLevelRow[] {
+    if (!this.originStoreId) {
+      return [];
+    }
+
+    return this.transferProductsByStore.get(this.originStoreId) ?? [];
+  }
+
+  public get filteredTransferProductOptions(): StockLevelRow[] {
+    const term = this.transferSearchTerm.trim().toLowerCase();
+    if (!term) {
+      return [];
+    }
+
+    return this.transferProductOptions
+      .filter((row) => {
+        return (
+          row.itemName.toLowerCase().includes(term) ||
+          row.sku.toLowerCase().includes(term) ||
+          row.category.toLowerCase().includes(term)
+        );
+      })
+      .slice(0, 8);
   }
 
   public setStoreTab(storeId: number | "all"): void {
@@ -571,6 +610,9 @@ export class StockLevelsComponent implements OnInit {
           return;
         }
         this.fetchProductsForSelectedStore();
+        if (this.pendingTransferDefaults) {
+          this.ensureTransferDefaults();
+        }
       },
       error: (error) => {
         console.error("Failed to fetch stores:", error);
@@ -656,6 +698,33 @@ export class StockLevelsComponent implements OnInit {
     const products = Array.isArray(response?.data) ? response.data : [];
 
     return products.map((product, index) => {
+      const productId = this.extractNumber([
+        product["product_id"],
+        product["productId"],
+        product["id"],
+      ]);
+      const variantIdRaw = this.extractNumber([
+        product["product_variant_id"],
+        product["productVariantId"],
+        product["variant_id"],
+        product["variantId"],
+      ]);
+      const uomIdRaw = this.extractNumber([
+        product["uom_id"],
+        product["uomId"],
+        product["unit_id"],
+        product["unitId"],
+        product.package_n_price?.[0]?.["uom_id"],
+        product.package_n_price?.[0]?.["uomId"],
+        product.package_n_price?.[0]?.["unit_id"],
+        product.package_n_price?.[0]?.["unitId"],
+      ]);
+      const locationIdRaw = this.extractNumber([
+        product["storage_location_id"],
+        product["storageLocationId"],
+        product["location_id"],
+        product["locationId"],
+      ]);
       const inStock = this.extractNumber([
         product.quantity_on_hand,
         product.quantity_available,
@@ -689,6 +758,16 @@ export class StockLevelsComponent implements OnInit {
         status: this.resolveStockStatus(product, inStock),
         storeId: store.id,
         storeName: store.name,
+        productId,
+        productVariantId: variantIdRaw > 0 ? variantIdRaw : null,
+        uomId: uomIdRaw > 0 ? uomIdRaw : null,
+        storageLocationId: locationIdRaw > 0 ? locationIdRaw : null,
+        batchNumber: this.getOptionalString(
+          product["batch_number"] || product["batchNumber"]
+        ),
+        serialNumber: this.getOptionalString(
+          product["serial_number"] || product["serialNumber"]
+        ),
       };
     });
   }
@@ -729,6 +808,9 @@ export class StockLevelsComponent implements OnInit {
 
   public startTransferWizard(): void {
     this.currentView = "transfer-step-1";
+    this.pendingTransferDefaults = true;
+    this.transferSubmitErrorMessage = "";
+    this.ensureTransferDefaults();
   }
 
   public backToInventoryOverview(): void {
@@ -749,16 +831,35 @@ export class StockLevelsComponent implements OnInit {
     this.currentView = "transfer-step-3";
   }
 
-  public addTransferItem(): void {
+  public addTransferItemFromProduct(row: StockLevelRow): void {
+    const existing = this.transferItems.find(
+      (item) => item.sourceRowId === row.rowId
+    );
+    if (existing) {
+      existing.transferQty = Math.max(
+        0,
+        Number(existing.transferQty || 0) + 1
+      );
+      return;
+    }
+
     this.transferItems.push({
-      id: `item-${Date.now()}`,
-      name: "New Transfer Item",
-      categoryPath: "General - Misc",
-      sku: `SKU-${this.transferItems.length + 100}`,
-      availableStock: 16,
+      id: row.rowId,
+      sourceRowId: row.rowId,
+      name: row.itemName,
+      categoryPath: row.category,
+      sku: row.sku,
+      availableStock: row.inStock,
       transferQty: 1,
       unit: "Units",
+      productId: row.productId,
+      productVariantId: row.productVariantId,
+      uomId: row.uomId,
+      unitCost: row.unitValue,
+      batchNumber: row.batchNumber,
+      serialNumber: row.serialNumber,
     });
+    this.transferSearchTerm = "";
   }
 
   public removeTransferItem(id: string): void {
@@ -769,7 +870,64 @@ export class StockLevelsComponent implements OnInit {
   }
 
   public confirmTransfer(): void {
-    this.backToInventoryOverview();
+    if (this.isSubmittingTransfer) {
+      return;
+    }
+
+    this.transferSubmitErrorMessage = "";
+
+    if (!this.originStoreId || !this.destinationStoreId) {
+      this.transferSubmitErrorMessage = "Please select both origin and destination stores.";
+      return;
+    }
+
+    if (!this.originStorageLocationId || !this.destinationStorageLocationId) {
+      this.transferSubmitErrorMessage = "Please select storage locations for both stores.";
+      return;
+    }
+
+    const itemsToSend = this.transferItems.filter(
+      (item) => Number(item.transferQty) > 0
+    );
+
+    if (itemsToSend.length === 0) {
+      this.transferSubmitErrorMessage = "Please add at least one item to transfer.";
+      return;
+    }
+
+    const movementDate = new Date().toISOString();
+    const requests = itemsToSend.map((item) => {
+      const payload = this.buildStockMovementPayload(item, movementDate);
+      return this.http.post(`${this.apiUrl}/api/stock-movements`, payload).pipe(
+        catchError((error) => {
+          console.error("Failed to create stock movement:", error);
+          return of({ error: true, itemId: item.id });
+        })
+      );
+    });
+
+    this.isSubmittingTransfer = true;
+
+    forkJoin(requests).subscribe({
+      next: (results) => {
+        const failedCount = results.filter(
+          (result: any) => result?.error
+        ).length;
+        if (failedCount > 0) {
+          this.transferSubmitErrorMessage = `${failedCount} item(s) failed to submit.`;
+        } else {
+          this.transferItems = [];
+          this.transferRemarks = "";
+          this.transferSearchTerm = "";
+          this.backToInventoryOverview();
+        }
+        this.isSubmittingTransfer = false;
+      },
+      error: () => {
+        this.transferSubmitErrorMessage = "Unable to initiate transfer right now.";
+        this.isSubmittingTransfer = false;
+      },
+    });
   }
 
   public applyReasonToAll(): void {
@@ -887,6 +1045,10 @@ export class StockLevelsComponent implements OnInit {
     return item.id;
   }
 
+  public trackByTransferProduct(_index: number, row: StockLevelRow): string {
+    return row.rowId;
+  }
+
   public trackByAdjustmentLine(_index: number, line: AdjustmentLine): string {
     return line.id;
   }
@@ -901,12 +1063,252 @@ export class StockLevelsComponent implements OnInit {
     return 0;
   }
 
+  private getOptionalString(value: unknown): string | undefined {
+    if (value === undefined || value === null) {
+      return undefined;
+    }
+    const normalized = String(value).trim();
+    return normalized.length > 0 ? normalized : undefined;
+  }
+
   private truncateText(value: string, maxLength: number): string {
     const normalized = (value || "").trim();
     if (normalized.length <= maxLength) {
       return normalized;
     }
     return `${normalized.slice(0, maxLength - 1)}…`;
+  }
+
+  public onOriginStoreChange(storeId: number | null): void {
+    this.originStoreId = storeId;
+    this.originStorageLocationId = null;
+    this.originStorageLocations = [];
+    this.originLocationsErrorMessage = "";
+    this.transferItems = [];
+    this.transferSearchTerm = "";
+    this.transferProductErrorMessage = "";
+
+    if (!storeId) {
+      return;
+    }
+
+    this.loadStorageLocations(storeId, "origin");
+    this.loadTransferProductsForStore(storeId);
+  }
+
+  public onDestinationStoreChange(storeId: number | null): void {
+    this.destinationStoreId = storeId;
+    this.destinationStorageLocationId = null;
+    this.destinationStorageLocations = [];
+    this.destinationLocationsErrorMessage = "";
+
+    if (!storeId) {
+      return;
+    }
+
+    this.loadStorageLocations(storeId, "destination");
+  }
+
+  private ensureTransferDefaults(): void {
+    if (this.stores.length === 0) {
+      this.pendingTransferDefaults = true;
+      return;
+    }
+
+    this.pendingTransferDefaults = false;
+
+    if (!this.originStoreId) {
+      this.originStoreId = this.stores[0]?.id ?? null;
+    }
+
+    if (!this.destinationStoreId || this.destinationStoreId === this.originStoreId) {
+      const fallback =
+        this.stores.find((store) => store.id !== this.originStoreId)?.id ??
+        this.originStoreId;
+      this.destinationStoreId = fallback ?? null;
+    }
+
+    if (this.originStoreId) {
+      this.loadStorageLocations(this.originStoreId, "origin");
+      this.loadTransferProductsForStore(this.originStoreId);
+    }
+
+    if (this.destinationStoreId) {
+      this.loadStorageLocations(this.destinationStoreId, "destination");
+    }
+  }
+
+  private loadStorageLocations(
+    storeId: number,
+    target: "origin" | "destination"
+  ): void {
+    const cached = this.storageLocationsCache.get(storeId);
+    if (cached) {
+      if (target === "origin") {
+        this.originStorageLocations = cached;
+      } else {
+        this.destinationStorageLocations = cached;
+      }
+      return;
+    }
+
+    if (target === "origin") {
+      this.isLoadingOriginLocations = true;
+      this.originLocationsErrorMessage = "";
+    } else {
+      this.isLoadingDestinationLocations = true;
+      this.destinationLocationsErrorMessage = "";
+    }
+
+    this.http
+      .get<StorageLocationResponse>(
+        `${this.apiUrl}/api/stores/${storeId}/storage-locations`
+      )
+      .subscribe({
+        next: (response) => {
+          const locations = Array.isArray(response?.data) ? response.data : [];
+          const filtered = locations.filter(
+            (location) => location?.id && location.is_active !== false
+          );
+          this.storageLocationsCache.set(storeId, filtered);
+
+          if (target === "origin") {
+            this.originStorageLocations = filtered;
+            this.isLoadingOriginLocations = false;
+          } else {
+            this.destinationStorageLocations = filtered;
+            this.isLoadingDestinationLocations = false;
+          }
+        },
+        error: (error) => {
+          console.error("Failed to fetch storage locations:", error);
+          if (target === "origin") {
+            this.originStorageLocations = [];
+            this.isLoadingOriginLocations = false;
+            this.originLocationsErrorMessage =
+              "Unable to load storage locations.";
+          } else {
+            this.destinationStorageLocations = [];
+            this.isLoadingDestinationLocations = false;
+            this.destinationLocationsErrorMessage =
+              "Unable to load storage locations.";
+          }
+        },
+      });
+  }
+
+  private loadTransferProductsForStore(storeId: number): void {
+    const cached = this.transferProductsByStore.get(storeId);
+    if (cached) {
+      return;
+    }
+
+    const store = this.stores.find((item) => item.id === storeId);
+    if (!store) {
+      return;
+    }
+
+    this.isLoadingTransferProducts = true;
+    this.transferProductErrorMessage = "";
+
+    this.http
+      .get<PosStoreProductsResponse>(
+        `${this.apiUrl}/api/pos/stores/${storeId}/products`
+      )
+      .subscribe({
+        next: (response) => {
+          const rows = this.mapStoreProducts(response, store);
+          this.transferProductsByStore.set(storeId, rows);
+          this.isLoadingTransferProducts = false;
+        },
+        error: (error) => {
+          console.error("Failed to fetch transfer products:", error);
+          this.isLoadingTransferProducts = false;
+          this.transferProductErrorMessage =
+            "Unable to load products for the selected store.";
+        },
+      });
+  }
+
+  private buildStockMovementPayload(
+    item: TransferItem,
+    movementDate: string
+  ): Record<string, any> {
+    const quantity = Math.max(0, Number(item.transferQty) || 0);
+    const costPerUnit = Number(item.unitCost) || 0;
+    const referenceId = this.parseReferenceId();
+
+    return {
+      batch_number: item.batchNumber || "",
+      cost_per_unit: String(costPerUnit),
+      from_location_id: this.originStorageLocationId || 0,
+      from_store_id: this.originStoreId || 0,
+      metadata: {
+        remarks: this.transferRemarks || "",
+        origin_store: this.originStoreLabel,
+        destination_store: this.destinationStoreLabel,
+        origin_location: this.originStorageLocationLabel,
+        destination_location: this.destinationStorageLocationLabel,
+      },
+      movement_date: movementDate,
+      movement_type: "Transfer",
+      posted_by: this.getLoggedInUserId(),
+      product_id: item.productId || 0,
+      product_variant_id: item.productVariantId ?? null,
+      quantity: String(quantity),
+      reference_id: referenceId,
+      reference_type: "Transfer",
+      serial_number: item.serialNumber || "",
+      status: "Pending",
+      to_location_id: this.destinationStorageLocationId || 0,
+      to_store_id: this.destinationStoreId || 0,
+      total_value: String(costPerUnit * quantity),
+      uom_id: item.uomId || 0,
+    };
+  }
+
+  private parseReferenceId(): number {
+    const direct = Number(this.transferReferenceId);
+    if (Number.isFinite(direct)) {
+      return direct;
+    }
+
+    const digitsOnly = Number(
+      String(this.transferReferenceId).replace(/\D+/g, "")
+    );
+    return Number.isFinite(digitsOnly) ? digitsOnly : 0;
+  }
+
+  private getLoggedInUserId(): number {
+    const decoded = this.auth.getDecodedToken?.();
+    const raw = decoded?.user_id ?? decoded?.userId ?? null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  private getStoreLabel(storeId: number | null): string {
+    if (!storeId) {
+      return "Select store";
+    }
+
+    return this.stores.find((store) => store.id === storeId)?.name ?? "Store";
+  }
+
+  private getStorageLocationLabel(
+    locations: StorageLocation[],
+    locationId: number | null
+  ): string {
+    if (!locationId) {
+      return "Select location";
+    }
+
+    const location = locations.find((item) => item.id === locationId);
+    if (!location) {
+      return "Select location";
+    }
+
+    const labelParts = [location.code, location.name].filter(Boolean);
+    return labelParts.join(" - ") || "Storage location";
   }
 
   public formatCurrency(value: number): string {

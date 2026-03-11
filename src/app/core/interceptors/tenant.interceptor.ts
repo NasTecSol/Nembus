@@ -24,7 +24,9 @@ export class TenantInterceptor implements HttpInterceptor {
     const token = localStorage.getItem('token');
     const authRequest = req.clone({
       setHeaders: {
+
         'x-tenant-id': "dev",
+
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       }

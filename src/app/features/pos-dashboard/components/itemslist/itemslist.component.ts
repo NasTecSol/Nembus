@@ -15,7 +15,6 @@ import {
   RemoveItem,
 } from '../../../../core/store/cart/cart.actions';
 import { CartItem, CartStateModel } from '../../../../core/store/cart/cart.model';
-import { GetProductByBarcode } from '../../../../../../wailsjs/go/controllers/Controller';
 import { BarcodeService } from '../../../../core/services/barcode.service';
 import { CartUIService } from '../../../../core/services/cart-ui.service';
 
@@ -36,36 +35,36 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
   public cart!: CartStateModel;
   public cartItems!: CartItem[];
   public barcodeMode: 'manual' | 'scanner' = 'scanner';
-    // Cart visibility state
-    public isCartVisible: boolean = false;
-      private subscriptions: Subscription[] = [];
+  // Cart visibility state
+  public isCartVisible: boolean = false;
+  private subscriptions: Subscription[] = [];
   private destroy$ = new Subject<void>();
 
   constructor(
-     @Inject(Store) private store: Store,
+    @Inject(Store) private store: Store,
     private productService: ProductService,
     private barcodeService: BarcodeService,
     private cartUIService: CartUIService
-  ) {}
+  ) { }
 
   ngOnInit() {
     this.store
       .select(CartState.selectCart)
       .pipe(takeUntil(this.destroy$))
-      .subscribe((cart:any) => {
+      .subscribe((cart: any) => {
         this.cart = cart;
         if (this.cart && this.cart.items) {
           this.cartItems = cart.items;
           console.log(this.cart);
         }
       });
-        // Subscribe to cart visibility
-        this.subscriptions.push(
-            this.cartUIService.cartVisible$.subscribe(visible => {
-                this.isCartVisible = visible;
-                console.log('✅ Cart visibility changed:', visible);
-            })
-        );
+    // Subscribe to cart visibility
+    this.subscriptions.push(
+      this.cartUIService.cartVisible$.subscribe(visible => {
+        this.isCartVisible = visible;
+        console.log('✅ Cart visibility changed:', visible);
+      })
+    );
 
     this.barcodeService.barcode$.subscribe((barcode) => {
       if (barcode && this.barcodeMode === 'manual') {
@@ -114,35 +113,35 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
   scanBarcode = async () => {
     this.loading = true;
     try {
-        const scannedValue = this.scannedBarcode.trim();
-        if (!scannedValue) return;
+      const scannedValue = this.scannedBarcode.trim();
+      if (!scannedValue) return;
 
-        if (this.barcodeMode === 'scanner') {
+      if (this.barcodeMode === 'scanner') {
         this.scannedBarcode = '';
-        }
+      }
 
-        // fetch product with saved value
-        const matchedProduct = await GetProductByBarcode(scannedValue);
+      // fetch product with saved value
+      const matchedProduct = await this.productService.searchProductByBarcode(scannedValue);
 
-        if (matchedProduct && matchedProduct.data.stockQuantity > 0) {
+      if (matchedProduct && Number(matchedProduct.data.quantity_available) > 0) {
         const cartItem: CartItem = {
-            id: matchedProduct.data.id,
-            name: matchedProduct.data.name,
-            quantity: 1,
-            price: matchedProduct.data.price,
-            barcode: matchedProduct.data.barcode,
-            itemNo: matchedProduct.data.itemNo,
-            size: '',
-            category: matchedProduct.data.category,
+          id: matchedProduct.data.product_id,
+          name: matchedProduct.data.product_name,
+          quantity: 1,
+          price: Number(matchedProduct.data.effective_price),
+          barcode: matchedProduct.data.barcode,
+          itemNo: matchedProduct.data.sku,
+          size: '',
+          category: matchedProduct.data.category_name,
         };
         this.store.dispatch(new AddItem(cartItem));
-        }
+      }
 
-        this.focusBarcodeInput();
+      this.focusBarcodeInput();
     } catch (err) {
-        console.error("Error scanning barcode:", err);
+      console.error("Error scanning barcode:", err);
     } finally {
-        this.loading = false;
+      this.loading = false;
     }
   };
 
