@@ -1,6 +1,5 @@
 <div class="mx-4">
 
-
   <!-- Dynamic Grid: Full width when cart closed, 75% when cart open -->
   <div class="grid gap-5 items-start"
        [ngClass]="isCartVisible ? 'grid-cols-4' : 'grid-cols-1'">
@@ -8,164 +7,152 @@
     <!-- Products Column (Dynamic width) -->
     <div [ngClass]="isCartVisible ? 'col-span-3' : 'col-span-full'">
 
-      <!-- Category List -->
-      <!-- <div class="grid grid-cols-2 gap-4 py-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 xl:grid-cols-12">
-        <div *ngIf="isCategoriesLoading" class="col-span-full text-center py-4">
-          <p class="text-sm text-gray-500">Loading categories...</p>
-        </div>
-        <div
-          *ngFor="let cat of categories"
-          (click)="selectCategory(cat)"
-          class="cat-card primary-shadow transition-shadow"
-          [ngClass]="selectedCategory?.id === cat.id ? 'ring-primary ring-2' : ''">
-          <div class="bg-secondary relative w-full flex-grow-[11] overflow-hidden">
-            <img [src]="cat.image" [alt]="cat.name" class="car-img" />
-          </div>
-          <div class="flex flex-grow-[1] items-center justify-center">
-            <p class="text-sm text-black">{{ cat.name }}</p>
-          </div>
-        </div>
-      </div> -->
-    <!-- ═══════════════════════════════════════════════════════════════════ -->
-  <!-- CATEGORY NAVIGATION (Max 10% screen height)                          -->
-  <!-- ═══════════════════════════════════════════════════════════════════ -->
-  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-5">
-    
-    <!-- Parent Categories Row -->
-    <div class="relative mb-3">
-      <div class="flex items-center gap-2">
-        <!-- Scroll Left Button -->
-        <button 
-          (click)="scrollParentCategories('left')"
-          class="flex-shrink-0 w-8 h-8 rounded-full bg-white border-2 border-gray-200 flex items-center justify-center hover:border-primary hover:bg-secondary transition-colors shadow-sm">
-          <i class="fas fa-chevron-left text-sm text-gray-600"></i>
-        </button>
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <!-- CATEGORY NAVIGATION                                                -->
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-5">
 
-        <!-- Scrollable Parent Categories -->
-        <div 
-          #parentCategoriesScroll
-          class="flex-1 overflow-x-auto scrollbar-hide scroll-smooth">
-          <div class="flex gap-2 pb-1">
-            <!-- All Category -->
+        <!-- Parent Categories Row -->
+        <div class="relative mb-3">
+          <div class="flex items-center gap-2">
+            <!-- Scroll Start Button (LTR=left, RTL=right) -->
             <button
-              (click)="selectParentCategory(null)"
-              [class.bg-primary]="!selectedParentCategory"
-              [class.text-white]="!selectedParentCategory"
-              [class.bg-gray-100]="selectedParentCategory"
-              [class.text-gray-700]="selectedParentCategory"
-              class="flex-shrink-0 px-4 py-2 rounded-full text-sm font-semibold border-2 transition-all hover:shadow-md"
-              [class.border-primary]="!selectedParentCategory"
-              [class.border-gray-200]="selectedParentCategory">
-              <i class="fas fa-th mr-1.5"></i>
-              All
+              (click)="scrollParentCategories('left')"
+              class="flex-shrink-0 w-8 h-8 rounded-full bg-white border-2 border-gray-200
+                     flex items-center justify-center hover:border-primary hover:bg-secondary
+                     transition-colors shadow-sm">
+              <i class="fas fa-chevron-left text-sm text-gray-600 rtl:rotate-180"></i>
             </button>
 
-            <!-- Parent Category Buttons -->
+            <!-- Scrollable Parent Categories -->
+            <div
+              #parentCategoriesScroll
+              class="flex-1 overflow-x-auto scrollbar-hide scroll-smooth">
+              <div class="flex gap-2 pb-1">
+                <!-- All Category -->
+                <button
+                  (click)="selectParentCategory(null)"
+                  [class.bg-primary]="!selectedParentCategory"
+                  [class.text-white]="!selectedParentCategory"
+                  [class.bg-gray-100]="selectedParentCategory"
+                  [class.text-gray-700]="selectedParentCategory"
+                  class="flex-shrink-0 px-4 py-2 rounded-full text-sm font-semibold border-2 transition-all hover:shadow-md"
+                  [class.border-primary]="!selectedParentCategory"
+                  [class.border-gray-200]="selectedParentCategory">
+                  <i class="fas fa-th me-1.5"></i>
+                  {{ 'POS.ITEMS_GRID.ALL' | translate }}
+                </button>
+
+                <!-- Parent Category Buttons -->
+                <button
+                  *ngFor="let parent of parentCategories"
+                  (click)="selectParentCategory(parent)"
+                  [class.bg-primary]="selectedParentCategory?.category_id === parent.category_id"
+                  [class.text-white]="selectedParentCategory?.category_id === parent.category_id"
+                  [class.bg-gray-100]="selectedParentCategory?.category_id !== parent.category_id"
+                  [class.text-gray-700]="selectedParentCategory?.category_id !== parent.category_id"
+                  class="flex-shrink-0 px-4 py-2 rounded-full text-sm font-semibold border-2 transition-all hover:shadow-md whitespace-nowrap"
+                  [class.border-primary]="selectedParentCategory?.category_id === parent.category_id"
+                  [class.border-gray-200]="selectedParentCategory?.category_id !== parent.category_id">
+                  {{ getCategoryEmoji(parent.category_code) }} {{ parent.category_name }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Scroll End Button -->
             <button
-              *ngFor="let parent of parentCategories"
-              (click)="selectParentCategory(parent)"
-              [class.bg-primary]="selectedParentCategory?.category_id === parent.category_id"
-              [class.text-white]="selectedParentCategory?.category_id === parent.category_id"
-              [class.bg-gray-100]="selectedParentCategory?.category_id !== parent.category_id"
-              [class.text-gray-700]="selectedParentCategory?.category_id !== parent.category_id"
-              class="flex-shrink-0 px-4 py-2 rounded-full text-sm font-semibold border-2 transition-all hover:shadow-md whitespace-nowrap"
-              [class.border-primary]="selectedParentCategory?.category_id === parent.category_id"
-              [class.border-gray-200]="selectedParentCategory?.category_id !== parent.category_id">
-              {{ getCategoryEmoji(parent.category_code) }} {{ parent.category_name }}
+              (click)="scrollParentCategories('right')"
+              class="flex-shrink-0 w-8 h-8 rounded-full bg-white border-2 border-gray-200
+                     flex items-center justify-center hover:border-primary hover:bg-secondary
+                     transition-colors shadow-sm">
+              <i class="fas fa-chevron-right text-sm text-gray-600 rtl:rotate-180"></i>
             </button>
           </div>
         </div>
 
-        <!-- Scroll Right Button -->
-        <button 
-          (click)="scrollParentCategories('right')"
-          class="flex-shrink-0 w-8 h-8 rounded-full bg-white border-2 border-gray-200 flex items-center justify-center hover:border-primary hover:bg-secondary transition-colors shadow-sm">
-          <i class="fas fa-chevron-right text-sm text-gray-600"></i>
-        </button>
+        <!-- Subcategories Row (Only shown when parent is selected) -->
+        <div *ngIf="selectedParentCategory && subcategories.length > 0" class="relative">
+          <div class="flex items-center gap-2">
+            <button
+              (click)="scrollSubcategories('left')"
+              class="flex-shrink-0 w-8 h-8 rounded-full bg-white border-2 border-gray-200
+                     flex items-center justify-center hover:border-primary hover:bg-secondary
+                     transition-colors shadow-sm">
+              <i class="fas fa-chevron-left text-xs text-gray-600 rtl:rotate-180"></i>
+            </button>
+
+            <div
+              #subcategoriesScroll
+              class="flex-1 overflow-x-auto scrollbar-hide scroll-smooth">
+              <div class="flex gap-2 pb-1">
+                <!-- All Subcategories -->
+                <button
+                  (click)="selectSubcategory(null)"
+                  [class.bg-secondary]="!selectedSubcategory"
+                  [class.text-primary]="!selectedSubcategory"
+                  [class.border-primary]="!selectedSubcategory"
+                  [class.bg-white]="selectedSubcategory"
+                  [class.text-gray-600]="selectedSubcategory"
+                  [class.border-gray-200]="selectedSubcategory"
+                  class="flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border-2 transition-all hover:shadow-sm">
+                  {{ 'POS.ITEMS_GRID.ALL' | translate }} {{ selectedParentCategory.category_name }}
+                </button>
+
+                <!-- Subcategory Buttons -->
+                <button
+                  *ngFor="let sub of subcategories"
+                  (click)="selectSubcategory(sub)"
+                  [class.bg-secondary]="selectedSubcategory?.category_id === sub.category_id"
+                  [class.text-primary]="selectedSubcategory?.category_id === sub.category_id"
+                  [class.border-primary]="selectedSubcategory?.category_id === sub.category_id"
+                  [class.bg-white]="selectedSubcategory?.category_id !== sub.category_id"
+                  [class.text-gray-600]="selectedSubcategory?.category_id !== sub.category_id"
+                  [class.border-gray-200]="selectedSubcategory?.category_id !== sub.category_id"
+                  class="flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border-2 transition-all hover:shadow-sm whitespace-nowrap">
+                  {{ sub.category_name }}
+                </button>
+              </div>
+            </div>
+
+            <button
+              (click)="scrollSubcategories('right')"
+              class="flex-shrink-0 w-8 h-8 rounded-full bg-white border-2 border-gray-200
+                     flex items-center justify-center hover:border-primary hover:bg-secondary
+                     transition-colors shadow-sm">
+              <i class="fas fa-chevron-right text-xs text-gray-600 rtl:rotate-180"></i>
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
 
-    <!-- Subcategories Row (Only shown when parent is selected) -->
-    <div *ngIf="selectedParentCategory && subcategories.length > 0" class="relative">
-      <div class="flex items-center gap-2">
-        <!-- Scroll Left Button -->
-        <button 
-          (click)="scrollSubcategories('left')"
-          class="flex-shrink-0 w-8 h-8 rounded-full bg-white border-2 border-gray-200 flex items-center justify-center hover:border-primary hover:bg-secondary transition-colors shadow-sm">
-          <i class="fas fa-chevron-left text-xs text-gray-600"></i>
-        </button>
-
-        <!-- Scrollable Subcategories -->
-        <div 
-          #subcategoriesScroll
-          class="flex-1 overflow-x-auto scrollbar-hide scroll-smooth">
-          <div class="flex gap-2 pb-1">
-            <!-- All Subcategories -->
-            <button
-              (click)="selectSubcategory(null)"
-              [class.bg-secondary]="!selectedSubcategory"
-              [class.text-primary]="!selectedSubcategory"
-              [class.border-primary]="!selectedSubcategory"
-              [class.bg-white]="selectedSubcategory"
-              [class.text-gray-600]="selectedSubcategory"
-              [class.border-gray-200]="selectedSubcategory"
-              class="flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border-2 transition-all hover:shadow-sm">
-              All {{ selectedParentCategory.category_name }}
-            </button>
-
-            <!-- Subcategory Buttons -->
-            <button
-              *ngFor="let sub of subcategories"
-              (click)="selectSubcategory(sub)"
-              [class.bg-secondary]="selectedSubcategory?.category_id === sub.category_id"
-              [class.text-primary]="selectedSubcategory?.category_id === sub.category_id"
-              [class.border-primary]="selectedSubcategory?.category_id === sub.category_id"
-              [class.bg-white]="selectedSubcategory?.category_id !== sub.category_id"
-              [class.text-gray-600]="selectedSubcategory?.category_id !== sub.category_id"
-              [class.border-gray-200]="selectedSubcategory?.category_id !== sub.category_id"
-              class="flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border-2 transition-all hover:shadow-sm whitespace-nowrap">
-              {{ sub.category_name }}
-            </button>
-          </div>
-        </div>
-
-        <!-- Scroll Right Button -->
-        <button 
-          (click)="scrollSubcategories('right')"
-          class="flex-shrink-0 w-8 h-8 rounded-full bg-white border-2 border-gray-200 flex items-center justify-center hover:border-primary hover:bg-secondary transition-colors shadow-sm">
-          <i class="fas fa-chevron-right text-xs text-gray-600"></i>
-        </button>
-      </div>
-    </div>
-  </div>
       <!-- Product List -->
       <div class="my-6 py-2 md:px-4">
         <!-- Loading State -->
         <div *ngIf="isLoading" class="py-12 text-center">
-          <p class="text-lg font-semibold text-gray-500">Loading products...</p>
+          <p class="text-lg font-semibold text-gray-500">{{ 'POS.ITEMS_GRID.LOADING' | translate }}</p>
         </div>
 
         <!-- Active Mode Banner -->
         <div *ngIf="!isLoading" class="mb-4 flex items-center gap-2">
-          <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Showing prices:</span>
+          <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+            {{ 'POS.ITEMS_GRID.SHOWING_PRICES' | translate }}
+          </span>
           <span *ngIf="currentSalesMode === 'retail'"
             class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700 border border-blue-200">
-            <i class="fas fa-tags"></i> Retail Prices
+            <i class="fas fa-tags"></i> {{ 'POS.ITEMS_GRID.RETAIL_PRICES' | translate }}
           </span>
           <span *ngIf="currentSalesMode === 'wholesale'"
             class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-700 border border-purple-200">
-            <i class="fas fa-boxes"></i> Wholesale Prices
+            <i class="fas fa-boxes"></i> {{ 'POS.ITEMS_GRID.WHOLESALE_PRICES' | translate }}
           </span>
           <span *ngIf="currentSalesMode === 'all'"
             class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600 border border-gray-200">
-            <i class="fas fa-layer-group"></i> All Prices
+            <i class="fas fa-layer-group"></i> {{ 'POS.ITEMS_GRID.ALL_PRICES' | translate }}
           </span>
-          <span class="text-xs text-gray-400">· {{ filteredProducts.length }} products</span>
+          <span class="text-xs text-gray-400">· {{ filteredProducts.length }} {{ 'POS.ITEMS_GRID.PRODUCTS_COUNT' | translate }}</span>
         </div>
 
-        <!-- ═══════════════════════════════════════════════════ -->
-        <!-- Products Grid — new horizontal card design          -->
-        <!-- ═══════════════════════════════════════════════════ -->
+        <!-- Products Grid -->
         <div
           *ngIf="!isLoading && filteredProducts.length > 0; else noProducts"
           class="grid gap-3"
@@ -175,23 +162,23 @@
             *ngFor="let product of filteredProducts"
             class="relative bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col">
 
-            <!-- ── Top-right badge strip ── -->
-            <div class="absolute top-2 right-2 z-10 flex flex-row gap-1 flex-wrap justify-end">
+            <!-- Top-end badge strip (RTL-safe: end-2 instead of right-2) -->
+            <div class="absolute top-2 end-2 z-10 flex flex-row gap-1 flex-wrap justify-end">
               <span *ngIf="hasPromoPackage(product)"
                 class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-500 text-white shadow">
-                <i class="fas fa-fire-alt text-[8px]"></i> PROMO
+                <i class="fas fa-fire-alt text-[8px]"></i> {{ 'POS.ITEMS_GRID.PROMO' | translate }}
               </span>
               <span *ngIf="currentSalesMode === 'all' && hasRetailPackage(product)"
                 class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700">
-                Retail
+                {{ 'POS.ITEMS_GRID.RETAIL' | translate }}
               </span>
               <span *ngIf="currentSalesMode === 'all' && hasWholesalePackage(product)"
                 class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-700">
-                Wholesale
+                {{ 'POS.ITEMS_GRID.WHOLESALE' | translate }}
               </span>
             </div>
 
-            <!-- ── Card body: image + info side-by-side ── -->
+            <!-- Card body: image + info side-by-side -->
             <div class="flex gap-3 p-3 flex-1">
               <!-- Product image -->
               <div class="flex-shrink-0 w-20 h-20 bg-gray-50 rounded-xl overflow-hidden border border-gray-100 flex items-center justify-center">
@@ -223,26 +210,27 @@
                       {{ getCurrency(product) }}&nbsp;{{ product.price }}
                     </p>
                     <p class="text-[10px] text-gray-400 mt-0.5">
-                      {{ product.stockQuantity }} available
+                      {{ product.stockQuantity }} {{ 'POS.ITEMS_GRID.AVAILABLE' | translate }}
                     </p>
                   </div>
                   <span *ngIf="hasMultiplePackages(product)"
                     class="text-[10px] text-blue-600 font-semibold flex items-center gap-0.5">
-                    <i class="fas fa-boxes text-[9px]"></i> {{ product.packages?.length }} options
+                    <i class="fas fa-boxes text-[9px]"></i>
+                    {{ product.packages?.length }} {{ 'POS.ITEMS_GRID.OPTIONS' | translate }}
                   </span>
                 </div>
               </div>
             </div>
 
-            <!-- ── Action buttons ── -->
+            <!-- Action buttons -->
             <div class="flex border-t border-gray-100">
               <!-- View button -->
               <button
                 (click)="openProductDetail(product, $event)"
                 class="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold text-gray-600
-                       hover:bg-gray-50 hover:text-primary transition-colors border-r border-gray-100">
+                       hover:bg-gray-50 hover:text-primary transition-colors border-e border-gray-100">
                 <i class="fas fa-eye text-[11px]"></i>
-                View
+                {{ 'POS.ITEMS_GRID.VIEW' | translate }}
               </button>
               <!-- Add to cart button -->
               <button
@@ -250,9 +238,9 @@
                 [disabled]="product.stockQuantity <= 0"
                 [class.opacity-50]="product.stockQuantity <= 0"
                 class="flex-[2] flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold text-white
-                       bg-primary hover:bg-opacity-90 transition-colors rounded-br-2xl">
+                       bg-primary hover:bg-opacity-90 transition-colors rounded-be-2xl">
                 <i class="fas fa-cart-plus text-[11px]"></i>
-                Add to Cart
+                {{ 'POS.ITEMS_GRID.ADD_TO_CART' | translate }}
               </button>
             </div>
           </div>
@@ -260,7 +248,7 @@
 
         <ng-template #noProducts>
           <div *ngIf="!isLoading" class="py-12 text-center text-lg font-semibold text-gray-500">
-            <p>No products available.</p>
+            <p>{{ 'POS.ITEMS_GRID.NO_PRODUCTS' | translate }}</p>
           </div>
         </ng-template>
       </div>
@@ -274,9 +262,11 @@
   </div>
 </div>
 
-<!-- ═════════════════════════════════════════════════════════════════════════════ -->
-<!-- Product Detail Drawer (right-side panel — always in DOM, slide via CSS)       -->
-<!-- ═════════════════════════════════════════════════════════════════════════════ -->
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+<!-- Product Detail Drawer                                                   -->
+<!-- RTL FIX: use ltr:translate-x-full rtl:-translate-x-full so the drawer  -->
+<!-- slides off-screen in the correct direction for each text direction.     -->
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
 <div class="fixed inset-0 z-[9998] flex"
      [ngClass]="showDetail ? 'pointer-events-auto' : 'pointer-events-none'">
 
@@ -284,298 +274,299 @@
   <div
     class="flex-1 transition-all duration-300 cursor-pointer"
     [ngClass]="showDetail ? 'bg-black/40 backdrop-blur-sm opacity-100' : 'opacity-0 pointer-events-none'"
-    (click)="closeDetail()"
-  ></div>
+    (click)="closeDetail()">
+  </div>
 
-  <!-- Drawer panel -->
+  <!-- Drawer panel — slides in from end (right in LTR, left in RTL) -->
   <div
     class="w-full max-w-lg bg-white h-full overflow-y-auto flex flex-col shadow-2xl
            transition-transform duration-300 ease-in-out"
-    [class.translate-x-0]="showDetail"
-    [class.translate-x-full]="!showDetail"
-  >
+    [ngClass]="showDetail ? 'translate-x-0' : 'ltr:translate-x-full rtl:-translate-x-full'">
+
     <!-- drawer content only shown when product is loaded -->
     <div *ngIf="selectedDetailProduct">
-      
-    <!-- ── Header ── -->
-    <div class="sticky top-0 bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between z-10">
-      <div>
-        <p class="text-xs text-gray-400 uppercase tracking-wide font-semibold">{{ selectedDetailProduct.category }}</p>
-        <h2 class="text-lg font-bold text-gray-900 leading-tight">{{ selectedDetailProduct.name }}</h2>
-      </div>
-      <button (click)="closeDetail()"
-        class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors">
-        <i class="fas fa-times text-gray-500 text-sm"></i>
-      </button>
-    </div>
 
-    <!-- ── Product image + identity ── -->
-    <div class="px-6 py-5 flex gap-5 border-b border-gray-100">
-      <div class="w-28 h-28 rounded-2xl overflow-hidden bg-gray-50 border border-gray-100 flex-shrink-0 flex items-center justify-center">
-        <img [src]="selectedDetailProduct.image" [alt]="selectedDetailProduct.name"
-             class="w-full h-full object-cover" />
-      </div>
-      <div class="flex-1 min-w-0">
-        <!-- Brand -->
-        <span *ngIf="selectedDetailProduct.brandName"
-          class="inline-block mb-1 px-2 py-0.5 bg-primary/10 text-primary text-xs font-bold rounded-full">
-          {{ selectedDetailProduct.brandName }}
-        </span>
-        <!-- Status + promo badges -->
-        <div class="flex flex-wrap gap-1 mb-2">
-          <span *ngIf="hasPromoPackage(selectedDetailProduct)"
-            class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700 border border-orange-200">
-            <i class="fas fa-fire-alt"></i> PROMO
-          </span>
-          <span *ngIf="hasRetailPackage(selectedDetailProduct)"
-            class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 border border-blue-200">
-            Retail
-          </span>
-          <span *ngIf="hasWholesalePackage(selectedDetailProduct)"
-            class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 border border-purple-200">
-            Wholesale
-          </span>
+      <!-- Header -->
+      <div class="sticky top-0 bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between z-10">
+        <div>
+          <p class="text-xs text-gray-400 uppercase tracking-wide font-semibold">{{ selectedDetailProduct.category }}</p>
+          <h2 class="text-lg font-bold text-gray-900 leading-tight">{{ selectedDetailProduct.name }}</h2>
         </div>
-        <!-- SKU / Barcode -->
-        <div class="space-y-0.5">
-          <p class="text-xs text-gray-500">SKU: <span class="font-mono font-semibold text-gray-700">{{ selectedDetailProduct.sku }}</span></p>
-          <p class="text-xs text-gray-500">Barcode: <span class="font-mono text-gray-700">{{ selectedDetailProduct.barcode }}</span></p>
-        </div>
-        <!-- Description -->
-        <p *ngIf="selectedDetailProduct.description" class="mt-2 text-xs text-gray-500 italic">
-          {{ selectedDetailProduct.description }}
-        </p>
-      </div>
-    </div>
-
-
-    <!-- ── Stock Levels ── -->
-    <div class="px-6 py-4 border-b border-gray-100">
-      <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">
-        <i class="fas fa-warehouse mr-1"></i> Inventory
-      </h3>
-      <div class="grid grid-cols-3 gap-3">
-        <div class="bg-green-50 border border-green-200 rounded-xl p-3 text-center">
-          <p class="text-xs text-green-600 font-semibold uppercase tracking-wide">Available</p>
-          <p class="text-xl font-bold text-green-700 mt-0.5">{{ selectedDetailProduct.stockQuantity }}</p>
-        </div>
-        <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 text-center">
-          <p class="text-xs text-sky-600 font-semibold uppercase tracking-wide">On Hand</p>
-          <p class="text-xl font-bold text-sky-700 mt-0.5">{{ selectedDetailProduct.stockOnHand ?? '—' }}</p>
-        </div>
-        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-center">
-          <p class="text-xs text-amber-600 font-semibold uppercase tracking-wide">Allocated</p>
-          <p class="text-xl font-bold text-amber-700 mt-0.5">{{ selectedDetailProduct.stockAllocated ?? '—' }}</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- ══════════════════════════════════════════════════════════════════ -->
-    <!-- VARIANTS SECTION (New - Only shown if variants exist)              -->
-    <!-- ══════════════════════════════════════════════════════════════════ -->
-    <div *ngIf="selectedDetailProduct.variants && selectedDetailProduct.variants.length > 0"
-         class="px-6 py-4 border-b-2 border-gray-200 bg-blue-50">
-      <h3 class="text-sm font-bold text-gray-800 mb-3 flex items-center gap-2">
-        <i class="fas fa-palette text-primary"></i>
-        Select Variant
-        <span class="text-xs font-normal text-gray-500">({{ selectedDetailProduct.variants.length }} options)</span>
-      </h3>
-
-      <div class="flex flex-col gap-2">
-        <button
-          *ngFor="let variant of selectedDetailProduct.variants"
-          (click)="selectDetailVariant(variant)"
-          [class.border-primary]="selectedDetailVariant?.id === variant.id"
-          [class.bg-white]="selectedDetailVariant?.id === variant.id"
-          [class.shadow-md]="selectedDetailVariant?.id === variant.id"
-          [class.border-gray-200]="selectedDetailVariant?.id !== variant.id"
-          [class.bg-white-80]="selectedDetailVariant?.id !== variant.id"
-          class="border-2 rounded-xl p-3 cursor-pointer transition-all hover:shadow-md text-left">
-          
-          <div class="flex items-start justify-between">
-            <!-- Variant Info -->
-            <div class="flex-1">
-              <div class="flex items-center gap-2 mb-1">
-                <h4 
-                  [class.text-primary]="selectedDetailVariant?.id === variant.id"
-                  [class.text-gray-800]="selectedDetailVariant?.id !== variant.id"
-                  class="text-sm font-bold">
-                  {{ variant.variant_name }}
-                </h4>
-              </div>
-              
-              <!-- Variant Attributes -->
-              <div class="flex flex-wrap gap-1 mb-2">
-                <span *ngFor="let attr of getVariantAttributesArray(variant)"
-                  class="px-2 py-0.5 bg-gray-100 rounded-md text-[10px] font-semibold text-gray-600">
-                  {{ attr.key }}: {{ attr.value }}
-                </span>
-              </div>
-              
-              <!-- Variant SKU -->
-              <p class="text-[10px] text-gray-400 font-mono">{{ variant.variant_sku }}</p>
-            </div>
-
-            <!-- Price + Selection Indicator -->
-            <div class="ml-3 flex flex-col items-end gap-2">
-              <!-- Price (if available) -->
-              <span *ngIf="variant.price" class="text-base font-bold text-primary">
-                SAR {{ variant.price.toFixed(2) }}
-              </span>
-              <span *ngIf="!variant.price" class="text-xs text-gray-400">
-                See packages
-              </span>
-              
-              <!-- Selection Indicator -->
-              <div 
-                [class.bg-primary]="selectedDetailVariant?.id === variant.id"
-                [class.bg-gray-200]="selectedDetailVariant?.id !== variant.id"
-                class="w-6 h-6 rounded-full flex items-center justify-center transition-all">
-                <i 
-                  [class.text-white]="selectedDetailVariant?.id === variant.id"
-                  [class.text-gray-400]="selectedDetailVariant?.id !== variant.id"
-                  class="fas fa-check text-xs"></i>
-              </div>
-            </div>
-          </div>
+        <button (click)="closeDetail()"
+          class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors">
+          <i class="fas fa-times text-gray-500 text-sm"></i>
         </button>
       </div>
 
-      <!-- Warning if no variant selected -->
-      <div *ngIf="!selectedDetailVariant" 
-           class="mt-3 p-2 bg-amber-100 border border-amber-200 rounded-lg flex items-center gap-2">
-        <i class="fas fa-exclamation-triangle text-amber-600 text-sm"></i>
-        <p class="text-xs text-amber-700 font-semibold">Please select a variant to continue</p>
-      </div>
-    </div>
-
-    <!-- ── Pricing Details (Packages) ── -->
-    <div class="px-6 py-4 border-b border-gray-100">
-      <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">
-        <i class="fas fa-tags mr-1"></i> Pricing & Packages
-      </h3>
-
-      <div class="flex flex-col gap-2">
-        <div
-          *ngFor="let pkg of selectedDetailProduct.packages"
-          (click)="setDetailPackage(pkg)"
-          [class.ring-2]="detailPackage === pkg"
-          [class.ring-primary]="detailPackage === pkg"
-          [class.bg-blue-50]="detailPackage === pkg"
-          class="rounded-xl border border-gray-200 px-4 py-3 cursor-pointer transition-all hover:border-primary hover:shadow-sm">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <!-- Type badge -->
-              <span [class]="getPkgTypeBadgeClass(pkg.price_list_type ?? '') + ' px-2 py-0.5 rounded text-[10px] font-bold border'">
-                {{ (pkg.price_list_type ?? 'retail') | titlecase }}
-              </span>
-              <!-- UOM -->
-              <span class="text-sm font-semibold text-gray-800">{{ pkg.uom_name }} ({{ pkg.uom_code }})</span>
-              <span *ngIf="pkg.min_quantity > 1"
-                class="text-[10px] text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">
-                min {{ pkg.min_quantity }}
-              </span>
-            </div>
-            <!-- Price -->
-            <span class="text-base font-bold text-primary">
-              {{ pkg.currency_code || 'SAR' }}&nbsp;{{ pkg.price.toFixed(2) }}
+      <!-- Product image + identity -->
+      <div class="px-6 py-5 flex gap-5 border-b border-gray-100">
+        <div class="w-28 h-28 rounded-2xl overflow-hidden bg-gray-50 border border-gray-100 flex-shrink-0 flex items-center justify-center">
+          <img [src]="selectedDetailProduct.image" [alt]="selectedDetailProduct.name"
+               class="w-full h-full object-cover" />
+        </div>
+        <div class="flex-1 min-w-0">
+          <!-- Brand -->
+          <span *ngIf="selectedDetailProduct.brandName"
+            class="inline-block mb-1 px-2 py-0.5 bg-primary/10 text-primary text-xs font-bold rounded-full">
+            {{ selectedDetailProduct.brandName }}
+          </span>
+          <!-- Status + promo badges -->
+          <div class="flex flex-wrap gap-1 mb-2">
+            <span *ngIf="hasPromoPackage(selectedDetailProduct)"
+              class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700 border border-orange-200">
+              <i class="fas fa-fire-alt"></i> {{ 'POS.ITEMS_GRID.PROMO' | translate }}
+            </span>
+            <span *ngIf="hasRetailPackage(selectedDetailProduct)"
+              class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 border border-blue-200">
+              {{ 'POS.ITEMS_GRID.RETAIL' | translate }}
+            </span>
+            <span *ngIf="hasWholesalePackage(selectedDetailProduct)"
+              class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 border border-purple-200">
+              {{ 'POS.ITEMS_GRID.WHOLESALE' | translate }}
             </span>
           </div>
-          <p class="text-[10px] text-gray-400 mt-1">{{ pkg.price_list_name }}</p>
+          <!-- SKU / Barcode -->
+          <div class="space-y-0.5">
+            <p class="text-xs text-gray-500">{{ 'POS.ITEMS_GRID.SKU_LABEL' | translate }} <span class="font-mono font-semibold text-gray-700">{{ selectedDetailProduct.sku }}</span></p>
+            <p class="text-xs text-gray-500">{{ 'POS.ITEMS_GRID.BARCODE_LABEL' | translate }} <span class="font-mono text-gray-700">{{ selectedDetailProduct.barcode }}</span></p>
+          </div>
+          <!-- Description -->
+          <p *ngIf="selectedDetailProduct.description" class="mt-2 text-xs text-gray-500 italic">
+            {{ selectedDetailProduct.description }}
+          </p>
         </div>
       </div>
-    </div>
 
-    <!-- ── UOM Conversions ── -->
-    <div *ngIf="uomConversions.length > 0" class="px-6 py-4 border-b border-gray-100">
-      <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">
-        <i class="fas fa-exchange-alt mr-1"></i> UoM Conversions
-      </h3>
-      <div class="flex flex-col gap-2">
-        <div *ngFor="let conv of uomConversions"
-          class="flex items-center gap-2 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl px-4 py-2 border border-blue-100 text-sm">
-          <span class="font-mono font-bold text-blue-700 bg-white px-2 py-0.5 rounded shadow-sm text-xs">{{ conv.from_uom_code }}</span>
-          <span class="text-gray-400 font-semibold text-base">{{ conv.from_uom_name }}</span>
-          <i class="fas fa-arrow-right text-gray-300 text-xs mx-1"></i>
-          <span class="font-bold text-primary">{{ conv.conversion_factor }}</span>
-          <span class="font-mono font-bold text-indigo-700 bg-white px-2 py-0.5 rounded shadow-sm text-xs">{{ conv.to_uom_code }}</span>
-          <span class="text-gray-400 text-xs">{{ conv.to_uom_name }}</span>
+      <!-- Stock Levels -->
+      <div class="px-6 py-4 border-b border-gray-100">
+        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">
+          <i class="fas fa-warehouse me-1"></i> {{ 'POS.ITEMS_GRID.INVENTORY' | translate }}
+        </h3>
+        <div class="grid grid-cols-3 gap-3">
+          <div class="bg-green-50 border border-green-200 rounded-xl p-3 text-center">
+            <p class="text-xs text-green-600 font-semibold uppercase tracking-wide">{{ 'POS.ITEMS_GRID.AVAILABLE_STOCK' | translate }}</p>
+            <p class="text-xl font-bold text-green-700 mt-0.5">{{ selectedDetailProduct.stockQuantity }}</p>
+          </div>
+          <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 text-center">
+            <p class="text-xs text-sky-600 font-semibold uppercase tracking-wide">{{ 'POS.ITEMS_GRID.ON_HAND' | translate }}</p>
+            <p class="text-xl font-bold text-sky-700 mt-0.5">{{ selectedDetailProduct.stockOnHand ?? '—' }}</p>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-center">
+            <p class="text-xs text-amber-600 font-semibold uppercase tracking-wide">{{ 'POS.ITEMS_GRID.ALLOCATED' | translate }}</p>
+            <p class="text-xl font-bold text-amber-700 mt-0.5">{{ selectedDetailProduct.stockAllocated ?? '—' }}</p>
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- ── Tax Info ── -->
-    <div class="px-6 py-3 border-b border-gray-100 flex items-center justify-between text-xs text-gray-500">
-      <span>Tax Rate</span>
-      <span class="font-semibold text-gray-700">{{ selectedDetailProduct.taxRate ?? 0 }}%
-        <span *ngIf="selectedDetailProduct.taxIsInclusive" class="text-green-600">(Inclusive)</span>
-        <span *ngIf="!selectedDetailProduct.taxIsInclusive" class="text-amber-600">(Exclusive)</span>
-      </span>
-    </div>
+      <!-- VARIANTS SECTION -->
+      <div *ngIf="selectedDetailProduct.variants && selectedDetailProduct.variants.length > 0"
+           class="px-6 py-4 border-b-2 border-gray-200 bg-blue-50">
+        <h3 class="text-sm font-bold text-gray-800 mb-3 flex items-center gap-2">
+          <i class="fas fa-palette text-primary"></i>
+          {{ 'POS.ITEMS_GRID.SELECT_VARIANT' | translate }}
+          <span class="text-xs font-normal text-gray-500">({{ selectedDetailProduct.variants.length }} {{ 'POS.ITEMS_GRID.OPTIONS_LABEL' | translate }})</span>
+        </h3>
 
-    <!-- ── Spacer ── -->
-    <div class="flex-1"></div>
+        <div class="flex flex-col gap-2">
+          <button
+            *ngFor="let variant of selectedDetailProduct.variants"
+            (click)="selectDetailVariant(variant)"
+            [class.border-primary]="selectedDetailVariant?.id === variant.id"
+            [class.bg-white]="selectedDetailVariant?.id === variant.id"
+            [class.shadow-md]="selectedDetailVariant?.id === variant.id"
+            [class.border-gray-200]="selectedDetailVariant?.id !== variant.id"
+            class="border-2 rounded-xl p-3 cursor-pointer transition-all hover:shadow-md text-start">
 
-    <!-- ── Add to Cart Footer ── -->
-    <div class="sticky bottom-0 bg-white border-t-2 border-gray-100 px-6 py-5">
-      <!-- Selected variant info (if variants exist) -->
-      <div *ngIf="hasVariants() && selectedDetailVariant" 
-           class="mb-3 p-2 bg-green-50 border border-green-200 rounded-lg">
-        <p class="text-xs text-green-700 font-semibold flex items-center gap-1">
-          <i class="fas fa-check-circle"></i>
-          Variant: {{ selectedDetailVariant.variant_name }}
-        </p>
-      </div>
+            <div class="flex items-start justify-between">
+              <!-- Variant Info -->
+              <div class="flex-1">
+                <div class="flex items-center gap-2 mb-1">
+                  <h4
+                    [class.text-primary]="selectedDetailVariant?.id === variant.id"
+                    [class.text-gray-800]="selectedDetailVariant?.id !== variant.id"
+                    class="text-sm font-bold">
+                    {{ variant.variant_name }}
+                  </h4>
+                </div>
 
-      <!-- Selected package label -->
-      <div *ngIf="detailPackage" class="mb-3 text-xs text-gray-500">
-        Selected: <span class="font-semibold text-gray-800">{{ detailPackage.uom_name }} ({{ detailPackage.uom_code }})
-        — {{ detailPackage.currency_code || 'SAR' }} {{ detailPackage.price.toFixed(2) }} each</span>
-      </div>
+                <!-- Variant Attributes -->
+                <div class="flex flex-wrap gap-1 mb-2">
+                  <span *ngFor="let attr of getVariantAttributesArray(variant)"
+                    class="px-2 py-0.5 bg-gray-100 rounded-md text-[10px] font-semibold text-gray-600">
+                    {{ attr.key }}: {{ attr.value }}
+                  </span>
+                </div>
 
-      <!-- Total + qty -->
-      <div class="flex items-center gap-3 mb-3">
-        <!-- Qty controls -->
-        <div class="flex items-center gap-2 border-2 border-gray-200 rounded-xl overflow-hidden">
-          <button (click)="decDetailQty()"
-            [disabled]="detailQty <= (detailPackage?.min_quantity ?? 1)"
-            class="w-10 h-10 flex items-center justify-center text-gray-500 hover:bg-gray-50 disabled:opacity-40 transition-colors">
-            <i class="fas fa-minus text-sm"></i>
+                <!-- Variant SKU -->
+                <p class="text-[10px] text-gray-400 font-mono">{{ variant.variant_sku }}</p>
+              </div>
+
+              <!-- Price + Selection Indicator -->
+              <div class="ms-3 flex flex-col items-end gap-2">
+                <span *ngIf="variant.price" class="text-base font-bold text-primary">
+                  SAR {{ variant.price.toFixed(2) }}
+                </span>
+                <span *ngIf="!variant.price" class="text-xs text-gray-400">
+                  {{ 'POS.ITEMS_GRID.SEE_PACKAGES' | translate }}
+                </span>
+
+                <!-- Selection Indicator -->
+                <div
+                  [class.bg-primary]="selectedDetailVariant?.id === variant.id"
+                  [class.bg-gray-200]="selectedDetailVariant?.id !== variant.id"
+                  class="w-6 h-6 rounded-full flex items-center justify-center transition-all">
+                  <i
+                    [class.text-white]="selectedDetailVariant?.id === variant.id"
+                    [class.text-gray-400]="selectedDetailVariant?.id !== variant.id"
+                    class="fas fa-check text-xs"></i>
+                </div>
+              </div>
+            </div>
           </button>
-          <span class="w-10 text-center font-bold text-gray-800">{{ detailQty }}</span>
-          <button (click)="incDetailQty()"
-            [disabled]="!!(detailPackage?.max_quantity && detailQty >= (detailPackage?.max_quantity ?? 999999))"
-            class="w-10 h-10 flex items-center justify-center text-gray-500 hover:bg-gray-50 disabled:opacity-40 transition-colors">
-            <i class="fas fa-plus text-sm"></i>
-          </button>
         </div>
 
-        <!-- Total price -->
-        <div class="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-4 py-2 flex justify-between items-center">
-          <span class="text-xs text-gray-500">Total</span>
-          <span class="text-lg font-bold text-primary">{{ getDetailDisplayPrice() }}</span>
+        <!-- Warning if no variant selected -->
+        <div *ngIf="!selectedDetailVariant"
+             class="mt-3 p-2 bg-amber-100 border border-amber-200 rounded-lg flex items-center gap-2">
+          <i class="fas fa-exclamation-triangle text-amber-600 text-sm"></i>
+          <p class="text-xs text-amber-700 font-semibold">{{ 'POS.ITEMS_GRID.PLEASE_SELECT_VARIANT' | translate }}</p>
         </div>
       </div>
 
-      <!-- Add to cart button -->
-      <button
-        (click)="addFromDetail()"
-        [disabled]="!canAddToCart()"
-        [class.opacity-50]="!canAddToCart()"
-        class="w-full py-3.5 bg-primary text-white font-bold rounded-2xl flex items-center justify-center gap-2
-               hover:bg-opacity-90 transition-all hover:shadow-lg disabled:cursor-not-allowed">
-        <i class="fas fa-cart-plus text-base"></i>
-        <span *ngIf="!hasVariants() || selectedDetailVariant">Add {{ detailQty }} to Cart</span>
-        <span *ngIf="hasVariants() && !selectedDetailVariant">Select Variant First</span>
-      </button>
-    </div>
+      <!-- Pricing Details (Packages) -->
+      <div class="px-6 py-4 border-b border-gray-100">
+        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">
+          <i class="fas fa-tags me-1"></i> {{ 'POS.ITEMS_GRID.PRICING_PACKAGES' | translate }}
+        </h3>
+
+        <div class="flex flex-col gap-2">
+          <div
+            *ngFor="let pkg of selectedDetailProduct.packages"
+            (click)="setDetailPackage(pkg)"
+            [class.ring-2]="detailPackage === pkg"
+            [class.ring-primary]="detailPackage === pkg"
+            [class.bg-blue-50]="detailPackage === pkg"
+            class="rounded-xl border border-gray-200 px-4 py-3 cursor-pointer transition-all hover:border-primary hover:shadow-sm">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <!-- Type badge -->
+                <span [class]="getPkgTypeBadgeClass(pkg.price_list_type ?? '') + ' px-2 py-0.5 rounded text-[10px] font-bold border'">
+                  {{ (pkg.price_list_type ?? 'retail') | titlecase }}
+                </span>
+                <!-- UOM -->
+                <span class="text-sm font-semibold text-gray-800">{{ pkg.uom_name }} ({{ pkg.uom_code }})</span>
+                <span *ngIf="pkg.min_quantity > 1"
+                  class="text-[10px] text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">
+                  {{ 'POS.ITEMS_GRID.MIN' | translate }} {{ pkg.min_quantity }}
+                </span>
+              </div>
+              <!-- Price -->
+              <span class="text-base font-bold text-primary">
+                {{ pkg.currency_code || 'SAR' }}&nbsp;{{ pkg.price.toFixed(2) }}
+              </span>
+            </div>
+            <p class="text-[10px] text-gray-400 mt-1">{{ pkg.price_list_name }}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- UOM Conversions -->
+      <div *ngIf="uomConversions.length > 0" class="px-6 py-4 border-b border-gray-100">
+        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">
+          <i class="fas fa-exchange-alt me-1"></i> {{ 'POS.ITEMS_GRID.UOM_CONVERSIONS' | translate }}
+        </h3>
+        <div class="flex flex-col gap-2">
+          <div *ngFor="let conv of uomConversions"
+            class="flex items-center gap-2 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl px-4 py-2 border border-blue-100 text-sm">
+            <span class="font-mono font-bold text-blue-700 bg-white px-2 py-0.5 rounded shadow-sm text-xs">{{ conv.from_uom_code }}</span>
+            <span class="text-gray-400 font-semibold text-base">{{ conv.from_uom_name }}</span>
+            <i class="fas fa-arrow-right text-gray-300 text-xs mx-1 rtl:rotate-180"></i>
+            <span class="font-bold text-primary">{{ conv.conversion_factor }}</span>
+            <span class="font-mono font-bold text-indigo-700 bg-white px-2 py-0.5 rounded shadow-sm text-xs">{{ conv.to_uom_code }}</span>
+            <span class="text-gray-400 text-xs">{{ conv.to_uom_name }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tax Info -->
+      <div class="px-6 py-3 border-b border-gray-100 flex items-center justify-between text-xs text-gray-500">
+        <span>{{ 'POS.ITEMS_GRID.TAX_RATE' | translate }}</span>
+        <span class="font-semibold text-gray-700">{{ selectedDetailProduct.taxRate ?? 0 }}%
+          <span *ngIf="selectedDetailProduct.taxIsInclusive" class="text-green-600">{{ 'POS.ITEMS_GRID.INCLUSIVE' | translate }}</span>
+          <span *ngIf="!selectedDetailProduct.taxIsInclusive" class="text-amber-600">{{ 'POS.ITEMS_GRID.EXCLUSIVE' | translate }}</span>
+        </span>
+      </div>
+
+      <!-- Spacer -->
+      <div class="flex-1"></div>
+
+      <!-- Add to Cart Footer -->
+      <div class="sticky bottom-0 bg-white border-t-2 border-gray-100 px-6 py-5">
+        <!-- Selected variant info -->
+        <div *ngIf="hasVariants() && selectedDetailVariant"
+             class="mb-3 p-2 bg-green-50 border border-green-200 rounded-lg">
+          <p class="text-xs text-green-700 font-semibold flex items-center gap-1">
+            <i class="fas fa-check-circle"></i>
+            {{ 'POS.ITEMS_GRID.VARIANT_LABEL' | translate }} {{ selectedDetailVariant.variant_name }}
+          </p>
+        </div>
+
+        <!-- Selected package label -->
+        <div *ngIf="detailPackage" class="mb-3 text-xs text-gray-500">
+          {{ 'POS.ITEMS_GRID.SELECTED' | translate }}
+          <span class="font-semibold text-gray-800">
+            {{ detailPackage.uom_name }} ({{ detailPackage.uom_code }})
+            — {{ detailPackage.currency_code || 'SAR' }} {{ detailPackage.price.toFixed(2) }} {{ 'POS.ITEMS_GRID.EACH' | translate }}
+          </span>
+        </div>
+
+        <!-- Total + qty -->
+        <div class="flex items-center gap-3 mb-3">
+          <!-- Qty controls -->
+          <div class="flex items-center gap-2 border-2 border-gray-200 rounded-xl overflow-hidden">
+            <button (click)="decDetailQty()"
+              [disabled]="detailQty <= (detailPackage?.min_quantity ?? 1)"
+              class="w-10 h-10 flex items-center justify-center text-gray-500 hover:bg-gray-50 disabled:opacity-40 transition-colors">
+              <i class="fas fa-minus text-sm"></i>
+            </button>
+            <span class="w-10 text-center font-bold text-gray-800">{{ detailQty }}</span>
+            <button (click)="incDetailQty()"
+              [disabled]="!!(detailPackage?.max_quantity && detailQty >= (detailPackage?.max_quantity ?? 999999))"
+              class="w-10 h-10 flex items-center justify-center text-gray-500 hover:bg-gray-50 disabled:opacity-40 transition-colors">
+              <i class="fas fa-plus text-sm"></i>
+            </button>
+          </div>
+
+          <!-- Total price -->
+          <div class="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-4 py-2 flex justify-between items-center">
+            <span class="text-xs text-gray-500">{{ 'POS.ITEMS_GRID.TOTAL_LABEL' | translate }}</span>
+            <span class="text-lg font-bold text-primary">{{ getDetailDisplayPrice() }}</span>
+          </div>
+        </div>
+
+        <!-- Add to cart button -->
+        <button
+          (click)="addFromDetail()"
+          [disabled]="!canAddToCart()"
+          [class.opacity-50]="!canAddToCart()"
+          class="w-full py-3.5 bg-primary text-white font-bold rounded-2xl flex items-center justify-center gap-2
+                 hover:bg-opacity-90 transition-all hover:shadow-lg disabled:cursor-not-allowed">
+          <i class="fas fa-cart-plus text-base"></i>
+          <span *ngIf="!hasVariants() || selectedDetailVariant">
+            {{ 'POS.ITEMS_GRID.ADD_TO_CART' | translate }} ({{ detailQty }})
+          </span>
+          <span *ngIf="hasVariants() && !selectedDetailVariant">
+            {{ 'POS.ITEMS_GRID.SELECT_VARIANT_FIRST' | translate }}
+          </span>
+        </button>
+      </div>
     </div><!-- /ngIf selectedDetailProduct -->
   </div><!-- /drawer panel -->
 </div><!-- /fixed overlay -->
 
-<!-- ═════════════════════════════════════════════════════════════════════════════ -->
-<!-- Package Selection Modal (multi-package products — preserved from before)    -->
-<!-- ═════════════════════════════════════════════════════════════════════════════ -->
+<!-- ═════════════════════════════════════════════════════════════════════════ -->
+<!-- Package Selection Modal                                                  -->
+<!-- ═════════════════════════════════════════════════════════════════════════ -->
 <div
   *ngIf="isModalOpen && selectedProduct"
   (click)="closeModal()"
@@ -590,10 +581,10 @@
     <div class="bg-gradient-to-r from-primary to-primary px-8 py-6 border-b-2 border-gray-200 flex items-center justify-between">
       <div class="flex-1">
         <h2 class="text-2xl font-bold text-white mb-1">{{ selectedProduct.name }}</h2>
-        <p class="text-sm text-white text-opacity-90">Select package size and quantity</p>
+        <p class="text-sm text-white text-opacity-90">{{ 'POS.ITEMS_GRID.SELECT_PACKAGE_SIZE' | translate }}</p>
       </div>
       <button (click)="closeModal()"
-        class="bg-white bg-opacity-20 hover:bg-opacity-30 w-10 h-10 rounded-full flex items-center justify-center transition-all ml-4">
+        class="bg-white bg-opacity-20 hover:bg-opacity-30 w-10 h-10 rounded-full flex items-center justify-center transition-all ms-4">
         <i class="fas fa-times text-black text-xl"></i>
       </button>
     </div>
@@ -606,16 +597,16 @@
       </div>
       <div class="flex-1">
         <p class="text-xs text-gray-500 uppercase tracking-wide font-semibold">{{ selectedProduct.category }}</p>
-        <p class="text-sm text-gray-700">SKU: {{ selectedProduct.sku || selectedProduct.itemNo }}</p>
+        <p class="text-sm text-gray-700">{{ 'POS.ITEMS_GRID.SKU_LABEL' | translate }} {{ selectedProduct.sku || selectedProduct.itemNo }}</p>
       </div>
       <div class="bg-green-500 text-white px-3 py-1.5 rounded-full text-xs font-bold">
-        {{ selectedProduct.stockQuantity }} In Stock
+        {{ selectedProduct.stockQuantity }} {{ 'POS.ITEMS_GRID.IN_STOCK' | translate }}
       </div>
     </div>
 
     <!-- Package Options List (Scrollable) -->
     <div class="flex-1 overflow-y-auto px-8 py-6">
-      <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-4">Available Packages</h3>
+      <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-4">{{ 'POS.ITEMS_GRID.AVAILABLE_PACKAGES' | translate }}</h3>
       <div class="flex flex-col gap-3">
         <div
           *ngFor="let pkg of selectedProduct.packages"
@@ -645,7 +636,7 @@
                 <span class="text-2xl font-bold text-primary">
                   {{ formatPrice(pkg.price, pkg.currency_code) }}
                 </span>
-                <span class="text-xs text-gray-400">per {{ pkg.uom_code }}</span>
+                <span class="text-xs text-gray-400">{{ 'POS.ITEMS_GRID.PER' | translate }} {{ pkg.uom_code }}</span>
               </div>
               <p class="text-gray-500 text-sm mb-2">{{ getPackageDescription(pkg) }}</p>
               <div *ngIf="getPackageBreakdown(pkg)"
@@ -656,7 +647,7 @@
                 </div>
               </div>
             </div>
-            <div class="ml-4 flex-shrink-0">
+            <div class="ms-4 flex-shrink-0">
               <div [class.bg-primary]="isPackageSelected(pkg)"
                    [class.bg-gray-200]="!isPackageSelected(pkg)"
                    class="w-9 h-9 rounded-full flex items-center justify-center transition-all">
@@ -671,13 +662,13 @@
       <div *ngIf="!selectedProduct.packages || selectedProduct.packages.length === 0"
            class="text-center py-8 text-gray-400">
         <i class="fas fa-box-open text-5xl mb-4 block"></i>
-        <p class="text-base">No package options available</p>
+        <p class="text-base">{{ 'POS.ITEMS_GRID.NO_PACKAGE_OPTIONS' | translate }}</p>
       </div>
     </div>
 
     <!-- Quantity Selector -->
     <div *ngIf="selectedPackage" class="px-8 py-4 border-t-2 border-gray-200 bg-gray-50">
-      <label class="text-sm font-semibold text-gray-700 mb-3 block">Select Quantity</label>
+      <label class="text-sm font-semibold text-gray-700 mb-3 block">{{ 'POS.ITEMS_GRID.SELECT_QUANTITY' | translate }}</label>
       <div class="flex items-center gap-4">
         <button (click)="decreaseQuantity()"
           [disabled]="selectedQuantity <= selectedPackage.min_quantity"
@@ -702,12 +693,12 @@
       </div>
       <div class="mt-4 p-4 bg-white rounded-xl border-2 border-primary">
         <div class="flex items-center justify-between">
-          <span class="text-sm font-semibold text-gray-700">Total Price:</span>
+          <span class="text-sm font-semibold text-gray-700">{{ 'POS.ITEMS_GRID.TOTAL_PRICE' | translate }}</span>
           <span class="text-2xl font-bold text-primary">
             {{ formatPrice(selectedPackage.price * selectedQuantity, selectedPackage.currency_code) }}
           </span>
         </div>
-        <p class="text-xs text-gray-500 mt-1 text-right">
+        <p class="text-xs text-gray-500 mt-1 text-end">
           {{ selectedQuantity }} × {{ formatPrice(selectedPackage.price, selectedPackage.currency_code) }}
         </p>
       </div>
@@ -717,7 +708,7 @@
     <div class="px-8 py-6 border-t-2 border-gray-200 bg-gray-50 flex gap-4">
       <button (click)="closeModal()"
         class="flex-1 px-6 py-3.5 bg-white border-2 border-gray-300 rounded-xl text-gray-600 font-semibold hover:border-gray-400 hover:text-gray-800 transition-all">
-        Cancel
+        {{ 'POS.ITEMS_GRID.CANCEL' | translate }}
       </button>
       <button (click)="addSelectedPackageToCart()"
         [disabled]="!selectedPackage"
@@ -729,8 +720,9 @@
         [class.bg-gray-300]="!selectedPackage"
         class="flex-[2] px-6 py-3.5 rounded-xl text-white font-bold transition-all hover:shadow-xl hover:-translate-y-0.5 flex items-center justify-center gap-2">
         <i class="fas fa-cart-plus"></i>
-        <span>Add to Cart</span>
+        <span>{{ 'POS.ITEMS_GRID.ADD_TO_CART' | translate }}</span>
       </button>
     </div>
   </div>
+
 </div>

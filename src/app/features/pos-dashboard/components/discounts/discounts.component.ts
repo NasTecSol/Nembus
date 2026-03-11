@@ -6,14 +6,16 @@ import { NumberPadComponent } from "../numberpad/numberpad.component";
 import { Store } from '@ngxs/store';
 import { Inject } from '@angular/core';
 import { ApplyDiscount } from '../../../../core/store/cart/cart.actions';
+import { TranslateModule } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-discounts',
     imports: [
-        CommonModule,
+        CommonModule,   
         FormsModule,
         VerificationModalComponent,
         NumberPadComponent,
+        TranslateModule
     ],
     templateUrl: './discounts.component.html',
 })

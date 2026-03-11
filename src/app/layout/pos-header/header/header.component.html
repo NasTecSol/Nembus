@@ -20,7 +20,7 @@
           (click)="navigateToHome()"
         >
           <i class="fa fa-home"></i>
-          <span>Home</span>
+          <span>{{ 'POS.HEADER.HOME' | translate }}</span>
         </button>
 
         <div *ngIf="isDropdownOpen" class="dropdown-wrapper">
@@ -38,7 +38,7 @@
               <li *ngIf="canAccessCashRegister">
                 <a routerLink="/dashboard/cashcollection" (click)="setActiveTab('cashcollection'); isDropdownOpen = false">
                   <i class="fa fa-dollar text-primary"></i>
-                  <span>Cash Collection</span>
+                  <span>{{ 'POS.HEADER.CASH_COLLECTION' | translate }}</span>
                 </a>
               </li>
 
@@ -46,7 +46,7 @@
               <li *ngIf="canCloseSession">
                 <a (click)="openCloseSessionModal()">
                   <i class="fas fa-sign-hanging text-primary"></i>
-                  <span>Close Shift</span>
+                  <span>{{ 'POS.HEADER.CLOSE_SHIFT' | translate }}</span>
                 </a>
               </li>
 
@@ -54,7 +54,7 @@
               <li>
                 <a (click)="isDropdownOpen=false">
                   <i class="fa fa-gear text-primary"></i>
-                  <span>Settings</span>
+                  <span>{{ 'POS.HEADER.SETTINGS' | translate }}</span>
                 </a>
               </li>
 
@@ -62,7 +62,7 @@
               <li class="border-b-0">
                 <a (click)="logout()">
                   <i class="fa fa-sign-out-alt text-primary"></i>
-                  <span>Logout</span>
+                  <span>{{ 'POS.HEADER.LOGOUT' | translate }}</span>
                 </a>
               </li>
             </ul>
@@ -71,15 +71,15 @@
 
         <!-- Search Input -->
         <div class="text-slate-gray relative flex-1 rounded-lg bg-secondary">
-          <span class="absolute top-1/2 left-3 -translate-y-1/2 transform text-gray-500">
+          <span class="absolute top-1/2 start-3 -translate-y-1/2 transform text-gray-500">
             <i class="fas fa-search"></i>
           </span>
           <input
             #searchInput
             id="search"
             type="text"
-            placeholder="Search"
-            class="w-full bg-transparent py-4 pr-4 pl-10 outline-none"
+            [placeholder]="'POS.HEADER.SEARCH_PLACEHOLDER' | translate"
+            class="w-full bg-transparent py-4 pe-4 ps-10 outline-none"
             [value]="searchQuery"
             (input)="onSearchInput($any($event.target).value)"
             (keydown.enter)="onSearchSubmit()"
@@ -100,7 +100,7 @@
             class="min-h-12 w-1/2 px-4 py-3 text-lg md:w-auto"
             [ngClass]="{
               'btn-tab-active': activeItemTab === 'grid' && activeTab ==='items',
-              'btn-tab-not-active text-primary border-r-1': activeItemTab !== 'grid',
+              'btn-tab-not-active text-primary border-e-1': activeItemTab !== 'grid',
             }"
             (click)="setItemView('grid')"
              [disabled] = "activeTab !== 'items'"
@@ -115,7 +115,7 @@
             class="min-h-12 w-1/2 px-4 py-3 text-lg md:w-auto"
             [ngClass]="{
               'btn-tab-active': activeItemTab === 'list' && activeTab ==='items',
-              'btn-tab-not-active text-primary border-l-1': activeItemTab !== 'list',
+              'btn-tab-not-active text-primary border-s-1': activeItemTab !== 'list',
             }"
             (click)="setItemView('list')"
             [disabled] = "activeTab !== 'items'"
@@ -133,26 +133,12 @@
             class="min-h-12 w-1/2 px-4 py-3 text-lg md:w-auto"
             [ngClass]="{
               'btn-tab-active': activeTab === 'items',
-              'btn-tab-not-active text-primary border-r-1': activeTab !== 'items',
+              'btn-tab-not-active text-primary border-e-1': activeTab !== 'items',
             }"
             (click)="navigateToItemsDefault()"
           >
-            <span>Items</span>
+            <span>{{ 'POS.HEADER.ITEMS' | translate }}</span>
           </a>
-
-          <!-- Wholesale Tab (kept for reference)
-          <a
-            role="tab"
-            class="min-h-12 w-1/2 px-4 py-3 text-lg md:w-auto"
-            [ngClass]="{
-              'btn-tab-active': activeTab === 'wholesale',
-              'btn-tab-not-active text-primary border-r-1': activeTab !== 'wholesale',
-            }"
-            (click)="navigateToWholesale()"
-          >
-            <span>Wholesale</span>
-          </a>
-          -->
 
           <!-- Bills Tab -->
           <a
@@ -165,7 +151,7 @@
             }"
             (click)="setActiveTab('bills')"
           >
-            <span>Bills</span>
+            <span>{{ 'POS.HEADER.BILLS' | translate }}</span>
           </a>
         </div>
 
@@ -182,7 +168,7 @@
             [ngClass]="{
               'bg-primary text-white': isPriceListTabActive(priceListTab),
               'bg-secondary text-primary': !isPriceListTabActive(priceListTab),
-              'border-r-1': !isLast
+              'border-e-1': !isLast
             }"
             (click)="setPriceListTab(priceListTab)"
           >
@@ -203,7 +189,7 @@
             (click)="setActiveTab('scan')"
           > 
            <i class="fa fa-qrcode plus-icon"></i>
-            <span>Scan</span>
+            <span>{{ 'POS.HEADER.SCAN' | translate }}</span>
           </a>
         </div>
 
@@ -223,11 +209,11 @@
           >
             <i *ngIf="!isCheckingSession" class="fa fa-shopping-cart"></i>
             <i *ngIf="isCheckingSession" class="fas fa-spinner fa-spin"></i>
-            <span>{{ isCheckingSession ? 'Checking...' : 'Open Cart' }}</span>
+            <span>{{ isCheckingSession ? ('POS.HEADER.CHECKING' | translate) : ('POS.HEADER.OPEN_CART' | translate) }}</span>
             <!-- Cart Badge -->
             <span 
               *ngIf="cartItemCount > 0"
-              class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
+              class="absolute -top-2 -end-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
               {{ cartItemCount }}
             </span>
           </button>
@@ -238,7 +224,7 @@
             class="flex w-full min-h-12 items-center justify-center gap-2 rounded-lg bg-red-600 text-white px-4 py-3 md:w-auto text-lg hover:bg-red-700 transition-colors"
           >
             <i class="fa fa-times"></i>
-            <span>Close Cart</span>
+            <span>{{ 'POS.HEADER.CLOSE_CART' | translate }}</span>
           </button>
         </div>
       </div>
@@ -249,6 +235,15 @@
   <div class="col-span-1">
     <div class="flex items-center justify-end" [ngClass]="activeTab === 'items' ? 'justify-between' : 'justify-end'">
       <div class="flex-box-row gap-3 items-center">
+        <div
+          *ngIf="isCashierMode && hasActiveSession"
+          class="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2"
+        >
+          <i class="fas fa-wallet text-emerald-600"></i>
+          <span class="text-xs font-semibold uppercase tracking-wide text-emerald-700">{{ 'POS.HEADER.DRAWER' | translate }}</span>
+          <span class="text-sm font-bold text-emerald-700">SAR {{ drawerAmount | number:'1.2-2' }}</span>
+        </div>
+
         <div class="relative">
           <button
             type="button"
@@ -260,18 +255,18 @@
 
           <div
             *ngIf="isLanguageDropdownOpen"
-            class="absolute right-0 z-20 mt-2 min-w-32 rounded-lg border border-gray-200 bg-white shadow-lg"
+            class="absolute end-0 z-20 mt-2 min-w-32 rounded-lg border border-gray-200 bg-white shadow-lg"
           >
             <button
               type="button"
-              class="block w-full px-3 py-2 text-left text-sm hover:bg-gray-100"
+              class="block w-full px-3 py-2 text-start text-sm hover:bg-gray-100"
               (click)="changeLanguage('en')"
             >
               English
             </button>
             <button
               type="button"
-              class="block w-full px-3 py-2 text-left text-sm hover:bg-gray-100"
+              class="block w-full px-3 py-2 text-start text-sm hover:bg-gray-100"
               (click)="changeLanguage('ar')"
             >
               العربية
@@ -281,8 +276,8 @@
 
         <img src="https://i.pravatar.cc/300" alt="Avatar Bottom" class="block w-12 h-12 rounded-full object-cover" />
         <div class="flex flex-col">
-          <p class="text-dark-bold-lg" translate>Rehan</p>
-          <p class="text-lg" translate>Cashier</p>
+          <p class="text-dark-bold-lg">Rehan</p>
+          <p class="text-lg">Cashier</p>
         </div>
       </div>
     </div>

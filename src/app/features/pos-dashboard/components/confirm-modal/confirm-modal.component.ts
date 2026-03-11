@@ -4,10 +4,11 @@ import { Store } from '@ngxs/store';
 import { Inject } from '@angular/core';
 
 import { ClearCart } from '../../../../core/store/cart/cart.actions';
+import { TranslateModule } from '@ngx-translate/core';
 
 @Component({
   selector: 'app-confirm-modal',
-  imports: [CommonModule],
+  imports: [CommonModule, TranslateModule],
   templateUrl: './confirm-modal.component.html',
 })
 export class ConfirmModalComponent {
