@@ -355,6 +355,20 @@ export class ProductService {
     );
   }
 
+  async searchProductByBarcode(barcode: string): Promise<any> {
+    try {
+      const storeId = this.getStoreId();
+      const url = `${this.apiUrl}/api/pos/stores/${storeId}/products/search?q=${barcode}&limit=1`;
+      const res = await firstValueFrom(this.http.get<any>(url));
+      if (res && res.data && res.data.length > 0) {
+        return { data: res.data[0] };
+      }
+    } catch (e) {
+      console.error('Error searching product by barcode:', e);
+    }
+    return null;
+  }
+
   findProductByBarcode(barcode: string, products: Product[]): Product | undefined {
     return products.find(p => p.barcode === barcode);
   }
