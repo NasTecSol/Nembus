@@ -7,6 +7,7 @@ import { catchError, forkJoin, map, of } from "rxjs";
 import { environment } from "../../../../../environments/environment";
 import { TranslateModule } from "@ngx-translate/core";
 import { TranslateService } from "@ngx-translate/core";
+import { AuthService } from "../../../../core/services/auth.service";
 
 type StockStatus = "In Stock" | "Low Stock" | "Out of Stock";
 type TrendDirection = "up" | "down";
@@ -88,6 +89,13 @@ interface PosStoreProduct {
     price?: number;
     product_name?: string;
     barcodes?: string[];
+    uom?: string;
+    uom_id?: number;
+    uomId?: number;
+    unit_id?: number;
+    unitId?: number;
+    uom_code?: string;
+    uom_name?: string;
   }>;
   [key: string]: any;
 }
@@ -185,7 +193,8 @@ export class StockLevelsComponent implements OnInit {
   constructor(
     private readonly route: ActivatedRoute,
     private readonly http: HttpClient,
-    private readonly translate: TranslateService
+    private readonly translate: TranslateService,
+    private readonly auth: AuthService
   ) { }
 
   ngOnInit(): void {
@@ -705,6 +714,10 @@ export class StockLevelsComponent implements OnInit {
         product["uomId"],
         product["unit_id"],
         product["unitId"],
+        product.package_n_price?.[0]?.["uom_id"],
+        product.package_n_price?.[0]?.["uomId"],
+        product.package_n_price?.[0]?.["unit_id"],
+        product.package_n_price?.[0]?.["unitId"],
       ]);
       const locationIdRaw = this.extractNumber([
         product["storage_location_id"],
@@ -1239,9 +1252,9 @@ export class StockLevelsComponent implements OnInit {
       },
       movement_date: movementDate,
       movement_type: "Transfer",
-      posted_by: 0,
+      posted_by: this.getLoggedInUserId(),
       product_id: item.productId || 0,
-      product_variant_id: item.productVariantId || 0,
+      product_variant_id: item.productVariantId ?? null,
       quantity: String(quantity),
       reference_id: referenceId,
       reference_type: "Transfer",
@@ -1264,6 +1277,13 @@ export class StockLevelsComponent implements OnInit {
       String(this.transferReferenceId).replace(/\D+/g, "")
     );
     return Number.isFinite(digitsOnly) ? digitsOnly : 0;
+  }
+
+  private getLoggedInUserId(): number {
+    const decoded = this.auth.getDecodedToken?.();
+    const raw = decoded?.user_id ?? decoded?.userId ?? null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : 0;
   }
 
   private getStoreLabel(storeId: number | null): string {
