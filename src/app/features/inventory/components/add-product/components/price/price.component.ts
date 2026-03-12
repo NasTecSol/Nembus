@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnDestroy, OnInit } from "@angular/core";
+import { ChangeDetectorRef, Component, EventEmitter, OnDestroy, OnInit, Output } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
@@ -39,6 +39,7 @@ export interface UomRow {
   templateUrl: "./price.component.html",
 })
 export class PriceComponent implements OnInit, OnDestroy {
+  @Output() stepComplete = new EventEmitter<void>();
   apiUrl = environment.baseUrl;
   baseUnit: string = "";
   baseUomId: number | null = null;
@@ -352,6 +353,7 @@ export class PriceComponent implements OnInit, OnDestroy {
     forkJoin(requests).subscribe({
       next: () => {
         this.toasty.success("Prices saved successfully!");
+        this.stepComplete.emit();
       },
       error: (err) => {
         console.error("Price/barcode creation failed", err);
