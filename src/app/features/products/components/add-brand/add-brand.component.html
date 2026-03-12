@@ -1,10 +1,233 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>PRODUCTS.ADD_BRAND</h2>
+<section class="space-y-6 px-2 md:px-6">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <h2 class="text-2xl font-semibold text-[#101828]">Brand Details</h2>
+      <p class="mt-1 text-sm text-[#667085]">
+        Configure your brand identity and system-wide attributes
+      </p>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Add Brand Component - Submenu ID: {{ submenuId }}, Code: {{ submenuCode }}</p>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        (click)="onCancel()"
+        class="inline-flex h-9 items-center justify-center rounded-lg border border-[#e4e7ec] bg-white px-4 text-sm font-semibold text-[#344054] transition-colors hover:bg-[#f9fafb]"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        (click)="onSubmit()"
+        [disabled]="isSaving"
+        class="inline-flex h-9 items-center justify-center rounded-lg bg-[var(--color-selectedobj)] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {{ isSaving ? "Saving..." : "Save Brand" }}
+      </button>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div class="space-y-4">
+      <div class="rounded-2xl border border-[#eaecf0] bg-white p-4 shadow-sm">
+        <div class="flex items-center gap-2 text-sm font-semibold text-[#101828]">
+          <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+            <i class="fa fa-info text-xs"></i>
+          </span>
+          General Information
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label class="text-xs font-semibold text-[#344054]">
+              Brand Name <span class="text-[#d92d20]">*</span>
+            </label>
+            <input
+              type="text"
+              name="brandName"
+              [(ngModel)]="form.name"
+              placeholder="e.g. Acme Corp"
+              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+            />
+            <p *ngIf="errors.name" class="mt-1 text-xs text-[#d92d20]">
+              {{ errors.name }}
+            </p>
+          </div>
+
+          <div>
+            <label class="text-xs font-semibold text-[#344054]">
+              Unique Brand Code <span class="text-[#d92d20]">*</span>
+            </label>
+            <input
+              type="text"
+              name="brandCode"
+              [(ngModel)]="form.code"
+              (blur)="formatCode()"
+              placeholder="e.g. ACM-001"
+              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+            />
+            <p class="mt-1 text-[11px] text-[#98a2b3]">
+              System identifier, cannot be changed once saved.
+            </p>
+            <p *ngIf="errors.code" class="mt-1 text-xs text-[#d92d20]">
+              {{ errors.code }}
+            </p>
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <label class="text-xs font-semibold text-[#344054]">Website URL</label>
+          <input
+            type="url"
+            name="brandWebsite"
+            [(ngModel)]="form.websiteUrl"
+            placeholder="https://www.example.com"
+            class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+          />
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-[#eaecf0] bg-white p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-sm font-semibold text-[#101828]">
+            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+              <i class="fa fa-database text-xs"></i>
+            </span>
+            Additional Metadata
+          </div>
+          <button
+            type="button"
+            (click)="addMetadataRow()"
+            class="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-selectedobj)]"
+          >
+            <i class="fa fa-plus-circle text-xs"></i>
+            Add Field
+          </button>
+        </div>
+
+        <div class="mt-4 space-y-3">
+          <div
+            *ngFor="let row of metadataRows; let i = index"
+            class="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px]"
+          >
+            <div>
+              <label class="text-[11px] font-semibold text-[#98a2b3]">Key</label>
+              <input
+                type="text"
+                [name]="'metaKey' + i"
+                [(ngModel)]="row.key"
+                placeholder="Established Year"
+                class="mt-1 h-9 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#c0c4cc] focus:border-[var(--color-selectedobj)]"
+              />
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-[#98a2b3]">Value</label>
+              <input
+                type="text"
+                [name]="'metaValue' + i"
+                [(ngModel)]="row.value"
+                placeholder="1998"
+                class="mt-1 h-9 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#c0c4cc] focus:border-[var(--color-selectedobj)]"
+              />
+            </div>
+            <div class="flex items-end justify-end">
+              <button
+                type="button"
+                (click)="removeMetadataRow(i)"
+                class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#f2f4f7] text-[#98a2b3] transition-colors hover:text-[#d92d20]"
+                [disabled]="metadataRows.length === 1"
+              >
+                <i class="fa fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <label class="text-xs font-semibold text-[#344054]">Brand Description</label>
+          <textarea
+            name="brandDescription"
+            [(ngModel)]="form.description"
+            rows="4"
+            placeholder="Briefly describe the brand's mission and scope..."
+            class="mt-2 w-full resize-none rounded-lg border border-[#e4e7ec] bg-white px-3 py-2 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+          ></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="space-y-4">
+      <div class="rounded-2xl border border-[#eaecf0] bg-white p-4 shadow-sm">
+        <h3 class="text-sm font-semibold text-[#101828]">Configuration</h3>
+
+        <div class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#f2f4f7] bg-[#fcfcfd] px-3 py-3">
+          <div>
+            <p class="text-xs font-semibold text-[#344054]">Brand Status</p>
+            <p class="mt-1 text-[11px] text-[#98a2b3]">Enable brand for usage</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="switch">
+              <input
+                type="checkbox"
+                class="peer sr-only"
+                [(ngModel)]="form.isActive"
+                name="brandStatus"
+              />
+              <div class="switch-background"></div>
+              <div class="switch-dot"></div>
+            </label>
+            <span class="text-xs font-semibold text-[#101828]">
+              {{ form.isActive ? "Active" : "Inactive" }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-[#eaecf0] bg-white p-4 shadow-sm">
+        <h3 class="text-sm font-semibold text-[#101828]">Brand Identity</h3>
+        <p class="mt-1 text-xs text-[#98a2b3]">Logo used in reports and invoices</p>
+
+        <label
+          class="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#d0d5dd] bg-[#fcfcfd] px-4 py-6 text-center transition-colors hover:border-[var(--color-selectedobj)]"
+        >
+          <input type="file" accept="image/*" class="hidden" (change)="onLogoSelected($event)" />
+          <div class="flex h-10 w-10 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+            <i class="fa fa-cloud-upload text-sm"></i>
+          </div>
+          <p class="mt-2 text-sm font-semibold text-[#344054]">Upload Brand Logo</p>
+          <p class="mt-1 text-[11px] text-[#98a2b3]">PNG, JPG or SVG (Max. 2MB)</p>
+          <p *ngIf="logoFileName" class="mt-2 text-[11px] text-[#667085]">
+            {{ logoFileName }}
+          </p>
+        </label>
+
+        <div class="mt-4">
+          <p class="text-[11px] font-semibold uppercase text-[#98a2b3]">Preview</p>
+          <div class="mt-2 flex items-center justify-center rounded-xl border border-[#f2f4f7] bg-[#fcfcfd] px-4 py-6">
+            <ng-container *ngIf="logoPreviewUrl; else placeholderLogo">
+              <img [src]="logoPreviewUrl" alt="Brand logo preview" class="max-h-20 object-contain" />
+            </ng-container>
+            <ng-template #placeholderLogo>
+              <div class="flex h-12 w-12 items-center justify-center rounded-lg border border-[#eaecf0] bg-white text-[#d0d5dd]">
+                <i class="fa fa-image"></i>
+              </div>
+            </ng-template>
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-[#e9d7fe] bg-[#f4ebff] p-4">
+        <div class="flex items-start gap-3">
+          <div class="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[var(--color-selectedobj)]">
+            <i class="fa fa-question-circle text-sm"></i>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-[#42307d]">Need help?</p>
+            <p class="mt-1 text-xs text-[#6941c6]">
+              Ensure your brand code is unique and descriptive. Use 3-5 uppercase characters.
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
