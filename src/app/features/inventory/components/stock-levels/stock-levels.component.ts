@@ -148,12 +148,18 @@ interface TransferItem {
 interface AdjustmentLine {
   id: string;
   productName: string;
-  variant: string;
   sku: string;
   currentStock: number;
   newCount: number;
   reasonCode: string;
   unitCost: number;
+  productId: number;
+  productVariantId: number | null;
+  uomId: number | null;
+  sourceRowId: string;
+  batchNumber?: string;
+  serialNumber?: string;
+  variant?: string;
 }
 
 @Component({
@@ -170,11 +176,15 @@ export class StockLevelsComponent implements OnInit {
   public isLoadingProducts = false;
   public isLoadingOriginLocations = false;
   public isLoadingDestinationLocations = false;
+  public isLoadingAdjustmentLocations = false;
   public isLoadingTransferProducts = false;
+  public isSubmittingAdjustment = false;
   public isSubmittingTransfer = false;
   public overviewErrorMessage = "";
   public originLocationsErrorMessage = "";
   public destinationLocationsErrorMessage = "";
+  public adjustmentLocationsErrorMessage = "";
+  public adjustmentSubmitErrorMessage = "";
   public transferProductErrorMessage = "";
   public transferSubmitErrorMessage = "";
 
@@ -187,8 +197,10 @@ export class StockLevelsComponent implements OnInit {
   public currentPage = 1;
   public pageSize = 10;
   private pendingTransferDefaults = false;
+  private pendingAdjustmentDefaults = false;
   private readonly storageLocationsCache = new Map<number, StorageLocation[]>();
   private readonly transferProductsByStore = new Map<number, StockLevelRow[]>();
+  private readonly adjustmentProductsByStore = new Map<number, StockLevelRow[]>();
 
   constructor(
     private readonly route: ActivatedRoute,
@@ -210,6 +222,9 @@ export class StockLevelsComponent implements OnInit {
         if (view.startsWith("transfer")) {
           this.pendingTransferDefaults = true;
           this.ensureTransferDefaults();
+        } else if (view === "adjustment") {
+          this.pendingAdjustmentDefaults = true;
+          this.ensureAdjustmentDefaults();
         }
       }
     });
@@ -223,12 +238,14 @@ export class StockLevelsComponent implements OnInit {
   public destinationStorageLocationId: number | null = null;
   public originStorageLocations: StorageLocation[] = [];
   public destinationStorageLocations: StorageLocation[] = [];
+  public adjustmentStoreId: number | null = null;
+  public adjustmentStorageLocationId: number | null = null;
+  public adjustmentStorageLocations: StorageLocation[] = [];
   public transferInitiatedBy = "Alex Chen (Inventory Mgr)";
   public transferReferenceId = "TRF-2023-00942";
   public transferRemarks = "";
   public transferSearchTerm = "";
-  public adjustmentTargetStore = "Central Distribution Center (CDC)";
-  public adjustmentStorageLocation = "All Locations";
+  public adjustmentSearchTerm = "";
   public adjustmentReferenceId = "IA-2023-11-04-001";
   public adjustmentInitiatedBy = "John Doe (Lead Warehouse Manager)";
   public adjustmentCountType: "Cycle Count" | "Manual Adjustment" =
@@ -256,18 +273,6 @@ export class StockLevelsComponent implements OnInit {
     "Receiving Variance",
     "Manual Correction",
   ];
-  public readonly adjustmentStoreOptions: string[] = [
-    "Central Distribution Center (CDC)",
-    "Regional Hub East",
-    "Downtown Retail Outlet",
-  ];
-  public readonly adjustmentStorageOptions: string[] = [
-    "All Locations",
-    "Aisle A / Bin 01",
-    "Aisle B / Bin 14",
-    "Bulk Receiving Zone",
-  ];
-
   public readonly mapMarkers: MapMarker[] = [
     { label: "Chicago Hub", top: "62%", left: "38%", tone: "violet" },
     { label: "Dallas DC", top: "66%", left: "50%", tone: "teal" },
@@ -276,38 +281,7 @@ export class StockLevelsComponent implements OnInit {
 
   public transferItems: TransferItem[] = [];
 
-  public adjustmentLines: AdjustmentLine[] = [
-    {
-      id: "adj-1",
-      productName: "EliteBook 840 G8",
-      variant: "Blue - 1TB - 8GB",
-      sku: "840-G8",
-      currentStock: 42,
-      newCount: 40,
-      reasonCode: "Cycle Count",
-      unitCost: 218,
-    },
-    {
-      id: "adj-2",
-      productName: "Logitech MX Master 3S",
-      variant: "Black",
-      sku: "MXM3S-GR",
-      currentStock: 124,
-      newCount: 128,
-      reasonCode: "Receiving Variance",
-      unitCost: 109,
-    },
-    {
-      id: "adj-3",
-      productName: "Dell UltraSharp 27in 4K",
-      variant: "Matte Panel",
-      sku: "DELL-U27-4K",
-      currentStock: 15,
-      newCount: 14,
-      reasonCode: "Manual Correction",
-      unitCost: 249.5,
-    },
-  ];
+  public adjustmentLines: AdjustmentLine[] = [];
 
   public get currentStep(): number {
     if (this.currentView === "transfer-step-1") {
@@ -545,6 +519,31 @@ export class StockLevelsComponent implements OnInit {
       .slice(0, 8);
   }
 
+  public get adjustmentProductOptions(): StockLevelRow[] {
+    if (!this.adjustmentStoreId) {
+      return [];
+    }
+
+    return this.adjustmentProductsByStore.get(this.adjustmentStoreId) ?? [];
+  }
+
+  public get filteredAdjustmentProductOptions(): StockLevelRow[] {
+    const term = this.adjustmentSearchTerm.trim().toLowerCase();
+    if (!term) {
+      return [];
+    }
+
+    return this.adjustmentProductOptions
+      .filter((row) => {
+        return (
+          row.itemName.toLowerCase().includes(term) ||
+          row.sku.toLowerCase().includes(term) ||
+          row.category.toLowerCase().includes(term)
+        );
+      })
+      .slice(0, 8);
+  }
+
   public setStoreTab(storeId: number | "all"): void {
     if (this.selectedStoreId === storeId) {
       return;
@@ -610,10 +609,13 @@ export class StockLevelsComponent implements OnInit {
           return;
         }
         this.fetchProductsForSelectedStore();
-        if (this.pendingTransferDefaults) {
-          this.ensureTransferDefaults();
-        }
-      },
+      if (this.pendingTransferDefaults) {
+        this.ensureTransferDefaults();
+      }
+      if (this.pendingAdjustmentDefaults) {
+        this.ensureAdjustmentDefaults();
+      }
+    },
       error: (error) => {
         console.error("Failed to fetch stores:", error);
         this.stores = [];
@@ -651,11 +653,13 @@ export class StockLevelsComponent implements OnInit {
       forkJoin(requests).subscribe({
         next: (rowsByStore) => {
           this.stockRows = rowsByStore.flat();
+          this.refreshAdjustmentProductsCache();
           this.currentPage = 1;
           this.isLoadingProducts = false;
         },
         error: () => {
           this.stockRows = [];
+          this.adjustmentProductsByStore.clear();
           this.isLoadingProducts = false;
           this.overviewErrorMessage = "Unable to load products for stores.";
         },
@@ -679,12 +683,14 @@ export class StockLevelsComponent implements OnInit {
       .subscribe({
         next: (response) => {
           this.stockRows = this.mapStoreProducts(response, selectedStore);
+          this.refreshAdjustmentProductsCache();
           this.currentPage = 1;
           this.isLoadingProducts = false;
         },
         error: (error) => {
           console.error("Failed to fetch store products:", error);
           this.stockRows = [];
+          this.adjustmentProductsByStore.clear();
           this.isLoadingProducts = false;
           this.overviewErrorMessage = "Unable to load products for selected store.";
         },
@@ -804,6 +810,9 @@ export class StockLevelsComponent implements OnInit {
 
   public startAdjustmentScreen(): void {
     this.currentView = "adjustment";
+    this.pendingAdjustmentDefaults = true;
+    this.adjustmentSubmitErrorMessage = "";
+    this.ensureAdjustmentDefaults();
   }
 
   public startTransferWizard(): void {
@@ -862,11 +871,114 @@ export class StockLevelsComponent implements OnInit {
     this.transferSearchTerm = "";
   }
 
+  public addAdjustmentLineFromProduct(row: StockLevelRow): void {
+    const existing = this.adjustmentLines.find(
+      (line) => line.sourceRowId === row.rowId
+    );
+    if (existing) {
+      existing.newCount = Math.max(
+        0,
+        Number(existing.newCount || 0) + 1
+      );
+      return;
+    }
+
+    const reason = this.adjustmentReasonOptions[0] ?? "Manual Correction";
+    this.adjustmentLines.push({
+      id: `adj-${row.rowId}`,
+      sourceRowId: row.rowId,
+      productName: row.itemName,
+      variant: row.category,
+      sku: row.sku,
+      currentStock: row.inStock,
+      newCount: row.inStock,
+      reasonCode: reason,
+      unitCost: row.unitValue,
+      productId: row.productId,
+      productVariantId: row.productVariantId,
+      uomId: row.uomId,
+      batchNumber: row.batchNumber,
+      serialNumber: row.serialNumber,
+    });
+    this.adjustmentSearchTerm = "";
+  }
+
   public removeTransferItem(id: string): void {
     const index = this.transferItems.findIndex((item) => item.id === id);
     if (index >= 0) {
       this.transferItems.splice(index, 1);
     }
+  }
+
+  public removeAdjustmentLine(id: string): void {
+    const index = this.adjustmentLines.findIndex((line) => line.id === id);
+    if (index >= 0) {
+      this.adjustmentLines.splice(index, 1);
+    }
+  }
+
+  public confirmAdjustment(): void {
+    if (this.isSubmittingAdjustment) {
+      return;
+    }
+
+    this.adjustmentSubmitErrorMessage = "";
+
+    if (!this.adjustmentStoreId || !this.adjustmentStorageLocationId) {
+      this.adjustmentSubmitErrorMessage =
+        "Please select an adjustment store and storage location.";
+      return;
+    }
+
+    if (this.adjustmentLines.length === 0) {
+      this.adjustmentSubmitErrorMessage = "Please add at least one product.";
+      return;
+    }
+
+    const itemsToSend = this.adjustmentLines.filter(
+      (line) => this.getAdjustmentDelta(line) !== 0
+    );
+
+    if (itemsToSend.length === 0) {
+      this.adjustmentSubmitErrorMessage =
+        "No adjustments detected. Update counts before submitting.";
+      return;
+    }
+
+    const movementDate = new Date().toISOString();
+    const requests = itemsToSend.map((line) => {
+      const payload = this.buildStockAdjustmentPayload(line, movementDate);
+      return this.http.post(`${this.apiUrl}/api/stock-movements`, payload).pipe(
+        catchError((error) => {
+          console.error("Failed to create stock adjustment:", error);
+          return of({ error: true, itemId: line.id });
+        })
+      );
+    });
+
+    this.isSubmittingAdjustment = true;
+
+    forkJoin(requests).subscribe({
+      next: (results) => {
+        const failedCount = results.filter(
+          (result: any) => result?.error
+        ).length;
+        if (failedCount > 0) {
+          this.adjustmentSubmitErrorMessage = `${failedCount} item(s) failed to submit.`;
+        } else {
+          this.adjustmentLines = [];
+          this.adjustmentRemarks = "";
+          this.adjustmentSearchTerm = "";
+          this.backToInventoryOverview();
+        }
+        this.isSubmittingAdjustment = false;
+      },
+      error: () => {
+        this.adjustmentSubmitErrorMessage =
+          "Unable to submit stock adjustment right now.";
+        this.isSubmittingAdjustment = false;
+      },
+    });
   }
 
   public confirmTransfer(): void {
@@ -1049,6 +1161,10 @@ export class StockLevelsComponent implements OnInit {
     return row.rowId;
   }
 
+  public trackByAdjustmentProduct(_index: number, row: StockLevelRow): string {
+    return row.rowId;
+  }
+
   public trackByAdjustmentLine(_index: number, line: AdjustmentLine): string {
     return line.id;
   }
@@ -1109,6 +1225,22 @@ export class StockLevelsComponent implements OnInit {
     this.loadStorageLocations(storeId, "destination");
   }
 
+  public onAdjustmentStoreChange(storeId: number | null): void {
+    this.adjustmentStoreId = storeId;
+    this.adjustmentStorageLocationId = null;
+    this.adjustmentStorageLocations = [];
+    this.adjustmentLocationsErrorMessage = "";
+    this.adjustmentLines = [];
+    this.adjustmentSearchTerm = "";
+    this.adjustmentSubmitErrorMessage = "";
+
+    if (!storeId) {
+      return;
+    }
+
+    this.loadAdjustmentLocations(storeId);
+  }
+
   private ensureTransferDefaults(): void {
     if (this.stores.length === 0) {
       this.pendingTransferDefaults = true;
@@ -1135,6 +1267,26 @@ export class StockLevelsComponent implements OnInit {
 
     if (this.destinationStoreId) {
       this.loadStorageLocations(this.destinationStoreId, "destination");
+    }
+  }
+
+  private ensureAdjustmentDefaults(): void {
+    if (this.stores.length === 0) {
+      this.pendingAdjustmentDefaults = true;
+      return;
+    }
+
+    this.pendingAdjustmentDefaults = false;
+
+    if (!this.adjustmentStoreId) {
+      this.adjustmentStoreId =
+        this.selectedStoreId !== "all"
+          ? Number(this.selectedStoreId)
+          : this.stores[0]?.id ?? null;
+    }
+
+    if (this.adjustmentStoreId) {
+      this.loadAdjustmentLocations(this.adjustmentStoreId);
     }
   }
 
@@ -1193,6 +1345,46 @@ export class StockLevelsComponent implements OnInit {
             this.destinationLocationsErrorMessage =
               "Unable to load storage locations.";
           }
+        },
+      });
+  }
+
+  private loadAdjustmentLocations(storeId: number): void {
+    const cached = this.storageLocationsCache.get(storeId);
+    if (cached) {
+      this.adjustmentStorageLocations = cached;
+      if (!this.adjustmentStorageLocationId && cached.length > 0) {
+        this.adjustmentStorageLocationId = cached[0].id ?? null;
+      }
+      return;
+    }
+
+    this.isLoadingAdjustmentLocations = true;
+    this.adjustmentLocationsErrorMessage = "";
+
+    this.http
+      .get<StorageLocationResponse>(
+        `${this.apiUrl}/api/stores/${storeId}/storage-locations`
+      )
+      .subscribe({
+        next: (response) => {
+          const locations = Array.isArray(response?.data) ? response.data : [];
+          const filtered = locations.filter(
+            (location) => location?.id && location.is_active !== false
+          );
+          this.storageLocationsCache.set(storeId, filtered);
+          this.adjustmentStorageLocations = filtered;
+          if (!this.adjustmentStorageLocationId && filtered.length > 0) {
+            this.adjustmentStorageLocationId = filtered[0].id ?? null;
+          }
+          this.isLoadingAdjustmentLocations = false;
+        },
+        error: (error) => {
+          console.error("Failed to fetch adjustment locations:", error);
+          this.adjustmentStorageLocations = [];
+          this.isLoadingAdjustmentLocations = false;
+          this.adjustmentLocationsErrorMessage =
+            "Unable to load storage locations.";
         },
       });
   }
@@ -1267,6 +1459,51 @@ export class StockLevelsComponent implements OnInit {
     };
   }
 
+  private buildStockAdjustmentPayload(
+    line: AdjustmentLine,
+    movementDate: string
+  ): Record<string, any> {
+    const delta = this.getAdjustmentDelta(line);
+    const quantity = Number(delta) || 0;
+    const costPerUnit = Number(line.unitCost) || 0;
+    const referenceId = this.parseAdjustmentReferenceId();
+    const locationId = this.adjustmentStorageLocationId || 0;
+    const storeId = this.adjustmentStoreId || 0;
+
+    return {
+      batch_number: line.batchNumber || "",
+      cost_per_unit: String(costPerUnit),
+      from_location_id: locationId,
+      from_store_id: storeId,
+      metadata: {
+        remarks: this.adjustmentRemarks || "",
+        adjustment_store: this.getStoreLabel(this.adjustmentStoreId),
+        adjustment_location: this.getStorageLocationLabel(
+          this.adjustmentStorageLocations,
+          this.adjustmentStorageLocationId
+        ),
+        reason_code: line.reasonCode,
+        count_type: this.adjustmentCountType,
+        current_stock: line.currentStock,
+        new_count: line.newCount,
+      },
+      movement_date: movementDate,
+      movement_type: "Adjustment",
+      posted_by: this.getLoggedInUserId(),
+      product_id: line.productId || 0,
+      product_variant_id: line.productVariantId ?? null,
+      quantity: String(quantity),
+      reference_id: referenceId,
+      reference_type: line.reasonCode || "Adjustment",
+      serial_number: line.serialNumber || "",
+      status: "Pending",
+      to_location_id: locationId,
+      to_store_id: storeId,
+      total_value: String(costPerUnit * quantity),
+      uom_id: line.uomId || 0,
+    };
+  }
+
   private parseReferenceId(): number {
     const direct = Number(this.transferReferenceId);
     if (Number.isFinite(direct)) {
@@ -1275,6 +1512,18 @@ export class StockLevelsComponent implements OnInit {
 
     const digitsOnly = Number(
       String(this.transferReferenceId).replace(/\D+/g, "")
+    );
+    return Number.isFinite(digitsOnly) ? digitsOnly : 0;
+  }
+
+  private parseAdjustmentReferenceId(): number {
+    const direct = Number(this.adjustmentReferenceId);
+    if (Number.isFinite(direct)) {
+      return direct;
+    }
+
+    const digitsOnly = Number(
+      String(this.adjustmentReferenceId).replace(/\D+/g, "")
     );
     return Number.isFinite(digitsOnly) ? digitsOnly : 0;
   }
@@ -1309,6 +1558,16 @@ export class StockLevelsComponent implements OnInit {
 
     const labelParts = [location.code, location.name].filter(Boolean);
     return labelParts.join(" - ") || "Storage location";
+  }
+
+  private refreshAdjustmentProductsCache(): void {
+    this.adjustmentProductsByStore.clear();
+
+    for (const row of this.stockRows) {
+      const list = this.adjustmentProductsByStore.get(row.storeId) ?? [];
+      list.push(row);
+      this.adjustmentProductsByStore.set(row.storeId, list);
+    }
   }
 
   public formatCurrency(value: number): string {

@@ -276,7 +276,8 @@
     "PRODUCT_VARIANTS_STATUS_ACTIVE": "Active",
     "PRODUCT_VARIANTS_STATUS_INACTIVE": "Inactive",
     "PRODUCT_VARIANTS_EMPTY_TABLE_HINT": "Add at least one value for each attribute to generate variant combinations.",
-    "PRODUCT_VARIANTS_SAVE": "Save Variants"
+    "PRODUCT_VARIANTS_SAVE": "Save Variants",
+    "NEXT":"Next"
   },
   "WHOLESALE": {
     "TITLE": "Wholesale Products",

@@ -239,7 +239,8 @@
     "PRODUCT_VARIANTS_STATUS_ACTIVE": "نشط",
     "PRODUCT_VARIANTS_STATUS_INACTIVE": "غير نشط",
     "PRODUCT_VARIANTS_EMPTY_TABLE_HINT": "أضف قيمة واحدة على الأقل لكل سمة لإنشاء تركيبات المتغيرات.",
-    "PRODUCT_VARIANTS_SAVE": "حفظ المتغيرات"
+    "PRODUCT_VARIANTS_SAVE": "حفظ المتغيرات",
+    "NEXT":"التالي"
   },
   "WHOLESALE": {
     "TITLE": "منتجات الجملة",
