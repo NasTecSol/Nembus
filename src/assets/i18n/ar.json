@@ -1,4 +1,4 @@
-﻿{
+{
   "SIGNIN": {
     "TITLE": "تسجيل الدخول",
     "EMAIL": "البريد الإلكتروني",
@@ -1860,5 +1860,38 @@
     "NOT_REGISTERED": "غير مسجل",
     "REGISTER_AS_CASHIER": "تسجيل كصراف",
     "UNREGISTER_CASHIER": "إلغاء التسجيل"
+  },
+  "AUTH": {
+    "POS_SIGNIN": {
+      "QUICK_SECURE": "سريع وآمن",
+      "CASHIER_ACCESS": "دخول الكاشير",
+      "FAST_LOGIN_DESC": "تسجيل دخول سريع لجهاز نقطة البيع.",
+      "QUICK_LOGIN": "تسجيل سريع",
+      "SECURE_ACCESS": "وصول آمن",
+      "MULTI_CASHIER": "متعدد الصرافين",
+      "24_7_READY": "جاهز 24/7",
+      "SELECT_STORE": "اختر المتجر",
+      "LOADING_STORES": "جاري تحميل المتاجر...",
+      "NO_STORES_FOUND": "لم يتم العثور على متاجر",
+      "BACK_TO_NORMAL_LOGIN": "العودة لتسجيل الدخول الطبيعي",
+      "SELECT_TERMINAL": "اختر الجهاز",
+      "SELECTED_STORE": "المتجر المحدد",
+      "LOADING_TERMINALS": "جاري تحميل الأجهزة...",
+      "NO_TERMINALS_FOUND": "لم يتم العثور على أجهزة",
+      "BACK_TO_STORE_SELECTION": "العودة لاختيار المتجر",
+      "SELECT_CASHIER": "اختر الصراف",
+      "STORE_LABEL": "المتجر",
+      "TERMINAL_LABEL": "الجهاز",
+      "LOADING_CASHIERS": "جاري تحميل الصرافين...",
+      "USER_ID": "معرف المستخدم",
+      "NO_CASHIERS_FOUND": "لم يتم العثور على صرافين",
+      "BACK_TO_TERMINAL_SELECTION": "العودة لاختيار الجهاز",
+      "ENTER_PASSWORD": "أدخل كلمة المرور",
+      "CASHIER_LABEL": "الصراف",
+      "PLACEHOLDER_PASSWORD": "أدخل كلمة المرور (PIN)",
+      "CLEAR": "مسح",
+      "SIGN_IN_BUTTON": "تسجيل الدخول",
+      "BACK_TO_CASHIER_SELECTION": "العودة لاختيار الصراف"
+    }
   }
 }

@@ -1841,5 +1841,38 @@
     "NOT_REGISTERED": "Not Registered",
     "REGISTER_AS_CASHIER": "Register as Cashier",
     "UNREGISTER_CASHIER": "Unregister"
+  },
+  "AUTH": {
+    "POS_SIGNIN": {
+      "QUICK_SECURE": "Quick & Secure",
+      "CASHIER_ACCESS": "Cashier Access",
+      "FAST_LOGIN_DESC": "Fast login to your POS terminal.",
+      "QUICK_LOGIN": "Quick Login",
+      "SECURE_ACCESS": "Secure Access",
+      "MULTI_CASHIER": "Multi-Cashier",
+      "24_7_READY": "24/7 Ready",
+      "SELECT_STORE": "Select Store",
+      "LOADING_STORES": "Loading stores...",
+      "NO_STORES_FOUND": "No stores found",
+      "BACK_TO_NORMAL_LOGIN": "Back to Normal Login",
+      "SELECT_TERMINAL": "Select Terminal",
+      "SELECTED_STORE": "Selected Store",
+      "LOADING_TERMINALS": "Loading terminals...",
+      "NO_TERMINALS_FOUND": "No terminals found",
+      "BACK_TO_STORE_SELECTION": "Back to Store Selection",
+      "SELECT_CASHIER": "Select Cashier",
+      "STORE_LABEL": "Store",
+      "TERMINAL_LABEL": "Terminal",
+      "LOADING_CASHIERS": "Loading cashiers...",
+      "USER_ID": "User ID",
+      "NO_CASHIERS_FOUND": "No cashiers found",
+      "BACK_TO_TERMINAL_SELECTION": "Back to Terminal Selection",
+      "ENTER_PASSWORD": "Enter Password",
+      "CASHIER_LABEL": "Cashier",
+      "PLACEHOLDER_PASSWORD": "Enter your PIN",
+      "CLEAR": "Clear",
+      "SIGN_IN_BUTTON": "Sign In",
+      "BACK_TO_CASHIER_SELECTION": "Back to Cashier Selection"
+    }
   }
 }
