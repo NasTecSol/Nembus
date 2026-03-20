@@ -32,6 +32,16 @@ export interface UomRow {
   duplicateError?: boolean;
 }
 
+export interface PackagingTemplate {
+  id: number;
+  organization_id: number;
+  name: string;
+  code: string;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
 @Component({
   selector: "add-price",
   standalone: true,
@@ -51,6 +61,8 @@ export class PriceComponent implements OnInit, OnDestroy {
   uomOptions: { value: string; label: string }[] = [];
   pricingRows: PricingRow[] = [this.emptyPricingRow()];
   uomRows: UomRow[] = [this.emptyUomRow()];
+  packagingTemplates: PackagingTemplate[] = [];
+  selectedPackagingTemplateId: number | null = null;
 
   private variantsSub?: Subscription;
 
@@ -64,6 +76,7 @@ export class PriceComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.fetchPriceLists();
     this.fetchUomOptions();
+    this.fetchPackagingTemplates();
 
     this.baseUnit = this.addProductService.getBaseUnit() ?? "";
     this.hasVariants = !!this.addProductService.getPayload()?.has_variants;
@@ -106,6 +119,29 @@ export class PriceComponent implements OnInit, OnDestroy {
         label: u.name,
       }));
     });
+  }
+
+  fetchPackagingTemplates(): void {
+    const orgId = Number(this.addProductService.getPayload()?.organization_id) || 1;
+    this.http
+      .get<any>(`${this.apiUrl}/api/uom-packaging-templates`, {
+        params: { organization_id: String(orgId) },
+      })
+      .subscribe((res) => {
+        const incoming = Array.isArray(res?.data) ? res.data : [];
+        this.packagingTemplates = incoming
+          .filter((t: any) => t && t.is_active !== false)
+          .map((t: any) => ({
+            id: Number(t.id),
+            organization_id: Number(t.organization_id),
+            name: String(t.name || ""),
+            code: String(t.code || ""),
+            is_active: Boolean(t.is_active),
+            created_at: t.created_at,
+            updated_at: t.updated_at,
+          }))
+          .filter((t: PackagingTemplate) => t.id > 0 && !!t.name && !!t.code);
+      });
   }
 
   availablePriceLists(currentIndex: number): { id: number; name: string }[] {
@@ -192,6 +228,7 @@ export class PriceComponent implements OnInit, OnDestroy {
     row.convUnit = this.baseUnit || "-";
     row.duplicateError = false;
     this.checkUomDuplicate(row, index);
+    this.syncNextConvUnit(index);
     this.cdr.detectChanges();
   }
 
@@ -249,6 +286,51 @@ export class PriceComponent implements OnInit, OnDestroy {
       maxQty: null,
       duplicateError: false,
     };
+  }
+
+  applyPackagingTemplate(template: PackagingTemplate): void {
+    if (!template?.code) return;
+    this.selectedPackagingTemplateId = template.id;
+
+    const factors = this.parseTemplateCode(template.code);
+    if (factors.length === 0) {
+      this.uomRows = [this.emptyUomRow()];
+      this.clearUomErrors();
+      return;
+    }
+
+    const rows: UomRow[] = factors.map((factor, index) => {
+      const row = this.emptyUomRow();
+      row.convFactor = factor;
+      row.convUnit = index === 0 ? (this.baseUnit || "-") : (this.baseUnit || "-");
+      return row;
+    });
+
+    this.uomRows = rows;
+    this.clearUomErrors();
+    this.cdr.detectChanges();
+  }
+
+  private parseTemplateCode(code: string): number[] {
+    const parts = String(code)
+      .split(/[-\s]+/)
+      .map((part) => Number(part))
+      .filter((num) => Number.isFinite(num) && num > 0);
+
+    if (parts.length <= 1) return [];
+    if (parts[0] === 1) return parts.slice(1);
+    return parts;
+  }
+
+  private syncNextConvUnit(index: number): void {
+    const current = this.uomRows[index];
+    const next = this.uomRows[index + 1];
+    if (!next) return;
+
+    const base = this.baseUnit || "-";
+    if (!next.convUnit || next.convUnit === base) {
+      next.convUnit = current?.uomName || base;
+    }
   }
 
   getPriceListName(id: number | string | null): string | null {
