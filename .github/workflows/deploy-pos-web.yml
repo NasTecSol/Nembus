@@ -8,7 +8,7 @@ on:
     types:
       - closed
     branches:
-      - dev-deployment
+      - development-new
 
 permissions:
   contents: read
