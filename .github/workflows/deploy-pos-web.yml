@@ -3,10 +3,7 @@ name: Build & Deploy POS Web Docker
 on:
   push:
     branches:
-      - dev
-      - development
-      - dev-deployment
-      - docker-deployment
+      - development-new
   pull_request:
     types:
       - closed
