@@ -9,7 +9,6 @@ import { ToastyService } from "../../../../../../core/services/toasty.service";
 interface VariantAttribute {
   name: string;
   inputValue: string;
-  values: string[];
 }
 
 interface VariantRow {
@@ -61,12 +60,18 @@ export class PackagingComponent implements OnInit, OnDestroy {
       const existing = existingMap.get(name);
       return {
         name,
-        inputValue: "",
-        values: existing?.values || [],
+        inputValue: existing?.inputValue || "",
       };
     });
 
-    this.rebuildVariantRows();
+    if (this.attributes.length === 0) {
+      this.variantRows = [];
+    } else {
+      this.pruneVariantRows();
+      this.updateVariantNames();
+    }
+
+    this.syncVariantsToService();
   }
 
   addAttribute(): void {
@@ -93,7 +98,6 @@ export class PackagingComponent implements OnInit, OnDestroy {
       nextAttributes.push({
         name,
         inputValue: "",
-        values: [],
       });
       existingNames.add(lowerName);
     });
@@ -101,7 +105,6 @@ export class PackagingComponent implements OnInit, OnDestroy {
     this.attributes = nextAttributes;
     this.newAttributeName = "";
     this.syncAttributeNamesToService();
-    this.rebuildVariantRows();
   }
 
   addAttributeByEnter(event: KeyboardEvent): void {
@@ -116,35 +119,9 @@ export class PackagingComponent implements OnInit, OnDestroy {
   removeAttribute(index: number): void {
     this.attributes.splice(index, 1);
     this.syncAttributeNamesToService();
-    this.rebuildVariantRows();
-  }
-
-  addAllAttributeValues(): void {
-    let hasChanges = false;
-
-    this.attributes.forEach(attribute => {
-      const enteredValues = attribute.inputValue
-        .split(",")
-        .map(value => value.trim())
-        .filter(Boolean);
-
-      enteredValues.forEach(value => {
-        const duplicate = attribute.values.some(
-          existing => existing.toLowerCase() === value.toLowerCase()
-        );
-
-        if (!duplicate) {
-          attribute.values.push(value);
-          hasChanges = true;
-        }
-      });
-
-      attribute.inputValue = "";
-    });
-
-    if (hasChanges) {
-      this.rebuildVariantRows();
-    }
+    this.pruneVariantRows();
+    this.updateVariantNames();
+    this.syncVariantsToService();
   }
 
   addValueByEnter(event: KeyboardEvent): void {
@@ -153,16 +130,19 @@ export class PackagingComponent implements OnInit, OnDestroy {
     }
 
     event.preventDefault();
-    this.addAllAttributeValues();
+    if (this.canAddVariant()) {
+      this.addVariantRow();
+    }
   }
 
-  hasPendingValues(): boolean {
-    return this.attributes.some(attribute => attribute.inputValue.trim().length > 0);
-  }
+  canAddVariant(): boolean {
+    if (this.attributes.length === 0) {
+      return false;
+    }
 
-  removeAttributeValue(attributeIndex: number, valueIndex: number): void {
-    this.attributes[attributeIndex]?.values.splice(valueIndex, 1);
-    this.rebuildVariantRows();
+    return this.attributes.every(
+      attribute => attribute.inputValue.trim().length > 0
+    );
   }
 
   onVariantRowChange(): void {
@@ -182,76 +162,108 @@ export class PackagingComponent implements OnInit, OnDestroy {
     return variant.key;
   }
 
-  private rebuildVariantRows(): void {
-    const activeAttributes = this.attributes.filter(
-      attribute => attribute.values.length > 0
-    );
-
-    if (activeAttributes.length === 0) {
-      this.variantRows = [];
-      this.syncVariantsToService();
+  addVariantRow(): void {
+    if (this.attributes.length === 0) {
+      this.toasty.error("Please add at least one attribute.");
       return;
     }
 
-    const nameOrder = activeAttributes.map(attribute => attribute.name);
-    const existingRows = new Map(this.variantRows.map(row => [row.key, row]));
-    const combinations = this.getCombinations(activeAttributes);
+    const attributes = this.buildAttributesFromInputs();
+    if (!attributes) {
+      this.toasty.error("Please enter a value for each attribute.");
+      return;
+    }
+
+    const order = this.attributes.map(attribute => attribute.name);
+    const key = this.getVariantKey(attributes, order);
+    const exists = this.variantRows.some(row => row.key === key);
+    if (exists) {
+      this.toasty.error("This variant already exists.");
+      return;
+    }
+
     const baseSku = (this.addProductService.getPayload()?.sku || "VAR")
       .toString()
       .trim();
+    const generatedSku = this.buildSku(baseSku, attributes, this.variantRows.length);
 
-    this.variantRows = combinations.map((combination, index) => {
-      const key = this.getCombinationKey(combination, nameOrder);
-      const existing = existingRows.get(key);
-      const generatedSku = this.buildSku(baseSku, combination, index);
-
-      return {
+    this.variantRows = [
+      ...this.variantRows,
+      {
         key,
-        attributes: combination,
-        variantName: existing?.variantName || this.buildVariantName(combination),
-        sku: existing?.sku || generatedSku,
-        active: existing?.active ?? true,
-      };
+        attributes,
+        variantName: this.buildVariantName(attributes, order),
+        sku: generatedSku,
+        active: true,
+      },
+    ];
+
+    this.attributes.forEach(attribute => {
+      attribute.inputValue = "";
     });
 
     this.syncVariantsToService();
   }
 
-  private getCombinations(attributes: VariantAttribute[]): Record<string, string>[] {
-    let combinations: Record<string, string>[] = [{}];
-
-    attributes.forEach(attribute => {
-      const next: Record<string, string>[] = [];
-
-      combinations.forEach(combination => {
-        attribute.values.forEach(value => {
-          next.push({
-            ...combination,
-            [attribute.name]: value,
-          });
-        });
-      });
-
-      combinations = next;
-    });
-
-    return combinations;
-  }
-
-  private getCombinationKey(
-    combination: Record<string, string>,
-    nameOrder: string[]
+  private buildVariantName(
+    attributes: Record<string, string>,
+    order: string[]
   ): string {
-    return nameOrder.map(name => `${name}:${combination[name]}`).join("|");
-  }
-
-  private buildVariantName(combination: Record<string, string>): string {
-    const parts = Object.values(combination);
+    const parts = order
+      .map(name => attributes[name])
+      .filter(value => value && value.trim().length > 0);
     if (parts.length === 0) {
       return this.productName;
     }
 
     return `${this.productName} - ${parts.join(" / ")}`;
+  }
+
+  private buildAttributesFromInputs(): Record<string, string> | null {
+    const attributes: Record<string, string> = {};
+
+    for (const attribute of this.attributes) {
+      const value = attribute.inputValue.trim();
+      if (!value) {
+        return null;
+      }
+      attributes[attribute.name] = value;
+    }
+
+    return attributes;
+  }
+
+  private getVariantKey(
+    attributes: Record<string, string>,
+    order: string[]
+  ): string {
+    return order.map(name => `${name}:${attributes[name]}`).join("|");
+  }
+
+  private pruneVariantRows(): void {
+    const allowed = new Set(this.attributes.map(attribute => attribute.name));
+
+    this.variantRows = this.variantRows.map(row => {
+      const nextAttributes: Record<string, string> = {};
+      Object.keys(row.attributes || {}).forEach(key => {
+        if (allowed.has(key)) {
+          nextAttributes[key] = row.attributes[key];
+        }
+      });
+
+      return {
+        ...row,
+        attributes: nextAttributes,
+      };
+    });
+  }
+
+  private updateVariantNames(): void {
+    const order = this.attributes.map(attribute => attribute.name);
+    this.variantRows = this.variantRows.map(row => ({
+      ...row,
+      variantName: this.buildVariantName(row.attributes || {}, order),
+    }));
   }
 
   private buildSku(

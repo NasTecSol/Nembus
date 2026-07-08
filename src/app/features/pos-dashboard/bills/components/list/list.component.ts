@@ -1,82 +1,71 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import {BillSidebarComponent } from '../bill-sidebar/bill-sidebar.component';
+import { BillSidebarComponent } from '../bill-sidebar/bill-sidebar.component';
 import { TranslateModule } from '@ngx-translate/core';
+import { PosTransactionService, PosTransaction } from '../../../../../core/services/pos-transaction.service';
+import { CashierSessionService } from '../../../../../core/services/cashier-session.service';
 
 @Component({
     selector: 'app-bills-list',
     imports: [CommonModule, FormsModule, BillSidebarComponent, TranslateModule],
     templateUrl: './list.component.html',
 })
-export class BillsListComponent {
+export class BillsListComponent implements OnInit {
     public showBillItem: boolean = false;
-    public customerInfo = {
-        name: 'Rehan',
-        role: 'Customer',
-        avatar: './assets/images/no-photo.svg',
-        billItems: [
-          {
-            name: 'Cadbury Dairy Mil 1 Pcs',
-            quantity: 2,
-            totalPrice: 20,
-            image:'./assets/images/products/image-1.png'
-        },
-          {
-            name: 'Cadbury Dairy Mil 1 Pcs',
-            quantity: 2,
-            totalPrice: 20,
-            image:'./assets/images/products/image-1.png'
-        },
-          {
-            name: 'Cadbury Dairy Mil 1 Pcs',
-            quantity: 2,
-            totalPrice: 20,
-            image:'./assets/images/products/image-1.png'
-        },
-         
-        ]
-    };
+    public selectedBill: PosTransaction | null = null;
+    public transactions: PosTransaction[] = [];
+    public isLoading: boolean = false;
+    public errorMessage: string = '';
 
-    public bills = [
-        {
-            billNo: '039689',
-            amount: '300 SAR',
-            user: 'Knorr Noodles',
-            paymentMethod: 'Credit Card',
-            dateTime: '2025-08-04 14:30',
-            description: '1 Carton, Food Item',
-        },
-        {
-            billNo: '039689',
-            amount: '300 SAR',
-            user: 'Knorr Noodles',
-            paymentMethod: 'Credit Card',
-            dateTime: '2025-08-04 14:30',
-            description: '1 Carton, Food Item',
-        },
-        {
-            billNo: '039689',
-            amount: '300 SAR',
-            user: 'Knorr Noodles',
-            paymentMethod: 'Credit Card',
-            dateTime: '2025-08-04 14:30',
-            description: '1 Carton, Food Item',
-        },
-        {
-            billNo: '039689',
-            amount: '300 SAR',
-            user: 'Knorr Noodles',
-            paymentMethod: 'Credit Card',
-            dateTime: '2025-08-04 14:30',
-            description: '1 Carton, Food Item',
-        },
-    ];
+    constructor(
+        private posTransactionService: PosTransactionService,
+        private cashierSessionService: CashierSessionService
+    ) {}
 
-    public selectedBill: any;
+    ngOnInit(): void {
+        this.loadTransactions();
+    }
 
-    selectBill(bill: any) {
+    async loadTransactions(): Promise<void> {
+        this.isLoading = true;
+        this.errorMessage = '';
+        try {
+            const cashierId = this.cashierSessionService.getCashierId();
+            if (!cashierId) {
+                this.errorMessage = 'No cashier ID found. Please log in.';
+                return;
+            }
+            this.transactions = await this.posTransactionService.getTransactionsByCashierSession(cashierId);
+        } catch (err: any) {
+            console.error('❌ Failed to load transactions:', err);
+            this.errorMessage = 'Failed to load bills. Please try again.';
+        } finally {
+            this.isLoading = false;
+        }
+    }
+
+    selectBill(transaction: PosTransaction): void {
         this.showBillItem = true;
-        this.selectedBill = bill;
+        this.selectedBill = transaction;
+    }
+
+    formatAmount(amount: number): string {
+        return amount.toFixed(2) + ' SAR';
+    }
+
+    formatDate(dateStr: string): string {
+        const d = new Date(dateStr);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    getStatusClass(status: string): string {
+        switch (status?.toLowerCase()) {
+            case 'completed': return 'status-completed';
+            case 'voided': return 'status-voided';
+            case 'pending': return 'status-pending';
+            default: return '';
+        }
     }
 }
