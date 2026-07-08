@@ -156,6 +156,12 @@ interface StockMovementHistoryRow {
   status: StockMovementStatus;
 }
 
+interface StockMovementHistoryResponse {
+  data?: any[];
+  results?: any[];
+  items?: any[];
+}
+
 interface InventoryStockUpsertPayload {
   max_stock_level: string;
   metadata: Record<string, any>;
@@ -282,7 +288,9 @@ export class ItemslistComponent implements OnInit {
   public selectedHistoryMovementType: StockMovementType | "All Movements" =
     "All Movements";
   public selectedHistoryLocation = "All Locations";
-  public historyDateRange = "Oct 01, 2023 - Oct 24, 2023";
+  public historyStartDate = "";
+  public historyEndDate = "";
+  public isHistoryLoading = false;
   private historyRows: StockMovementHistoryRow[] = [];
 
   ngOnInit(): void {
@@ -651,11 +659,12 @@ export class ItemslistComponent implements OnInit {
       return;
     }
 
-    this.historyRows = this.buildInitialHistoryRows(this.selectedProduct);
     this.selectedHistoryMovementType = "All Movements";
     this.selectedHistoryLocation = "All Locations";
+    this.setDefaultHistoryDateRange();
     this.isUpdateStockModalOpen = false;
     this.isHistoryModalOpen = true;
+    this.applyHistoryFilters();
   }
 
   public closeHistoryModal(): void {
@@ -665,6 +674,22 @@ export class ItemslistComponent implements OnInit {
   public resetHistoryFilters(): void {
     this.selectedHistoryMovementType = "All Movements";
     this.selectedHistoryLocation = "All Locations";
+    this.setDefaultHistoryDateRange();
+    this.applyHistoryFilters();
+  }
+
+  public applyHistoryFilters(): void {
+    if (!this.selectedProduct) {
+      return;
+    }
+
+    const { start, end } = this.resolveHistoryDateRange();
+    this.historyStartDate = this.formatDateInputValue(start);
+    this.historyEndDate = this.formatDateInputValue(end);
+
+    const startIso = this.formatUtcIso(start, "start");
+    const endIso = this.formatUtcIso(end, "end");
+    this.fetchHistoryRows(startIso, endIso);
   }
 
   public confirmStockUpdate(): void {
@@ -1174,69 +1199,259 @@ export class ItemslistComponent implements OnInit {
     };
   }
 
-  private buildInitialHistoryRows(product: ProductRow): StockMovementHistoryRow[] {
-    const primaryLocation =
-      this.stockLocationOptions[0]?.label ?? "Main Warehouse -> Aisle A-12";
-    const secondaryLocation =
-      this.stockLocationOptions[1]?.label ?? "Retail Store -> Front Shelf";
+  private setDefaultHistoryDateRange(): void {
+    const { start, end } = this.getDefaultHistoryRange();
+    this.historyStartDate = this.formatDateInputValue(start);
+    this.historyEndDate = this.formatDateInputValue(end);
+  }
 
-    return [
-      {
-        id: `${product.id}-1`,
-        dateTime: "2023-10-24 14:30",
-        movementType: "Stock In",
-        reference: "PO-44502",
-        fromTo: "Global Vendor -> Main Whse",
-        location: primaryLocation,
-        quantity: 150,
-        performedBy: "Sarah Jenkins",
-        status: "Completed",
-      },
-      {
-        id: `${product.id}-2`,
-        dateTime: "2023-10-23 09:15",
-        movementType: "Transfer",
-        reference: "TR-982",
-        fromTo: "Main Whse -> Retail Store",
-        location: secondaryLocation,
-        quantity: 25,
-        performedBy: "Mark Thompson",
-        status: "In Transit",
-      },
-      {
-        id: `${product.id}-3`,
-        dateTime: "2023-10-22 16:45",
-        movementType: "Stock Out",
-        reference: "SO-11209",
-        fromTo: "Main Whse -> Customer",
-        location: primaryLocation,
-        quantity: -12,
-        performedBy: "Auto-System",
-        status: "Completed",
-      },
-      {
-        id: `${product.id}-4`,
-        dateTime: "2023-10-21 11:20",
-        movementType: "Adjustment",
-        reference: "ADJ-443",
-        fromTo: "Main Whse",
-        location: primaryLocation,
-        quantity: -1,
-        performedBy: "Elena Rodriguez",
-        status: "Completed",
-      },
-      {
-        id: `${product.id}-5`,
-        dateTime: "2023-10-18 10:00",
-        movementType: "Stock In",
-        reference: "PO-44122",
-        fromTo: "Returns -> Main Whse",
-        location: primaryLocation,
-        quantity: 2,
-        performedBy: "Sarah Jenkins",
-        status: "Completed",
-      },
-    ];
+  private getDefaultHistoryRange(): { start: Date; end: Date } {
+    const today = new Date();
+    const end = new Date(Date.UTC(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate()
+    ));
+    const start = new Date(end);
+    start.setUTCDate(start.getUTCDate() - 30);
+    return { start, end };
+  }
+
+  private resolveHistoryDateRange(): { start: Date; end: Date } {
+    const defaults = this.getDefaultHistoryRange();
+    const parsedStart = this.parseDateInputValue(this.historyStartDate) ?? defaults.start;
+    const parsedEnd = this.parseDateInputValue(this.historyEndDate) ?? defaults.end;
+
+    if (parsedStart.getTime() <= parsedEnd.getTime()) {
+      return { start: parsedStart, end: parsedEnd };
+    }
+
+    return { start: parsedEnd, end: parsedStart };
+  }
+
+  private parseDateInputValue(value: string): Date | null {
+    if (!value) {
+      return null;
+    }
+
+    const parts = value.split("-").map((part) => Number(part));
+    if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) {
+      return null;
+    }
+
+    const [year, month, day] = parts;
+    return new Date(Date.UTC(year, month - 1, day));
+  }
+
+  private formatDateInputValue(date: Date): string {
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(date.getUTCDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  private formatUtcIso(date: Date, boundary: "start" | "end"): string {
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(date.getUTCDate()).padStart(2, "0");
+    const time = boundary === "start" ? "00:00:00" : "23:59:59";
+    return `${year}-${month}-${day}T${time}Z`;
+  }
+
+  private fetchHistoryRows(startDateIso: string, endDateIso: string): void {
+    if (!this.selectedProduct) {
+      return;
+    }
+
+    this.isHistoryLoading = true;
+    this.historyRows = [];
+
+    let params = new HttpParams()
+      .set("start_date", startDateIso)
+      .set("end_date", endDateIso);
+
+    this.http
+      .get<StockMovementHistoryResponse>(
+        `${this.apiUrl}/api/stock-movements/product/${this.selectedProduct.id}/daterange`,
+        { params }
+      )
+      .subscribe({
+        next: (response) => {
+          this.historyRows = this.mapHistoryRows(response);
+          this.isHistoryLoading = false;
+        },
+        error: (error) => {
+          console.error("Failed to fetch stock movement history:", error);
+          this.historyRows = [];
+          this.isHistoryLoading = false;
+        },
+      });
+  }
+
+  private mapHistoryRows(
+    response: StockMovementHistoryResponse | StockMovementHistoryRow[]
+  ): StockMovementHistoryRow[] {
+    const data = Array.isArray(response)
+      ? response
+      : Array.isArray(response?.data)
+        ? response.data
+        : Array.isArray(response?.results)
+          ? response.results
+          : Array.isArray(response?.items)
+            ? response.items
+            : [];
+
+    return data.map((item, index) => this.mapHistoryRow(item, index));
+  }
+
+  private mapHistoryRow(item: any, index: number): StockMovementHistoryRow {
+    const rawType =
+      item?.movement_type ??
+      item?.movementType ??
+      item?.type ??
+      item?.movement ??
+      "";
+    const rawStatus = item?.status ?? item?.movement_status ?? item?.state ?? "";
+
+    const fromStore = this.pickFirstString([
+      item?.from_store_name,
+      item?.fromStoreName,
+      item?.origin_store,
+      item?.from_store,
+      item?.from_store_id ? `Store #${item.from_store_id}` : "",
+    ]);
+
+    const toStore = this.pickFirstString([
+      item?.to_store_name,
+      item?.toStoreName,
+      item?.destination_store,
+      item?.to_store,
+      item?.to_store_id ? `Store #${item.to_store_id}` : "",
+    ]);
+
+    const fallbackFromTo =
+      fromStore || toStore ? `${fromStore || "N/A"} -> ${toStore || "N/A"}` : "N/A";
+
+    const fromTo = this.pickFirstString([
+      item?.from_to,
+      item?.fromTo,
+      item?.from_to_label,
+      item?.reference_type,
+      fallbackFromTo,
+    ]);
+
+    const location = this.pickFirstString([
+      item?.location,
+      item?.location_name,
+      item?.storage_location_name,
+      item?.storageLocationName,
+      item?.store_name,
+      item?.storeName,
+      fromStore,
+      toStore,
+      "N/A",
+    ]);
+
+    const reference = this.pickFirstString([
+      item?.reference,
+      item?.reference_id,
+      item?.referenceId,
+      item?.reference_no,
+      item?.reference_number,
+      "N/A",
+    ]);
+
+    const performedBy = this.pickFirstString([
+      item?.performed_by,
+      item?.performedBy,
+      item?.posted_by_name,
+      item?.postedByName,
+      item?.posted_by,
+      item?.postedBy,
+      "N/A",
+    ]);
+
+    const dateValue =
+      item?.movement_date ??
+      item?.date_time ??
+      item?.dateTime ??
+      item?.created_at ??
+      item?.createdAt ??
+      item?.timestamp ??
+      "";
+
+    const idCandidate =
+      item?.id ??
+      item?.movement_id ??
+      item?.movementId ??
+      item?.uuid ??
+      `${this.selectedProduct?.id ?? "product"}-${index}`;
+
+    return {
+      id: String(idCandidate),
+      dateTime: this.formatHistoryDateTime(dateValue),
+      movementType: this.normalizeMovementType(String(rawType)),
+      reference,
+      fromTo,
+      location,
+      quantity: this.toNumber(item?.quantity ?? item?.qty ?? item?.movement_quantity),
+      performedBy,
+      status: this.normalizeMovementStatus(String(rawStatus)),
+    };
+  }
+
+  private normalizeMovementType(value: string): StockMovementType {
+    const normalized = value.trim().toLowerCase();
+    if (normalized.includes("transfer")) {
+      return "Transfer";
+    }
+    if (normalized.includes("out") || normalized.includes("decrement")) {
+      return "Stock Out";
+    }
+    if (normalized.includes("in") || normalized.includes("increment")) {
+      return "Stock In";
+    }
+    if (normalized.includes("adjust") || normalized.includes("set")) {
+      return "Adjustment";
+    }
+    return "Adjustment";
+  }
+
+  private normalizeMovementStatus(value: string): StockMovementStatus {
+    const normalized = value.trim().toLowerCase();
+    if (normalized.includes("transit")) {
+      return "In Transit";
+    }
+    if (normalized.includes("pending")) {
+      return "Pending";
+    }
+    return "Completed";
+  }
+
+  private formatHistoryDateTime(value: any): string {
+    if (!value) {
+      return "N/A";
+    }
+
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) {
+      return String(value);
+    }
+
+    return this.formatDateTime(parsed);
+  }
+
+  private pickFirstString(values: unknown[]): string {
+    for (const value of values) {
+      if (value === null || value === undefined) {
+        continue;
+      }
+      const normalized = String(value).trim();
+      if (normalized.length > 0) {
+        return normalized;
+      }
+    }
+    return "";
   }
 
   private getHistoryTypeFromAdjustment(

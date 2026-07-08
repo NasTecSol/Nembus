@@ -1,55 +1,111 @@
-<div class="mt-3 mx-4 min-h-screen">
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-5">
-    <!-- Left Column -->
-    <div class="lg:col-span-3">
-       <div class="table-wrapper">
-       <table class="bill-table">
-      <thead>
-        <tr>
-          <th>{{ 'POS.BILLS.BILL_NO' | translate }}</th>
-          <th>{{ 'POS.BILLS.AMOUNT' | translate }}</th>
-          <th>{{ 'POS.BILLS.USER' | translate }}</th>
-          <th>{{ 'POS.BILLS.PAYMENT_METHOD' | translate }}</th>
-          <th>{{ 'POS.BILLS.DATE_TIME' | translate }}</th>
-          <th>{{ 'POS.BILLS.DESCRIPTION' | translate }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngIf="bills.length === 0 ">
-          <td colspan="6" class="border-b-0">
-            <div class="flex flex-col items-center justify-center py-32">
-              <p class="text-3xl">{{ 'POS.BILLS.NO_BILL' | translate }}</p>
-              <div>
-                <img src="./assets/images/no-bill.svg" />
-              </div>
-            </div>
-          </td>
-        </tr>
-        <tr *ngFor="let bill of bills"
-          (click)="selectBill(bill)"
-          [ngClass]="{'bg-primary text-white transition duration-300':selectedBill===bill}"
-          >
-            <td class="text-default-black"
-              [ngClass]="{'rounded-ss-lg text-white':selectedBill===bill}">
-              {{ bill.billNo }}
-            </td>
-            <td>{{ bill.amount }}</td>
-            <td>{{ bill.user }}</td>
-            <td>{{ bill.paymentMethod }}</td>
-            <td>{{ bill.dateTime }}</td>
-            <td [ngClass]="{'rounded-ee-lg':selectedBill===bill}"> {{bill.description}} </td>
-        </tr>
-      </tbody>
-    </table>
-    <div class="flex-box-row py-6">
-      <button class="btn-primary px-8">{{ 'POS.BILLS.LOAD_MORE' | translate }}</button>
-    </div>
-  </div>
+<div class="mt-3 mx-4 flex flex-col" style="max-height: 90vh; height: 90vh;">
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-5 flex-1 overflow-hidden">
+
+    <!-- Left Column: table constrained to 90vh, only tbody rows scroll -->
+    <div class="lg:col-span-3 flex flex-col overflow-hidden">
+      <div class="table-wrapper flex flex-col flex-1 overflow-hidden">
+
+        <!-- Sticky Header Table -->
+        <table class="bill-table w-full" style="table-layout: fixed;">
+          <colgroup>
+            <col style="width: 28%">
+            <col style="width: 16%">
+            <col style="width: 26%">
+            <col style="width: 12%">
+            <col style="width: 18%">
+          </colgroup>
+          <thead>
+            <tr>
+              <th>{{ 'POS.BILLS.BILL_NO' | translate }}</th>
+              <th>{{ 'POS.BILLS.AMOUNT' | translate }}</th>
+              <th>{{ 'POS.BILLS.DATE_TIME' | translate }}</th>
+              <th class="text-center">Items</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+        </table>
+
+        <!-- Scrollable tbody area -->
+        <div class="overflow-y-auto flex-1">
+          <table class="bill-table w-full" style="table-layout: fixed;">
+            <colgroup>
+              <col style="width: 28%">
+              <col style="width: 16%">
+              <col style="width: 26%">
+              <col style="width: 12%">
+              <col style="width: 18%">
+            </colgroup>
+            <tbody>
+
+              <!-- Loading Row -->
+              <tr *ngIf="isLoading">
+                <td colspan="5" class="border-b-0">
+                  <div class="flex flex-col items-center justify-center py-20 gap-4">
+                    <div class="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+                    <p class="text-gray-500 text-lg">Loading bills...</p>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Error Row -->
+              <tr *ngIf="!isLoading && errorMessage">
+                <td colspan="5" class="border-b-0">
+                  <div class="flex flex-col items-center justify-center py-20 gap-3">
+                    <i class="fa fa-exclamation-circle text-red-500 text-4xl"></i>
+                    <p class="text-red-500 text-lg">{{ errorMessage }}</p>
+                    <button class="btn-primary px-6" (click)="loadTransactions()">Retry</button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Empty State -->
+              <tr *ngIf="!isLoading && !errorMessage && transactions.length === 0">
+                <td colspan="5" class="border-b-0">
+                  <div class="flex flex-col items-center justify-center py-32">
+                    <p class="text-3xl">{{ 'POS.BILLS.NO_BILL' | translate }}</p>
+                    <div>
+                      <img src="./assets/images/no-bill.svg" />
+                    </div>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Transaction Rows -->
+              <tr *ngFor="let txn of transactions"
+                (click)="selectBill(txn)"
+                [ngClass]="{'bg-primary text-white transition duration-300': selectedBill === txn}"
+                class="cursor-pointer">
+                  <td class="text-default-black font-mono text-sm truncate"
+                    [ngClass]="{'rounded-ss-lg text-white': selectedBill === txn}">
+                    {{ txn.transaction_number }}
+                  </td>
+                  <td class="font-semibold">{{ formatAmount(txn.total_amount) }}</td>
+                  <td class="text-sm">{{ formatDate(txn.transaction_date) }}</td>
+                  <td class="text-center">{{ txn.lines.length }}</td>
+                  <td [ngClass]="{'rounded-ee-lg': selectedBill === txn}">
+                    <span [ngClass]="getStatusClass(txn.status)"
+                          class="px-2 py-1 rounded-full text-xs font-semibold capitalize">
+                      {{ txn.status }}
+                    </span>
+                  </td>
+              </tr>
+
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Load More -->
+        <div *ngIf="!isLoading && transactions.length > 0" class="flex-box-row py-4 flex-shrink-0 border-t border-gray/10">
+          <button class="btn-primary px-8">{{ 'POS.BILLS.LOAD_MORE' | translate }}</button>
+        </div>
+
+      </div>
     </div>
 
-    <!-- Right Column -->
-    <div class="lg:col-span-1">
-      <app-bill-sidebar [showBillItem]="showBillItem" [data]="customerInfo"></app-bill-sidebar>
+    <!-- Right Column: sidebar is self-contained at 90vh -->
+    <div class="lg:col-span-1 overflow-hidden">
+      <app-bill-sidebar [showBillItem]="showBillItem" [transaction]="selectedBill"></app-bill-sidebar>
     </div>
+
   </div>
 </div>

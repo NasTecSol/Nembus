@@ -136,6 +136,30 @@
   </div>
   <p class="mb-4 text-xs text-gray-400" translate>PRICING.SECTION_PACKAGING_DESC</p>
 
+  <!-- Packaging Templates -->
+  <div *ngIf="packagingTemplates.length" class="mb-4 rounded-lg border border-gray-100 bg-white/60 p-3">
+    <div class="mb-2 flex items-center justify-between">
+      <div class="text-xs font-semibold uppercase tracking-wide text-gray-400">Templates</div>
+      <div class="text-[11px] text-gray-400">Click a template to apply its ratios</div>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button *ngFor="let template of packagingTemplates" type="button"
+        class="group flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-all"
+        [ngClass]="selectedPackagingTemplateId === template.id ? 'border-primary bg-primary/5 text-primary' : 'border-gray-200 bg-white'"
+        (click)="applyPackagingTemplate(template)">
+        <span
+          class="flex h-6 min-w-[52px] items-center justify-center rounded-md bg-gray-100 px-2 text-[11px] font-bold text-gray-500"
+          [ngClass]="selectedPackagingTemplateId === template.id ? 'bg-primary/10 text-primary' : ''">
+          {{ template.code }}
+        </span>
+        <span class="flex flex-col">
+          <span class="font-semibold">{{ template.name }}</span>
+          <span class="text-[11px] text-gray-400">Code {{ template.code }}</span>
+        </span>
+      </button>
+    </div>
+  </div>
+
   <!-- Column Headers -->
   <div class="mb-1 grid items-center gap-3" [style.grid-template-columns]="uomGridTemplate">
     <span class="text-xs font-semibold uppercase tracking-wide text-gray-400" translate>PRICING.QTY</span>

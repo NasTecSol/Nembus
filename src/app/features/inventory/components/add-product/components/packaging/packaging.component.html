@@ -29,7 +29,7 @@
     <div class="mb-3 flex justify-end" *ngIf="attributes.length > 0">
       <button type="button"
         class="rounded-md border border-primary px-3 py-2 text-xs font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-50"
-        [disabled]="!hasPendingValues()" (click)="addAllAttributeValues()">
+        [disabled]="!canAddVariant()" (click)="addVariantRow()">
         <span translate>INVENTORY.PRODUCT_VARIANTS_ADD</span>
       </button>
     </div>
@@ -45,12 +45,6 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button *ngFor="let value of attribute.values; let valueIndex = index" type="button"
-            class="rounded-md border border-white-light px-2 py-1 text-xs text-primary"
-            (click)="removeAttributeValue(i, valueIndex)">
-            {{ value }} <i class="fa fa-times"></i>
-          </button>
-
           <input class="input mt-0 min-w-[150px] flex-1 border-white-light" type="text"
             [(ngModel)]="attribute.inputValue" [name]="'attributeInput_' + i"
             [placeholder]="'INVENTORY.PRODUCT_VARIANTS_ADD_VALUE_PLACEHOLDER' | translate:{ attribute: attribute.name }"
