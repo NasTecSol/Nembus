@@ -1,5 +1,5 @@
 export const environment = {
-  production: true,
+  production: false,
   baseUrl: 'https://nembus.nashrms.com',
   pos: false,
 };
