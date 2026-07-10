@@ -4,11 +4,6 @@ on:
   push:
     branches:
       - development-new
-  pull_request:
-    types:
-      - closed
-    branches:
-      - development-new
 
 permissions:
   contents: read
