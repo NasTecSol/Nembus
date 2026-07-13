@@ -1,10 +1,254 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>PRODUCTS.ADD_CATEGORY</h2>
+<section class="space-y-6 px-2 md:px-6">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <h2 class="text-2xl font-semibold text-[#101828]">Create Product Category</h2>
+      <p class="mt-1 text-sm text-[#667085]">
+        Organize your products into logical hierarchies for better inventory management.
+      </p>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Add Category Component - Submenu ID: {{ submenuId }}, Code: {{ submenuCode }}</p>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        (click)="onCancel()"
+        class="inline-flex h-9 items-center justify-center rounded-lg border border-[#e4e7ec] bg-white px-4 text-sm font-semibold text-[#344054] transition-colors hover:bg-[#f9fafb]"
+      >
+        Discard
+      </button>
+      <button
+        type="button"
+        (click)="saveCategory()"
+        [disabled]="isSaving"
+        class="inline-flex h-9 items-center justify-center rounded-lg bg-[var(--color-selectedobj)] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {{ isSaving ? "Saving..." : "Save Category" }}
+      </button>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div class="space-y-4">
+      <div class="rounded-2xl border border-[#eaecf0] bg-white p-4 shadow-sm">
+        <div class="flex items-center gap-2 text-sm font-semibold text-[#101828]">
+          <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+            <i class="fa fa-info text-xs"></i>
+          </span>
+          General Information
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label class="text-xs font-semibold text-[#344054]">
+              Category Name <span class="text-[#d92d20]">*</span>
+            </label>
+            <input
+              type="text"
+              name="categoryName"
+              [(ngModel)]="form.name"
+              (blur)="onNameBlur()"
+              placeholder="e.g. Wireless Audio"
+              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+            />
+            <p *ngIf="errors['name']" class="mt-1 text-xs text-[#d92d20]">
+              {{ errors['name'] }}
+            </p>
+          </div>
+
+          <div>
+            <label class="text-xs font-semibold text-[#344054]">Category Code</label>
+            <input
+              type="text"
+              name="categoryCode"
+              [(ngModel)]="form.code"
+              (blur)="formatCode()"
+              placeholder="e.g. ELEC-AUD"
+              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+            />
+            <p class="mt-1 text-[11px] text-[#98a2b3]">
+              Leave blank to auto-generate from the category name.
+            </p>
+          </div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label class="text-xs font-semibold text-[#344054]">Parent Category</label>
+            <select
+              name="parentCategory"
+              [(ngModel)]="selectedParentId"
+              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+            >
+              <option [ngValue]="null">None (Top Level)</option>
+              <option *ngFor="let parent of parentOptions" [ngValue]="parent.id">
+                {{ parent.name }}
+              </option>
+            </select>
+            <p class="mt-1 text-[11px] text-[#98a2b3]">
+              Category level will be {{ categoryLevel }} based on selection.
+            </p>
+          </div>
+
+          <div>
+            <label class="text-xs font-semibold text-[#344054]">Default Tax (%)</label>
+            <input
+              type="number"
+              name="defaultTax"
+              [(ngModel)]="form.defaultTax"
+              min="0"
+              step="0.01"
+              placeholder="e.g. 15"
+              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+            />
+            <p class="mt-1 text-[11px] text-[#98a2b3]">
+              Stored in metadata for the category tax defaults.
+            </p>
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <label class="text-xs font-semibold text-[#344054]">Description</label>
+          <textarea
+            name="categoryDescription"
+            [(ngModel)]="form.description"
+            rows="4"
+            placeholder="Briefly describe what this category includes..."
+            class="mt-2 w-full resize-none rounded-lg border border-[#e4e7ec] bg-white px-3 py-2 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+          ></textarea>
+        </div>
+
+        <div *ngIf="errorMessage" class="mt-4 rounded-lg border border-[#fee4e2] bg-[#fef3f2] px-3 py-2 text-xs text-[#b42318]">
+          {{ errorMessage }}
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-[#eaecf0] bg-white p-4 shadow-sm">
+        <div class="flex items-center gap-2 text-sm font-semibold text-[#101828]">
+          <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+            <i class="fa fa-image text-xs"></i>
+          </span>
+          Category Icon
+        </div>
+
+        <div class="mt-4 flex flex-wrap items-center gap-4">
+          <div class="flex h-20 w-20 items-center justify-center rounded-xl border-2 border-dashed border-[#d0d5dd] bg-[#fcfcfd] text-[#98a2b3]">
+            <i class="fa fa-picture-o text-lg"></i>
+          </div>
+          <div>
+            <button
+              type="button"
+              class="inline-flex h-9 items-center gap-2 rounded-lg border border-[#e4e7ec] px-3 text-sm font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb]"
+            >
+              Upload Image
+            </button>
+            <p class="mt-2 text-[11px] text-[#98a2b3]">
+              Recommended size 512x512px. PNG, SVG or WEBP max 2MB.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="space-y-4">
+      <div class="rounded-2xl border border-[#eaecf0] bg-white p-4 shadow-sm">
+        <div class="flex items-center gap-2 text-sm font-semibold text-[#101828]">
+          <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+            <i class="fa fa-sitemap text-xs"></i>
+          </span>
+          Hierarchy Preview
+        </div>
+        <p class="mt-1 text-xs text-[#98a2b3]">
+          See where your new category will be placed in the catalog tree.
+        </p>
+
+        <div class="mt-4 space-y-3">
+          <div *ngIf="previewParents.length === 0 && !isLoadingParents" class="text-sm text-[#98a2b3]">
+            No categories available yet.
+          </div>
+
+          <div *ngIf="selectedParentId === null" class="flex items-center gap-2 rounded-lg border border-[#e4e7ec] bg-[#f9fafb] px-3 py-2">
+            <i class="fa fa-folder text-[#667085]"></i>
+            <span class="text-sm font-semibold text-[#101828]">{{ previewName }}</span>
+            <span class="ml-auto rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[var(--color-selectedobj)]">
+              {{ form.isActive ? "ACTIVE" : "INACTIVE" }}
+            </span>
+          </div>
+
+          <div *ngFor="let parent of previewParents; trackBy: trackByPreviewParent" class="space-y-2">
+            <div class="flex items-center gap-2 text-sm font-semibold text-[#344054]">
+              <i class="fa fa-folder text-[#667085]"></i>
+              <span>{{ parent.name }}</span>
+            </div>
+
+            <div class="ml-5 space-y-2 border-l border-[#eaecf0] pl-4">
+              <div *ngFor="let child of parent.children; trackBy: trackByPreviewChild" class="flex items-center gap-2 text-xs text-[#667085]">
+                <i class="fa fa-folder-o"></i>
+                <span>{{ child.name }}</span>
+              </div>
+
+              <div
+                *ngIf="selectedParentId === parent.id"
+                class="flex items-center gap-2 rounded-md border border-[#e9d7fe] bg-[#f4ebff] px-2 py-1 text-xs font-semibold text-[#42307d]"
+              >
+                <i class="fa fa-folder"></i>
+                <span>{{ previewName }}</span>
+                <span class="ml-auto rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[var(--color-selectedobj)]">
+                  {{ form.isActive ? "ACTIVE" : "INACTIVE" }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 space-y-3">
+          <div class="flex items-center justify-between gap-3 rounded-xl border border-[#f2f4f7] bg-[#fcfcfd] px-3 py-3">
+            <div>
+              <p class="text-xs font-semibold text-[#344054]">Category Visibility</p>
+              <p class="mt-1 text-[11px] text-[#98a2b3]">Enable category for usage</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="switch">
+                <input
+                  type="checkbox"
+                  class="peer sr-only"
+                  [(ngModel)]="form.isActive"
+                  name="categoryStatus"
+                />
+                <div class="switch-background"></div>
+                <div class="switch-dot"></div>
+              </label>
+              <span class="text-xs font-semibold text-[#101828]">
+                {{ form.isActive ? "Active" : "Inactive" }}
+              </span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 rounded-xl border border-[#f2f4f7] bg-[#fcfcfd] px-3 py-3">
+            <div>
+              <p class="text-xs font-semibold text-[#344054]">Storefront Display</p>
+              <p class="mt-1 text-[11px] text-[#98a2b3]">Show category on storefront</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="switch">
+                <input
+                  type="checkbox"
+                  class="peer sr-only"
+                  [(ngModel)]="form.storefrontDisplay"
+                  name="storefrontDisplay"
+                />
+                <div class="switch-background"></div>
+                <div class="switch-dot"></div>
+              </label>
+              <span class="text-xs font-semibold text-[#101828]">
+                {{ form.storefrontDisplay ? "Visible" : "Hidden" }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="successMessage" class="mt-4 rounded-lg border border-[#d1fadf] bg-[#ecfdf3] px-3 py-2 text-xs text-[#027a48]">
+          {{ successMessage }}
+        </div>
+      </div>
     </div>
   </div>
 </section>

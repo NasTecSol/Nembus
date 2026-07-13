@@ -1,8 +1,9 @@
-name: Deploy POS Web (Docker) to EC2 new
+name: Build & Deploy POS Web Docker
 
 on:
   push:
-    branches: [ docker-deployment ]
+    branches:
+      - development-new
 
 permissions:
   contents: read
@@ -10,13 +11,13 @@ permissions:
 
 jobs:
   build-and-deploy:
+    if: github.event_name == 'push' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Force GHCR owner/org to lowercase (Docker requires it)
       - name: Set GHCR owner lowercase
         shell: bash
         run: echo "OWNER_LC=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
@@ -31,7 +32,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build & Push HR image
+      - name: Build & Push POS Web image
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -39,18 +40,18 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ env.OWNER_LC }}/pos-web:dev
-            ghcr.io/${{ env.OWNER_LC }}/pos-web:${{ github.sha }}
+            ghcr.io/${{ env.OWNER_LC }}/pos-web:dev-${{ github.sha }}
 
-      - name: Deploy on EC2 (pull + restart pos-web)
+      - name: Deploy on EC2
         uses: appleboy/ssh-action@v1.2.0
         with:
-          host: ${{ secrets.EC2_HOST_DOCK }}
-          username: ec2-user
-          key: ${{ secrets.EC2_SSH_KEY_DOCK }}
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
           script: |
             set -e
-            cd /opt/apps/stack
+            cd /opt/apps/pos
 
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u "${{ secrets.GHCR_USER }}" --password-stdin
 
@@ -62,12 +63,12 @@ jobs:
         if: success()
         run: |
           curl -X POST -H 'Content-type: application/json' \
-          --data '{"text":"Deployment to EC2 instance *POS Web (Docker)* succeeded :white_check_mark:."}' \
+          --data '{"text":"✅ Deployment succeeded: *POS Web Docker*"}' \
           ${{ secrets.SLACK_WEBHOOK_URL }}
 
       - name: Notify Slack on Failure
         if: failure()
         run: |
           curl -X POST -H 'Content-type: application/json' \
-          --data '{"text":"Deployment to EC2 instance *POS Web (Docker)* failed :x:. Check logs for details!"}' \
+          --data '{"text":"❌ Deployment failed: *POS Web Docker*. Check GitHub Actions logs."}' \
           ${{ secrets.SLACK_WEBHOOK_URL }}

@@ -166,7 +166,7 @@
     "PRICING": "Pricing",
     "ITEM_NAME": "Item Name",
     "ITEM_TYPE": "Item Type",
-    "CODE_BAR": "Code Bar",
+    "CODE_BAR": "Bar Code",
     "DESCRIPTION": "Description",
     "ITEM_CODE": "Item Code",
     "CATEGORY_GROUP": "Category Group",
@@ -276,7 +276,8 @@
     "PRODUCT_VARIANTS_STATUS_ACTIVE": "Active",
     "PRODUCT_VARIANTS_STATUS_INACTIVE": "Inactive",
     "PRODUCT_VARIANTS_EMPTY_TABLE_HINT": "Add at least one value for each attribute to generate variant combinations.",
-    "PRODUCT_VARIANTS_SAVE": "Save Variants"
+    "PRODUCT_VARIANTS_SAVE": "Save Variants",
+    "NEXT":"Next"
   },
   "WHOLESALE": {
     "TITLE": "Wholesale Products",
@@ -1751,7 +1752,7 @@
     "CASHIERS": "Cashiers"
   },
   "STORAGE_LOCATIONS": {
-    "TITLE": "Storage Locations",
+ "TITLE": "Storage Locations",
     "SUBTITLE": "Manage storage locations across all stores",
     "EXPORT": "Export",
     "ADD_LOCATION": "Add Location",
