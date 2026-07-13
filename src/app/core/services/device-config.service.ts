@@ -1,0 +1,110 @@
+import { Injectable } from '@angular/core';
+import { StoreService } from './store.service';
+
+/** Keys that belong to device-level setup (not per-session auth). */
+const DEVICE_KEYS = [
+  'store_id',
+  'store_data',
+  'terminal_id',
+  'terminal_name',
+  'cashier_id',
+  'cashier_mode',
+  'printer_settings',
+] as const;
+
+export interface DeviceConfig {
+  store_id?: string;
+  store_data?: string;       // JSON string of the full store object
+  terminal_id?: string;
+  terminal_name?: string;
+  cashier_id?: string;
+  cashier_mode?: string;
+  printer_settings?: string; // JSON string  e.g. '{"mode":"usb","printer_name":"POS-Receipt"}'
+}
+
+@Injectable({ providedIn: 'root' })
+export class DeviceConfigService {
+  constructor(private storeService: StoreService) {}
+
+  /**
+   * Called once at application boot (AppComponent.ngOnInit).
+   * Reads device_config.json from disk via the Wails binding and
+   * re-hydrates all relevant localStorage keys + reactive StoreService state.
+   *
+   * Safe to call in a browser environment — gracefully no-ops when the
+   * Wails binding is not present.
+   */
+  async restore(): Promise<void> {
+    try {
+      const wailsApp = this.wailsApp();
+      if (!wailsApp) return; // Running in browser dev server — skip
+
+      const raw: string = await wailsApp.LoadDeviceConfig();
+      if (!raw) {
+        console.log('📱 DeviceConfigService: no saved config found (first run)');
+        return;
+      }
+
+      const config: DeviceConfig = JSON.parse(raw);
+      console.log('📱 DeviceConfigService: restoring device config from disk', config);
+
+      // Restore plain localStorage keys
+      for (const key of DEVICE_KEYS) {
+        const value = config[key];
+        if (value !== undefined && value !== null && value !== '') {
+          localStorage.setItem(key, value);
+        }
+      }
+
+      // Also restore the reactive StoreService state so the rest of the
+      // app can subscribe to storeData$ / paymentOptions$ normally.
+      if (config.store_data) {
+        try {
+          const storeData = JSON.parse(config.store_data);
+          // setStoreData already persists to localStorage — avoid double-write
+          // by first removing the key so it doesn't conflict.
+          this.storeService.setStoreData(storeData);
+        } catch {
+          console.warn('DeviceConfigService: failed to parse stored store_data');
+        }
+      }
+
+      console.log('✅ DeviceConfigService: device config restored successfully');
+    } catch (err) {
+      console.warn('⚠️ DeviceConfigService: restore failed (non-fatal):', err);
+    }
+  }
+
+  /**
+   * Saves a snapshot of the device setup keys to disk.
+   * Call this after a successful cashier login.
+   */
+  async save(): Promise<void> {
+    try {
+      const wailsApp = this.wailsApp();
+      if (!wailsApp) return;
+
+      const config: DeviceConfig = {};
+      for (const key of DEVICE_KEYS) {
+        const v = localStorage.getItem(key);
+        if (v !== null) (config as any)[key] = v;
+      }
+
+      const result: string = await wailsApp.SaveDeviceConfig(JSON.stringify(config));
+      console.log('💾 DeviceConfigService: config saved:', result);
+    } catch (err) {
+      console.warn('⚠️ DeviceConfigService: save failed (non-fatal):', err);
+    }
+  }
+
+  // ── private helpers ───────────────────────────────────────────────────────
+
+  private wailsApp(): any | null {
+    try {
+      const w = window as any;
+      return w?.go?.main?.App ?? null;
+    } catch {
+      return null;
+    }
+  }
+}

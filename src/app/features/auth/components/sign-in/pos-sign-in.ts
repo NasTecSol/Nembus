@@ -10,6 +10,7 @@ import { StoreService } from "../../../../core/services/store.service";
 import { ToastyService } from "../../../../core/services/toasty.service";
 import { TranslateModule } from "@ngx-translate/core";
 import { AuthService } from "../../../../core/services/auth.service";
+import { DeviceConfigService } from "../../../../core/services/device-config.service";
 
 @Component({
   selector: "app-auth",
@@ -43,7 +44,7 @@ export class PosSignInComponent implements OnInit {
 
   // TODO: replace with real flow; kept to match provided POS code.
   hardcodedToken =
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NzMyMjAyNTUsImlhdCI6MTc3MzEzMzg1NSwidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.FbWHlink3P9Z3vJgqYbOy5zK2J7IlqQXuaU8m3_mX5U";
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NzM0MTA5MzcsImlhdCI6MTc3MzMyNDUzNywidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.6fd5vmS_pWuhY5p8e-_Hr2PcyIUl3FwPTNSFl7dOrJU";
   private loginUrl = `${this.apiUrl}/api/auth/login`;
 
   constructor(
@@ -51,7 +52,8 @@ export class PosSignInComponent implements OnInit {
     private toasty: ToastyService,
     private http: HttpClient,
     private storeService: StoreService,
-    private authService: AuthService
+    private authService: AuthService,
+    private deviceConfig: DeviceConfigService
   ) { }
 
   ngOnInit(): void {
@@ -149,6 +151,11 @@ export class PosSignInComponent implements OnInit {
     localStorage.setItem(
       "terminal_id",
       terminal.id?.toString?.() ?? String(terminal.id)
+    );
+    // Persist terminal_name so print receipts and session display work correctly
+    localStorage.setItem(
+      "terminal_name",
+      terminal.terminal_name ?? terminal.name ?? ''
     );
     this.errorMsg = "";
     this.cashierStep = "cashier";
@@ -275,6 +282,9 @@ export class PosSignInComponent implements OnInit {
           localStorage.setItem("decoded", JSON.stringify(decoded));
           localStorage.setItem("cashier_mode", "true");
           localStorage.setItem("cashier_id", String(this.selectedCashier.id));
+
+          // Persist device-level setup to disk so it survives Wails restarts
+          this.deviceConfig.save();
 
           const navUrl = `${this.apiUrl}/api/navigation/user/${loggedUserId}`;
           this.http.get<any>(navUrl).subscribe({
