@@ -201,12 +201,4 @@
     </div>
   </div>
 
-  <!-- Invoice for Printing — positioned off-screen on screen, printed via @media print -->
-  <div *ngIf="showInvoice" class="invoice-print-section" style="position: fixed; top: -9999px; left: 0; width: 100%;">
-    <app-invoice
-      id="print-invoice"
-      (close)="closeInvoice()"
-      [cart]="cartSnapshot!">
-    </app-invoice>
-  </div>
 </div>
