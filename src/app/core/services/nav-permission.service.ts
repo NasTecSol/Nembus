@@ -73,13 +73,7 @@ export class NavPermissionService {
    * Only includes codes that map to hamburger items (not tabs/buttons).
    */
   getHamburgerItems(): NavMenuItem[] {
-    const HAMBURGER_MAP: Record<string, { label: string; icon: string; route: string }> = {
-      active_sessions:     { label: 'Active Sessions',       icon: 'fa-clock',         route: '/dashboard/sessions/active' },
-      session_history:     { label: 'Session History',       icon: 'fa-history',       route: '/dashboard/sessions/history' },
-      customer_list:       { label: 'Customer List',         icon: 'fa-users',         route: '/dashboard/customers' },
-      add_customer:        { label: 'Add Customer',          icon: 'fa-user-plus',     route: '/dashboard/customers/new' },
-      customer_history:    { label: 'Customer History',      icon: 'fa-history',       route: '/dashboard/customers/history' },
-    };
+    const HAMBURGER_MAP: Record<string, { label: string; icon: string; route: string }> = {};
 
     const modules = this.parse();
     const items: NavMenuItem[] = [];

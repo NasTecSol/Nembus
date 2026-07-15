@@ -1,8 +1,10 @@
 // app.component.ts
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterOutlet, Router } from '@angular/router';
+import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
 import { DeviceConfigService } from './core/services/device-config.service';
+import { filter } from 'rxjs/operators';
+import { environment } from '../environments/environment';
 
 @Component({
   selector: 'app-root',
@@ -15,7 +17,18 @@ export class AppComponent implements OnInit {
   constructor(
     private router: Router,
     private deviceConfig: DeviceConfigService
-  ) { }
+  ) {
+    this.router.events
+      .pipe(filter((event) => event instanceof NavigationEnd))
+      .subscribe((event: any) => {
+        const url = event.urlAfterRedirects || event.url || '';
+        const isBackoffice = url.includes('/backoffice');
+        const root = document.documentElement;
+        root.classList.remove('pos-theme', 'bofc-theme');
+        root.classList.add(isBackoffice ? 'bofc-theme' : (environment.pos ? 'pos-theme' : 'bofc-theme'));
+        root.setAttribute('data-app-mode', isBackoffice ? 'bofc' : (environment.pos ? 'pos' : 'bofc'));
+      });
+  }
 
   async ngOnInit() {
     console.log('AppComponent initialized');

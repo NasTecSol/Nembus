@@ -37,15 +37,26 @@
             </colgroup>
             <tbody>
 
-              <!-- Loading Row -->
-              <tr *ngIf="isLoading">
-                <td colspan="5" class="border-b-0">
-                  <div class="flex flex-col items-center justify-center py-20 gap-4">
-                    <div class="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
-                    <p class="text-gray-500 text-lg">Loading bills...</p>
-                  </div>
-                </td>
-              </tr>
+              <!-- Loading Row (Skeleton Loader) -->
+              <ng-container *ngIf="isLoading">
+                <tr *ngFor="let i of [1,2,3,4,5]" class="animate-pulse">
+                  <td class="py-4">
+                    <div class="h-4 bg-slate-200 rounded-md w-3/4"></div>
+                  </td>
+                  <td class="py-4">
+                    <div class="h-4 bg-slate-200 rounded-md w-1/2"></div>
+                  </td>
+                  <td class="py-4">
+                    <div class="h-4 bg-slate-200 rounded-md w-2/3"></div>
+                  </td>
+                  <td class="py-4 text-center">
+                    <div class="h-4 bg-slate-200 rounded-md w-8 mx-auto"></div>
+                  </td>
+                  <td class="py-4">
+                    <div class="h-6 bg-slate-200 rounded-full w-16"></div>
+                  </td>
+                </tr>
+              </ng-container>
 
               <!-- Error Row -->
               <tr *ngIf="!isLoading && errorMessage">

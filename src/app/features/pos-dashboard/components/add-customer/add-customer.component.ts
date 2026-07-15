@@ -21,6 +21,7 @@ export class AddCustomerComponent implements OnInit {
     @Input() activeTab!: string | null;
     /** Show the "New Guest Customer" button — controlled by NavPermissionService */
     @Input() canCreateGuest: boolean = false;
+    @Input() canViewList: boolean = false;
     @Output() clearActive = new EventEmitter<void>();
 
     public showCustomers: boolean = true;
@@ -53,12 +54,19 @@ export class AddCustomerComponent implements OnInit {
     ) {}
 
     ngOnInit(): void {
-        this.isCustomersLoading = true;
-        this.customerService.getAllCustomers().then((data) => {
-            this.customersList = data;
-            this.filteredCustomers = data;
-            this.isCustomersLoading = false;
-        });
+        if (this.canViewList) {
+            this.isCustomersLoading = true;
+            this.customerService.getAllCustomers().then((data) => {
+                this.customersList = data;
+                this.filteredCustomers = data;
+                this.isCustomersLoading = false;
+            });
+        } else {
+            this.showCustomers = false;
+            if (this.canCreateGuest) {
+                this.showGuestForm = true;
+            }
+        }
     }
 
     addNewCustomer() {

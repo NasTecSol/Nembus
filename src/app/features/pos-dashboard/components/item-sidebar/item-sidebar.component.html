@@ -23,7 +23,7 @@
   </div>
 
   <!-- Customer Section -->
-  <div class="p-4 border-b border-gray-200">
+  <div *ngIf="canCreateCustomer || canViewCustomerList" class="p-4 border-b border-gray-200">
     <button
       (click)="toggleCustomerView('customer')"
       class="w-full flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
@@ -54,6 +54,7 @@
       <app-add-customer
         [activeTab]="activeTab"
         [canCreateGuest]="canCreateCustomer"
+        [canViewList]="canViewCustomerList"
         (clearActive)="onClearActiveTab()"
       ></app-add-customer>
     </div>
