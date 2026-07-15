@@ -8,7 +8,7 @@
   </div>
 
   <!-- Search Input -->
-  <div class="text-slate-gray relative rounded-lg bg-secondary mt-3">
+  <div *ngIf="canViewList" class="text-slate-gray relative rounded-lg bg-secondary mt-3">
     <span class="absolute top-1/2 start-3 -translate-y-1/2 transform text-gray-500">
       <i class="fas fa-search"></i>
     </span>
@@ -24,7 +24,7 @@
 
   <!-- Add/Save Buttons -->
   <div class="flex-box-row-between mt-3 gap-2">
-    <p *ngIf="showCustomers" class="text-xl font-semibold">
+    <p *ngIf="showCustomers && canViewList" class="text-xl font-semibold">
       {{ isCustomersLoading ? ('POS.CUSTOMER.LOADING' | translate) : ('POS.CUSTOMER.CLICK_TO_ADD' | translate) }}
     </p>
     <p *ngIf="isAddCustomer" class="text-xl font-semibold">{{ 'POS.CUSTOMER.FILL_DETAILS' | translate }}</p>
@@ -41,7 +41,7 @@
   </div>
 
   <!-- Customers List -->
-  <div *ngIf="showCustomers">
+  <div *ngIf="showCustomers && canViewList">
 
     <!-- Loading skeleton -->
     <div *ngIf="isCustomersLoading" class="mt-2 space-y-3">

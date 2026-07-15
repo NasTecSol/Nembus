@@ -46,6 +46,8 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     public isCheckingOut: boolean = false;
     /** True if the logged-in user has the add_customer permission */
     public canCreateCustomer: boolean = false;
+    /** True if the logged-in user has the customer_list permission */
+    public canViewCustomerList: boolean = false;
 
     public cart!: CartStateModel;
     public customer?: CustomerInfo;
@@ -63,6 +65,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     ngOnInit() {
         // Read permission once — no need to react to runtime changes
         this.canCreateCustomer = this.navPermission.canCreateCustomer();
+        this.canViewCustomerList = this.navPermission.hasAccess('customer_list');
         this.store
             .select(CartState.selectCart)
             .pipe(takeUntil(this.destroy$))

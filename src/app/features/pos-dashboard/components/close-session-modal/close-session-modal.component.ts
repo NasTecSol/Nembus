@@ -5,6 +5,7 @@ import { CashierSession, CashierSessionService } from '../../../../core/services
 import { ToastrService } from 'ngx-toastr';
 import { formatLocalDateTime, calculateDuration } from '../../../../core/utils/date-time.utils';
 import { TranslateModule } from '@ngx-translate/core';
+import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 
 interface SessionSummary {
   session_id?: number;
@@ -225,8 +226,8 @@ interface SessionSummary {
             </p>
           </div>
 
-          <!-- Session Summary -->
-          <div class="space-y-4 mb-6">
+          <!-- Session Summary details (Gated by canAccessSessionHistory) -->
+          <div *ngIf="canAccessSessionHistory" class="space-y-4 mb-6">
             <!-- Session Info -->
             <div class="bg-gray-50 p-4 rounded-lg">
               <h3 class="font-semibold text-gray-700 mb-3 flex items-center">
@@ -328,6 +329,12 @@ interface SessionSummary {
             </div>
           </div>
 
+          <!-- Fallback when session history (summary) is restricted -->
+          <div *ngIf="!canAccessSessionHistory" class="mb-6 p-6 bg-gray-50 border border-gray-200 rounded-lg text-center">
+            <i class="fas fa-lock text-3xl text-gray-400 mb-3"></i>
+            <p class="text-sm text-gray-600 font-semibold">{{ 'POS.DASHBOARD_HOME.SUMMARY_RESTRICTED' | translate }}</p>
+          </div>
+
           <!-- Actions -->
           <div class="flex gap-3">
             <button
@@ -371,6 +378,8 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
   @Output() cancelled = new EventEmitter<void>();
   @Output() closed = new EventEmitter<void>(); // New: For closing modal without logout
 
+  public canAccessSessionHistory: boolean = false;
+
   public closeData = {
     closing_balance: '',
     expected_balance: '',
@@ -393,10 +402,12 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
 
   constructor(
     private sessionService: CashierSessionService,
-    private toasty: ToastrService
+    private toasty: ToastrService,
+    private navPermission: NavPermissionService
   ) {}
 
   ngOnInit(): void {
+    this.canAccessSessionHistory = this.navPermission.hasAccess('session_history');
     void this.loadSessionInfo();
   }
 

@@ -10,6 +10,7 @@ import { SalesMode, StoreService } from '../../../../core/services/store.service
 import { HeaderService } from '../../../../core/services/header.service';
 import { formatLocalTime, calculateDuration } from '../../../../core/utils/date-time.utils';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 
 interface QuickStat {
   label: string;
@@ -60,6 +61,10 @@ export class DashboardHomeComponent implements OnInit {
   public sessionDuration: string = '0h 0m';
   public hasActiveSession: boolean = false;
 
+  // Permissions
+  public canAccessSessionHistory: boolean = false;
+  public canActivateSession: boolean = false;
+
   // Quick stats
   public quickStats: QuickStat[] = [];
   public todaysSales: number = 0;
@@ -92,10 +97,13 @@ export class DashboardHomeComponent implements OnInit {
     private authService: AuthService,
     private storeService: StoreService,
     private headerService: HeaderService,
-    private translate: TranslateService
+    private translate: TranslateService,
+    private navPermission: NavPermissionService
   ) {}
 
   async ngOnInit(): Promise<void> {
+    this.canAccessSessionHistory = this.navPermission.hasAccess('session_history');
+    this.canActivateSession = this.navPermission.hasAccess('active_sessions');
     this.initializeSalesModes();
     await this.loadDashboardData();
     this.initializeQuickStats();
