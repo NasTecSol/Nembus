@@ -277,7 +277,10 @@
     "PRODUCT_VARIANTS_STATUS_INACTIVE": "Inactive",
     "PRODUCT_VARIANTS_EMPTY_TABLE_HINT": "Add at least one value for each attribute to generate variant combinations.",
     "PRODUCT_VARIANTS_SAVE": "Save Variants",
-    "NEXT":"Next"
+    "NEXT":"Next",
+    "PACKAGING_TEMPLATE": "Packaging Template",
+    "SUGGESTED_PACKAGING_TEMPLATES": "Suggested Packaging Templates",
+    "CONVERSION_FORMULA": "Conversion Formula"
   },
   "WHOLESALE": {
     "TITLE": "Wholesale Products",

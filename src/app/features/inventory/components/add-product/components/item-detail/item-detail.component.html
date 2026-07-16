@@ -192,6 +192,94 @@
 
   </div>
 
+  <!-- Suggested Packaging Templates -->
+  <div *ngIf="matchingTemplates.length > 0" class="mt-6 border-t border-white-light pt-6">
+    <h3 class="text-base font-semibold text-primary mb-3 flex items-center gap-2">
+      <i class="fa fa-boxes-packing text-teal"></i>
+      {{ 'INVENTORY.SUGGESTED_PACKAGING_TEMPLATES' | translate }}
+    </h3>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div
+        *ngFor="let temp of matchingTemplates"
+        (click)="selectTemplate(temp)"
+        class="border rounded-xl p-4 cursor-pointer relative overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md"
+        [ngClass]="{
+          'border-2 border-teal bg-teal/[0.02] shadow-md': selectedTemplate === temp,
+          'border-white-light bg-white hover:border-teal/50 hover:bg-gray-light3/10 shadow-sm': selectedTemplate !== temp
+        }"
+      >
+        <!-- Selection checkmark badge -->
+        <div *ngIf="selectedTemplate === temp" class="absolute top-3 right-3 flex items-center justify-center bg-teal text-white w-5 h-5 rounded-full">
+          <check-icon />
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <!-- Flow Header badge -->
+          <div class="flex justify-between items-center pr-6">
+            <span class="text-[10px] font-bold text-gray-light uppercase tracking-wider">
+              3-Tier Hierarchy
+            </span>
+          </div>
+
+          <!-- Modern graphical UOM pipeline -->
+          <div class="flex items-center justify-between bg-gray-light3/40 rounded-lg p-2.5 my-1 border border-white-light/60">
+            <!-- Base UOM Node -->
+            <div class="flex flex-col items-center min-w-10">
+              <span class="text-[9px] text-gray uppercase font-semibold">Base</span>
+              <span class="text-xs font-bold text-primary px-2 py-0.5 bg-primary/10 rounded-full mt-0.5 uppercase tracking-wide">
+                {{ temp.baseUom }}
+              </span>
+            </div>
+            
+            <!-- Connection 1 -->
+            <div class="flex-grow mx-1 flex flex-col items-center justify-center relative min-w-8">
+              <span class="text-[9px] bg-teal text-white px-1.5 py-0.2 rounded-full absolute -top-2.5 font-mono shadow-sm">
+                x{{ temp.multiplier2 }}
+              </span>
+              <div class="w-full h-0.5 bg-teal/20"></div>
+              <i class="fa fa-chevron-right text-teal text-[9px] absolute right-0"></i>
+            </div>
+            
+            <!-- Level 2 Node -->
+            <div class="flex flex-col items-center min-w-10">
+              <span class="text-[9px] text-gray uppercase font-semibold">Tier 2</span>
+              <span class="text-xs font-bold text-teal px-2 py-0.5 bg-teal/10 rounded-full mt-0.5 uppercase tracking-wide">
+                {{ temp.level2 }}
+              </span>
+            </div>
+            
+            <!-- Connection 2 -->
+            <div class="flex-grow mx-1 flex flex-col items-center justify-center relative min-w-8">
+              <span class="text-[9px] bg-purple text-white px-1.5 py-0.2 rounded-full absolute -top-2.5 font-mono shadow-sm">
+                x{{ temp.multiplier3 }}
+              </span>
+              <div class="w-full h-0.5 bg-purple/20"></div>
+              <i class="fa fa-chevron-right text-purple text-[9px] absolute right-0"></i>
+            </div>
+            
+            <!-- Level 3 Node -->
+            <div class="flex flex-col items-center min-w-10">
+              <span class="text-[9px] text-gray uppercase font-semibold">Tier 3</span>
+              <span class="text-xs font-bold text-purple px-2 py-0.5 bg-purple/10 rounded-full mt-0.5 uppercase tracking-wide">
+                {{ temp.level3 }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Formula / Conversion detail -->
+          <div class="text-sm mt-1">
+            <span class="text-[10px] text-gray-light font-bold uppercase tracking-wider block mb-1">
+              {{ 'INVENTORY.CONVERSION_FORMULA' | translate }}
+            </span>
+            <code class="font-mono bg-gray-light3/60 text-default-black border border-white-light rounded px-2.5 py-1.5 text-xs block break-words select-all text-center">
+              {{ temp.exampleConversion }}
+            </code>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!--
   <div
     class="grid w-full grid-cols-2 gap-3 md:mt-2 md:grid-cols-2 lg:grid-cols-4">

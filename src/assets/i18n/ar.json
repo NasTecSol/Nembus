@@ -240,7 +240,10 @@
     "PRODUCT_VARIANTS_STATUS_INACTIVE": "غير نشط",
     "PRODUCT_VARIANTS_EMPTY_TABLE_HINT": "أضف قيمة واحدة على الأقل لكل سمة لإنشاء تركيبات المتغيرات.",
     "PRODUCT_VARIANTS_SAVE": "حفظ المتغيرات",
-    "NEXT":"التالي"
+    "NEXT":"التالي",
+    "PACKAGING_TEMPLATE": "نموذج التعبئة والتغليف",
+    "SUGGESTED_PACKAGING_TEMPLATES": "نماذج التعبئة والتغليف المقترحة",
+    "CONVERSION_FORMULA": "معادلة التحويل"
   },
   "WHOLESALE": {
     "TITLE": "منتجات الجملة",
