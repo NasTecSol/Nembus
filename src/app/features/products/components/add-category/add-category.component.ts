@@ -61,6 +61,21 @@ export class AddCategoryComponent implements OnInit {
 
   public errors: Record<string, string> = {};
 
+  public attributes: string[] = [];
+  public newAttributeName = "";
+
+  public addAttribute(): void {
+    const attr = this.newAttributeName.trim();
+    if (attr.length > 0 && !this.attributes.includes(attr)) {
+      this.attributes.push(attr);
+    }
+    this.newAttributeName = "";
+  }
+
+  public removeAttribute(index: number): void {
+    this.attributes.splice(index, 1);
+  }
+
   submenuId = 44;
   submenuName = "Add Category";
   submenuCode = "add_category";
@@ -141,6 +156,7 @@ export class AddCategoryComponent implements OnInit {
       metadata: {
         default_tax: this.form.defaultTax ?? null,
         storefront_display: this.form.storefrontDisplay,
+        variant_attributes: this.attributes,
       },
       name,
       parent_category_id: this.selectedParentId ?? null,
