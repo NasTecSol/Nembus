@@ -121,28 +121,76 @@
         </div>
       </div>
 
-      <div class="rounded-2xl border border-[#eaecf0] bg-white p-4 shadow-sm">
-        <div class="flex items-center gap-2 text-sm font-semibold text-[#101828]">
-          <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
-            <i class="fa fa-image text-xs"></i>
-          </span>
-          Category Icon
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div class="rounded-2xl border border-[#eaecf0] bg-white p-4 shadow-sm">
+          <div class="flex items-center gap-2 text-sm font-semibold text-[#101828]">
+            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+              <i class="fa fa-image text-xs"></i>
+            </span>
+            Category Icon
+          </div>
+
+          <div class="mt-4 flex flex-wrap items-center gap-4">
+            <div class="flex h-20 w-20 items-center justify-center rounded-xl border-2 border-dashed border-[#d0d5dd] bg-[#fcfcfd] text-[#98a2b3]">
+              <i class="fa fa-picture-o text-lg"></i>
+            </div>
+            <div>
+              <button
+                type="button"
+                class="inline-flex h-9 items-center gap-2 rounded-lg border border-[#e4e7ec] px-3 text-sm font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb]"
+              >
+                Upload Image
+              </button>
+              <p class="mt-2 text-[11px] text-[#98a2b3]">
+                Recommended size 512x512px. PNG, SVG or WEBP max 2MB.
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div class="mt-4 flex flex-wrap items-center gap-4">
-          <div class="flex h-20 w-20 items-center justify-center rounded-xl border-2 border-dashed border-[#d0d5dd] bg-[#fcfcfd] text-[#98a2b3]">
-            <i class="fa fa-picture-o text-lg"></i>
+        <div class="rounded-2xl border border-[#eaecf0] bg-white p-4 shadow-sm">
+          <div class="flex items-center gap-2 text-sm font-semibold text-[#101828]">
+            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+              <i class="fa fa-tag text-xs"></i>
+            </span>
+            {{ 'ADD_CATEGORY.PRODUCT_VARIANT_ATTRIBUTE' | translate }}
           </div>
-          <div>
-            <button
-              type="button"
-              class="inline-flex h-9 items-center gap-2 rounded-lg border border-[#e4e7ec] px-3 text-sm font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb]"
+
+          <div class="mt-4">
+            <label class="text-xs font-semibold text-[#344054]">{{ 'ADD_CATEGORY.ATTRIBUTE_NAME' | translate }}</label>
+            <div class="mt-2 flex gap-2">
+              <input
+                type="text"
+                name="newAttributeName"
+                [(ngModel)]="newAttributeName"
+                [placeholder]="'ADD_CATEGORY.EX_SIZE_COLOR' | translate"
+                class="h-10 flex-1 rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+                (keydown.enter)="$event.preventDefault(); addAttribute()"
+              />
+              <button
+                type="button"
+                (click)="addAttribute()"
+                class="inline-flex h-10 items-center justify-center rounded-lg bg-[var(--color-selectedobj)] px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+              >
+                {{ 'ADD_CATEGORY.ADD' | translate }}
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-4 flex flex-wrap gap-2" *ngIf="attributes.length > 0">
+            <div
+              *ngFor="let attr of attributes; let i = index"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-[#e4e7ec] bg-[#f9fafb] py-1 pl-3 pr-2 text-xs font-medium text-[#344054]"
             >
-              Upload Image
-            </button>
-            <p class="mt-2 text-[11px] text-[#98a2b3]">
-              Recommended size 512x512px. PNG, SVG or WEBP max 2MB.
-            </p>
+              <span>{{ attr }}</span>
+              <button
+                type="button"
+                (click)="removeAttribute(i)"
+                class="inline-flex h-4 w-4 items-center justify-center rounded-full text-[#98a2b3] hover:bg-[#eaecf0] hover:text-[#475467]"
+              >
+                <i class="fa fa-times text-[10px]"></i>
+              </button>
+            </div>
           </div>
         </div>
       </div>

@@ -1896,5 +1896,12 @@
       "SIGN_IN_BUTTON": "تسجيل الدخول",
       "BACK_TO_CASHIER_SELECTION": "العودة لاختيار الصراف"
     }
+  },
+  "ADD_CATEGORY": {
+    "PRODUCT_VARIANT_ATTRIBUTE": "سمة متغير المنتج",
+    "ADD_ATTRIBUTE": "إضافة سمة",
+    "ATTRIBUTE_NAME": "اسم السمة",
+    "EX_SIZE_COLOR": "مثال: الحجم، اللون، المادة",
+    "ADD": "إضافة"
   }
 }

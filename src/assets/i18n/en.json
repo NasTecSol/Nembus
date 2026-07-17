@@ -1877,5 +1877,12 @@
       "SIGN_IN_BUTTON": "Sign In",
       "BACK_TO_CASHIER_SELECTION": "Back to Cashier Selection"
     }
+  },
+  "ADD_CATEGORY": {
+    "PRODUCT_VARIANT_ATTRIBUTE": "Product Variant Attribute",
+    "ADD_ATTRIBUTE": "Add Attribute",
+    "ATTRIBUTE_NAME": "Attribute Name",
+    "EX_SIZE_COLOR": "Ex: Size, Color, Material",
+    "ADD": "Add"
   }
 }
