@@ -305,7 +305,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     };
 
     console.log('🖨️ Sending print receipt payload:', payload);
-    const url = `${this.apiUrl}/api/print/receipt`;
+    const url = 'http://localhost:8080/api/print/receipt';
     await firstValueFrom(this.http.post<any>(url, payload));
     console.log('✅ Print receipt dispatched successfully');
   }
