@@ -51,21 +51,27 @@
     "SEE_ALL": "عرض الكل"
   },
   "USER_ROLES": {
-    "TITLE": "صلاحيات المستخدم",
+    "TITLE": " قائمة المستخدمين",
     "ADD_NEW_USER": "إضافة مستخدم جديد",
-    "ID_NUMBER": "رقم الهوية",
-    "NAME": "الاسم",
-    "SURNAME": "الكنية",
-    "BOOKED": "هل هو نشط؟",
+    "ID_NUMBER": "معرف المستخدم",
+    "NAME": "الاسم الأول",
+    "SURNAME": "اسم العائلة",
+    "BOOKED": "نشيط ",
     "USER_DETAILS": "تفاصيل المستخدم",
     "PERMISSIONS": "الصلاحيات",
     "SHIFTS": "الورديات",
     "CASH_COUNTERS": "نقاط الدفع",
     "EMPLOYEES": "الموظفون",
     "ALL": "الكل",
-    "CASHIERS": "أمناء الصندوق",
-    "ADMIN": "المشرف",
-    "MANAGERS": "المديرون",
+    "ACCOUNTANT": "محاسب",
+    "CASHIER": "أمين صندوق",
+    "INVENTORY_MANAGER": "مدير المخزون",
+    "OWNER": "المالك",
+    "PURCHASE_MANAGER": "مدير المشتريات",
+    "SALES_EXECUTIVE": "مندوب مبيعات",
+    "STORE_MANAGER": "مدير المتجر",
+    "SUPER_ADMIN": "مدير النظام",
+    "MORE": "المزيد",
     "FIRST_NAME": "الاسم الأول",
     "EMAIL": "البريد الإلكتروني",
     "PHONE_NUMBER": "رقم الهاتف",
@@ -240,7 +246,10 @@
     "PRODUCT_VARIANTS_STATUS_INACTIVE": "غير نشط",
     "PRODUCT_VARIANTS_EMPTY_TABLE_HINT": "أضف قيمة واحدة على الأقل لكل سمة لإنشاء تركيبات المتغيرات.",
     "PRODUCT_VARIANTS_SAVE": "حفظ المتغيرات",
-    "NEXT":"التالي"
+    "NEXT":"التالي",
+    "PACKAGING_TEMPLATE": "نموذج التعبئة والتغليف",
+    "SUGGESTED_PACKAGING_TEMPLATES": "نماذج التعبئة والتغليف المقترحة",
+    "CONVERSION_FORMULA": "معادلة التحويل"
   },
   "WHOLESALE": {
     "TITLE": "منتجات الجملة",
@@ -1893,5 +1902,12 @@
       "SIGN_IN_BUTTON": "تسجيل الدخول",
       "BACK_TO_CASHIER_SELECTION": "العودة لاختيار الصراف"
     }
+  },
+  "ADD_CATEGORY": {
+    "PRODUCT_VARIANT_ATTRIBUTE": "سمة متغير المنتج",
+    "ADD_ATTRIBUTE": "إضافة سمة",
+    "ATTRIBUTE_NAME": "اسم السمة",
+    "EX_SIZE_COLOR": "مثال: الحجم، اللون، المادة",
+    "ADD": "إضافة"
   }
 }

@@ -22,7 +22,6 @@ export class AddUserComponent implements OnInit {
   public lastName: string = "";
   public email: string = "";
   public password: string = "";
-  public isActive: boolean = false;
   roles: any[] = [];
 selectedRole!: number;
 selectedStore: any = null;
@@ -77,10 +76,10 @@ submit() {
     email: this.email,
     employee_code: "",
     first_name: this.firstName,
-    is_active: this.isActive,
+    is_active: true,
     last_name: this.lastName,
     password: this.password,
-    username: `${this.firstName}${this.lastName}`.toLowerCase()
+    username: `${this.firstName}${this.lastName}`.toLowerCase(),
   };
   this.http.post<any>(`${this.baseUrl}/api/users`, payload).subscribe({
     next: (res) => {
