@@ -32,7 +32,7 @@ export class TenantService {
   // Get all active tenants
   async getActiveTenants(): Promise<Tenant[]> {
     try {
-      const url = `${this.baseUrl}/api/tenants`;
+      const url = `${this.baseUrl}/api/tenants/active`;
       console.log('🔵 Fetching active tenants from:', url);
 
       const response = await firstValueFrom(

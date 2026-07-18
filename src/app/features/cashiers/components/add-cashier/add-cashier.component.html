@@ -1,10 +1,149 @@
-<section>
+<section class="animate-fade-in">
   <div class="container px-3 py-1">
-    <div class="mb-3">
+    <!-- Page Header with Action Buttons -->
+    <div class="mb-3 flex items-center justify-between">
       <h2 translate>CASHIERS.ADD_CASHIER</h2>
+      
+      <!-- Action Buttons in Header -->
+      <div class="flex gap-2">
+        <button
+          (click)="goBack()"
+          class="btn-submit border-primary text-primary border bg-white"
+          [disabled]="isSubmitting"
+        >
+          <span translate>CASHIERS.CANCEL</span>
+        </button>
+        
+        <button
+          (click)="onSubmit()"
+          class="btn-submit"
+          [disabled]="isSubmitting || !selectedStore || !selectedUserId || !cashierCode"
+          [class.opacity-50]="isSubmitting || !selectedStore || !selectedUserId || !cashierCode"
+          [class.cursor-not-allowed]="isSubmitting || !selectedStore || !selectedUserId || !cashierCode"
+        >
+          <span *ngIf="!isSubmitting" translate>CASHIERS.REGISTER</span>
+          <span *ngIf="isSubmitting" class="flex items-center gap-2">
+            <i class="fas fa-spinner fa-spin"></i>
+            <span translate>CASHIERS.REGISTERING</span>
+          </span>
+        </button>
+      </div>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p><span translate>CASHIERS.ADD_CASHIER_SUBMENU_ID</span> {{ submenuId }}, <span translate>CASHIERS.CODE_TEXT</span> {{ submenuCode }}</p>
+
+    <!-- Form Container -->
+    <div class="dashboard-card border-secondary flex-grow overflow-x-auto rounded-2xl shadow-lg md:mb-10 p-6 bg-white">
+      <form (ngSubmit)="onSubmit()" #cashierForm="ngForm" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        
+        <!-- Select Store -->
+        <div class="form-group flex flex-col gap-1.5">
+          <label class="text-sm font-semibold text-gray-700">{{ 'CASHIERS.STORE' | translate }} <span class="text-red-500">*</span></label>
+          <select
+            class="input general-input"
+            [ngModel]="selectedStore?.id"
+            (ngModelChange)="onStoreChange($event)"
+            name="store_id"
+            required
+          >
+            <option [value]="null" disabled selected>
+              {{ isLoadingStores ? ('AUTH.POS_SIGNIN.LOADING_STORES' | translate) : ('CASHIERS.SELECT_STORE' | translate) }}
+            </option>
+            <option *ngFor="let store of stores" [value]="store.id">
+              {{ store.name }} ({{ store.code }})
+            </option>
+          </select>
+          <p class="text-xs text-gray-400">Register this cashier under this branch/store.</p>
+        </div>
+
+        <!-- Select User -->
+        <div class="form-group flex flex-col gap-1.5">
+          <label class="text-sm font-semibold text-gray-700">{{ 'CASHIERS.USER' | translate }} <span class="text-red-500">*</span></label>
+          <select
+            class="input general-input"
+            [(ngModel)]="selectedUserId"
+            name="user_id"
+            required
+            [disabled]="!selectedStore || isLoadingUsers"
+          >
+            <option [value]="null" disabled selected>
+              {{ isLoadingUsers ? ('AUTH.POS_SIGNIN.LOADING_CASHIERS' | translate) : ('CASHIERS.SELECT_USER_PLACEHOLDER' | translate) }}
+            </option>
+            <option *ngFor="let user of filteredUsers" [value]="user.id">
+              {{ user.username }} ({{ user.email }})
+            </option>
+          </select>
+          <p class="text-xs text-gray-400">Select a store user who does not already have a cashier configuration.</p>
+        </div>
+
+        <!-- Cashier Code -->
+        <div class="form-group flex flex-col gap-1.5">
+          <label class="text-sm font-semibold text-gray-700">{{ 'CASHIERS.CASHIER_CODE' | translate }} <span class="text-red-500">*</span></label>
+          <input
+            type="text"
+            [(ngModel)]="cashierCode"
+            name="cashier_code"
+            placeholder="e.g. CASH01"
+            class="input general-input"
+            required
+            [disabled]="!selectedStore"
+          />
+          <p class="text-xs text-gray-400" translate>CASHIERS.CASHIER_CODE_HELP</p>
+        </div>
+
+        <!-- Active Status -->
+        <div class="form-group flex items-center gap-3 pt-6">
+          <input
+            type="checkbox"
+            [(ngModel)]="isActive"
+            name="is_active"
+            id="isActive"
+            class="form-checkbox h-5 w-5 rounded text-primary border-gray-300 focus:ring-primary"
+            [disabled]="!selectedStore"
+          />
+          <label for="isActive" class="text-sm font-semibold text-gray-700 cursor-pointer" translate>CASHIERS.ACTIVE</label>
+        </div>
+
+        <!-- Divider line -->
+        <div class="col-span-1 md:col-span-2 border-t border-gray-100 my-2"></div>
+
+        <!-- Limits Section Heading -->
+        <div class="col-span-1 md:col-span-2">
+          <h3 class="text-md font-bold text-gray-800" translate>CASHIERS.LIMITS_CONFIG</h3>
+        </div>
+
+        <!-- Drawer Limit -->
+        <div class="form-group flex flex-col gap-1.5">
+          <label class="text-sm font-semibold text-gray-700" translate>CASHIERS.DRAWER_LIMIT</label>
+          <input
+            type="number"
+            [(ngModel)]="drawerLimit"
+            name="drawer_limit"
+            placeholder="e.g. 5000.00"
+            class="input general-input"
+            min="0"
+            step="0.01"
+            [disabled]="!selectedStore"
+          />
+          <p class="text-xs text-gray-400" translate>CASHIERS.DRAWER_LIMIT_HELP</p>
+        </div>
+
+        <!-- Discount Limit -->
+        <div class="form-group flex flex-col gap-1.5">
+          <label class="text-sm font-semibold text-gray-700" translate>CASHIERS.DISCOUNT_LIMIT</label>
+          <input
+            type="number"
+            [(ngModel)]="discountLimit"
+            name="discount_limit"
+            placeholder="e.g. 10.00"
+            class="input general-input"
+            min="0"
+            max="100"
+            step="0.01"
+            [disabled]="!selectedStore"
+          />
+          <p class="text-xs text-gray-400" translate>CASHIERS.DISCOUNT_LIMIT_HELP</p>
+        </div>
+
+      </form>
     </div>
   </div>
 </section>
