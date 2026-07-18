@@ -7,19 +7,19 @@
         <label class="text-dark-bold mb-1 block">
           {{ "USER_ROLES.ID_NUMBER" | translate }}
         </label>
-        <input type="number" value="22222222" class="input-style" />
+        <input type="number" [value]="user?.id" class="input-style" />
       </div>
       <div>
         <label class="text-dark-bold mb-1 block">
           {{ "USER_ROLES.NAME" | translate }}
         </label>
-        <input type="text" value="Amir" class="input-style" />
+        <input type="text" [value]="user?.first_name" class="input-style" />
       </div>
       <div>
         <label class="text-dark-bold mb-1 block">
           {{ "USER_ROLES.SURNAME" | translate }}
         </label>
-        <input type="text" value="Shaaqe" class="input-style" />
+        <input type="text" [value]="user?.last_name" class="input-style" />
       </div>
       <div>
         <label class="text-dark-bold mb-1 block">
@@ -35,7 +35,7 @@
         <label class="text-dark-bold mb-1 block">
           {{ "USER_ROLES.ROLE" | translate }}
         </label>
-        <input type="text" value="Admin" class="input-style" />
+        <input type="text" [value]="roleName" class="input-style" />
       </div>
       <div>
         <label class="text-dark-bold mb-1 block">
@@ -91,11 +91,12 @@
       </div>
       <div>
         <label class="text-dark-bold mb-1 block">
-          {{ "USER_ROLES.BLOCKED" | translate }}
+          {{ "USER_ROLES.BOOKED" | translate }}
         </label>
         <div class="flex items-center gap-2">
-          <span>{{ "USER_ROLES.NOT_BLOCKED" | translate }}</span>
-          <input type="checkbox" class="accent-primary h-4 w-4" />
+          <!-- <span>{{ "USER_ROLES.BOOKED" | translate }}</span> -->
+          <input type="checkbox" class="accent-primary h-4 w-4" [checked]="user?.is_active"
+  disabled />
         </div>
       </div>
     </div>
@@ -106,7 +107,7 @@
         <label class="text-dark-bold mb-1 block">
           {{ "USER_ROLES.EMAIL" | translate }}
         </label>
-        <input type="email" value="admin@example.com" class="input-style" />
+        <input type="email" [value]="user?.email" class="input-style" />
       </div>
       <div>
         <label class="text-dark-bold mb-1 block">

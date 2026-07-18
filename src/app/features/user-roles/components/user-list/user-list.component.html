@@ -8,19 +8,66 @@
     <!-- Tabs and Add User Button -->
     <div class="flex-responsive mb-3 gap-3">
       <!-- Role Tab Buttons -->
-      <div class="tabs-container" role="tablist">
-        <button
-          *ngFor="let tab of roleTabs"
-          (click)="setActiveTab(tab)"
-          class="btn-tab"
-          [ngClass]="{
-            'btn-tab-active': roleActiveTab === tab,
-            'btn-tab-not-active': roleActiveTab !== tab,
-          }"
-        >
-          {{ roleTabTranslateMap[tab] | translate }}
-        </button>
-      </div>
+      <div class="tabs-container"
+  role="tablist"
+>
+  <!-- Visible Tabs -->
+  <button
+    *ngFor="let tab of visibleRoleTabs"
+    (click)="setActiveTab(tab)"
+    class="btn-tab"
+    [ngClass]="{
+      'btn-tab-active': roleActiveTab === tab,
+      'btn-tab-not-active': roleActiveTab !== tab
+    }"
+  >
+    {{ roleTabTranslateMap[tab] | translate }}
+  </button>
+
+  <!-- More Dropdown -->
+  <div class="relative" *ngIf="moreRoleTabs.length > 0">
+
+    <button
+      type="button"
+      class="btn-tab flex items-center gap-1"
+      [ngClass]="{
+        'btn-tab-active': showMoreMenu,
+        'btn-tab-not-active': !showMoreMenu
+      }"
+      (click)="showMoreMenu = !showMoreMenu"
+    >
+      {{ "USER_ROLES.MORE" | translate }}
+      <svg
+        class="w-4 h-4"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M19 9l-7 7-7-7"
+        />
+      </svg>
+    </button>
+
+    <div
+      *ngIf="showMoreMenu"
+      class="absolute left-0 mt-2 w-56 bg-white border border-gray-200 rounded-lg shadow-lg z-50"
+    >
+      <button
+        *ngFor="let tab of moreRoleTabs"
+        type="button"
+        class="block w-full px-4 py-2 text-left text-sm hover:bg-gray-100 transition-colors"
+        (click)="setActiveTab(tab); showMoreMenu = false"
+      >
+        {{ roleTabTranslateMap[tab] | translate }}
+      </button>
+    </div>
+
+  </div>
+</div>
 
       <!-- Add User Button -->
       <div class="px-3 text-lg text-white">
@@ -46,7 +93,7 @@
                 <th>{{ "USER_ROLES.ID_NUMBER" | translate }}</th>
                 <th>{{ "USER_ROLES.NAME" | translate }}</th>
                 <th>{{ "USER_ROLES.SURNAME" | translate }}</th>
-                <th>{{ "USER_ROLES.BLOCKED" | translate }}</th>
+                <th>{{ "USER_ROLES.BOOKED" | translate }}</th>
               </tr>
             </thead>
             <tbody>
@@ -57,10 +104,20 @@
                 [class.hoverable-row]="selectedUser !== user"
               >
                 <td class="rounded-s-lg">{{ user.id }}</td>
-                <td>{{ user.name }}</td>
-                <td>{{ user.sName }}</td>
+                <td>{{ user.first_name }}</td>
+                <td>{{ user.last_name }}</td>
                 <td class="rounded-e-lg">
-                  <input type="checkbox" class="form-checkbox accent-primary" />
+                  <label class="relative inline-flex cursor-pointer items-center">
+                    <input type="checkbox" class="peer sr-only" [checked]="user.is_active"
+    (change)="toggleUserStatus(user)"  />
+                    <div class="peer h-6 w-11 rounded-full bg-gray-300
+                             peer-checked:bg-selectedobj
+                             after:absolute after:left-[2px] after:top-[2px]
+                             after:h-5 after:w-5 after:rounded-full
+                             after:bg-white after:transition-all
+                             peer-checked:after:translate-x-5">
+                    </div>
+                  </label>
                 </td>
               </tr>
             </tbody>
@@ -87,7 +144,7 @@
 
         <!-- Tab Content -->
         <ng-container *ngIf="formActiveTab === 'User Details'">
-          <user-details></user-details>
+          <user-details [userId]="selectedUser?.id ?? null"></user-details>
         </ng-container>
         <ng-container *ngIf="formActiveTab === 'Permissions'">
           <permissions></permissions>
