@@ -4,16 +4,16 @@ import { TranslateModule } from "@ngx-translate/core";
 import { environment } from "../../../../../../../environments/environment";
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from "@angular/forms";
+import { forkJoin } from "rxjs";
 import { AddProductService } from "../../../../../../core/services/add-product.service";
 import { CheckIconComponent } from "../../../../../../shared/icons/check.component";
 
 export interface PackagingTemplate {
-  baseUom: string;
-  level2: string;
-  level3: string;
-  multiplier2: number;
-  multiplier3: number;
-  exampleConversion: string;
+  id: number;
+  organization_id: number;
+  name: string;
+  code: string;
+  is_active?: boolean;
 }
 
 @Component({
@@ -24,40 +24,10 @@ export interface PackagingTemplate {
 export class ItemDetailComponent implements OnInit {
   @Output() stepComplete = new EventEmitter<void>();
 
-  packagingTemplates: PackagingTemplate[] = [
-    { baseUom: 'ML', level2: 'LTR', level3: 'BOX', multiplier2: 1000, multiplier3: 12, exampleConversion: '1000 ML = 1 LTR, 12 LTR = 1 BOX' },
-    { baseUom: 'GM', level2: 'KG', level3: 'PALLET', multiplier2: 1000, multiplier3: 50, exampleConversion: '1000 GM = 1 KG, 50 KG = 1 PALLET' },
-    { baseUom: 'PCS', level2: 'PACK', level3: 'BOX', multiplier2: 10, multiplier3: 12, exampleConversion: '10 PCS = 1 PACK, 12 PACK = 1 BOX' },
-    { baseUom: 'PCS', level2: 'BOX', level3: 'CTN', multiplier2: 24, multiplier3: 10, exampleConversion: '24 PCS = 1 BOX, 10 BOX = 1 CTN' },
-    { baseUom: 'PCS', level2: 'TRAY', level3: 'CTN', multiplier2: 30, multiplier3: 8, exampleConversion: '30 PCS = 1 TRAY, 8 TRAY = 1 CTN' },
-    { baseUom: 'PCS', level2: 'BAG', level3: 'PALLET', multiplier2: 25, multiplier3: 40, exampleConversion: '25 PCS = 1 BAG, 40 BAG = 1 PALLET' },
-    { baseUom: 'PCS', level2: 'SACK', level3: 'PALLET', multiplier2: 20, multiplier3: 50, exampleConversion: '20 PCS = 1 SACK, 50 SACK = 1 PALLET' },
-    { baseUom: 'PCS', level2: 'BUNDLE', level3: 'PALLET', multiplier2: 10, multiplier3: 20, exampleConversion: '10 PCS = 1 BUNDLE, 20 BUNDLE = 1 PALLET' },
-    { baseUom: 'PCS', level2: 'DZN', level3: 'BOX', multiplier2: 12, multiplier3: 12, exampleConversion: '12 PCS = 1 DZN, 12 DZN = 1 BOX' },
-    { baseUom: 'BTL', level2: 'CASE', level3: 'PALLET', multiplier2: 12, multiplier3: 48, exampleConversion: '12 BTL = 1 CASE, 48 CASE = 1 PALLET' },
-    { baseUom: 'BTL', level2: 'BOX', level3: 'CTN', multiplier2: 24, multiplier3: 10, exampleConversion: '24 BTL = 1 BOX, 10 BOX = 1 CTN' },
-    { baseUom: 'CAN', level2: 'CASE', level3: 'PALLET', multiplier2: 24, multiplier3: 40, exampleConversion: '24 CAN = 1 CASE, 40 CASE = 1 PALLET' },
-    { baseUom: 'CAN', level2: 'PACK', level3: 'BOX', multiplier2: 6, multiplier3: 4, exampleConversion: '6 CAN = 1 PACK, 4 PACK = 1 BOX' },
-    { baseUom: 'BAG', level2: 'BOX', level3: 'PALLET', multiplier2: 10, multiplier3: 40, exampleConversion: '10 BAG = 1 BOX, 40 BOX = 1 PALLET' },
-    { baseUom: 'BAG', level2: 'CASE', level3: 'PALLET', multiplier2: 25, multiplier3: 40, exampleConversion: '25 BAG = 1 CASE, 40 CASE = 1 PALLET' },
-    { baseUom: 'BOX', level2: 'CTN', level3: 'PALLET', multiplier2: 10, multiplier3: 40, exampleConversion: '10 BOX = 1 CTN, 40 CTN = 1 PALLET' },
-    { baseUom: 'PACK', level2: 'BOX', level3: 'CTN', multiplier2: 12, multiplier3: 10, exampleConversion: '12 PACK = 1 BOX, 10 BOX = 1 CTN' },
-    { baseUom: 'CTN', level2: 'CASE', level3: 'PALLET', multiplier2: 5, multiplier3: 20, exampleConversion: '5 CTN = 1 CASE, 20 CASE = 1 PALLET' },
-    { baseUom: 'CASE', level2: 'PALLET', level3: 'PALLET', multiplier2: 40, multiplier3: 1, exampleConversion: '40 CASE = 1 PALLET, 1 PALLET = 1 PALLET' },
-    { baseUom: 'DZN', level2: 'BOX', level3: 'CTN', multiplier2: 12, multiplier3: 10, exampleConversion: '12 DZN = 1 BOX, 10 BOX = 1 CTN' },
-    { baseUom: 'TRAY', level2: 'CTN', level3: 'PALLET', multiplier2: 8, multiplier3: 50, exampleConversion: '8 TRAY = 1 CTN, 50 CTN = 1 PALLET' },
-    { baseUom: 'SACK', level2: 'PALLET', level3: 'PALLET', multiplier2: 50, multiplier3: 1, exampleConversion: '50 SACK = 1 PALLET, 1 PALLET = 1 PALLET' },
-    { baseUom: 'BUNDLE', level2: 'PALLET', level3: 'PALLET', multiplier2: 20, multiplier3: 1, exampleConversion: '20 BUNDLE = 1 PALLET, 1 PALLET = 1 PALLET' },
-    { baseUom: 'PKT', level2: 'BOX', level3: 'CTN', multiplier2: 10, multiplier3: 10, exampleConversion: '10 PKT = 1 BOX, 10 BOX = 1 CTN' },
-    { baseUom: 'PALLET', level2: 'PALLET', level3: 'PALLET', multiplier2: 1, multiplier3: 1, exampleConversion: '1 PALLET = 1 PALLET, 1 PALLET = 1 PALLET' },
-    { baseUom: 'LTR', level2: 'BOX', level3: 'PALLET', multiplier2: 12, multiplier3: 40, exampleConversion: '12 LTR = 1 BOX, 40 BOX = 1 PALLET' },
-    { baseUom: 'LTR', level2: 'CASE', level3: 'PALLET', multiplier2: 10, multiplier3: 48, exampleConversion: '10 LTR = 1 CASE, 48 CASE = 1 PALLET' },
-    { baseUom: 'KG', level2: 'BAG', level3: 'PALLET', multiplier2: 25, multiplier3: 40, exampleConversion: '25 KG = 1 BAG, 40 BAG = 1 PALLET' },
-    { baseUom: 'KG', level2: 'SACK', level3: 'PALLET', multiplier2: 50, multiplier3: 40, exampleConversion: '50 KG = 1 SACK, 40 SACK = 1 PALLET' },
-  ];
-
-  matchingTemplates: PackagingTemplate[] = [];
+  packagingTemplates: PackagingTemplate[] = [];
   selectedTemplate: PackagingTemplate | null = null;
+  selectedTemplateDetails: any = null;
+  isLoadingTemplateDetails = false;
 
   public isTyping: boolean = false;
   public hasVariants: boolean = true;
@@ -86,6 +56,15 @@ export class ItemDetailComponent implements OnInit {
 
   ngOnInit(): void {
     this.addProductService.setField("has_variants", this.hasVariants);
+    
+    const payload = this.addProductService.getPayload();
+    if (payload?.organization_id) {
+      this.selectedStoreId = payload.organization_id;
+    }
+    if (payload?.brand_id) {
+      this.selectedBrandId = payload.brand_id;
+    }
+
     this.fetchOragnization();
     this.fetchBrands();
     this.fetchParentCategories();
@@ -101,7 +80,9 @@ export class ItemDetailComponent implements OnInit {
   }
 
   onStoreChange(value: string) {
-    this.addProductService.setField('organization_id', Number(value));
+    this.selectedStoreId = Number(value);
+    this.addProductService.setField('organization_id', this.selectedStoreId);
+    this.loadPackagingTemplates();
   }
 
   fetchBrands() {
@@ -170,7 +151,7 @@ export class ItemDetailComponent implements OnInit {
       const baseUomId = this.addProductService.getPayload()?.base_uom_id;
       if (baseUomId) {
         this.selectedUomId = baseUomId;
-        this.onUomChange(String(baseUomId));
+        this.loadPackagingTemplates();
       }
     });
   }
@@ -212,25 +193,160 @@ export class ItemDetailComponent implements OnInit {
   }
 
 
+  loadPackagingTemplates() {
+    const orgId = Number(this.selectedStoreId || this.addProductService.getPayload()?.organization_id) || 1;
+    const baseUomId = Number(this.selectedUomId || this.addProductService.getPayload()?.base_uom_id);
+
+    if (!baseUomId) {
+      this.packagingTemplates = [];
+      this.selectedTemplate = null;
+      this.selectedTemplateDetails = null;
+      this.addProductService.setField('selected_packaging_template', null);
+      return;
+    }
+
+    this.http.get<any>(`${this.apiUrl}/api/uom-packaging-templates`, {
+      params: { organization_id: String(orgId) }
+    }).subscribe(res => {
+      this.packagingTemplates = Array.isArray(res?.data) ? res.data.filter((t: any) => t.is_active !== false) : [];
+
+      const savedTemplate = this.addProductService.getPayload()?.selected_packaging_template;
+      if (savedTemplate) {
+        const found = this.packagingTemplates.find(t => t.id === savedTemplate.id);
+        if (found) {
+          this.selectTemplate(found);
+        }
+      }
+    });
+  }
+
   onUomChange(value: string) {
     const uomId = Number(value);
+    this.selectedUomId = uomId;
     this.addProductService.setField('base_uom_id', uomId);
 
     const selectedUom = this.uom.find(u => u.id === uomId);
     if (selectedUom) {
-      const code = selectedUom.code.toUpperCase();
-      this.matchingTemplates = this.packagingTemplates.filter(t => t.baseUom.toUpperCase() === code);
-    } else {
-      this.matchingTemplates = [];
+      this.addProductService.setBaseUnit(selectedUom.code);
     }
 
-    this.selectedTemplate = this.matchingTemplates.length > 0 ? this.matchingTemplates[0] : null;
-    this.addProductService.setField('selected_packaging_template', this.selectedTemplate);
+    this.loadPackagingTemplates();
   }
 
   selectTemplate(template: PackagingTemplate) {
     this.selectedTemplate = template;
     this.addProductService.setField('selected_packaging_template', template);
+
+    const baseUomId = Number(this.selectedUomId || this.addProductService.getPayload()?.base_uom_id);
+    const selectedUom = this.uom.find(u => u.id === baseUomId);
+    if (!selectedUom) {
+      this.selectedTemplateDetails = null;
+      return;
+    }
+
+    this.isLoadingTemplateDetails = true;
+    this.http.get<any>(`${this.apiUrl}/api/uom-packaging-templates/${template.id}/full`).subscribe({
+      next: (resp) => {
+        const templateData = resp?.data;
+        if (!templateData) {
+          this.selectedTemplateDetails = null;
+          this.isLoadingTemplateDetails = false;
+          return;
+        }
+
+        const levels = templateData.levels || [];
+        levels.sort((a: any, b: any) => a.level_order - b.level_order);
+
+        const uomIdsToFetch = new Set<number>();
+        levels.forEach((lvl: any) => {
+          if (lvl.level_order > 1 && lvl.uom_id) {
+            uomIdsToFetch.add(lvl.uom_id);
+          }
+        });
+
+        const uomCalls: Record<number, any> = {};
+        Array.from(uomIdsToFetch).forEach((id: number) => {
+          uomCalls[id] = this.http.get<any>(`${this.apiUrl}/api/uoms/${id}`);
+        });
+
+        const uomKeys = Object.keys(uomCalls).map(Number);
+        const uomRequests = uomKeys.map(k => uomCalls[k]);
+
+        const handleUomsResolved = (uomResponses: any[]) => {
+          const uomMap = new Map<number, { code: string; name: string }>();
+          uomResponses.forEach((uomResp: any, idx: number) => {
+            const uomData = uomResp?.data;
+            if (uomData) {
+              uomMap.set(uomKeys[idx], {
+                code: uomData.code,
+                name: uomData.name
+              });
+            }
+          });
+
+          const dynamicLevels: any[] = [];
+
+          dynamicLevels.push({
+            level_order: 1,
+            uom_id: selectedUom.id,
+            uomCode: selectedUom.code,
+            uomName: selectedUom.name,
+            multiplier: 1
+          });
+
+          for (let i = 1; i < levels.length; i++) {
+            const lvl = levels[i];
+            const cachedUom = uomMap.get(lvl.uom_id);
+            dynamicLevels.push({
+              level_order: lvl.level_order,
+              uom_id: lvl.uom_id,
+              uomCode: cachedUom?.code || `UOM_${lvl.uom_id}`,
+              uomName: cachedUom?.name || `UOM_${lvl.uom_id}`,
+              multiplier: lvl.multiplier
+            });
+          }
+
+          const formulaParts: string[] = [];
+          for (let i = 1; i < dynamicLevels.length; i++) {
+            const currentLvl = dynamicLevels[i];
+            const prevLvl = dynamicLevels[i - 1];
+            const multStr = Number(currentLvl.multiplier) % 1 === 0
+              ? String(Math.round(currentLvl.multiplier))
+              : String(currentLvl.multiplier);
+            formulaParts.push(`${multStr} ${prevLvl.uomCode} = 1 ${currentLvl.uomCode}`);
+          }
+          const exampleConversion = formulaParts.join(', ');
+
+          this.selectedTemplateDetails = {
+            id: templateData.id,
+            organization_id: templateData.organization_id,
+            name: templateData.name,
+            code: templateData.code,
+            dynamicLevels,
+            exampleConversion
+          };
+
+          this.isLoadingTemplateDetails = false;
+        };
+
+        if (uomRequests.length > 0) {
+          forkJoin(uomRequests).subscribe({
+            next: handleUomsResolved,
+            error: (err) => {
+              console.error("Failed to fetch UOMs", err);
+              this.isLoadingTemplateDetails = false;
+            }
+          });
+        } else {
+          handleUomsResolved([]);
+        }
+      },
+      error: (err) => {
+        console.error("Failed to fetch template details", err);
+        this.selectedTemplateDetails = null;
+        this.isLoadingTemplateDetails = false;
+      }
+    });
   }
   onBarcodeChange(value: string) {
     this.barcodeValue = value;

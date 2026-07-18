@@ -192,90 +192,85 @@
 
   </div>
 
-  <!-- Suggested Packaging Templates -->
-  <div *ngIf="matchingTemplates.length > 0" class="mt-6 border-t border-white-light pt-6">
+  <!-- Suggested Packaging Templates (Display as Buttons like PriceComponent) -->
+  <div *ngIf="packagingTemplates.length > 0" class="mt-6 border-t border-white-light pt-6">
     <h3 class="text-base font-semibold text-primary mb-3 flex items-center gap-2">
       <i class="fa fa-boxes-packing text-teal"></i>
       {{ 'INVENTORY.SUGGESTED_PACKAGING_TEMPLATES' | translate }}
     </h3>
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      <div
-        *ngFor="let temp of matchingTemplates"
-        (click)="selectTemplate(temp)"
-        class="border rounded-xl p-4 cursor-pointer relative overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md"
-        [ngClass]="{
-          'border-2 border-teal bg-teal/[0.02] shadow-md': selectedTemplate === temp,
-          'border-white-light bg-white hover:border-teal/50 hover:bg-gray-light3/10 shadow-sm': selectedTemplate !== temp
-        }"
-      >
-        <!-- Selection checkmark badge -->
-        <div *ngIf="selectedTemplate === temp" class="absolute top-3 right-3 flex items-center justify-center bg-teal text-white w-5 h-5 rounded-full">
-          <check-icon />
-        </div>
+    
+    <div class="flex flex-wrap gap-2.5">
+      <button *ngFor="let template of packagingTemplates" type="button"
+        class="group flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-all cursor-pointer animate-fade-in"
+        [ngClass]="selectedTemplate?.id === template.id ? 'border-teal bg-teal/5 text-teal font-semibold' : 'border-gray-200 bg-white hover:border-teal/50 hover:bg-gray-50/50'"
+        (click)="selectTemplate(template)">
+        
+        <span
+          class="flex h-6 min-w-[52px] items-center justify-center rounded-md bg-gray-100 px-2 text-[11px] font-bold text-gray-500"
+          [ngClass]="selectedTemplate?.id === template.id ? 'bg-teal/10 text-teal' : ''">
+          {{ template.code }}
+        </span>
+        <span class="flex flex-col">
+          <span class="font-semibold text-primary" [ngClass]="selectedTemplate?.id === template.id ? 'text-teal' : ''">
+            {{ template.name }}
+          </span>
+          <span class="text-[11px] text-gray-400">Code {{ template.code }}</span>
+        </span>
+      </button>
+    </div>
+  </div>
 
-        <div class="flex flex-col gap-3">
-          <!-- Flow Header badge -->
-          <div class="flex justify-between items-center pr-6">
-            <span class="text-[10px] font-bold text-gray-light uppercase tracking-wider">
-              3-Tier Hierarchy
+  <!-- Loading template details spinner -->
+  <div *ngIf="isLoadingTemplateDetails" class="mt-6 flex items-center gap-2 text-teal font-semibold text-sm">
+    <i class="fa fa-spinner fa-spin text-teal"></i>
+    <span>Loading template hierarchy details...</span>
+  </div>
+
+  <!-- Selected Template Preview Card (Resolved Dynamically via API) -->
+  <div *ngIf="!isLoadingTemplateDetails && selectedTemplateDetails" class="mt-6 border rounded-xl p-4 bg-teal/[0.01] border-teal/20 max-w-lg transition-all duration-300">
+    <div class="flex flex-col gap-3">
+      <!-- Flow Header badge -->
+      <div class="flex justify-between items-center">
+        <span class="text-[10px] font-bold text-teal uppercase tracking-wider bg-teal/10 px-2 py-0.5 rounded-full">
+          {{ selectedTemplateDetails.dynamicLevels.length }}-Tier Hierarchy Applied
+        </span>
+        <span class="text-xs font-bold text-primary">{{ selectedTemplateDetails.name }}</span>
+      </div>
+
+      <!-- Modern graphical UOM pipeline -->
+      <div class="flex items-center justify-between bg-gray-light3/40 rounded-lg p-2.5 my-1 border border-white-light/60">
+        <ng-container *ngFor="let lvl of selectedTemplateDetails.dynamicLevels; let idx = index; let last = last">
+          <!-- Node -->
+          <div class="flex flex-col items-center min-w-10">
+            <span class="text-[9px] text-gray uppercase font-semibold">
+              {{ idx === 0 ? 'Base' : 'Tier ' + (idx + 1) }}
+            </span>
+            <span class="text-xs font-bold px-2 py-0.5 rounded-full mt-0.5 uppercase tracking-wide"
+              [ngClass]="idx === 0 ? 'text-primary bg-primary/10' : (idx === 1 ? 'text-teal bg-teal/10' : 'text-purple bg-purple/10')">
+              {{ lvl?.uomCode }}
             </span>
           </div>
 
-          <!-- Modern graphical UOM pipeline -->
-          <div class="flex items-center justify-between bg-gray-light3/40 rounded-lg p-2.5 my-1 border border-white-light/60">
-            <!-- Base UOM Node -->
-            <div class="flex flex-col items-center min-w-10">
-              <span class="text-[9px] text-gray uppercase font-semibold">Base</span>
-              <span class="text-xs font-bold text-primary px-2 py-0.5 bg-primary/10 rounded-full mt-0.5 uppercase tracking-wide">
-                {{ temp.baseUom }}
-              </span>
-            </div>
-            
-            <!-- Connection 1 -->
-            <div class="flex-grow mx-1 flex flex-col items-center justify-center relative min-w-8">
-              <span class="text-[9px] bg-teal text-white px-1.5 py-0.2 rounded-full absolute -top-2.5 font-mono shadow-sm">
-                x{{ temp.multiplier2 }}
-              </span>
-              <div class="w-full h-0.5 bg-teal/20"></div>
-              <i class="fa fa-chevron-right text-teal text-[9px] absolute right-0"></i>
-            </div>
-            
-            <!-- Level 2 Node -->
-            <div class="flex flex-col items-center min-w-10">
-              <span class="text-[9px] text-gray uppercase font-semibold">Tier 2</span>
-              <span class="text-xs font-bold text-teal px-2 py-0.5 bg-teal/10 rounded-full mt-0.5 uppercase tracking-wide">
-                {{ temp.level2 }}
-              </span>
-            </div>
-            
-            <!-- Connection 2 -->
-            <div class="flex-grow mx-1 flex flex-col items-center justify-center relative min-w-8">
-              <span class="text-[9px] bg-purple text-white px-1.5 py-0.2 rounded-full absolute -top-2.5 font-mono shadow-sm">
-                x{{ temp.multiplier3 }}
-              </span>
-              <div class="w-full h-0.5 bg-purple/20"></div>
-              <i class="fa fa-chevron-right text-purple text-[9px] absolute right-0"></i>
-            </div>
-            
-            <!-- Level 3 Node -->
-            <div class="flex flex-col items-center min-w-10">
-              <span class="text-[9px] text-gray uppercase font-semibold">Tier 3</span>
-              <span class="text-xs font-bold text-purple px-2 py-0.5 bg-purple/10 rounded-full mt-0.5 uppercase tracking-wide">
-                {{ temp.level3 }}
-              </span>
-            </div>
-          </div>
-
-          <!-- Formula / Conversion detail -->
-          <div class="text-sm mt-1">
-            <span class="text-[10px] text-gray-light font-bold uppercase tracking-wider block mb-1">
-              {{ 'INVENTORY.CONVERSION_FORMULA' | translate }}
+          <!-- Connection line if not the last node -->
+          <div *ngIf="!last" class="flex-grow mx-1 flex flex-col items-center justify-center relative min-w-8">
+            <span class="text-[9px] text-white px-1.5 py-0.2 rounded-full absolute -top-2.5 font-mono shadow-sm"
+              [ngClass]="idx === 0 ? 'bg-teal' : 'bg-purple'">
+              x{{ selectedTemplateDetails.dynamicLevels?.[idx + 1]?.multiplier | number:'1.0-4' }}
             </span>
-            <code class="font-mono bg-gray-light3/60 text-default-black border border-white-light rounded px-2.5 py-1.5 text-xs block break-words select-all text-center">
-              {{ temp.exampleConversion }}
-            </code>
+            <div class="w-full h-0.5" [ngClass]="idx === 0 ? 'bg-teal/20' : 'bg-purple/20'"></div>
+            <i class="fa fa-chevron-right text-[9px] absolute right-0" [ngClass]="idx === 0 ? 'text-teal' : 'text-purple'"></i>
           </div>
-        </div>
+        </ng-container>
+      </div>
+
+      <!-- Formula / Conversion detail -->
+      <div class="text-sm mt-1">
+        <span class="text-[10px] text-gray-light font-bold uppercase tracking-wider block mb-1">
+          {{ 'INVENTORY.CONVERSION_FORMULA' | translate }}
+        </span>
+        <code class="font-mono bg-gray-light3/60 text-default-black border border-white-light rounded px-2.5 py-1.5 text-xs block break-words select-all text-center">
+          {{ selectedTemplateDetails.exampleConversion }}
+        </code>
       </div>
     </div>
   </div>
