@@ -8,6 +8,7 @@ import { ToastyService } from "../../../../core/services/toasty.service";
 import { HttpClient } from '@angular/common/http';
 import { jwtDecode } from 'jwt-decode';
 import { environment } from "../../../../../environments/environment";
+import { TenantService, Tenant } from "../../../../core/services/tenant.service";
 
 @Component({
   selector: "app-auth",
@@ -21,23 +22,80 @@ export class SignInComponent implements OnInit {
   public errorMsg = "";
   apiUrl = environment.baseUrl;
   private loginUrl = `${this.apiUrl}/api/auth/login`;
+
+  // Tenant selection variables
+  public tenants: Tenant[] = [];
+  public filteredTenants: Tenant[] = [];
+  public selectedTenant: Tenant | null = null;
+  public searchKeyword = "";
+  public isLoadingTenants = false;
+  public isLoggingIn = false;
+
   constructor(
     private authService: AuthService,
     private router: Router,
     private toasty: ToastyService,
-    private http: HttpClient
+    private http: HttpClient,
+    private tenantService: TenantService
   ) { }
-  ngOnInit(): void {
 
+  async ngOnInit() {
+    this.isLoadingTenants = true;
+    try {
+      this.tenants = await this.tenantService.getActiveTenants();
+      this.filteredTenants = [...this.tenants];
+      
+      const savedTenantSlug = localStorage.getItem('last_cloned_tenant');
+      if (savedTenantSlug) {
+        const matchingTenant = this.tenants.find(t => t.slug === savedTenantSlug);
+        if (matchingTenant) {
+          this.selectedTenant = matchingTenant;
+        }
+      }
+    } catch (err) {
+      console.error('Failed to load active tenants:', err);
+      this.toasty.error('Failed to load active tenants');
+    } finally {
+      this.isLoadingTenants = false;
+    }
+  }
+
+  filterTenants() {
+    if (!this.searchKeyword) {
+      this.filteredTenants = [...this.tenants];
+    } else {
+      const keyword = this.searchKeyword.toLowerCase();
+      this.filteredTenants = this.tenants.filter(t => 
+        t.tenant_name.toLowerCase().includes(keyword) || 
+        t.slug.toLowerCase().includes(keyword)
+      );
+    }
+  }
+
+  selectTenant(tenant: Tenant) {
+    this.selectedTenant = tenant;
+    localStorage.setItem('last_cloned_tenant', tenant.slug);
+    localStorage.setItem('tenantId', tenant.slug);
+  }
+
+  changeTenant() {
+    this.selectedTenant = null;
+    this.searchKeyword = '';
+    this.filteredTenants = [...this.tenants];
+    localStorage.removeItem('last_cloned_tenant');
+    localStorage.removeItem('tenantId');
   }
 
 
 
   onLogin() {
+    if (this.isLoggingIn) return;
     if (!this.email || !this.password) {
       this.errorMsg = 'Email and password are required';
       return;
     }
+    this.isLoggingIn = true;
+    this.errorMsg = '';
     const payload = {
       user_login: this.email,
       password: this.password
@@ -48,6 +106,7 @@ export class SignInComponent implements OnInit {
         const token = res?.data;
         if (!token) {
           console.error('Token not found in response', res);
+          this.isLoggingIn = false;
           return;
         }
         const decoded: any = jwtDecode(token);
@@ -55,6 +114,7 @@ export class SignInComponent implements OnInit {
         const userId = decoded?.user_id;
         if (!userId) {
           console.error('user_id not found in token');
+          this.isLoggingIn = false;
           return;
         }
         localStorage.setItem('token', token);
@@ -65,12 +125,14 @@ export class SignInComponent implements OnInit {
             console.log('Navigation response:', navRes);
             sessionStorage.setItem('UI-navigations', JSON.stringify(navRes));
             this.toasty.success('Login is successful');
+            this.isLoggingIn = false;
             const backofficeUrl = environment.pos ? '/backoffice/dashboard' : '/dashboard';
             this.router.navigateByUrl(backofficeUrl);
           },
           error: (navErr) => {
             console.error('Navigation API failed:', navErr);
             this.toasty.error('Failed to load user navigation');
+            this.isLoggingIn = false;
           }
         });
       },
@@ -78,6 +140,7 @@ export class SignInComponent implements OnInit {
         console.error('Login failed:', err);
         this.errorMsg = 'Invalid email or password';
         this.toasty.error('Invalid Credentials');
+        this.isLoggingIn = false;
       }
     });
   }
