@@ -89,6 +89,15 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.hasActiveSession = this.sessionService.hasActiveSession();
     this.drawerAmount = this.sessionService.getDrawerAmount();
 
+    if (this.isCashierMode && !this.hasActiveSession && this.sessionService.getCashierId()) {
+      this.sessionService.fetchActiveSession().then(session => {
+        if (session) {
+          this.hasActiveSession = true;
+          this.drawerAmount = this.sessionService.getDrawerAmount();
+        }
+      }).catch(() => {});
+    }
+
     this.subscription.push(
       this.router.events
         .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))

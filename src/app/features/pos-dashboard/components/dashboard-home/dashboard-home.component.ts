@@ -157,7 +157,14 @@ export class DashboardHomeComponent implements OnInit {
       return;
     }
 
-    const session = this.sessionService.getActiveSession();
+    let session = this.sessionService.getActiveSession();
+    if (!session && this.sessionService.getCashierId()) {
+      try {
+        session = await this.sessionService.fetchActiveSession();
+      } catch (err) {
+        console.warn('No active session found on server:', err);
+      }
+    }
     
     if (session) {
       this.hasActiveSession = true;
@@ -167,6 +174,14 @@ export class DashboardHomeComponent implements OnInit {
       const balance = session.opening_balance;
       this.openingBalance = typeof balance === 'number' ? balance : parseFloat(balance as string);
       
+      // Current cash in drawer (single source of truth with header drawer badge)
+      this.currentCash = this.sessionService.getDrawerAmount();
+      this.subscriptions.push(
+        this.sessionService.drawerAmount$.subscribe(amount => {
+          this.currentCash = amount;
+        })
+      );
+
       // Session start time — backend sends UTC; convert to local time
       const startTime = session.opened_at || session.opening_time;
       if (startTime) {
@@ -233,7 +248,7 @@ export class DashboardHomeComponent implements OnInit {
     // TODO: Replace with actual API call
     this.todaysSales = 15234.50;
     this.transactionCount = 45;
-    this.currentCash = this.openingBalance + this.todaysSales;
+    this.currentCash = this.sessionService.getDrawerAmount();
   }
 
   /**
