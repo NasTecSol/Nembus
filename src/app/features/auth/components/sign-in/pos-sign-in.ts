@@ -11,6 +11,7 @@ import { ToastyService } from "../../../../core/services/toasty.service";
 import { TranslateModule } from "@ngx-translate/core";
 import { AuthService } from "../../../../core/services/auth.service";
 import { DeviceConfigService } from "../../../../core/services/device-config.service";
+import { CashierSessionService } from "../../../../core/services/cashier-session.service";
 
 @Component({
   selector: "app-auth",
@@ -53,7 +54,8 @@ export class PosSignInComponent implements OnInit {
     private http: HttpClient,
     private storeService: StoreService,
     private authService: AuthService,
-    private deviceConfig: DeviceConfigService
+    private deviceConfig: DeviceConfigService,
+    private sessionService: CashierSessionService
   ) { }
 
   ngOnInit(): void {
@@ -210,6 +212,8 @@ export class PosSignInComponent implements OnInit {
     }
   }
 
+  isLoggingInCashier = false;
+
   onPinChange(value: string) {
     this.cashierPin = value;
   }
@@ -233,6 +237,9 @@ export class PosSignInComponent implements OnInit {
       return;
     }
 
+    this.isLoggingInCashier = true;
+    this.errorMsg = "";
+
     try {
       const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
 
@@ -247,6 +254,7 @@ export class PosSignInComponent implements OnInit {
         cashierResponse?.user_id ?? cashierResponse?.data?.user_id ?? null;
       if (!userId) {
         this.errorMsg = "Failed to get cashier user details";
+        this.isLoggingInCashier = false;
         return;
       }
 
@@ -258,16 +266,18 @@ export class PosSignInComponent implements OnInit {
         userResponse?.username ?? userResponse?.data?.username ?? "";
       if (!username) {
         this.errorMsg = "Failed to get user details";
+        this.isLoggingInCashier = false;
         return;
       }
 
       const payload = { user_login: username, password: this.cashierPin };
 
       this.http.post<any>(this.loginUrl, payload).subscribe({
-        next: (res) => {
+        next: async (res) => {
           const token = res?.data;
           if (!token) {
             this.errorMsg = "Login failed";
+            this.isLoggingInCashier = false;
             return;
           }
 
@@ -275,6 +285,7 @@ export class PosSignInComponent implements OnInit {
           const loggedUserId = decoded?.user_id;
           if (!loggedUserId) {
             this.errorMsg = "Login failed";
+            this.isLoggingInCashier = false;
             return;
           }
 
@@ -282,6 +293,13 @@ export class PosSignInComponent implements OnInit {
           localStorage.setItem("decoded", JSON.stringify(decoded));
           localStorage.setItem("cashier_mode", "true");
           localStorage.setItem("cashier_id", String(this.selectedCashier.id));
+
+          // Check for any active session already open for this cashier on the backend
+          try {
+            await this.sessionService.fetchActiveSession(this.selectedCashier.id);
+          } catch (err) {
+            console.warn('No active session found or error checking active session on login:', err);
+          }
 
           // Persist device-level setup to disk so it survives Wails restarts
           this.deviceConfig.save();
@@ -291,11 +309,13 @@ export class PosSignInComponent implements OnInit {
             next: (navRes) => {
               sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
               this.toasty.success("Cashier login successful");
+              this.isLoggingInCashier = false;
               this.navigateToDashboard();
             },
             error: () => {
               sessionStorage.setItem("UI-navigations", "[]");
               this.toasty.warning("Failed to load user navigation");
+              this.isLoggingInCashier = false;
               this.navigateToDashboard();
             },
           });
@@ -304,11 +324,13 @@ export class PosSignInComponent implements OnInit {
           this.errorMsg = "Invalid password/PIN";
           this.toasty.error("Invalid credentials");
           this.cashierPin = "";
+          this.isLoggingInCashier = false;
         },
       });
     } catch {
       this.errorMsg = "Failed to login. Please try again.";
       this.toasty.error("Login failed");
+      this.isLoggingInCashier = false;
     }
   }
 

@@ -58,11 +58,19 @@ export class CashierSessionService {
         this.activeSessionSubject.next(session);
         this.initializeDrawerAmount(session);
         console.log('✅ Loaded active session from storage:', session);
+        return;
       } catch (error) {
         console.error('❌ Failed to parse stored session:', error);
         localStorage.removeItem('cashier_session');
         this.clearDrawerAmount();
       }
+    }
+
+    const cashierId = this.getCashierId();
+    if (this.isCashierMode() && cashierId) {
+      this.fetchActiveSession(cashierId).catch(() => {
+        this.clearDrawerAmount();
+      });
       return;
     }
 

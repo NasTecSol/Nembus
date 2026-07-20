@@ -1,10 +1,10 @@
 <!-- pos-sign-in.html -->
-<div class="grad-vertical-tb flex h-screen flex-col md:flex-row">
+<div class="grad-vertical-tb min-h-screen flex flex-col lg:flex-row overflow-y-auto">
   <!-- Left container - Dynamic content based on login type -->
-  <div class="flex-box-col h-full w-full gap-5 p-8 md:w-3/3 md:gap-10">
+  <div class="hidden lg:flex flex-box-col h-auto w-full lg:w-5/12 gap-5 p-8 lg:gap-10">
     <!-- Normal Login Left Side -->
     <div *ngIf="!showCashierLogin">
-      <h1 class="text-center text-3xl font-[400] text-white md:text-5xl">
+      <h1 class="text-center text-3xl font-[400] text-white lg:text-4xl xl:text-5xl">
         Need full control over your business operations?
         <br />
         <span class="text-primary font-[800]">NASPOS</span> <br />
@@ -17,57 +17,57 @@
       <div class="text-center">
         <div class="mb-6 flex justify-center">
           <div class="rounded-full bg-white/10 p-8 backdrop-blur-sm">
-            <i class="fas fa-cash-register text-6xl text-white md:text-8xl"></i>
+            <i class="fas fa-cash-register text-6xl text-white lg:text-7xl"></i>
           </div>
         </div>
-        <h1 class="text-3xl font-[400] text-white md:text-5xl mb-4">
+        <h1 class="text-3xl font-[400] text-white lg:text-4xl mb-4">
           <span translate>AUTH.POS_SIGNIN.QUICK_SECURE</span>
           <br />
           <span class="text-primary font-[800]" translate>AUTH.POS_SIGNIN.CASHIER_ACCESS</span>
         </h1>
-        <p class="text-white/80 text-lg md:text-xl mt-4 max-w-md mx-auto" translate>
+        <p class="text-white/80 text-base lg:text-lg mt-4 max-w-md mx-auto" translate>
           AUTH.POS_SIGNIN.FAST_LOGIN_DESC
         </p>
       </div>
 
-      <div class="grid grid-cols-2 gap-6 max-w-md w-full">
+      <div class="grid grid-cols-2 gap-4 max-w-md w-full">
         <div class="text-center">
-          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-4 mb-2">
-            <i class="fas fa-bolt text-3xl text-white"></i>
+          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-3 mb-2">
+            <i class="fas fa-bolt text-2xl text-white"></i>
           </div>
-          <p class="text-white/90 text-sm" translate>AUTH.POS_SIGNIN.QUICK_LOGIN</p>
+          <p class="text-white/90 text-xs sm:text-sm" translate>AUTH.POS_SIGNIN.QUICK_LOGIN</p>
         </div>
         <div class="text-center">
-          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-4 mb-2">
-            <i class="fas fa-shield-alt text-3xl text-white"></i>
+          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-3 mb-2">
+            <i class="fas fa-shield-alt text-2xl text-white"></i>
           </div>
-          <p class="text-white/90 text-sm" translate>AUTH.POS_SIGNIN.SECURE_ACCESS</p>
+          <p class="text-white/90 text-xs sm:text-sm" translate>AUTH.POS_SIGNIN.SECURE_ACCESS</p>
         </div>
         <div class="text-center">
-          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-4 mb-2">
-            <i class="fas fa-users text-3xl text-white"></i>
+          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-3 mb-2">
+            <i class="fas fa-users text-2xl text-white"></i>
           </div>
-          <p class="text-white/90 text-sm" translate>AUTH.POS_SIGNIN.MULTI_CASHIER</p>
+          <p class="text-white/90 text-xs sm:text-sm" translate>AUTH.POS_SIGNIN.MULTI_CASHIER</p>
         </div>
         <div class="text-center">
-          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-4 mb-2">
-            <i class="fas fa-clock text-3xl text-white"></i>
+          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-3 mb-2">
+            <i class="fas fa-clock text-2xl text-white"></i>
           </div>
-          <p class="text-white/90 text-sm" translate>AUTH.POS_SIGNIN.24_7_READY</p>
+          <p class="text-white/90 text-xs sm:text-sm" translate>AUTH.POS_SIGNIN.24_7_READY</p>
         </div>
       </div>
     </div>
 
     <div *ngIf="!showCashierLogin">
-      <img src="../../../../../assets/images/logo-curved.svg" alt="Logo" class="h-50 w-50" />
+      <img src="../../../../../assets/images/logo-curved.svg" alt="Logo" class="h-40 w-40" />
     </div>
   </div>
 
   <!-- Right container -->
   <div
-    class="flex-box-row h-full w-full rounded-t-2xl bg-white p-4 md:p-8 md:w-2/3 md:rounded-tl-[50px] md:rounded-tr-none md:rounded-br-none md:rounded-bl-[50px] overflow-y-auto"
+    class="flex-box-row min-h-screen w-full lg:w-7/12 rounded-t-2xl lg:rounded-t-none bg-white p-4 sm:p-6 md:p-8 lg:rounded-tl-[50px] overflow-y-auto"
   >
-    <div class="flex w-full flex-col justify-center gap-4 p-2 sm:w-3/4 md:gap-8 lg:w-1/2 mx-auto">
+    <div class="flex w-full flex-col justify-center gap-4 p-2 sm:w-3/4 md:gap-6 lg:w-3/4 xl:w-2/3 mx-auto">
       <!-- Normal Login Form -->
       <div *ngIf="!showCashierLogin" class="animate-fadeIn">
         <p class="mb-4 md:mb-6 text-center text-xl md:text-2xl font-semibold md:text-left text-selectedobj">
@@ -127,7 +127,7 @@
       <div *ngIf="showCashierLogin" class="animate-fadeIn">
         <!-- Breadcrumb Progress -->
         <div class="mb-4 md:mb-6">
-          <div class="flex items-center justify-center gap-2 text-xs md:text-sm">
+          <div class="flex items-center justify-center gap-1.5 sm:gap-2 text-xs md:text-sm flex-wrap">
             <span
               class="font-medium"
               [class.text-selectedobj]="cashierStep === 'store'"
@@ -135,7 +135,7 @@
             >
               1. Store
             </span>
-            <i class="fas fa-chevron-right text-gray-300"></i>
+            <i class="fas fa-chevron-right text-gray-300 text-[10px]"></i>
             <span
               class="font-medium"
               [class.text-selectedobj]="cashierStep === 'terminal'"
@@ -143,7 +143,7 @@
             >
               2. Terminal
             </span>
-            <i class="fas fa-chevron-right text-gray-300"></i>
+            <i class="fas fa-chevron-right text-gray-300 text-[10px]"></i>
             <span
               class="font-medium"
               [class.text-selectedobj]="cashierStep === 'cashier'"
@@ -151,7 +151,7 @@
             >
               3. Cashier
             </span>
-            <i class="fas fa-chevron-right text-gray-300"></i>
+            <i class="fas fa-chevron-right text-gray-300 text-[10px]"></i>
             <span
               class="font-medium"
               [class.text-selectedobj]="cashierStep === 'login'"
@@ -161,11 +161,27 @@
             </span>
           </div>
         </div>
+
         <!-- STEP 1: Store Selection -->
         <div *ngIf="cashierStep === 'store'">
-          <p class="mb-3 md:mb-4 text-center text-lg md:text-xl font-semibold text-selectedobj" translate>
-            AUTH.POS_SIGNIN.SELECT_STORE
-          </p>
+          <!-- Top Header with Back Button -->
+          <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-gray-100">
+            <button
+              type="button"
+              (click)="switchToNormalLogin()"
+              class="h-9 px-3 rounded-lg text-xs md:text-sm font-medium text-gray-600 hover:text-selectedobj hover:bg-gray-100 transition-colors flex items-center gap-1.5 shrink-0"
+              title="Back"
+            >
+              <i class="fas fa-arrow-left text-xs"></i>
+              <span>Back</span>
+            </button>
+
+            <h2 class="text-base sm:text-lg font-bold text-selectedobj text-center truncate flex-1" translate>
+              AUTH.POS_SIGNIN.SELECT_STORE
+            </h2>
+
+            <div class="w-16 shrink-0"></div>
+          </div>
 
           <!-- Loading State -->
           <div *ngIf="loadingStores" class="text-center py-6">
@@ -196,25 +212,34 @@
               <p class="text-sm" translate>AUTH.POS_SIGNIN.NO_STORES_FOUND</p>
             </div>
           </div>
-
-          <!-- Back button -->
-          <button
-            class="mt-4 text-xs md:text-sm text-gray-600 hover:text-selectedobj w-full text-center transition-colors duration-150"
-            (click)="switchToNormalLogin()"
-          >
-            ← <span translate>AUTH.POS_SIGNIN.BACK_TO_NORMAL_LOGIN</span>
-          </button>
         </div>
 
         <!-- STEP 2: Terminal Selection -->
         <div *ngIf="cashierStep === 'terminal'">
-          <p class="mb-3 md:mb-4 text-center text-lg md:text-xl font-semibold text-selectedobj" translate>
-            AUTH.POS_SIGNIN.SELECT_TERMINAL
-          </p>
+          <!-- Top Header with Back Button -->
+          <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-gray-100">
+            <button
+              type="button"
+              (click)="goBackCashierStep()"
+              class="h-9 px-3 rounded-lg text-xs md:text-sm font-medium text-gray-600 hover:text-selectedobj hover:bg-gray-100 transition-colors flex items-center gap-1.5 shrink-0"
+              title="Back"
+            >
+              <i class="fas fa-arrow-left text-xs"></i>
+              <span>Back</span>
+            </button>
 
-          <div class="mb-3 p-2 bg-gray-50 rounded-lg border border-gray-200">
-            <p class="text-xs text-gray-500" translate>AUTH.POS_SIGNIN.SELECTED_STORE</p>
-            <p class="text-sm font-semibold text-gray-800">{{ selectedStore?.name }}</p>
+            <h2 class="text-base sm:text-lg font-bold text-selectedobj text-center truncate flex-1" translate>
+              AUTH.POS_SIGNIN.SELECT_TERMINAL
+            </h2>
+
+            <div class="w-16 shrink-0"></div>
+          </div>
+
+          <div class="mb-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
+            <div class="flex items-center justify-between text-xs sm:text-sm gap-2">
+              <span class="text-gray-500 font-medium shrink-0" translate>AUTH.POS_SIGNIN.SELECTED_STORE</span>
+              <span class="font-semibold text-gray-800 truncate text-end">{{ selectedStore?.name }}</span>
+            </div>
           </div>
 
           <!-- Loading State -->
@@ -248,30 +273,37 @@
               <p class="text-sm" translate>AUTH.POS_SIGNIN.NO_TERMINALS_FOUND</p>
             </div>
           </div>
-
-          <!-- Back button -->
-          <button
-            class="mt-4 text-xs md:text-sm text-gray-600 hover:text-selectedobj w-full text-center transition-colors duration-150"
-            (click)="goBackCashierStep()"
-          >
-            ← <span translate>AUTH.POS_SIGNIN.BACK_TO_STORE_SELECTION</span>
-          </button>
         </div>
 
         <!-- STEP 3: Cashier Selection -->
         <div *ngIf="cashierStep === 'cashier'">
-          <p class="mb-3 md:mb-4 text-center text-lg md:text-xl font-semibold text-selectedobj" translate>
-            AUTH.POS_SIGNIN.SELECT_CASHIER
-          </p>
+          <!-- Top Header with Back Button -->
+          <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-gray-100">
+            <button
+              type="button"
+              (click)="goBackCashierStep()"
+              class="h-9 px-3 rounded-lg text-xs md:text-sm font-medium text-gray-600 hover:text-selectedobj hover:bg-gray-100 transition-colors flex items-center gap-1.5 shrink-0"
+              title="Back"
+            >
+              <i class="fas fa-arrow-left text-xs"></i>
+              <span>Back</span>
+            </button>
 
-          <div class="mb-3 p-2 bg-gray-50 rounded-lg border border-gray-200 space-y-1">
-            <div class="flex justify-between text-xs">
-              <span class="text-gray-500" translate>AUTH.POS_SIGNIN.STORE_LABEL</span>
-              <span class="font-semibold text-gray-800">{{ selectedStore?.name }}</span>
+            <h2 class="text-base sm:text-lg font-bold text-selectedobj text-center truncate flex-1" translate>
+              AUTH.POS_SIGNIN.SELECT_CASHIER
+            </h2>
+
+            <div class="w-16 shrink-0"></div>
+          </div>
+
+          <div class="mb-3 p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-2">
+            <div class="flex items-center justify-between text-xs sm:text-sm gap-2">
+              <span class="text-gray-500 font-medium shrink-0" translate>AUTH.POS_SIGNIN.STORE_LABEL</span>
+              <span class="font-semibold text-gray-800 truncate text-end">{{ selectedStore?.name }}</span>
             </div>
-            <div class="flex justify-between text-xs">
-              <span class="text-gray-500" translate>AUTH.POS_SIGNIN.TERMINAL_LABEL</span>
-              <span class="font-semibold text-gray-800">{{ selectedTerminal?.terminal_name }}</span>
+            <div class="flex items-center justify-between text-xs sm:text-sm gap-2">
+              <span class="text-gray-500 font-medium shrink-0" translate>AUTH.POS_SIGNIN.TERMINAL_LABEL</span>
+              <span class="font-semibold text-gray-800 truncate text-end" [title]="selectedTerminal?.terminal_name">{{ selectedTerminal?.terminal_name }}</span>
             </div>
           </div>
 
@@ -304,30 +336,37 @@
               <p class="text-sm" translate>AUTH.POS_SIGNIN.NO_CASHIERS_FOUND</p>
             </div>
           </div>
-
-          <!-- Back button -->
-          <button
-            class="mt-4 text-xs md:text-sm text-gray-600 hover:text-selectedobj w-full text-center transition-colors duration-150"
-            (click)="goBackCashierStep()"
-          >
-            ← <span translate>AUTH.POS_SIGNIN.BACK_TO_TERMINAL_SELECTION</span>
-          </button>
         </div>
 
         <!-- STEP 4: Login with PIN/Password -->
         <div *ngIf="cashierStep === 'login'">
-          <p class="mb-3 md:mb-4 text-center text-lg md:text-xl font-semibold text-selectedobj" translate>
-            AUTH.POS_SIGNIN.ENTER_PASSWORD
-          </p>
+          <!-- Top Header with Back Button -->
+          <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-gray-100">
+            <button
+              type="button"
+              (click)="goBackCashierStep()"
+              class="h-9 px-3 rounded-lg text-xs md:text-sm font-medium text-gray-600 hover:text-selectedobj hover:bg-gray-100 transition-colors flex items-center gap-1.5 shrink-0"
+              title="Back"
+            >
+              <i class="fas fa-arrow-left text-xs"></i>
+              <span>Back</span>
+            </button>
 
-          <div class="mb-4 p-2 bg-gray-50 rounded-lg border border-gray-200 space-y-1">
-            <div class="flex justify-between text-xs">
-              <span class="text-gray-500" translate>AUTH.POS_SIGNIN.CASHIER_LABEL</span>
-              <span class="font-semibold text-gray-800">{{ selectedCashier?.cashier_code }}</span>
+            <h2 class="text-base sm:text-lg font-bold text-selectedobj text-center truncate flex-1" translate>
+              AUTH.POS_SIGNIN.ENTER_PASSWORD
+            </h2>
+
+            <div class="w-16 shrink-0"></div>
+          </div>
+
+          <div class="mb-4 p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-2">
+            <div class="flex items-center justify-between text-xs sm:text-sm gap-2">
+              <span class="text-gray-500 font-medium shrink-0" translate>AUTH.POS_SIGNIN.CASHIER_LABEL</span>
+              <span class="font-semibold text-gray-800 truncate text-end">{{ selectedCashier?.cashier_code }}</span>
             </div>
-            <div class="flex justify-between text-xs">
-              <span class="text-gray-500" translate>AUTH.POS_SIGNIN.TERMINAL_LABEL</span>
-              <span class="font-semibold text-gray-800">{{ selectedTerminal?.terminal_name }}</span>
+            <div class="flex items-center justify-between text-xs sm:text-sm gap-2">
+              <span class="text-gray-500 font-medium shrink-0" translate>AUTH.POS_SIGNIN.TERMINAL_LABEL</span>
+              <span class="font-semibold text-gray-800 truncate text-end" [title]="selectedTerminal?.terminal_name">{{ selectedTerminal?.terminal_name }}</span>
             </div>
           </div>
 
@@ -335,7 +374,7 @@
           <div class="mb-3 md:mb-4">
             <input
               type="password"
-              class="login-input-field w-full text-sm md:text-base"
+              class="login-input-field w-full text-sm md:text-base text-center font-mono tracking-widest"
               [placeholder]="'AUTH.POS_SIGNIN.PLACEHOLDER_PASSWORD' | translate"
               [(ngModel)]="cashierPin"
               (ngModelChange)="onPinChange($event)"
@@ -349,7 +388,7 @@
               *ngFor="let num of [1,2,3,4,5,6,7,8,9]"
               type="button"
               (click)="addDigit(num.toString())"
-              class="h-12 md:h-14 rounded-lg bg-gray-100 hover:bg-gray-200 text-lg md:text-xl font-semibold transition-colors duration-150"
+              class="h-12 md:h-14 rounded-lg bg-gray-100 hover:bg-gray-200 active:bg-gray-300 text-lg md:text-xl font-semibold transition-colors duration-150"
             >
               {{ num }}
             </button>
@@ -357,7 +396,7 @@
             <button
               type="button"
               (click)="clearPin()"
-              class="h-12 md:h-14 rounded-lg bg-red-100 hover:bg-red-200 text-red-600 text-xs md:text-sm font-semibold transition-colors duration-150"
+              class="h-12 md:h-14 rounded-lg bg-red-100 hover:bg-red-200 active:bg-red-300 text-red-600 text-xs md:text-sm font-semibold transition-colors duration-150"
               translate
             >
               AUTH.POS_SIGNIN.CLEAR
@@ -366,7 +405,7 @@
             <button
               type="button"
               (click)="addDigit('0')"
-              class="h-12 md:h-14 rounded-lg bg-gray-100 hover:bg-gray-200 text-lg md:text-xl font-semibold transition-colors duration-150"
+              class="h-12 md:h-14 rounded-lg bg-gray-100 hover:bg-gray-200 active:bg-gray-300 text-lg md:text-xl font-semibold transition-colors duration-150"
             >
               0
             </button>
@@ -374,7 +413,7 @@
             <button
               type="button"
               (click)="deleteLastDigit()"
-              class="h-12 md:h-14 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600 font-semibold transition-colors duration-150"
+              class="h-12 md:h-14 rounded-lg bg-gray-100 hover:bg-gray-200 active:bg-gray-300 text-gray-600 font-semibold transition-colors duration-150"
             >
               <i class="fas fa-backspace text-sm md:text-base"></i>
             </button>
@@ -382,30 +421,25 @@
 
           <!-- Login Button -->
           <button
-            class="btn-primary w-full text-sm md:text-base"
+            class="btn-primary w-full text-sm md:text-base flex items-center justify-center gap-2"
             (click)="onCashierLogin()"
-            [disabled]="!cashierPin || cashierPin.length === 0"
-            [class.opacity-50]="!cashierPin || cashierPin.length === 0"
-            [class.cursor-not-allowed]="!cashierPin || cashierPin.length === 0"
+            [disabled]="!cashierPin || cashierPin.length === 0 || isLoggingInCashier"
+            [class.opacity-50]="!cashierPin || cashierPin.length === 0 || isLoggingInCashier"
+            [class.cursor-not-allowed]="!cashierPin || cashierPin.length === 0 || isLoggingInCashier"
           >
-            <i class="fas fa-sign-in-alt mr-2"></i>
-            <span translate>AUTH.POS_SIGNIN.SIGN_IN_BUTTON</span>
+            <i *ngIf="!isLoggingInCashier" class="fas fa-sign-in-alt me-1"></i>
+            <i *ngIf="isLoggingInCashier" class="fas fa-spinner fa-spin me-1"></i>
+            <span *ngIf="!isLoggingInCashier" translate>AUTH.POS_SIGNIN.SIGN_IN_BUTTON</span>
+            <span *ngIf="isLoggingInCashier">Signing In...</span>
           </button>
 
-          <p *ngIf="errorMsg" class="text-red-500 mt-2 md:mt-3 text-center text-xs md:text-sm">
+          <p *ngIf="errorMsg" class="text-red-500 mt-2 md:mt-3 text-center text-xs md:text-sm font-medium">
             {{ errorMsg }}
           </p>
-
-          <!-- Back button -->
-          <button
-            class="mt-4 text-xs md:text-sm text-gray-600 hover:text-selectedobj w-full text-center transition-colors duration-150"
-            (click)="goBackCashierStep()"
-          >
-            ← <span translate>AUTH.POS_SIGNIN.BACK_TO_CASHIER_SELECTION</span>
-          </button>
         </div>
       </div>
     </div>
   </div>
 </div>
+
 
