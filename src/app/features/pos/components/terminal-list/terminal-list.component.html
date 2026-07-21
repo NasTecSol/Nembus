@@ -1,10 +1,487 @@
-<section>
+<section class="animate-fade-in">
   <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>POS.TERMINAL_LIST</h2>
+    
+    <!-- Page Header -->
+    <div class="mb-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <h2 translate>POS.TERMINAL_LIST</h2>
+        <p class="text-xs text-gray-500 mt-0.5">
+          Manage point of sale registers, device hardware configurations, and store terminal assignments.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button 
+          (click)="loadTerminals()" 
+          class="btn-submit border border-gray-200 text-gray-700 bg-white hover:bg-slate-50 flex items-center gap-2 shadow-sm text-xs font-semibold py-2 px-3 rounded-lg"
+          [disabled]="isLoading"
+        >
+          <i class="fas fa-sync-alt" [class.fa-spin]="isLoading"></i>
+          <span>Refresh</span>
+        </button>
+
+        <button 
+          (click)="addTerminal()" 
+          class="btn-submit flex items-center gap-2 shadow-sm text-xs font-semibold py-2 px-4 rounded-lg"
+        >
+          <i class="fas fa-plus-circle"></i>
+          <span translate>POS.ADD_TERMINAL</span>
+        </button>
+      </div>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Terminal List Component - Submenu ID: {{ submenuId }}, Code: {{ submenuCode }}</p>
+
+    <!-- KPI Metric Summary Cards -->
+    <div class="mb-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <!-- Total Terminals -->
+      <div class="dashboard-card bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+        <div class="space-y-1">
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Total Terminals</span>
+          <div class="text-xl font-extrabold text-gray-800">
+            {{ totalCount }} <span class="text-xs font-semibold text-gray-500">Devices</span>
+          </div>
+          <span class="text-xs text-gray-500 font-medium">Configured in store network</span>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-slate-100 text-[#3A4D62] flex items-center justify-center text-lg shrink-0">
+          <i class="fas fa-cash-register"></i>
+        </div>
+      </div>
+
+      <!-- Active Terminals -->
+      <div class="dashboard-card bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+        <div class="space-y-1">
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Active Terminals</span>
+          <div class="text-xl font-extrabold text-emerald-600">
+            {{ activeCount }} <span class="text-xs font-semibold text-gray-500">Terminals</span>
+          </div>
+          <span class="text-xs text-emerald-600 font-medium">Ready for cashier sessions</span>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
+          <i class="fas fa-check-circle"></i>
+        </div>
+      </div>
+
+      <!-- Inactive Terminals -->
+      <div class="dashboard-card bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+        <div class="space-y-1">
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Inactive / Disabled</span>
+          <div class="text-xl font-extrabold text-gray-400">
+            {{ inactiveCount }} <span class="text-xs font-semibold text-gray-400">Terminals</span>
+          </div>
+          <span class="text-xs text-gray-400 font-medium">Disabled or offline</span>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-gray-100 text-gray-500 flex items-center justify-center text-lg shrink-0">
+          <i class="fas fa-power-off"></i>
+        </div>
+      </div>
     </div>
+
+    <!-- Toolbar: Search, Store Indicator & Status -->
+    <div class="mb-4 bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+      <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center flex-wrap flex-grow">
+        
+        <!-- Search input -->
+        <div class="relative w-full sm:w-80">
+          <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+          <input 
+            type="text" 
+            [(ngModel)]="searchKeyword" 
+            (ngModelChange)="applyFilters()"
+            placeholder="Search Terminal Code, Name, Device ID..." 
+            class="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary placeholder:text-gray-300"
+          />
+        </div>
+
+        <!-- Store Indicator (Driven by top header store selector) -->
+        <div class="flex items-center gap-1.5 text-xs font-semibold text-[#3A4D62]">
+          <i class="fas fa-store text-emerald-600"></i>
+          <span class="text-gray-500 uppercase">Store:</span>
+          <span class="text-black font-bold">{{ selectedStore?.name || 'All Stores' }}</span>
+        </div>
+
+        <!-- Status Filter -->
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">Status:</span>
+          <select 
+            [(ngModel)]="statusFilter" 
+            (change)="applyFilters()"
+            class="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-primary"
+          >
+            <option value="all">All Statuses</option>
+            <option value="active">Active Only</option>
+            <option value="inactive">Inactive Only</option>
+          </select>
+        </div>
+
+      </div>
+
+      <div class="text-xs font-semibold text-[#3A4D62] self-end md:self-auto whitespace-nowrap">
+        Showing <span class="text-black font-bold">{{ filteredTerminals.length }}</span> of {{ terminals.length }}
+      </div>
+    </div>
+
+    <!-- Loading State -->
+    <div *ngIf="isLoading" class="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-sm">
+      <i class="fas fa-spinner fa-spin text-4xl text-primary mb-3"></i>
+      <p class="text-gray-500 font-medium" translate>COMMON.LOADING</p>
+    </div>
+
+    <!-- Empty State -->
+    <div *ngIf="!isLoading && filteredTerminals.length === 0" class="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-sm">
+      <div class="w-16 h-16 bg-[#87888C1A] text-[#3A4D62] rounded-full flex items-center justify-center mb-4">
+        <i class="fas fa-cash-register text-2xl"></i>
+      </div>
+      <h3 class="text-lg font-bold text-gray-800 mb-1">No Terminals Found</h3>
+      <p class="text-xs text-gray-400 max-w-sm text-center mb-4">
+        No POS terminals found for {{ selectedStore ? selectedStore.name : 'the selected store' }}. Click below to add a new terminal.
+      </p>
+      <button (click)="addTerminal()" class="btn-submit text-xs font-semibold py-2 px-4 rounded-lg">
+        <i class="fas fa-plus-circle mr-1"></i>
+        <span>Add POS Terminal</span>
+      </button>
+    </div>
+
+    <!-- Terminal Table -->
+    <div *ngIf="!isLoading && filteredTerminals.length > 0" class="dashboard-card overflow-x-auto rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+      <table class="data-table w-full">
+        <thead>
+          <tr class="text-dark-bold-lg">
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70">Terminal Code</th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70">Terminal Name</th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70">Store Assignment</th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70">Device ID</th>
+            <th class="text-center pb-4 border-b border-gray-200/70">Status</th>
+            <th class="text-center pb-4 border-b border-gray-200/70">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of filteredTerminals" class="hoverable-row text-[#666666]">
+            
+            <!-- Terminal Code -->
+            <td class="font-semibold text-[#3A4D62] rounded-s-lg text-left rtl:text-right border-b border-gray-150/70 py-4">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full" [ngClass]="item.is_active ? 'bg-emerald-500' : 'bg-gray-300'"></span>
+                <span class="font-bold text-black font-mono">{{ item.terminal_code }}</span>
+              </div>
+            </td>
+
+            <!-- Terminal Name -->
+            <td class="text-left rtl:text-right border-b border-gray-150/70 py-4 font-semibold text-black">
+              {{ item.terminal_name }}
+            </td>
+
+            <!-- Store Assignment (Resolved by store_id) -->
+            <td class="text-left rtl:text-right border-b border-gray-150/70 py-4">
+              <span class="block font-semibold text-black">{{ item.store_name }}</span>
+              <span class="block text-xs text-gray-400" *ngIf="item.store_code">Code: {{ item.store_code }}</span>
+            </td>
+
+            <!-- Device ID -->
+            <td class="text-left rtl:text-right border-b border-gray-150/70 py-4 font-mono text-xs">
+              <span class="block font-bold text-gray-800">{{ item.device_id }}</span>
+            </td>
+
+            <!-- Status Pill Badge -->
+            <td class="border-b border-gray-150/70 py-4 text-center">
+              <span 
+                class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border"
+                [ngClass]="item.is_active ? 'bg-emerald-50 text-emerald-800 border-emerald-100' : 'bg-gray-50 text-gray-700 border-gray-200'"
+              >
+                {{ item.is_active ? 'Active' : 'Inactive' }}
+              </span>
+            </td>
+
+            <!-- Actions -->
+            <td class="rounded-e-lg border-b border-gray-150/70 py-4 text-center">
+              <div class="flex items-center justify-center gap-1">
+                <!-- View Details -->
+                <button 
+                  (click)="viewDetails(item)"
+                  class="p-2 text-gray-400 hover:text-[#3A4D62] hover:bg-gray-50 rounded-lg transition-colors"
+                  title="View Details"
+                >
+                  <i class="fas fa-eye text-sm"></i>
+                </button>
+
+                <!-- Edit Terminal -->
+                <button 
+                  (click)="editTerminal(item, $event)"
+                  class="p-2 text-gray-400 hover:text-primary hover:bg-slate-50 rounded-lg transition-colors"
+                  title="Edit Terminal"
+                >
+                  <i class="fas fa-pen text-sm"></i>
+                </button>
+
+                <!-- Toggle Active -->
+                <button 
+                  (click)="toggleStatus(item, $event)"
+                  class="p-2 text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors"
+                  [title]="item.is_active ? 'Deactivate Terminal' : 'Activate Terminal'"
+                >
+                  <i [class]="'fas ' + (item.is_active ? 'fa-toggle-on text-emerald-600' : 'fa-toggle-off text-gray-400') + ' text-base'"></i>
+                </button>
+
+                <!-- Delete Terminal -->
+                <button 
+                  (click)="confirmDelete(item, $event)"
+                  class="p-2 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                  title="Delete Terminal"
+                >
+                  <i class="fas fa-trash-alt text-sm"></i>
+                </button>
+              </div>
+            </td>
+
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
   </div>
 </section>
+
+<!-- Edit Terminal Modal -->
+<div *ngIf="editingTerminal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
+  <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-gray-100 flex flex-col max-h-[90vh]">
+    
+    <!-- Modal Header -->
+    <div class="p-6 border-b border-gray-100 flex items-center justify-between bg-slate-50">
+      <div>
+        <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+          <i class="fas fa-pen-to-square text-primary"></i>
+          <span>Edit POS Terminal</span>
+        </h3>
+        <p class="text-xs text-gray-400 font-mono mt-0.5">
+          {{ editingTerminal.terminal_code }} &bull; {{ editingTerminal.terminal_name }}
+        </p>
+      </div>
+
+      <button (click)="closeEditModal()" class="text-gray-400 hover:text-gray-600 p-2">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <!-- Modal Form Body -->
+    <div class="p-6 space-y-4 text-sm text-gray-700 overflow-y-auto flex-grow">
+      
+      <!-- Select Store -->
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-bold uppercase tracking-wider text-gray-600">Assigned Store <span class="text-rose-500">*</span></label>
+        <select
+          [(ngModel)]="editStoreId"
+          (change)="onEditStoreChange()"
+          class="border border-gray-200 rounded-lg p-2.5 text-xs text-gray-800 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-primary font-medium"
+        >
+          <option *ngFor="let store of stores" [value]="store.id">
+            {{ store.name }} ({{ store.code }})
+          </option>
+        </select>
+      </div>
+
+      <!-- Terminal Code & Name Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-bold uppercase tracking-wider text-gray-600">Terminal Code <span class="text-rose-500">*</span></label>
+          <input
+            type="text"
+            [(ngModel)]="editTerminalCode"
+            placeholder="e.g. TRM-001"
+            class="border border-gray-200 rounded-lg p-2.5 text-xs text-gray-800 font-mono focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-bold uppercase tracking-wider text-gray-600">Terminal Name <span class="text-rose-500">*</span></label>
+          <input
+            type="text"
+            [(ngModel)]="editTerminalName"
+            placeholder="e.g. Counter Register 01"
+            class="border border-gray-200 rounded-lg p-2.5 text-xs text-gray-800 focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+        </div>
+      </div>
+
+      <!-- Device ID -->
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-bold uppercase tracking-wider text-gray-600">Device ID / Hardware MAC <span class="text-rose-500">*</span></label>
+        <input
+          type="text"
+          [(ngModel)]="editDeviceId"
+          placeholder="e.g. DEV-88492-X1"
+          class="border border-gray-200 rounded-lg p-2.5 text-xs text-gray-800 font-mono focus:outline-none focus:ring-1 focus:ring-primary"
+        />
+      </div>
+
+      <!-- Active Checkbox -->
+      <div class="flex items-center gap-2 pt-1">
+        <input
+          type="checkbox"
+          [(ngModel)]="editIsActive"
+          id="editIsActive"
+          class="accent-primary h-4 w-4 rounded cursor-pointer"
+        />
+        <label for="editIsActive" class="text-xs font-semibold text-gray-700 cursor-pointer">
+          Terminal Active & Enabled for Cashier Sessions
+        </label>
+      </div>
+
+      <!-- Store Payment Options -->
+      <div class="border-t border-gray-100 pt-4 space-y-2">
+        <label class="text-xs font-bold uppercase tracking-wider text-gray-600 block">Accepted Payment Options (Store Configured)</label>
+
+        <div *ngIf="editPaymentOptions.length > 0" class="grid grid-cols-2 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
+          <div *ngFor="let opt of editPaymentOptions; let i = index" class="flex items-center gap-2">
+            <input 
+              type="checkbox" 
+              [id]="'editPayOpt_' + i" 
+              [(ngModel)]="opt.selected" 
+              [name]="'editPayOpt_' + i" 
+              class="accent-primary w-4 h-4 cursor-pointer" 
+            />
+            <label [for]="'editPayOpt_' + i" class="text-xs font-semibold text-gray-800 flex items-center gap-1.5 cursor-pointer">
+              <i [class]="'fas ' + (opt.icon || 'fa-credit-card') + ' text-emerald-600'"></i>
+              <span>{{ opt.name }}</span>
+            </label>
+          </div>
+        </div>
+
+        <div *ngIf="editPaymentOptions.length === 0" class="text-xs text-gray-400 p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
+          No payment methods configured for this store.
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Modal Footer -->
+    <div class="p-6 border-t border-gray-100 bg-slate-50 flex items-center justify-end gap-3">
+      <button 
+        (click)="closeEditModal()" 
+        class="btn-submit border border-gray-300 text-gray-700 bg-white"
+        [disabled]="isUpdating"
+      >
+        <span>Cancel</span>
+      </button>
+
+      <button 
+        (click)="saveTerminalUpdate()" 
+        class="btn-submit border border-primary text-white bg-primary hover:bg-primary/90"
+        [disabled]="isUpdating"
+      >
+        <i class="fas fa-spinner fa-spin mr-1" *ngIf="isUpdating"></i>
+        <span>Save Changes</span>
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Terminal Details Modal -->
+<div *ngIf="selectedTerminal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
+  <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-gray-100">
+    
+    <!-- Modal Header -->
+    <div class="p-6 border-b border-gray-100 flex items-center justify-between bg-slate-50">
+      <div>
+        <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+          <i class="fas fa-cash-register text-gray-400"></i>
+          <span>{{ selectedTerminal.terminal_name }}</span>
+        </h3>
+        <p class="text-xs text-gray-400 font-mono mt-0.5">
+          {{ selectedTerminal.terminal_code }} &bull; {{ selectedTerminal.device_id }}
+        </p>
+      </div>
+
+      <button (click)="closeDetails()" class="text-gray-400 hover:text-gray-600 p-2">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <!-- Modal Body -->
+    <div class="p-6 space-y-4 text-sm text-gray-700">
+      
+      <!-- Status Box -->
+      <div class="flex items-center justify-between p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+        <span class="text-xs font-bold text-gray-400 uppercase">Operational Status</span>
+        <span 
+          class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold border"
+          [ngClass]="selectedTerminal.is_active ? 'bg-emerald-50 text-emerald-800 border-emerald-100' : 'bg-gray-50 text-gray-700 border-gray-200'"
+        >
+          {{ selectedTerminal.is_active ? 'Active' : 'Inactive' }}
+        </span>
+      </div>
+
+      <!-- Details List -->
+      <div class="space-y-2 text-xs">
+        <div class="flex justify-between py-2 border-b border-gray-100">
+          <span class="text-gray-500">Terminal Code:</span>
+          <span class="font-mono font-bold text-gray-800">{{ selectedTerminal.terminal_code }}</span>
+        </div>
+
+        <div class="flex justify-between py-2 border-b border-gray-100">
+          <span class="text-gray-500">Terminal Name:</span>
+          <span class="font-bold text-gray-800">{{ selectedTerminal.terminal_name }}</span>
+        </div>
+
+        <div class="flex justify-between py-2 border-b border-gray-100">
+          <span class="text-gray-500">Assigned Store:</span>
+          <span class="font-bold text-gray-800">{{ selectedTerminal.store_name }}</span>
+        </div>
+
+        <div class="flex justify-between py-2 border-b border-gray-100">
+          <span class="text-gray-500">Device ID / Hardware MAC:</span>
+          <span class="font-mono font-bold text-gray-800">{{ selectedTerminal.device_id }}</span>
+        </div>
+
+        <div class="flex justify-between py-2" *ngIf="selectedTerminal.created_at">
+          <span class="text-gray-500">Created Date:</span>
+          <span class="text-gray-700">{{ formatDate(selectedTerminal.created_at) }}</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Modal Footer -->
+    <div class="p-6 border-t border-gray-100 bg-slate-50 flex items-center justify-end">
+      <button (click)="closeDetails()" class="btn-submit border border-gray-300 text-gray-700 bg-white">
+        <span>Close</span>
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div *ngIf="deletingTerminal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
+  <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-100">
+    
+    <div class="p-6 border-b border-gray-100 bg-slate-50 flex items-center justify-between">
+      <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+        <i class="fas fa-trash-alt text-rose-500"></i>
+        <span>Delete Terminal</span>
+      </h3>
+      <button (click)="closeDeleteModal()" class="text-gray-400 hover:text-gray-600">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <div class="p-6 text-xs text-gray-600 space-y-2">
+      <p>
+        Are you sure you want to delete POS terminal <strong class="font-mono text-black">{{ deletingTerminal.terminal_code }}</strong> ({{ deletingTerminal.terminal_name }})?
+      </p>
+      <p class="text-rose-600 font-semibold">
+        This will remove the terminal from the store configuration.
+      </p>
+    </div>
+
+    <div class="p-6 border-t border-gray-100 bg-slate-50 flex items-center justify-end gap-3">
+      <button (click)="closeDeleteModal()" class="btn-submit border border-gray-300 text-gray-700 bg-white" [disabled]="isDeleting">
+        <span>Cancel</span>
+      </button>
+
+      <button (click)="executeDelete()" class="btn-submit border border-rose-600 text-white bg-rose-600 hover:bg-rose-700" [disabled]="isDeleting">
+        <i class="fas fa-spinner fa-spin mr-1" *ngIf="isDeleting"></i>
+        <span>Confirm Delete</span>
+      </button>
+    </div>
+
+  </div>
+</div>
