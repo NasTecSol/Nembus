@@ -1,4 +1,18 @@
 {
+  "COMMON": {
+    "LOADING": "جاري التحميل...",
+    "CANCEL": "إلغاء",
+    "SAVE": "حفظ",
+    "DELETE": "حذف",
+    "SEARCH": "بحث...",
+    "REFRESH": "تحديث",
+    "EXPORT": "تصدير",
+    "ACTIONS": "إجراءات",
+    "STATUS": "الحالة",
+    "ACTIVE": "نشط",
+    "INACTIVE": "غير نشط",
+    "NO_DATA": "لا توجد بيانات"
+  },
   "SIGNIN": {
     "TITLE": "تسجيل الدخول",
     "EMAIL": "البريد الإلكتروني",
@@ -747,6 +761,9 @@
   "role_builder.permission_count.permissions": "{{count}} صلاحيات",
   "role_builder.permission_count.submenus": "{{count}} قوائم فرعية",
   "POS": {
+    "TRANSACTION_LIST": "قائمة معاملات نقاط البيع",
+    "TERMINAL_LIST": "قائمة أجهزة نقاط البيع",
+    "ADD_TERMINAL": "إضافة جهاز نقطة بيع",
     "HEADER": {
       "HOME": "الرئيسية",
       "CASH_COLLECTION": "تحصيل النقد",

@@ -1,4 +1,18 @@
 {
+  "COMMON": {
+    "LOADING": "Loading...",
+    "CANCEL": "Cancel",
+    "SAVE": "Save",
+    "DELETE": "Delete",
+    "SEARCH": "Search...",
+    "REFRESH": "Refresh",
+    "EXPORT": "Export",
+    "ACTIONS": "Actions",
+    "STATUS": "Status",
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive",
+    "NO_DATA": "No data found"
+  },
   "SIGNIN": {
     "TITLE": "Sign-in",
     "EMAIL": "Email",
@@ -808,6 +822,9 @@
   "role_builder.permission_count.permissions": "{{count}} permissions",
   "role_builder.permission_count.submenus": "{{count}} submenus",
   "POS": {
+    "TRANSACTION_LIST": "POS Transactions List",
+    "TERMINAL_LIST": "POS Terminals List",
+    "ADD_TERMINAL": "Add POS Terminal",
     "HEADER": {
       "HOME": "Home",
       "CASH_COLLECTION": "Cash Collection",
