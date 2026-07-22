@@ -1070,7 +1070,58 @@
     "PERMISSIONS_UPDATED": "تم تحديث الصلاحيات بنجاح",
     "ERROR_SAVING": "حدث خطأ أثناء حفظ الصلاحيات. يرجى المحاولة مرة أخرى."
   },
+  "UOM": {
+    "TITLE": "وحدات القياس",
+    "SUBTITLE": "إدارة الوحدات المستخدمة في المنتجات والمخزون وأوامر الشراء.",
+    "ADD_UOM": "إضافة وحدة قياس",
+    "EDIT": "تعديل",
+    "SEARCH_PLACEHOLDER": "البحث بالاسم أو الكود أو الرمز...",
+    "REFRESH": "تحديث",
+    "LOADING": "جاري تحميل وحدات القياس...",
+    "SHOWING": "عرض {{from}}–{{to}} من {{total}} وحدة",
+    "NAV": {
+      "PRODUCT_LIST": "قائمة المنتجات",
+      "ADD_PRODUCT": "إضافة منتج",
+      "PRODUCT_IMPORT": "استيراد المنتجات"
+    },
+    "TABLE": {
+      "NAME": "الاسم",
+      "CODE": "الكود",
+      "TYPE": "النوع",
+      "DECIMAL_PLACES": "المنازل العشرية",
+      "STATUS": "الحالة",
+      "ACTIONS": "الإجراءات"
+    },
+    "STATUS": {
+      "ACTIVE": "نشط",
+      "INACTIVE": "غير نشط"
+    },
+    "EMPTY": {
+      "TITLE": "لا توجد وحدات قياس",
+      "SUBTITLE": "أضف أول وحدة للبدء."
+    },
+    "FORM": {
+      "NAME": "الاسم",
+      "NAME_PLACEHOLDER": "مثال: كيلوغرام",
+      "CODE": "الكود",
+      "CODE_PLACEHOLDER": "مثال: KG",
+      "TYPE": "النوع",
+      "DECIMAL_PLACES": "المنازل العشرية",
+      "ACTIVE": "نشط",
+      "PACKAGING_TEMPLATE": "قالب التعبئة",
+      "PACKAGING_TEMPLATE_HINT": "اختر قالباً لتحديد تدرج تحويل وحدة القياس."
+    },
+    "MODAL": {
+      "ADD_TITLE": "إضافة وحدة قياس",
+      "EDIT_TITLE": "تعديل وحدة القياس",
+      "SUBTITLE": "أدخل تفاصيل الوحدة.",
+      "CANCEL": "إلغاء",
+      "SAVE": "حفظ",
+      "SAVING": "جاري الحفظ..."
+    }
+  },
   "STOCK_LEVELS": {
+
     "QUICK_ACTIONS": {
       "ADJUST": "تعديل المخزون",
       "TRANSFER": "بدء النقل",
