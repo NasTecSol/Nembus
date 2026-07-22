@@ -3,11 +3,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { OnInit } from '@angular/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-setup',
     standalone: true,
-    imports: [CommonModule, FormsModule],
+    imports: [CommonModule, FormsModule, TranslateModule],
     templateUrl: './setup.component.html',
     // styleUrl: './setup.component.scss'
 })
@@ -17,6 +18,7 @@ export class SetupComponent implements OnInit {
     tenants: any[] = [];
     selectedTenant: any = null;
     searchSlug: string = '';
+    selectedLanguage: 'en' | 'ar' = 'en';
 
     dbConfig = {
         username: 'postgres',
@@ -25,9 +27,15 @@ export class SetupComponent implements OnInit {
         port: 5432
     };
 
-    constructor(private router: Router) { }
+    constructor(
+        private router: Router,
+        private translateService: TranslateService
+    ) { }
 
     async ngOnInit() {
+        const saved = (localStorage.getItem('app_language') as 'en' | 'ar') || 'en';
+        this.selectedLanguage = saved;
+
         // @ts-ignore
         if (window.go && window.go.main && window.go.main.App) {
             // @ts-ignore
@@ -36,6 +44,15 @@ export class SetupComponent implements OnInit {
                 this.navigateToLogin();
             }
         }
+    }
+
+    changeLanguage(lang: 'en' | 'ar') {
+        this.selectedLanguage = lang;
+        localStorage.setItem('app_language', lang);
+        this.translateService.use(lang);
+        const htmlTag = document.documentElement;
+        htmlTag.setAttribute('lang', lang);
+        htmlTag.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
     }
 
     nextStep() {

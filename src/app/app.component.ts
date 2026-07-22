@@ -1,10 +1,11 @@
 // app.component.ts
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, Inject, OnInit } from '@angular/core';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
 import { DeviceConfigService } from './core/services/device-config.service';
 import { filter } from 'rxjs/operators';
 import { environment } from '../environments/environment';
+import { TranslateService } from '@ngx-translate/core';
 
 @Component({
   selector: 'app-root',
@@ -16,7 +17,9 @@ import { environment } from '../environments/environment';
 export class AppComponent implements OnInit {
   constructor(
     private router: Router,
-    private deviceConfig: DeviceConfigService
+    private deviceConfig: DeviceConfigService,
+    private translateService: TranslateService,
+    @Inject(DOCUMENT) private document: Document
   ) {
     this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
@@ -34,24 +37,20 @@ export class AppComponent implements OnInit {
     console.log('AppComponent initialized');
 
     try {
+      // Restore device config from disk (or localStorage) first
+      await this.deviceConfig.restore();
+
+      // Apply persistent language globally at boot
+      this.initPersistentLanguage();
+
       // @ts-ignore
       if (window.go && window.go.main && window.go.main.App) {
-        // ── Restore device config from disk before any navigation ──────────
-        // This re-hydrates localStorage (store_id, terminal_id, cashier_id,
-        // printer_settings, etc.) so the cashier does not have to redo the
-        // setup wizard after every clean build or Wails restart.
-        await this.deviceConfig.restore();
-
         // Running inside Wails desktop app — check if already configured
         // @ts-ignore
         const isSetup = await window.go.main.App.IsAppSetup();
         console.log('Is app setup?', isSetup);
 
         if (isSetup) {
-          // Wait for the backend HTTP server to finish initialising before
-          // navigating to login.  On first launch the setup wizard handles
-          // this naturally; on subsequent launches the Gin server starts in a
-          // goroutine and may not yet be ready when the frontend loads.
           await this.waitForBackend();
           console.log('Backend ready — navigating to login...');
           await this.router.navigate(['/auth/login']);
@@ -60,18 +59,24 @@ export class AppComponent implements OnInit {
           await this.router.navigate(['/auth/setup']);
         }
       }
-      // Running in browser — do nothing here.
-      // Angular router + AuthGuard handle all navigation automatically.
     } catch (err) {
-      console.error('Error checking setup status:', err);
-      // Do NOT redirect to auth/setup on error in browser mode.
+      console.error('Error in AppComponent initialization:', err);
     }
+  }
+
+  private initPersistentLanguage(): void {
+    const savedLang = (localStorage.getItem('app_language') as 'en' | 'ar') || 'en';
+    this.translateService.setDefaultLang('en');
+    this.translateService.use(savedLang);
+
+    const htmlTag = this.document.documentElement;
+    htmlTag.setAttribute('lang', savedLang);
+    htmlTag.setAttribute('dir', savedLang === 'ar' ? 'rtl' : 'ltr');
   }
 
   /**
    * Polls IsBackendReady() every 500 ms until it returns true or the timeout
-   * (10 seconds) is reached.  This prevents API calls being made before the
-   * embedded PostgreSQL and Gin server have fully initialised.
+   * (10 seconds) is reached.
    */
   private waitForBackend(timeoutMs = 10000): Promise<void> {
     return new Promise((resolve) => {

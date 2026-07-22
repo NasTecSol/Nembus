@@ -19,6 +19,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { StoreService, PriceListTab } from '../../../core/services/store.service';
 import { CashierSessionService } from '../../../core/services/cashier-session.service';
 import { CartUIService } from '../../../core/services/cart-ui.service';
+import { DeviceConfigService } from '../../../core/services/device-config.service';
 import { CartState } from '../../../core/store/cart/cart.state';
 import { ClearCart } from '../../../core/store/cart/cart.actions';
 import { CloseSessionModalComponent } from "../../../features/pos-dashboard/components/close-session-modal/close-session-modal.component";
@@ -78,6 +79,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     private store: Store,
     private navPermission: NavPermissionService,
     private translateService: TranslateService,
+    private deviceConfig: DeviceConfigService,
     @Inject(DOCUMENT) private document: Document
   ) {}
 
@@ -85,7 +87,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.initializeLanguage();
     this.loadPermissions();
     this.syncHeaderStateWithRoute(this.router.url);
-    this.isCashierMode = this.authService.isCashierMode();
+    this.isCashierMode = this.authService.isCashierMode() && !!this.authService.getToken();
     this.hasActiveSession = this.sessionService.hasActiveSession();
     this.drawerAmount = this.sessionService.getDrawerAmount();
 
@@ -173,6 +175,19 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     );
   }
 
+  get displayUserName(): string {
+    const session = this.sessionService.getActiveSession();
+    if (this.isCashierMode && session) {
+      return session.cashier_code || session.cashier_name || 'Cashier';
+    }
+    const decoded = this.authService.getDecodedToken();
+    return decoded?.username || decoded?.user_login || 'User';
+  }
+
+  get displayUserRole(): string {
+    return this.isCashierMode ? 'Cashier' : 'Administrator';
+  }
+
   ngAfterViewInit(): void {
     this.focusSearchInput();
   }
@@ -229,6 +244,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.isLanguageDropdownOpen = false;
     localStorage.setItem('app_language', language);
     this.applyLanguageSettings(language);
+    this.deviceConfig.save();
   }
 
   navigateToHome(): void {
@@ -247,230 +263,85 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.router.navigate(['/dashboard/wholesale']);
   }
 
-  /**
-   * Set active price list tab
-   */
-  setPriceListTab(priceList: PriceListTab): void {
-    this.storeService.setActivePriceList(priceList);
-  }
-  /**
-   * Handle session closed - show summary then options
-   */
-  onSessionClosed(summary: any): void {
-    console.log('✅ Session closed, summary:', summary);
-    
-    // Auto-close cart when session is closed
-    if (this.isCartVisible) {
-      console.log('🔒 Auto-closing cart after session close');
-      this.cartUIService.hideCart();
-    }
+  isPriceListTabActive(priceListTab: PriceListTab): boolean {
+    return this.activePriceListTab?.id === priceListTab.id;
   }
 
-  /**
-   * Handle close modal (non-destructive - just closes modal)
-   */
-  onCloseSessionModal(): void {
-    console.log('ℹ️ Close session modal closed');
-    this.showCloseSessionModal = false;
-  }
-  /**
-   * Check if a price list tab is active
-   */
-  isPriceListTabActive(priceList: PriceListTab): boolean {
-    return this.activePriceListTab?.id === priceList.id;
+  setPriceListTab(priceListTab: PriceListTab): void {
+    this.storeService.setActivePriceList(priceListTab);
   }
 
-  /**
-   * Open cart with session check
-   */
-  async openCart(): Promise<void> {
-    console.log('🛒 Opening cart...');
-
-    // If not in cashier mode, open cart immediately
-    if (!this.authService.isCashierMode()) {
-      console.log('ℹ️ Not in cashier mode, opening cart directly');
-      this.cartUIService.showCart();
-      return;
-    }
-
-    // Check if already has active session in cache
-    if (this.sessionService.hasActiveSession()) {
-      console.log('✅ Active session found in cache, opening cart');
-      this.cartUIService.showCart();
-      return;
-    }
-
-    // Check session from API
-    this.isCheckingSession = true;
-    try {
-      const session = await this.sessionService.hasActiveSession();
-
-      if (session) {
-        console.log('✅ Active session verified, opening cart');
-        this.cartUIService.showCart();
-      } else {
-        console.log('⚠️ No active session, showing session modal');
-        this.showSessionModal = true;
-      }
-    } catch (error) {
-      console.error('❌ Error checking session:', error);
-      // On error, show session modal
-      this.showSessionModal = true;
-    } finally {
-      this.isCheckingSession = false;
-    }
+  openCart(): void {
+    this.cartUIService.showCart();
   }
 
-  /**
-   * Close cart
-   */
   closeCart(): void {
     this.cartUIService.hideCart();
   }
 
-  /**
-   * Handle session started
-   */
-  onSessionStarted(session: any): void {
-    console.log('✅ Session started, opening cart');
-    this.showSessionModal = false;
-    this.cartUIService.showCart();
-  }
-
-  /**
-   * Handle session start cancelled
-   */
-  onSessionStartCancelled(): void {
-    console.log('ℹ️ Session start cancelled');
-    this.showSessionModal = false;
-  }
-
-  /**
-   * Open close session modal (for cashiers)
-   */
   openCloseSessionModal(): void {
-    this.isDropdownOpen = false;
-    
-    if (!this.authService.isCashierMode()) {
-      console.warn('⚠️ Not in cashier mode, cannot close session');
-      return;
-    }
     this.showCloseSessionModal = true;
+    this.isDropdownOpen = false;
   }
 
+  onSessionStarted(session: any): void {
+    this.showSessionModal = false;
+    this.hasActiveSession = true;
+    this.drawerAmount = this.sessionService.getDrawerAmount();
+  }
 
-  /**
-   * Start new session after closing
-   */
+  onSessionStartCancelled(): void {
+    this.showSessionModal = false;
+  }
+
+  onSessionClosed(result: any): void {
+    this.showCloseSessionModal = false;
+    this.hasActiveSession = false;
+    this.drawerAmount = 0;
+  }
+
   onStartNewSession(): void {
     this.showCloseSessionModal = false;
-    window.location.reload();
+    this.showSessionModal = true;
   }
 
-  /**
-   * Logout after closing session
-   */
   onLogoutAfterClose(): void {
     this.showCloseSessionModal = false;
     this.logout();
   }
 
-  /**
-   * Close session modal cancelled
-   */
   onCloseSessionCancelled(): void {
     this.showCloseSessionModal = false;
   }
 
-  /**
-   * Logout
-   */
   logout(): void {
-    // Reset NGXS cart in memory first (sessionStorage copy is wiped by authService.logout())
-    this.store.dispatch(new ClearCart());
     this.authService.logout();
-    this.storeService.clearStoreData();
     this.sessionService.clearSession();
-    this.cartUIService.clearState();
-    this.headerService.setActiveTab('items');
-    this.isDropdownOpen = false;
-    this.router.navigateByUrl('/login', { replaceUrl: true });
+    this.router.navigate(['/login']);
   }
 
-  private syncHeaderStateWithRoute(rawUrl: string): void {
-    const url = this.normalizeRoute(rawUrl);
-    this.isDashboardHomeRoute = url === '/dashboard';
-
-    if (url === '/dashboard') {
-      this.headerService.setActiveTab('home');
-      return;
-    }
-
-    if (url.startsWith('/dashboard/items-grid') || url.startsWith('/dashboard/pos')) {
-      this.headerService.setActiveTab('items');
-      this.headerService.setItemViewMode('grid');
-      this.focusSearchInput();
-      return;
-    }
-
-    if (url.startsWith('/dashboard/items-list')) {
-      this.headerService.setActiveTab('items');
-      this.headerService.setItemViewMode('list');
-      this.focusSearchInput();
-      return;
-    }
-
-    if (url.startsWith('/dashboard/bills')) {
-      this.headerService.setActiveTab('bills');
-      return;
-    }
-
-    if (url.startsWith('/dashboard/fingerprint')) {
-      this.headerService.setActiveTab('scan');
-      return;
-    }
-
-    if (url.startsWith('/dashboard/cashcollection')) {
-      this.headerService.setActiveTab('cashcollection');
-      return;
-    }
-
-    if (url.startsWith('/dashboard/wholesale')) {
-      this.headerService.setActiveTab('wholesale');
-    }
-  }
-
-  private normalizeRoute(url: string): string {
-    const clean = (url || '').split('?')[0].split('#')[0];
-    if (!clean) {
-      return '/';
-    }
-
-    return clean.length > 1 ? clean.replace(/\/+$/, '') : clean;
+  private syncHeaderStateWithRoute(url: string): void {
+    this.isDashboardHomeRoute = url === '/dashboard' || url === '/dashboard/';
   }
 
   private initializeLanguage(): void {
-    const savedLanguage = localStorage.getItem('app_language');
-    const language = savedLanguage === 'ar' ? 'ar' : 'en';
-    this.selectedLanguage = language;
-    this.applyLanguageSettings(language);
+    const savedLang = (localStorage.getItem('app_language') as 'en' | 'ar') || 'en';
+    this.selectedLanguage = savedLang;
+    this.applyLanguageSettings(savedLang);
   }
 
-  private applyLanguageSettings(language: 'en' | 'ar'): void {
-    this.document.documentElement.lang = language;
-    this.document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
-    this.translateService.use(language);  // ← actually switch the translate pipe
+  private applyLanguageSettings(lang: 'en' | 'ar'): void {
+    this.translateService.use(lang);
+    const htmlTag = this.document.documentElement;
+    htmlTag.setAttribute('lang', lang);
+    htmlTag.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
   }
 
-  private focusSearchInput(selectExisting: boolean = false): void {
-    setTimeout(() => {
-      const input = this.searchInputRef?.nativeElement;
-      if (!input) return;
-
-      input.focus();
-      if (selectExisting && input.value) {
-        input.select();
-      }
-    }, 0);
+  private focusSearchInput(force: boolean = false): void {
+    if (this.searchInputRef && (force || this.activeTab === 'items')) {
+      setTimeout(() => {
+        this.searchInputRef?.nativeElement.focus();
+      }, 0);
+    }
   }
 }

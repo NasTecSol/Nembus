@@ -34,8 +34,8 @@
                 </a>
               </li>
 
-              <!-- Close Shift — only if user has close_session permission -->
-              <li *ngIf="canCloseSession">
+              <!-- Close Shift — only if cashier is logged in with an active session -->
+              <li *ngIf="canCloseSession && isCashierMode && hasActiveSession">
                 <a (click)="openCloseSessionModal()">
                   <i class="fas fa-sign-hanging text-primary"></i>
                   <span>{{ 'POS.HEADER.CLOSE_SHIFT' | translate }}</span>
@@ -293,8 +293,8 @@
       <div class="flex items-center gap-1.5 shrink-0 min-w-0 max-w-[120px] sm:max-w-[160px]">
         <img src="https://i.pravatar.cc/300" alt="Avatar" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover shrink-0 ring-2 ring-gray-100" />
         <div class="hidden min-[979px]:flex flex-col min-w-0 truncate">
-          <p class="text-xs font-bold text-gray-900 truncate leading-tight">Rehan</p>
-          <p class="text-[10px] text-gray-500 truncate leading-tight">Cashier</p>
+          <p class="text-xs font-bold text-gray-900 truncate leading-tight">{{ displayUserName }}</p>
+          <p class="text-[10px] text-gray-500 truncate leading-tight">{{ displayUserRole }}</p>
         </div>
       </div>
     </div>
@@ -319,4 +319,3 @@
     (cancelled)="onCloseSessionCancelled()"
     (closed)="onCloseSessionCancelled()"
   ></app-close-session-modal>
-
