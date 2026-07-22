@@ -8,6 +8,7 @@ import { environment } from "../../../../../environments/environment";
 import { TranslateModule } from "@ngx-translate/core";
 import { TranslateService } from "@ngx-translate/core";
 import { AuthService } from "../../../../core/services/auth.service";
+import { ToastyService } from "../../../../core/services/toasty.service";
 
 type StockStatus = "In Stock" | "Low Stock" | "Out of Stock";
 type TrendDirection = "up" | "down";
@@ -206,7 +207,8 @@ export class StockLevelsComponent implements OnInit {
     private readonly route: ActivatedRoute,
     private readonly http: HttpClient,
     private readonly translate: TranslateService,
-    private readonly auth: AuthService
+    private readonly auth: AuthService,
+    private readonly toasty: ToastyService
   ) { }
 
   ngOnInit(): void {
@@ -965,7 +967,16 @@ export class StockLevelsComponent implements OnInit {
         ).length;
         if (failedCount > 0) {
           this.adjustmentSubmitErrorMessage = `${failedCount} item(s) failed to submit.`;
+          this.toasty.error(
+            `${failedCount} item(s) failed to submit. Please try again.`,
+            'Adjustment Failed'
+          );
         } else {
+          this.adjustmentSubmitErrorMessage = '';
+          this.toasty.success(
+            'Stock adjustment submitted successfully.',
+            'Adjustment Complete'
+          );
           this.adjustmentLines = [];
           this.adjustmentRemarks = "";
           this.adjustmentSearchTerm = "";
@@ -976,6 +987,10 @@ export class StockLevelsComponent implements OnInit {
       error: () => {
         this.adjustmentSubmitErrorMessage =
           "Unable to submit stock adjustment right now.";
+        this.toasty.error(
+          'Unable to submit stock adjustment right now. Please try again.',
+          'Adjustment Failed'
+        );
         this.isSubmittingAdjustment = false;
       },
     });
@@ -1027,7 +1042,16 @@ export class StockLevelsComponent implements OnInit {
         ).length;
         if (failedCount > 0) {
           this.transferSubmitErrorMessage = `${failedCount} item(s) failed to submit.`;
+          this.toasty.error(
+            `${failedCount} item(s) failed to transfer. Please try again.`,
+            'Transfer Failed'
+          );
         } else {
+          this.transferSubmitErrorMessage = '';
+          this.toasty.success(
+            'Stock transfer initiated successfully.',
+            'Transfer Complete'
+          );
           this.transferItems = [];
           this.transferRemarks = "";
           this.transferSearchTerm = "";
@@ -1037,6 +1061,10 @@ export class StockLevelsComponent implements OnInit {
       },
       error: () => {
         this.transferSubmitErrorMessage = "Unable to initiate transfer right now.";
+        this.toasty.error(
+          'Unable to initiate transfer right now. Please try again.',
+          'Transfer Failed'
+        );
         this.isSubmittingTransfer = false;
       },
     });
@@ -1430,8 +1458,8 @@ export class StockLevelsComponent implements OnInit {
     const costPerUnit = Number(item.unitCost) || 0;
     const referenceId = this.parseReferenceId();
 
-    return {
-      batch_number: item.batchNumber || "",
+    const payload: Record<string, any> = {
+      batch_number: item.batchNumber || null,
       cost_per_unit: String(costPerUnit),
       from_location_id: this.originStorageLocationId || 0,
       from_store_id: this.originStoreId || 0,
@@ -1446,17 +1474,20 @@ export class StockLevelsComponent implements OnInit {
       movement_type: "Transfer",
       posted_by: this.getLoggedInUserId(),
       product_id: item.productId || 0,
-      product_variant_id: item.productVariantId ?? null,
+      product_variant_id: item.productVariantId || null,
       quantity: String(quantity),
       reference_id: referenceId,
       reference_type: "Transfer",
-      serial_number: item.serialNumber || "",
+      serial_number: item.serialNumber || null,
       status: "Pending",
       to_location_id: this.destinationStorageLocationId || 0,
       to_store_id: this.destinationStoreId || 0,
       total_value: String(costPerUnit * quantity),
       uom_id: item.uomId || 0,
     };
+
+    console.log('[Stock Transfer] POST /api/stock-movements payload:', JSON.stringify(payload, null, 2));
+    return payload;
   }
 
   private buildStockAdjustmentPayload(
@@ -1471,7 +1502,7 @@ export class StockLevelsComponent implements OnInit {
     const storeId = this.adjustmentStoreId || 0;
 
     return {
-      batch_number: line.batchNumber || "",
+      batch_number: line.batchNumber || null,
       cost_per_unit: String(costPerUnit),
       from_location_id: locationId,
       from_store_id: storeId,
@@ -1491,11 +1522,11 @@ export class StockLevelsComponent implements OnInit {
       movement_type: "Adjustment",
       posted_by: this.getLoggedInUserId(),
       product_id: line.productId || 0,
-      product_variant_id: line.productVariantId ?? null,
+      product_variant_id: line.productVariantId || null,
       quantity: String(quantity),
       reference_id: referenceId,
       reference_type: line.reasonCode || "Adjustment",
-      serial_number: line.serialNumber || "",
+      serial_number: line.serialNumber || null,
       status: "Pending",
       to_location_id: locationId,
       to_store_id: storeId,
@@ -1530,9 +1561,11 @@ export class StockLevelsComponent implements OnInit {
 
   private getLoggedInUserId(): number {
     const decoded = this.auth.getDecodedToken?.();
-    const raw = decoded?.user_id ?? decoded?.userId ?? null;
+    // Prefer the explicit 'user_id' key from the decoded token
+    const raw = decoded?.['user_id'] ?? decoded?.['userId'] ?? null;
     const parsed = Number(raw);
-    return Number.isFinite(parsed) ? parsed : 0;
+    console.log('[Auth] decoded token user_id:', raw, '→ posted_by:', parsed);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
   }
 
   private getStoreLabel(storeId: number | null): string {

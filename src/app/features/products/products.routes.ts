@@ -28,6 +28,13 @@ export const PRODUCTS_ROUTES: Routes = [
       ),
   },
   {
+    path: "uom",
+    loadComponent: () =>
+      import("../inventory/components/uom/uom.component").then(
+        (m) => m.UomComponent
+      ),
+  },
+  {
     path: "categories",
     children: [
       {

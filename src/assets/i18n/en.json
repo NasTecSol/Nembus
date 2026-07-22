@@ -1,4 +1,18 @@
 {
+  "COMMON": {
+    "LOADING": "Loading...",
+    "CANCEL": "Cancel",
+    "SAVE": "Save",
+    "DELETE": "Delete",
+    "SEARCH": "Search...",
+    "REFRESH": "Refresh",
+    "EXPORT": "Export",
+    "ACTIONS": "Actions",
+    "STATUS": "Status",
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive",
+    "NO_DATA": "No data found"
+  },
   "SIGNIN": {
     "TITLE": "Sign-in",
     "EMAIL": "Email",
@@ -808,6 +822,9 @@
   "role_builder.permission_count.permissions": "{{count}} permissions",
   "role_builder.permission_count.submenus": "{{count}} submenus",
   "POS": {
+    "TRANSACTION_LIST": "POS Transactions List",
+    "TERMINAL_LIST": "POS Terminals List",
+    "ADD_TERMINAL": "Add POS Terminal",
     "HEADER": {
       "HOME": "Home",
       "CASH_COLLECTION": "Cash Collection",
@@ -1115,7 +1132,58 @@
     "PERMISSIONS_UPDATED": "Permissions updated successfully",
     "ERROR_SAVING": "An error occurred while saving permissions. Please try again."
   },
+  "UOM": {
+    "TITLE": "Units of Measurement",
+    "SUBTITLE": "Manage the units used across products, inventory and purchase orders.",
+    "ADD_UOM": "Add UOM",
+    "EDIT": "Edit",
+    "SEARCH_PLACEHOLDER": "Search by name, code or symbol...",
+    "REFRESH": "Refresh",
+    "LOADING": "Loading units of measurement...",
+    "SHOWING": "Showing {{from}}–{{to}} of {{total}} units",
+    "NAV": {
+      "PRODUCT_LIST": "Product List",
+      "ADD_PRODUCT": "Add Product",
+      "PRODUCT_IMPORT": "Product Import"
+    },
+    "TABLE": {
+      "NAME": "Name",
+      "CODE": "Code",
+      "TYPE": "Type",
+      "DECIMAL_PLACES": "Decimal Places",
+      "STATUS": "Status",
+      "ACTIONS": "Actions"
+    },
+    "STATUS": {
+      "ACTIVE": "Active",
+      "INACTIVE": "Inactive"
+    },
+    "EMPTY": {
+      "TITLE": "No units of measurement found",
+      "SUBTITLE": "Add your first unit to get started."
+    },
+    "FORM": {
+      "NAME": "Name",
+      "NAME_PLACEHOLDER": "e.g. Kilogram",
+      "CODE": "Code",
+      "CODE_PLACEHOLDER": "e.g. KG",
+      "TYPE": "Type",
+      "DECIMAL_PLACES": "Decimal Places",
+      "ACTIVE": "Active",
+      "PACKAGING_TEMPLATE": "Packaging Template",
+      "PACKAGING_TEMPLATE_HINT": "Select a template to define the UoM conversion hierarchy."
+    },
+    "MODAL": {
+      "ADD_TITLE": "Add Unit of Measurement",
+      "EDIT_TITLE": "Edit Unit of Measurement",
+      "SUBTITLE": "Fill in the details for this unit.",
+      "CANCEL": "Cancel",
+      "SAVE": "Save",
+      "SAVING": "Saving..."
+    }
+  },
   "STOCK_LEVELS": {
+
     "QUICK_ACTIONS": {
       "ADJUST": "Adjust Stock",
       "TRANSFER": "Initiate Transfer",
