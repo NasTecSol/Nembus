@@ -5,16 +5,42 @@
 
         <!-- Header -->
         <div
-            class="p-8 border-b border-gray-200 flex items-center gap-4 bg-gradient-to-r from-primary/5 to-transparent">
-            <div class="w-12 h-12 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
-                <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                </svg>
+            class="p-8 border-b border-gray-200 flex items-center justify-between gap-4 bg-gradient-to-r from-primary/5 to-transparent">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
+                    <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold text-selectedobj tracking-tight" translate>SETUP.TITLE</h1>
+                    <p class="text-gray-600 text-sm" translate>SETUP.SUBTITLE</p>
+                </div>
             </div>
-            <div>
-                <h1 class="text-2xl font-bold text-selectedobj tracking-tight">NEMBUS Setup Wizard</h1>
-                <p class="text-gray-600 text-sm">Configure your embedded PostgreSQL environment</p>
+
+            <!-- Language Switcher Bar -->
+            <div class="inline-flex rounded-lg border border-gray-200 bg-white p-1 text-xs font-semibold shadow-sm">
+                <button
+                    type="button"
+                    (click)="changeLanguage('en')"
+                    class="px-2.5 py-1 rounded-md transition-colors"
+                    [class.bg-primary]="selectedLanguage === 'en'"
+                    [class.text-white]="selectedLanguage === 'en'"
+                    [class.text-gray-600]="selectedLanguage !== 'en'"
+                >
+                    English
+                </button>
+                <button
+                    type="button"
+                    (click)="changeLanguage('ar')"
+                    class="px-2.5 py-1 rounded-md transition-colors"
+                    [class.bg-primary]="selectedLanguage === 'ar'"
+                    [class.text-white]="selectedLanguage === 'ar'"
+                    [class.text-gray-600]="selectedLanguage !== 'ar'"
+                >
+                    العربية
+                </button>
             </div>
         </div>
 
@@ -22,10 +48,9 @@
         <div class="p-8">
             <!-- Step 1: Welcome -->
             <div *ngIf="step === 1" class="space-y-6 animate-fadeIn">
-                <h2 class="text-2xl font-semibold text-selectedobj">Welcome</h2>
-                <p class="text-gray-700 leading-relaxed">
-                    NEMBUS now uses an embedded PostgreSQL database. This allows for a fully portable experience on
-                    Windows without requiring a system-wide database installation.
+                <h2 class="text-2xl font-semibold text-selectedobj" translate>SETUP.STEP_WELCOME</h2>
+                <p class="text-gray-700 leading-relaxed" translate>
+                    SETUP.WELCOME_DESC
                 </p>
                 <div class="bg-primary/10 border border-primary/20 rounded-xl p-4 flex gap-3">
                     <svg class="w-5 h-5 text-primary shrink-0 mt-0.5" fill="none" stroke="currentColor"
@@ -33,47 +58,43 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <p class="text-sm text-gray-700">
-                        The database binaries and data will be stored in your local application directory.
+                    <p class="text-sm text-gray-700" translate>
+                        SETUP.NOTE
                     </p>
                 </div>
-                <button type="button" (click)="nextStep()" class="btn-primary w-full">
-                    Get Started
+                <button type="button" (click)="nextStep()" class="btn-primary w-full" translate>
+                    SETUP.GET_STARTED
                 </button>
             </div>
 
             <!-- Step 2: Database Settings -->
             <div *ngIf="step === 2" class="space-y-6 animate-fadeIn">
-                <h2 class="text-2xl font-semibold text-selectedobj">Database Settings</h2>
+                <h2 class="text-2xl font-semibold text-selectedobj" translate>SETUP.DB_SETTINGS</h2>
                 <div class="grid grid-cols-2 gap-4">
                     <div class="space-y-2 col-span-2">
-                        <label class="text-sm font-medium text-gray-700">Database Name</label>
+                        <label class="text-sm font-medium text-gray-700" translate>SETUP.DB_NAME</label>
                         <input [(ngModel)]="dbConfig.database" class="login-input-field w-full">
                     </div>
                     <div class="space-y-2">
-                        <label class="text-sm font-medium text-gray-700">Username</label>
+                        <label class="text-sm font-medium text-gray-700" translate>SETUP.USERNAME</label>
                         <input [(ngModel)]="dbConfig.username" class="login-input-field w-full">
                     </div>
                     <div class="space-y-2">
-                        <label class="text-sm font-medium text-gray-700">Password</label>
+                        <label class="text-sm font-medium text-gray-700" translate>SETUP.PASSWORD</label>
                         <input type="password" [(ngModel)]="dbConfig.password" class="login-input-field w-full">
                     </div>
                     <div class="space-y-2 col-span-2">
-                        <label class="text-sm font-medium text-gray-700">Port</label>
+                        <label class="text-sm font-medium text-gray-700" translate>SETUP.PORT</label>
                         <input type="number" [(ngModel)]="dbConfig.port" class="login-input-field w-full">
                     </div>
                 </div>
                 <div class="flex gap-4">
                     <button type="button" (click)="prevStep()"
-                        class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-3 rounded-xl transition-all duration-200 active:scale-[0.98]">
-                        Back
+                        class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-3 rounded-xl transition-all duration-200 active:scale-[0.98]" translate>
+                        SETUP.BACK
                     </button>
-                    <!-- <button type="button" (click)="navigateToLogin()"
-                        class="flex-1 bg-selectedobj hover:bg-selectedobj/90 text-white font-semibold py-3 rounded-xl transition-all duration-200 active:scale-[0.98]">
-                        Login
-                    </button> -->
-                    <button type="button" (click)="startSetup()" class="flex-[2] btn-primary">
-                        Initialize Database
+                    <button type="button" (click)="startSetup()" class="flex-[2] btn-primary" translate>
+                        SETUP.INIT_DB
                     </button>
                 </div>
             </div>
@@ -92,8 +113,8 @@
                     </div>
                 </div>
                 <div class="text-center space-y-2">
-                    <h2 class="text-2xl font-semibold text-selectedobj">Initializing...</h2>
-                    <p class="text-gray-600">Starting embedded PostgreSQL and preparing schema</p>
+                    <h2 class="text-2xl font-semibold text-selectedobj" translate>SETUP.INITIALIZING</h2>
+                    <p class="text-gray-600" translate>SETUP.INIT_DESC</p>
                     <p class="text-xs text-gray-500 font-mono mt-4 bg-gray-50 px-4 py-2 rounded-lg">{{statusMessage}}
                     </p>
                 </div>
@@ -102,13 +123,13 @@
             <!-- Step 4: Search Cloud Tenant -->
             <div *ngIf="step === 4" class="space-y-6 animate-fadeIn">
                 <div class="flex items-center justify-between mb-4">
-                    <h2 class="text-2xl font-semibold text-selectedobj">Search Cloud Tenant</h2>
+                    <h2 class="text-2xl font-semibold text-selectedobj" translate>SETUP.SEARCH_TENANT</h2>
                 </div>
 
                 <div class="space-y-4 mb-6">
                     <div class="relative">
                         <input [(ngModel)]="searchSlug" (keyup.enter)="fetchTenants()"
-                            placeholder="Enter tenant slug (e.g., acme)" class="login-input-field w-full pl-11 pr-24">
+                            [placeholder]="'SETUP.TENANT_SLUG_PLACEHOLDER' | translate" class="login-input-field w-full pl-11 pr-24">
                         <div class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -116,16 +137,15 @@
                             </svg>
                         </div>
                         <button type="button" (click)="fetchTenants()"
-                            class="absolute right-2 top-1/2 -translate-y-1/2 bg-primary hover:bg-primary/90 text-white px-4 py-1.5 rounded-lg text-sm font-semibold transition-all">
-                            Search
+                            class="absolute right-2 top-1/2 -translate-y-1/2 bg-primary hover:bg-primary/90 text-white px-4 py-1.5 rounded-lg text-sm font-semibold transition-all" translate>
+                            SETUP.SEARCH
                         </button>
                     </div>
-                    <p class="text-xs text-gray-500">Enter the slug provided by your cloud administrator to find your
-                        tenant.</p>
+                    <p class="text-xs text-gray-500" translate>SETUP.TENANT_SLUG_HINT</p>
                 </div>
 
                 <div class="flex items-center justify-between mb-4">
-                    <h2 class="text-sm font-semibold text-gray-600 uppercase tracking-wider">Search Results</h2>
+                    <h2 class="text-sm font-semibold text-gray-600 uppercase tracking-wider" translate>SETUP.SEARCH_RESULTS</h2>
                 </div>
 
                 <div class="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
@@ -136,7 +156,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
                         </svg>
-                        No tenants found on cloud.
+                        <span translate>SETUP.NO_TENANTS_FOUND</span>
                     </div>
                     <div *ngFor="let t of tenants" (click)="selectTenant(t)"
                         [class]="'group cursor-pointer p-4 rounded-xl border transition-all duration-200 ' + (selectedTenant?.slug === t.slug ? 'bg-primary/10 border-primary shadow-lg shadow-primary/10' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300')">
@@ -159,13 +179,13 @@
 
                 <div class="flex gap-4 pt-4">
                     <button type="button" (click)="prevStep()"
-                        class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-3.5 rounded-xl transition-all duration-200 active:scale-[0.98]">
-                        Back
+                        class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-3.5 rounded-xl transition-all duration-200 active:scale-[0.98]" translate>
+                        SETUP.BACK
                     </button>
 
                     <button type="button" (click)="confirmClone()" [disabled]="!selectedTenant"
-                        [class]="'flex-[2] font-semibold py-3.5 rounded-xl transition-all duration-200 shadow-lg active:scale-[0.98] ' + (selectedTenant ? 'btn-primary' : 'bg-gray-300 text-gray-500 cursor-not-allowed')">
-                        Select & Clone Tenant
+                        [class]="'flex-[2] font-semibold py-3.5 rounded-xl transition-all duration-200 shadow-lg active:scale-[0.98] ' + (selectedTenant ? 'btn-primary' : 'bg-gray-300 text-gray-500 cursor-not-allowed')" translate>
+                        SETUP.SELECT_CLONE
                     </button>
                 </div>
             </div>
@@ -184,8 +204,8 @@
                     </div>
                 </div>
                 <div class="text-center space-y-2">
-                    <h2 class="text-2xl font-semibold text-selectedobj">Cloning Data...</h2>
-                    <p class="text-gray-600">Pulling master records from Cloud ERP</p>
+                    <h2 class="text-2xl font-semibold text-selectedobj" translate>SETUP.CLONING</h2>
+                    <p class="text-gray-600" translate>SETUP.CLONING_DESC</p>
                     <p class="text-xs text-gray-500 font-mono mt-4 bg-gray-50 px-4 py-2 rounded-lg">{{statusMessage}}
                     </p>
                 </div>
@@ -200,15 +220,12 @@
                     </svg>
                 </div>
                 <div class="text-center space-y-2">
-                    <h2 class="text-3xl font-bold text-selectedobj tracking-tight">Setup Complete!</h2>
-                    <p class="text-gray-600 text-lg">Your tenant has been cloned and is ready for use.</p>
+                    <h2 class="text-3xl font-bold text-selectedobj tracking-tight" translate>SETUP.SETUP_COMPLETE</h2>
+                    <p class="text-gray-600 text-lg" translate>SETUP.SETUP_COMPLETE_DESC</p>
                 </div>
-                <!-- <button (click)="launchApp()" class="btn-primary mt-4 px-8">
-                    Enter Application
-                </button> -->
                 <button type="button" (click)="navigateToLogin()"
-                   class="flex-1 bg-selectedobj hover:bg-selectedobj/90 text-white font-semibold py-3 rounded-xl transition-all duration-200 active:scale-[0.98]">
-                    Login
+                   class="flex-1 bg-selectedobj hover:bg-selectedobj/90 text-white font-semibold py-3 px-8 rounded-xl transition-all duration-200 active:scale-[0.98]" translate>
+                    SETUP.LOGIN
                 </button>
             </div>
         </div>
@@ -220,7 +237,9 @@
                     [class]="'h-2 rounded-full transition-all duration-500 ' + (step >= s ? 'bg-primary w-4' : 'bg-gray-300 w-2')">
                 </div>
             </div>
-            <span class="text-[10px] font-medium uppercase tracking-widest text-gray-500">Step {{step}} of 7</span>
+            <span class="text-[10px] font-medium uppercase tracking-widest text-gray-500">
+                {{ 'SETUP.STEP_COUNTER' | translate:{ step: step } }}
+            </span>
         </div>
     </div>
 </div>

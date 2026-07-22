@@ -11,6 +11,7 @@ import { HeaderService } from '../../../../core/services/header.service';
 import { formatLocalTime, calculateDuration } from '../../../../core/utils/date-time.utils';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
+import { PosTransactionService } from '../../../../core/services/pos-transaction.service';
 
 interface QuickStat {
   label: string;
@@ -98,7 +99,8 @@ export class DashboardHomeComponent implements OnInit {
     private storeService: StoreService,
     private headerService: HeaderService,
     private translate: TranslateService,
-    private navPermission: NavPermissionService
+    private navPermission: NavPermissionService,
+    private posTransactionService: PosTransactionService
   ) {}
 
   async ngOnInit(): Promise<void> {
@@ -126,11 +128,11 @@ export class DashboardHomeComponent implements OnInit {
       // Load session info
       await this.loadSessionInfo();
 
-      // Load dashboard statistics (mock for now)
-      this.loadStatistics();
+      // Load recent transactions first, so stats can use them
+      await this.loadRecentTransactions();
 
-      // Load recent transactions (mock for now)
-      this.loadRecentTransactions();
+      // Load dashboard statistics
+      this.loadStatistics();
 
       // Load top selling items (mock for now)
       this.loadTopSellingItems();
@@ -242,69 +244,178 @@ export class DashboardHomeComponent implements OnInit {
   }
 
   /**
-   * Load dashboard statistics (mock data for now)
+   * Load dashboard statistics
    */
   loadStatistics(): void {
-    // TODO: Replace with actual API call
-    this.todaysSales = 15234.50;
-    this.transactionCount = 45;
     this.currentCash = this.sessionService.getDrawerAmount();
   }
 
   /**
-   * Load recent transactions (mock data for now)
+   * Load recent transactions cashier-wise
    */
-  loadRecentTransactions(): void {
-    // TODO: Replace with actual API call
-    this.recentTransactions = [
-      {
-        id: '#ORD-4692',
-        time: '10:30 AM',
-        type: 'Retail',
-        customer: 'Guest Customer',
-        amount: 124.50,
-        status: 'paid'
-      },
-      {
-        id: '#ORD-4691',
-        time: '10:15 AM',
-        type: 'Wholesale',
-        customer: 'Sarah Miller',
-        amount: 542.20,
-        status: 'paid'
-      },
-      {
-        id: '#ORD-4690',
-        time: '09:45 AM',
-        type: 'Wholesale',
-        customer: 'Global Coffee Ent.',
-        amount: 1210.00,
-        status: 'on-credit'
-      },
-      {
-        id: '#ORD-4689',
-        time: '09:30 AM',
-        type: 'Retail',
-        customer: 'John Doe',
-        amount: 85.30,
-        status: 'paid'
-      },
-      {
-        id: '#ORD-4688',
-        time: '09:00 AM',
-        type: 'Retail',
-        customer: 'Guest Customer',
-        amount: 45.90,
-        status: 'paid'
+  async loadRecentTransactions(): Promise<void> {
+    const cashierId = this.sessionService.getCashierId();
+    if (!cashierId) {
+      this.recentTransactions = [];
+      this.todaysSales = 0;
+      this.transactionCount = 0;
+      return;
+    }
+
+    // Helper to parse naive UTC strings as actual UTC and convert to local time
+    const parseUtcToLocal = (dateStr: string): Date => {
+      if (!dateStr) return new Date();
+      let normalized = dateStr.trim();
+      if (!normalized.endsWith('Z') && !normalized.includes('+') && !normalized.includes('GMT')) {
+        if (normalized.includes(' ')) {
+          normalized = normalized.replace(' ', 'T');
+        }
+        normalized = normalized + 'Z';
       }
-    ];
+      return new Date(normalized);
+    };
+
+    try {
+      const txList = await this.posTransactionService.getTransactionsByCashierSession(cashierId);
+      
+      // Filter for today's transactions (local time calendar date check)
+      const now = new Date();
+      const todayYear = now.getFullYear();
+      const todayMonth = now.getMonth();
+      const todayDate = now.getDate();
+
+      const todayTxList = txList.filter(t => {
+        if (!t.transaction_date && !t.created_at) return false;
+        try {
+          const d = parseUtcToLocal(t.transaction_date || t.created_at);
+          return d.getFullYear() === todayYear &&
+                 d.getMonth() === todayMonth &&
+                 d.getDate() === todayDate;
+        } catch (err) {
+          return false;
+        }
+      });
+
+      // Sum up total amount of all today's transactions for this session
+      this.todaysSales = todayTxList.reduce((sum, t) => sum + (t.total_amount || 0), 0);
+      this.transactionCount = todayTxList.length;
+
+      // Sort by transaction date descending
+      todayTxList.sort((a, b) => {
+        const dateA = parseUtcToLocal(a.transaction_date || a.created_at).getTime();
+        const dateB = parseUtcToLocal(b.transaction_date || b.created_at).getTime();
+        return dateB - dateA;
+      });
+
+      // Slice to maximum of 4 recent transactions
+      const recent4 = todayTxList.slice(0, 4);
+
+      // Fetch full transaction details in parallel to obtain the customer name
+      const mappedRecent = await Promise.all(
+        recent4.map(async (t) => {
+          let formattedTime = '';
+          if (t.transaction_date || t.created_at) {
+            try {
+              const d = parseUtcToLocal(t.transaction_date || t.created_at);
+              formattedTime = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            } catch (err) {
+              formattedTime = 'N/A';
+            }
+          }
+
+          let orderType: 'Retail' | 'Wholesale' = 'Retail';
+          if (t.transaction_type && t.transaction_type.toLowerCase() === 'wholesale') {
+            orderType = 'Wholesale';
+          }
+
+          let mappedStatus: 'paid' | 'on-credit' = 'paid';
+          if (t.status && t.status.toLowerCase() === 'on-credit') {
+            mappedStatus = 'on-credit';
+          }
+
+          // Fetch full transaction by ID to resolve customer info just like backoffice flow
+          let customerName = 'Guest Customer';
+          try {
+            const fullTx = await this.posTransactionService.getTransactionById(t.id);
+            
+            // Recursive helper to look for customer name nested inside the fullTx response object
+            const scanForCustomerName = (obj: any): string | null => {
+              if (!obj || typeof obj !== 'object') return null;
+              if (obj.customer_name && typeof obj.customer_name === 'string') {
+                return obj.customer_name;
+              }
+              if (obj.customerName && typeof obj.customerName === 'string') {
+                return obj.customerName;
+              }
+              if (Array.isArray(obj)) {
+                for (const item of obj) {
+                  const name = scanForCustomerName(item);
+                  if (name) return name;
+                }
+                return null;
+              }
+              // If this object represents a customer metadata block or customer entity
+              if (obj.name && (obj.customer_code || obj.customer_type || obj.email || obj.phone)) {
+                return obj.name;
+              }
+              // Try standard keys
+              for (const key of ['customer', 'Customer', 'customer_info', 'customer_details', 'client']) {
+                if (obj[key] && typeof obj[key] === 'object') {
+                  const name = obj[key].name ?? obj[key].customer_name ?? obj[key].client_name;
+                  if (name && typeof name === 'string') return name;
+                }
+              }
+              // Scan nested child properties (skipping lines arrays to avoid product names)
+              for (const key of Object.keys(obj)) {
+                if (key === 'lines' || key === 'transaction_lines' || key === 'products') continue;
+                if (obj[key] && typeof obj[key] === 'object') {
+                  const name = scanForCustomerName(obj[key]);
+                  if (name) return name;
+                }
+              }
+              return null;
+            };
+
+            const scannedName = scanForCustomerName(fullTx);
+            if (scannedName) {
+              customerName = scannedName;
+            } else {
+              // Try fallback direct string properties in fullTx
+              customerName = fullTx?.data?.customer?.name ??
+                             fullTx?.customer?.name ??
+                             fullTx?.data?.customer_name ??
+                             fullTx?.metadata?.customer_name ??
+                             fullTx?.data?.metadata?.customer_name ??
+                             'Guest Customer';
+            }
+          } catch (e) {
+            console.error('Error fetching customer details', e);
+          }
+
+          return {
+            id: t.transaction_number,
+            time: formattedTime,
+            customer: customerName,
+            amount: t.total_amount,
+            type: orderType,
+            status: mappedStatus
+          };
+        })
+      );
+
+      this.recentTransactions = mappedRecent;
+    } catch (error) {
+      console.error('Failed to load recent transactions:', error);
+      this.recentTransactions = [];
+      this.todaysSales = 0;
+      this.transactionCount = 0;
+    }
   }
 
   /**
    * Load top selling items (mock data for now)
    */
   loadTopSellingItems(): void {
-    // TODO: Replace with actual API call
     this.topSellingItems = [
       {
         name: 'Spanish Latte',

@@ -1,9 +1,95 @@
 <div class="bg-slate-50 p-6">
-  <!-- Loading State -->
-  <div *ngIf="isLoading" class="flex items-center justify-center h-96">
-    <div class="text-center">
-      <i class="fas fa-spinner fa-spin text-4xl text-primary mb-4"></i>
-      <p class="text-gray-600">{{ 'POS.DASHBOARD_HOME.LOADING' | translate }}</p>
+  <!-- Loading State (Skeleton Loader) -->
+  <div *ngIf="isLoading" class="animate-pulse space-y-6">
+    <!-- Welcome Header Skeleton -->
+    <div class="h-28 rounded-2xl bg-slate-200/80 mb-6"></div>
+
+    <!-- Quick Stats Cards Skeleton -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+      <div *ngFor="let i of [1,2,3,4]" class="bg-white border border-slate-200/60 rounded-2xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="w-12 h-12 rounded-full bg-slate-200"></div>
+          <div class="w-16 h-4 bg-slate-200 rounded-md"></div>
+        </div>
+        <div class="space-y-2">
+          <div class="w-24 h-3 bg-slate-200 rounded-md"></div>
+          <div class="w-32 h-6 bg-slate-200 rounded-md"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mid Section Skeleton -->
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-4 mb-6">
+      <!-- Quick Actions Skeleton -->
+      <div class="rounded-2xl border border-slate-200/60 bg-white p-6 space-y-4">
+        <div class="w-28 h-5 bg-slate-200 rounded-md"></div>
+        <div class="w-36 h-3 bg-slate-200 rounded-md"></div>
+        <div class="space-y-2.5">
+          <div *ngFor="let i of [1,2,3]" class="h-16 rounded-lg bg-slate-100/80 border border-slate-200/40"></div>
+        </div>
+      </div>
+
+      <!-- Session Info Skeleton -->
+      <div class="rounded-2xl border border-slate-200/60 bg-white p-6 space-y-4 xl:col-span-2">
+        <div class="w-36 h-5 bg-slate-200 rounded-md"></div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div *ngFor="let i of [1,2,3,4,5,6]" class="h-14 rounded-xl bg-slate-100/80"></div>
+        </div>
+      </div>
+
+      <!-- Low Stock Alerts Skeleton -->
+      <div class="rounded-2xl border border-slate-200/60 bg-white p-6 space-y-4">
+        <div class="flex justify-between items-center">
+          <div class="w-36 h-5 bg-slate-200 rounded-md"></div>
+          <div class="w-14 h-5 rounded-full bg-slate-200"></div>
+        </div>
+        <div class="space-y-3">
+          <div *ngFor="let i of [1,2,3]" class="h-16 rounded-xl bg-slate-100/80 border border-slate-200/40"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Section Skeleton -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Recent Transactions Skeleton -->
+      <div class="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200/60 space-y-4">
+        <div class="flex justify-between items-center">
+          <div class="w-40 h-5 bg-slate-200 rounded-md"></div>
+          <div class="w-24 h-8 bg-slate-200 rounded-lg"></div>
+        </div>
+        <div class="space-y-4 py-2">
+          <div *ngFor="let i of [1,2,3,4]" class="flex justify-between items-center border-b border-slate-100 pb-3 last:border-0 last:pb-0">
+            <div class="space-y-2">
+              <div class="w-24 h-4 bg-slate-200 rounded-md"></div>
+              <div class="w-16 h-3 bg-slate-100 rounded-md"></div>
+            </div>
+            <div class="w-16 h-5 bg-slate-200 rounded-full"></div>
+            <div class="w-28 h-4 bg-slate-200 rounded-md"></div>
+            <div class="w-20 h-4 bg-slate-200 rounded-md"></div>
+            <div class="w-16 h-6 bg-slate-200 rounded-full"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Selling Items Skeleton -->
+      <div class="bg-white rounded-2xl p-6 border border-slate-200/60 space-y-4">
+        <div class="w-32 h-5 bg-slate-200 rounded-md"></div>
+        <div class="space-y-4">
+          <div *ngFor="let i of [1,2,3,4]" class="flex items-center justify-between pb-3 border-b border-slate-100 last:border-b-0 last:pb-0">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-xl bg-slate-200"></div>
+              <div class="space-y-2">
+                <div class="w-24 h-4 bg-slate-200 rounded-md"></div>
+                <div class="w-16 h-3 bg-slate-100 rounded-md"></div>
+              </div>
+            </div>
+            <div class="space-y-1 text-end">
+              <div class="w-12 h-4 bg-slate-200 rounded-md ml-auto"></div>
+              <div class="w-10 h-3 bg-slate-100 rounded-md ml-auto"></div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -229,7 +315,7 @@
         <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-md">
           <div class="flex items-center justify-between mb-4">
             <h3 class="text-lg font-bold text-gray-800">{{ 'POS.DASHBOARD_HOME.RECENT_TRANSACTIONS' | translate }}</h3>
-            <div class="flex gap-2">
+            <div *ngIf="recentTransactions.length > 0" class="flex gap-2 animate-fadeIn">
               <button class="text-xs px-3 py-1.5 bg-gray-100 rounded-lg text-gray-600 hover:bg-gray-200 transition-colors">
                 {{ 'POS.DASHBOARD_HOME.ALL' | translate }}
               </button>
@@ -241,7 +327,7 @@
           </div>
 
           <!-- Transactions Table -->
-          <div class="overflow-x-auto">
+          <div *ngIf="recentTransactions.length > 0" class="overflow-x-auto">
             <table class="w-full">
               <thead>
                 <tr class="border-b border-gray-200">
@@ -273,6 +359,15 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          <!-- Empty State Placeholder -->
+          <div *ngIf="recentTransactions.length === 0" class="flex flex-col items-center justify-center py-16 px-4 text-center">
+            <div class="w-16 h-16 bg-slate-50 text-slate-400 rounded-full flex items-center justify-center mb-4 border border-dashed border-slate-200">
+              <i class="fas fa-file-invoice text-2xl"></i>
+            </div>
+            <h4 class="text-base font-bold text-slate-800" translate>POS.DASHBOARD_HOME.NO_TRANSACTIONS</h4>
+            <p class="text-xs text-slate-500 mt-1 max-w-sm">No sales transactions have been created under your active session yet. Go to items and start a new sale to see transactions here.</p>
           </div>
         </div>
 
