@@ -1,10 +1,405 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>INVENTORY.RECORD_MOVEMENT</h2>
+<section class="space-y-5 px-2 md:px-6 py-4">
+  <div class="w-full">
+    
+    <!-- Header / Breadcrumbs -->
+    <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div>
+        <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[#98a2b3]">
+          <span>Stock Overview</span>
+          <i class="fa fa-angle-right text-[9px]"></i>
+          <span>Record Movement</span>
+        </div>
+        <h1 class="mt-2 text-2xl font-bold text-gray-900" translate>INVENTORY.RECORD_MOVEMENT</h1>
+        <p class="text-sm text-gray-500" translate>INVENTORY.RECORD_MOVEMENT_SUB</p>
+      </div>
+
+      <!-- Segmented Control for Movement Type -->
+      <div class="flex rounded-xl bg-gray-100 p-1 shadow-inner border border-gray-200/50">
+        <button 
+          type="button"
+          (click)="onMovementTypeChange('Inbound')"
+          [ngClass]="{
+            'bg-white text-emerald-700 shadow-sm font-semibold': movementType === 'Inbound',
+            'text-gray-600 hover:text-gray-900': movementType !== 'Inbound'
+          }"
+          class="flex items-center gap-2 rounded-lg px-4 py-2 text-sm transition-all duration-200">
+          <i class="fas fa-arrow-down-left text-emerald-500" [ngClass]="{'text-emerald-700': movementType === 'Inbound'}"></i>
+          <span translate>INVENTORY.INBOUND</span>
+        </button>
+        <button 
+          type="button"
+          (click)="onMovementTypeChange('Outbound')"
+          [ngClass]="{
+            'bg-white text-rose-700 shadow-sm font-semibold': movementType === 'Outbound',
+            'text-gray-600 hover:text-gray-900': movementType !== 'Outbound'
+          }"
+          class="flex items-center gap-2 rounded-lg px-4 py-2 text-sm transition-all duration-200">
+          <i class="fas fa-arrow-up-right text-rose-500" [ngClass]="{'text-rose-700': movementType === 'Outbound'}"></i>
+          <span translate>INVENTORY.OUTBOUND</span>
+        </button>
+        <button 
+          type="button"
+          (click)="onMovementTypeChange('Transfer')"
+          [ngClass]="{
+            'bg-white text-indigo-700 shadow-sm font-semibold': movementType === 'Transfer',
+            'text-gray-600 hover:text-gray-900': movementType !== 'Transfer'
+          }"
+          class="flex items-center gap-2 rounded-lg px-4 py-2 text-sm transition-all duration-200">
+          <i class="fas fa-random text-indigo-500" [ngClass]="{'text-indigo-700': movementType === 'Transfer'}"></i>
+          <span translate>INVENTORY.TRANSFER</span>
+        </button>
+      </div>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p><span translate>INVENTORY.RECORD_MOVEMENT_SUBMENU_ID</span> {{ submenuId }}, <span translate>INVENTORY.CODE_TEXT</span> {{ submenuCode }}</p>
+
+    <!-- Main Content Grid -->
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      
+      <!-- Left Column: Details & Configuration -->
+      <div class="lg:col-span-1 flex flex-col gap-6">
+        
+        <!-- Source Configuration -->
+        <div class="rounded-2xl border border-white-light bg-white p-5 shadow-sm">
+          <h2 class="mb-4 text-base font-semibold text-gray-900 flex items-center gap-2">
+            <i class="fas fa-map-marker-alt text-primary"></i>
+            <span>Location & Source</span>
+          </h2>
+          
+          <div class="space-y-4">
+            <!-- Origin Store -->
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2" translate>INVENTORY.ORIGIN_STORE</label>
+              <div class="relative">
+                <select 
+                  [(ngModel)]="selectedStoreId" 
+                  (change)="onStoreChange()"
+                  class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800 focus:border-primary focus:bg-white focus:outline-none transition-all duration-200">
+                  <option *ngFor="let s of stores" [value]="s.id">{{ s.name }}</option>
+                </select>
+                <div *ngIf="isLoadingStores" class="absolute right-8 top-3.5">
+                  <i class="fas fa-spinner fa-spin text-gray-400"></i>
+                </div>
+              </div>
+            </div>
+
+            <!-- Origin Location -->
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2" translate>INVENTORY.ORIGIN_LOCATION</label>
+              <div class="relative">
+                <select 
+                  [(ngModel)]="selectedLocationId"
+                  class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800 focus:border-primary focus:bg-white focus:outline-none transition-all duration-200">
+                  <option *ngFor="let l of storageLocations" [value]="l.id">{{ l.code }} - {{ l.name }}</option>
+                </select>
+                <div *ngIf="isLoadingLocations" class="absolute right-8 top-3.5">
+                  <i class="fas fa-spinner fa-spin text-gray-400"></i>
+                </div>
+              </div>
+              <p *ngIf="storageLocations.length === 0 && !isLoadingLocations" class="mt-1 text-xs text-amber-600">
+                No storage locations found for this store.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Destination Configuration (Only for Transfer) -->
+        <div *ngIf="movementType === 'Transfer'" class="rounded-2xl border border-white-light bg-white p-5 shadow-sm transition-all duration-300">
+          <h2 class="mb-4 text-base font-semibold text-gray-900 flex items-center gap-2">
+            <i class="fas fa-route text-indigo-600"></i>
+            <span>Destination Location</span>
+          </h2>
+          
+          <div class="space-y-4">
+            <!-- Destination Store -->
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2" translate>INVENTORY.DESTINATION_STORE</label>
+              <div class="relative">
+                <select 
+                  [(ngModel)]="selectedDestinationStoreId" 
+                  (change)="onDestinationStoreChange()"
+                  class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800 focus:border-primary focus:bg-white focus:outline-none transition-all duration-200">
+                  <option *ngFor="let s of stores" [value]="s.id">{{ s.name }}</option>
+                </select>
+                <div *ngIf="isLoadingStores" class="absolute right-8 top-3.5">
+                  <i class="fas fa-spinner fa-spin text-gray-400"></i>
+                </div>
+              </div>
+            </div>
+
+            <!-- Destination Location -->
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2" translate>INVENTORY.DESTINATION_LOCATION</label>
+              <div class="relative">
+                <select 
+                  [(ngModel)]="selectedDestinationLocationId"
+                  class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800 focus:border-primary focus:bg-white focus:outline-none transition-all duration-200">
+                  <option *ngFor="let l of destinationStorageLocations" [value]="l.id">{{ l.code }} - {{ l.name }}</option>
+                </select>
+                <div *ngIf="isLoadingDestinationLocations" class="absolute right-8 top-3.5">
+                  <i class="fas fa-spinner fa-spin text-gray-400"></i>
+                </div>
+              </div>
+              <p *ngIf="destinationStorageLocations.length === 0 && !isLoadingDestinationLocations" class="mt-1 text-xs text-amber-600">
+                No storage locations found for destination store.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Metadata & Audits -->
+        <div class="rounded-2xl border border-white-light bg-white p-5 shadow-sm">
+          <h2 class="mb-4 text-base font-semibold text-gray-900 flex items-center gap-2">
+            <i class="fas fa-file-alt text-primary"></i>
+            <span>Audit & Reference</span>
+          </h2>
+          
+          <div class="space-y-4">
+            <!-- Reference ID -->
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2" translate>INVENTORY.REFERENCE</label>
+              <div class="relative">
+                <input 
+                  type="text" 
+                  [(ngModel)]="referenceNumber"
+                  class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800 focus:border-primary focus:bg-white focus:outline-none transition-all duration-200"
+                  placeholder="e.g. MOV-12345" />
+                <button 
+                  type="button" 
+                  (click)="generateReferenceNumber()"
+                  class="absolute right-3 top-3 text-primary hover:text-primary-bold text-xs" 
+                  title="Regenerate Code">
+                  <i class="fas fa-sync-alt"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Date -->
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2" translate>INVENTORY.DATE_TIME</label>
+              <input 
+                type="datetime-local" 
+                [(ngModel)]="movementDate"
+                class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800 focus:border-primary focus:bg-white focus:outline-none transition-all duration-200" />
+            </div>
+
+            <!-- Reason -->
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2" translate>INVENTORY.REASON_CODE</label>
+              <select 
+                [(ngModel)]="reasonCode"
+                class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800 focus:border-primary focus:bg-white focus:outline-none transition-all duration-200">
+                <option *ngFor="let option of reasonOptions" [value]="option">{{ option }}</option>
+              </select>
+            </div>
+
+            <!-- Remarks -->
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2" translate>INVENTORY.REMARKS</label>
+              <textarea 
+                [(ngModel)]="remarks" 
+                rows="3"
+                class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800 focus:border-primary focus:bg-white focus:outline-none transition-all duration-200 resize-none"
+                placeholder="Optional notes for audit logs..."></textarea>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Column: Products & Items Table -->
+      <div class="lg:col-span-2 flex flex-col gap-6">
+        
+        <!-- Search and Add Card -->
+        <div class="rounded-2xl border border-white-light bg-white p-5 shadow-sm">
+          <h2 class="mb-3 text-base font-semibold text-gray-900 flex items-center gap-2">
+            <i class="fas fa-barcode text-primary"></i>
+            <span>Add Products to Movement</span>
+          </h2>
+          
+          <div class="relative">
+            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+              <i class="fas fa-search text-gray-400"></i>
+            </div>
+            <input 
+              type="text"
+              [(ngModel)]="searchQuery"
+              (input)="onSearchQueryChange()"
+              class="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-4 text-sm text-gray-800 placeholder-gray-400 focus:border-primary focus:bg-white focus:outline-none transition-all duration-200"
+              [placeholder]="'INVENTORY.PRODUCT_SEARCH_PLACEHOLDER' | translate" />
+            
+            <div *ngIf="isLoadingProducts" class="absolute right-4 top-3">
+              <i class="fas fa-spinner fa-spin text-primary"></i>
+            </div>
+
+            <!-- Autocomplete Dropdown List -->
+            <div *ngIf="filteredProducts.length > 0" class="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-gray-200 bg-white py-1 shadow-lg">
+              <div 
+                *ngFor="let p of filteredProducts" 
+                (click)="addProductLine(p)"
+                class="flex cursor-pointer items-center justify-between px-4 py-2.5 hover:bg-gray-50 transition-colors duration-150">
+                <div class="flex flex-col">
+                  <span class="text-sm font-semibold text-gray-800">{{ p.name || p.product_name }}</span>
+                  <span class="text-xs text-gray-500">SKU: {{ p.sku || p.barcode }}</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-xs font-semibold text-gray-600 block">Stock: {{ p.quantity_on_hand !== undefined ? p.quantity_on_hand : p.quantity_available }}</span>
+                  <span class="text-xs text-primary font-medium">SAR {{ p.effective_price || p.retail_price | number:'1.2-2' }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Selected Products Lines Table Card -->
+        <div class="rounded-2xl border border-white-light bg-white shadow-sm flex-1 flex flex-col min-h-[400px]">
+          <div class="border-b border-gray-100 px-5 py-4 flex items-center justify-between">
+            <h2 class="text-base font-semibold text-gray-900">Items List</h2>
+            <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">{{ movementLines.length }} lines added</span>
+          </div>
+
+          <!-- Empty State -->
+          <div *ngIf="movementLines.length === 0" class="flex flex-col items-center justify-center flex-1 py-12 px-4 text-center">
+            <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-50 text-gray-400">
+              <i class="fas fa-box-open text-2xl"></i>
+            </div>
+            <h3 class="text-base font-semibold text-gray-800">No items selected</h3>
+            <p class="mt-1 text-sm text-gray-500 max-w-xs">Search and select products from the bar above to include in this inventory movement.</p>
+          </div>
+
+          <!-- Lines Table -->
+          <div *ngIf="movementLines.length > 0" class="flex-1 overflow-x-auto">
+            <table class="w-full table-auto border-collapse text-left text-sm text-gray-800">
+              <thead>
+                <tr class="border-b border-gray-100 bg-gray-50/70 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                  <th class="px-5 py-3.5" translate>INVENTORY.TABLE.PRODUCT</th>
+                  <th class="px-4 py-3.5" translate>INVENTORY.TABLE.SKU</th>
+                  <th class="px-4 py-3.5 text-center" translate>INVENTORY.TABLE.CURRENT_STOCK</th>
+                  <th class="px-4 py-3.5 text-center" translate>INVENTORY.TABLE.MOVEMENT_QTY</th>
+                  <th class="px-4 py-3.5 text-right" translate>INVENTORY.TABLE.UNIT_COST</th>
+                  <th class="px-4 py-3.5 text-right" translate>INVENTORY.TABLE.TOTAL_VALUE</th>
+                  <th class="px-5 py-3.5 text-center" translate>INVENTORY.TABLE.ACTION</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                <tr *ngFor="let line of movementLines; let idx = index" class="hover:bg-gray-50/50 transition-colors duration-150">
+                  <!-- Name & UOM -->
+                  <td class="px-5 py-4">
+                    <div class="flex flex-col">
+                      <span class="font-medium text-gray-900">{{ line.name }}</span>
+                      <span class="text-xs text-gray-500">{{ line.uomName }}</span>
+                    </div>
+                  </td>
+                  
+                  <!-- SKU -->
+                  <td class="px-4 py-4 text-xs font-mono text-gray-600">{{ line.sku }}</td>
+                  
+                  <!-- Current Stock -->
+                  <td class="px-4 py-4 text-center">
+                    <span class="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">
+                      {{ line.currentStock }}
+                    </span>
+                  </td>
+
+                  <!-- Quantity Input with Plus/Minus -->
+                  <td class="px-4 py-4">
+                    <div class="mx-auto flex max-w-[120px] items-center rounded-lg border border-gray-200 bg-white">
+                      <button 
+                        type="button"
+                        (click)="updateLineQuantity(idx, line.quantity - 1)"
+                        class="flex h-8 w-8 items-center justify-center text-gray-500 hover:text-gray-800 hover:bg-gray-50 rounded-l-lg transition-colors">
+                        <i class="fas fa-minus text-xs"></i>
+                      </button>
+                      <input 
+                        type="number" 
+                        [(ngModel)]="line.quantity"
+                        (ngModelChange)="updateLineQuantity(idx, line.quantity)"
+                        class="h-8 w-full border-none text-center text-sm font-semibold text-gray-800 focus:outline-none" />
+                      <button 
+                        type="button"
+                        (click)="updateLineQuantity(idx, line.quantity + 1)"
+                        class="flex h-8 w-8 items-center justify-center text-gray-500 hover:text-gray-800 hover:bg-gray-50 rounded-r-lg transition-colors">
+                        <i class="fas fa-plus text-xs"></i>
+                      </button>
+                    </div>
+                  </td>
+
+                  <!-- Unit Cost -->
+                  <td class="px-4 py-4 text-right font-medium text-gray-700">
+                    SAR {{ line.cost | number:'1.2-2' }}
+                  </td>
+
+                  <!-- Total Value -->
+                  <td class="px-4 py-4 text-right font-semibold text-gray-900">
+                    SAR {{ line.totalValue | number:'1.2-2' }}
+                  </td>
+
+                  <!-- Action -->
+                  <td class="px-5 py-4 text-center">
+                    <button 
+                      type="button"
+                      (click)="removeProductLine(idx)"
+                      class="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition-colors">
+                      <i class="fas fa-trash-alt"></i>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Totals Footer Card -->
+          <div *ngIf="movementLines.length > 0" class="border-t border-gray-100 bg-gray-50/50 p-5 rounded-b-2xl">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3 text-center sm:text-left">
+              <div class="rounded-xl border border-gray-200 bg-white p-3.5 shadow-sm">
+                <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider" translate>INVENTORY.TOTAL_ITEMS</span>
+                <span class="mt-1 block text-lg font-bold text-gray-800">{{ totalItemsCount }}</span>
+              </div>
+              <div class="rounded-xl border border-gray-200 bg-white p-3.5 shadow-sm">
+                <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider" translate>INVENTORY.TOTAL_QTY</span>
+                <span class="mt-1 block text-lg font-bold text-gray-800">{{ totalQuantity }}</span>
+              </div>
+              <div class="rounded-xl border border-gray-200 bg-white p-3.5 shadow-sm sm:col-span-1">
+                <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider" translate>INVENTORY.EST_VALUE</span>
+                <span class="mt-1 block text-lg font-bold text-primary">SAR {{ totalValueSum | number:'1.2-2' }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Alert messages -->
+        <div *ngIf="submissionErrorMessage" class="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-700 flex items-center gap-3">
+          <i class="fas fa-exclamation-circle text-rose-500 text-lg"></i>
+          <div>
+            <span class="font-semibold">Error:</span> {{ submissionErrorMessage }}
+          </div>
+        </div>
+
+        <!-- Action Footer -->
+        <div class="flex justify-end gap-3">
+          <button 
+            type="button" 
+            (click)="resetForm()"
+            [disabled]="isSubmitting"
+            class="rounded-xl border border-gray-300 bg-white px-5 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus:outline-none disabled:opacity-50 transition-colors cursor-pointer"
+            translate>
+            INVENTORY.RESET_FORM
+          </button>
+          
+          <button 
+            type="button"
+            (click)="onSubmitMovement()"
+            [disabled]="isSubmitting || movementLines.length === 0"
+            class="rounded-xl bg-primary hover:bg-primary-bold px-6 py-3 text-sm font-semibold text-white shadow-sm focus:outline-none disabled:opacity-50 transition-all cursor-pointer flex items-center gap-2">
+            <span *ngIf="isSubmitting">
+              <i class="fas fa-spinner fa-spin"></i>
+              <span class="ml-1" translate>INVENTORY.SUBMITTING</span>
+            </span>
+            <span *ngIf="!isSubmitting" translate>INVENTORY.SUBMIT_MOVEMENT</span>
+          </button>
+        </div>
+
+      </div>
+
     </div>
+
   </div>
 </section>

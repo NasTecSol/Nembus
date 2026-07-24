@@ -317,7 +317,7 @@
                 <div *ngIf="!last" class="relative flex min-w-[50px] flex-grow flex-col items-center justify-center shrink-0">
                   <span class="absolute -top-2.5 rounded-full px-1.5 py-0.5 font-mono text-[9px] text-white shadow-sm"
                     [ngClass]="idx === 0 ? 'bg-[var(--color-selectedobj)]' : 'bg-[#6941c6]'">
-                    x{{ dynamicLevels[idx + 1]?.multiplier | number:'1.0-4' }}
+                    x{{ getNextLevelMultiplier(idx) | number:'1.0-4' }}
                   </span>
                   <div class="h-0.5 w-full"
                     [ngClass]="idx === 0 ? 'bg-[var(--color-selectedobj)]/20' : 'bg-[#6941c6]/20'"></div>
