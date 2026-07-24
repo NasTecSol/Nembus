@@ -375,6 +375,10 @@ export class UomComponent implements OnInit, OnDestroy {
     return list;
   }
 
+  public getNextLevelMultiplier(idx: number): number | undefined {
+    return this.dynamicLevels[idx + 1]?.multiplier;
+  }
+
   public get exampleConversion(): string {
     const baseCode = (this.form.code || this.form.name || 'BASE').toUpperCase();
     const formulaParts: string[] = [];

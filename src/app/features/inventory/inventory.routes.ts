@@ -40,6 +40,13 @@ export const INVENTORY_ROUTES: Routes = [
             (m) => m.MovementHistoryComponent
           ),
       },
+        {
+        path: "new",
+        loadComponent: () =>
+          import("./components/record-movement/record-movement.component").then(
+            (m) => m.RecordMovementComponent
+          ),
+      },
     ],
   },
   {
@@ -52,13 +59,13 @@ export const INVENTORY_ROUTES: Routes = [
       //       (m) => m.MovementHistoryComponent
       //     ),
       // },
-      {
-        path: "new",
-        loadComponent: () =>
-          import("./components/record-movement/record-movement.component").then(
-            (m) => m.RecordMovementComponent
-          ),
-      },
+      // {
+      //   path: "new",
+      //   loadComponent: () =>
+      //     import("./components/record-movement/record-movement.component").then(
+      //       (m) => m.RecordMovementComponent
+      //     ),
+      // },
     ],
   },
   {
