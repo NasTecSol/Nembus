@@ -3,11 +3,16 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { Router } from '@angular/router';
-import { Subscription, interval } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { ToastrService } from 'ngx-toastr';
+import { firstValueFrom, Subscription, interval } from 'rxjs';
 import { CashierSessionService, CashierSession } from '../../../core/services/cashier-session.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CashierSessionModalComponent } from '../../pos-dashboard/components/cashier-session-modal/cashier-session-modal.component';
 import { CloseSessionModalComponent } from '../../pos-dashboard/components/close-session-modal/close-session-modal.component';
+import { Store } from '@ngxs/store';
+import { ClearCart } from '../../../core/store/cart/cart.actions';
+import { CartUIService } from '../../../core/services/cart-ui.service';
 import { formatLocalTime, calculateDuration } from '../../../core/utils/date-time.utils';
 
 @Component({
@@ -275,9 +280,10 @@ import { formatLocalTime, calculateDuration } from '../../../core/utils/date-tim
     </app-cashier-session-modal>
 
     <app-close-session-modal
-      *ngIf="showCloseSessionModal"
-      (close)="showCloseSessionModal = false"
+      [isVisible]="showCloseSessionModal"
       (sessionClosed)="onSessionClosed()"
+      (cancelled)="showCloseSessionModal = false"
+      (closed)="showCloseSessionModal = false"
     >
     </app-close-session-modal>
   `,
@@ -311,7 +317,11 @@ export class ActiveSessionsComponent implements OnInit, OnDestroy {
   constructor(
     private sessionService: CashierSessionService,
     private authService: AuthService,
-    private router: Router
+    private router: Router,
+    private store: Store,
+    private cartUIService: CartUIService,
+    private http: HttpClient,
+    private toasty: ToastrService
   ) {}
 
   async ngOnInit(): Promise<void> {
@@ -419,13 +429,71 @@ export class ActiveSessionsComponent implements OnInit, OnDestroy {
   }
 
   async onSessionClosed(): Promise<void> {
-    this.showCloseSessionModal = false;
+    this.store.dispatch(new ClearCart());
+    this.cartUIService.hideCart();
     await this.refreshSessionState();
   }
 
-  printSummaryReport(): void {
-    // Standard alert feedback; can trigger device specific print triggers or wails commands here
-    alert(`Shift summary printed for session: ${this.session?.session_number}`);
+  async printSummaryReport(): Promise<void> {
+    if (!this.session) {
+      this.toasty.warning('No active session summary to print.');
+      return;
+    }
+
+    const s = this.summary || this.session;
+    const cashier = this.cashierName || s.cashier_name || 'Cashier';
+    const terminal = s.terminal_name || localStorage.getItem('terminal_name') || 'Terminal';
+    const openedAt = s.opening_time || s.opened_at || '';
+    const closedAt = s.closing_time || s.closed_at || '';
+
+    const decoded = (() => {
+      try { return JSON.parse(localStorage.getItem('decoded') ?? '{}'); } catch { return {}; }
+    })();
+    const printerSettings = (() => {
+      try { return JSON.parse(localStorage.getItem('printer_settings') ?? '{}'); } catch { return {}; }
+    })();
+
+    const orgId = parseInt(decoded?.organization_id ?? '1', 10);
+    const printer = {
+      mode: printerSettings?.mode ?? 'usb',
+      printer_name: printerSettings?.printer_name ?? 'POS-Receipt',
+    };
+
+    const payload = {
+      org_id: orgId,
+      printer,
+      receipt: {
+        type: 'Z-REPORT',
+        receipt_number: s.session_number || '',
+        cashier: cashier,
+        terminal: terminal,
+        opening_balance: parseFloat(String(s.opening_balance)) || 0,
+        total_sales: parseFloat(String(s.total_sales)) || 0,
+        expected_balance: parseFloat(String(s.expected_balance)) || 0,
+        closing_balance: parseFloat(String(s.closing_balance)) || 0,
+        variance: parseFloat(String(s.variance)) || 0,
+        total_transactions: s.transaction_count || s.total_transactions || 0,
+        cash_sales: parseFloat(String(s.cash_sales)) || 0,
+        card_sales: parseFloat(String(s.card_sales)) || 0,
+        other_sales: parseFloat(String(s.other_sales)) || 0,
+        opened_at: openedAt,
+        closed_at: closedAt,
+        closing_note: s.closing_note || '',
+      },
+    };
+
+    console.log('🖨️ Sending session summary print payload:', payload);
+    const url = 'http://localhost:8080/api/print/receipt';
+
+    try {
+      this.toasty.info('Sending summary report to printer...');
+      await firstValueFrom(this.http.post<any>(url, payload));
+      this.toasty.success('Summary report printed successfully');
+      console.log('✅ Print summary dispatched successfully to printer');
+    } catch (err: any) {
+      console.warn('⚠️ Thermal print request failed:', err);
+      this.toasty.warning('Thermal printer unreachable — please check printer connection.');
+    }
   }
 
   goBack(): void {

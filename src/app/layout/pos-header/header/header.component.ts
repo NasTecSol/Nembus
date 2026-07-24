@@ -26,6 +26,7 @@ import { CloseSessionModalComponent } from "../../../features/pos-dashboard/comp
 import { CashierSessionModalComponent } from "../../../features/pos-dashboard/components/cashier-session-modal/cashier-session-modal.component";
 import { NavMenuItem, NavPermissionService } from '../../../core/services/nav-permission.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { ToastrService } from 'ngx-toastr';
 
 @Component({
   selector: 'app-header',
@@ -80,6 +81,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     private navPermission: NavPermissionService,
     private translateService: TranslateService,
     private deviceConfig: DeviceConfigService,
+    private toasty: ToastrService,
     @Inject(DOCUMENT) private document: Document
   ) {}
 
@@ -99,6 +101,12 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
         }
       }).catch(() => {});
     }
+
+    this.subscription.push(
+      this.headerService.openSessionModalRequest$.subscribe(() => {
+        this.showSessionModal = true;
+      })
+    );
 
     this.subscription.push(
       this.router.events
@@ -272,6 +280,11 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   openCart(): void {
+    if (!this.hasActiveSession) {
+      this.toasty.warning('Please start a session first');
+      this.headerService.requestOpenSessionModal();
+      return;
+    }
     this.cartUIService.showCart();
   }
 
@@ -295,9 +308,10 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onSessionClosed(result: any): void {
-    this.showCloseSessionModal = false;
     this.hasActiveSession = false;
     this.drawerAmount = 0;
+    this.store.dispatch(new ClearCart());
+    this.cartUIService.hideCart();
   }
 
   onStartNewSession(): void {
@@ -321,7 +335,27 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private syncHeaderStateWithRoute(url: string): void {
-    this.isDashboardHomeRoute = url === '/dashboard' || url === '/dashboard/';
+    const cleanUrl = (url || '').split('?')[0].split('#')[0];
+    this.isDashboardHomeRoute = cleanUrl === '/dashboard' || cleanUrl === '/dashboard/';
+
+    if (this.isDashboardHomeRoute) {
+      this.headerService.setActiveTab('home');
+    } else if (cleanUrl.includes('/items-grid') || cleanUrl.includes('/items-list') || cleanUrl.includes('/pos')) {
+      this.headerService.setActiveTab('items');
+      if (cleanUrl.includes('/items-grid')) {
+        this.headerService.setItemViewMode('grid');
+      } else if (cleanUrl.includes('/items-list') || cleanUrl.includes('/pos')) {
+        this.headerService.setItemViewMode('list');
+      }
+    } else if (cleanUrl.includes('/bills')) {
+      this.headerService.setActiveTab('bills');
+    } else if (cleanUrl.includes('/cashcollection')) {
+      this.headerService.setActiveTab('cashcollection');
+    } else if (cleanUrl.includes('/fingerprint')) {
+      this.headerService.setActiveTab('scan');
+    } else {
+      this.headerService.setActiveTab('');
+    }
   }
 
   private initializeLanguage(): void {

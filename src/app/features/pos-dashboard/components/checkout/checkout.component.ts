@@ -6,7 +6,7 @@ import { HttpClient } from '@angular/common/http';
 import { Store } from '@ngxs/store';
 import { CartState } from '../../../../core/store/cart/cart.state';
 import { CartStateModel } from '../../../../core/store/cart/cart.model';
-import { ClearCart } from '../../../../core/store/cart/cart.actions';
+import { ClearCart, SetOrderId } from '../../../../core/store/cart/cart.actions';
 import { Subject, takeUntil, firstValueFrom } from 'rxjs';
 import { StoreService } from '../../../../core/services/store.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
@@ -194,7 +194,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       console.warn('⚠️ No order ID found in cart state — skipping status updates');
       this.toasty.success('Order completed successfully');
       this.store.dispatch(new ClearCart());
-      this.router.navigate(['/dashboard/pos']);
+      this.router.navigate(['/dashboard/items-grid']);
       return;
     }
 
@@ -216,6 +216,14 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         this.sessionService.adjustDrawerAmount(netDrawerDelta);
       }
 
+      // Re-sync session summary from backend to keep drawer in sync with backend calculations
+      const activeSession = this.sessionService.getActiveSession();
+      if (activeSession?.id) {
+        this.sessionService.fetchSessionSummary(activeSession.id).catch(err => {
+          console.warn('⚠️ Could not refresh session summary after checkout:', err);
+        });
+      }
+
       this.toasty.success('Order completed successfully!');
 
       // Capture cart snapshot before clearing
@@ -231,7 +239,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       });
 
       // Navigate back to POS immediately
-      this.router.navigate(['/dashboard/pos']);
+      this.router.navigate(['/dashboard/items-grid']);
 
     } catch (err: any) {
       console.error('❌ Complete order failed:', err);
@@ -310,9 +318,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     console.log('✅ Print receipt dispatched successfully');
   }
 
-  goBack(): void {
-    this.router.navigate(['/dashboard']);
-  }
+
 
   getPaymentIcon(option: any): string {
     return option.icon || 'fa-money-bill';

@@ -172,9 +172,22 @@ export class DashboardHomeComponent implements OnInit {
       this.hasActiveSession = true;
       this.sessionNumber = session.session_number || 'N/A';
       
-      // Opening balance
-      const balance = session.opening_balance;
-      this.openingBalance = typeof balance === 'number' ? balance : parseFloat(balance as string);
+      // Opening balance with multi-layer fallback & NaN protection
+      let balance = session.opening_balance;
+      
+      if (balance === undefined || balance === null || isNaN(parseFloat(String(balance)))) {
+        try {
+          const summary = await this.sessionService.fetchSessionSummary(session.id);
+          if (summary && summary.opening_balance !== undefined && summary.opening_balance !== null) {
+            balance = summary.opening_balance;
+          }
+        } catch (e) {
+          console.warn('Could not fetch summary for opening balance:', e);
+        }
+      }
+
+      const numBalance = typeof balance === 'number' ? balance : parseFloat(String(balance ?? 0));
+      this.openingBalance = isNaN(numBalance) ? 0 : numBalance;
       
       // Current cash in drawer (single source of truth with header drawer badge)
       this.currentCash = this.sessionService.getDrawerAmount();
@@ -535,8 +548,16 @@ export class DashboardHomeComponent implements OnInit {
 
   selectSalesMode(mode: 'retail' | 'wholesale'): void {
     // Clicking the active mode again deselects it → back to 'all'
-    const next = this.selectedSalesMode === mode ? 'all' : mode;
+    const isDeselection = this.selectedSalesMode === mode;
+    const next = isDeselection ? 'all' : mode;
     this.storeService.setSalesMode(next);
+    
+    // Only navigate to items grid page on selection (not deselection)
+    if (!isDeselection) {
+      this.headerService.setActiveTab('items');
+      this.headerService.setItemViewMode('grid');
+      this.router.navigate(['/dashboard/items-grid']);
+    }
   }
 
   hasMode(mode: 'retail' | 'wholesale'): boolean {

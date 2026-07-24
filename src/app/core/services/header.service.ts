@@ -21,23 +21,34 @@ export class HeaderService {
   private searchFocusRequest = new Subject<void>();
   public searchFocusRequest$ = this.searchFocusRequest.asObservable();
 
+  private openSessionModalRequest = new Subject<void>();
+  public openSessionModalRequest$ = this.openSessionModalRequest.asObservable();
+
   constructor() {}
 
   private getInitialTab(): string {
-    // Check if it's first load after browser restart
+    const path = window.location.pathname;
+    if (path === '/dashboard' || path === '/dashboard/' || path === '') {
+      return 'home';
+    }
+    if (path.includes('/items-grid') || path.includes('/items-list') || path.includes('/pos')) {
+      return 'items';
+    }
+    if (path.includes('/bills')) {
+      return 'bills';
+    }
+    if (path.includes('/cashcollection')) {
+      return 'cashcollection';
+    }
+
     const isFirstLoad = sessionStorage.getItem(this.FIRST_LOAD_KEY) === null;
 
     if (isFirstLoad) {
-      // Mark session started
       sessionStorage.setItem(this.FIRST_LOAD_KEY, 'false');
-
-      // Always reset to "items" on first app open
-      localStorage.setItem(this.TAB_KEY, 'items');
-      return 'items';
+      return 'home';
     }
 
-    // Otherwise restore from localStorage
-    return this.getStoredTab() || 'items';
+    return this.getStoredTab() || 'home';
   }
 
   setActiveTab(tab: string) {
@@ -59,6 +70,10 @@ export class HeaderService {
 
   requestSearchFocus() {
     this.searchFocusRequest.next();
+  }
+
+  requestOpenSessionModal() {
+    this.openSessionModalRequest.next();
   }
 
   getCurrentTab() {

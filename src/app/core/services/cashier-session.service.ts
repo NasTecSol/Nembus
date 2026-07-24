@@ -164,6 +164,11 @@ export class CashierSessionService {
         localStorage.setItem('cashier_session', JSON.stringify(session));
         this.initializeDrawerAmount(session);
         console.log('✅ Active session found:', session);
+
+        // Fetch server-authoritative session summary to sync drawer amount with backend
+        this.fetchSessionSummary(session.id).catch(err => {
+          console.warn('⚠️ Could not fetch session summary on active session fetch:', err);
+        });
       } else {
         console.log('ℹ️ No active session found for cashier:', targetCashierId);
         this.clearSession();
@@ -227,9 +232,18 @@ export class CashierSessionService {
       }
 
       // Save to state and storage
+      if (session.opening_balance === undefined || session.opening_balance === null || isNaN(parseFloat(String(session.opening_balance)))) {
+        session.opening_balance = formattedBalance;
+      }
+
       this.activeSessionSubject.next(session);
       localStorage.setItem('cashier_session', JSON.stringify(session));
       this.setDrawerAmount(parseFloat(formattedBalance) || 0);
+
+      // Silently fetch server summary to refresh session info
+      if (session.id) {
+        this.fetchSessionSummary(session.id).catch(() => {});
+      }
 
       console.log('✅ Session opened successfully:', session);
 
@@ -312,6 +326,29 @@ export class CashierSessionService {
       }
 
       console.log('✅ Session summary fetched:', summary);
+
+      // Sync active session opening_balance if missing/null/NaN
+      const currentActive = this.activeSessionSubject.getValue();
+      if (currentActive && summary && summary.opening_balance !== undefined && summary.opening_balance !== null) {
+        const parsedSummaryOpening = this.parseAmount(summary.opening_balance);
+        if (parsedSummaryOpening !== null && (currentActive.opening_balance === undefined || currentActive.opening_balance === null || isNaN(parseFloat(String(currentActive.opening_balance))))) {
+          currentActive.opening_balance = summary.opening_balance;
+          this.activeSessionSubject.next({ ...currentActive });
+          localStorage.setItem('cashier_session', JSON.stringify(currentActive));
+        }
+      }
+
+      // Sync drawer amount with backend session summary expected balance
+      const backendExpected = this.parseAmount(summary?.expected_balance);
+      if (backendExpected !== null) {
+        this.setDrawerAmount(backendExpected);
+      } else if (summary) {
+        const opening = this.parseAmount(summary.opening_balance) ?? 0;
+        const cashSales = this.parseAmount(summary.cash_sales) ?? 0;
+        const totalCashIn = this.parseAmount(summary.total_cash_in) ?? 0;
+        const totalCashOut = this.parseAmount(summary.total_cash_out) ?? 0;
+        this.setDrawerAmount(opening + cashSales + totalCashIn - totalCashOut);
+      }
 
       return summary;
     } catch (error: any) {

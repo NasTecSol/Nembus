@@ -15,6 +15,7 @@ import { CartApiService } from '../../../../core/services/cart-api.service';
 import { Subscription } from 'rxjs';
 import { HeaderService } from '../../../../core/services/header.service';
 import { TranslateModule } from '@ngx-translate/core';
+import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 
 interface Category {
     id: number;
@@ -101,7 +102,8 @@ public selectedSubcategory: any = null;
         private storeService: StoreService,
         private cartUIService: CartUIService,
         private cartApi: CartApiService,
-        private headerService: HeaderService
+        private headerService: HeaderService,
+        private sessionService: CashierSessionService
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -552,13 +554,19 @@ async addFromDetail(): Promise<void> {
 /**
  * New method: Add to cart with package AND variant
  */
-async addToCartWithPackageAndVariant(
-    product: Product, 
-    pkg: ProductPackage, 
-    quantity: number,
-    variant: any = null
-): Promise<void> {
-    // Guard: cart must be initialized
+    async addToCartWithPackageAndVariant(
+        product: Product, 
+        pkg: ProductPackage, 
+        quantity: number,
+        variant: any = null
+    ): Promise<void> {
+        if (!this.sessionService.hasActiveSession()) {
+            this.toasty.warning('Please start a session first');
+            this.headerService.requestOpenSessionModal();
+            return;
+        }
+
+        // Guard: cart must be initialized
     const cartState = this.store.selectSnapshot(CartState.selectCart);
     const cartId = cartState?.cartId;
 
@@ -594,20 +602,32 @@ async addToCartWithPackageAndVariant(
 
         // 2. Persist to backend
         try {
-            const backendItemId = await this.cartApi.addItemToCart(cartId, {
-                product_id: product.id,
-                product_variant_id: variant?.id || 0, // Pass variant ID
-                quantity: quantity,
-                uom_id: pkg.uom_id ?? 1,
-                price_list_id: this.activePriceList?.id ?? 1,
-            });
-            
-            // 3. Store the backend cart item UUID
-            if (backendItemId) {
-                this.store.dispatch(new UpdateItem({ 
-                    ...cartItem, 
-                    cartItemId: backendItemId 
-                }));
+            const currentCart = this.store.selectSnapshot(CartState.selectCart);
+            const existingItem = currentCart.items.find((i: any) => i.id === product.id);
+
+            if (existingItem && existingItem.cartItemId) {
+                // If the item already has a backend ID, update its quantity instead of adding a new line
+                await this.cartApi.updateCartItemQuantity(existingItem.cartItemId, quantity);
+            } else {
+                const backendItemId = await this.cartApi.addItemToCart(cartId, {
+                    product_id: product.id,
+                    product_variant_id: variant?.id || 0, // Pass variant ID
+                    quantity: quantity,
+                    uom_id: pkg.uom_id ?? 1,
+                    price_list_id: this.activePriceList?.id ?? 1,
+                });
+                
+                // 3. Store the backend cart item UUID
+                if (backendItemId) {
+                    const updatedCart = this.store.selectSnapshot(CartState.selectCart);
+                    const existing = updatedCart.items.find((i: any) => i.id === product.id);
+                    const finalQty = existing ? existing.quantity : quantity;
+                    this.store.dispatch(new UpdateItem({ 
+                        ...cartItem, 
+                        quantity: finalQty,
+                        cartItemId: backendItemId 
+                    }));
+                }
             }
             
             // 4. Refresh server totals (debounced)
@@ -797,6 +817,12 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
 }
     // Original add to cart method (for products without multiple packages)
     async addToCart(product: Product): Promise<void> {
+        if (!this.sessionService.hasActiveSession()) {
+            this.toasty.warning('Please start a session first');
+            this.headerService.requestOpenSessionModal();
+            return;
+        }
+
         // Guard: cart must be initialized (customer must be added first)
         const cartState = this.store.selectSnapshot(CartState.selectCart);
         const cartId = cartState?.cartId;
@@ -830,16 +856,27 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
 
                 // 2. Persist to backend
                 try {
-                    const backendItemId = await this.cartApi.addItemToCart(cartId, {
-                        product_id: matchedProduct.id,
-                        product_variant_id: 0,
-                        quantity: 1,
-                        uom_id: 1,
-                        price_list_id: this.activePriceList?.id ?? 1,
-                    });
-                    // 3. Store the backend cart item UUID on the local CartItem
-                    if (backendItemId) {
-                        this.store.dispatch(new UpdateItem({ ...cartItem, cartItemId: backendItemId }));
+                    const currentCart = this.store.selectSnapshot(CartState.selectCart);
+                    const existingItem = currentCart.items.find((i: any) => i.id === matchedProduct.id);
+
+                    if (existingItem && existingItem.cartItemId) {
+                        // If the item already has a backend ID, update its quantity instead of adding a new line
+                        await this.cartApi.updateCartItemQuantity(existingItem.cartItemId, 1);
+                    } else {
+                        const backendItemId = await this.cartApi.addItemToCart(cartId, {
+                            product_id: matchedProduct.id,
+                            product_variant_id: 0,
+                            quantity: 1,
+                            uom_id: 1,
+                            price_list_id: this.activePriceList?.id ?? 1,
+                        });
+                        // 3. Store the backend cart item UUID on the local CartItem
+                        if (backendItemId) {
+                            const updatedCart = this.store.selectSnapshot(CartState.selectCart);
+                            const existing = updatedCart.items.find((i: any) => i.id === matchedProduct.id);
+                            const finalQty = existing ? existing.quantity : 1;
+                            this.store.dispatch(new UpdateItem({ ...cartItem, quantity: finalQty, cartItemId: backendItemId }));
+                        }
                     }
                     // 4. Refresh server totals (debounced)
                     this.cartApi.scheduleCartRefresh(cartId, this.store);

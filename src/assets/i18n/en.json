@@ -1140,6 +1140,7 @@
       "CLOSING_NOTE": "Closing Note",
       "CLOSE_BTN": "Close",
       "START_NEW_SESSION": "Start New Session",
+      "PRINT_SUMMARY": "Print Summary",
       "LOGOUT": "Logout"
     }
   },
