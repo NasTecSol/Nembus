@@ -4,7 +4,8 @@ import { CartApiService } from '../../../../core/services/cart-api.service';
 import { Store } from '@ngxs/store';
 import { ToastrService } from 'ngx-toastr';
 import { Subject, takeUntil } from 'rxjs';
-import { RefreshCartTotals, SetCartId, LoadCartItems } from '../../../../core/store/cart/cart.actions';
+import { RefreshCartTotals, SetCartId, LoadCartItems, UpdateCustomerInfo } from '../../../../core/store/cart/cart.actions';
+import { CustomerInfo } from '../../../../core/store/cart/cart.model';
 
 @Component({
   selector: 'app-abandoned-orders',
@@ -28,7 +29,7 @@ import { RefreshCartTotals, SetCartId, LoadCartItems } from '../../../../core/st
           <div class="flex justify-between items-start mb-2">
             <div>
               <p class="font-bold text-gray-800 text-sm">#{{ cart.cart_number }}</p>
-              <p class="text-xs text-gray-500">{{ cart.customer_name || 'Guest' }}</p>
+              <p class="text-xs text-gray-500">{{ getCartCustomerName(cart) }}</p>
             </div>
             <span class="bg-yellow-100 text-yellow-800 text-xs font-semibold px-2 py-1 rounded-md">Draft</span>
           </div>
@@ -54,6 +55,17 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
     private toasty: ToastrService
   ) {}
 
+  getCartCustomerName(cart: any): string {
+    return (
+      cart?.metadata?.customer_name ||
+      cart?.metadata?.name ||
+      cart?.customer?.name ||
+      cart?.customer_name ||
+      cart?.guest_name ||
+      (cart?.guest_phone ? `Guest (${cart.guest_phone})` : 'Guest')
+    );
+  }
+
   ngOnInit(): void {
     this.fetchAbandonedCarts();
   }
@@ -67,7 +79,7 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
     this.isLoading = true;
     try {
       const response = await this.cartApi.getAbandonedCarts();
-      this.abandonedCarts = response?.data?.carts || response?.carts || response || [];
+      this.abandonedCarts = (Array.isArray(response?.data) ? response.data : response?.data?.carts) || response?.carts || response || [];
     } catch (err: any) {
       console.error('Failed to fetch abandoned carts:', err);
       this.toasty.error(err?.error?.message ?? 'Failed to load abandoned carts.');
@@ -96,7 +108,21 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
           image: item.product?.image_url || undefined,
         }));
 
+        // Extract customer info from cart (check metadata first, then customer/guest fields)
+        const customerName = this.getCartCustomerName(cart);
+
+        const customerInfo: CustomerInfo = {
+          id: cart.customer?.id || cart.customer_id || Date.now(),
+          name: customerName,
+          mobileNo: cart.customer?.phone || cart.guest_phone || cart.customer_phone || '',
+          email: cart.customer?.email || cart.guest_email || '',
+          avatar: 'https://i.pravatar.cc/300',
+          taxNumber: cart.customer?.tax_number || '',
+          guestIdentifier: cart.guest_identifier || '',
+        };
+
         this.store.dispatch(new SetCartId(cart.id));
+        this.store.dispatch(new UpdateCustomerInfo(customerInfo));
         this.store.dispatch(new LoadCartItems(mappedItems));
         this.cartApi.scheduleCartRefresh(cart.id, this.store);
         

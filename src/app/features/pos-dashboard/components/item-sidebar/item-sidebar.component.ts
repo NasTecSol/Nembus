@@ -51,6 +51,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
 
     public cart!: CartStateModel;
     public customer?: CustomerInfo;
+    public abandonedCartsCount: number = 0;
 
     private destroy$ = new Subject<void>();
 
@@ -66,6 +67,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         // Read permission once — no need to react to runtime changes
         this.canCreateCustomer = this.navPermission.canCreateCustomer();
         this.canViewCustomerList = this.navPermission.hasAccess('customer_list');
+        this.loadAbandonedCartsCount();
         this.store
             .select(CartState.selectCart)
             .pipe(takeUntil(this.destroy$))
@@ -82,6 +84,16 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
                   totalAmount: cart?.totalAmount,
                 });
             });
+    }
+
+    async loadAbandonedCartsCount(): Promise<void> {
+        try {
+            const response = await this.cartApi.getAbandonedCarts();
+            const carts = (Array.isArray(response?.data) ? response.data : response?.data?.carts) || response?.carts || [];
+            this.abandonedCartsCount = carts.length;
+        } catch (err) {
+            console.warn('⚠️ Failed to load abandoned carts count:', err);
+        }
     }
 
     ngOnDestroy() {
@@ -134,6 +146,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     onClearActiveTab() {
         this.activeTab = null;
         this.isCartView = true;
+        this.loadAbandonedCartsCount();
     }
 
     /** Increase item quantity */
@@ -222,6 +235,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
 
         this.store.dispatch(new ClearCart());
         this.toasty.success('Cart cleared');
+        this.loadAbandonedCartsCount();
     }
 
     /**
@@ -238,10 +252,30 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
             await this.cartApi.markCartAsDraft(cartId);
             this.toasty.success('Sale parked successfully');
             this.store.dispatch(new ClearCart());
+            this.loadAbandonedCartsCount();
         } catch (err: any) {
             console.error('❌ Failed to park sale:', err);
             this.toasty.error(err?.error?.message ?? 'Failed to park sale. Please try again.');
         }
+    }
+
+    public isCheckoutConfirmVisible: boolean = false;
+
+    /**
+     * Shows the checkout confirmation modal.
+     */
+    confirmCheckout(): void {
+        if (!this.cart?.customer?.name) {
+            this.toasty.warning('Please add a customer before proceeding');
+            return;
+        }
+
+        if (!this.cart?.items || this.cart.items.length === 0) {
+            this.toasty.warning('Cart is empty');
+            return;
+        }
+
+        this.isCheckoutConfirmVisible = true;
     }
 
     /**
@@ -251,6 +285,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
      * 3. Navigates to the checkout page
      */
     async proceedToPayment(): Promise<void> {
+        this.isCheckoutConfirmVisible = false;
         if (!this.cart?.customer?.name) {
             this.toasty.warning('Please add a customer before proceeding');
             return;

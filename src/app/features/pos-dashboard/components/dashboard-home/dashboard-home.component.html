@@ -258,11 +258,11 @@
             </div>
             <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
               <p class="text-xs font-semibold uppercase tracking-wide text-emerald-600">{{ 'POS.DASHBOARD_HOME.OPENING_BALANCE' | translate }}</p>
-              <p class="mt-1 text-base font-bold text-emerald-700">SAR {{ openingBalance.toFixed(2) }}</p>
+              <p class="mt-1 text-base font-bold text-emerald-700">SAR {{ (openingBalance || 0) | number:'1.2-2' }}</p>
             </div>
             <div class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3">
               <p class="text-xs font-semibold uppercase tracking-wide text-sky-600">{{ 'POS.DASHBOARD_HOME.CURRENT_CASH' | translate }}</p>
-              <p class="mt-1 text-base font-bold text-sky-700">SAR {{ currentCash.toFixed(2) }}</p>
+              <p class="mt-1 text-base font-bold text-sky-700">SAR {{ (currentCash || 0) | number:'1.2-2' }}</p>
             </div>
           </div>
 

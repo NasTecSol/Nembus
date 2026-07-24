@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Store } from '@ngxs/store';
-import { RefreshCartTotals } from '../store/cart/cart.actions';
+import { RefreshCartTotals, LoadCartItems } from '../store/cart/cart.actions';
 
 @Injectable({
   providedIn: 'root',
@@ -86,10 +86,13 @@ export class CartApiService {
       device_info: {},
       discount_code: '',
       expires_at: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
+      guest_name: guest.name ?? '',
       guest_email: guest.email ?? '',
       guest_identifier: `guest-${Date.now()}`,
-      guest_phone: guest.phone,
-      metadata: {},
+      guest_phone: guest.phone ?? '',
+      metadata: {
+        customer_name: guest.name ?? ''
+      },
       notes: '',
       organization_id: this.getOrganizationId(),
       pos_terminal_id: this.getTerminalId(),
@@ -153,30 +156,45 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
 
       console.log('Dispatching server totals:', serverValues);
 
-      // Only dispatch when the server returns meaningful totals.
-      // Prevents overwriting optimistic local values with zeros on empty cart.
-      if (serverValues.total > 0 || serverValues.subtotal > 0) {
-        this.ngZone.run(() => {
-          store.dispatch(
-            new RefreshCartTotals(
-              serverValues.subtotal,
-              serverValues.taxAmount,
-              serverValues.total,
-              serverValues.discountAmount
-            )
-          );
-        });
+      this.ngZone.run(() => {
+        // Sync items list if it is returned as an array in the response
+        const itemsList = res?.data?.items ?? res?.items;
+        if (Array.isArray(itemsList)) {
+          const mappedItems = itemsList.map((item: any) => ({
+            id: item.product_id || item.product?.id,
+            name: item.product_name || item.product?.name || 'Unknown Item',
+            price: parseFloat(item.unit_price) || parseFloat(item.price) || 0,
+            quantity: Number(item.quantity),
+            cartItemId: item.id, // THE UUID to use for quantity updates later
+            barcode: item.product_sku || item.product?.sku || item.product?.barcode || '',
+            itemNo: item.product_sku || item.product?.item_code || '',
+            category: item.product?.category?.name || '',
+            image: item.product?.image_url || undefined,
+            size: item.product_package ? `${item.product_package.uom_name} (${item.product_package.uom_code})` : undefined,
+          }));
+          
+          store.dispatch(new LoadCartItems(mappedItems));
+          console.log(`✅ Cart items synced: ${mappedItems.length} items`);
+        }
 
-        console.log(
-          `✅ Cart totals refreshed: ` +
-          `subtotal=${serverValues.subtotal}, ` +
-          `tax=${serverValues.taxAmount}, ` +
-          `total=${serverValues.total}, ` +
-          `discount=${serverValues.discountAmount}`
+        // Dispatch server totals
+        store.dispatch(
+          new RefreshCartTotals(
+            serverValues.subtotal,
+            serverValues.taxAmount,
+            serverValues.total,
+            serverValues.discountAmount
+          )
         );
-      } else {
-        console.log('⚠️ Cart refresh skipped — server returned zero totals (cart probably empty)');
-      }
+      });
+
+      console.log(
+        `✅ Cart totals refreshed: ` +
+        `subtotal=${serverValues.subtotal}, ` +
+        `tax=${serverValues.taxAmount}, ` +
+        `total=${serverValues.total}, ` +
+        `discount=${serverValues.discountAmount}`
+      );
     } catch (err) {
       console.warn('⚠️ Failed to refresh cart totals from server:', err);
     }
@@ -386,5 +404,62 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
     await this.updateFulfillmentStatus(orderId);
     await this.updateOrderStatus(orderId);
     console.log(`🎉 Order #${orderId} fully completed`);
+  }
+
+  /**
+   * PUT /api/carts/{id}/status
+   * Reverts a converted cart back to 'active' status and clears order reference.
+   */
+  async revertCartToActive(cartId: string | number): Promise<any> {
+    const url = `${this.apiUrl}/api/carts/${cartId}/status`;
+    const payload = {
+      cart_status: 'active',
+      converted_at: '',
+      converted_to_order_id: '',
+    };
+    console.log(`🔄 Reverting cart #${cartId} back to active`);
+    const response = await firstValueFrom(this.http.put<any>(url, payload));
+    console.log('✅ Cart reverted to active:', response);
+    return response;
+  }
+
+  /**
+   * DELETE /api/orders/{id}
+   * Permanently deletes an order.
+   */
+  async deleteOrder(orderId: string | number): Promise<any> {
+    const url = `${this.apiUrl}/api/orders/${orderId}`;
+    console.log(`🗑️ Deleting order #${orderId}`);
+    const response = await firstValueFrom(this.http.delete<any>(url));
+    console.log('✅ Order deleted:', response);
+    return response;
+  }
+
+  /**
+   * POST /api/orders/{id}/cancel
+   * Cancels an order.
+   */
+  async cancelOrder(orderId: string | number): Promise<any> {
+    const url = `${this.apiUrl}/api/orders/${orderId}/cancel`;
+    console.log(`❌ Cancelling order #${orderId}`);
+    const response = await firstValueFrom(this.http.post<any>(url, {}));
+    console.log('✅ Order cancelled:', response);
+    return response;
+  }
+
+  /**
+   * Deletes order with fallback to cancelling if deletion fails.
+   */
+  async deleteOrCancelOrder(orderId: string | number): Promise<void> {
+    try {
+      await this.deleteOrder(orderId);
+    } catch (err) {
+      console.warn('⚠️ Order deletion failed, attempting cancellation instead:', err);
+      try {
+        await this.cancelOrder(orderId);
+      } catch (cancelErr) {
+        console.error('❌ Failed to cancel order:', cancelErr);
+      }
+    }
   }
 }

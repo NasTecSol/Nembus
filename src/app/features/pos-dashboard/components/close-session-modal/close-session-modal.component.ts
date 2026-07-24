@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnInit, Output, OnChanges, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { CashierSession, CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { ToastrService } from 'ngx-toastr';
 import { formatLocalDateTime, calculateDuration } from '../../../../core/utils/date-time.utils';
@@ -12,7 +14,9 @@ interface SessionSummary {
   id?: number;
   session_number: string;
   cashier_name?: string;
+  user_name?: string;
   terminal_name?: string;
+  pos_terminal_name?: string;
   opening_time?: string; // API uses this
   opened_at?: string; // Alternative
   closing_time?: string; // API uses this
@@ -21,6 +25,7 @@ interface SessionSummary {
   closing_balance: number | string;
   expected_balance: number | string;
   variance: number | string;
+  transaction_count?: number;
   total_sales?: number | string;
   total_transactions?: number;
   cash_sales?: number | string;
@@ -241,11 +246,11 @@ interface SessionSummary {
                 </div>
                 <div class="flex justify-between">
                   <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.CASHIER' | translate }}</span>
-                  <span class="font-semibold">{{ summary.cashier_name || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+                  <span class="font-semibold">{{ summary.cashier_name || summary.user_name || cashierName || ('POS.SESSION_MODAL.NA' | translate) }}</span>
                 </div>
                 <div class="flex justify-between">
                   <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.TERMINAL' | translate }}</span>
-                  <span class="font-semibold">{{ summary.terminal_name || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+                  <span class="font-semibold">{{ summary.terminal_name || summary.pos_terminal_name || terminalName || ('POS.SESSION_MODAL.NA' | translate) }}</span>
                 </div>
                 <div class="flex justify-between">
                   <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.OPENED' | translate }}</span>
@@ -345,12 +350,12 @@ interface SessionSummary {
               {{ 'POS.CLOSE_SESSION.CLOSE_BTN' | translate }}
             </button>
             <button
-              (click)="onStartNewSession()"
-              class="flex-1 bg-primary text-white px-6 py-3 rounded-lg font-semibold hover:bg-primary-dark transition-colors"
+              (click)="onPrintSummary()"
+              class="flex-1 bg-primary text-white px-6 py-3 rounded-lg font-semibold hover:bg-primary-dark transition-colors flex items-center justify-center gap-2"
               style="white-space: nowrap;"
             >
-              <i class="fas fa-play-circle me-2"></i>
-              {{ 'POS.CLOSE_SESSION.START_NEW_SESSION' | translate }}
+              <i class="fas fa-print me-2"></i>
+              {{ 'POS.CLOSE_SESSION.PRINT_SUMMARY' | translate }}
             </button>
             <button
               (click)="onLogout()"
@@ -403,7 +408,8 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
   constructor(
     private sessionService: CashierSessionService,
     private toasty: ToastrService,
-    private navPermission: NavPermissionService
+    private navPermission: NavPermissionService,
+    private http: HttpClient
   ) {}
 
   ngOnInit(): void {
@@ -594,6 +600,143 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
     }
   }
 
+  async onPrintSummary(): Promise<void> {
+    if (!this.summary) return;
+
+    const s = this.summary;
+    const cashier = this.cashierName || s.cashier_name || s.user_name || 'Cashier';
+    const terminal = this.terminalName || s.terminal_name || s.pos_terminal_name || 'Terminal';
+    const openedAt = this.formatDateTime(s.opening_time || s.opened_at);
+    const closedAt = this.formatDateTime(s.closing_time || s.closed_at);
+    const varianceSign = this.getVarianceSign(s.variance);
+
+    // ── Build thermal printer payload matching receipt structure ──
+    const decoded = (() => {
+      try { return JSON.parse(localStorage.getItem('decoded') ?? '{}'); } catch { return {}; }
+    })();
+    const printerSettings = (() => {
+      try { return JSON.parse(localStorage.getItem('printer_settings') ?? '{}'); } catch { return {}; }
+    })();
+
+    const orgId = parseInt(decoded?.organization_id ?? '1', 10);
+    const printer = {
+      mode: printerSettings?.mode ?? 'usb',
+      printer_name: printerSettings?.printer_name ?? 'POS-Receipt',
+    };
+
+    const payload = {
+      org_id: orgId,
+      printer,
+      receipt: {
+        type: 'Z-REPORT',
+        receipt_number: s.session_number || '',
+        cashier: cashier,
+        terminal: terminal,
+        opening_balance: parseFloat(String(s.opening_balance)) || 0,
+        total_sales: parseFloat(String(s.total_sales)) || 0,
+        expected_balance: parseFloat(String(s.expected_balance)) || 0,
+        closing_balance: parseFloat(String(s.closing_balance)) || 0,
+        variance: parseFloat(String(s.variance)) || 0,
+        total_transactions: s.transaction_count || s.total_transactions || 0,
+        cash_sales: parseFloat(String(s.cash_sales)) || 0,
+        card_sales: parseFloat(String(s.card_sales)) || 0,
+        other_sales: parseFloat(String(s.other_sales)) || 0,
+        opened_at: openedAt,
+        closed_at: closedAt,
+        closing_note: s.closing_note || '',
+      },
+    };
+
+    console.log('🖨️ Sending session summary print payload to thermal printer:', payload);
+    const url = 'http://localhost:8080/api/print/receipt';
+
+    try {
+      this.toasty.info('Sending summary report to thermal printer...');
+      await firstValueFrom(this.http.post<any>(url, payload));
+      this.toasty.success('Summary report printed successfully');
+      console.log('✅ Print summary dispatched successfully to thermal printer');
+    } catch (err: any) {
+      console.warn('⚠️ Thermal print request failed, falling back to browser print:', err);
+      this.toasty.warning('Thermal printer unreachable. Opening browser print preview...');
+      this.fallbackBrowserPrint(s, cashier, terminal, openedAt, closedAt, varianceSign);
+    }
+  }
+
+  private fallbackBrowserPrint(
+    s: SessionSummary,
+    cashier: string,
+    terminal: string,
+    openedAt: string,
+    closedAt: string,
+    varianceSign: string
+  ): void {
+    const printContent = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Session Summary - ${s.session_number || ''}</title>
+          <style>
+            @page { margin: 0; }
+            body { font-family: 'Courier New', Courier, monospace; width: 300px; padding: 12px; margin: 0 auto; color: #000; background: #fff; }
+            .text-center { text-align: center; }
+            .text-right { text-align: right; }
+            .font-bold { font-weight: bold; }
+            .divider { border-top: 1px dashed #000; margin: 10px 0; }
+            .row { display: flex; justify-content: space-between; margin: 5px 0; font-size: 13px; }
+            h2 { margin: 5px 0; font-size: 16px; text-align: center; text-transform: uppercase; }
+            h3 { margin: 10px 0 5px 0; font-size: 13px; border-bottom: 1px solid #000; padding-bottom: 2px; }
+          </style>
+        </head>
+        <body>
+          <h2>Z-REPORT SUMMARY</h2>
+          <p class="text-center font-bold" style="font-size: 12px; margin: 2px 0;">${s.session_number || ''}</p>
+          <div class="divider"></div>
+          <div class="row"><span>Cashier:</span><span class="font-bold">${cashier}</span></div>
+          <div class="row"><span>Terminal:</span><span>${terminal}</span></div>
+          <div class="row"><span>Opened:</span><span>${openedAt}</span></div>
+          <div class="row"><span>Closed:</span><span>${closedAt}</span></div>
+          
+          <div class="divider"></div>
+          <h3>FINANCIAL SUMMARY</h3>
+          <div class="row"><span>Opening Balance:</span><span>SAR ${s.opening_balance || '0.00'}</span></div>
+          <div class="row"><span>Total Sales:</span><span>SAR ${s.total_sales || '0.00'}</span></div>
+          <div class="row"><span>Expected Balance:</span><span>SAR ${s.expected_balance || '0.00'}</span></div>
+          <div class="row"><span>Actual Closing:</span><span>SAR ${s.closing_balance || '0.00'}</span></div>
+          <div class="row font-bold"><span>Variance:</span><span>${varianceSign}SAR ${this.formatValue(s.variance)}</span></div>
+
+          <div class="divider"></div>
+          <h3>SALES BREAKDOWN</h3>
+          <div class="row"><span>Total Transactions:</span><span>${s.total_transactions || 0}</span></div>
+          <div class="row"><span>Cash Sales:</span><span>SAR ${s.cash_sales || '0.00'}</span></div>
+          <div class="row"><span>Card Sales:</span><span>SAR ${s.card_sales || '0.00'}</span></div>
+          <div class="row"><span>Other Sales:</span><span>SAR ${s.other_sales || '0.00'}</span></div>
+
+          ${s.closing_note ? `
+            <div class="divider"></div>
+            <h3>CLOSING NOTE</h3>
+            <p style="font-size: 12px; margin: 4px 0;">${s.closing_note}</p>
+          ` : ''}
+
+          <div class="divider"></div>
+          <p class="text-center" style="font-size: 11px; margin-top: 15px;">Printed on ${new Date().toLocaleString()}</p>
+        </body>
+      </html>
+    `;
+
+    const printWindow = window.open('', '_blank', 'width=400,height=600');
+    if (printWindow) {
+      printWindow.document.write(printContent);
+      printWindow.document.close();
+      printWindow.focus();
+      setTimeout(() => {
+        printWindow.print();
+        printWindow.close();
+      }, 250);
+    } else {
+      window.print();
+    }
+  }
+
   onStartNewSession(): void {
     this.showSummary = false;
     this.summary = undefined;
@@ -696,9 +839,16 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
   private async refreshExpectedBalanceFromSummary(sessionId: number): Promise<void> {
     try {
       const summary = await this.sessionService.fetchSessionSummary(sessionId);
-      const explicitExpected = this.parseAmount(summary?.expected_balance);
-      if (explicitExpected !== null) {
-        this.setExpectedBalance({ expected_balance: explicitExpected }, 'summary');
+      if (summary) {
+        const summaryOpening = this.parseAmount(summary.opening_balance);
+        if (summaryOpening !== null) {
+          this.openingBalance = summaryOpening.toFixed(2);
+        }
+
+        const explicitExpected = this.parseAmount(summary.expected_balance);
+        if (explicitExpected !== null) {
+          this.setExpectedBalance({ expected_balance: explicitExpected }, 'summary');
+        }
       }
     } catch (error) {
       console.log('Live session summary not available. Using active session values for expected balance.');
