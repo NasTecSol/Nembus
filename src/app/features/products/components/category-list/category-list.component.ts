@@ -169,6 +169,10 @@ export class CategoryListComponent implements OnInit, OnDestroy {
     void this.router.navigate(["/products/categories/new"]);
   }
 
+  public goToEditCategory(id: number): void {
+    void this.router.navigate(["/products/categories/edit", id]);
+  }
+
   public refresh(): void {
     this.fetchCategories();
   }
