@@ -49,10 +49,44 @@ export class PosSignInComponent implements OnInit {
   public showBiometricModal = false;
   public selectedLanguage: 'en' | 'ar' = 'en';
 
-  // Hardcoded token fallback
-  hardcodedToken =
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQyMTMyNTE1LCJpYXQiOjE3ODQzNjYxMTUsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZiJ9.W0YuGhbRFwXUjGEQ8qbXLTuVmyQB0zjt8iRBdiSDDgw";
+  // Dynamic dev token state
+  private cachedDevToken = "";
   private loginUrl = `${this.apiUrl}/api/auth/login`;
+
+  async getDevToken(): Promise<string> {
+    if (this.cachedDevToken) {
+      return this.cachedDevToken;
+    }
+
+    // 1. Try Wails Go Binding
+    try {
+      const wailsApp = (window as any)?.go?.main?.App;
+      if (wailsApp?.GetDevToken) {
+        const token = await wailsApp.GetDevToken();
+        if (token) {
+          this.cachedDevToken = token;
+          return token;
+        }
+      }
+    } catch (err) {
+      console.warn("Wails GetDevToken unavailable:", err);
+    }
+
+    // 2. HTTP Endpoint Fallback (/dev/token)
+    try {
+      const res = await firstValueFrom(
+        this.http.get<{ token: string }>(`${this.apiUrl}/dev/token`)
+      );
+      if (res?.token) {
+        this.cachedDevToken = res.token;
+        return res.token;
+      }
+    } catch (err) {
+      console.error("Failed to fetch dev token over HTTP:", err);
+    }
+
+    return "";
+  }
 
   constructor(
     private router: Router,
@@ -111,9 +145,10 @@ export class PosSignInComponent implements OnInit {
     this.sessionService.clearSession();
   }
 
-  fetchStores() {
+  async fetchStores() {
     this.loadingStores = true;
-    const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
+    const token = await this.getDevToken();
+    const headers = { Authorization: `Bearer ${token}` };
 
     this.http.get<any>(`${this.apiUrl}/api/stores`, { headers }).subscribe({
       next: (response) => {
@@ -143,11 +178,12 @@ export class PosSignInComponent implements OnInit {
     this.fetchTerminals();
   }
 
-  fetchTerminals() {
+  async fetchTerminals() {
     if (!this.selectedStore?.id) return;
 
     this.loadingTerminals = true;
-    const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
+    const token = await this.getDevToken();
+    const headers = { Authorization: `Bearer ${token}` };
 
     this.http
       .get<any>(`${this.apiUrl}/api/pos/stores/${this.selectedStore.id}/terminals/active`, {
@@ -186,9 +222,10 @@ export class PosSignInComponent implements OnInit {
     this.fetchCashiers();
   }
 
-  fetchCashiers() {
+  async fetchCashiers() {
     this.loadingCashiers = true;
-    const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
+    const token = await this.getDevToken();
+    const headers = { Authorization: `Bearer ${token}` };
 
     this.http.get<any>(`${this.apiUrl}/api/cashiers/all`, { headers }).subscribe({
       next: (response) => {
@@ -273,7 +310,7 @@ export class PosSignInComponent implements OnInit {
       // Check for physical WebAuthn biometric hardware
       if (window.PublicKeyCredential && typeof window.PublicKeyCredential === 'function') {
         this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_SCANNING') || "Scanning fingerprint / Face ID...";
-        
+
         try {
           const challenge = new Uint8Array(32);
           window.crypto.getRandomValues(challenge);
@@ -317,7 +354,8 @@ export class PosSignInComponent implements OnInit {
   private async completeBiometricLogin() {
     this.isLoggingInCashier = true;
     try {
-      const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
+      const devToken = await this.getDevToken();
+      const headers = { Authorization: `Bearer ${devToken}` };
 
       const cashierResponse: any = await firstValueFrom(
         this.http.get(
@@ -340,7 +378,7 @@ export class PosSignInComponent implements OnInit {
         throw new Error("Failed to get user details");
       }
 
-      localStorage.setItem("token", this.hardcodedToken);
+      localStorage.setItem("token", devToken);
       localStorage.setItem("cashier_mode", "true");
       localStorage.setItem("cashier_id", String(this.selectedCashier.id));
 
@@ -395,7 +433,8 @@ export class PosSignInComponent implements OnInit {
     this.errorMsg = "";
 
     try {
-      const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
+      const devToken = await this.getDevToken();
+      const headers = { Authorization: `Bearer ${devToken}` };
 
       const cashierResponse: any = await firstValueFrom(
         this.http.get(

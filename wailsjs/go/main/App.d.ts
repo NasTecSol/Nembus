@@ -13,6 +13,8 @@ export function FetchCloudTenants(arg1:string):Promise<any>;
 
 export function GetDBStatus():Promise<string>;
 
+export function GetDevToken():Promise<string>;
+
 export function InitializeSync():Promise<void>;
 
 export function IsAppSetup():Promise<boolean>;

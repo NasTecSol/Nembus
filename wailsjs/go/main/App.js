@@ -26,6 +26,10 @@ export function GetDBStatus() {
   return window['go']['main']['App']['GetDBStatus']();
 }
 
+export function GetDevToken() {
+  return window['go']['main']['App']['GetDevToken']();
+}
+
 export function InitializeSync() {
   return window['go']['main']['App']['InitializeSync']();
 }

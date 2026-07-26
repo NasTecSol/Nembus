@@ -24,7 +24,7 @@ export class SetupComponent implements OnInit {
         username: 'postgres',
         password: 'password',
         database: 'nembus',
-        port: 5432
+        port: 5433
     };
 
     constructor(
