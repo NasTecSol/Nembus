@@ -12,7 +12,7 @@ import { StoreService } from '../../../../core/services/store.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { ToastrService } from 'ngx-toastr';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 
 @Component({
@@ -52,7 +52,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     private cartApi: CartApiService,
     private toasty: ToastrService,
     private sessionService: CashierSessionService,
-    private http: HttpClient
+    private http: HttpClient,
+    private translate: TranslateService
   ) {}
 
   ngOnInit(): void {
@@ -177,7 +178,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
    */
   async completeOrder(): Promise<void> {
     if (!this.selectedPaymentMethod) {
-      this.toasty.warning('Please select a payment method');
+      this.toasty.warning(this.translate.instant('POS.TOAST.SELECT_PAYMENT_METHOD'));
       return;
     }
 
@@ -185,14 +186,14 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     const total = this.getTotal();
 
     if (tendered < total) {
-      this.toasty.warning('Amount tendered is less than total');
+      this.toasty.warning(this.translate.instant('POS.TOAST.AMOUNT_LESS_THAN_TOTAL'));
       return;
     }
 
     const orderId = this.cart?.orderId;
     if (!orderId) {
       console.warn('⚠️ No order ID found in cart state — skipping status updates');
-      this.toasty.success('Order completed successfully');
+      this.toasty.success(this.translate.instant('POS.TOAST.ORDER_SUCCESS'));
       this.store.dispatch(new ClearCart());
       this.router.navigate(['/dashboard/items-grid']);
       return;
@@ -228,7 +229,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         this.sessionService.adjustDrawerAmount(netDrawerDelta);
       }
 
-      this.toasty.success('Order completed successfully!');
+      this.toasty.success(this.translate.instant('POS.TOAST.ORDER_SUCCESS'));
 
       // Capture cart snapshot before clearing
       const cartSnapshot = { ...this.cart! };
@@ -239,7 +240,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       // Fire print request (non-blocking — errors are just warned, not fatal)
       this.sendPrintReceipt(orderId, cartSnapshot, paidAmount, paymentMethod).catch(err => {
         console.warn('⚠️ Print request failed (non-fatal):', err);
-        this.toasty.warning('Receipt print failed — please print manually.');
+        this.toasty.warning(this.translate.instant('POS.TOAST.PRINT_FAILED'));
       });
 
       // Navigate back to POS immediately
@@ -247,9 +248,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
     } catch (err: any) {
       console.error('❌ Complete order failed:', err);
-      this.toasty.error(
-        err?.error?.message ?? 'Failed to complete order. Please try again.'
-      );
+      this.toasty.error(this.getErrorMessage(err, 'POS.TOAST.FAIL_COMPLETE_ORDER'));
     } finally {
       this.isCompletingOrder = false;
     }
@@ -331,5 +330,21 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   getPaymentName(option: any): string {
     return option.name || 'Unknown';
+  }
+
+  private getErrorMessage(err: any, fallbackKey: string): string {
+    const serverMsg = err?.error?.message;
+    if (serverMsg) {
+      if (this.translate.currentLang === 'ar') {
+        const lower = serverMsg.toLowerCase();
+        if (lower.includes('stock') || lower.includes('insufficient')) return 'الكمية المطلوبة غير متوفرة في المخزون';
+        if (lower.includes('session')) return 'جلسة أمين الصندوق غير نشطة أو مغلقة';
+        if (lower.includes('customer')) return 'يرجى تحديد عميل أولاً';
+        if (lower.includes('cart')) return 'حدث خطأ في السلة أو السلة غير موجودة';
+        return 'فشل الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
+      }
+      return serverMsg;
+    }
+    return this.translate.instant(fallbackKey);
   }
 }

@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { CashierSession, CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { ToastrService } from 'ngx-toastr';
 import { formatLocalDateTime, calculateDuration } from '../../../../core/utils/date-time.utils';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 
 interface SessionSummary {
@@ -43,154 +43,147 @@ interface SessionSummary {
   template: `
     <div 
       *ngIf="isVisible" 
-      class="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style="background-color: rgba(0, 0, 0, 0.1);"
+      class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-xs"
       (click)="onBackdropClick($event)"
     >
       <div 
-        class="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto"
+        class="bg-white rounded-xl shadow-2xl max-w-lg w-full mx-auto max-h-[92vh] flex flex-col overflow-hidden border border-gray-100"
         (click)="$event.stopPropagation()"
       >
         <!-- Step 1: Close Session Form -->
-        <div *ngIf="!showSummary" class="p-6">
-          <!-- Header -->
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="text-2xl font-bold text-gray-800">
-              <i class="fas fa-sign-out-alt text-red-600 mr-2"></i>
-              {{ 'POS.CLOSE_SESSION.TITLE' | translate }}
+        <ng-container *ngIf="!showSummary">
+          <!-- Header (Fixed Top) -->
+          <div class="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between shrink-0 bg-white">
+            <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+              <i class="fas fa-sign-out-alt text-red-600"></i>
+              <span>{{ 'POS.CLOSE_SESSION.TITLE' | translate }}</span>
             </h2>
             <button 
               (click)="onCancel()"
-              class="text-gray-400 hover:text-gray-600"
+              [disabled]="isLoading"
+              class="text-gray-400 hover:text-gray-600 p-1 rounded-lg transition-colors"
             >
-              <i class="fas fa-times text-2xl"></i>
+              <i class="fas fa-times text-lg"></i>
             </button>
           </div>
 
-          <!-- Warning Alert -->
-          <div class="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-            <p class="text-sm text-amber-700">
-              <i class="fas fa-exclamation-triangle mr-2"></i>
-              {{ 'POS.CLOSE_SESSION.WARNING' | translate }}
-            </p>
-          </div>
-
-          <!-- Session Info -->
-          <div class="mb-4 space-y-2 bg-gray-50 p-4 rounded-lg">
-            <div class="flex justify-between text-sm">
-              <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.SESSION_NUMBER' | translate }}</span>
-              <span class="font-semibold text-gray-800">{{ sessionNumber || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+          <!-- Body (Scrollable) -->
+          <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
+            <!-- Warning Alert -->
+            <div class="p-2.5 bg-amber-50 border border-amber-200/80 rounded-lg text-xs text-amber-800 flex items-center gap-2">
+              <i class="fas fa-exclamation-triangle text-amber-600 shrink-0"></i>
+              <span>{{ 'POS.CLOSE_SESSION.WARNING' | translate }}</span>
             </div>
-            <div class="flex justify-between text-sm">
-              <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.CASHIER' | translate }}</span>
-              <span class="font-semibold text-gray-800">{{ cashierName || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+
+            <!-- Session Info Grid -->
+            <div class="bg-gray-50 p-3 rounded-lg border border-gray-100 text-xs space-y-1.5">
+              <div class="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                <div class="flex justify-between">
+                  <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.SESSION_NUMBER' | translate }}</span>
+                  <span class="font-semibold text-gray-800 truncate max-w-[110px]">{{ sessionNumber || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.CASHIER' | translate }}</span>
+                  <span class="font-semibold text-gray-800 truncate max-w-[100px]">{{ cashierName || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.TERMINAL' | translate }}</span>
+                  <span class="font-semibold text-gray-800">{{ terminalName || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.DURATION' | translate }}</span>
+                  <span class="font-semibold text-gray-800">{{ sessionDuration || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+                </div>
+              </div>
+              <div class="flex justify-between pt-1 border-t border-gray-200/60 font-medium">
+                <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.OPENING_BALANCE' | translate }}</span>
+                <span class="font-bold text-emerald-600">SAR {{ openingBalance }}</span>
+              </div>
             </div>
-            <div class="flex justify-between text-sm">
-              <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.TERMINAL' | translate }}</span>
-              <span class="font-semibold text-gray-800">{{ terminalName || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+
+            <!-- Closing Balance Input -->
+            <div>
+              <label for="closingBalance" class="block text-xs font-semibold text-gray-700 mb-1">
+                {{ 'POS.CLOSE_SESSION.CLOSING_BALANCE_LABEL' | translate }} <span class="text-red-500">*</span>
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-xs font-bold text-gray-400 pointer-events-none">SAR</span>
+                <input
+                  id="closingBalance"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  [(ngModel)]="closeData.closing_balance"
+                  [disabled]="isLoading"
+                  class="w-full pl-11 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-semibold text-gray-800 placeholder:font-normal placeholder:text-gray-400"
+                  [placeholder]="'POS.CLOSE_SESSION.CLOSING_BALANCE_PLACEHOLDER' | translate"
+                  (keyup.enter)="onCloseSession()"
+                />
+              </div>
             </div>
-            <div class="flex justify-between text-sm">
-              <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.OPENING_BALANCE' | translate }}</span>
-              <span class="font-semibold text-green-600">SAR {{ formatBalance(openingBalance) }}</span>
+
+            <!-- Expected Balance & Variance in 2 columns -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="expectedBalance" class="block text-xs font-semibold text-gray-700 mb-1">
+                  {{ 'POS.CLOSE_SESSION.EXPECTED_BALANCE_LABEL' | translate }}
+                </label>
+                <input
+                  id="expectedBalance"
+                  type="number"
+                  step="0.01"
+                  [value]="closeData.expected_balance || '0.00'"
+                  readonly
+                  class="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-xs font-semibold text-gray-700 cursor-not-allowed"
+                />
+              </div>
+
+              <div *ngIf="closeData.closing_balance && closeData.expected_balance">
+                <label class="block text-xs font-semibold text-gray-700 mb-1">
+                  {{ 'POS.CLOSE_SESSION.VARIANCE' | translate }}
+                </label>
+                <div 
+                  class="px-3 py-2 rounded-lg border text-xs font-bold flex items-center justify-between"
+                  [ngClass]="{
+                    'bg-emerald-50 border-emerald-200 text-emerald-700': getVariance() === 0,
+                    'bg-amber-50 border-amber-200 text-amber-700': getVariance() > 0,
+                    'bg-rose-50 border-rose-200 text-rose-700': getVariance() < 0
+                  }"
+                >
+                  <span>{{ getVariance() >= 0 ? '+' : '' }}SAR {{ getVariance().toFixed(2) }}</span>
+                  <span class="text-[10px] font-normal uppercase">{{ getVariance() === 0 ? ('POS.CLOSE_SESSION.PERFECT_MATCH' | translate) : getVariance() > 0 ? ('POS.CLOSE_SESSION.OVERAGE' | translate) : ('POS.CLOSE_SESSION.SHORTAGE' | translate) }}</span>
+                </div>
+              </div>
             </div>
-            <div class="flex justify-between text-sm">
-              <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.DURATION' | translate }}</span>
-              <span class="font-semibold text-gray-800">{{ sessionDuration || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+
+            <!-- Closing Note -->
+            <div>
+              <label for="closingNote" class="block text-xs font-semibold text-gray-700 mb-1">
+                {{ 'POS.CLOSE_SESSION.CLOSING_NOTES_LABEL' | translate }}
+              </label>
+              <textarea
+                id="closingNote"
+                rows="2"
+                [(ngModel)]="closeData.closing_note"
+                [disabled]="isLoading"
+                class="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+                [placeholder]="'POS.CLOSE_SESSION.CLOSING_NOTES_PLACEHOLDER' | translate"
+              ></textarea>
+            </div>
+
+            <!-- Error Message -->
+            <div *ngIf="errorMessage" class="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
+              <i class="fas fa-exclamation-triangle me-1"></i>
+              <span>{{ errorMessage }}</span>
             </div>
           </div>
 
-          <!-- Closing Balance Input -->
-          <div class="mb-4">
-            <label for="closingBalance" class="block text-sm font-medium text-gray-700 mb-2">
-              {{ 'POS.CLOSE_SESSION.CLOSING_BALANCE_LABEL' | translate }} <span class="text-red-500">*</span>
-            </label>
-            <input
-              id="closingBalance"
-              type="number"
-              step="0.01"
-              min="0"
-              [(ngModel)]="closeData.closing_balance"
-              [disabled]="isLoading"
-              class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-lg"
-              [placeholder]="'POS.CLOSE_SESSION.CLOSING_BALANCE_PLACEHOLDER' | translate"
-              (keyup.enter)="onCloseSession()"
-            />
-          </div>
-
-          <!-- Expected Balance (Auto-calculated if available) -->
-          <div class="mb-4">
-            <label for="expectedBalance" class="block text-sm font-medium text-gray-700 mb-2">
-              {{ 'POS.CLOSE_SESSION.EXPECTED_BALANCE_LABEL' | translate }}
-            </label>
-            <input
-              id="expectedBalance"
-              type="number"
-              step="0.01"
-              [value]="closeData.expected_balance || '0.00'"
-              readonly
-              class="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-700 cursor-not-allowed"
-            />
-            <p class="mt-1 text-xs text-gray-500">
-              {{ getExpectedBalanceHint() }}
-            </p>
-          </div>
-
-          <!-- Variance Display -->
-          <div 
-            *ngIf="closeData.closing_balance && closeData.expected_balance"
-            class="mb-4 p-3 rounded-lg"
-            [ngClass]="{
-              'bg-green-50 border border-green-200': getVariance() === 0,
-              'bg-amber-50 border border-amber-200': getVariance() !== 0
-            }"
-          >
-            <div class="flex justify-between items-center">
-              <span class="text-sm font-medium">{{ 'POS.CLOSE_SESSION.VARIANCE' | translate }}</span>
-              <span 
-                class="text-lg font-bold"
-                [ngClass]="{
-                  'text-green-600': getVariance() === 0,
-                  'text-amber-600': getVariance() > 0,
-                  'text-red-600': getVariance() < 0
-                }"
-              >
-                {{ getVariance() >= 0 ? '+' : '' }}SAR {{ getVariance().toFixed(2) }}
-              </span>
-            </div>
-            <p class="text-xs text-gray-600 mt-1">
-              {{ getVariance() === 0 ? ('POS.CLOSE_SESSION.PERFECT_MATCH' | translate) : getVariance() > 0 ? ('POS.CLOSE_SESSION.OVERAGE' | translate) : ('POS.CLOSE_SESSION.SHORTAGE' | translate) }}
-            </p>
-          </div>
-
-          <!-- Closing Note -->
-          <div class="mb-6">
-            <label for="closingNote" class="block text-sm font-medium text-gray-700 mb-2">
-              {{ 'POS.CLOSE_SESSION.CLOSING_NOTES_LABEL' | translate }}
-            </label>
-            <textarea
-              id="closingNote"
-              rows="3"
-              [(ngModel)]="closeData.closing_note"
-              [disabled]="isLoading"
-              class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-              [placeholder]="'POS.CLOSE_SESSION.CLOSING_NOTES_PLACEHOLDER' | translate"
-            ></textarea>
-          </div>
-
-          <!-- Error Message -->
-          <div *ngIf="errorMessage" class="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-            <p class="text-sm text-red-700">
-              <i class="fas fa-exclamation-triangle me-2"></i>
-              {{ errorMessage }}
-            </p>
-          </div>
-
-          <!-- Actions -->
-          <div class="flex gap-3">
+          <!-- Footer Actions (Fixed Bottom) -->
+          <div class="px-5 py-3 border-t border-gray-100 bg-gray-50/80 shrink-0 flex gap-2 sm:gap-3">
             <button
               (click)="onCancel()"
               [disabled]="isLoading"
-              class="flex-1 px-6 py-3 border border-gray-300 rounded-lg font-semibold hover:bg-gray-50 transition-colors"
+              class="flex-1 px-4 py-2.5 border border-gray-300 rounded-lg text-xs sm:text-sm font-semibold text-gray-700 hover:bg-gray-100 transition-colors"
             >
               {{ 'POS.CLOSE_SESSION.CANCEL' | translate }}
             </button>
@@ -199,173 +192,149 @@ interface SessionSummary {
               [disabled]="isLoading || !isFormValid()"
               [class.opacity-50]="isLoading || !isFormValid()"
               [class.cursor-not-allowed]="isLoading || !isFormValid()"
-              class="flex-1 bg-red-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-red-700 transition-colors"
+              class="flex-1 bg-red-600 text-white px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold hover:bg-red-700 transition-colors flex items-center justify-center gap-1.5"
             >
-              <span *ngIf="!isLoading">
-                <i class="fas fa-sign-out-alt me-2"></i>
-                {{ 'POS.CLOSE_SESSION.CLOSE_SESSION_BTN' | translate }}
+              <span *ngIf="!isLoading" class="flex items-center gap-1.5">
+                <i class="fas fa-sign-out-alt"></i>
+                <span>{{ 'POS.CLOSE_SESSION.CLOSE_SESSION_BTN' | translate }}</span>
               </span>
-              <span *ngIf="isLoading">
-                <i class="fas fa-spinner fa-spin me-2"></i>
-                {{ 'POS.CLOSE_SESSION.CLOSING' | translate }}
+              <span *ngIf="isLoading" class="flex items-center gap-1.5">
+                <i class="fas fa-spinner fa-spin"></i>
+                <span>{{ 'POS.CLOSE_SESSION.CLOSING' | translate }}</span>
               </span>
             </button>
           </div>
-        </div>
+        </ng-container>
 
         <!-- Step 2: Session Summary -->
-        <div *ngIf="showSummary && summary" class="p-6">
-          <!-- Header -->
-          <div class="flex items-center justify-between mb-6">
-            <h2 class="text-2xl font-bold text-gray-800">
-              <i class="fas fa-check-circle text-green-600 me-2"></i>
-              {{ 'POS.CLOSE_SESSION.SUMMARY_TITLE' | translate }}
+        <ng-container *ngIf="showSummary && summary">
+          <!-- Header (Fixed Top) -->
+          <div class="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between shrink-0 bg-white">
+            <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+              <i class="fas fa-check-circle text-emerald-600"></i>
+              <span>{{ 'POS.CLOSE_SESSION.SUMMARY_TITLE' | translate }}</span>
             </h2>
+            <button 
+              (click)="onClose()"
+              class="text-gray-400 hover:text-gray-600 p-1 rounded-lg transition-colors"
+            >
+              <i class="fas fa-times text-lg"></i>
+            </button>
           </div>
 
-          <!-- Success Message -->
-          <div class="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
-            <p class="text-green-700 font-semibold">
-              <i class="fas fa-check-circle me-2"></i>
-              {{ 'POS.CLOSE_SESSION.SUCCESS_MSG' | translate }}
-            </p>
-          </div>
+          <!-- Body (Scrollable) -->
+          <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3.5">
+            <!-- Success Message -->
+            <div class="p-2.5 bg-emerald-50 border border-emerald-200/80 rounded-lg text-xs text-emerald-800 flex items-center gap-2 font-medium">
+              <i class="fas fa-check-circle text-emerald-600"></i>
+              <span>{{ 'POS.CLOSE_SESSION.SUCCESS_MSG' | translate }}</span>
+            </div>
 
-          <!-- Session Summary details (Gated by canAccessSessionHistory) -->
-          <div *ngIf="canAccessSessionHistory" class="space-y-4 mb-6">
-            <!-- Session Info -->
-            <div class="bg-gray-50 p-4 rounded-lg">
-              <h3 class="font-semibold text-gray-700 mb-3 flex items-center">
-                <i class="fas fa-info-circle me-2 text-primary"></i>
-                {{ 'POS.CLOSE_SESSION.SESSION_INFO' | translate }}
-              </h3>
-              <div class="space-y-2 text-sm">
-                <div class="flex justify-between">
-                  <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.SESSION_NUMBER' | translate }}</span>
-                  <span class="font-semibold">{{ summary.session_number }}</span>
+            <!-- Session Summary details (Gated by canAccessSessionHistory) -->
+            <div *ngIf="canAccessSessionHistory" class="space-y-3.5">
+              <!-- Session Info -->
+              <div class="bg-gray-50 p-3.5 rounded-lg border border-gray-100 space-y-2">
+                <h3 class="font-semibold text-gray-700 text-xs flex items-center gap-1.5">
+                  <i class="fas fa-info-circle text-primary"></i>
+                  <span>{{ 'POS.CLOSE_SESSION.SESSION_INFO' | translate }}</span>
+                </h3>
+                <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                  <div class="flex justify-between items-center py-0.5">
+                    <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.SESSION_NUMBER' | translate }}</span>
+                    <span class="font-semibold text-gray-800 truncate max-w-[110px]">{{ summary.session_number }}</span>
+                  </div>
+                  <div class="flex justify-between items-center py-0.5">
+                    <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.CASHIER' | translate }}</span>
+                    <span class="font-semibold text-gray-800 truncate max-w-[100px]">{{ summary.cashier_name || summary.user_name || cashierName || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+                  </div>
+                  <div class="flex justify-between items-center py-0.5">
+                    <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.OPENED' | translate }}</span>
+                    <span class="font-medium text-gray-800">{{ formatDateTime(summary.opening_time) || formatDateTime(summary.opened_at) || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+                  </div>
+                  <div class="flex justify-between items-center py-0.5">
+                    <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.CLOSED' | translate }}</span>
+                    <span class="font-medium text-gray-800">{{ formatDateTime(summary.closing_time) || formatDateTime(summary.closed_at) || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+                  </div>
                 </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.CASHIER' | translate }}</span>
-                  <span class="font-semibold">{{ summary.cashier_name || summary.user_name || cashierName || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+              </div>
+
+              <!-- Financial Summary & Sales Breakdown in 2 Columns -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- Financial Summary -->
+                <div class="bg-gray-50 p-3.5 rounded-lg border border-gray-100 space-y-2">
+                  <h3 class="font-semibold text-gray-700 text-xs flex items-center gap-1.5">
+                    <i class="fas fa-dollar-sign text-emerald-600"></i>
+                    <span>{{ 'POS.CLOSE_SESSION.FINANCIAL_SUMMARY' | translate }}</span>
+                  </h3>
+                  <div class="space-y-2 text-xs">
+                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.OPENING_BALANCE' | translate }}</span><span class="font-semibold text-emerald-600">SAR {{ summary.opening_balance }}</span></div>
+                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.TOTAL_SALES' | translate }}</span><span class="font-semibold text-blue-600">SAR {{ summary.total_sales || '0.00' }}</span></div>
+                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.EXPECTED_BALANCE' | translate }}</span><span class="font-semibold text-gray-800">SAR {{ summary.expected_balance }}</span></div>
+                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.ACTUAL_CLOSING' | translate }}</span><span class="font-semibold text-emerald-600">SAR {{ summary.closing_balance }}</span></div>
+                    <div class="flex justify-between items-center font-bold pt-1.5 border-t border-gray-200" [ngClass]="getVarianceClass(summary.variance)">
+                      <span>{{ 'POS.CLOSE_SESSION.VARIANCE' | translate }}</span>
+                      <span>{{ getVarianceSign(summary.variance) }}SAR {{ formatValue(summary.variance) }}</span>
+                    </div>
+                  </div>
                 </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.TERMINAL' | translate }}</span>
-                  <span class="font-semibold">{{ summary.terminal_name || summary.pos_terminal_name || terminalName || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+
+                <!-- Sales Breakdown -->
+                <div class="bg-gray-50 p-3.5 rounded-lg border border-gray-100 space-y-2">
+                  <h3 class="font-semibold text-gray-700 text-xs flex items-center gap-1.5">
+                    <i class="fas fa-chart-bar text-blue-600"></i>
+                    <span>{{ 'POS.CLOSE_SESSION.SALES_BREAKDOWN' | translate }}</span>
+                  </h3>
+                  <div class="space-y-2 text-xs">
+                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.TOTAL_TRANSACTIONS' | translate }}</span><span class="font-semibold text-gray-800">{{ summary.total_transactions || summary.transaction_count || 0 }}</span></div>
+                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.CASH_SALES' | translate }}</span><span class="font-semibold text-gray-800">SAR {{ summary.cash_sales || '0.00' }}</span></div>
+                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.CARD_SALES' | translate }}</span><span class="font-semibold text-gray-800">SAR {{ summary.card_sales || '0.00' }}</span></div>
+                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.OTHER_SALES' | translate }}</span><span class="font-semibold text-gray-800">SAR {{ summary.other_sales || '0.00' }}</span></div>
+                  </div>
                 </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.OPENED' | translate }}</span>
-                  <span class="font-semibold">{{ formatDateTime(summary.opening_time) || formatDateTime(summary.opened_at) || ('POS.SESSION_MODAL.NA' | translate) }}</span>
-                </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.CLOSED' | translate }}</span>
-                  <span class="font-semibold">{{ formatDateTime(summary.closing_time) || formatDateTime(summary.closed_at) || ('POS.SESSION_MODAL.NA' | translate) }}</span>
-                </div>
+              </div>
+
+              <!-- Closing Note -->
+              <div *ngIf="summary.closing_note" class="bg-amber-50/80 p-2.5 rounded-lg border border-amber-200 text-xs">
+                <h3 class="font-semibold text-gray-700 mb-1 flex items-center gap-1.5">
+                  <i class="fas fa-sticky-note text-amber-600"></i>
+                  <span>{{ 'POS.CLOSE_SESSION.CLOSING_NOTE' | translate }}</span>
+                </h3>
+                <p class="text-gray-700">{{ summary.closing_note }}</p>
               </div>
             </div>
 
-            <!-- Financial Summary -->
-            <div class="bg-gray-50 p-4 rounded-lg">
-              <h3 class="font-semibold text-gray-700 mb-3 flex items-center">
-                <i class="fas fa-dollar-sign me-2 text-green-600"></i>
-                {{ 'POS.CLOSE_SESSION.FINANCIAL_SUMMARY' | translate }}
-              </h3>
-              <div class="space-y-2 text-sm">
-                <div class="flex justify-between">
-                  <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.OPENING_BALANCE' | translate }}</span>
-                  <span class="font-semibold text-green-600">SAR {{ summary.opening_balance }}</span>
-                </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.TOTAL_SALES' | translate }}</span>
-                  <span class="font-semibold text-blue-600">SAR {{ summary.total_sales || '0.00' }}</span>
-                </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.EXPECTED_BALANCE' | translate }}</span>
-                  <span class="font-semibold">SAR {{ summary.expected_balance }}</span>
-                </div>
-                <div class="flex justify-between border-t pt-2">
-                  <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.ACTUAL_CLOSING' | translate }}</span>
-                  <span class="font-semibold text-green-600">SAR {{ summary.closing_balance }}</span>
-                </div>
-                <div 
-                  class="flex justify-between font-bold text-lg pt-2 border-t"
-                  [ngClass]="getVarianceClass(summary.variance)"
-                >
-                  <span>{{ 'POS.CLOSE_SESSION.VARIANCE' | translate }}</span>
-                  <span>
-                    {{ getVarianceSign(summary.variance) }}SAR {{ formatValue(summary.variance) }}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Sales Breakdown -->
-            <div class="bg-gray-50 p-4 rounded-lg">
-              <h3 class="font-semibold text-gray-700 mb-3 flex items-center">
-                <i class="fas fa-chart-bar me-2 text-blue-600"></i>
-                {{ 'POS.CLOSE_SESSION.SALES_BREAKDOWN' | translate }}
-              </h3>
-              <div class="space-y-2 text-sm">
-                <div class="flex justify-between">
-                  <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.TOTAL_TRANSACTIONS' | translate }}</span>
-                  <span class="font-semibold">{{ summary.total_transactions || 0 }}</span>
-                </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.CASH_SALES' | translate }}</span>
-                  <span class="font-semibold">SAR {{ summary.cash_sales || '0.00' }}</span>
-                </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.CARD_SALES' | translate }}</span>
-                  <span class="font-semibold">SAR {{ summary.card_sales || '0.00' }}</span>
-                </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-600">{{ 'POS.CLOSE_SESSION.OTHER_SALES' | translate }}</span>
-                  <span class="font-semibold">SAR {{ summary.other_sales || '0.00' }}</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Closing Note -->
-            <div *ngIf="summary.closing_note" class="bg-amber-50 p-4 rounded-lg border border-amber-200">
-              <h3 class="font-semibold text-gray-700 mb-2 flex items-center">
-                <i class="fas fa-sticky-note me-2 text-amber-600"></i>
-                {{ 'POS.CLOSE_SESSION.CLOSING_NOTE' | translate }}
-              </h3>
-              <p class="text-sm text-gray-700">{{ summary.closing_note }}</p>
+            <!-- Fallback when session history (summary) is restricted -->
+            <div *ngIf="!canAccessSessionHistory" class="p-5 bg-gray-50 border border-gray-200 rounded-lg text-center">
+              <i class="fas fa-lock text-2xl text-gray-400 mb-2"></i>
+              <p class="text-xs text-gray-600 font-semibold">{{ 'POS.DASHBOARD_HOME.SUMMARY_RESTRICTED' | translate }}</p>
             </div>
           </div>
 
-          <!-- Fallback when session history (summary) is restricted -->
-          <div *ngIf="!canAccessSessionHistory" class="mb-6 p-6 bg-gray-50 border border-gray-200 rounded-lg text-center">
-            <i class="fas fa-lock text-3xl text-gray-400 mb-3"></i>
-            <p class="text-sm text-gray-600 font-semibold">{{ 'POS.DASHBOARD_HOME.SUMMARY_RESTRICTED' | translate }}</p>
-          </div>
-
-          <!-- Actions -->
-          <div class="flex gap-3">
+          <!-- Footer Actions (Fixed Bottom) -->
+          <div class="px-5 py-3 border-t border-gray-100 bg-gray-50/80 shrink-0 flex gap-2 sm:gap-2.5">
             <button
               (click)="onClose()"
-              class="flex-1 bg-gray-100 text-gray-700 px-6 py-3 rounded-lg font-semibold hover:bg-gray-200 transition-colors border border-gray-300"
+              class="flex-1 bg-gray-100 text-gray-700 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold hover:bg-gray-200 transition-colors border border-gray-300/70"
             >
-              <i class="fas fa-times me-2"></i>
-              {{ 'POS.CLOSE_SESSION.CLOSE_BTN' | translate }}
+              <i class="fas fa-times me-1"></i>
+              <span>{{ 'POS.CLOSE_SESSION.CLOSE_BTN' | translate }}</span>
             </button>
             <button
               (click)="onPrintSummary()"
-              class="flex-1 bg-primary text-white px-6 py-3 rounded-lg font-semibold hover:bg-primary-dark transition-colors flex items-center justify-center gap-2"
-              style="white-space: nowrap;"
+              class="flex-1 bg-primary text-white px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold hover:bg-primary/90 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
-              <i class="fas fa-print me-2"></i>
-              {{ 'POS.CLOSE_SESSION.PRINT_SUMMARY' | translate }}
+              <i class="fas fa-print"></i>
+              <span>{{ 'POS.CLOSE_SESSION.PRINT_SUMMARY' | translate }}</span>
             </button>
             <button
               (click)="onLogout()"
-              class="flex-1 bg-red-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-red-700 transition-colors"
+              class="flex-1 bg-red-600 text-white px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold hover:bg-red-700 transition-colors flex items-center justify-center gap-1.5"
             >
-              <i class="fas fa-sign-out-alt me-2"></i>
-              {{ 'POS.CLOSE_SESSION.LOGOUT' | translate }}
+              <i class="fas fa-sign-out-alt"></i>
+              <span>{{ 'POS.CLOSE_SESSION.LOGOUT' | translate }}</span>
             </button>
           </div>
-        </div>
+        </ng-container>
       </div>
     </div>
   `,
@@ -409,7 +378,8 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
     private sessionService: CashierSessionService,
     private toasty: ToastrService,
     private navPermission: NavPermissionService,
-    private http: HttpClient
+    private http: HttpClient,
+    private translate: TranslateService
   ) {}
 
   ngOnInit(): void {
@@ -559,15 +529,15 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
       );
 
       console.log('✅ Session closed successfully');
-      this.toasty.success('Session closed successfully');
+      this.toasty.success(this.translate.instant('POS.TOAST.SESSION_CLOSED'));
 
       // Fetch session summary
       await this.fetchSessionSummary(session.id);
 
     } catch (error: any) {
       console.error('❌ Error closing session:', error);
-      this.errorMessage = error.error?.message || error.message || 'Failed to close session';
-      this.toasty.error('Failed to close session');
+      this.errorMessage = error.error?.message || error.message || this.translate.instant('POS.TOAST.FAIL_CLOSE_SESSION');
+      this.toasty.error(this.translate.instant('POS.TOAST.FAIL_CLOSE_SESSION'));
     } finally {
       this.isLoading = false;
     }
@@ -580,7 +550,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
 
     } catch (error: any) {
       console.error('❌ Error fetching session summary:', error);
-      this.toasty.warning('Session closed but failed to load full summary');
+      this.toasty.warning(this.translate.instant('POS.TOAST.SESSION_CLOSED_NO_SUMMARY'));
 
       // Build a fallback summary from locally-known data so the screen renders
       this.summary = {
@@ -652,13 +622,13 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
     const url = 'http://localhost:8080/api/print/receipt';
 
     try {
-      this.toasty.info('Sending summary report to thermal printer...');
+      this.toasty.info(this.translate.instant('POS.TOAST.PRINTING_SUMMARY'));
       await firstValueFrom(this.http.post<any>(url, payload));
-      this.toasty.success('Summary report printed successfully');
+      this.toasty.success(this.translate.instant('POS.TOAST.SUMMARY_PRINTED'));
       console.log('✅ Print summary dispatched successfully to thermal printer');
     } catch (err: any) {
       console.warn('⚠️ Thermal print request failed, falling back to browser print:', err);
-      this.toasty.warning('Thermal printer unreachable. Opening browser print preview...');
+      this.toasty.warning(this.translate.instant('POS.TOAST.PRINTER_UNREACHABLE'));
       this.fallbackBrowserPrint(s, cashier, terminal, openedAt, closedAt, varianceSign);
     }
   }

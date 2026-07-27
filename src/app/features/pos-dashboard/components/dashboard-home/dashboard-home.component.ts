@@ -222,7 +222,7 @@ export class DashboardHomeComponent implements OnInit {
   initializeQuickStats(): void {
     this.quickStats = [
       {
-        label: 'Total Net Profit',
+        label: 'POS.DASHBOARD_HOME.TOTAL_NET_PROFIT',
         value: `SAR ${this.todaysSales.toFixed(2)}`,
         change: '+30%',
         changeType: 'up',
@@ -230,7 +230,7 @@ export class DashboardHomeComponent implements OnInit {
         iconBg: 'bg-blue-100 text-blue-600'
       },
       {
-        label: 'Total Orders',
+        label: 'POS.DASHBOARD_HOME.TOTAL_ORDERS',
         value: this.transactionCount,
         change: '+20%',
         changeType: 'up',
@@ -238,7 +238,7 @@ export class DashboardHomeComponent implements OnInit {
         iconBg: 'bg-orange-100 text-orange-600'
       },
       {
-        label: 'Total Products',
+        label: 'POS.DASHBOARD_HOME.TOTAL_PRODUCTS',
         value: this.totalProducts,
         change: '+10%',
         changeType: 'up',
@@ -246,7 +246,7 @@ export class DashboardHomeComponent implements OnInit {
         iconBg: 'bg-green-100 text-green-600'
       },
       {
-        label: 'Total Customers',
+        label: 'POS.DASHBOARD_HOME.TOTAL_CUSTOMERS',
         value: 8780,
         change: '-5%',
         changeType: 'down',

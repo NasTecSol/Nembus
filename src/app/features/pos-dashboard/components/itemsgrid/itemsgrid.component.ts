@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, AfterViewInit, ViewChild, ElementRef } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ItemSidebarComponent } from '../item-sidebar/item-sidebar.component';
@@ -14,7 +14,7 @@ import { CartUIService } from '../../../../core/services/cart-ui.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { Subscription } from 'rxjs';
 import { HeaderService } from '../../../../core/services/header.service';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 
 interface Category {
@@ -37,7 +37,7 @@ interface UOMConversion {
     imports: [CommonModule, ItemSidebarComponent, FormsModule, TranslateModule],
     templateUrl: './itemsgrid.component.html',
 })
-export class ItemsgridComponent implements OnInit, OnDestroy {
+export class ItemsgridComponent implements OnInit, OnDestroy, AfterViewInit {
     public products: Product[] = [];
     public filteredProducts: Product[] = [];
     public searchQuery: string = '';
@@ -103,7 +103,8 @@ public selectedSubcategory: any = null;
         private cartUIService: CartUIService,
         private cartApi: CartApiService,
         private headerService: HeaderService,
-        private sessionService: CashierSessionService
+        private sessionService: CashierSessionService,
+        private translate: TranslateService
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -158,6 +159,10 @@ public selectedSubcategory: any = null;
         
         // Then load all products for the default "All" category
          await this.loadProductsByCategory(0);
+    }
+
+    ngAfterViewInit(): void {
+        this.headerService.requestSearchFocus();
     }
 
     ngOnDestroy(): void {
@@ -223,7 +228,7 @@ async loadCategories(): Promise<void> {
         console.log('✅ Loaded parent categories:', this.parentCategories.length);
     } catch (error) {
         console.error('❌ Error loading categories:', error);
-        this.toasty.error('Failed to load categories');
+        this.toasty.error(this.translate.instant('POS.TOAST.FAIL_LOAD_CATEGORIES'));
     } finally {
         this.isCategoriesLoading = false;
     }
@@ -346,7 +351,7 @@ getCategoryEmoji(code: string): string {
             console.log(`Loaded ${this.products.length} products for category ${categoryId}`);
         } catch (error) {
             console.error('Error loading products:', error);
-            this.toasty.error('Failed to load products');
+            this.toasty.error(this.translate.instant('POS.TOAST.FAIL_LOAD_PRODUCTS'));
         } finally {
             this.isLoading = false;
         }
@@ -531,13 +536,13 @@ closeDetail(): void {
  */
 async addFromDetail(): Promise<void> {
     if (!this.selectedDetailProduct || !this.detailPackage) {
-        this.toasty.warning('Please select a package');
+        this.toasty.warning(this.translate.instant('POS.TOAST.SELECT_PACKAGE'));
         return;
     }
     
     // Check variant selection if variants exist
     if (this.hasVariants() && !this.selectedDetailVariant) {
-        this.toasty.warning('Please select a variant');
+        this.toasty.warning(this.translate.instant('POS.TOAST.SELECT_VARIANT'));
         return;
     }
     
@@ -561,7 +566,7 @@ async addFromDetail(): Promise<void> {
         variant: any = null
     ): Promise<void> {
         if (!this.sessionService.hasActiveSession()) {
-            this.toasty.warning('Please start a session first');
+            this.toasty.warning(this.translate.instant('POS.TOAST.START_SESSION_FIRST'));
             this.headerService.requestOpenSessionModal();
             return;
         }
@@ -571,7 +576,7 @@ async addFromDetail(): Promise<void> {
     const cartId = cartState?.cartId;
 
     if (!cartId) {
-        this.toasty.warning('Please add a customer first to start the cart');
+        this.toasty.warning(this.translate.instant('POS.TOAST.ADD_CUSTOMER_FIRST'));
         return;
     }
 
@@ -598,7 +603,7 @@ async addFromDetail(): Promise<void> {
         this.store.dispatch(new AddItem(cartItem));
         
         const variantLabel = variant ? ` - ${variant.variant_name}` : '';
-        this.toasty.success(`Added ${quantity} ${pkg.uom_name}(s)${variantLabel} to cart`);
+        this.toasty.success(this.translate.instant('POS.TOAST.ADDED_TO_CART', { quantity, uom: pkg.uom_name, variant: variantLabel }));
 
         // 2. Persist to backend
         try {
@@ -634,11 +639,11 @@ async addFromDetail(): Promise<void> {
             this.cartApi.scheduleCartRefresh(cartId, this.store);
         } catch (err: any) {
             console.error('❌ Failed to add item to cart API:', err);
-            this.toasty.error('Failed to sync item with server. Please try again.');
+            this.toasty.error(this.translate.instant('POS.TOAST.FAIL_SYNC'));
             this.store.dispatch(new RemoveItem(product.id));
         }
     } else {
-        this.toasty.warning('Product out of stock');
+        this.toasty.warning(this.translate.instant('POS.TOAST.OUT_OF_STOCK'));
     }
 }
 
@@ -795,12 +800,12 @@ async addFromDetail(): Promise<void> {
     // Add selected package to cart from modal
     addSelectedPackageToCart(): void {
         if (!this.selectedProduct || !this.selectedPackage) {
-            this.toasty.warning('Please select a package option');
+            this.toasty.warning(this.translate.instant('POS.TOAST.SELECT_PACKAGE_OPTION'));
             return;
         }
 
         if (this.selectedQuantity < this.selectedPackage.min_quantity) {
-            this.toasty.warning(`Minimum quantity is ${this.selectedPackage.min_quantity}`);
+            this.toasty.warning(this.translate.instant('POS.TOAST.MIN_QTY_WARNING', { min: this.selectedPackage.min_quantity }));
             return;
         }
 
@@ -818,7 +823,7 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
     // Original add to cart method (for products without multiple packages)
     async addToCart(product: Product): Promise<void> {
         if (!this.sessionService.hasActiveSession()) {
-            this.toasty.warning('Please start a session first');
+            this.toasty.warning(this.translate.instant('POS.TOAST.START_SESSION_FIRST'));
             this.headerService.requestOpenSessionModal();
             return;
         }
@@ -828,7 +833,7 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
         const cartId = cartState?.cartId;
 
         if (!cartId) {
-            this.toasty.warning('Please add a customer first to start the cart');
+            this.toasty.warning(this.translate.instant('POS.TOAST.ADD_CUSTOMER_FIRST'));
             return;
         }
 
@@ -852,7 +857,7 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
 
                 // 1. Optimistic local update
                 this.store.dispatch(new AddItem(cartItem));
-                this.toasty.success('Product added to cart');
+                this.toasty.success(this.translate.instant('POS.TOAST.PRODUCT_ADDED_TO_CART'));
 
                 // 2. Persist to backend
                 try {
@@ -882,12 +887,12 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
                     this.cartApi.scheduleCartRefresh(cartId, this.store);
                 } catch (err: any) {
                     console.error('❌ Failed to add item to cart API:', err);
-                    this.toasty.error('Failed to sync item with server. Please try again.');
+                    this.toasty.error(this.translate.instant('POS.TOAST.FAIL_SYNC'));
                     this.store.dispatch(new RemoveItem(matchedProduct.id));
                 }
             }
         } else {
-            this.toasty.warning('Product out of stock');
+            this.toasty.warning(this.translate.instant('POS.TOAST.OUT_OF_STOCK'));
         }
     }
 

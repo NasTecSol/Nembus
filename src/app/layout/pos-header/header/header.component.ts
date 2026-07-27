@@ -347,6 +347,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
       } else if (cleanUrl.includes('/items-list') || cleanUrl.includes('/pos')) {
         this.headerService.setItemViewMode('list');
       }
+      this.focusSearchInput(true);
     } else if (cleanUrl.includes('/bills')) {
       this.headerService.setActiveTab('bills');
     } else if (cleanUrl.includes('/cashcollection')) {

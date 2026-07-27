@@ -84,5 +84,12 @@ export const POS_DASHBOARD_ROUTES: Routes = [
             (m) => m.CustomerHistoryComponent
           ),
       },
+      {
+        path: "fingerprint",
+        loadComponent: () =>
+          import("./components/fingerprint/fingerprint.component").then(
+            (m) => m.FingerprintComponent
+          ),
+      },
 ];
 

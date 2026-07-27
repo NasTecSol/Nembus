@@ -11,7 +11,7 @@ import { CustomerInfo } from '../../../../core/store/cart/cart.model';
 import { CartState } from '../../../../core/store/cart/cart.state';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { HeaderService } from '../../../../core/services/header.service';
 
@@ -55,7 +55,8 @@ export class AddCustomerComponent implements OnInit {
         private toasty: ToastyService,
         private cartApi: CartApiService,
         private sessionService: CashierSessionService,
-        private headerService: HeaderService
+        private headerService: HeaderService,
+        private translate: TranslateService
     ) {}
 
     ngOnInit(): void {
@@ -102,13 +103,13 @@ export class AddCustomerComponent implements OnInit {
      */
     async saveGuestCustomer(): Promise<void> {
         if (!this.sessionService.hasActiveSession()) {
-            this.toasty.warning('Please start a session first');
+            this.toasty.warning(this.translate.instant('POS.TOAST.START_SESSION_FIRST'));
             this.headerService.requestOpenSessionModal();
             return;
         }
 
         if (!this.guestForm.name.trim()) {
-            this.toasty.error('Please enter a name for the guest customer');
+            this.toasty.error(this.translate.instant('POS.TOAST.ENTER_GUEST_NAME'));
             return;
         }
 
@@ -141,13 +142,13 @@ export class AddCustomerComponent implements OnInit {
                 await this.refreshCustomerFromCart(cartId, guest);
             }
 
-            this.toasty.success('Guest customer attached');
+            this.toasty.success(this.translate.instant('POS.TOAST.GUEST_CUSTOMER_ATTACHED'));
             this.showGuestForm = false;
             this.clearActive.emit();
         } catch (err: any) {
             console.error('❌ Failed to attach guest customer:', err);
             this.toasty.error(
-                err?.error?.message ?? 'Failed to attach guest customer. Please try again.'
+                err?.error?.message ?? this.translate.instant('POS.TOAST.FAIL_SYNC')
             );
         } finally {
             this.isGuestLoading = false;
@@ -156,7 +157,7 @@ export class AddCustomerComponent implements OnInit {
 
     async saveCustomer() {
         if (!this.sessionService.hasActiveSession()) {
-            this.toasty.warning('Please start a session first');
+            this.toasty.warning(this.translate.instant('POS.TOAST.START_SESSION_FIRST'));
             this.headerService.requestOpenSessionModal();
             return;
         }
@@ -183,7 +184,7 @@ export class AddCustomerComponent implements OnInit {
                 await this.refreshCustomerFromCart(cartId, saved);
             }
 
-            this.toasty.success('Customer attached');
+            this.toasty.success(this.translate.instant('POS.TOAST.CUSTOMER_ATTACHED'));
             this.showCustomers = true;
             this.isAddCustomer = false;
 
@@ -192,7 +193,7 @@ export class AddCustomerComponent implements OnInit {
         } catch (err: any) {
             console.error('❌ Failed to attach customer:', err);
             this.toasty.error(
-                err?.error?.message ?? 'Failed to attach customer. Please try again.'
+                err?.error?.message ?? this.translate.instant('POS.TOAST.FAIL_SYNC')
             );
         } finally {
             this.isLoading = false;
@@ -201,7 +202,7 @@ export class AddCustomerComponent implements OnInit {
 
     async onSelectCustomer(customer: any) {
         if (!this.sessionService.hasActiveSession()) {
-            this.toasty.warning('Please start a session first');
+            this.toasty.warning(this.translate.instant('POS.TOAST.START_SESSION_FIRST'));
             this.headerService.requestOpenSessionModal();
             return;
         }
@@ -228,12 +229,12 @@ export class AddCustomerComponent implements OnInit {
                 await this.refreshCustomerFromCart(cartId, customer);
             }
 
-            this.toasty.success('Customer attached');
+            this.toasty.success(this.translate.instant('POS.TOAST.CUSTOMER_ATTACHED'));
             this.clearActive.emit();
         } catch (err: any) {
             console.error('❌ Failed to attach customer:', err);
             this.toasty.error(
-                err?.error?.message ?? 'Failed to attach customer. Please try again.'
+                err?.error?.message ?? this.translate.instant('POS.TOAST.FAIL_SYNC')
             );
         } finally {
             this.isLoading = false;

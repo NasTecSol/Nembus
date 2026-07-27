@@ -41,7 +41,7 @@
           </p>
         </div>
       </div>
-      <i class="fas fa-chevron-right text-gray-400 text-xs shrink-0"></i>
+      <i class="fas fa-chevron-right text-gray-400 text-xs shrink-0 rtl:rotate-180"></i>
     </button>
   </div>
 
@@ -49,7 +49,7 @@
   <div *ngIf="activeTab === 'customer'" class="absolute inset-0 bg-white z-10 flex flex-col overflow-hidden">
     <div class="p-3 border-b border-gray-200 flex items-center gap-2 flex-shrink-0">
       <button (click)="toggleCartView()" class="text-gray-600 hover:text-gray-900 p-1">
-        <i class="fas fa-arrow-left text-base"></i>
+        <i class="fas fa-arrow-left text-base rtl:rotate-180"></i>
       </button>
       <h3 class="text-sm font-bold">{{ 'POS.CART.ADD_CUSTOMER' | translate }}</h3>
     </div>
@@ -67,7 +67,7 @@
   <div *ngIf="activeTab === 'discount'" class="absolute inset-0 bg-white z-10 flex flex-col overflow-hidden">
     <div class="p-3 border-b border-gray-200 flex items-center gap-2 flex-shrink-0">
       <button (click)="toggleCartView()" class="text-gray-600 hover:text-gray-900 p-1">
-        <i class="fas fa-arrow-left text-base"></i>
+        <i class="fas fa-arrow-left text-base rtl:rotate-180"></i>
       </button>
       <h3 class="text-sm font-bold">{{ 'POS.CART.DISCOUNTS_OFFERS' | translate }}</h3>
     </div>
@@ -84,7 +84,7 @@
     <div class="p-3 border-b border-gray-200 flex items-center justify-between flex-shrink-0">
       <div class="flex items-center gap-2">
         <button (click)="toggleCartView()" class="text-gray-600 hover:text-gray-900 p-1">
-          <i class="fas fa-arrow-left text-base"></i>
+          <i class="fas fa-arrow-left text-base rtl:rotate-180"></i>
         </button>
         <h3 class="text-sm font-bold">{{ 'POS.CART.ABANDONED_ORDERS' | translate }}</h3>
       </div>
@@ -213,7 +213,7 @@
       class="w-full bg-primary hover:bg-primary/90 text-white font-bold py-2.5 sm:py-3 rounded-lg transition-all flex items-center justify-center gap-2 shadow-md text-xs sm:text-sm">
       <ng-container *ngIf="!isCheckingOut">
         <span>{{ 'POS.CART.PROCEED_PAYMENT' | translate }} (F9)</span>
-        <i class="fas fa-arrow-right text-xs"></i>
+        <i class="fas fa-arrow-right text-xs rtl:rotate-180"></i>
       </ng-container>
       <ng-container *ngIf="isCheckingOut">
         <i class="fas fa-circle-notch fa-spin text-xs"></i>
@@ -243,23 +243,23 @@
           <i class="fas fa-exclamation-triangle text-xl"></i>
         </div>
         <div>
-          <h3 class="text-lg font-bold text-gray-900">Are you sure?</h3>
+          <h3 class="text-lg font-bold text-gray-900">{{ 'POS.CART.CHECKOUT_CONFIRM_TITLE' | translate }}</h3>
         </div>
       </div>
       <p class="text-gray-600 mb-6 pl-16">
-        Do you want to checkout? Items and cart cannot be updated later.
+        {{ 'POS.CART.CHECKOUT_CONFIRM_MSG' | translate }}
       </p>
       
       <div class="flex justify-end gap-3 w-full">
         <button 
           (click)="isCheckoutConfirmVisible = false"
           class="px-5 py-2.5 rounded-lg font-semibold text-gray-600 hover:bg-gray-100 transition-colors">
-          Cancel
+          {{ 'POS.CART.CANCEL' | translate }}
         </button>
         <button 
           (click)="proceedToPayment()"
           class="px-5 py-2.5 rounded-lg font-bold bg-primary text-white hover:bg-primary/90 transition-colors">
-          Yes, Checkout
+          {{ 'POS.CART.YES_CHECKOUT' | translate }}
         </button>
       </div>
     </div>

@@ -3,9 +3,11 @@ import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PosTransaction, PosTransactionLine } from '../../../../../core/services/pos-transaction.service';
 
+import { TranslateModule } from '@ngx-translate/core';
+
 @Component({
     selector: 'app-bill-sidebar',
-    imports: [CommonModule, FormsModule],
+    imports: [CommonModule, FormsModule, TranslateModule],
     templateUrl: './bill-sidebar.component.html',
 })
 export class BillSidebarComponent implements OnChanges {

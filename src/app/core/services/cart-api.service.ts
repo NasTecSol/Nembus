@@ -168,7 +168,7 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
             cartItemId: item.id, // THE UUID to use for quantity updates later
             barcode: item.product_sku || item.product?.sku || item.product?.barcode || '',
             itemNo: item.product_sku || item.product?.item_code || '',
-            category: item.product?.category?.name || '',
+            category: item.category_name || (typeof item.product?.category === 'string' ? item.product.category : item.product?.category?.name) || item.category || item.product?.category_name || '',
             image: item.product?.image_url || undefined,
             size: item.product_package ? `${item.product_package.uom_name} (${item.product_package.uom_code})` : undefined,
           }));
