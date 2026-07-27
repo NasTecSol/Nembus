@@ -86,7 +86,37 @@
   <div class="flex flex-col justify-center items-center min-h-screen w-full lg:w-7/12 bg-slate-50 p-4 sm:p-6 md:p-8 lg:rounded-tl-[50px] overflow-y-auto">
     <!-- Centered Form Wrapper Block -->
     <div class="w-full max-w-md flex flex-col justify-center items-center py-6 sm:py-8 my-auto">
-      
+
+      <!-- Update Available Banner -->
+      <div *ngIf="updateService.updateInfo()?.hasUpdate" class="w-full mb-4 animate-fadeIn">
+        <div class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-4 rounded-xl shadow-lg border border-emerald-500/30 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-xl shrink-0">
+              <i class="fas fa-rocket text-yellow-300"></i>
+            </div>
+            <div>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-100">Update Available</h4>
+              <p class="text-sm font-semibold text-white">
+                Version {{ updateService.updateInfo()?.latestVersion }} is ready
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="updateService.applyUpdate()"
+            [disabled]="updateService.isUpdating()"
+            class="px-4 py-2 bg-yellow-400 hover:bg-yellow-300 active:scale-[0.98] text-slate-950 font-bold text-xs rounded-lg shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            <i *ngIf="!updateService.isUpdating()" class="fas fa-download"></i>
+            <i *ngIf="updateService.isUpdating()" class="fas fa-spinner fa-spin"></i>
+            <span>{{ updateService.isUpdating() ? 'Updating...' : 'Update & Restart' }}</span>
+          </button>
+        </div>
+        <p *ngIf="updateService.updateError()" class="text-xs text-red-500 font-semibold text-center mt-1">
+          {{ updateService.updateError() }}
+        </p>
+      </div>
+
       <!-- Language Switcher Bar -->
       <div class="w-full flex justify-end mb-4 animate-fadeIn">
         <div class="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs font-semibold shadow-sm">
@@ -547,6 +577,13 @@
           </div>
 
         </div>
+      </div>
+
+      <!-- Login Screen Footer Version Number -->
+      <div class="mt-5 text-center text-xs text-slate-400 font-semibold tracking-wide flex items-center justify-center gap-2">
+        <span>NEMBUS POS Client</span>
+        <span class="inline-block w-1 h-1 rounded-full bg-slate-300"></span>
+        <span class="bg-slate-200/60 text-slate-600 px-2 py-0.5 rounded-full font-mono text-[11px]">{{ updateService.currentVersion() }}</span>
       </div>
     </div>
   </div>

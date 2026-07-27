@@ -12,6 +12,7 @@ import { TranslateModule, TranslateService } from "@ngx-translate/core";
 import { AuthService } from "../../../../core/services/auth.service";
 import { DeviceConfigService } from "../../../../core/services/device-config.service";
 import { CashierSessionService } from "../../../../core/services/cashier-session.service";
+import { UpdateService } from "../../../../core/services/update.service";
 
 @Component({
   selector: "app-auth",
@@ -96,12 +97,14 @@ export class PosSignInComponent implements OnInit {
     private authService: AuthService,
     private deviceConfig: DeviceConfigService,
     private sessionService: CashierSessionService,
-    private translateService: TranslateService
+    private translateService: TranslateService,
+    public updateService: UpdateService
   ) { }
 
   ngOnInit(): void {
     const saved = (localStorage.getItem('app_language') as 'en' | 'ar') || 'en';
     this.selectedLanguage = saved;
+    this.updateService.checkForUpdates();
   }
 
   changeLanguage(lang: 'en' | 'ar') {
