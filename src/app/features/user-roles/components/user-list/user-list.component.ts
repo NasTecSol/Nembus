@@ -216,4 +216,17 @@ export class UserListComponent implements OnInit{
       },
     });
   }
+ refreshUsers(): void {
+  if (this.roleActiveTab === 'ALL') {
+    this.fetchUsers();
+  } else {
+    const role = this.roles.find(r => r.name === this.roleActiveTab);
+
+    if (role) {
+      this.fetchUsersByRole(role.id);
+    }
+  }
+}
+
+
 }

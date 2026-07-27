@@ -3,6 +3,7 @@
     "LOADING": "جاري التحميل...",
     "CANCEL": "إلغاء",
     "SAVE": "حفظ",
+    "SAVING": "جارٍ الحفظ...",
     "DELETE": "حذف",
     "SEARCH": "بحث...",
     "REFRESH": "تحديث",
@@ -131,7 +132,12 @@
     "DELETE_USER": "حذف المستخدم",
     "EDIT_USER_DETAILS": "تعديل بيانات المستخدم",
     "CREATE_EMPLOYEE": "إنشاء موظف",
-    "STORE": "المتجر"
+    "STORE": "المتجر",
+    "DELETE_TITLE": "حذف المستخدم",
+    "DELETE_CONFIRM": "هل أنت متأكد أنك تريد حذف",
+    "DELETE_WARNING": "لا يمكن التراجع عن هذا الإجراء.",
+    "DELETE": "حذف",
+    "DELETING": "جارٍ الحذف..."
   },
   "INVENTORY": {
     "TITLE": "العناصر والمخزون",
@@ -1205,7 +1211,6 @@
     }
   },
   "STOCK_LEVELS": {
-
     "QUICK_ACTIONS": {
       "ADJUST": "تعديل المخزون",
       "TRANSFER": "بدء النقل",

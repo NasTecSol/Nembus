@@ -144,7 +144,10 @@
 
         <!-- Tab Content -->
         <ng-container *ngIf="formActiveTab === 'User Details'">
-          <user-details [userId]="selectedUser?.id ?? null"></user-details>
+          <user-details [userId]="selectedUser?.id ?? null" 
+          (userDeleted)="refreshUsers()"
+          (userUpdated)="refreshUsers()"
+          ></user-details>
         </ng-container>
         <ng-container *ngIf="formActiveTab === 'Permissions'">
           <permissions></permissions>
