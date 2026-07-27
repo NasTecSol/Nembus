@@ -20,12 +20,25 @@ export class UpdateService {
   public updateError = signal<string | null>(null);
 
   constructor() {
-    this.fetchCurrentVersion();
+    this.initVersionAndCheck();
+  }
+
+  private async initVersionAndCheck(): Promise<void> {
+    await this.fetchCurrentVersion();
+  }
+
+  private async getWailsApp(): Promise<any> {
+    for (let i = 0; i < 5; i++) {
+      const app = (window as any)?.go?.main?.App;
+      if (app) return app;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    return (window as any)?.go?.main?.App;
   }
 
   public async fetchCurrentVersion(): Promise<string> {
     try {
-      const wailsApp = (window as any)?.go?.main?.App;
+      const wailsApp = await this.getWailsApp();
       if (wailsApp && typeof wailsApp.GetAppVersion === 'function') {
         const ver = await wailsApp.GetAppVersion();
         if (ver) {
@@ -44,7 +57,7 @@ export class UpdateService {
     this.updateError.set(null);
 
     try {
-      const wailsApp = (window as any)?.go?.main?.App;
+      const wailsApp = await this.getWailsApp();
       if (wailsApp && typeof wailsApp.CheckForUpdates === 'function') {
         const info: UpdateInfo = await wailsApp.CheckForUpdates();
         this.updateInfo.set(info);
@@ -72,7 +85,7 @@ export class UpdateService {
     this.updateError.set(null);
 
     try {
-      const wailsApp = (window as any)?.go?.main?.App;
+      const wailsApp = await this.getWailsApp();
       if (wailsApp && typeof wailsApp.ApplyUpdate === 'function') {
         await wailsApp.ApplyUpdate(info.downloadUrl, info.assetId);
       } else {

@@ -629,3 +629,24 @@
     </button>
   </div>
 </div>
+
+<!-- Updating Application Modal Overlay -->
+<div *ngIf="updateService.isUpdating()" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 animate-fadeIn">
+  <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-gray-100 relative overflow-hidden">
+    <div class="relative mb-6 mx-auto w-20 h-20 flex items-center justify-center">
+      <div class="absolute inset-0 rounded-full bg-teal-500/20 animate-ping"></div>
+      <div class="absolute inset-1 rounded-full border-4 border-teal-600 border-t-transparent animate-spin"></div>
+      <div class="w-14 h-14 rounded-full bg-teal-50 text-teal-600 flex items-center justify-center text-2xl shadow-inner">
+        <i class="fas fa-download animate-bounce"></i>
+      </div>
+    </div>
+    <h3 class="text-lg font-extrabold text-gray-900 mb-1">Updating POS Client</h3>
+    <p class="text-xs text-gray-500 font-medium mb-4">
+      Downloading version {{ updateService.updateInfo()?.latestVersion }} and applying updates...
+    </p>
+    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden mb-2">
+      <div class="bg-gradient-to-r from-teal-500 to-emerald-500 h-full w-full animate-pulse"></div>
+    </div>
+    <p class="text-[11px] text-slate-400 font-semibold">Please do not close the application. It will restart automatically.</p>
+  </div>
+</div>
