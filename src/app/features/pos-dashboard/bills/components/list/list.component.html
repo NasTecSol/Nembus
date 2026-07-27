@@ -19,8 +19,8 @@
               <th>{{ 'POS.BILLS.BILL_NO' | translate }}</th>
               <th>{{ 'POS.BILLS.AMOUNT' | translate }}</th>
               <th>{{ 'POS.BILLS.DATE_TIME' | translate }}</th>
-              <th class="text-center">Items</th>
-              <th>Status</th>
+              <th class="text-center">{{ 'POS.BILLS.ITEMS' | translate }}</th>
+              <th>{{ 'POS.BILLS.STATUS' | translate }}</th>
             </tr>
           </thead>
         </table>
@@ -64,7 +64,7 @@
                   <div class="flex flex-col items-center justify-center py-20 gap-3">
                     <i class="fa fa-exclamation-circle text-red-500 text-4xl"></i>
                     <p class="text-red-500 text-lg">{{ errorMessage }}</p>
-                    <button class="btn-primary px-6" (click)="loadTransactions()">Retry</button>
+                    <button class="btn-primary px-6" (click)="loadTransactions()">{{ 'POS.BILLS.RETRY' | translate }}</button>
                   </div>
                 </td>
               </tr>
@@ -96,7 +96,7 @@
                   <td [ngClass]="{'rounded-ee-lg': selectedBill === txn}">
                     <span [ngClass]="getStatusClass(txn.status)"
                           class="px-2 py-1 rounded-full text-xs font-semibold capitalize">
-                      {{ txn.status }}
+                      {{ 'POS.BILLS.STATUS_' + txn.status.toUpperCase() | translate }}
                     </span>
                   </td>
               </tr>

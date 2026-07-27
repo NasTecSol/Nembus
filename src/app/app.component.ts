@@ -57,21 +57,37 @@ export class AppComponent implements OnInit {
 
         if (isSetup) {
           await this.waitForBackend();
-          console.log('Backend ready — clearing stale session & navigating to login...');
-          if (environment.pos) {
-            this.authService.logout();
-            this.cashierSessionService.clearSession();
+          if (this.authService.isLoggedIn()) {
+            console.log('User already logged in — preserving session.');
+            const currentUrl = this.router.url;
+            if (currentUrl === '/' || currentUrl === '/auth/login') {
+              await this.router.navigate(['/dashboard']);
+            }
+          } else {
+            console.log('Backend ready — clearing stale session & navigating to login...');
+            if (environment.pos) {
+              this.authService.logout();
+              this.cashierSessionService.clearSession();
+            }
+            await this.router.navigate(['/auth/login']);
           }
-          await this.router.navigate(['/auth/login']);
         } else {
           console.log('Navigating to setup...');
           await this.router.navigate(['/auth/setup']);
         }
       } else if (environment.pos) {
         // Web mode fallback
-        this.authService.logout();
-        this.cashierSessionService.clearSession();
-        await this.router.navigate(['/auth/login']);
+        if (this.authService.isLoggedIn()) {
+          console.log('User already logged in in POS mode — preserving session.');
+          const currentUrl = this.router.url;
+          if (currentUrl === '/' || currentUrl === '/auth/login') {
+            await this.router.navigate(['/dashboard']);
+          }
+        } else {
+          this.authService.logout();
+          this.cashierSessionService.clearSession();
+          await this.router.navigate(['/auth/login']);
+        }
       }
     } catch (err) {
       console.error('Error in AppComponent initialization:', err);

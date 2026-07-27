@@ -1,0 +1,95 @@
+<div class="p-6 max-w-2xl mx-auto mt-10">
+  <div class="bg-white rounded-3xl p-8 border border-slate-100 shadow-xl flex flex-col items-center">
+    
+    <!-- Header -->
+    <div class="text-center mb-8">
+      <h2 class="text-2xl font-bold text-gray-800 mb-2">
+        {{ 'POS.FINGERPRINT.TITLE' | translate }}
+      </h2>
+      <p class="text-sm text-slate-500 max-w-md mx-auto">
+        {{ 'POS.FINGERPRINT.SUBTITLE' | translate }}
+      </p>
+    </div>
+
+    <!-- Scanner Status and Icon -->
+    <div class="relative flex flex-col items-center justify-center p-8 bg-slate-50 rounded-2xl border border-slate-200/60 w-full max-w-sm mb-8">
+      
+      <!-- Device Status Pill -->
+      <div 
+        [class]="isScannerConnected ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'"
+        class="absolute top-4 px-3 py-1 text-xs font-semibold rounded-full border flex items-center gap-1.5"
+      >
+        <span [class]="isScannerConnected ? 'bg-emerald-500' : 'bg-rose-500'" class="w-2 h-2 rounded-full inline-block"></span>
+        {{ (isScannerConnected ? 'POS.FINGERPRINT.DEVICE_CONNECTED' : 'POS.FINGERPRINT.DEVICE_DISCONNECTED') | translate }}
+      </div>
+
+      <!-- Glowing scanner icon with status animations -->
+      <div class="mt-4 flex items-center justify-center w-28 h-28 rounded-full border-4 border-slate-200 bg-white relative overflow-hidden transition-all shadow-inner">
+        <!-- Pulse effect when scanning -->
+        <div *ngIf="status === 'scanning'" class="absolute inset-0 bg-primary/10 animate-ping rounded-full"></div>
+        
+        <i 
+          [class]="{
+            'text-slate-300': status === 'idle' && !isScannerConnected,
+            'text-primary': status === 'idle' && isScannerConnected,
+            'text-amber-500 animate-pulse': status === 'scanning',
+            'text-emerald-500 scale-110': status === 'success',
+            'text-rose-500': status === 'error'
+          }"
+          class="fas fa-fingerprint text-5xl transition-all duration-300"
+        ></i>
+      </div>
+
+      <!-- Status Subtitle Message -->
+      <p class="text-center font-medium mt-6 text-sm" [class.text-rose-600]="status === 'error'" [class.text-emerald-600]="status === 'success'" [class.text-slate-600]="status === 'idle' || status === 'scanning'">
+        {{ statusMessage }}
+      </p>
+    </div>
+
+    <!-- Scanner Details / Capture Results -->
+    <div *ngIf="status === 'success' && lastScanFmd" class="w-full max-w-sm p-4 bg-slate-50 rounded-xl border border-slate-200/60 mb-8 text-xs">
+      <p class="font-bold text-gray-700 mb-1">FMD Data Token:</p>
+      <p class="font-mono text-slate-500 break-all select-all border border-slate-200 p-2 rounded bg-white max-h-24 overflow-y-auto">
+        {{ lastScanFmd }}
+      </p>
+      <p class="font-bold text-gray-700 mt-3 mb-1">Reader Device ID:</p>
+      <p class="font-mono text-slate-500 break-all select-all bg-white border border-slate-200 p-2 rounded">
+        {{ deviceUid }}
+      </p>
+    </div>
+
+    <!-- Controls -->
+    <div class="flex gap-4 w-full max-w-sm justify-center">
+      <button
+        *ngIf="status === 'idle' || status === 'error'"
+        (click)="startScan()"
+        [disabled]="!isScannerConnected"
+        [class.opacity-50]="!isScannerConnected"
+        [class.cursor-not-allowed]="!isScannerConnected"
+        class="w-full py-3 bg-primary hover:bg-primary/95 text-white font-bold rounded-xl transition-all shadow-md flex items-center justify-center gap-2"
+      >
+        <i class="fas fa-qrcode"></i>
+        <span>{{ 'POS.FINGERPRINT.START_SCAN' | translate }}</span>
+      </button>
+
+      <button
+        *ngIf="status === 'scanning'"
+        disabled
+        class="w-full py-3 bg-slate-100 border border-slate-200 text-slate-400 font-semibold rounded-xl flex items-center justify-center gap-2 cursor-not-allowed"
+      >
+        <i class="fas fa-circle-notch fa-spin"></i>
+        <span>{{ 'POS.FINGERPRINT.STATUS_SCANNING' | translate }}</span>
+      </button>
+
+      <button
+        *ngIf="status === 'success'"
+        (click)="reset()"
+        class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition-all shadow-md flex items-center justify-center gap-2"
+      >
+        <i class="fas fa-redo"></i>
+        <span>Scan Again</span>
+      </button>
+    </div>
+
+  </div>
+</div>
