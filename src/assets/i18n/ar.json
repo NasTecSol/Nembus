@@ -2171,5 +2171,35 @@
       "ITEMS_LIST": "العناصر المدرجة في الحركة",
       "CLOSE": "إغلاق"
     }
+  },
+  "PERMISSION_MANAGEMENT": {
+    "TITLE": "إدارة الصلاحيات",
+    "SUBTITLE": "إدارة صلاحيات النظام وتخصيصها للوحدات",
+    "SEARCH_PLACEHOLDER": "البحث بالاسم أو الرمز أو الوصف...",
+    "MODULE_FILTER_ALL": "جميع الوحدات",
+    "ADD_PERMISSION": "إضافة صلاحية",
+    "TABLE": {
+      "NAME": "اسم الصلاحية",
+      "CODE": "رمز الصلاحية",
+      "DESCRIPTION": "الوصف",
+      "MODULE_NAME": "اسم الوحدة",
+      "ACTIONS": "الإجراءات"
+    },
+    "PAGINATION_SUMMARY": "عرض {{start}} إلى {{end}} من {{total}} صلاحيات",
+    "ADD_MODAL": {
+      "TITLE": "إضافة صلاحية",
+      "EDIT_TITLE": "تعديل الصلاحية",
+      "NAME": "اسم الصلاحية",
+      "CODE": "رمز الصلاحية",
+      "DESCRIPTION": "الوصف",
+      "SUBMIT": "حفظ",
+      "CANCEL": "إلغاء",
+      "SUCCESS_ADD": "تم إضافة الصلاحية بنجاح",
+      "SUCCESS_EDIT": "تم تحديث الصلاحية بنجاح",
+      "NAME_REQUIRED": "اسم الصلاحية مطلوب",
+      "CODE_REQUIRED": "رمز الصلاحية مطلوب",
+      "DESC_REQUIRED": "الوصف مطلوب"
+    }
   }
 }
+
