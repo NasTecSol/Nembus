@@ -140,12 +140,7 @@
                 <div class="flex items-center justify-center gap-3 text-[#98a2b3]">
                   <button
                     type="button"
-                    class="transition-colors hover:text-[var(--color-selectedobj)]"
-                  >
-                    <i class="fa fa-eye"></i>
-                  </button>
-                  <button
-                    type="button"
+                    (click)="goToEditBrand(brand.id)"
                     class="transition-colors hover:text-[var(--color-selectedobj)]"
                   >
                     <i class="fa fa-edit"></i>
