@@ -644,6 +644,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
         opened_at: openedAt,
         closed_at: closedAt,
         closing_note: s.closing_note || '',
+        currency: localStorage.getItem('currency_code') || decoded?.currency_code || '',
       },
     };
 

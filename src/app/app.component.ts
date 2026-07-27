@@ -7,6 +7,9 @@ import { filter } from 'rxjs/operators';
 import { environment } from '../environments/environment';
 import { TranslateService } from '@ngx-translate/core';
 
+import { AuthService } from './core/services/auth.service';
+import { CashierSessionService } from './core/services/cashier-session.service';
+
 @Component({
   selector: 'app-root',
   standalone: true,
@@ -19,6 +22,8 @@ export class AppComponent implements OnInit {
     private router: Router,
     private deviceConfig: DeviceConfigService,
     private translateService: TranslateService,
+    private authService: AuthService,
+    private cashierSessionService: CashierSessionService,
     @Inject(DOCUMENT) private document: Document
   ) {
     this.router.events
@@ -52,12 +57,21 @@ export class AppComponent implements OnInit {
 
         if (isSetup) {
           await this.waitForBackend();
-          console.log('Backend ready — navigating to login...');
+          console.log('Backend ready — clearing stale session & navigating to login...');
+          if (environment.pos) {
+            this.authService.logout();
+            this.cashierSessionService.clearSession();
+          }
           await this.router.navigate(['/auth/login']);
         } else {
           console.log('Navigating to setup...');
           await this.router.navigate(['/auth/setup']);
         }
+      } else if (environment.pos) {
+        // Web mode fallback
+        this.authService.logout();
+        this.cashierSessionService.clearSession();
+        await this.router.navigate(['/auth/login']);
       }
     } catch (err) {
       console.error('Error in AppComponent initialization:', err);

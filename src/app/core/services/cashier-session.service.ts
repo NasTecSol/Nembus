@@ -397,6 +397,27 @@ export class CashierSessionService {
   private parseAmount(value: unknown): number | null {
     if (value === null || value === undefined || value === '') return null;
 
+    if (typeof value === 'object' && value !== null) {
+      const obj = value as any;
+      if (obj.Valid === false || obj.valid === false) return null;
+      if (obj.String !== undefined && obj.String !== null) {
+        const parsed = parseFloat(String(obj.String).replace(/,/g, '').trim());
+        return Number.isFinite(parsed) ? parsed : null;
+      }
+      if (obj.string !== undefined && obj.string !== null) {
+        const parsed = parseFloat(String(obj.string).replace(/,/g, '').trim());
+        return Number.isFinite(parsed) ? parsed : null;
+      }
+      if (obj.Float64 !== undefined && obj.Float64 !== null) {
+        return Number.isFinite(obj.Float64) ? obj.Float64 : null;
+      }
+      if (obj.Int !== undefined && obj.Int !== null) {
+        const exp = obj.Exp ?? 0;
+        const parsed = parseFloat(String(obj.Int)) * Math.pow(10, exp);
+        return Number.isFinite(parsed) ? parsed : null;
+      }
+    }
+
     const parsed = parseFloat(String(value).replace(/,/g, '').trim());
     return Number.isFinite(parsed) ? parsed : null;
   }

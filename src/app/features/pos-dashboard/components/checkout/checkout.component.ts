@@ -212,16 +212,20 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
       // Steps 1 → 2 → 3
       await this.cartApi.completeOrder(orderId, paymentStatus, paidAmount, paymentMethod, paymentGateway);
-      if (isCashPayment) {
-        this.sessionService.adjustDrawerAmount(netDrawerDelta);
-      }
 
-      // Re-sync session summary from backend to keep drawer in sync with backend calculations
+      // Re-sync session summary from backend to keep drawer in sync with single-counted backend calculations
       const activeSession = this.sessionService.getActiveSession();
       if (activeSession?.id) {
-        this.sessionService.fetchSessionSummary(activeSession.id).catch(err => {
+        try {
+          await this.sessionService.fetchSessionSummary(activeSession.id);
+        } catch (err) {
           console.warn('⚠️ Could not refresh session summary after checkout:', err);
-        });
+          if (isCashPayment) {
+            this.sessionService.adjustDrawerAmount(netDrawerDelta);
+          }
+        }
+      } else if (isCashPayment) {
+        this.sessionService.adjustDrawerAmount(netDrawerDelta);
       }
 
       this.toasty.success('Order completed successfully!');
@@ -308,6 +312,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         tax_rate: taxRate,
         paid: paidAmount,
         payment_method: paymentMethod.toUpperCase(),
+        currency: localStorage.getItem('currency_code') || decoded?.currency_code || '',
         barcode: orderId,
       },
     };

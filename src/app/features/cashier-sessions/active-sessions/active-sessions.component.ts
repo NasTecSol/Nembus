@@ -479,6 +479,7 @@ export class ActiveSessionsComponent implements OnInit, OnDestroy {
         opened_at: openedAt,
         closed_at: closedAt,
         closing_note: s.closing_note || '',
+        currency: localStorage.getItem('currency_code') || decoded?.currency_code || '',
       },
     };
 
