@@ -3,6 +3,7 @@
     "LOADING": "Loading...",
     "CANCEL": "Cancel",
     "SAVE": "Save",
+     "SAVING": "Saving...",
     "DELETE": "Delete",
     "SEARCH": "Search...",
     "REFRESH": "Refresh",
@@ -153,7 +154,12 @@
     "USER_WINDOW": "User Window",
     "DELETE_USER": "Delete User",
     "EDIT_USER_DETAILS": "Edit User Details",
-    "STORE": "Select Store"
+    "STORE": "Select Store",
+    "DELETE_TITLE": "Delete User",
+    "DELETE_CONFIRM": "Are you sure you want to delete",
+    "DELETE_WARNING": "This action cannot be undone.",
+    "DELETE": "Delete",
+    "DELETING": "Deleting..."
   },
   "INVENTORY": {
     "TITLE": "Items & Inventory",
@@ -1267,7 +1273,6 @@
     }
   },
   "STOCK_LEVELS": {
-
     "QUICK_ACTIONS": {
       "ADJUST": "Adjust Stock",
       "TRANSFER": "Initiate Transfer",
@@ -2152,5 +2157,35 @@
       "ITEMS_LIST": "Items in this Movement",
       "CLOSE": "Close"
     }
+  },
+  "PERMISSION_MANAGEMENT": {
+    "TITLE": "Permission Management",
+    "SUBTITLE": "Manage system permissions and assign them to modules",
+    "SEARCH_PLACEHOLDER": "Search by name, code or description...",
+    "MODULE_FILTER_ALL": "All Modules",
+    "ADD_PERMISSION": "Add Permission",
+    "TABLE": {
+      "NAME": "Permission Name",
+      "CODE": "Permission Code",
+      "DESCRIPTION": "Description",
+      "MODULE_NAME": "Module Name",
+      "ACTIONS": "Actions"
+    },
+    "PAGINATION_SUMMARY": "Showing {{start}} to {{end}} of {{total}} permissions",
+    "ADD_MODAL": {
+      "TITLE": "Add Permission",
+      "EDIT_TITLE": "Edit Permission",
+      "NAME": "Permission Name",
+      "CODE": "Permission Code",
+      "DESCRIPTION": "Description",
+      "SUBMIT": "Save",
+      "CANCEL": "Cancel",
+      "SUCCESS_ADD": "Permission added successfully",
+      "SUCCESS_EDIT": "Permission updated successfully",
+      "NAME_REQUIRED": "Permission name is required",
+      "CODE_REQUIRED": "Permission code is required",
+      "DESC_REQUIRED": "Description is required"
+    }
   }
 }
+

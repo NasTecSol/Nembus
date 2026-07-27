@@ -1,11 +1,395 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { TranslateModule } from '@ngx-translate/core';
+import { forkJoin, Observable } from 'rxjs';
+import { PermissionService, PermissionItem, ModuleItem } from '../../../../core/services/permission.service';
+import { ToastyService } from '../../../../core/services/toasty.service';
+
+export interface CreatePermissionRow {
+  name: string;
+  code: string;
+  description: string;
+  moduleId: string;
+  moduleCode: string;
+}
 
 @Component({
   selector: 'app-permissions-manage',
-  imports: [],
+  standalone: true,
+  imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: './permissions-manage.component.html',
   styleUrl: './permissions-manage.component.scss'
 })
-export class PermissionsManageComponent {
+export class PermissionsManageComponent implements OnInit {
+  permissions: PermissionItem[] = [];
+  modules: ModuleItem[] = [];
+  roles: any[] = [];
+  isLoading = false;
+  isSaving = false;
+  errorMessage = '';
 
+  // Filters and Search
+  selectedModuleId: string = 'all'; // 'all' or module ID as string
+  searchTerm: string = '';
+
+  // Pagination
+  currentPage = 1;
+  pageSize = 50;
+
+  // View state toggling (Full-screen flow instead of modal)
+  showForm = false;
+  isEditing = false;
+  editingPermissionId: number | null = null;
+
+  // Creation Form State
+  createRows: CreatePermissionRow[] = [];
+  selectedRoleId: string = '';
+  selectedScope: string = 'All';
+  scopeOptions = ['All', 'Own', 'custom'];
+
+  // Editing Form State
+  editForm = {
+    name: '',
+    code: '',
+    description: ''
+  };
+
+  constructor(
+    private permissionService: PermissionService,
+    private toasty: ToastyService
+  ) {}
+
+  ngOnInit(): void {
+    this.loadModules();
+    this.loadPermissions();
+  }
+
+  loadModules(): void {
+    this.permissionService.getModules(true).subscribe({
+      next: (data) => {
+        this.modules = data.sort((a, b) => a.display_order - b.display_order);
+      },
+      error: (err) => {
+        console.error('Failed to load modules:', err);
+        this.toasty.error('Failed to load modules list.');
+      }
+    });
+  }
+
+  loadActiveRoles(): void {
+    this.permissionService.getActiveRoles().subscribe({
+      next: (data) => {
+        this.roles = data;
+      },
+      error: (err) => {
+        console.error('Failed to load active roles:', err);
+        this.toasty.error('Failed to load active roles list.');
+      }
+    });
+  }
+
+  loadPermissions(): void {
+    this.isLoading = true;
+    this.errorMessage = '';
+    this.currentPage = 1; // Reset to page 1
+
+    const fetch$ = this.selectedModuleId === 'all'
+      ? this.permissionService.getPermissions(50)
+      : this.permissionService.getPermissionsByModule(Number(this.selectedModuleId));
+
+    fetch$.subscribe({
+      next: (data) => {
+        this.permissions = data;
+        this.isLoading = false;
+      },
+      error: (err) => {
+        console.error('Failed to load permissions:', err);
+        this.errorMessage = err?.error?.message || 'Failed to load permissions. Please try again.';
+        this.isLoading = false;
+        this.toasty.error(this.errorMessage, 'Error');
+      }
+    });
+  }
+
+  onModuleFilterChange(): void {
+    this.loadPermissions();
+  }
+
+  // Helper to extract module name from the code
+  getModuleNameFromCode(code: string): string {
+    if (!code) return '';
+    const parts = code.split(':');
+    if (parts.length > 0) {
+      const prefix = parts[0].trim().toLowerCase();
+      // Look up in modules list
+      const matchedModule = this.modules.find(m => m.code.toLowerCase() === prefix);
+      if (matchedModule) {
+        return matchedModule.name;
+      }
+      // Fallback: capitalize the prefix
+      return prefix.charAt(0).toUpperCase() + prefix.slice(1);
+    }
+    return '';
+  }
+
+  // Filtered permissions list based on search term
+  get filteredPermissions(): PermissionItem[] {
+    if (!this.searchTerm.trim()) {
+      return this.permissions;
+    }
+    const term = this.searchTerm.toLowerCase().trim();
+    return this.permissions.filter(p => 
+      p.name?.toLowerCase().includes(term) ||
+      p.code?.toLowerCase().includes(term) ||
+      p.description?.toLowerCase().includes(term)
+    );
+  }
+
+  // Paginated segment of filtered permissions
+  get paginatedPermissions(): PermissionItem[] {
+    const list = this.filteredPermissions;
+    const startIndex = (this.currentPage - 1) * this.pageSize;
+    return list.slice(startIndex, startIndex + this.pageSize);
+  }
+
+  // Pagination Helper getters
+  get totalPages(): number {
+    return Math.ceil(this.filteredPermissions.length / this.pageSize) || 1;
+  }
+
+  get startIndex(): number {
+    if (this.filteredPermissions.length === 0) return 0;
+    return (this.currentPage - 1) * this.pageSize + 1;
+  }
+
+  get endIndex(): number {
+    const calculatedEnd = this.currentPage * this.pageSize;
+    const total = this.filteredPermissions.length;
+    return calculatedEnd > total ? total : calculatedEnd;
+  }
+
+  get pagesArray(): number[] {
+    const pages: number[] = [];
+    for (let i = 1; i <= this.totalPages; i++) {
+      pages.push(i);
+    }
+    return pages;
+  }
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages) {
+      this.currentPage = page;
+    }
+  }
+
+  previousPage(): void {
+    if (this.currentPage > 1) {
+      this.currentPage--;
+    }
+  }
+
+  nextPage(): void {
+    if (this.currentPage < this.totalPages) {
+      this.currentPage++;
+    }
+  }
+
+  // Actions to open forms
+  openAddForm(): void {
+    this.isEditing = false;
+    this.editingPermissionId = null;
+    this.selectedRoleId = '';
+    this.selectedScope = 'All';
+    this.createRows = [this.createNewRow()];
+    this.showForm = true;
+    this.loadActiveRoles();
+  }
+
+  openEditForm(permission: PermissionItem): void {
+    this.isEditing = true;
+    this.editingPermissionId = permission.id;
+    this.editForm = {
+      name: permission.name,
+      code: permission.code,
+      description: permission.description
+    };
+    this.showForm = true;
+  }
+
+  closeForm(): void {
+    this.showForm = false;
+    this.createRows = [];
+    this.editingPermissionId = null;
+  }
+
+  // Row Helpers for creation mode
+  createNewRow(): CreatePermissionRow {
+    const defaultModule = this.modules.length > 0 ? this.modules[0] : null;
+    return {
+      name: '',
+      code: '',
+      description: '',
+      moduleId: defaultModule ? String(defaultModule.id) : '',
+      moduleCode: defaultModule ? defaultModule.code : ''
+    };
+  }
+
+  addPermissionRow(): void {
+    this.createRows.push(this.createNewRow());
+  }
+
+  removePermissionRow(index: number): void {
+    if (this.createRows.length > 1) {
+      this.createRows.splice(index, 1);
+    } else {
+      this.toasty.warning('You must keep at least one row.', 'Warning');
+    }
+  }
+
+  onRowModuleChange(row: CreatePermissionRow): void {
+    const selectedMod = this.modules.find(m => m.id === Number(row.moduleId));
+    if (selectedMod) {
+      row.moduleCode = selectedMod.code;
+    }
+    this.autoGenerateCode(row);
+  }
+
+  autoGenerateCode(row: CreatePermissionRow): void {
+    if (!row.name.trim()) {
+      row.code = '';
+      return;
+    }
+    const cleanName = row.name.trim().toLowerCase().replace(/\s+/g, '_');
+    row.code = row.moduleCode ? `${row.moduleCode}:${cleanName}` : cleanName;
+  }
+
+  // Handle Form Submission
+  savePermission(): void {
+    if (this.isEditing) {
+      if (!this.editForm.name.trim() || !this.editForm.code.trim() || !this.editForm.description.trim()) {
+        this.toasty.error('Please fill in all required fields.', 'Validation Error');
+        return;
+      }
+
+      this.isSaving = true;
+      const payload = {
+        name: this.editForm.name.trim(),
+        code: this.editForm.code.trim().toLowerCase(),
+        description: this.editForm.description.trim(),
+        metadata: {}
+      };
+
+      this.permissionService.updatePermission(this.editingPermissionId!, payload).subscribe({
+        next: () => {
+          this.toasty.success('Permission updated successfully!', 'Success');
+          this.isSaving = false;
+          this.showForm = false;
+          this.loadPermissions();
+        },
+        error: (err) => {
+          console.error('Failed to update permission:', err);
+          this.toasty.error(err?.error?.message || 'Failed to update permission.', 'Error');
+          this.isSaving = false;
+        }
+      });
+    } else {
+      // Create mode validation
+      for (let i = 0; i < this.createRows.length; i++) {
+        const row = this.createRows[i];
+        if (!row.name.trim() || !row.code.trim() || !row.description.trim() || !row.moduleId) {
+          this.toasty.error(`Please fill in all required fields for row #${i + 1}.`, 'Validation Error');
+          return;
+        }
+      }
+
+      this.isSaving = true;
+      const payloads = this.createRows.map(row => ({
+        name: row.name.trim(),
+        code: row.code.trim().toLowerCase(),
+        description: row.description.trim(),
+        metadata: {}
+      }));
+
+      this.permissionService.createPermissions(payloads).subscribe({
+        next: (createdArray) => {
+          if (!createdArray || createdArray.length === 0) {
+            this.toasty.error('Failed to create permissions.', 'Error');
+            this.isSaving = false;
+            return;
+          }
+
+          // Group created permissions by module ID for assignment
+          const moduleAssignments: Record<number, number[]> = {};
+          createdArray.forEach((perm, idx) => {
+            const originalRow = this.createRows[idx];
+            const modId = Number(originalRow.moduleId);
+            if (modId) {
+              if (!moduleAssignments[modId]) {
+                moduleAssignments[modId] = [];
+              }
+              moduleAssignments[modId].push(perm.id);
+            }
+          });
+
+          // Build all assignment Observables
+          const assignRequests$: Observable<any>[] = [];
+
+          // 1. Module assignment requests
+          Object.entries(moduleAssignments).forEach(([modIdStr, permIds]) => {
+            const modId = Number(modIdStr);
+            const assignPayload = permIds.map(id => ({
+              metadata: {},
+              permission_id: id
+            }));
+            assignRequests$.push(this.permissionService.assignPermissionsToModule(modId, assignPayload));
+          });
+
+          // 2. Role assignment request (if selected)
+          const targetRoleId = Number(this.selectedRoleId);
+          if (targetRoleId) {
+            const rolePermissions = createdArray.map(perm => ({
+              metadata: JSON.stringify({ level: 'admin' }),
+              permission_id: perm.id,
+              scope: this.selectedScope.toLowerCase()
+            }));
+            const rolePayload = {
+              permissions: rolePermissions
+            };
+            assignRequests$.push(
+              this.permissionService.assignPermissionsToRole(targetRoleId, rolePayload)
+            );
+          }
+
+          if (assignRequests$.length > 0) {
+            forkJoin(assignRequests$).subscribe({
+              next: () => {
+                this.toasty.success('Permissions created and assigned successfully!', 'Success');
+                this.isSaving = false;
+                this.showForm = false;
+                this.loadPermissions();
+              },
+              error: (err) => {
+                console.error('Failed to complete assignments:', err);
+                this.toasty.warning('Permissions created, but some assignments failed.', 'Partial Success');
+                this.isSaving = false;
+                this.showForm = false;
+                this.loadPermissions();
+              }
+            });
+          } else {
+            this.toasty.success('Permissions created successfully!', 'Success');
+            this.isSaving = false;
+            this.showForm = false;
+            this.loadPermissions();
+          }
+        },
+        error: (err) => {
+          console.error('Failed to create permissions:', err);
+          this.toasty.error(err?.error?.message || 'Failed to create permissions.', 'Error');
+          this.isSaving = false;
+        }
+      });
+    }
+  }
 }

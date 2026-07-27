@@ -3,6 +3,7 @@
     "LOADING": "جاري التحميل...",
     "CANCEL": "إلغاء",
     "SAVE": "حفظ",
+    "SAVING": "جارٍ الحفظ...",
     "DELETE": "حذف",
     "SEARCH": "بحث...",
     "REFRESH": "تحديث",
@@ -131,7 +132,12 @@
     "DELETE_USER": "حذف المستخدم",
     "EDIT_USER_DETAILS": "تعديل بيانات المستخدم",
     "CREATE_EMPLOYEE": "إنشاء موظف",
-    "STORE": "المتجر"
+    "STORE": "المتجر",
+    "DELETE_TITLE": "حذف المستخدم",
+    "DELETE_CONFIRM": "هل أنت متأكد أنك تريد حذف",
+    "DELETE_WARNING": "لا يمكن التراجع عن هذا الإجراء.",
+    "DELETE": "حذف",
+    "DELETING": "جارٍ الحذف..."
   },
   "INVENTORY": {
     "TITLE": "العناصر والمخزون",
@@ -1205,7 +1211,6 @@
     }
   },
   "STOCK_LEVELS": {
-
     "QUICK_ACTIONS": {
       "ADJUST": "تعديل المخزون",
       "TRANSFER": "بدء النقل",
@@ -2171,5 +2176,35 @@
       "ITEMS_LIST": "العناصر المدرجة في الحركة",
       "CLOSE": "إغلاق"
     }
+  },
+  "PERMISSION_MANAGEMENT": {
+    "TITLE": "إدارة الصلاحيات",
+    "SUBTITLE": "إدارة صلاحيات النظام وتخصيصها للوحدات",
+    "SEARCH_PLACEHOLDER": "البحث بالاسم أو الرمز أو الوصف...",
+    "MODULE_FILTER_ALL": "جميع الوحدات",
+    "ADD_PERMISSION": "إضافة صلاحية",
+    "TABLE": {
+      "NAME": "اسم الصلاحية",
+      "CODE": "رمز الصلاحية",
+      "DESCRIPTION": "الوصف",
+      "MODULE_NAME": "اسم الوحدة",
+      "ACTIONS": "الإجراءات"
+    },
+    "PAGINATION_SUMMARY": "عرض {{start}} إلى {{end}} من {{total}} صلاحيات",
+    "ADD_MODAL": {
+      "TITLE": "إضافة صلاحية",
+      "EDIT_TITLE": "تعديل الصلاحية",
+      "NAME": "اسم الصلاحية",
+      "CODE": "رمز الصلاحية",
+      "DESCRIPTION": "الوصف",
+      "SUBMIT": "حفظ",
+      "CANCEL": "إلغاء",
+      "SUCCESS_ADD": "تم إضافة الصلاحية بنجاح",
+      "SUCCESS_EDIT": "تم تحديث الصلاحية بنجاح",
+      "NAME_REQUIRED": "اسم الصلاحية مطلوب",
+      "CODE_REQUIRED": "رمز الصلاحية مطلوب",
+      "DESC_REQUIRED": "الوصف مطلوب"
+    }
   }
 }
+

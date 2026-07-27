@@ -1,8 +1,6 @@
 import { Routes } from "@angular/router";
 import { UserListComponent } from "./components/user-list/user-list.component";
-import { AddUserComponent } from "./components/add-user/add-user.component";
 import { PermissionMatrixComponent } from "./components/permission-matrix/permission-matrix.component";
-import { AddRoleComponent } from "./components/add-role/add-role.component";
 
 export const USER_ROLES_ROUTES: Routes = [
   {
@@ -15,18 +13,6 @@ export const USER_ROLES_ROUTES: Routes = [
     component: UserListComponent,
   },
   {
-    path: "new",
-    component: AddUserComponent,
-  },
-  // {
-  //   path: "create",
-  //   component: AddUserComponent,
-  // },
-    {
-    path: "new",
-    component: AddRoleComponent,
-  },
-   {
     path: "permissions",
     component: PermissionMatrixComponent,
   },
@@ -68,13 +54,20 @@ export const USER_ROLES_ROUTES: Routes = [
       },
     ],
   },
-   {
+  {
     path: "users",
     children: [
       {
         path: "",
-        redirectTo: "new",
+        redirectTo: "list",
         pathMatch: "full",
+      },
+      {
+        path: "list",
+        loadComponent: () =>
+          import("./components/user-list/user-list.component").then(
+            (m) => m.UserListComponent
+          ),
       },
       {
         path: "new",
@@ -82,7 +75,7 @@ export const USER_ROLES_ROUTES: Routes = [
           import("./components/add-user/add-user.component").then(
             (m) => m.AddUserComponent
           ),
-      }
+      },
     ],
   },
 ];
