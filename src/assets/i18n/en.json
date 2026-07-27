@@ -3,6 +3,7 @@
     "LOADING": "Loading...",
     "CANCEL": "Cancel",
     "SAVE": "Save",
+     "SAVING": "Saving...",
     "DELETE": "Delete",
     "SEARCH": "Search...",
     "REFRESH": "Refresh",
@@ -153,7 +154,12 @@
     "USER_WINDOW": "User Window",
     "DELETE_USER": "Delete User",
     "EDIT_USER_DETAILS": "Edit User Details",
-    "STORE": "Select Store"
+    "STORE": "Select Store",
+    "DELETE_TITLE": "Delete User",
+    "DELETE_CONFIRM": "Are you sure you want to delete",
+    "DELETE_WARNING": "This action cannot be undone.",
+    "DELETE": "Delete",
+    "DELETING": "Deleting..."
   },
   "INVENTORY": {
     "TITLE": "Items & Inventory",
@@ -1267,7 +1273,6 @@
     }
   },
   "STOCK_LEVELS": {
-
     "QUICK_ACTIONS": {
       "ADJUST": "Adjust Stock",
       "TRANSFER": "Initiate Transfer",
