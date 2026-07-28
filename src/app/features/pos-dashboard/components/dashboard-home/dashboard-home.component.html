@@ -314,9 +314,12 @@
         <!-- Recent Transactions -->
         <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-md">
           <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-bold text-gray-800">{{ 'POS.DASHBOARD_HOME.RECENT_TRANSACTIONS' | translate }}</h3>
+            <h3 (click)="navigateToBills()" class="text-lg font-bold text-gray-800 cursor-pointer hover:text-primary transition-colors flex items-center gap-2 group">
+              <span>{{ 'POS.DASHBOARD_HOME.RECENT_TRANSACTIONS' | translate }}</span>
+              <i class="fas fa-chevron-right text-xs text-gray-400 group-hover:text-primary group-hover:translate-x-1 transition-all"></i>
+            </h3>
             <div *ngIf="recentTransactions.length > 0" class="flex gap-2 animate-fadeIn">
-              <button class="text-xs px-3 py-1.5 bg-gray-100 rounded-lg text-gray-600 hover:bg-gray-200 transition-colors">
+              <button (click)="navigateToBills()" class="text-xs px-3 py-1.5 bg-gray-100 rounded-lg text-gray-600 hover:bg-gray-200 transition-colors font-medium">
                 {{ 'POS.DASHBOARD_HOME.ALL' | translate }}
               </button>
               <button class="text-xs px-3 py-1.5 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors">
@@ -339,7 +342,7 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-gray-100">
-                <tr *ngFor="let tx of recentTransactions" class="hover:bg-gray-50 transition-colors">
+                <tr *ngFor="let tx of recentTransactions" (click)="navigateToBills()" class="hover:bg-gray-50 transition-colors cursor-pointer">
                   <td class="py-3 px-2 text-sm font-semibold text-gray-800">
                     <div>{{ tx.id }}</div>
                     <div class="text-xs font-normal text-gray-400">{{ tx.time }}</div>
