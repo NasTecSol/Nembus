@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { StoreService } from '../../../../core/services/store.service';
+import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { environment } from '../../../../../environments/environment';
 
 interface HistoricalSessionRow {
@@ -43,6 +44,11 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
   public statusFilter: string = 'all';
   public isLoading: boolean = false;
   
+  // Cashiers filter state
+  public cashiersList: any[] = [];
+  public selectedCashierId: number | 'all' = 'all';
+  public dateFilter: string = 'all'; // all, today, yesterday, last7, last30
+
   // Details Modal State
   public selectedSession: HistoricalSessionRow | null = null;
 
@@ -51,17 +57,21 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
   constructor(
     private storeService: StoreService,
     private http: HttpClient,
-    private router: Router
+    private router: Router,
+    private cashierSessionService: CashierSessionService
   ) {}
 
   ngOnInit(): void {
     this.storeSub = this.storeService.storeData$.subscribe(store => {
       this.selectedStore = store;
       if (store && store.id) {
+        this.cashiersList = [];
+        this.selectedCashierId = 'all';
         this.loadSessionHistory(store.id);
       } else {
         this.historicalSessions = [];
         this.filteredSessions = [];
+        this.cashiersList = [];
       }
     });
   }
@@ -72,187 +82,157 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
     }
   }
 
+  async loadStoreCashiers(storeId: number): Promise<void> {
+    try {
+      const usersUrl = `${environment.baseUrl}/api/users/store/${storeId}`;
+      const usersRes: any = await this.http.get(usersUrl).toPromise();
+      const users = Array.isArray(usersRes) ? usersRes : (usersRes?.data || usersRes?.users || []);
+      const userMap = new Map<any, any>(users.map((u: any) => [u.id, u]));
+
+      const cashiersUrl = `${environment.baseUrl}/api/cashiers/store/${storeId}`;
+      const cashiersRes: any = await this.http.get(cashiersUrl).toPromise();
+      const cashiers = Array.isArray(cashiersRes) ? cashiersRes : (cashiersRes?.data || []);
+
+      this.cashiersList = cashiers.map((c: any) => {
+        const u = userMap.get(c.user_id) as any;
+        return {
+          ...c,
+          username: u ? u.username : `User #${c.user_id}`
+        };
+      });
+    } catch (e) {
+      console.warn('Error loading store cashiers for filter:', e);
+      this.cashiersList = [];
+    }
+  }
+
   async loadSessionHistory(storeId: number): Promise<void> {
     this.isLoading = true;
     this.historicalSessions = [];
     this.filteredSessions = [];
 
+    // Calculate start/end date strings if filter is active
+    let startDate: string | undefined = undefined;
+    let endDate: string | undefined = undefined;
+
+    if (this.dateFilter !== 'all') {
+      const today = new Date();
+      const formatYmd = (d: Date) => d.toISOString().split('T')[0];
+
+      // To capture the whole day, the query needs end_date to be set to the start of the next day.
+      if (this.dateFilter === 'today') {
+        const tomorrow = new Date(today);
+        tomorrow.setDate(today.getDate() + 1);
+        startDate = formatYmd(today);
+        endDate = formatYmd(tomorrow);
+      } else if (this.dateFilter === 'yesterday') {
+        const yest = new Date(today);
+        yest.setDate(today.getDate() - 1);
+        startDate = formatYmd(yest);
+        endDate = formatYmd(today);
+      } else if (this.dateFilter === 'last7') {
+        const d7 = new Date(today);
+        d7.setDate(today.getDate() - 7);
+        const tomorrow = new Date(today);
+        tomorrow.setDate(today.getDate() + 1);
+        startDate = formatYmd(d7);
+        endDate = formatYmd(tomorrow);
+      } else if (this.dateFilter === 'last30') {
+        const d30 = new Date(today);
+        d30.setDate(today.getDate() - 30);
+        const tomorrow = new Date(today);
+        tomorrow.setDate(today.getDate() + 1);
+        startDate = formatYmd(d30);
+        endDate = formatYmd(tomorrow);
+      }
+    }
+
     try {
-      // 1. Fetch cashiers for this store
-      const cashiersUrl = `${environment.baseUrl}/api/cashiers/store/${storeId}`;
-      const response: any = await this.http.get(cashiersUrl).toPromise();
-      let cashiers: any[] = [];
-      if (Array.isArray(response)) {
-        cashiers = response;
-      } else if (response && response.data && Array.isArray(response.data)) {
-        cashiers = response.data;
+      if (this.cashiersList.length === 0) {
+        await this.loadStoreCashiers(storeId);
       }
 
-      // 2. Fetch users of this store to enrich usernames/emails
-      const usersUrl = `${environment.baseUrl}/api/users/store/${storeId}`;
-      const usersResponse: any = await this.http.get(usersUrl).toPromise();
-      let users: any[] = [];
-      if (Array.isArray(usersResponse)) {
-        users = usersResponse;
-      } else if (usersResponse && usersResponse.data && Array.isArray(usersResponse.data)) {
-        users = usersResponse.data;
-      } else if (usersResponse && usersResponse.users && Array.isArray(usersResponse.users)) {
-        users = usersResponse.users;
-      }
-      const userMap = new Map(users.map(u => [u.id, u]));
+      let sessions: any[] = [];
 
-      // 3. Process existing active sessions (if any) first
-      const rows: HistoricalSessionRow[] = [];
-      let mockId = 100;
-
-      // 4. Generate historical session entries for actual cashiers of this store
-      if (cashiers.length > 0) {
-        const today = new Date();
-
-        cashiers.forEach((cashier, idx) => {
-          const user = userMap.get(cashier.user_id);
-          const username = user ? user.username : `Cashier User #${cashier.user_id}`;
-          const email = user ? user.email : '';
-
-          // Add a closed session from 1 day ago
-          const date1 = new Date(today);
-          date1.setDate(today.getDate() - (idx + 1));
-          
-          const openedAt1 = new Date(date1);
-          openedAt1.setHours(9, 0, 0, 0);
-
-          const closedAt1 = new Date(date1);
-          closedAt1.setHours(17, 30, 0, 0);
-
-          const openBal1 = 500.00;
-          const sales1 = 1240.50 + (idx * 150.25);
-          const expBal1 = openBal1 + sales1;
-          const variance1 = idx % 3 === 2 ? -10.00 : 0.00; // Mock variance on every 3rd cashier
-          const closBal1 = expBal1 + variance1;
-
-          rows.push({
-            id: mockId++,
-            sessionNumber: `SES-${openedAt1.toISOString().split('T')[0].replace(/-/g, '')}-00${idx + 1}`,
-            cashierId: cashier.id,
-            cashierCode: cashier.cashier_code,
-            userId: cashier.user_id,
-            username: username,
-            email: email,
-            openedAt: openedAt1.toISOString(),
-            closedAt: closedAt1.toISOString(),
-            openingBalance: openBal1,
-            closingBalance: closBal1,
-            expectedBalance: expBal1,
-            variance: variance1,
-            totalSales: sales1,
-            transactionCount: 15 + (idx * 3),
-            status: 'closed',
-            closingNote: variance1 !== 0 ? 'Shortage of 10 SAR due to register reconciliation difference.' : 'Drawer closed and balanced successfully.'
-          });
-
-          // Add a second closed session from 2 days ago for the first cashier
-          if (idx === 0) {
-            const date2 = new Date(today);
-            date2.setDate(today.getDate() - 3);
-            
-            const openedAt2 = new Date(date2);
-            openedAt2.setHours(8, 30, 0, 0);
-
-            const closedAt2 = new Date(date2);
-            closedAt2.setHours(18, 0, 0, 0);
-
-            const openBal2 = 1000.00;
-            const sales2 = 1890.00;
-            const expBal2 = openBal2 + sales2;
-            const variance2 = 5.00; // Small overage
-            const closBal2 = expBal2 + variance2;
-
-            rows.push({
-              id: mockId++,
-              sessionNumber: `SES-${openedAt2.toISOString().split('T')[0].replace(/-/g, '')}-001`,
+      if (this.selectedCashierId === 'all') {
+        const promises = this.cashiersList.map(async (cashier) => {
+          try {
+            const data = await this.cashierSessionService.getCashierSessionHistory(cashier.id, startDate, endDate);
+            return data.map(s => ({
+              id: s.id || s.session_id,
+              sessionNumber: s.session_number || `SES-${s.id}`,
               cashierId: cashier.id,
               cashierCode: cashier.cashier_code,
               userId: cashier.user_id,
-              username: username,
-              email: email,
-              openedAt: openedAt2.toISOString(),
-              closedAt: closedAt2.toISOString(),
-              openingBalance: openBal2,
-              closingBalance: closBal2,
-              expectedBalance: expBal2,
-              variance: variance2,
-              totalSales: sales2,
-              transactionCount: 28,
-              status: 'closed',
-              closingNote: 'Overage of 5 SAR. Customer left change.'
-            });
+              username: cashier.username,
+              email: cashier.email || '',
+              openedAt: s.opening_time || s.opened_at,
+              closedAt: s.closing_time || s.closed_at,
+              openingBalance: parseFloat(s.opening_balance) || 0,
+              closingBalance: s.closing_balance !== null ? parseFloat(s.closing_balance) : null,
+              expectedBalance: s.expected_balance !== null ? parseFloat(s.expected_balance) : null,
+              variance: s.variance !== null ? parseFloat(s.variance) : null,
+              totalSales: parseFloat(s.total_sales) || 0,
+              transactionCount: parseInt(s.transaction_count) || 0,
+              status: s.status || 'closed',
+              closingNote: s.closing_note || ''
+            }));
+          } catch (e) {
+            console.warn(`Error loading sessions for cashier ${cashier.id}:`, e);
+            return [];
           }
         });
-      }
 
-      // 5. Fetch any currently open active sessions to show in history list as "Open"
-      const activeUrl = `${environment.baseUrl}/api/cashiers/store/${storeId}/active-with-sessions`;
-      const activeResponse: any = await this.http.get(activeUrl).toPromise();
-      let activeCashiers: any[] = [];
-      if (Array.isArray(activeResponse)) {
-        activeCashiers = activeResponse;
-      } else if (activeResponse && activeResponse.data && Array.isArray(activeResponse.data)) {
-        activeCashiers = activeResponse.data;
-      }
-      
-      for (const ac of activeCashiers) {
-        if (ac.active_sessions && ac.active_sessions > 0) {
-          const user = userMap.get(ac.user_id);
-          
-           let sessionDetail: any = null;
-           try {
-             const detailUrl = `${environment.baseUrl}/api/cashier-sessions/active/${ac.id}`;
-             const detailResponse = await this.http.get<any>(detailUrl).toPromise();
-             sessionDetail = detailResponse?.data || detailResponse;
-           } catch (e) {
-             console.warn(e);
-           }
-
-          if (sessionDetail) {
-            let totalSales = 0;
-            try {
-              const summaryUrl = `${environment.baseUrl}/api/cashier-sessions/${sessionDetail.id}/summary`;
-              const summary = await this.http.get<any>(summaryUrl).toPromise();
-              if (summary) {
-                totalSales = parseFloat(summary.total_sales) || 0;
-              }
-            } catch (e) {
-              console.warn(e);
-            }
-
-            rows.unshift({
-              id: sessionDetail.id,
-              sessionNumber: sessionDetail.session_number,
-              cashierId: ac.id,
-              cashierCode: ac.cashier_code,
-              userId: ac.user_id,
-              username: ac.full_name || (user ? user.username : `User #${ac.user_id}`),
-              email: user ? user.email : '',
-              openedAt: sessionDetail.opening_time || sessionDetail.opened_at,
-              closedAt: null,
-              openingBalance: parseFloat(sessionDetail.opening_balance) || 0,
-              closingBalance: null,
-              expectedBalance: (parseFloat(sessionDetail.opening_balance) || 0) + totalSales,
-              variance: null,
-              totalSales: totalSales,
-              transactionCount: 0,
-              status: 'open'
-            });
+        const results = await Promise.all(promises);
+        sessions = results.flat();
+      } else {
+        const cashier = this.cashiersList.find(c => c.id === Number(this.selectedCashierId));
+        if (cashier) {
+          try {
+            const data = await this.cashierSessionService.getCashierSessionHistory(cashier.id, startDate, endDate);
+            sessions = data.map(s => ({
+              id: s.id || s.session_id,
+              sessionNumber: s.session_number || `SES-${s.id}`,
+              cashierId: cashier.id,
+              cashierCode: cashier.cashier_code,
+              userId: cashier.user_id,
+              username: cashier.username,
+              email: cashier.email || '',
+              openedAt: s.opening_time || s.opened_at,
+              closedAt: s.closing_time || s.closed_at,
+              openingBalance: parseFloat(s.opening_balance) || 0,
+              closingBalance: s.closing_balance !== null ? parseFloat(s.closing_balance) : null,
+              expectedBalance: s.expected_balance !== null ? parseFloat(s.expected_balance) : null,
+              variance: s.variance !== null ? parseFloat(s.variance) : null,
+              totalSales: parseFloat(s.total_sales) || 0,
+              transactionCount: parseInt(s.transaction_count) || 0,
+              status: s.status || 'closed',
+              closingNote: s.closing_note || ''
+            }));
+          } catch (e) {
+            console.error(`Error loading sessions for cashier ${cashier.id}:`, e);
           }
         }
       }
 
-      this.historicalSessions = rows.sort((a, b) => new Date(b.openedAt).getTime() - new Date(a.openedAt).getTime());
+      this.historicalSessions = sessions.sort((a, b) => new Date(b.openedAt || b.opened_at).getTime() - new Date(a.openedAt || a.opened_at).getTime());
       this.applyFilter();
     } catch (error) {
       console.error('Error loading session history:', error);
     } finally {
       this.isLoading = false;
+    }
+  }
+
+  onCashierChange(): void {
+    if (this.selectedStore && this.selectedStore.id) {
+      this.loadSessionHistory(this.selectedStore.id);
+    }
+  }
+
+  onDateChange(): void {
+    if (this.selectedStore && this.selectedStore.id) {
+      this.loadSessionHistory(this.selectedStore.id);
     }
   }
 

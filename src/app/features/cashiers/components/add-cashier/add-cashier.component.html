@@ -34,24 +34,13 @@
     <div class="dashboard-card border-secondary flex-grow overflow-x-auto rounded-2xl shadow-lg md:mb-10 p-6 bg-white">
       <form (ngSubmit)="onSubmit()" #cashierForm="ngForm" class="grid grid-cols-1 md:grid-cols-2 gap-6">
         
-        <!-- Select Store -->
-        <div class="form-group flex flex-col gap-1.5">
-          <label class="text-sm font-semibold text-gray-700">{{ 'CASHIERS.STORE' | translate }} <span class="text-red-500">*</span></label>
-          <select
-            class="input general-input"
-            [ngModel]="selectedStore?.id"
-            (ngModelChange)="onStoreChange($event)"
-            name="store_id"
-            required
-          >
-            <option [value]="null" disabled selected>
-              {{ isLoadingStores ? ('AUTH.POS_SIGNIN.LOADING_STORES' | translate) : ('CASHIERS.SELECT_STORE' | translate) }}
-            </option>
-            <option *ngFor="let store of stores" [value]="store.id">
-              {{ store.name }} ({{ store.code }})
-            </option>
-          </select>
-          <p class="text-xs text-gray-400">Register this cashier under this branch/store.</p>
+        <!-- Store Information (Read Only, using Header selection) -->
+        <div class="col-span-1 md:col-span-2 p-3 bg-gray-50 border border-gray-150 rounded-xl flex items-center gap-2.5 text-sm text-gray-700">
+          <i class="fas fa-store text-primary"></i>
+          <span>
+            Registering cashier under selected store: 
+            <strong>{{ selectedStore?.name || ('AUTH.POS_SIGNIN.SELECT_STORE' | translate) }}</strong>
+          </span>
         </div>
 
         <!-- Select User -->
@@ -89,6 +78,28 @@
           <p class="text-xs text-gray-400" translate>CASHIERS.CASHIER_CODE_HELP</p>
         </div>
 
+        <!-- Assign POS Terminals -->
+        <div class="col-span-1 md:col-span-2 form-group flex flex-col gap-1.5">
+          <label class="text-sm font-semibold text-gray-700">Assign POS Terminals</label>
+          <div *ngIf="terminals.length > 0" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 bg-gray-50 p-4 rounded-xl border border-gray-150">
+            <div *ngFor="let terminal of terminals" class="flex items-center gap-2">
+              <input
+                type="checkbox"
+                [id]="'terminal-' + terminal.id"
+                [checked]="isTerminalSelected(terminal.id)"
+                (change)="toggleTerminalSelection(terminal.id)"
+                class="form-checkbox h-4 w-4 rounded text-teal accent-teal border-gray-300 focus:ring-teal"
+              />
+              <label [for]="'terminal-' + terminal.id" class="text-xs font-semibold text-gray-700 cursor-pointer">
+                {{ terminal.terminal_name }} ({{ terminal.terminal_code }})
+              </label>
+            </div>
+          </div>
+          <div *ngIf="terminals.length === 0" class="text-xs text-gray-400 bg-gray-50 p-3 rounded-lg border border-dashed border-gray-200">
+            No POS terminals configured for this store.
+          </div>
+        </div>
+
         <!-- Active Status -->
         <div class="form-group flex items-center gap-3 pt-6">
           <input
@@ -96,7 +107,7 @@
             [(ngModel)]="isActive"
             name="is_active"
             id="isActive"
-            class="form-checkbox h-5 w-5 rounded text-primary border-gray-300 focus:ring-primary"
+            class="form-checkbox h-5 w-5 rounded text-teal accent-teal border-gray-300 focus:ring-teal"
             [disabled]="!selectedStore"
           />
           <label for="isActive" class="text-sm font-semibold text-gray-700 cursor-pointer" translate>CASHIERS.ACTIVE</label>

@@ -105,17 +105,17 @@
           />
         </div>
 
-        <!-- Store Filter -->
+        <!-- Cashier Filter -->
         <div class="flex items-center gap-2">
-          <span class="text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">Store:</span>
+          <span class="text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">Cashier:</span>
           <select 
-            [(ngModel)]="selectedStoreId" 
-            (change)="onStoreChange()"
+            [(ngModel)]="selectedCashierId" 
+            (change)="applyFilters()"
             class="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-primary"
           >
-            <option value="all">All Stores</option>
-            <option *ngFor="let store of stores" [value]="store.id">
-              {{ store.name }} ({{ store.code }})
+            <option value="all">All Cashiers</option>
+            <option *ngFor="let cashier of cashiersList" [value]="cashier.id">
+              {{ cashier.cashier_code }} ({{ cashier.username }})
             </option>
           </select>
         </div>
@@ -202,11 +202,14 @@
             <th class="text-center pb-4 border-b border-gray-200/70">Items</th>
             <th class="text-right pb-4 border-b border-gray-200/70">Payment & Amount</th>
             <th class="text-center pb-4 border-b border-gray-200/70">Status</th>
-            <th class="text-center pb-4 border-b border-gray-200/70">Actions</th>
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let item of filteredTransactions" class="hoverable-row text-[#666666]">
+          <tr 
+            *ngFor="let item of filteredTransactions" 
+            (click)="openDetails(item)"
+            class="hoverable-row text-[#666666] cursor-pointer"
+          >
             
             <!-- 1. Cashier & Date/Time (1st Column) -->
             <td class="font-semibold rounded-s-lg text-left rtl:text-right border-b border-gray-150/70 py-4">
@@ -223,17 +226,14 @@
 
             <!-- 2. Transaction # -->
             <td class="font-semibold text-[#3A4D62] text-left rtl:text-right border-b border-gray-150/70 py-4">
-              <button 
-                (click)="openDetails(item)" 
-                class="hover:text-primary transition-colors text-left flex flex-col"
-              >
+              <div class="text-left flex flex-col">
                 <span class="font-bold text-black hover:underline font-mono">
                   {{ item.transaction_number }}
                 </span>
                 <span class="text-[10px] uppercase font-bold text-gray-500 mt-0.5">
                   {{ item.transaction_type || 'retail' }}
                 </span>
-              </button>
+              </div>
             </td>
 
             <!-- 3. Store & Terminal -->
@@ -268,43 +268,13 @@
             </td>
 
             <!-- 7. Status -->
-            <td class="border-b border-gray-150/70 py-4 text-center">
+            <td class="rounded-e-lg border-b border-gray-150/70 py-4 text-center">
               <span 
                 class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border capitalize"
                 [ngClass]="getStatusBadgeClass(item.status)"
               >
                 {{ item.status || 'completed' }}
               </span>
-            </td>
-
-            <!-- 8. Actions -->
-            <td class="rounded-e-lg border-b border-gray-150/70 py-4 text-center">
-              <div class="flex items-center justify-center gap-1">
-                <button 
-                  (click)="openDetails(item)"
-                  class="p-2 text-gray-400 hover:text-[#3A4D62] hover:bg-gray-50 rounded-lg transition-colors"
-                  title="View Details"
-                >
-                  <i class="fas fa-eye text-sm"></i>
-                </button>
-
-                <button 
-                  (click)="printReceipt(item, $event)"
-                  class="p-2 text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors"
-                  title="Print Receipt"
-                >
-                  <i class="fas fa-print text-sm"></i>
-                </button>
-
-                <button 
-                  *ngIf="item.status !== 'voided'"
-                  (click)="openVoidModal(item, $event)"
-                  class="p-2 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                  title="Void Transaction"
-                >
-                  <i class="fas fa-ban text-sm"></i>
-                </button>
-              </div>
             </td>
 
           </tr>

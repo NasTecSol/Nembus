@@ -1,1 +1,56 @@
-// Cashier List Styles
+/* Slide-in & slide-out transition animations for details drawer */
+.drawer-backdrop-animate {
+  animation: drawerFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.drawer-backdrop-close-animate {
+  animation: drawerFadeOut 0.25s ease-in forwards !important;
+}
+
+.drawer-panel-animate {
+  animation: drawerSlideInRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.drawer-panel-close-animate {
+  animation: drawerSlideOutRight 0.25s ease-in forwards !important;
+}
+
+:host-context([dir="rtl"]) {
+  .drawer-panel-animate {
+    animation: drawerSlideInLeft 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .drawer-panel-close-animate {
+    animation: drawerSlideOutLeft 0.25s ease-in forwards !important;
+  }
+}
+
+@keyframes drawerFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes drawerFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes drawerSlideInRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes drawerSlideOutRight {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+
+@keyframes drawerSlideInLeft {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes drawerSlideOutLeft {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}

@@ -355,5 +355,57 @@ export class CashierSessionService {
     const parsed = parseFloat(String(value).replace(/,/g, '').trim());
     return Number.isFinite(parsed) ? parsed : null;
   }
+
+  /**
+   * Fetch cashier session history for a store.
+   * Calls GET /api/cashier-sessions/store/{storeId}.
+   */
+  async getStoreSessionHistory(storeId: number): Promise<any[]> {
+    const url = `${this.apiUrl}/api/cashier-sessions/store/${storeId}`;
+    try {
+      const res = await firstValueFrom(this.http.get<any>(url));
+      if (res && res.statusCode === 200 && Array.isArray(res.data)) {
+        return res.data;
+      } else if (Array.isArray(res)) {
+        return res;
+      } else if (res && Array.isArray(res.data)) {
+        return res.data;
+      }
+      return [];
+    } catch (err) {
+      console.warn('⚠️ Failed to fetch store session history:', err);
+      return [];
+    }
+  }
+
+  /**
+   * Fetch cashier session history for a single cashier.
+   * Calls GET /api/cashier-sessions/closed/{cashierId}.
+   */
+  async getCashierSessionHistory(cashierId: number, startDate?: string, endDate?: string): Promise<any[]> {
+    let url = `${this.apiUrl}/api/cashier-sessions/closed/${cashierId}`;
+    const params: string[] = [];
+    if (startDate && endDate) {
+      params.push(`start_date=${startDate}`);
+      params.push(`end_date=${endDate}`);
+    }
+    if (params.length > 0) {
+      url += `?${params.join('&')}`;
+    }
+    try {
+      const res = await firstValueFrom(this.http.get<any>(url));
+      if (res && res.statusCode === 200 && Array.isArray(res.data)) {
+        return res.data;
+      } else if (Array.isArray(res)) {
+        return res;
+      } else if (res && Array.isArray(res.data)) {
+        return res.data;
+      }
+      return [];
+    } catch (err) {
+      console.warn('⚠️ Failed to fetch cashier session history:', err);
+      return [];
+    }
+  }
 }
 

@@ -29,12 +29,14 @@ export class AddCashierComponent implements OnInit, OnDestroy {
   storeUsers: any[] = [];
   existingCashiers: any[] = [];
   filteredUsers: any[] = [];
+  terminals: any[] = [];
 
   selectedUserId: number | null = null;
   cashierCode = '';
   drawerLimit = '';
   discountLimit = '';
   isActive = true;
+  selectedTerminalIds: number[] = [];
 
   isLoadingStores = false;
   isLoadingUsers = false;
@@ -48,10 +50,7 @@ export class AddCashierComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    // 1. Fetch stores
-    this.fetchStores();
-
-    // 2. Subscribe to selected store changes from StoreService
+    // 1. Subscribe to selected store changes from StoreService
     this.subscriptions.add(
       this.storeService.storeData$.subscribe({
         next: (store) => {
@@ -68,35 +67,14 @@ export class AddCashierComponent implements OnInit, OnDestroy {
     this.subscriptions.unsubscribe();
   }
 
-  fetchStores(): void {
-    this.isLoadingStores = true;
-    const url = `${this.apiUrl}/api/stores`;
-    this.http.get<any>(url).subscribe({
-      next: (res) => {
-        let list: StoreData[] = [];
-        if (res && res.statusCode === 200 && Array.isArray(res.data)) {
-          list = res.data;
-        } else if (Array.isArray(res)) {
-          list = res;
-        } else if (res && Array.isArray(res.data)) {
-          list = res.data;
-        }
-        this.stores = list;
-        this.isLoadingStores = false;
-      },
-      error: (err) => {
-        console.error('❌ Error fetching stores:', err);
-        this.isLoadingStores = false;
-      }
-    });
-  }
-
   async loadStoreData(storeId: number): Promise<void> {
     this.isLoadingUsers = true;
     this.storeUsers = [];
     this.existingCashiers = [];
     this.filteredUsers = [];
+    this.terminals = [];
     this.selectedUserId = null;
+    this.selectedTerminalIds = [];
     
     try {
       // 1. Fetch store users
@@ -128,26 +106,35 @@ export class AddCashierComponent implements OnInit, OnDestroy {
         user => !this.existingCashiers.some(cashier => cashier.user_id === user.id)
       );
 
-      console.log('✅ Filtered non-cashier users:', this.filteredUsers.length);
+      // 4. Fetch store terminals
+      const terminalsUrl = `${this.apiUrl}/api/pos/stores/${storeId}/terminals`;
+      const termRes: any = await this.http.get(terminalsUrl).toPromise();
+      this.terminals = termRes?.data || termRes || [];
+
+      console.log('✅ Load success. Non-cashier users:', this.filteredUsers.length, 'POS Terminals:', this.terminals.length);
     } catch (err) {
       console.error('❌ Error loading store data:', err);
-      this.toasty.error('Failed to load store users.');
+      this.toasty.error('Failed to load store users or terminals.');
     } finally {
       this.isLoadingUsers = false;
     }
   }
 
-  onStoreChange(storeId: any): void {
-    const matchedStore = this.stores.find(s => s.id === Number(storeId));
-    if (matchedStore) {
-      this.selectedStore = matchedStore;
-      this.loadStoreData(matchedStore.id);
+  isTerminalSelected(terminalId: number): boolean {
+    return this.selectedTerminalIds.includes(terminalId);
+  }
+
+  toggleTerminalSelection(terminalId: number): void {
+    if (this.selectedTerminalIds.includes(terminalId)) {
+      this.selectedTerminalIds = this.selectedTerminalIds.filter(id => id !== terminalId);
+    } else {
+      this.selectedTerminalIds.push(terminalId);
     }
   }
 
   async onSubmit(): Promise<void> {
     if (!this.selectedStore) {
-      this.toasty.error('Please select a store.');
+      this.toasty.error('Please select a store from the header.');
       return;
     }
     if (!this.selectedUserId) {
@@ -168,7 +155,9 @@ export class AddCashierComponent implements OnInit, OnDestroy {
         drawer_limit: this.drawerLimit ? String(parseFloat(this.drawerLimit).toFixed(2)) : '0.00',
         discount_limit: this.discountLimit ? String(parseFloat(this.discountLimit).toFixed(2)) : '0.00',
         is_active: this.isActive,
-        metadata: {}
+        metadata: {
+          assigned_terminal_ids: this.selectedTerminalIds
+        }
       };
 
       const url = `${this.apiUrl}/api/cashiers`;
