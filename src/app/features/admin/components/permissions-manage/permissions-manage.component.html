@@ -279,7 +279,7 @@
                 Permission Row #{{ idx + 1 }}
               </div>
 
-              <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div class="grid grid-cols-1 gap-4 md:grid-cols-3 mb-4">
                 <div>
                   <label class="text-xs font-semibold text-[#344054]">Module *</label>
                   <select
@@ -293,6 +293,38 @@
                   </select>
                 </div>
 
+                <div>
+                  <label class="text-xs font-semibold text-[#344054]">Menu (Optional)</label>
+                  <select
+                    [(ngModel)]="row.menuId"
+                    (change)="onRowMenuChange(row)"
+                    [disabled]="!row.moduleId || row.isLoadingMenus"
+                    class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] disabled:bg-gray-50 disabled:text-gray-400"
+                  >
+                    <option value="">{{ row.isLoadingMenus ? 'Loading menus...' : 'Select Menu' }}</option>
+                    @for (menu of row.availableMenus; track menu.id) {
+                      <option [value]="menu.id">{{ menu.name }}</option>
+                    }
+                  </select>
+                </div>
+
+                <div>
+                  <label class="text-xs font-semibold text-[#344054]">Submenu (Optional)</label>
+                  <select
+                    [(ngModel)]="row.subMenuId"
+                    (change)="onRowSubMenuChange(row)"
+                    [disabled]="!row.menuId || row.isLoadingSubMenus"
+                    class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] disabled:bg-gray-50 disabled:text-gray-400"
+                  >
+                    <option value="">{{ row.isLoadingSubMenus ? 'Loading submenus...' : 'Select Submenu' }}</option>
+                    @for (sub of row.availableSubMenus; track sub.id) {
+                      <option [value]="sub.id">{{ sub.name }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
                   <label class="text-xs font-semibold text-[#344054]">Permission Name *</label>
                   <input

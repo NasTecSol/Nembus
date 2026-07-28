@@ -3,7 +3,13 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { forkJoin, Observable } from 'rxjs';
-import { PermissionService, PermissionItem, ModuleItem } from '../../../../core/services/permission.service';
+import {
+  PermissionService,
+  PermissionItem,
+  ModuleItem,
+  MenuItem,
+  SubMenuItem
+} from '../../../../core/services/permission.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
 
 export interface CreatePermissionRow {
@@ -12,6 +18,16 @@ export interface CreatePermissionRow {
   description: string;
   moduleId: string;
   moduleCode: string;
+  // Menu level
+  menuId: string;
+  menuName: string;
+  availableMenus: MenuItem[];
+  isLoadingMenus: boolean;
+  // Submenu level
+  subMenuId: string;
+  subMenuName: string;
+  availableSubMenus: SubMenuItem[];
+  isLoadingSubMenus: boolean;
 }
 
 @Component({
@@ -139,7 +155,7 @@ export class PermissionsManageComponent implements OnInit {
       return this.permissions;
     }
     const term = this.searchTerm.toLowerCase().trim();
-    return this.permissions.filter(p => 
+    return this.permissions.filter(p =>
       p.name?.toLowerCase().includes(term) ||
       p.code?.toLowerCase().includes(term) ||
       p.description?.toLowerCase().includes(term)
@@ -226,13 +242,28 @@ export class PermissionsManageComponent implements OnInit {
   // Row Helpers for creation mode
   createNewRow(): CreatePermissionRow {
     const defaultModule = this.modules.length > 0 ? this.modules[0] : null;
-    return {
+    const row: CreatePermissionRow = {
       name: '',
       code: '',
       description: '',
       moduleId: defaultModule ? String(defaultModule.id) : '',
-      moduleCode: defaultModule ? defaultModule.code : ''
+      moduleCode: defaultModule ? defaultModule.code : '',
+      // Menu
+      menuId: '',
+      menuName: '',
+      availableMenus: [],
+      isLoadingMenus: false,
+      // Submenu
+      subMenuId: '',
+      subMenuName: '',
+      availableSubMenus: [],
+      isLoadingSubMenus: false
     };
+    // Pre-load menus for the default module if available
+    if (defaultModule) {
+      this.loadMenusForRow(row);
+    }
+    return row;
   }
 
   addPermissionRow(): void {
@@ -247,12 +278,94 @@ export class PermissionsManageComponent implements OnInit {
     }
   }
 
+  // Called when user changes the module selection in a row
   onRowModuleChange(row: CreatePermissionRow): void {
     const selectedMod = this.modules.find(m => m.id === Number(row.moduleId));
     if (selectedMod) {
       row.moduleCode = selectedMod.code;
     }
+    // Reset menu and submenu on module change
+    row.menuId = '';
+    row.menuName = '';
+    row.availableMenus = [];
+    row.subMenuId = '';
+    row.subMenuName = '';
+    row.availableSubMenus = [];
+
     this.autoGenerateCode(row);
+
+    if (row.moduleId) {
+      this.loadMenusForRow(row);
+    }
+  }
+
+  // Loads menus for a row based on its moduleId
+  loadMenusForRow(row: CreatePermissionRow): void {
+    const moduleId = Number(row.moduleId);
+    if (!moduleId) return;
+
+    row.isLoadingMenus = true;
+    row.availableMenus = [];
+    row.menuId = '';
+    row.menuName = '';
+
+    this.permissionService.getMenusByModule(moduleId).subscribe({
+      next: (menus) => {
+        row.availableMenus = menus || [];
+        row.isLoadingMenus = false;
+      },
+      error: (err) => {
+        console.error('Failed to load menus for module:', moduleId, err);
+        row.availableMenus = [];
+        row.isLoadingMenus = false;
+        this.toasty.error('Failed to load menus for selected module.');
+      }
+    });
+  }
+
+  // Called when user changes the menu selection in a row
+  onRowMenuChange(row: CreatePermissionRow): void {
+    const selectedMenu = row.availableMenus.find(m => m.id === Number(row.menuId));
+    row.menuName = selectedMenu ? selectedMenu.name : '';
+
+    // Reset submenu on menu change
+    row.subMenuId = '';
+    row.subMenuName = '';
+    row.availableSubMenus = [];
+
+    if (row.menuId) {
+      this.loadSubMenusForRow(row);
+    }
+  }
+
+  // Loads submenus for a row based on its menuId
+  loadSubMenusForRow(row: CreatePermissionRow): void {
+    const menuId = Number(row.menuId);
+    if (!menuId) return;
+
+    row.isLoadingSubMenus = true;
+    row.availableSubMenus = [];
+    row.subMenuId = '';
+    row.subMenuName = '';
+
+    this.permissionService.getSubMenusByMenu(menuId).subscribe({
+      next: (submenus) => {
+        row.availableSubMenus = submenus || [];
+        row.isLoadingSubMenus = false;
+      },
+      error: (err) => {
+        console.error('Failed to load submenus for menu:', menuId, err);
+        row.availableSubMenus = [];
+        row.isLoadingSubMenus = false;
+        this.toasty.error('Failed to load submenus for selected menu.');
+      }
+    });
+  }
+
+  // Called when user changes submenu selection in a row
+  onRowSubMenuChange(row: CreatePermissionRow): void {
+    const selectedSubMenu = row.availableSubMenus.find(s => s.id === Number(row.subMenuId));
+    row.subMenuName = selectedSubMenu ? selectedSubMenu.name : '';
   }
 
   autoGenerateCode(row: CreatePermissionRow): void {
@@ -321,14 +434,33 @@ export class PermissionsManageComponent implements OnInit {
 
           // Group created permissions by module ID for assignment
           const moduleAssignments: Record<number, number[]> = {};
+          // Group by menu ID
+          const menuAssignments: Record<number, number[]> = {};
+          // Group by submenu ID
+          const subMenuAssignments: Record<number, number[]> = {};
+
           createdArray.forEach((perm, idx) => {
             const originalRow = this.createRows[idx];
+
+            // Module grouping
             const modId = Number(originalRow.moduleId);
             if (modId) {
-              if (!moduleAssignments[modId]) {
-                moduleAssignments[modId] = [];
-              }
+              if (!moduleAssignments[modId]) moduleAssignments[modId] = [];
               moduleAssignments[modId].push(perm.id);
+            }
+
+            // Menu grouping
+            const menuId = Number(originalRow.menuId);
+            if (menuId) {
+              if (!menuAssignments[menuId]) menuAssignments[menuId] = [];
+              menuAssignments[menuId].push(perm.id);
+            }
+
+            // Submenu grouping
+            const subMenuId = Number(originalRow.subMenuId);
+            if (subMenuId) {
+              if (!subMenuAssignments[subMenuId]) subMenuAssignments[subMenuId] = [];
+              subMenuAssignments[subMenuId].push(perm.id);
             }
           });
 
@@ -338,14 +470,25 @@ export class PermissionsManageComponent implements OnInit {
           // 1. Module assignment requests
           Object.entries(moduleAssignments).forEach(([modIdStr, permIds]) => {
             const modId = Number(modIdStr);
-            const assignPayload = permIds.map(id => ({
-              metadata: {},
-              permission_id: id
-            }));
+            const assignPayload = permIds.map(id => ({ metadata: {}, permission_id: id }));
             assignRequests$.push(this.permissionService.assignPermissionsToModule(modId, assignPayload));
           });
 
-          // 2. Role assignment request (if selected)
+          // 2. Menu assignment requests
+          Object.entries(menuAssignments).forEach(([menuIdStr, permIds]) => {
+            const menuId = Number(menuIdStr);
+            const assignPayload = permIds.map(id => ({ metadata: {}, permission_id: id }));
+            assignRequests$.push(this.permissionService.assignPermissionsToMenu(menuId, assignPayload));
+          });
+
+          // 3. Submenu assignment requests
+          Object.entries(subMenuAssignments).forEach(([subMenuIdStr, permIds]) => {
+            const subMenuId = Number(subMenuIdStr);
+            const assignPayload = permIds.map(id => ({ metadata: {}, permission_id: id }));
+            assignRequests$.push(this.permissionService.assignPermissionsToSubmenu(subMenuId, assignPayload));
+          });
+
+          // 4. Role assignment request (if selected)
           const targetRoleId = Number(this.selectedRoleId);
           if (targetRoleId) {
             const rolePermissions = createdArray.map(perm => ({
@@ -353,12 +496,8 @@ export class PermissionsManageComponent implements OnInit {
               permission_id: perm.id,
               scope: this.selectedScope.toLowerCase()
             }));
-            const rolePayload = {
-              permissions: rolePermissions
-            };
-            assignRequests$.push(
-              this.permissionService.assignPermissionsToRole(targetRoleId, rolePayload)
-            );
+            const rolePayload = { permissions: rolePermissions };
+            assignRequests$.push(this.permissionService.assignPermissionsToRole(targetRoleId, rolePayload));
           }
 
           if (assignRequests$.length > 0) {
@@ -393,3 +532,4 @@ export class PermissionsManageComponent implements OnInit {
     }
   }
 }
+

@@ -1663,6 +1663,11 @@
       "TOTAL": "Total Amount"
     }
   },
+  
+  "PURCHASE_ORDERS":{
+    "procurement_dashboard":"Procurement Dashboard",
+    "PO_LIST": "Purchase Orders List"
+  },
   "MODULE_LIST": {
     "TITLE": "System Hierarchy",
     "SUBTITLE": "Manage the structure of modules, menus, and submenus across the enterprise platform.",
