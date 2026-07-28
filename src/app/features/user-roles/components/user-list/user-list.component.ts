@@ -9,6 +9,7 @@ import { CashCountersComponent } from '../cash-counters/cash-counters.component'
 import { EmployeesComponent } from '../employees/employees.component';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
+import { UserSelectionService } from '../../../../core/services/user-selection.service';
 
 interface User {
   id: number;
@@ -44,10 +45,11 @@ interface Role {
   ],
   templateUrl: './user-list.component.html',
 })
-export class UserListComponent implements OnInit{
+export class UserListComponent implements OnInit {
   constructor(
     private router: Router,
     private http: HttpClient,
+    private userSelectionService: UserSelectionService,
   ) {}
 
   public roleTabs: string[] = ['ALL'];
@@ -96,8 +98,8 @@ export class UserListComponent implements OnInit{
 
   setActiveTab(tab: string): void {
     if (this.roleActiveTab === tab) {
-    return;
-  }
+      return;
+    }
     this.roleActiveTab = tab;
     this.setVisibleFormTabs();
 
@@ -105,7 +107,7 @@ export class UserListComponent implements OnInit{
     if (tab === 'ALL') {
       this.fetchUsers(); // Shows all users
     } else {
-      const role = this.roles.find(role => role.name === tab);
+      const role = this.roles.find((role) => role.name === tab);
 
       if (role) {
         this.fetchUsersByRole(role.id); // Shows users for selected role
@@ -136,6 +138,7 @@ export class UserListComponent implements OnInit{
 
   selectUser(user: User): void {
     this.selectedUser = user;
+    this.userSelectionService.setSelectedUser(user.id);
   }
 
   navigateToAddUser(): void {
@@ -177,6 +180,10 @@ export class UserListComponent implements OnInit{
       next: (response) => {
         this.users = response.data;
         this.selectedUser = this.users.length ? this.users[0] : null;
+
+        if (this.selectedUser) {
+          this.userSelectionService.setSelectedUser(this.selectedUser.id);
+        }
       },
       error: (error) => {
         console.error('Error fetching users:', error);
@@ -189,7 +196,7 @@ export class UserListComponent implements OnInit{
       next: (response) => {
         this.roles = response.data;
 
-        this.roleTabs = ['ALL', ...this.roles.map(role  => role.name)];
+        this.roleTabs = ['ALL', ...this.roles.map((role) => role.name)];
 
         // First 4 tabs: ALL + first 3 roles
         this.visibleRoleTabs = this.roleTabs.slice(0, this.maxVisibleTabs);
@@ -210,23 +217,25 @@ export class UserListComponent implements OnInit{
       next: (response) => {
         this.users = response.data;
         this.selectedUser = this.users.length ? this.users[0] : null;
+
+        if (this.selectedUser) {
+          this.userSelectionService.setSelectedUser(this.selectedUser.id);
+        }
       },
       error: (error) => {
         console.error('Error fetching users by role:', error);
       },
     });
   }
- refreshUsers(): void {
-  if (this.roleActiveTab === 'ALL') {
-    this.fetchUsers();
-  } else {
-    const role = this.roles.find(r => r.name === this.roleActiveTab);
+  refreshUsers(): void {
+    if (this.roleActiveTab === 'ALL') {
+      this.fetchUsers();
+    } else {
+      const role = this.roles.find((r) => r.name === this.roleActiveTab);
 
-    if (role) {
-      this.fetchUsersByRole(role.id);
+      if (role) {
+        this.fetchUsersByRole(role.id);
+      }
     }
   }
-}
-
-
 }
