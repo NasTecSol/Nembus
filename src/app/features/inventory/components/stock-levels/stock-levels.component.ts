@@ -244,7 +244,7 @@ export class StockLevelsComponent implements OnInit {
   public adjustmentStorageLocationId: number | null = null;
   public adjustmentStorageLocations: StorageLocation[] = [];
   public transferInitiatedBy = "Alex Chen (Inventory Mgr)";
-  public transferReferenceId = "TRF-2023-00942";
+  public transferReferenceId = "TRF-2023-00947";
   public transferRemarks = "";
   public transferSearchTerm = "";
   public adjustmentSearchTerm = "";
@@ -1022,51 +1022,56 @@ export class StockLevelsComponent implements OnInit {
       return;
     }
 
-    const movementDate = new Date().toISOString();
-    const requests = itemsToSend.map((item) => {
-      const payload = this.buildStockMovementPayload(item, movementDate);
-      return this.http.post(`${this.apiUrl}/api/stock-movements`, payload).pipe(
-        catchError((error) => {
-          console.error("Failed to create stock movement:", error);
-          return of({ error: true, itemId: item.id });
-        })
-      );
-    });
+    const decoded = this.auth.getDecodedToken?.();
+    const orgIdRaw = decoded?.['organization_id'] ?? decoded?.['organizationId'] ?? null;
+    const organizationId = orgIdRaw ? parseInt(String(orgIdRaw), 10) : null;
+
+    const payload = {
+      expected_delivery_date: null,
+      from_store_id: this.originStoreId || 0,
+      items: itemsToSend.map((item) => ({
+        batch_number: item.batchNumber || null,
+        from_location_id: this.originStorageLocationId || 0,
+        notes: null,
+        product_id: item.productId || 0,
+        product_variant_id: item.productVariantId || null,
+        requested_quantity: Number(item.transferQty) || 0,
+        to_location_id: this.destinationStorageLocationId || 0,
+        uom_id: item.uomId || 0
+      })),
+      metadata: {},
+      notes: this.transferRemarks || "",
+      organization_id: 1,
+      request_date: new Date().toISOString(),
+      requested_by: this.getLoggedInUserId(),
+      to_store_id: this.destinationStoreId || 0,
+      transfer_number: this.transferReferenceId || ""
+    };
 
     this.isSubmittingTransfer = true;
 
-    forkJoin(requests).subscribe({
-      next: (results) => {
-        const failedCount = results.filter(
-          (result: any) => result?.error
-        ).length;
-        if (failedCount > 0) {
-          this.transferSubmitErrorMessage = `${failedCount} item(s) failed to submit.`;
-          this.toasty.error(
-            `${failedCount} item(s) failed to transfer. Please try again.`,
-            'Transfer Failed'
-          );
-        } else {
-          this.transferSubmitErrorMessage = '';
-          this.toasty.success(
-            'Stock transfer initiated successfully.',
-            'Transfer Complete'
-          );
-          this.transferItems = [];
-          this.transferRemarks = "";
-          this.transferSearchTerm = "";
-          this.backToInventoryOverview();
-        }
+    this.http.post(`${this.apiUrl}/api/transfer-requests`, payload).subscribe({
+      next: () => {
+        this.transferSubmitErrorMessage = '';
+        this.toasty.success(
+          'Stock transfer initiated successfully.',
+          'Transfer Complete'
+        );
+        this.transferItems = [];
+        this.transferRemarks = "";
+        this.transferSearchTerm = "";
+        this.backToInventoryOverview();
         this.isSubmittingTransfer = false;
       },
-      error: () => {
-        this.transferSubmitErrorMessage = "Unable to initiate transfer right now.";
+      error: (err) => {
+        console.error("Failed to create stock transfer request:", err);
+        this.transferSubmitErrorMessage = err?.error?.message || "Unable to initiate transfer right now.";
         this.toasty.error(
-          'Unable to initiate transfer right now. Please try again.',
+          this.transferSubmitErrorMessage,
           'Transfer Failed'
         );
         this.isSubmittingTransfer = false;
-      },
+      }
     });
   }
 
@@ -1450,45 +1455,6 @@ export class StockLevelsComponent implements OnInit {
       });
   }
 
-  private buildStockMovementPayload(
-    item: TransferItem,
-    movementDate: string
-  ): Record<string, any> {
-    const quantity = Math.max(0, Number(item.transferQty) || 0);
-    const costPerUnit = Number(item.unitCost) || 0;
-    const referenceId = this.parseReferenceId();
-
-    const payload: Record<string, any> = {
-      batch_number: item.batchNumber || null,
-      cost_per_unit: String(costPerUnit),
-      from_location_id: this.originStorageLocationId || 0,
-      from_store_id: this.originStoreId || 0,
-      metadata: {
-        remarks: this.transferRemarks || "",
-        origin_store: this.originStoreLabel,
-        destination_store: this.destinationStoreLabel,
-        origin_location: this.originStorageLocationLabel,
-        destination_location: this.destinationStorageLocationLabel,
-      },
-      movement_date: movementDate,
-      movement_type: "Transfer",
-      posted_by: this.getLoggedInUserId(),
-      product_id: item.productId || 0,
-      product_variant_id: item.productVariantId || null,
-      quantity: String(quantity),
-      reference_id: referenceId,
-      reference_type: "Transfer",
-      serial_number: item.serialNumber || null,
-      status: "Pending",
-      to_location_id: this.destinationStorageLocationId || 0,
-      to_store_id: this.destinationStoreId || 0,
-      total_value: String(costPerUnit * quantity),
-      uom_id: item.uomId || 0,
-    };
-
-    console.log('[Stock Transfer] POST /api/stock-movements payload:', JSON.stringify(payload, null, 2));
-    return payload;
-  }
 
   private buildStockAdjustmentPayload(
     line: AdjustmentLine,
