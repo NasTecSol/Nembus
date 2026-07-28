@@ -52,7 +52,7 @@
     <!-- Main Table View -->
     <div *ngIf="!isLoading && !errorMessage">
       <!-- Empty State -->
-      <div *ngIf="filteredCashiers.length === 0" class="flex flex-col items-center justify-center py-16 bg-white rounded-2xl shadow-sm border border-gray-100">
+      <div *ngIf="filteredCashiers.length === 0" class="flex flex-col items-center justify-center py-16 bg-white rounded-2xl shadow-sm border border-gray-150">
         <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center text-gray-400 mb-4 text-2xl">
           <i class="fas fa-user-shield"></i>
         </div>
@@ -65,7 +65,7 @@
       </div>
 
       <!-- Cashiers Table -->
-      <div *ngIf="filteredCashiers.length > 0" class="dashboard-card overflow-x-auto rounded-2xl border border-gray-150 bg-white p-5 shadow-sm">
+      <div *ngIf="filteredCashiers.length > 0" class="dashboard-card overflow-x-auto sm:overflow-visible pb-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
         <table class="data-table w-full">
           <thead>
             <tr class="text-dark-bold-lg">
@@ -78,49 +78,86 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let cashier of filteredCashiers" class="hoverable-row text-[#666666]">
-              <td class="font-bold text-black rounded-s-lg text-left rtl:text-right border-b border-gray-150/70 py-4">
-                <div class="flex items-center gap-2">
-                  <span class="w-8 h-8 rounded-full bg-[#87888C1A] flex items-center justify-center text-[#3A4D62] text-sm font-semibold">
-                    <i class="fas fa-user-tie"></i>
+            <tr *ngFor="let cashier of filteredCashiers" 
+                (click)="openDetails(cashier)"
+                class="hoverable-row text-gray-600 cursor-pointer transition-all duration-200 hover:bg-gray-50/50">
+              <!-- Cashier Code -->
+              <td class="text-left rtl:text-right py-4 border-b border-gray-150/70 font-semibold text-gray-800">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-8.5 h-8.5 rounded-full bg-[#3A4D62]/5 flex items-center justify-center text-[#3A4D62] text-sm">
+                    <i class="fas fa-id-badge text-[#3A4D62]/80"></i>
                   </span>
-                  <span>{{ cashier.cashier_code }}</span>
+                  <span class="font-bold tracking-wide text-gray-900">{{ cashier.cashier_code }}</span>
                 </div>
               </td>
-              <td class="text-left rtl:text-right border-b border-gray-150/70 py-4">
-                <div class="flex flex-col">
-                  <span class="font-semibold text-black">{{ cashier.assignedUser?.username || ('CASHIERS.USER' | translate) + ' #' + cashier.user_id }}</span>
-                  <span class="text-xs text-gray-500">{{ cashier.assignedUser?.email || '' }}</span>
+              <!-- Assigned User -->
+              <td class="text-left rtl:text-right py-4 border-b border-gray-150/70">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-full bg-[#3A4D62]/10 text-[#3A4D62] flex items-center justify-center font-bold text-xs shadow-inner">
+                    {{ (cashier.assignedUser?.username || 'C') | slice:0:1 | uppercase }}
+                  </div>
+                  <div class="flex flex-col">
+                    <span class="font-semibold text-gray-800 text-sm">{{ cashier.assignedUser?.username || ('CASHIERS.USER' | translate) + ' #' + cashier.user_id }}</span>
+                    <span class="text-xs text-gray-400">{{ cashier.assignedUser?.email || '' }}</span>
+                  </div>
                 </div>
               </td>
-              <td class="font-medium text-black text-left rtl:text-right border-b border-gray-150/70 py-4">{{ cashier.drawer_limit }}</td>
-              <td class="font-medium text-black text-left rtl:text-right border-b border-gray-150/70 py-4">{{ cashier.discount_limit }}%</td>
-              <td class="text-left rtl:text-right border-b border-gray-150/70 py-4">
+              <!-- Drawer Limit -->
+              <td class="font-semibold text-gray-800 text-left rtl:text-right py-4 border-b border-gray-150/70">
+                <span class="text-xs font-normal text-gray-400 mr-0.5">SAR</span>
+                <span>{{ cashier.drawer_limit }}</span>
+              </td>
+              <!-- Discount Limit -->
+              <td class="font-semibold text-gray-800 text-left rtl:text-right py-4 border-b border-gray-150/70">
+                <span>{{ cashier.discount_limit }}%</span>
+              </td>
+              <!-- Status -->
+              <td class="text-left rtl:text-right py-4 border-b border-gray-150/70">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
                       [ngClass]="{
-                        'bg-green-50 text-green-700': cashier.is_active,
-                        'bg-gray-100 text-gray-600': !cashier.is_active
+                        'bg-green-50 text-green-700 border border-green-100': cashier.is_active,
+                        'bg-gray-50 text-gray-500 border border-gray-200': !cashier.is_active
                       }">
                   <span class="w-1.5 h-1.5 rounded-full"
                         [ngClass]="{
-                          'bg-green-600': cashier.is_active,
+                          'bg-green-600 animate-pulse': cashier.is_active,
                           'bg-gray-400': !cashier.is_active
                         }"></span>
                   {{ (cashier.is_active ? 'CASHIERS.ACTIVE' : 'CASHIERS.INACTIVE') | translate }}
                 </span>
               </td>
-              <td class="rounded-e-lg text-left rtl:text-right border-b border-gray-150/70 py-4">
-                <div class="flex items-center justify-start rtl:justify-end gap-2">
-                  <button (click)="toggleCashierStatus(cashier)" 
-                          class="p-2 text-gray-500 hover:text-[#3A4D62] hover:bg-gray-50 rounded-lg transition-colors"
-                          [title]="(cashier.is_active ? 'Deactivate Cashier' : 'Activate Cashier')">
-                    <i class="fas text-sm" [ngClass]="cashier.is_active ? 'fa-ban text-red-500' : 'fa-check text-green-600'"></i>
+              <!-- Actions -->
+              <td class="text-left rtl:text-right py-4 border-b border-gray-150/70" (click)="$event.stopPropagation()">
+                <div class="relative inline-block text-left">
+                  <!-- Action Prominent Outline Button -->
+                  <button (click)="toggleDropdown(cashier.id, $event)" 
+                          class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 hover:bg-gray-100 text-[#3A4D62] text-xs font-bold rounded-lg border border-gray-200 transition-all shadow-sm hover:shadow focus:outline-none">
+                    <i class="fas fa-cog text-[10px]"></i>
+                    <span translate>CASHIERS.ACTIONS</span>
+                    <i class="fas fa-chevron-down text-[8px] ml-1"></i>
                   </button>
-                  <button (click)="deleteCashier(cashier.id)" 
-                          class="p-2 text-gray-500 hover:text-red-600 hover:bg-gray-50 rounded-lg transition-colors"
-                          title="Delete Cashier">
-                    <i class="fas fa-trash-alt text-gray-400 hover:text-red-500"></i>
-                  </button>
+                  
+                  <!-- Dropdown Menu -->
+                  <div *ngIf="activeDropdownCashierId === cashier.id" 
+                       class="absolute right-0 rtl:right-auto rtl:left-0 mt-1.5 w-48 bg-white rounded-xl shadow-xl border border-gray-150 py-1.5 z-30 transition-all">
+                    <button (click)="openDetails(cashier); closeDropdowns()" class="w-full text-left rtl:text-right px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2.5">
+                      <i class="fas fa-eye text-gray-400 text-xs"></i>
+                      <span>{{ 'CASHIERS.VIEW' | translate }}</span>
+                    </button>
+                    <button (click)="openEditModal(cashier, $event); closeDropdowns()" class="w-full text-left rtl:text-right px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2.5">
+                      <i class="fas fa-edit text-gray-400 text-xs"></i>
+                      <span>{{ 'CASHIERS.EDIT' | translate }}</span>
+                    </button>
+                    <button (click)="toggleCashierStatus(cashier); closeDropdowns()" class="w-full text-left rtl:text-right px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2.5">
+                      <i class="fas text-xs" [ngClass]="cashier.is_active ? 'fa-ban text-red-400' : 'fa-check-circle text-green-400'"></i>
+                      <span>{{ (cashier.is_active ? 'CASHIERS.DEACTIVATE_CASHIER' : 'CASHIERS.ACTIVATE_CASHIER') | translate }}</span>
+                    </button>
+                    <div class="border-t border-gray-100 my-1.5"></div>
+                    <button (click)="deleteCashier(cashier.id); closeDropdowns()" class="w-full text-left rtl:text-right px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2.5">
+                      <i class="fas fa-trash-alt text-xs"></i>
+                      <span>{{ 'CASHIERS.DELETE' | translate }}</span>
+                    </button>
+                  </div>
                 </div>
               </td>
             </tr>
@@ -130,3 +167,274 @@
     </div>
   </div>
 </section>
+
+<!-- Side Drawer Overlay for Cashier Details -->
+<div *ngIf="selectedCashierForDetails" class="fixed inset-0 z-50 overflow-hidden" aria-labelledby="slide-over-title" role="dialog" aria-modal="true">
+  <div class="absolute inset-0 overflow-hidden">
+    <!-- Backdrop -->
+    <div (click)="closeOverlay()" class="absolute inset-0 bg-gray-950/40 backdrop-blur-sm transition-opacity duration-300" [ngClass]="isOverlayAnimating ? 'drawer-backdrop-close-animate' : 'drawer-backdrop-animate'"></div>
+
+    <!-- Pinned to Right in LTR, Left in RTL with correct margins -->
+    <div class="pointer-events-none fixed inset-y-0 right-0 rtl:right-auto rtl:left-0 flex max-w-full pl-10 sm:pl-16 rtl:pl-0 rtl:pr-10 rtl:sm:pr-16">
+      <!-- Border left in LTR, Border right in RTL -->
+      <div class="pointer-events-auto w-screen max-w-2xl transform bg-[#F8FAFC] shadow-2xl transition-all border-l border-gray-200 rtl:border-l-0 rtl:border-r border-gray-200" [ngClass]="isOverlayAnimating ? 'drawer-panel-close-animate' : 'drawer-panel-animate'">
+        <!-- Header -->
+        <div class="px-6 py-5 bg-[#3A4D62] text-white flex items-center justify-between shadow-sm">
+          <div class="flex items-center gap-3">
+            <span class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white text-lg">
+              <i class="fas fa-user-tie"></i>
+            </span>
+            <div>
+              <h2 class="text-base font-bold text-white mb-0">{{ selectedCashierForDetails.cashier_code }}</h2>
+              <p class="text-xs text-gray-300">{{ selectedCashierForDetails.assignedUser?.username || 'Cashier' }}</p>
+            </div>
+          </div>
+          <button (click)="closeOverlay()" class="text-white hover:text-gray-200 transition-colors p-2 rounded-lg">
+            <i class="fas fa-times text-lg"></i>
+          </button>
+        </div>
+
+        <!-- Scrollable content -->
+        <div class="h-[calc(100vh-80px)] overflow-y-auto p-6 space-y-6">
+          
+          <!-- Profile Quick Details Card -->
+          <div class="bg-white p-5 rounded-2xl border border-gray-150 shadow-sm space-y-4">
+            <h3 class="text-sm font-bold text-gray-800 border-b border-gray-100 pb-2 flex items-center gap-2">
+              <i class="fas fa-id-card text-[#3A4D62]"></i>
+              <span translate>CASHIERS.CASHIER_INFO</span>
+            </h3>
+            <div class="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <span class="text-gray-400 block text-xs">Email</span>
+                <span class="text-gray-800 font-semibold">{{ selectedCashierForDetails.assignedUser?.email || 'N/A' }}</span>
+              </div>
+              <div>
+                <span class="text-gray-400 block text-xs">Employee Code</span>
+                <span class="text-gray-800 font-semibold">{{ selectedCashierForDetails.assignedUser?.employee_code || 'N/A' }}</span>
+              </div>
+              <div>
+                <span class="text-gray-400 block text-xs">Drawer Limit</span>
+                <span class="text-gray-800 font-semibold">SAR {{ selectedCashierForDetails.drawer_limit }}</span>
+              </div>
+              <div>
+                <span class="text-gray-400 block text-xs">Discount Limit</span>
+                <span class="text-gray-800 font-semibold">{{ selectedCashierForDetails.discount_limit }}%</span>
+              </div>
+              <div>
+                <span class="text-gray-400 block text-xs">Status</span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold mt-1"
+                      [ngClass]="{
+                        'bg-green-50 text-green-700': selectedCashierForDetails.is_active,
+                        'bg-gray-100 text-gray-600': !selectedCashierForDetails.is_active
+                      }">
+                  {{ (selectedCashierForDetails.is_active ? 'CASHIERS.ACTIVE' : 'CASHIERS.INACTIVE') | translate }}
+                </span>
+              </div>
+              <div class="col-span-2 border-t border-gray-100 pt-3" *ngIf="selectedCashierForDetails.metadata?.assigned_terminal_ids?.length > 0">
+                <span class="text-gray-400 block text-xs font-semibold mb-1.5">Assigned POS Terminals</span>
+                <div class="flex flex-wrap gap-2">
+                  <span *ngFor="let termId of selectedCashierForDetails.metadata.assigned_terminal_ids" class="px-2.5 py-1 rounded-lg bg-gray-50 text-gray-800 text-xs font-bold border border-gray-150 flex items-center gap-1.5">
+                    <i class="fas fa-desktop text-gray-400 text-[10px]"></i>
+                    {{ getTerminalName(termId) }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Session Card -->
+          <div class="bg-white p-5 rounded-2xl border border-gray-150 shadow-sm space-y-4">
+            <h3 class="text-sm font-bold text-gray-800 border-b border-gray-100 pb-2 flex items-center gap-2">
+              <i class="fas fa-play-circle text-green-600"></i>
+              <span translate>CASHIERS.ACTIVE_SESSION</span>
+            </h3>
+
+            <!-- Loading active session -->
+            <div *ngIf="isLoadingActiveSession" class="flex flex-col items-center justify-center py-8">
+              <div class="w-8 h-8 border-3 border-[#3A4D62] border-t-transparent rounded-full animate-spin"></div>
+              <p class="mt-2 text-xs text-gray-400 font-medium">Checking active session...</p>
+            </div>
+
+            <!-- Active session details -->
+            <div *ngIf="!isLoadingActiveSession && cashierActiveSession" class="space-y-3">
+              <div class="flex items-center justify-between p-3 bg-green-50/50 border border-green-100 rounded-xl">
+                <div>
+                  <span class="text-xs text-green-700 font-semibold uppercase tracking-wider block" translate>CASHIERS.SESSION_NUMBER</span>
+                  <span class="text-sm font-bold text-gray-800">{{ cashierActiveSession.session_number }}</span>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-800">OPEN</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-4 text-sm pt-2">
+                <div>
+                  <span class="text-gray-400 block text-xs" translate>CASHIERS.OPENED_AT</span>
+                  <span class="text-gray-700 font-semibold">{{ cashierActiveSession.opening_time || cashierActiveSession.opened_at | date:'medium' }}</span>
+                </div>
+                <div>
+                  <span class="text-gray-400 block text-xs" translate>CASHIERS.TERMINAL</span>
+                  <span class="text-gray-700 font-semibold">Terminal #{{ cashierActiveSession.pos_terminal_id }}</span>
+                </div>
+                <div>
+                  <span class="text-gray-400 block text-xs" translate>CASHIERS.OPENING_BALANCE</span>
+                  <span class="text-gray-700 font-semibold">SAR {{ cashierActiveSession.opening_balance }}</span>
+                </div>
+                <div>
+                  <span class="text-gray-400 block text-xs" translate>CASHIERS.EXPECTED_DRAWER_BALANCE</span>
+                  <span class="text-gray-700 font-bold">SAR {{ cashierActiveSession.expectedBalance }}</span>
+                </div>
+                <div>
+                  <span class="text-gray-400 block text-xs" translate>CASHIERS.SALES_REVENUE</span>
+                  <span class="text-green-600 font-bold">SAR {{ cashierActiveSession.salesRevenue }}</span>
+                </div>
+                <div>
+                  <span class="text-gray-400 block text-xs" translate>CASHIERS.TRANSACTIONS_COUNT</span>
+                  <span class="text-gray-700 font-semibold">{{ cashierActiveSession.transactionCount }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- No Active Session -->
+            <div *ngIf="!isLoadingActiveSession && !cashierActiveSession" class="flex flex-col items-center justify-center py-6 text-gray-400 text-center">
+              <i class="fas fa-door-closed text-2xl mb-2 text-gray-300"></i>
+              <p class="text-sm font-semibold text-gray-500" translate>CASHIERS.NO_ACTIVE_SESSION</p>
+              <p class="text-xs text-gray-400 mt-0.5">This cashier doesn't have an active register session right now.</p>
+            </div>
+          </div>
+
+          <!-- Session History Card -->
+          <div class="bg-white p-5 rounded-2xl border border-gray-150 shadow-sm space-y-4">
+            <h3 class="text-sm font-bold text-gray-800 border-b border-gray-100 pb-2 flex items-center gap-2">
+              <i class="fas fa-history text-blue-600"></i>
+              <span translate>CASHIERS.SESSION_HISTORY</span>
+            </h3>
+
+            <!-- History List -->
+            <div *ngIf="cashierSessionHistory.length > 0" class="space-y-3">
+              <div *ngFor="let ses of cashierSessionHistory" class="p-3 border border-gray-100 rounded-xl hover:bg-gray-50 transition-colors space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-bold text-gray-800">{{ ses.sessionNumber }}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                        [ngClass]="{
+                          'bg-green-100 text-green-800': ses.status === 'open',
+                          'bg-gray-100 text-gray-800': ses.status === 'closed'
+                        }">
+                    {{ ses.status | uppercase }}
+                  </span>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-y-1.5 gap-x-4 text-xs text-gray-500">
+                  <div class="flex justify-between border-b border-gray-50 pb-1">
+                    <span translate>CASHIERS.OPENED</span>
+                    <span class="text-gray-700 font-medium">{{ ses.openedAt | date:'short' }}</span>
+                  </div>
+                  <div class="flex justify-between border-b border-gray-50 pb-1">
+                    <span translate>CASHIERS.CLOSED_LABEL</span>
+                    <span class="text-gray-700 font-medium">{{ ses.closedAt ? (ses.closedAt | date:'short') : '--' }}</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span translate>CASHIERS.SALES</span>
+                    <span class="text-green-600 font-bold">SAR {{ ses.totalSales.toFixed(2) }}</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span translate>CASHIERS.CLOSING_BAL</span>
+                    <span class="text-gray-800 font-semibold">{{ ses.closingBalance !== null ? 'SAR ' + ses.closingBalance.toFixed(2) : '--' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Empty History State -->
+            <div *ngIf="cashierSessionHistory.length === 0" class="flex flex-col items-center justify-center py-6 text-gray-400 text-center">
+              <i class="fas fa-folder-open text-2xl mb-2 text-gray-300"></i>
+              <p class="text-sm font-semibold text-gray-500">No session history</p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Cashier Modal -->
+<div *ngIf="showEditModal && cashierToEdit" class="fixed inset-0 z-50 flex items-center justify-center overflow-x-hidden overflow-y-auto outline-none focus:outline-none">
+  <div class="absolute inset-0 bg-gray-900/40 backdrop-blur-sm transition-opacity" (click)="closeEditModal()"></div>
+  <div class="relative w-full max-w-md mx-auto my-6 z-50 bg-white rounded-2xl shadow-xl border border-gray-150 overflow-hidden">
+    <!-- Header -->
+    <div class="px-6 py-4 bg-[#3A4D62] text-white flex items-center justify-between">
+      <h3 class="text-base font-bold text-white flex items-center gap-2">
+        <i class="fas fa-edit"></i>
+        <span>{{ 'CASHIERS.EDIT_CASHIER' | translate }} - {{ cashierToEdit.cashier_code }}</span>
+      </h3>
+      <button (click)="closeEditModal()" class="text-white/80 hover:text-white transition-colors">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <!-- Form -->
+    <form (ngSubmit)="saveCashierEdit()" class="p-6 space-y-4">
+      <div>
+        <label class="block text-xs font-semibold text-gray-500 mb-1" translate>CASHIERS.DRAWER_LIMIT</label>
+        <div class="relative">
+          <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 text-sm">SAR</span>
+          <input type="number" [(ngModel)]="editDrawerLimit" name="drawerLimit" required
+                 class="w-full border border-gray-200 rounded-lg py-2 pl-12 pr-4 outline-none text-sm focus:border-primary transition-colors" />
+        </div>
+        <p class="text-[10px] text-gray-400 mt-1" translate>CASHIERS.DRAWER_LIMIT_HELP</p>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-gray-500 mb-1" translate>CASHIERS.DISCOUNT_LIMIT</label>
+        <div class="relative">
+          <span class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 text-sm">%</span>
+          <input type="number" [(ngModel)]="editDiscountLimit" name="discountLimit" required min="0" max="100"
+                 class="w-full border border-gray-200 rounded-lg py-2 pl-4 pr-8 outline-none text-sm focus:border-primary transition-colors" />
+        </div>
+        <p class="text-[10px] text-gray-400 mt-1" translate>CASHIERS.DISCOUNT_LIMIT_HELP</p>
+      </div>
+
+      <!-- Assign POS Terminals checklist inside edit modal -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-500 mb-1">Assign POS Terminals</label>
+        <div *ngIf="storeTerminals.length > 0" class="max-h-32 overflow-y-auto space-y-2 border border-gray-250/70 p-3 rounded-lg bg-gray-50">
+          <div *ngFor="let terminal of storeTerminals" class="flex items-center gap-2">
+            <input
+              type="checkbox"
+              [id]="'edit-terminal-' + terminal.id"
+              [checked]="editSelectedTerminalIds.includes(terminal.id)"
+              (change)="toggleEditTerminalSelection(terminal.id)"
+              class="form-checkbox h-4 w-4 rounded text-teal accent-teal border-gray-300 focus:ring-teal"
+            />
+            <label [for]="'edit-terminal-' + terminal.id" class="text-xs font-semibold text-gray-700 cursor-pointer">
+              {{ terminal.terminal_name }} ({{ terminal.terminal_code }})
+            </label>
+          </div>
+        </div>
+        <div *ngIf="storeTerminals.length === 0" class="text-xs text-gray-400 bg-gray-50 p-2.5 rounded-lg border border-dashed border-gray-200">
+          No POS terminals configured for this store.
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+        <div>
+          <span class="text-xs font-semibold text-gray-700 block">Status</span>
+          <span class="text-[10px] text-gray-400">Enable or disable cashier access.</span>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" [(ngModel)]="editIsActive" name="isActive" class="sr-only peer">
+          <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
+        </label>
+      </div>
+
+      <!-- Action buttons -->
+      <div class="flex items-center justify-end gap-2 pt-4 border-t border-gray-100">
+        <button type="button" (click)="closeEditModal()" class="px-4 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-colors">
+          {{ 'CASHIERS.CANCEL' | translate }}
+        </button>
+        <button type="submit" class="px-4 py-2 bg-[#3A4D62] text-white rounded-lg text-sm font-semibold hover:bg-[#2c3d50] transition-colors shadow-sm">
+          Save Changes
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

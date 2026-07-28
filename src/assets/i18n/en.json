@@ -2009,7 +2009,24 @@
     "UNREGISTER_CASHIER": "Unregister"
   },
   "CASHIERS": {
-    "CASHIER_LIST": "Cashier List",
+    "CASHIER": "Cashier",
+    "FILTER_DATE": "Date Filter",
+    "ALL_TIME": "All Time",
+    "TODAY": "Today",
+    "YESTERDAY": "Yesterday",
+    "LAST_7_DAYS": "Last 7 Days",
+    "LAST_30_DAYS": "Last 30 Days",
+    "CASHIER_LIST": "Cashiers",
+    "CASHIER_DETAILS": "Cashier Details",
+    "CASHIER_INFO": "Cashier Info",
+    "EDIT_CASHIER": "Edit Cashier",
+    "DELETE_CASHIER": "Delete Cashier",
+    "DEACTIVATE_CASHIER": "Deactivate",
+    "ACTIVATE_CASHIER": "Activate",
+    "VIEW": "View",
+    "EDIT": "Edit",
+    "DELETE": "Delete",
+    "NO_ACTIVE_SESSION": "No active session currently",
     "ADD_CASHIER": "Add Cashier",
     "CASHIER_CODE": "Cashier Code",
     "DRAWER_LIMIT": "Drawer Limit",
@@ -2035,14 +2052,21 @@
     "DRAWER_LIMIT_HELP": "Maximum cash amount allowed in the drawer.",
     "DISCOUNT_LIMIT_HELP": "Maximum discount percentage allowed.",
     "CASHIER_CODE_HELP": "Unique cashier code for POS login.",
+    "ACTIVE_SESSION": "Active Session",
     "ACTIVE_SESSIONS": "Active Sessions",
     "SESSION_HISTORY": "Session History",
     "SESSION_NUMBER": "Session Number",
     "TERMINAL": "Terminal",
     "OPENING_BALANCE": "Opening Balance",
     "EXPECTED_BALANCE": "Expected Balance",
+    "EXPECTED_DRAWER_BALANCE": "Expected Drawer Balance",
     "OPENED_AT": "Opened At",
     "CLOSED_AT": "Closed At",
+    "TRANSACTIONS_COUNT": "Transactions Count",
+    "OPENED": "Opened",
+    "CLOSED_LABEL": "Closed",
+    "SALES": "Sales",
+    "CLOSING_BAL": "Closing Bal",
     "DRAWER_AMOUNT": "Drawer Amount",
     "SALES_REVENUE": "Sales Revenue",
     "VARIANCE": "Variance",
@@ -2186,6 +2210,7 @@
       "CODE_REQUIRED": "Permission code is required",
       "DESC_REQUIRED": "Description is required"
     }
-  }
+  },
+  "Cashier List": "Cashiers"
 }
 
