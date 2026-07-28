@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
@@ -7,6 +7,7 @@ import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { StoreService, StoreData } from '../../../../core/services/store.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { environment } from '../../../../../environments/environment';
 
 export interface EnrichedCashier {
@@ -48,11 +49,31 @@ export class CashierListComponent implements OnInit, OnDestroy {
   searchTerm = '';
   errorMessage: string | null = null;
 
+  // Details Overlay State
+  selectedCashierForDetails: EnrichedCashier | null = null;
+  isLoadingActiveSession = false;
+  cashierActiveSession: any = null;
+  cashierSessionHistory: any[] = [];
+  isOverlayAnimating = false;
+
+  // Edit Modal State
+  showEditModal = false;
+  cashierToEdit: EnrichedCashier | null = null;
+  editDrawerLimit: string | number = '';
+  editDiscountLimit: string | number = '';
+  editIsActive = true;
+  storeTerminals: any[] = [];
+  editSelectedTerminalIds: number[] = [];
+
+  // Actions Dropdown State
+  activeDropdownCashierId: number | null = null;
+
   constructor(
     private http: HttpClient,
     private router: Router,
     private storeService: StoreService,
-    private toasty: ToastyService
+    private toasty: ToastyService,
+    private cashierSessionService: CashierSessionService
   ) {}
 
   ngOnInit(): void {
@@ -81,10 +102,19 @@ export class CashierListComponent implements OnInit, OnDestroy {
   async loadData(storeId: number): Promise<void> {
     this.isLoading = true;
     this.errorMessage = null;
+    this.storeTerminals = [];
     try {
       // 1. Fetch store users first
       await this.loadStoreUsers(storeId);
-      // 2. Fetch cashiers and enrich them
+      // 2. Fetch store terminals
+      try {
+        const terminalsUrl = `${this.apiUrl}/api/pos/stores/${storeId}/terminals`;
+        const termRes: any = await this.http.get(terminalsUrl).toPromise();
+        this.storeTerminals = termRes?.data || termRes || [];
+      } catch (termErr) {
+        console.warn('⚠️ Error loading store terminals:', termErr);
+      }
+      // 3. Fetch cashiers and enrich them
       await this.loadCashiers(storeId);
     } catch (error: any) {
       console.error('❌ Error loading store cashier data:', error);
@@ -207,6 +237,175 @@ export class CashierListComponent implements OnInit, OnDestroy {
     } catch (error) {
       console.error('❌ Failed to delete cashier:', error);
       this.toasty.error('Failed to delete cashier.');
+    }
+  }
+
+  // Action Dropdown Helpers
+  toggleDropdown(cashierId: number, event: MouseEvent): void {
+    event.stopPropagation();
+    this.activeDropdownCashierId = this.activeDropdownCashierId === cashierId ? null : cashierId;
+  }
+
+  closeDropdowns(): void {
+    this.activeDropdownCashierId = null;
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    this.closeDropdowns();
+  }
+
+  // Detail Drawer/Overlay Helpers
+  async openDetails(cashier: EnrichedCashier): Promise<void> {
+    this.isOverlayAnimating = false;
+    this.selectedCashierForDetails = cashier;
+    this.isLoadingActiveSession = true;
+    this.cashierActiveSession = null;
+    this.cashierSessionHistory = [];
+    
+    try {
+      // 1. Fetch active session
+      const detailUrl = `${this.apiUrl}/api/cashier-sessions/active/${cashier.id}`;
+      const detailResponse: any = await this.http.get(detailUrl).toPromise();
+      const sessionDetail = detailResponse?.data || detailResponse;
+      if (sessionDetail && (sessionDetail.id || sessionDetail.session_id)) {
+        let salesRevenue = 0;
+        let transactionCount = 0;
+        try {
+          const summaryUrl = `${this.apiUrl}/api/cashier-sessions/${sessionDetail.id || sessionDetail.session_id}/summary`;
+          const summaryRes: any = await this.http.get(summaryUrl).toPromise();
+          if (summaryRes) {
+            salesRevenue = parseFloat(summaryRes.total_sales) || 0;
+            transactionCount = parseInt(summaryRes.transaction_count) || 0;
+          }
+        } catch (sumErr) {
+          console.warn('Error fetching session summary details:', sumErr);
+        }
+        const opBal = parseFloat(sessionDetail.opening_balance) || 0;
+        this.cashierActiveSession = {
+          ...sessionDetail,
+          id: sessionDetail.id || sessionDetail.session_id,
+          opening_balance: opBal,
+          salesRevenue,
+          transactionCount,
+          expectedBalance: opBal + salesRevenue
+        };
+      }
+    } catch (err) {
+      console.log('No active session found or error fetching active session:', err);
+    } finally {
+      this.isLoadingActiveSession = false;
+    }
+
+    // 2. Fetch/Generate mock session history for this cashier via centralized service
+    const historyRows = await this.cashierSessionService.getCashierSessionHistory(cashier.id);
+
+    // If there is an active session, prepend it to history list as "Open"
+    if (this.cashierActiveSession) {
+      historyRows.unshift({
+        id: this.cashierActiveSession.id,
+        sessionNumber: this.cashierActiveSession.session_number || `SES-${new Date(this.cashierActiveSession.opening_time || this.cashierActiveSession.opened_at).toISOString().split('T')[0].replace(/-/g, '')}-ACTIVE`,
+        openedAt: this.cashierActiveSession.opening_time || this.cashierActiveSession.opened_at,
+        closedAt: null,
+        openingBalance: this.cashierActiveSession.opening_balance,
+        closingBalance: null,
+        expectedBalance: this.cashierActiveSession.expectedBalance,
+        variance: null,
+        totalSales: this.cashierActiveSession.salesRevenue,
+        transactionCount: this.cashierActiveSession.transactionCount || 0,
+        status: 'open'
+      });
+    }
+
+    this.cashierSessionHistory = historyRows;
+  }
+
+  closeOverlay(): void {
+    this.isOverlayAnimating = true;
+    setTimeout(() => {
+      this.selectedCashierForDetails = null;
+      this.cashierActiveSession = null;
+      this.cashierSessionHistory = [];
+      this.isOverlayAnimating = false;
+    }, 230); // Matches the 0.25s animation duration
+  }
+
+  // Edit Modal Helpers
+  getTerminalName(terminalId: number): string {
+    const term = this.storeTerminals.find(t => t.id === Number(terminalId));
+    return term ? `${term.terminal_name} (${term.terminal_code})` : `Terminal #${terminalId}`;
+  }
+
+  toggleEditTerminalSelection(terminalId: number): void {
+    if (this.editSelectedTerminalIds.includes(terminalId)) {
+      this.editSelectedTerminalIds = this.editSelectedTerminalIds.filter(id => id !== terminalId);
+    } else {
+      this.editSelectedTerminalIds.push(terminalId);
+    }
+  }
+
+  openEditModal(cashier: EnrichedCashier, event?: MouseEvent): void {
+    if (event) {
+      event.stopPropagation();
+    }
+    this.cashierToEdit = cashier;
+    this.editDrawerLimit = cashier.drawer_limit;
+    this.editDiscountLimit = cashier.discount_limit;
+    this.editIsActive = cashier.is_active;
+    this.editSelectedTerminalIds = cashier.metadata?.assigned_terminal_ids ? [...cashier.metadata.assigned_terminal_ids] : [];
+    this.showEditModal = true;
+  }
+
+  closeEditModal(): void {
+    this.showEditModal = false;
+    this.cashierToEdit = null;
+  }
+
+  async saveCashierEdit(): Promise<void> {
+    if (!this.cashierToEdit) return;
+    
+    const url = `${this.apiUrl}/api/cashiers/${this.cashierToEdit.id}`;
+    const previousState = { ...this.cashierToEdit };
+    
+    // Update model values
+    this.cashierToEdit.drawer_limit = this.editDrawerLimit;
+    this.cashierToEdit.discount_limit = this.editDiscountLimit;
+    this.cashierToEdit.is_active = this.editIsActive;
+    this.cashierToEdit.metadata = {
+      ...this.cashierToEdit.metadata,
+      assigned_terminal_ids: this.editSelectedTerminalIds
+    };
+    
+    try {
+      const payload = {
+        ...this.cashierToEdit
+      };
+      // Remove enriched properties before sending
+      delete (payload as any).assignedUser;
+      
+      await this.http.put(url, payload).toPromise();
+      this.toasty.success('Cashier updated successfully.');
+      
+      // Update in main cashiers list
+      const idx = this.cashiers.findIndex(c => c.id === this.cashierToEdit!.id);
+      if (idx !== -1) {
+        this.cashiers[idx] = {
+          ...this.cashiers[idx],
+          drawer_limit: this.editDrawerLimit,
+          discount_limit: this.editDiscountLimit,
+          is_active: this.editIsActive,
+          metadata: {
+            ...this.cashiers[idx].metadata,
+            assigned_terminal_ids: this.editSelectedTerminalIds
+          }
+        };
+      }
+      this.closeEditModal();
+    } catch (error) {
+      console.error('❌ Failed to update cashier:', error);
+      // Revert local changes
+      Object.assign(this.cashierToEdit, previousState);
+      this.toasty.error('Failed to update cashier.');
     }
   }
 }

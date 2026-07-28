@@ -21,10 +21,12 @@ export class TransactionListComponent implements OnInit, OnDestroy {
   submenuName = 'Transaction List';
   submenuCode = 'transaction_list';
 
-  // Stores state
-  public stores: StoreData[] = [];
-  public selectedStoreId: number | 'all' = 'all';
+  // Global Store State
   public selectedStore: StoreData | null = null;
+
+  // Cashiers filter state
+  public cashiersList: any[] = [];
+  public selectedCashierId: number | 'all' = 'all';
 
   // Transactions state
   public transactions: PosTransaction[] = [];
@@ -55,15 +57,11 @@ export class TransactionListComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    this.fetchStores();
-
-    // Subscribe to store changes
+    // Subscribe to store changes from the header StoreService
     this.storeSub = this.storeService.storeData$.subscribe(store => {
       this.selectedStore = store;
       if (store && store.id) {
-        if (this.selectedStoreId === 'all') {
-          this.selectedStoreId = store.id;
-        }
+        this.loadStoreCashiers(store.id);
         this.loadTransactions();
       } else {
         this.loadTransactions();
@@ -77,32 +75,30 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     }
   }
 
-  private fetchStores(): void {
-    const baseUrl = environment.baseUrl;
-    this.http.get<any>(`${baseUrl}/api/stores`).subscribe({
-      next: (res) => {
-        let storesList: StoreData[] = [];
-        if (res && res.statusCode === 200 && Array.isArray(res.data)) {
-          storesList = res.data;
-        } else if (Array.isArray(res)) {
-          storesList = res;
-        } else if (res && Array.isArray(res.data)) {
-          storesList = res.data;
-        }
+  async loadStoreCashiers(storeId: number): Promise<void> {
+    try {
+      // 1. Fetch store users
+      const usersUrl = `${environment.baseUrl}/api/users/store/${storeId}`;
+      const usersRes: any = await this.http.get(usersUrl).toPromise();
+      const users = Array.isArray(usersRes) ? usersRes : (usersRes?.data || usersRes?.users || []);
+      const userMap = new Map<any, any>(users.map((u: any) => [u.id, u]));
 
-        this.stores = storesList;
+      // 2. Fetch cashiers
+      const cashiersUrl = `${environment.baseUrl}/api/cashiers/store/${storeId}`;
+      const cashiersRes: any = await this.http.get(cashiersUrl).toPromise();
+      const cashiers = Array.isArray(cashiersRes) ? cashiersRes : (cashiersRes?.data || []);
 
-        if (storesList.length > 0 && this.selectedStoreId === 'all') {
-          const current = this.storeService.getCurrentStore();
-          this.selectedStoreId = current?.id || storesList[0].id;
-          this.loadTransactions();
-        }
-      },
-      error: (err) => {
-        console.warn('⚠️ Error fetching stores:', err);
-        this.loadTransactions();
-      }
-    });
+      this.cashiersList = cashiers.map((c: any) => {
+        const u = userMap.get(c.user_id) as any;
+        return {
+          ...c,
+          username: u ? u.username : `User #${c.user_id}`
+        };
+      });
+    } catch (e) {
+      console.warn('Error loading store cashiers for filter:', e);
+      this.cashiersList = [];
+    }
   }
 
   async loadTransactions(): Promise<void> {
@@ -111,9 +107,7 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     this.filteredTransactions = [];
 
     try {
-      const storeId = (this.selectedStoreId !== 'all') 
-        ? Number(this.selectedStoreId)
-        : (this.selectedStore?.id || 1);
+      const storeId = this.selectedStore?.id || 1;
 
       const data = await this.posTransactionService.getStoreTransactions(storeId);
       
@@ -149,10 +143,6 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     }
   }
 
-  onStoreChange(): void {
-    this.loadTransactions();
-  }
-
   applyFilters(): void {
     const keyword = this.searchKeyword.toLowerCase().trim();
     let result = [...this.transactions];
@@ -163,6 +153,10 @@ export class TransactionListComponent implements OnInit, OnDestroy {
 
     if (this.typeFilter !== 'all') {
       result = result.filter(t => (t.transaction_type || 'retail').toLowerCase() === this.typeFilter.toLowerCase());
+    }
+
+    if (this.selectedCashierId !== 'all') {
+      result = result.filter(t => t.cashier_id === Number(this.selectedCashierId));
     }
 
     if (this.dateFilter !== 'all') {

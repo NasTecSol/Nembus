@@ -38,6 +38,32 @@ export interface ModuleListResponse {
   data: ModuleItem[];
 }
 
+export interface MenuItem {
+  id: number;
+  name: string;
+  code: string;
+  description?: string;
+  icon?: string;
+  is_active: boolean;
+  display_order?: number;
+  metadata?: any;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface SubMenuItem {
+  id: number;
+  name: string;
+  code: string;
+  description?: string;
+  icon?: string;
+  is_active: boolean;
+  display_order?: number;
+  metadata?: any;
+  created_at?: string;
+  updated_at?: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -141,6 +167,52 @@ export class PermissionService {
     return this.http.post<any>(
       `${this.apiUrl}/api/roles/${roleId}/permissions`,
       payload,
+      { headers: this.getHeaders() }
+    );
+  }
+
+  /**
+   * GET /api/modules/{moduleId}/menus/active
+   * Fetches active menus belonging to a specific module.
+   */
+  getMenusByModule(moduleId: number): Observable<MenuItem[]> {
+    return this.http.get<{ statusCode: number; message: string; data: MenuItem[] }>(
+      `${this.apiUrl}/api/modules/${moduleId}/menus/active`,
+      { headers: this.getHeaders() }
+    ).pipe(map(response => response.data));
+  }
+
+  /**
+   * GET /api/submenus/active/{menu_id}
+   * Fetches active submenus belonging to a specific menu.
+   */
+  getSubMenusByMenu(menuId: number): Observable<SubMenuItem[]> {
+    return this.http.get<{ statusCode: number; message: string; data: SubMenuItem[] }>(
+      `${this.apiUrl}/api/submenus/active/${menuId}`,
+      { headers: this.getHeaders() }
+    ).pipe(map(response => response.data));
+  }
+
+  /**
+   * POST /api/permissions/menu/{menu_id}
+   * Assigns permissions to a menu.
+   */
+  assignPermissionsToMenu(menuId: number, payloads: Array<{ permission_id: number; metadata?: any }>): Observable<any> {
+    return this.http.post<any>(
+      `${this.apiUrl}/api/permissions/menu/${menuId}`,
+      payloads,
+      { headers: this.getHeaders() }
+    );
+  }
+
+  /**
+   * POST /api/permissions/submenu/{submenu_id}
+   * Assigns permissions to a submenu.
+   */
+  assignPermissionsToSubmenu(submenuId: number, payloads: Array<{ permission_id: number; metadata?: any }>): Observable<any> {
+    return this.http.post<any>(
+      `${this.apiUrl}/api/permissions/submenu/${submenuId}`,
+      payloads,
       { headers: this.getHeaders() }
     );
   }

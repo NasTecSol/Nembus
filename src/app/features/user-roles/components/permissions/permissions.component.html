@@ -1,45 +1,36 @@
-<div class="mt-4 grid grid-cols-1">
-  <div class="min-h-screen overflow-x-auto">
+<div class="mt-4 grid grid-cols-1">    
+  <div class="overflow-x-auto">
     <table class="product-table permission-table">
       <thead>
-        <tr class="table-divider text-left">
-          <th>{{ "USER_ROLES.NAME" | translate }}</th>
-          <th>{{ "USER_ROLES.MODULE" | translate }}</th>
-          <th>{{ "USER_ROLES.PERMISSIONS" | translate }}</th>
+        <tr class="table-divider">
+          <th class="w-64 text-start">{{ "USER_ROLES.MODULE" | translate }}</th>
+          <th class="text-start">{{ "USER_ROLES.PERMISSIONS" | translate }}</th>
         </tr>
       </thead>
-      <tbody>
-        <tr
-          class="text-left text-wrap text-[#444658]"
-          *ngFor="let item of tableData; let i = index"
-        >
-          <td>{{ item.name }}</td>
-          <td>{{ item.module }}</td>
-          <td class="relative">
-            <a
-              (click)="toggleDropdown(i)"
-              class="inline-flex cursor-pointer items-center gap-2"
-            >
-              <p>{{ item.selectedAuthority }}</p>
-              <i
-                class="fa fa-sort-down"
-                [ngClass]="{ 'rotate-180': dropdownOpenIndex === i }"
-              ></i>
-            </a>
 
-            <!-- Dropdown -->
-            <div *ngIf="dropdownOpenIndex === i" class="dropdown-wrapper">
-              <p
-                *ngFor="let authority of item.authorities"
-                (click)="selectAuthority(i, authority)"
-                class="cursor-pointer rounded px-2 py-1 hover:bg-gray-100"
-              >
-                <span>{{ authority }}</span>
-                <i
-                  *ngIf="authority === item.selectedAuthority"
-                  class="fa fa-check ml-2 text-green-500"
-                ></i>
-              </p>
+      <tbody>
+        <tr *ngFor="let item of tableData; let i = index" class=" text-[#444658]">
+          <td class="w-64 capitalize text-start">
+            {{ item.module.replaceAll('_', ' ') }}
+          </td>
+
+          <td class="relative">
+            <button type="button" (click)="toggleDropdown(i)"
+              class="flex w-48  justify-between rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50">
+              <span class="truncate capitalize">
+                {{ item.permissions[0].replaceAll('_', ' ') }}
+              </span>
+
+              <i class="fa fa-chevron-down ms-2 text-xs transition-transform duration-200"
+                [ngClass]="{ 'rotate-180': dropdownOpenIndex === i }"></i>
+            </button>
+
+            <div *ngIf="dropdownOpenIndex === i"
+              class="absolute  top-full z-50 mt-2 w-48 rounded-lg border border-gray-200 bg-white shadow-lg">
+              <div *ngFor="let permission of item.permissions"
+                class="cursor-pointer border-b border-gray-100 px-4 py-2 text-sm capitalize last:border-b-0 hover:bg-gray-50">
+                {{ permission.replaceAll('_', ' ') }}
+              </div>
             </div>
           </td>
         </tr>
