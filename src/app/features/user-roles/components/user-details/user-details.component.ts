@@ -1,4 +1,11 @@
-import { Component, OnChanges, SimpleChanges, Input, Output, EventEmitter } from '@angular/core';
+import {
+  Component,
+  OnChanges,
+  SimpleChanges,
+  Input,
+  Output,
+  EventEmitter,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 import { HttpClient } from '@angular/common/http';
@@ -19,8 +26,18 @@ interface UserDetails {
   metadata: string;
   created_at: string;
   updated_at: string;
-  roles: string;
-  stores: string;
+  roles: {
+    id: number;
+    code: string;
+    name: string;
+  }[];
+
+  stores: {
+    id: number;
+    code: string;
+    name: string;
+    is_primary: boolean;
+  }[];
 }
 
 @Component({
@@ -69,8 +86,7 @@ export class UserDetailsComponent implements OnChanges {
         const user = response.data;
         this.user = user;
 
-        const roles = JSON.parse(atob(user.roles));
-        this.roleName = roles[0]?.name ?? '';
+        this.roleName = user.roles[0]?.name ?? '';
       },
       error: (error) => {
         console.error(error);
@@ -106,33 +122,33 @@ export class UserDetailsComponent implements OnChanges {
   }
 
   saveUser(): void {
-  if (!this.user) {
-    return;
+    if (!this.user) {
+      return;
+    }
+
+    this.isSaving = true;
+
+    const payload = {
+      email: this.user.email,
+      employee_code: this.user.employee_code,
+      first_name: this.user.first_name,
+      last_name: this.user.last_name,
+      is_active: this.user.is_active,
+    };
+
+    this.http
+      .patch(`${this.baseUrl}/api/users/${this.user.id}`, payload)
+      .subscribe({
+        next: () => {
+          this.isSaving = false;
+          this.finishEditing();
+        },
+        error: (err) => {
+          this.isSaving = false;
+          this.toasty.error(err?.error?.message || 'Failed to update user.');
+        },
+      });
   }
-
-  this.isSaving = true;
-
-  const payload = {
-    email: this.user.email,
-    employee_code: this.user.employee_code,
-    first_name: this.user.first_name,
-    last_name: this.user.last_name,
-    is_active: this.user.is_active,
-  };
-
-  this.http
-    .patch(`${this.baseUrl}/api/users/${this.user.id}`, payload)
-    .subscribe({
-      next: () => {
-        this.isSaving = false;
-        this.finishEditing();
-      },
-      error: (err) => {
-        this.isSaving = false;
-        this.toasty.error(err?.error?.message || 'Failed to update user.');
-      },
-    });
-}
 
   cancelEdit(): void {
     if (!this.user) return;
@@ -149,6 +165,4 @@ export class UserDetailsComponent implements OnChanges {
     this.fetchUserDetails(this.user.id);
     this.userUpdated.emit();
   }
-
-  
 }
