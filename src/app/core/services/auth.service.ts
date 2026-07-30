@@ -49,6 +49,14 @@ export class AuthService {
     // Cashier session & drawer info
     localStorage.removeItem('cashier_mode');
     localStorage.removeItem('cashier_id');
+    localStorage.removeItem('tenantLogo');
+    localStorage.removeItem('tenantName');
+    localStorage.removeItem('userInfo');
+    localStorage.removeItem('NRBA_SESSION');
+    localStorage.removeItem('employeeId');
+    localStorage.removeItem('lang');
+    localStorage.removeItem('sessionExpiration');
+
     localStorage.removeItem('cashier_name');
     localStorage.removeItem('cashier_session');
     localStorage.removeItem('cashier_drawer_amount');
