@@ -157,11 +157,11 @@ export class PosTransactionService {
    * GET /api/pos/transactions/{id}/full
    * Get POS transaction with lines
    */
-  async getTransactionFull(id: number): Promise<PosTransaction | null> {
+  async getTransactionFull(id: number): Promise<any> {
     const url = `${this.apiUrl}/api/pos/transactions/${id}/full`;
     try {
       const response = await firstValueFrom(this.http.get<any>(url));
-      return this.parseTransactionDetailsResponse(response);
+      return response;
     } catch (error) {
       console.error('Error fetching full transaction:', error);
       return null;
@@ -318,17 +318,6 @@ export class PosTransactionService {
     console.log('🔵 Voiding POS transaction:', id, 'Payload:', payload);
     const response = await firstValueFrom(this.http.post<any>(url, payload));
     console.log('✅ Transaction voided successfully');
-    return response;
-  }
-
-  /**
-   * GET /api/pos/transactions/{id}
-   * Fetches full transaction details including populated customer info
-   */
-  async getTransactionById(transactionId: number): Promise<any> {
-    const url = `${this.apiUrl}/api/pos/transactions/${transactionId}/full`;
-    console.log('🔵 Fetching full POS transaction by ID:', transactionId, 'URL:', url);
-    const response = await firstValueFrom(this.http.get<any>(url));
     return response;
   }
 }
