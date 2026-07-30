@@ -2462,8 +2462,8 @@
       "DESC_REQUIRED": "Description is required"
     }
   },
-  "Cashier List": "Cashiers"
-}
+  "Cashier List": "Cashiers",
+
 
   "COMMON": {
     "LOADING": "Loading...",

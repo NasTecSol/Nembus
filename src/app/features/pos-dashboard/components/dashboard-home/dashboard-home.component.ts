@@ -356,9 +356,10 @@ export class DashboardHomeComponent implements OnInit {
           }
 
           // Fetch full transaction by ID to resolve customer info just like backoffice flow
-          let customerName = 'Guest Customer';
+          const tAny = t as any;
+          let customerName = tAny.customer_name || tAny.customer?.name || 'N/A';
           try {
-            const fullTx = await this.posTransactionService.getTransactionById(t.id);
+            const fullTx = await this.posTransactionService.getTransactionFull(t.id);
             
             // Recursive helper to look for customer name nested inside the fullTx response object
             const scanForCustomerName = (obj: any): string | null => {
@@ -403,12 +404,13 @@ export class DashboardHomeComponent implements OnInit {
               customerName = scannedName;
             } else {
               // Try fallback direct string properties in fullTx
-              customerName = fullTx?.data?.customer?.name ??
-                             fullTx?.customer?.name ??
-                             fullTx?.data?.customer_name ??
-                             fullTx?.metadata?.customer_name ??
-                             fullTx?.data?.metadata?.customer_name ??
-                             'Guest Customer';
+              const txAny = fullTx as any;
+              customerName = txAny?.data?.customer?.name ??
+                             txAny?.customer?.name ??
+                             txAny?.data?.customer_name ??
+                             txAny?.metadata?.customer_name ??
+                             txAny?.data?.metadata?.customer_name ??
+                             (customerName !== 'N/A' ? customerName : 'N/A');
             }
           } catch (e) {
             console.error('Error fetching customer details', e);
@@ -676,7 +678,7 @@ export class DashboardHomeComponent implements OnInit {
     this.authService.logout();
     this.sessionService.clearSession();
     this.storeService.clearStoreData();
-    this.router.navigate(['/auth/login']);
+    this.router.navigate(['/login']);
   }
 
   onModalCancelled(): void {
