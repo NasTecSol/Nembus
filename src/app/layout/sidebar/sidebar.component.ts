@@ -4,6 +4,7 @@ import { Router, RouterLink, RouterLinkActive, NavigationEnd } from "@angular/ro
 import { TranslateModule, TranslateService } from "@ngx-translate/core";
 import { AuthService } from "../../core/services/auth.service";
 import { filter } from "rxjs/operators";
+import { environment } from "../../../environments/environment";
 
 interface MenuItem {
   id: string;
@@ -179,14 +180,24 @@ export class SidebarComponent implements OnInit {
         ).sort((a, b) => a.submenu_order - b.submenu_order);
 
         if (accessibleSubmenus.length > 0) {
-          menuItem.children = accessibleSubmenus.map(submenu => ({
-            id: submenu.submenu_code,
-            name: submenu.submenu_name,
-            path: submenu.submenu_route,
-            icon: this.mapIcon(submenu.submenu_icon)
-          }));
+          menuItem.children = accessibleSubmenus.map(submenu => {
+            let path = submenu.submenu_route || '';
+            if (environment.pos && path && !path.startsWith('/backoffice')) {
+              path = `/backoffice${path}`;
+            }
+            return {
+              id: submenu.submenu_code,
+              name: submenu.submenu_name,
+              path: path,
+              icon: this.mapIcon(submenu.submenu_icon)
+            };
+          });
         } else {
-          menuItem.path = menu.menu_route;
+          let path = menu.menu_route || '';
+          if (environment.pos && path && !path.startsWith('/backoffice')) {
+            path = `/backoffice${path}`;
+          }
+          menuItem.path = path;
         }
 
         transformedItems.push(menuItem);

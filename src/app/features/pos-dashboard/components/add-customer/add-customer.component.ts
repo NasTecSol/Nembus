@@ -8,9 +8,12 @@ import {
 import { Store } from '@ngxs/store';
 import { UpdateCustomerInfo, SetCartId } from '../../../../core/store/cart/cart.actions';
 import { CustomerInfo } from '../../../../core/store/cart/cart.model';
+import { CartState } from '../../../../core/store/cart/cart.state';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { CashierSessionService } from '../../../../core/services/cashier-session.service';
+import { HeaderService } from '../../../../core/services/header.service';
 
 @Component({
     selector: 'app-add-customer',
@@ -21,6 +24,7 @@ export class AddCustomerComponent implements OnInit {
     @Input() activeTab!: string | null;
     /** Show the "New Guest Customer" button — controlled by NavPermissionService */
     @Input() canCreateGuest: boolean = false;
+    @Input() canViewList: boolean = false;
     @Output() clearActive = new EventEmitter<void>();
 
     public showCustomers: boolean = true;
@@ -49,16 +53,31 @@ export class AddCustomerComponent implements OnInit {
         private customerService: CustomerService,
         private store: Store,
         private toasty: ToastyService,
-        private cartApi: CartApiService
+        private cartApi: CartApiService,
+        private sessionService: CashierSessionService,
+        private headerService: HeaderService,
+        private translate: TranslateService
     ) {}
 
     ngOnInit(): void {
-        this.isCustomersLoading = true;
-        this.customerService.getAllCustomers().then((data) => {
-            this.customersList = data;
-            this.filteredCustomers = data;
-            this.isCustomersLoading = false;
-        });
+        if (this.canViewList) {
+            this.isCustomersLoading = true;
+            this.customerService.getAllCustomers().then((data) => {
+                const sorted = [...data].sort((a: any, b: any) => {
+                    const typeA = a.customerType?.toLowerCase() === 'guest' ? 1 : 0;
+                    const typeB = b.customerType?.toLowerCase() === 'guest' ? 1 : 0;
+                    return typeB - typeA;
+                });
+                this.customersList = sorted;
+                this.filteredCustomers = sorted;
+                this.isCustomersLoading = false;
+            });
+        } else {
+            this.showCustomers = false;
+            if (this.canCreateGuest) {
+                this.showGuestForm = true;
+            }
+        }
     }
 
     addNewCustomer() {
@@ -83,8 +102,14 @@ export class AddCustomerComponent implements OnInit {
      * then creates a backend cart and links it to the guest.
      */
     async saveGuestCustomer(): Promise<void> {
+        if (!this.sessionService.hasActiveSession()) {
+            this.toasty.warning(this.translate.instant('POS.TOAST.START_SESSION_FIRST'));
+            this.headerService.requestOpenSessionModal();
+            return;
+        }
+
         if (!this.guestForm.name.trim()) {
-            this.toasty.error('Please enter a name for the guest customer');
+            this.toasty.error(this.translate.instant('POS.TOAST.ENTER_GUEST_NAME'));
             return;
         }
 
@@ -101,27 +126,29 @@ export class AddCustomerComponent implements OnInit {
             // 2. Update NGXS customer info
             this.store.dispatch(new UpdateCustomerInfo(guest));
 
-            // 3. Create cart for this guest (pass their API ID as customerId)
-            const cartId = await this.cartApi.createCart({
-                name: guest.name,
-                phone: guest.mobileNo,
-                email: guest.email,
-                customerId: guest.id ?? null,
-            });
+            // Check if a cart is already active (e.g. loaded draft order)
+            const currentCart = this.store.selectSnapshot(CartState.selectCart);
+            const existingCartId = currentCart?.cartId;
 
-            // 4. Store cart ID in NGXS
-            this.store.dispatch(new SetCartId(cartId));
+            if (!existingCartId) {
+                // Create new backend cart only if no cart is currently active
+                const cartId = await this.cartApi.createCart({
+                    name: guest.name,
+                    phone: guest.mobileNo,
+                    email: guest.email,
+                    customerId: guest.id ?? null,
+                });
+                this.store.dispatch(new SetCartId(cartId));
+                await this.refreshCustomerFromCart(cartId, guest);
+            }
 
-            // 5. Refresh cart totals from server
-            await this.refreshCustomerFromCart(cartId, guest);
-
-            this.toasty.success('Guest customer created & cart ready');
+            this.toasty.success(this.translate.instant('POS.TOAST.GUEST_CUSTOMER_ATTACHED'));
             this.showGuestForm = false;
             this.clearActive.emit();
         } catch (err: any) {
-            console.error('❌ Failed to create guest customer:', err);
+            console.error('❌ Failed to attach guest customer:', err);
             this.toasty.error(
-                err?.error?.message ?? 'Failed to create guest customer. Please try again.'
+                err?.error?.message ?? this.translate.instant('POS.TOAST.FAIL_SYNC')
             );
         } finally {
             this.isGuestLoading = false;
@@ -129,6 +156,11 @@ export class AddCustomerComponent implements OnInit {
     }
 
     async saveCustomer() {
+        if (!this.sessionService.hasActiveSession()) {
+            this.toasty.warning(this.translate.instant('POS.TOAST.START_SESSION_FIRST'));
+            this.headerService.requestOpenSessionModal();
+            return;
+        }
         const payload = { ...this.customer };
 
         this.isLoading = true;
@@ -136,32 +168,32 @@ export class AddCustomerComponent implements OnInit {
             // 1. Persist locally
             const saved = this.customerService.addCustomer(payload);
 
-            // 2. Update NGXS customer info so the sidebar name shows
+            // 2. Update NGXS customer info
             this.store.dispatch(new UpdateCustomerInfo(saved));
 
-            // 3. Create the backend cart for this guest
-            const cartId = await this.cartApi.createCart({
-                name: saved.name,
-                phone: saved.mobileNo,
-                email: saved.email,
-            });
+            const currentCart = this.store.selectSnapshot(CartState.selectCart);
+            const existingCartId = currentCart?.cartId;
 
-            // 4. Store the cart ID in NGXS
-            this.store.dispatch(new SetCartId(cartId));
+            if (!existingCartId) {
+                const cartId = await this.cartApi.createCart({
+                    name: saved.name,
+                    phone: saved.mobileNo,
+                    email: saved.email,
+                });
+                this.store.dispatch(new SetCartId(cartId));
+                await this.refreshCustomerFromCart(cartId, saved);
+            }
 
-            // 5. Fetch the created cart to read back guest fields and initial totals
-            await this.refreshCustomerFromCart(cartId, saved);
-
-            this.toasty.success('Customer added & cart created');
+            this.toasty.success(this.translate.instant('POS.TOAST.CUSTOMER_ATTACHED'));
             this.showCustomers = true;
             this.isAddCustomer = false;
 
             // 6. Collapse the customer panel back to cart view
             this.clearActive.emit();
         } catch (err: any) {
-            console.error('❌ Failed to create cart:', err);
+            console.error('❌ Failed to attach customer:', err);
             this.toasty.error(
-                err?.error?.message ?? 'Failed to create cart. Please try again.'
+                err?.error?.message ?? this.translate.instant('POS.TOAST.FAIL_SYNC')
             );
         } finally {
             this.isLoading = false;
@@ -169,30 +201,40 @@ export class AddCustomerComponent implements OnInit {
     }
 
     async onSelectCustomer(customer: any) {
+        if (!this.sessionService.hasActiveSession()) {
+            this.toasty.warning(this.translate.instant('POS.TOAST.START_SESSION_FIRST'));
+            this.headerService.requestOpenSessionModal();
+            return;
+        }
         this.isLoading = true;
         try {
             // Update customer info in store
             this.store.dispatch(new UpdateCustomerInfo(customer));
 
-            // Create cart for the selected customer
-            // Pass customer.id as customer_id — registered customers have a backend ID
-            const cartId = await this.cartApi.createCart({
-                name: customer.name,
-                phone: customer.mobileNo,
-                email: customer.email,
-                customerId: customer.id ?? null,
-            });
-            this.store.dispatch(new SetCartId(cartId));
+            const currentCart = this.store.selectSnapshot(CartState.selectCart);
+            const existingCartId = currentCart?.cartId;
 
-            // Fetch the created cart to read back guest fields and initial totals
-            await this.refreshCustomerFromCart(cartId, customer);
+            if (!existingCartId) {
+                // Create cart for the selected customer
+                // Pass customer.id as customer_id — registered customers have a backend ID
+                const cartId = await this.cartApi.createCart({
+                    name: customer.name,
+                    phone: customer.mobileNo,
+                    email: customer.email,
+                    customerId: customer.id ?? null,
+                });
+                this.store.dispatch(new SetCartId(cartId));
 
-            this.toasty.success('Customer selected & cart created');
+                // Fetch the created cart to read back guest fields and initial totals
+                await this.refreshCustomerFromCart(cartId, customer);
+            }
+
+            this.toasty.success(this.translate.instant('POS.TOAST.CUSTOMER_ATTACHED'));
             this.clearActive.emit();
         } catch (err: any) {
-            console.error('❌ Failed to create cart for customer:', err);
+            console.error('❌ Failed to attach customer:', err);
             this.toasty.error(
-                err?.error?.message ?? 'Failed to create cart. Please try again.'
+                err?.error?.message ?? this.translate.instant('POS.TOAST.FAIL_SYNC')
             );
         } finally {
             this.isLoading = false;
@@ -232,12 +274,17 @@ export class AddCustomerComponent implements OnInit {
 
     searchCustomers() {
         const term = this.searchTerm.toLowerCase();
-        this.filteredCustomers = this.customersList.filter(
+        const filtered = this.customersList.filter(
             (customer) =>
                 customer.name.toLowerCase().includes(term) ||
                 customer.mobileNo.toLowerCase().includes(term) ||
                 (customer.taxNumber &&
                     customer.taxNumber.toLowerCase().includes(term))
         );
+        this.filteredCustomers = filtered.sort((a: any, b: any) => {
+            const typeA = a.customerType?.toLowerCase() === 'guest' ? 1 : 0;
+            const typeB = b.customerType?.toLowerCase() === 'guest' ? 1 : 0;
+            return typeB - typeA;
+        });
     }
 }

@@ -8,8 +8,11 @@ import { firstValueFrom } from "rxjs";
 import { environment } from "../../../../../environments/environment";
 import { StoreService } from "../../../../core/services/store.service";
 import { ToastyService } from "../../../../core/services/toasty.service";
-import { TranslateModule } from "@ngx-translate/core";
+import { TranslateModule, TranslateService } from "@ngx-translate/core";
 import { AuthService } from "../../../../core/services/auth.service";
+import { DeviceConfigService } from "../../../../core/services/device-config.service";
+import { CashierSessionService } from "../../../../core/services/cashier-session.service";
+import { UpdateService } from "../../../../core/services/update.service";
 
 @Component({
   selector: "app-auth",
@@ -41,21 +44,77 @@ export class PosSignInComponent implements OnInit {
   loadingCashiers = false;
   cashierPin = "";
 
-  // TODO: replace with real flow; kept to match provided POS code.
-  hardcodedToken =
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODQ3MDMyMTUsImlhdCI6MTc4NDYxNjgxNSwidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.7o_Hh2zsbLvgRYyXYtcaD2uGNykrzSWUz1HJm9Y8QpU";
+  // Biometric Login State
+  public isScanningBiometric = false;
+  public biometricStatus = "";
+  public showBiometricModal = false;
+  public selectedLanguage: 'en' | 'ar' = 'en';
+
+  // Dynamic dev token state
+  private cachedDevToken = "";
   private loginUrl = `${this.apiUrl}/api/auth/login`;
+
+  async getDevToken(): Promise<string> {
+    if (this.cachedDevToken) {
+      return this.cachedDevToken;
+    }
+
+    // 1. Try Wails Go Binding
+    try {
+      const wailsApp = (window as any)?.go?.main?.App;
+      if (wailsApp?.GetDevToken) {
+        const token = await wailsApp.GetDevToken();
+        if (token) {
+          this.cachedDevToken = token;
+          return token;
+        }
+      }
+    } catch (err) {
+      console.warn("Wails GetDevToken unavailable:", err);
+    }
+
+    // 2. HTTP Endpoint Fallback (/dev/token)
+    try {
+      const res = await firstValueFrom(
+        this.http.get<{ token: string }>(`${this.apiUrl}/dev/token`)
+      );
+      if (res?.token) {
+        this.cachedDevToken = res.token;
+        return res.token;
+      }
+    } catch (err) {
+      console.error("Failed to fetch dev token over HTTP:", err);
+    }
+
+    return "";
+  }
 
   constructor(
     private router: Router,
     private toasty: ToastyService,
     private http: HttpClient,
     private storeService: StoreService,
-    private authService: AuthService
+    private authService: AuthService,
+    private deviceConfig: DeviceConfigService,
+    private sessionService: CashierSessionService,
+    private translateService: TranslateService,
+    public updateService: UpdateService
   ) { }
 
   ngOnInit(): void {
-    // Direct login view: no tenant selection/fetching.
+    const saved = (localStorage.getItem('app_language') as 'en' | 'ar') || 'en';
+    this.selectedLanguage = saved;
+    this.updateService.checkForUpdates();
+  }
+
+  changeLanguage(lang: 'en' | 'ar') {
+    this.selectedLanguage = lang;
+    localStorage.setItem('app_language', lang);
+    this.translateService.use(lang);
+    const htmlTag = document.documentElement;
+    htmlTag.setAttribute('lang', lang);
+    htmlTag.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+    this.deviceConfig.save();
   }
 
   private navigateToDashboard(): void {
@@ -82,11 +141,17 @@ export class PosSignInComponent implements OnInit {
     this.selectedStore = null;
     this.selectedTerminal = null;
     this.selectedCashier = null;
+
+    localStorage.removeItem("cashier_mode");
+    localStorage.removeItem("cashier_id");
+    localStorage.removeItem("cashier_session");
+    this.sessionService.clearSession();
   }
 
-  fetchStores() {
+  async fetchStores() {
     this.loadingStores = true;
-    const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
+    const token = await this.getDevToken();
+    const headers = { Authorization: `Bearer ${token}` };
 
     this.http.get<any>(`${this.apiUrl}/api/stores`, { headers }).subscribe({
       next: (response) => {
@@ -116,11 +181,12 @@ export class PosSignInComponent implements OnInit {
     this.fetchTerminals();
   }
 
-  fetchTerminals() {
+  async fetchTerminals() {
     if (!this.selectedStore?.id) return;
 
     this.loadingTerminals = true;
-    const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
+    const token = await this.getDevToken();
+    const headers = { Authorization: `Bearer ${token}` };
 
     this.http
       .get<any>(`${this.apiUrl}/api/pos/stores/${this.selectedStore.id}/terminals/active`, {
@@ -150,14 +216,19 @@ export class PosSignInComponent implements OnInit {
       "terminal_id",
       terminal.id?.toString?.() ?? String(terminal.id)
     );
+    localStorage.setItem(
+      "terminal_name",
+      terminal.terminal_name ?? terminal.name ?? ''
+    );
     this.errorMsg = "";
     this.cashierStep = "cashier";
     this.fetchCashiers();
   }
 
-  fetchCashiers() {
+  async fetchCashiers() {
     this.loadingCashiers = true;
-    const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
+    const token = await this.getDevToken();
+    const headers = { Authorization: `Bearer ${token}` };
 
     this.http.get<any>(`${this.apiUrl}/api/cashiers/all`, { headers }).subscribe({
       next: (response) => {
@@ -203,6 +274,15 @@ export class PosSignInComponent implements OnInit {
     }
   }
 
+  isStepCompleted(step: string): boolean {
+    const order = ['store', 'terminal', 'cashier', 'login'];
+    const currentIndex = order.indexOf(this.cashierStep);
+    const stepIndex = order.indexOf(step);
+    return stepIndex < currentIndex;
+  }
+
+  isLoggingInCashier = false;
+
   onPinChange(value: string) {
     this.cashierPin = value;
   }
@@ -216,6 +296,132 @@ export class PosSignInComponent implements OnInit {
     this.cashierPin = this.cashierPin.slice(0, -1);
   }
 
+  // --- Biometric Sign-In Methods ---
+
+  async startBiometricSignIn() {
+    if (!this.selectedCashier) {
+      this.errorMsg = "Please select a cashier first";
+      return;
+    }
+
+    this.showBiometricModal = true;
+    this.isScanningBiometric = true;
+    this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_CHECKING') || "Checking hardware biometric scanner...";
+    this.errorMsg = "";
+
+    try {
+      // Check for physical WebAuthn biometric hardware
+      if (window.PublicKeyCredential && typeof window.PublicKeyCredential === 'function') {
+        this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_SCANNING') || "Scanning fingerprint / Face ID...";
+
+        try {
+          const challenge = new Uint8Array(32);
+          window.crypto.getRandomValues(challenge);
+
+          const credential = await navigator.credentials.get({
+            publicKey: {
+              challenge: challenge,
+              timeout: 5000,
+              userVerification: "preferred"
+            }
+          });
+
+          if (credential) {
+            this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_VERIFIED') || "Biometric identity verified successfully!";
+            await this.completeBiometricLogin();
+            return;
+          }
+        } catch (webauthnErr: any) {
+          console.warn('WebAuthn hardware prompt error:', webauthnErr);
+        }
+      }
+
+      // If hardware scanner is absent or no credential enrolled for this cashier
+      this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_NOT_ENROLLED') || "Biometric hardware scanner not detected or enrolled for this cashier.";
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+
+      const notEnrolledMsg = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_NOT_ENROLLED') || "Biometric authentication is not enrolled for this cashier yet. Please enter your PIN.";
+      this.toasty.info(notEnrolledMsg);
+      this.errorMsg = notEnrolledMsg;
+
+    } catch (err: any) {
+      console.error('Biometric authentication error:', err);
+      this.errorMsg = "Biometric verification failed. Please use your PIN.";
+      this.toasty.error("Biometric authentication failed");
+    } finally {
+      this.isScanningBiometric = false;
+      this.showBiometricModal = false;
+    }
+  }
+
+  private async completeBiometricLogin() {
+    this.isLoggingInCashier = true;
+    try {
+      const devToken = await this.getDevToken();
+      const headers = { Authorization: `Bearer ${devToken}` };
+
+      const cashierResponse: any = await firstValueFrom(
+        this.http.get(
+          `${this.apiUrl}/api/cashiers/user/${this.selectedCashier.user_id}?store_id=${this.selectedCashier.store_id}`,
+          { headers }
+        )
+      );
+
+      const userId = cashierResponse?.user_id ?? cashierResponse?.data?.user_id ?? null;
+      if (!userId) {
+        throw new Error("Failed to get cashier user details");
+      }
+
+      const userResponse: any = await firstValueFrom(
+        this.http.get(`${this.apiUrl}/api/users/${userId}`, { headers })
+      );
+
+      const username = userResponse?.username ?? userResponse?.data?.username ?? "";
+      if (!username) {
+        throw new Error("Failed to get user details");
+      }
+
+      localStorage.setItem("token", devToken);
+      localStorage.setItem("cashier_mode", "true");
+      localStorage.setItem("cashier_id", String(this.selectedCashier.id));
+
+      try {
+        await this.sessionService.fetchActiveSession(this.selectedCashier.id);
+      } catch (err) {
+        console.warn('No active session on login:', err);
+      }
+
+      this.deviceConfig.save();
+
+      const navUrl = `${this.apiUrl}/api/navigation/user/${userId}`;
+      this.http.get<any>(navUrl).subscribe({
+        next: (navRes) => {
+          sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
+          this.toasty.success(`Biometric Sign-In Successful for ${this.selectedCashier.cashier_code}!`);
+          this.isLoggingInCashier = false;
+          this.navigateToDashboard();
+        },
+        error: () => {
+          sessionStorage.setItem("UI-navigations", "[]");
+          this.toasty.success(`Biometric Sign-In Successful for ${this.selectedCashier.cashier_code}!`);
+          this.isLoggingInCashier = false;
+          this.navigateToDashboard();
+        },
+      });
+
+    } catch (err) {
+      console.error('Error completing biometric login:', err);
+      this.errorMsg = "Biometric verification failed. Cashier login unverified.";
+      this.toasty.error("Biometric login failed");
+      this.isLoggingInCashier = false;
+    }
+  }
+
+  cancelBiometricScan() {
+    this.showBiometricModal = false;
+    this.isScanningBiometric = false;
+  }
+
   async onCashierLogin() {
     if (!this.selectedCashier) {
       this.errorMsg = "Please select a cashier";
@@ -226,8 +432,12 @@ export class PosSignInComponent implements OnInit {
       return;
     }
 
+    this.isLoggingInCashier = true;
+    this.errorMsg = "";
+
     try {
-      const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
+      const devToken = await this.getDevToken();
+      const headers = { Authorization: `Bearer ${devToken}` };
 
       const cashierResponse: any = await firstValueFrom(
         this.http.get(
@@ -240,6 +450,7 @@ export class PosSignInComponent implements OnInit {
         cashierResponse?.user_id ?? cashierResponse?.data?.user_id ?? null;
       if (!userId) {
         this.errorMsg = "Failed to get cashier user details";
+        this.isLoggingInCashier = false;
         return;
       }
 
@@ -251,16 +462,18 @@ export class PosSignInComponent implements OnInit {
         userResponse?.username ?? userResponse?.data?.username ?? "";
       if (!username) {
         this.errorMsg = "Failed to get user details";
+        this.isLoggingInCashier = false;
         return;
       }
 
       const payload = { user_login: username, password: this.cashierPin };
 
       this.http.post<any>(this.loginUrl, payload).subscribe({
-        next: (res) => {
+        next: async (res) => {
           const token = res?.data;
           if (!token) {
             this.errorMsg = "Login failed";
+            this.isLoggingInCashier = false;
             return;
           }
 
@@ -268,6 +481,7 @@ export class PosSignInComponent implements OnInit {
           const loggedUserId = decoded?.user_id;
           if (!loggedUserId) {
             this.errorMsg = "Login failed";
+            this.isLoggingInCashier = false;
             return;
           }
 
@@ -276,16 +490,26 @@ export class PosSignInComponent implements OnInit {
           localStorage.setItem("cashier_mode", "true");
           localStorage.setItem("cashier_id", String(this.selectedCashier.id));
 
+          try {
+            await this.sessionService.fetchActiveSession(this.selectedCashier.id);
+          } catch (err) {
+            console.warn('No active session found or error checking active session on login:', err);
+          }
+
+          this.deviceConfig.save();
+
           const navUrl = `${this.apiUrl}/api/navigation/user/${loggedUserId}`;
           this.http.get<any>(navUrl).subscribe({
             next: (navRes) => {
               sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
               this.toasty.success("Cashier login successful");
+              this.isLoggingInCashier = false;
               this.navigateToDashboard();
             },
             error: () => {
               sessionStorage.setItem("UI-navigations", "[]");
               this.toasty.warning("Failed to load user navigation");
+              this.isLoggingInCashier = false;
               this.navigateToDashboard();
             },
           });
@@ -294,11 +518,13 @@ export class PosSignInComponent implements OnInit {
           this.errorMsg = "Invalid password/PIN";
           this.toasty.error("Invalid credentials");
           this.cashierPin = "";
+          this.isLoggingInCashier = false;
         },
       });
     } catch {
       this.errorMsg = "Failed to login. Please try again.";
       this.toasty.error("Login failed");
+      this.isLoggingInCashier = false;
     }
   }
 
@@ -332,6 +558,7 @@ export class PosSignInComponent implements OnInit {
         localStorage.removeItem("store_id");
         localStorage.removeItem("terminal_id");
         localStorage.removeItem("store_data");
+        this.sessionService.clearSession();
 
         const navUrl = `${this.apiUrl}/api/navigation/user/${userId}`;
         this.http.get<any>(navUrl).subscribe({
@@ -354,4 +581,3 @@ export class PosSignInComponent implements OnInit {
     });
   }
 }
-

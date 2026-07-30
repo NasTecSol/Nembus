@@ -2,23 +2,25 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
 import { Store } from '@ngxs/store';
 import { CartState } from '../../../../core/store/cart/cart.state';
 import { CartStateModel } from '../../../../core/store/cart/cart.model';
-import { ClearCart } from '../../../../core/store/cart/cart.actions';
-import { Subject, takeUntil } from 'rxjs';
+import { ClearCart, SetOrderId } from '../../../../core/store/cart/cart.actions';
+import { Subject, takeUntil, firstValueFrom } from 'rxjs';
 import { StoreService } from '../../../../core/services/store.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { ToastrService } from 'ngx-toastr';
-import { InvoiceComponent } from '../invoice/invoice.component';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { environment } from '../../../../../environments/environment';
+import { ReceiptPrinterService } from '../../../../core/services/receipt-printer.service';
 
 @Component({
   selector: 'app-checkout',
   standalone: true,
-  imports: [CommonModule, FormsModule, InvoiceComponent, TranslateModule],
-  templateUrl: './checkout.component.html',
+  imports: [CommonModule, FormsModule, TranslateModule],
+  templateUrl: './checkout.component.html'
 })
 export class CheckoutComponent implements OnInit, OnDestroy {
   public cart: CartStateModel | null = null;
@@ -34,17 +36,13 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   // Change due
   public changeDue: number = 0;
 
-  // Print invoice control
-  public showInvoice: boolean = false;
-
-  // Snapshot of cart data captured just before clearing — used by the invoice
-  public cartSnapshot: CartStateModel | null = null;
-
   // Loading state for complete order button
   public isCompletingOrder: boolean = false;
 
   // Default tax rate — used only as fallback before server responds
   private readonly DEFAULT_TAX_RATE = 15;
+
+  private readonly apiUrl = environment.baseUrl;
 
   private destroy$ = new Subject<void>();
 
@@ -54,7 +52,10 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     private storeService: StoreService,
     private cartApi: CartApiService,
     private toasty: ToastrService,
-    private sessionService: CashierSessionService
+    private sessionService: CashierSessionService,
+    private http: HttpClient,
+    private translate: TranslateService,
+    private printerService: ReceiptPrinterService
   ) {}
 
   ngOnInit(): void {
@@ -82,7 +83,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         }
 
         // Auto-select Cash as default
-        const cashOption = this.paymentOptions.find(o => o.name.toLowerCase() === 'cash');
+        const cashOption = this.paymentOptions.find((o: any) => o.name.toLowerCase() === 'cash');
         if (cashOption) {
           this.selectedPaymentMethod = cashOption;
         }
@@ -172,13 +173,14 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   /**
    * Complete the order — runs 3 API calls in sequence:
-   * 1. PATCH /api/orders/{id}/payment-status
-   * 2. PATCH /api/orders/{id}/fulfillment-status  { fulfillment_status: "fulfilled" }
-   * 3. PATCH /api/orders/{id}/status              { order_status: "fulfilled" }
+   * 1. PUT /api/orders/{id}/payment-status
+   * 2. PUT /api/orders/{id}/fulfillment-status
+   * 3. PUT /api/orders/{id}/status
+   * Then fires POST /api/print/receipt for thermal printing.
    */
   async completeOrder(): Promise<void> {
     if (!this.selectedPaymentMethod) {
-      this.toasty.warning('Please select a payment method');
+      this.toasty.warning(this.translate.instant('POS.TOAST.SELECT_PAYMENT_METHOD'));
       return;
     }
 
@@ -186,16 +188,16 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     const total = this.getTotal();
 
     if (tendered < total) {
-      this.toasty.warning('Amount tendered is less than total');
+      this.toasty.warning(this.translate.instant('POS.TOAST.AMOUNT_LESS_THAN_TOTAL'));
       return;
     }
 
     const orderId = this.cart?.orderId;
     if (!orderId) {
       console.warn('⚠️ No order ID found in cart state — skipping status updates');
-      // Still show invoice even without API calls (e.g. offline/dev mode)
-      this.toasty.success('Order completed successfully');
-      this.showInvoice = true;
+      this.toasty.success(this.translate.instant('POS.TOAST.ORDER_SUCCESS'));
+      this.store.dispatch(new ClearCart());
+      this.router.navigate(['/dashboard/items-grid']);
       return;
     }
 
@@ -211,48 +213,116 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       const changeGiven = Math.max(this.changeDue, 0);
       const netDrawerDelta = isCashPayment ? Math.max(paidAmount - changeGiven, 0) : 0;
 
-      // Step 1 → Step 2 → Step 3 (sequential)
+      // Steps 1 → 2 → 3
       await this.cartApi.completeOrder(orderId, paymentStatus, paidAmount, paymentMethod, paymentGateway);
-      if (isCashPayment) {
+
+      // Re-sync session summary from backend to keep drawer in sync with single-counted backend calculations
+      const activeSession = this.sessionService.getActiveSession();
+      if (activeSession?.id) {
+        try {
+          await this.sessionService.fetchSessionSummary(activeSession.id);
+        } catch (err) {
+          console.warn('⚠️ Could not refresh session summary after checkout:', err);
+          if (isCashPayment) {
+            this.sessionService.adjustDrawerAmount(netDrawerDelta);
+          }
+        }
+      } else if (isCashPayment) {
         this.sessionService.adjustDrawerAmount(netDrawerDelta);
       }
 
-      this.toasty.success('Order completed successfully!');
+      this.toasty.success(this.translate.instant('POS.TOAST.ORDER_SUCCESS'));
 
-      // Capture cart data BEFORE clearing — invoice needs it for display
-      this.cartSnapshot = { ...this.cart! };
+      // Capture cart snapshot before clearing
+      const cartSnapshot = { ...this.cart! };
 
-      // Clear cart state now that order is confirmed
+      // Clear cart state
       this.store.dispatch(new ClearCart());
 
-      // Show invoice section so it renders into the DOM before printing
-      this.showInvoice = true;
+      // Fire print request (non-blocking — errors are just warned, not fatal)
+      this.sendPrintReceipt(orderId, cartSnapshot, paidAmount, paymentMethod).catch(err => {
+        console.warn('⚠️ Print request failed (non-fatal):', err);
+        this.toasty.warning(this.translate.instant('POS.TOAST.PRINT_FAILED'));
+      });
 
-      // Wait for Angular to render the invoice, then call window.print()
-      // The main checkout container has print:hidden so it won't appear in the printout
-      // Navigation happens in closeInvoice() after the user dismisses the print dialog
-      setTimeout(() => {
-        window.print();
-      }, 300);
+      // Navigate back to POS immediately
+      this.router.navigate(['/dashboard/items-grid']);
 
     } catch (err: any) {
       console.error('❌ Complete order failed:', err);
-      this.toasty.error(
-        err?.error?.message ?? 'Failed to complete order. Please try again.'
-      );
+      this.toasty.error(this.getErrorMessage(err, 'POS.TOAST.FAIL_COMPLETE_ORDER'));
     } finally {
       this.isCompletingOrder = false;
     }
   }
 
-  closeInvoice(): void {
-    this.showInvoice = false;
-    this.router.navigate(['/dashboard/pos']);
+  /**
+   * Builds the receipt payload and posts it to POST /api/print/receipt.
+   * Reads printer settings from localStorage key `printer_settings`.
+   */
+  private async sendPrintReceipt(
+    orderId: string,
+    cart: CartStateModel,
+    paidAmount: number,
+    paymentMethod: string
+  ): Promise<void> {
+    // ── Org / printer info from localStorage ────────────────────────────────
+    const decoded = (() => {
+      try { return JSON.parse(localStorage.getItem('decoded') ?? '{}'); } catch { return {}; }
+    })();
+    const printerSettings = (() => {
+      try { return JSON.parse(localStorage.getItem('printer_settings') ?? '{}'); } catch { return {}; }
+    })();
+    const session = this.sessionService.getActiveSession();
+
+    const orgId = parseInt(decoded?.organization_id ?? '1', 10);
+    const cashierName = session?.cashier_name ?? decoded?.name ?? 'Cashier';
+    const terminalName = session?.terminal_name ?? localStorage.getItem('terminal_name') ?? 'T-01';
+    const customerName = cart.customer?.name ?? 'Walk-in';
+
+    // ── Printer config ───────────────────────────────────────────────────────
+    const printer = {
+      mode: printerSettings?.mode ?? 'usb',
+      printer_name: printerSettings?.printer_name ?? 'POS-Receipt',
+    };
+
+    // ── Receipt items ────────────────────────────────────────────────────────
+    const items = (cart.items ?? []).map(item => ({
+      name: item.name,
+      qty: item.quantity,
+      price: item.price,
+    }));
+
+    // ── Totals ───────────────────────────────────────────────────────────────
+    const total = cart.totalAmount ?? 0;
+    const taxAmount = cart.taxAmount ?? 0;
+    const subtotal = cart.subTotal ?? 0;
+    const taxRate = subtotal > 0 ? taxAmount / subtotal : 0;
+    const discountAmount = cart.discount ? (subtotal * cart.discount) / 100 : 0;
+
+    const payload = {
+      org_id: orgId,
+      printer,
+      receipt: {
+        receipt_number: orderId,
+        cashier: cashierName,
+        terminal: terminalName,
+        customer: customerName,
+        items,
+        discount: discountAmount,
+        tax_rate: taxRate,
+        paid: paidAmount,
+        payment_method: paymentMethod.toUpperCase(),
+        currency: localStorage.getItem('currency_code') || decoded?.currency_code || '',
+        barcode: orderId,
+      },
+    };
+
+    console.log('🖨️ Sending print receipt payload:', payload);
+    await this.printerService.printReceipt(payload);
   }
 
-  goBack(): void {
-    this.router.navigate(['/dashboard']);
-  }
+
 
   getPaymentIcon(option: any): string {
     return option.icon || 'fa-money-bill';
@@ -260,5 +330,21 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   getPaymentName(option: any): string {
     return option.name || 'Unknown';
+  }
+
+  private getErrorMessage(err: any, fallbackKey: string): string {
+    const serverMsg = err?.error?.message;
+    if (serverMsg) {
+      if (this.translate.currentLang === 'ar') {
+        const lower = serverMsg.toLowerCase();
+        if (lower.includes('stock') || lower.includes('insufficient')) return 'الكمية المطلوبة غير متوفرة في المخزون';
+        if (lower.includes('session')) return 'جلسة أمين الصندوق غير نشطة أو مغلقة';
+        if (lower.includes('customer')) return 'يرجى تحديد عميل أولاً';
+        if (lower.includes('cart')) return 'حدث خطأ في السلة أو السلة غير موجودة';
+        return 'فشل الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
+      }
+      return serverMsg;
+    }
+    return this.translate.instant(fallbackKey);
   }
 }

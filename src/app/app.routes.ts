@@ -51,6 +51,11 @@ export const routes: Routes = environment.pos
           ),
       },
       {
+        path: "",
+        pathMatch: "full",
+        redirectTo: "auth/login",
+      },
+      {
         path: "**",
         redirectTo: "auth/login",
       },

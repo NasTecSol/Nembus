@@ -42,11 +42,11 @@ export class AuthService {
    * Logout and clear session data (POS + BOFC safe)
    */
   logout(): void {
-    // Auth
+    // Auth & JWT
     localStorage.removeItem('token');
     localStorage.removeItem('decoded');
 
-    // Cashier session
+    // Cashier session & drawer info
     localStorage.removeItem('cashier_mode');
     localStorage.removeItem('cashier_id');
     localStorage.removeItem('tenantLogo');
@@ -57,19 +57,26 @@ export class AuthService {
     localStorage.removeItem('lang');
     localStorage.removeItem('sessionExpiration');
 
+    localStorage.removeItem('cashier_name');
+    localStorage.removeItem('cashier_session');
+    localStorage.removeItem('cashier_drawer_amount');
 
-    // Store/terminal
+    // Store & terminal metadata
     localStorage.removeItem('store_id');
     localStorage.removeItem('store_data');
     localStorage.removeItem('terminal_id');
+    localStorage.removeItem('terminal_name');
+    localStorage.removeItem('currency_code');
 
-    // Navigation
+    // Permissions & navigation
     sessionStorage.removeItem('UI-navigations');
 
-    // NGXS persisted state (cart, cart_visible) — must be cleared so the
-    // next user doesn't see the previous user's customer / items / cart ID
+    // NGXS persisted state (cart, restaurant_order, cart_visible)
     sessionStorage.removeItem('cart');
+    sessionStorage.removeItem('restaurant_order');
     sessionStorage.removeItem('cart_visible');
+    localStorage.removeItem('cart');
+    localStorage.removeItem('restaurant_order');
 
     // Redirect URL
     localStorage.removeItem('redirect_url');

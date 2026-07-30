@@ -1,13 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { Store } from '@ngxs/store';
-import { Inject } from '@angular/core';
-
-import { ClearCart } from '../../../../core/store/cart/cart.actions';
 import { TranslateModule } from '@ngx-translate/core';
 
 @Component({
   selector: 'app-confirm-modal',
+  standalone: true,
   imports: [CommonModule, TranslateModule],
   templateUrl: './confirm-modal.component.html',
 })
@@ -16,17 +13,16 @@ export class ConfirmModalComponent {
   @Input() title = '';
   @Input() message = '';
   @Output() close = new EventEmitter<void>();
+  @Output() confirmEmpty = new EventEmitter<void>();
+  @Output() confirmDraft = new EventEmitter<void>();
 
-  constructor(private store: Store) {}
- 
-  
   makeDraftOrder() {
-    this.store.dispatch(new ClearCart());
+    this.confirmDraft.emit();
     this.close.emit();
   }
 
   emptyCart() {
-    this.store.dispatch(new ClearCart());
+    this.confirmEmpty.emit();
     this.close.emit(); 
   }
 }

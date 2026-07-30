@@ -93,7 +93,10 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
       },
       {
         path: "dashboard-stores",
-        component: DashboardStoreComponent,
+        loadComponent: () =>
+          import("../dashboard/components/store-dashboard/store-dashboard.component").then(
+            (m) => m.StoreDashboardComponent
+          ),
       },
       {
         path: "admin",
