@@ -6,6 +6,8 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { PosTransactionService, PosTransaction } from '../../../../../core/services/pos-transaction.service';
 import { CashierSessionService } from '../../../../../core/services/cashier-session.service';
 
+import { parseUtcDate } from '../../../../../core/utils/date-time.utils';
+
 @Component({
     selector: 'app-bills-list',
     imports: [CommonModule, FormsModule, BillSidebarComponent, TranslateModule],
@@ -52,11 +54,13 @@ export class BillsListComponent implements OnInit {
     }
 
     formatAmount(amount: number): string {
-        return amount.toFixed(2) + ' SAR';
+        return (amount ?? 0).toFixed(2) + ' SAR';
     }
 
     formatDate(dateStr: string): string {
-        const d = new Date(dateStr);
+        if (!dateStr) return '';
+        const d = parseUtcDate(dateStr);
+        if (!d) return dateStr || 'N/A';
         const pad = (n: number) => String(n).padStart(2, '0');
         return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }

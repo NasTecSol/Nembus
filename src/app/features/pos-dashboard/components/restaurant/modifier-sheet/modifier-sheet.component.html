@@ -1,0 +1,96 @@
+<div *ngIf="isVisible && item" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4 transition-opacity">
+  <!-- Modal Card / Sheet -->
+  <div class="w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-white border border-gray-100 p-6 shadow-2xl text-gray-800 max-h-[90vh] flex flex-col">
+    
+    <!-- Header -->
+    <div class="flex items-start justify-between pb-4 border-b border-gray-100">
+      <div>
+        <h2 class="text-lg font-bold text-gray-900">{{ item.name }}</h2>
+        <p class="text-xs text-gray-500 mt-0.5">{{ item.description || 'Customize your item options' }}</p>
+      </div>
+      <button 
+        (click)="onCancel()"
+        class="rounded-full bg-gray-100 p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-200 transition-colors">
+        <i class="fas fa-times text-sm"></i>
+      </button>
+    </div>
+
+    <!-- Scrollable Content: Modifiers & Notes -->
+    <div class="my-4 overflow-y-auto space-y-5 pr-1 flex-1">
+      
+      <!-- Modifiers List -->
+      <div *ngIf="modifiers.length > 0">
+        <h3 class="text-xs font-bold text-primary uppercase tracking-wider mb-3">Customizations & Add-ons</h3>
+        <div class="space-y-2">
+          <div 
+            *ngFor="let mod of modifiers"
+            (click)="toggleModifier(mod)"
+            [class]="isModifierSelected(mod.id) ? 'bg-primary/10 border-primary text-primary' : 'bg-gray-50 border-gray-200 text-gray-700 hover:border-gray-300'"
+            class="flex items-center justify-between rounded-xl border p-3 cursor-pointer transition-all">
+            
+            <div class="flex items-center gap-3">
+              <div 
+                [class]="isModifierSelected(mod.id) ? 'bg-primary text-white border-primary' : 'border-gray-300 bg-white'"
+                class="w-5 h-5 rounded-md border flex items-center justify-center transition-colors">
+                <i *ngIf="isModifierSelected(mod.id)" class="fas fa-check text-xs"></i>
+              </div>
+              <span class="text-xs font-semibold">{{ mod.modifier_name }}</span>
+            </div>
+
+            <span class="text-xs font-bold text-primary">
+              +SAR {{ mod.price_adjustment }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="modifiers.length === 0" class="py-4 text-center text-xs text-gray-400 italic">
+        No extra modifiers for this item.
+      </div>
+
+      <!-- Kitchen Notes -->
+      <div>
+        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Special Instructions / Notes</h3>
+        <textarea 
+          [(ngModel)]="notes"
+          rows="2"
+          placeholder="e.g. Extra sauce, no onions, well done..."
+          class="w-full rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-800 placeholder-gray-400 focus:border-primary focus:bg-white focus:outline-none transition-colors">
+        </textarea>
+      </div>
+
+      <!-- Quantity Selector -->
+      <div class="flex items-center justify-between pt-2">
+        <span class="text-xs font-bold text-gray-700">Quantity</span>
+        <div class="flex items-center gap-3 bg-gray-100 border border-gray-200 rounded-xl p-1">
+          <button 
+            (click)="decrementQty()"
+            class="w-8 h-8 rounded-lg bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 flex items-center justify-center font-bold">
+            <i class="fas fa-minus text-xs"></i>
+          </button>
+          <span class="w-6 text-center text-sm font-bold text-gray-800">{{ quantity }}</span>
+          <button 
+            (click)="incrementQty()"
+            class="w-8 h-8 rounded-lg bg-primary text-white hover:bg-primary/90 flex items-center justify-center font-bold">
+            <i class="fas fa-plus text-xs"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer Actions -->
+    <div class="pt-4 border-t border-gray-100 flex items-center gap-3">
+      <button 
+        (click)="onCancel()"
+        class="w-1/3 rounded-xl border border-gray-200 bg-white py-3 text-xs font-bold text-gray-600 hover:bg-gray-50 transition-colors">
+        Cancel
+      </button>
+      <button 
+        (click)="onConfirm()"
+        class="w-2/3 rounded-xl bg-primary py-3 text-xs font-bold text-white hover:bg-primary/90 shadow-md transition-all flex items-center justify-center gap-2">
+        <span>Add to Order</span>
+        <span class="font-extrabold text-sm">• SAR {{ grandTotal.toFixed(2) }}</span>
+      </button>
+    </div>
+  </div>
+</div>

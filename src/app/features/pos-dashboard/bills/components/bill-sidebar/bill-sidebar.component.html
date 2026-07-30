@@ -156,9 +156,14 @@
             <span class="block mt-3">{{ 'POS.BILLS.EDIT_BILL' | translate }}</span>
           </button>
 
-          <button class="btn-tab-discounts relative btn-inactive">
-            <span class="block"><i class="fa fa-print text-xl"></i></span>
-            <span class="block mt-3">{{ 'POS.BILLS.PRINT' | translate }}</span>
+          <button
+            (click)="printBill()"
+            [disabled]="isPrinting"
+            class="btn-tab-discounts relative hover:bg-gray-100 cursor-pointer transition-colors text-gray-700 disabled:opacity-50">
+            <span class="block">
+              <i class="fa text-xl text-primary" [class.fa-print]="!isPrinting" [class.fa-spinner]="isPrinting" [class.animate-spin]="isPrinting"></i>
+            </span>
+            <span class="block mt-3 font-semibold">{{ isPrinting ? 'Printing...' : ('POS.BILLS.PRINT' | translate) }}</span>
           </button>
         </div>
 

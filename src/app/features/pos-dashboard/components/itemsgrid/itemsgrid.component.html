@@ -1,4 +1,4 @@
-<div class="mx-4">
+<div class="mx-4" *ngIf="canAccessItems; else restrictedItemsGrid">
 
   <!-- Dynamic Grid: Full width when cart closed, 75% when cart open -->
   <div class="grid gap-5 items-start"
@@ -741,3 +741,11 @@
     </div>
   </div>
 </div>
+
+<ng-template #restrictedItemsGrid>
+  <div class="m-6 rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm">
+    <i class="fas fa-lock mb-4 text-5xl text-slate-300"></i>
+    <h3 class="mb-2 text-xl font-bold text-gray-800">{{ 'POS.DASHBOARD_HOME.ACCESS_RESTRICTED' | translate }}</h3>
+    <p class="text-slate-500">{{ 'POS.DASHBOARD_HOME.ACCESS_RESTRICTED_DESC' | translate }}</p>
+  </div>
+</ng-template>

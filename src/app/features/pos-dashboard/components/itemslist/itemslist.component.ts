@@ -21,8 +21,9 @@ import { CartUIService } from '../../../../core/services/cart-ui.service';
 import { HeaderService } from '../../../../core/services/header.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
-import { ToastrService } from 'ngx-toastr';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
+import { NavPermissionService } from '../../../../core/services/nav-permission.service';
+import { ToastrService } from 'ngx-toastr';
 
 @Component({
   selector: 'app-itemslist',
@@ -43,6 +44,7 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
   public barcodeMode: 'manual' | 'scanner' = 'scanner';
   // Cart visibility state
   public isCartVisible: boolean = false;
+  public canAccessItems: boolean = false;
   private subscriptions: Subscription[] = [];
   private destroy$ = new Subject<void>();
   private isProcessingScan = false;
@@ -58,10 +60,13 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
     private cartApi: CartApiService,
     private sessionService: CashierSessionService,
     private toasty: ToastrService,
-    private translate: TranslateService
+    private translate: TranslateService,
+    private navPermission: NavPermissionService
   ) { }
 
   ngOnInit() {
+    this.canAccessItems = this.navPermission.canAccessItems();
+
     this.store
       .select(CartState.selectCart)
       .pipe(takeUntil(this.destroy$))

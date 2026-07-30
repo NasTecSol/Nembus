@@ -9,11 +9,12 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { AuthService } from './core/services/auth.service';
 import { CashierSessionService } from './core/services/cashier-session.service';
+import { PrinterErrorModalComponent } from './shared/printer-error-modal/printer-error-modal.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet],
+  imports: [CommonModule, RouterOutlet, PrinterErrorModalComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
 })
@@ -59,8 +60,8 @@ export class AppComponent implements OnInit {
           await this.waitForBackend();
           if (this.authService.isLoggedIn()) {
             console.log('User already logged in — preserving session.');
-            const currentUrl = this.router.url;
-            if (currentUrl === '/' || currentUrl === '/auth/login') {
+            const currentPath = window.location.pathname;
+            if (currentPath === '/' || currentPath === '/auth/login' || currentPath === '') {
               await this.router.navigate(['/dashboard']);
             }
           } else {
@@ -79,8 +80,8 @@ export class AppComponent implements OnInit {
         // Web mode fallback
         if (this.authService.isLoggedIn()) {
           console.log('User already logged in in POS mode — preserving session.');
-          const currentUrl = this.router.url;
-          if (currentUrl === '/' || currentUrl === '/auth/login') {
+          const currentPath = window.location.pathname;
+          if (currentPath === '/' || currentPath === '/auth/login' || currentPath === '') {
             await this.router.navigate(['/dashboard']);
           }
         } else {

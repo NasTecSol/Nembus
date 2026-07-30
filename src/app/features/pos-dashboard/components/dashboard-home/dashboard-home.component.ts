@@ -65,6 +65,7 @@ export class DashboardHomeComponent implements OnInit {
   // Permissions
   public canAccessSessionHistory: boolean = false;
   public canActivateSession: boolean = false;
+  public canAccessItems: boolean = false;
 
   // Quick stats
   public quickStats: QuickStat[] = [];
@@ -88,6 +89,7 @@ export class DashboardHomeComponent implements OnInit {
   public isLoading: boolean = true;
   public availableSalesModes: Array<'retail' | 'wholesale'> = [];
   public selectedSalesMode: SalesMode = 'all';
+  public isRestaurantMode: boolean = false;
 
   private subscriptions: Subscription[] = [];
   private durationInterval: any;
@@ -106,6 +108,13 @@ export class DashboardHomeComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     this.canAccessSessionHistory = this.navPermission.hasAccess('session_history');
     this.canActivateSession = this.navPermission.hasAccess('active_sessions');
+    this.canAccessItems = this.navPermission.canAccessItems();
+    this.isRestaurantMode = this.storeService.isRestaurantMode();
+    this.subscriptions.push(
+      this.storeService.isRestaurantMode$.subscribe(isRest => {
+        this.isRestaurantMode = isRest;
+      })
+    );
     this.initializeSalesModes();
     await this.loadDashboardData();
     this.initializeQuickStats();
@@ -540,20 +549,48 @@ export class DashboardHomeComponent implements OnInit {
    * Navigation methods
    */
   navigateToItems(mode: SalesMode = this.selectedSalesMode): void {
+    if (this.isRestaurantMode) {
+      this.startDineIn();
+      return;
+    }
     this.storeService.setSalesMode(mode);
     this.headerService.setActiveTab('items');
     this.headerService.setItemViewMode('grid');
     this.router.navigate(['/dashboard/items-grid']);
   }
 
+  startDineIn(): void {
+    if (!this.canAccessItems) return;
+    if (!this.hasActiveSession) {
+      this.openStartSessionModal();
+      return;
+    }
+    this.headerService.setActiveTab('items');
+    this.router.navigate(['/dashboard/restaurant-tables']);
+  }
+
+  startTakeaway(): void {
+    if (!this.canAccessItems) return;
+    if (!this.hasActiveSession) {
+      this.openStartSessionModal();
+      return;
+    }
+    this.headerService.setActiveTab('items');
+    this.router.navigate(['/dashboard/restaurant-menu'], { queryParams: { type: 'takeaway' } });
+  }
+
   selectSalesMode(mode: 'retail' | 'wholesale'): void {
+    if (!this.canAccessItems) {
+      return;
+    }
+
     // Clicking the active mode again deselects it → back to 'all'
     const isDeselection = this.selectedSalesMode === mode;
     const next = isDeselection ? 'all' : mode;
     this.storeService.setSalesMode(next);
     
-    // Only navigate to items grid page on selection (not deselection)
-    if (!isDeselection) {
+    // Only navigate to items grid page on selection if user has an active session
+    if (!isDeselection && this.hasActiveSession) {
       this.headerService.setActiveTab('items');
       this.headerService.setItemViewMode('grid');
       this.router.navigate(['/dashboard/items-grid']);
@@ -561,7 +598,7 @@ export class DashboardHomeComponent implements OnInit {
   }
 
   hasMode(mode: 'retail' | 'wholesale'): boolean {
-    return this.availableSalesModes.includes(mode);
+    return this.canAccessItems && this.availableSalesModes.includes(mode);
   }
 
   isModeSelected(mode: 'retail' | 'wholesale'): boolean {

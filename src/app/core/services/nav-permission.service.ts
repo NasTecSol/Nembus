@@ -52,6 +52,10 @@ export class NavPermissionService {
     return this.hasAnyAccess(['process_sale', 'WHOLESALE', 'RETAILS', 'RESTURANT']);
   }
 
+  canAccessRestaurant(): boolean {
+    return this.hasAnyAccess(['RESTURANT', 'process_sale']);
+  }
+
   /** Cash Collection / Cash Register hamburger item */
   canAccessCashRegister(): boolean {
     return this.hasAccess('CASH_REGISTER');

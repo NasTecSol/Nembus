@@ -16,6 +16,7 @@ import { Subscription } from 'rxjs';
 import { HeaderService } from '../../../../core/services/header.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
+import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 
 interface Category {
     id: number;
@@ -82,6 +83,7 @@ public selectedSubcategory: any = null;
 
     // Cart visibility state
     public isCartVisible: boolean = false;
+    public canAccessItems: boolean = false;
     public selectedDetailVariant: any = null
 
     // Detail panel state
@@ -104,10 +106,13 @@ public selectedSubcategory: any = null;
         private cartApi: CartApiService,
         private headerService: HeaderService,
         private sessionService: CashierSessionService,
-        private translate: TranslateService
+        private translate: TranslateService,
+        private navPermission: NavPermissionService
     ) {}
 
     async ngOnInit(): Promise<void> {
+        this.canAccessItems = this.navPermission.canAccessItems();
+
         // Ensure ProductService has the latest store_id
         const storeId = this.productService.getStoreId();
         console.log('📍 ItemsGrid initialized with store_id:', storeId);

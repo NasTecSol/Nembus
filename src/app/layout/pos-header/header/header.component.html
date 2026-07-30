@@ -96,9 +96,9 @@
         />
       </div>
 
-      <!-- Item View Switcher (only when user can access items) -->
+      <!-- Item View Switcher (only when user can access items and not in restaurant mode) -->
       <div
-        *ngIf="canAccessItems && !isDashboardHomeRoute && activeTab === 'items'"
+        *ngIf="canAccessItems && !isDashboardHomeRoute && activeTab === 'items' && !isRestaurantMode"
         role="tablist"
         class="flex items-center h-9 sm:h-9.5 rounded-lg border border-primary/30 overflow-hidden bg-white shrink-0"
       >
@@ -137,7 +137,7 @@
 
       <!-- Main Tab Switcher -->
       <div role="tablist" class="flex items-center h-9 sm:h-9.5 rounded-lg border border-primary/30 overflow-hidden bg-white text-xs sm:text-sm font-medium shrink-0">
-        <!-- Items Tab -->
+        <!-- Items / Menu Tab -->
         <a
           *ngIf="canAccessItems"
           role="tab"
@@ -148,7 +148,7 @@
           }"
           (click)="navigateToItemsDefault()"
         >
-          <span>{{ 'POS.HEADER.ITEMS' | translate }}</span>
+          <span>{{ isRestaurantMode ? 'Menu' : ('POS.HEADER.ITEMS' | translate) }}</span>
         </a>
 
         <!-- Bills Tab -->
@@ -166,9 +166,9 @@
         </a>
       </div>
 
-      <!-- Dynamic Price List Tabs (Retail/Wholesale/Promotional) -->
+      <!-- Dynamic Price List Tabs (Retail/Wholesale/Promotional — hidden in restaurant mode) -->
       <div
-        *ngIf="!isDashboardHomeRoute && activeTab === 'items' && priceListTabs.length > 0"
+        *ngIf="!isDashboardHomeRoute && activeTab === 'items' && priceListTabs.length > 0 && !isRestaurantMode"
         role="tablist"
         class="flex items-center h-9 sm:h-9.5 rounded-lg border border-primary/30 overflow-hidden bg-white text-xs font-medium shrink-0"
       >
@@ -207,7 +207,7 @@
 
       <!-- Cart Button (Icon-only below 979px) -->
       <div
-        *ngIf="canAccessItems && !isDashboardHomeRoute && activeTab === 'items'"
+        *ngIf="canAccessItems && !isDashboardHomeRoute && !isRestaurantTablesRoute && activeTab === 'items'"
         role="tablist"
         class="flex items-center h-9 sm:h-9.5 shrink-0"
       >
