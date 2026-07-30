@@ -385,7 +385,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.cartUIService.clearState();
     this.headerService.setActiveTab('items');
     this.isDropdownOpen = false;
-    this.router.navigateByUrl('/login', { replaceUrl: true });
+    this.router.navigateByUrl('/auth/login', { replaceUrl: true });
   }
 
   private syncHeaderStateWithRoute(rawUrl: string): void {

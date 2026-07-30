@@ -13,6 +13,11 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
     canActivateChild: [AuthGuard],
     children: [
       {
+        path: "",
+        pathMatch: "full",
+        redirectTo: "dashboard",
+      },
+      {
         path: "dashboard",
         loadChildren: () =>
           import("../dashboard/dashboard.module").then(
@@ -227,6 +232,10 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
           import("../admin/admin.module").then(
             (m) => m.AdminModule
           ),
+      },
+      {
+        path: "**",
+        redirectTo: "dashboard",
       },
     ],
   },
