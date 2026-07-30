@@ -19,12 +19,16 @@ import { AuthService } from '../../../core/services/auth.service';
 import { StoreService, PriceListTab } from '../../../core/services/store.service';
 import { CashierSessionService } from '../../../core/services/cashier-session.service';
 import { CartUIService } from '../../../core/services/cart-ui.service';
+import { DeviceConfigService } from '../../../core/services/device-config.service';
 import { CartState } from '../../../core/store/cart/cart.state';
 import { ClearCart } from '../../../core/store/cart/cart.actions';
+import { ClearRestaurantOrder } from '../../../core/store/restaurant/restaurant-order.actions';
 import { CloseSessionModalComponent } from "../../../features/pos-dashboard/components/close-session-modal/close-session-modal.component";
 import { CashierSessionModalComponent } from "../../../features/pos-dashboard/components/cashier-session-modal/cashier-session-modal.component";
 import { NavMenuItem, NavPermissionService } from '../../../core/services/nav-permission.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { ToastrService } from 'ngx-toastr';
+import { RestaurantOrderState } from '../../../core/store/restaurant/restaurant-order.state';
 
 @Component({
   selector: 'app-header',
@@ -52,6 +56,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   public showCloseSessionModal: boolean = false;
   public isCheckingSession: boolean = false;
   public isDashboardHomeRoute: boolean = false;
+  public isRestaurantTablesRoute: boolean = false;
   public selectedLanguage: 'en' | 'ar' = 'en';
   public isLanguageDropdownOpen: boolean = false;
   public isCashierMode: boolean = false;
@@ -63,6 +68,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   public canCloseSession: boolean = true;
   public canAccessCashRegister: boolean = true;
   public hamburgerMenuItems: NavMenuItem[] = [];
+  public isRestaurantMode: boolean = false;
   @ViewChild('searchInput') private searchInputRef?: ElementRef<HTMLInputElement>;
 
   private subscription: Subscription[] = [];
@@ -78,6 +84,8 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     private store: Store,
     private navPermission: NavPermissionService,
     private translateService: TranslateService,
+    private deviceConfig: DeviceConfigService,
+    private toasty: ToastrService,
     @Inject(DOCUMENT) private document: Document
   ) {}
 
@@ -85,9 +93,31 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.initializeLanguage();
     this.loadPermissions();
     this.syncHeaderStateWithRoute(this.router.url);
-    this.isCashierMode = this.authService.isCashierMode();
+    this.isCashierMode = this.authService.isCashierMode() && !!this.authService.getToken();
     this.hasActiveSession = this.sessionService.hasActiveSession();
     this.drawerAmount = this.sessionService.getDrawerAmount();
+    this.isRestaurantMode = this.storeService.isRestaurantMode();
+
+    this.subscription.push(
+      this.storeService.isRestaurantMode$.subscribe(isRest => {
+        this.isRestaurantMode = isRest;
+      })
+    );
+
+    if (this.isCashierMode && !this.hasActiveSession && this.sessionService.getCashierId()) {
+      this.sessionService.fetchActiveSession().then(session => {
+        if (session) {
+          this.hasActiveSession = true;
+          this.drawerAmount = this.sessionService.getDrawerAmount();
+        }
+      }).catch(() => {});
+    }
+
+    this.subscription.push(
+      this.headerService.openSessionModalRequest$.subscribe(() => {
+        this.showSessionModal = true;
+      })
+    );
 
     this.subscription.push(
       this.router.events
@@ -144,10 +174,21 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
       })
     );
 
-    // Subscribe to cart item count
+    // Subscribe to cart item count (retail)
     this.subscription.push(
       this.store.select(CartState.selectCart).subscribe(cart => {
-        this.cartItemCount = cart.totalQuantity || 0;
+        if (!this.isRestaurantMode) {
+          this.cartItemCount = cart.totalQuantity || 0;
+        }
+      })
+    );
+
+    // Subscribe to restaurant order item count
+    this.subscription.push(
+      this.store.select(RestaurantOrderState.selectTotalQuantity).subscribe((count: any) => {
+        if (this.isRestaurantMode) {
+          this.cartItemCount = (count as number) || 0;
+        }
       })
     );
 
@@ -162,6 +203,19 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
         this.drawerAmount = amount;
       })
     );
+  }
+
+  get displayUserName(): string {
+    const session = this.sessionService.getActiveSession();
+    if (this.isCashierMode && session) {
+      return session.cashier_code || session.cashier_name || 'Cashier';
+    }
+    const decoded = this.authService.getDecodedToken();
+    return decoded?.username || decoded?.user_login || 'User';
+  }
+
+  get displayUserRole(): string {
+    return this.isCashierMode ? 'Cashier' : 'Administrator';
   }
 
   ngAfterViewInit(): void {
@@ -220,6 +274,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.isLanguageDropdownOpen = false;
     localStorage.setItem('app_language', language);
     this.applyLanguageSettings(language);
+    this.deviceConfig.save();
   }
 
   navigateToHome(): void {
@@ -229,8 +284,12 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
 
   navigateToItemsDefault(): void {
     this.headerService.setActiveTab('items');
-    this.headerService.setItemViewMode('grid');
-    this.router.navigate(['/dashboard/items-grid']);
+    if (this.isRestaurantMode) {
+      this.router.navigate(['/dashboard/restaurant-tables']);
+    } else {
+      this.headerService.setItemViewMode('grid');
+      this.router.navigate(['/dashboard/items-grid']);
+    }
   }
 
   navigateToWholesale(): void {
@@ -238,230 +297,116 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.router.navigate(['/dashboard/wholesale']);
   }
 
-  /**
-   * Set active price list tab
-   */
-  setPriceListTab(priceList: PriceListTab): void {
-    this.storeService.setActivePriceList(priceList);
-  }
-  /**
-   * Handle session closed - show summary then options
-   */
-  onSessionClosed(summary: any): void {
-    console.log('✅ Session closed, summary:', summary);
-    
-    // Auto-close cart when session is closed
-    if (this.isCartVisible) {
-      console.log('🔒 Auto-closing cart after session close');
-      this.cartUIService.hideCart();
-    }
+  isPriceListTabActive(priceListTab: PriceListTab): boolean {
+    return this.activePriceListTab?.id === priceListTab.id;
   }
 
-  /**
-   * Handle close modal (non-destructive - just closes modal)
-   */
-  onCloseSessionModal(): void {
-    console.log('ℹ️ Close session modal closed');
-    this.showCloseSessionModal = false;
-  }
-  /**
-   * Check if a price list tab is active
-   */
-  isPriceListTabActive(priceList: PriceListTab): boolean {
-    return this.activePriceListTab?.id === priceList.id;
+  setPriceListTab(priceListTab: PriceListTab): void {
+    this.storeService.setActivePriceList(priceListTab);
   }
 
-  /**
-   * Open cart with session check
-   */
-  async openCart(): Promise<void> {
-    console.log('🛒 Opening cart...');
-
-    // If not in cashier mode, open cart immediately
-    if (!this.authService.isCashierMode()) {
-      console.log('ℹ️ Not in cashier mode, opening cart directly');
-      this.cartUIService.showCart();
+  openCart(): void {
+    if (!this.hasActiveSession) {
+      this.toasty.warning('Please start a session first');
+      this.headerService.requestOpenSessionModal();
       return;
     }
-
-    // Check if already has active session in cache
-    if (this.sessionService.hasActiveSession()) {
-      console.log('✅ Active session found in cache, opening cart');
-      this.cartUIService.showCart();
-      return;
-    }
-
-    // Check session from API
-    this.isCheckingSession = true;
-    try {
-      const session = await this.sessionService.hasActiveSession();
-
-      if (session) {
-        console.log('✅ Active session verified, opening cart');
-        this.cartUIService.showCart();
-      } else {
-        console.log('⚠️ No active session, showing session modal');
-        this.showSessionModal = true;
-      }
-    } catch (error) {
-      console.error('❌ Error checking session:', error);
-      // On error, show session modal
-      this.showSessionModal = true;
-    } finally {
-      this.isCheckingSession = false;
-    }
+    this.cartUIService.showCart();
   }
 
-  /**
-   * Close cart
-   */
   closeCart(): void {
     this.cartUIService.hideCart();
   }
 
-  /**
-   * Handle session started
-   */
-  onSessionStarted(session: any): void {
-    console.log('✅ Session started, opening cart');
-    this.showSessionModal = false;
-    this.cartUIService.showCart();
-  }
-
-  /**
-   * Handle session start cancelled
-   */
-  onSessionStartCancelled(): void {
-    console.log('ℹ️ Session start cancelled');
-    this.showSessionModal = false;
-  }
-
-  /**
-   * Open close session modal (for cashiers)
-   */
   openCloseSessionModal(): void {
-    this.isDropdownOpen = false;
-    
-    if (!this.authService.isCashierMode()) {
-      console.warn('⚠️ Not in cashier mode, cannot close session');
-      return;
-    }
     this.showCloseSessionModal = true;
+    this.isDropdownOpen = false;
   }
 
+  onSessionStarted(session: any): void {
+    this.showSessionModal = false;
+    this.hasActiveSession = true;
+    this.drawerAmount = this.sessionService.getDrawerAmount();
+  }
 
-  /**
-   * Start new session after closing
-   */
+  onSessionStartCancelled(): void {
+    this.showSessionModal = false;
+  }
+
+  onSessionClosed(result: any): void {
+    this.hasActiveSession = false;
+    this.drawerAmount = 0;
+    this.store.dispatch(new ClearCart());
+    this.cartUIService.hideCart();
+  }
+
   onStartNewSession(): void {
     this.showCloseSessionModal = false;
-    window.location.reload();
+    this.showSessionModal = true;
   }
 
-  /**
-   * Logout after closing session
-   */
   onLogoutAfterClose(): void {
     this.showCloseSessionModal = false;
     this.logout();
   }
 
-  /**
-   * Close session modal cancelled
-   */
   onCloseSessionCancelled(): void {
     this.showCloseSessionModal = false;
   }
 
-  /**
-   * Logout
-   */
   logout(): void {
-    // Reset NGXS cart in memory first (sessionStorage copy is wiped by authService.logout())
     this.store.dispatch(new ClearCart());
+    this.store.dispatch(new ClearRestaurantOrder());
+    this.cartUIService.hideCart();
     this.authService.logout();
-    this.storeService.clearStoreData();
     this.sessionService.clearSession();
-    this.cartUIService.clearState();
-    this.headerService.setActiveTab('items');
-    this.isDropdownOpen = false;
-    this.router.navigateByUrl('/login', { replaceUrl: true });
+    this.router.navigate(['/auth/login']);
   }
 
-  private syncHeaderStateWithRoute(rawUrl: string): void {
-    const url = this.normalizeRoute(rawUrl);
-    this.isDashboardHomeRoute = url === '/dashboard';
+  private syncHeaderStateWithRoute(url: string): void {
+    const cleanUrl = (url || '').split('?')[0].split('#')[0];
+    this.isDashboardHomeRoute = cleanUrl === '/dashboard' || cleanUrl === '/dashboard/';
+    this.isRestaurantTablesRoute = cleanUrl.includes('/restaurant-tables');
 
-    if (url === '/dashboard') {
+    if (this.isDashboardHomeRoute) {
       this.headerService.setActiveTab('home');
-      return;
-    }
-
-    if (url.startsWith('/dashboard/items-grid') || url.startsWith('/dashboard/pos')) {
+    } else if (cleanUrl.includes('/items-grid') || cleanUrl.includes('/items-list') || cleanUrl.includes('/pos') || cleanUrl.includes('/restaurant-tables') || cleanUrl.includes('/restaurant-menu')) {
       this.headerService.setActiveTab('items');
-      this.headerService.setItemViewMode('grid');
-      this.focusSearchInput();
-      return;
-    }
-
-    if (url.startsWith('/dashboard/items-list')) {
-      this.headerService.setActiveTab('items');
-      this.headerService.setItemViewMode('list');
-      this.focusSearchInput();
-      return;
-    }
-
-    if (url.startsWith('/dashboard/bills')) {
+      if (cleanUrl.includes('/items-grid')) {
+        this.headerService.setItemViewMode('grid');
+      } else if (cleanUrl.includes('/items-list') || cleanUrl.includes('/pos')) {
+        this.headerService.setItemViewMode('list');
+      }
+      this.focusSearchInput(true);
+    } else if (cleanUrl.includes('/bills')) {
       this.headerService.setActiveTab('bills');
-      return;
-    }
-
-    if (url.startsWith('/dashboard/fingerprint')) {
-      this.headerService.setActiveTab('scan');
-      return;
-    }
-
-    if (url.startsWith('/dashboard/cashcollection')) {
+    } else if (cleanUrl.includes('/cashcollection')) {
       this.headerService.setActiveTab('cashcollection');
-      return;
+    } else if (cleanUrl.includes('/fingerprint')) {
+      this.headerService.setActiveTab('scan');
+    } else {
+      this.headerService.setActiveTab('');
     }
-
-    if (url.startsWith('/dashboard/wholesale')) {
-      this.headerService.setActiveTab('wholesale');
-    }
-  }
-
-  private normalizeRoute(url: string): string {
-    const clean = (url || '').split('?')[0].split('#')[0];
-    if (!clean) {
-      return '/';
-    }
-
-    return clean.length > 1 ? clean.replace(/\/+$/, '') : clean;
   }
 
   private initializeLanguage(): void {
-    const savedLanguage = localStorage.getItem('app_language');
-    const language = savedLanguage === 'ar' ? 'ar' : 'en';
-    this.selectedLanguage = language;
-    this.applyLanguageSettings(language);
+    const savedLang = (localStorage.getItem('app_language') as 'en' | 'ar') || 'en';
+    this.selectedLanguage = savedLang;
+    this.applyLanguageSettings(savedLang);
   }
 
-  private applyLanguageSettings(language: 'en' | 'ar'): void {
-    this.document.documentElement.lang = language;
-    this.document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
-    this.translateService.use(language);  // ← actually switch the translate pipe
+  private applyLanguageSettings(lang: 'en' | 'ar'): void {
+    this.translateService.use(lang);
+    const htmlTag = this.document.documentElement;
+    htmlTag.setAttribute('lang', lang);
+    htmlTag.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
   }
 
-  private focusSearchInput(selectExisting: boolean = false): void {
-    setTimeout(() => {
-      const input = this.searchInputRef?.nativeElement;
-      if (!input) return;
-
-      input.focus();
-      if (selectExisting && input.value) {
-        input.select();
-      }
-    }, 0);
+  private focusSearchInput(force: boolean = false): void {
+    if (this.searchInputRef && (force || this.activeTab === 'items')) {
+      setTimeout(() => {
+        this.searchInputRef?.nativeElement.focus();
+      }, 0);
+    }
   }
 }

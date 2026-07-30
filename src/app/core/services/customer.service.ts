@@ -11,6 +11,7 @@ export interface Customer {
   taxNumber: string;
   email?: string;
   priceListId?: number;
+  customerType?: string;
 }
 
 @Injectable({
@@ -48,6 +49,7 @@ export class CustomerService {
       taxNumber: apiCustomer.tax_number ?? apiCustomer.taxNumber ?? '',
       email: apiCustomer.email ?? '',
       priceListId: apiCustomer.price_list_id,
+      customerType: apiCustomer.customer_type ?? apiCustomer.customerType ?? '',
     };
   }
 

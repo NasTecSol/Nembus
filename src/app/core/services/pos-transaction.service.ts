@@ -320,4 +320,15 @@ export class PosTransactionService {
     console.log('✅ Transaction voided successfully');
     return response;
   }
+
+  /**
+   * GET /api/pos/transactions/{id}
+   * Fetches full transaction details including populated customer info
+   */
+  async getTransactionById(transactionId: number): Promise<any> {
+    const url = `${this.apiUrl}/api/pos/transactions/${transactionId}/full`;
+    console.log('🔵 Fetching full POS transaction by ID:', transactionId, 'URL:', url);
+    const response = await firstValueFrom(this.http.get<any>(url));
+    return response;
+  }
 }

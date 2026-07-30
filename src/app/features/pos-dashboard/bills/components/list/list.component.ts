@@ -2,9 +2,11 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { BillSidebarComponent } from '../bill-sidebar/bill-sidebar.component';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { PosTransactionService, PosTransaction } from '../../../../../core/services/pos-transaction.service';
 import { CashierSessionService } from '../../../../../core/services/cashier-session.service';
+
+import { parseUtcDate } from '../../../../../core/utils/date-time.utils';
 
 @Component({
     selector: 'app-bills-list',
@@ -20,7 +22,8 @@ export class BillsListComponent implements OnInit {
 
     constructor(
         private posTransactionService: PosTransactionService,
-        private cashierSessionService: CashierSessionService
+        private cashierSessionService: CashierSessionService,
+        private translate: TranslateService
     ) {}
 
     ngOnInit(): void {
@@ -33,13 +36,13 @@ export class BillsListComponent implements OnInit {
         try {
             const cashierId = this.cashierSessionService.getCashierId();
             if (!cashierId) {
-                this.errorMessage = 'No cashier ID found. Please log in.';
+                this.errorMessage = this.translate.instant('POS.BILLS.NO_CASHIER_ERROR');
                 return;
             }
             this.transactions = await this.posTransactionService.getTransactionsByCashierSession(cashierId);
         } catch (err: any) {
             console.error('❌ Failed to load transactions:', err);
-            this.errorMessage = 'Failed to load bills. Please try again.';
+            this.errorMessage = this.translate.instant('POS.BILLS.LOAD_ERROR');
         } finally {
             this.isLoading = false;
         }
@@ -51,11 +54,13 @@ export class BillsListComponent implements OnInit {
     }
 
     formatAmount(amount: number): string {
-        return amount.toFixed(2) + ' SAR';
+        return (amount ?? 0).toFixed(2) + ' SAR';
     }
 
     formatDate(dateStr: string): string {
-        const d = new Date(dateStr);
+        if (!dateStr) return '';
+        const d = parseUtcDate(dateStr);
+        if (!d) return dateStr || 'N/A';
         const pad = (n: number) => String(n).padStart(2, '0');
         return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }

@@ -42,6 +42,19 @@ export class StoreService {
   private activePriceListSubject = new BehaviorSubject<PriceListTab | null>(null);
   public activePriceList$: Observable<PriceListTab | null> = this.activePriceListSubject.asObservable();
 
+  public isRestaurantMode$: Observable<boolean> = new Observable(observer => {
+    this.storeData$.subscribe(store => {
+      const type = (store?.store_type || '').toLowerCase();
+      observer.next(type === 'cafe' || type === 'restaurant' || type === 'fast_food');
+    });
+  });
+
+  public isRestaurantMode(): boolean {
+    const store = this.storeDataSubject.getValue();
+    const type = (store?.store_type || '').toLowerCase();
+    return type === 'cafe' || type === 'restaurant' || type === 'fast_food';
+  }
+
   private selectedSalesModeSubject = new BehaviorSubject<SalesMode>(this.getStoredSalesMode());
   public selectedSalesMode$: Observable<SalesMode> = this.selectedSalesModeSubject.asObservable();
 
@@ -180,6 +193,13 @@ export class StoreService {
    * Get current store data
    */
   getCurrentStore(): StoreData | null {
+    return this.storeDataSubject.value;
+  }
+
+  /**
+   * Get current store data
+   */
+  getStoreData(): StoreData | null {
     return this.storeDataSubject.value;
   }
 

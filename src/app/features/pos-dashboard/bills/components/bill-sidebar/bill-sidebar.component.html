@@ -4,9 +4,9 @@
     <!-- No Bill Selected -->
     <div *ngIf="!showBillItem" class="flex-1 flex items-center justify-center">
       <div class="flex flex-col items-center justify-center">
-        <h3 class="text-xl font-bold my-6">Bill Items</h3>
+        <h3 class="text-xl font-bold my-6">{{ 'POS.BILLS.BILL_ITEMS' | translate }}</h3>
         <p class="text-primary text-xl font-bold text-center mx-30">
-          Click On A Bill To View Products
+          {{ 'POS.BILLS.CLICK_BILL_VIEW' | translate }}
         </p>
         <div>
           <img src="./assets/images/no-bill.svg" />
@@ -19,29 +19,29 @@
 
       <!-- Transaction Header (fixed, does not scroll) -->
       <div class="mb-4 flex-shrink-0">
-        <h3 class="text-xl font-bold my-3">Bill Details</h3>
+        <h3 class="text-xl font-bold my-3">{{ 'POS.BILLS.BILL_DETAILS' | translate }}</h3>
         <div class="rounded-lg bg-secondary p-4 flex flex-col gap-2">
           <div class="flex justify-between items-center">
-            <span class="text-gray text-sm">Bill No.</span>
+            <span class="text-gray text-sm">{{ 'POS.BILLS.BILL_NO_DOT' | translate }}</span>
             <span class="font-mono font-semibold text-sm">{{ transaction.transaction_number }}</span>
           </div>
           <div class="flex justify-between items-center">
-            <span class="text-gray text-sm">Date</span>
+            <span class="text-gray text-sm">{{ 'POS.BILLS.DATE' | translate }}</span>
             <span class="text-sm">{{ formatDate(transaction.transaction_date) }}</span>
           </div>
           <div class="flex justify-between items-center">
-            <span class="text-gray text-sm">Status</span>
+            <span class="text-gray text-sm">{{ 'POS.BILLS.STATUS' | translate }}</span>
             <span class="capitalize text-sm font-semibold px-2 py-0.5 rounded-full"
               [ngClass]="{
                 'bg-green-100 text-green-700': transaction.status === 'completed',
                 'bg-red-100 text-red-600': transaction.status === 'voided',
                 'bg-yellow-100 text-yellow-700': transaction.status === 'pending'
               }">
-              {{ transaction.status }}
+              {{ 'POS.BILLS.STATUS_' + transaction.status.toUpperCase() | translate }}
             </span>
           </div>
           <div class="flex justify-between items-center">
-            <span class="text-gray text-sm">Terminal</span>
+            <span class="text-gray text-sm">{{ 'POS.BILLS.TERMINAL' | translate }}</span>
             <span class="text-sm">#{{ transaction.pos_terminal_id }}</span>
           </div>
         </div>
@@ -49,10 +49,10 @@
 
       <!-- Line Items View (default) -->
       <div *ngIf="!isLogBill && !isEditBill" class="flex flex-col flex-1 overflow-hidden">
-        <h3 class="text-xl font-bold my-3 flex-shrink-0">Items ({{ lines.length }})</h3>
+        <h3 class="text-xl font-bold my-3 flex-shrink-0">{{ 'POS.BILLS.ITEMS' | translate }} ({{ lines.length }})</h3>
 
         <div *ngIf="lines.length === 0" class="flex-box-row py-10">
-          <p class="text-xl font-bold text-center mx-30">No Items Found</p>
+          <p class="text-xl font-bold text-center mx-30">{{ 'POS.BILLS.NO_ITEMS' | translate }}</p>
         </div>
 
         <!-- ONLY THIS SCROLLS -->
@@ -75,19 +75,19 @@
         <!-- Totals Footer (fixed, does not scroll) -->
         <div class="flex-shrink-0 border-t border-gray/20 pt-4 flex flex-col gap-2 mt-2">
           <div class="flex justify-between text-sm">
-            <span class="text-gray">Subtotal</span>
+            <span class="text-gray">{{ 'POS.BILLS.SUBTOTAL' | translate }}</span>
             <span>{{ formatAmount(transaction.subtotal) }}</span>
           </div>
           <div *ngIf="transaction.discount_amount > 0" class="flex justify-between text-sm">
-            <span class="text-gray">Discount</span>
+            <span class="text-gray">{{ 'POS.BILLS.DISCOUNT' | translate }}</span>
             <span class="text-red-500">-{{ formatAmount(transaction.discount_amount) }}</span>
           </div>
           <div *ngIf="transaction.tax_amount > 0" class="flex justify-between text-sm">
-            <span class="text-gray">Tax</span>
+            <span class="text-gray">{{ 'POS.BILLS.TAX' | translate }}</span>
             <span>{{ formatAmount(transaction.tax_amount) }}</span>
           </div>
           <div class="flex justify-between font-bold text-base border-t border-gray/20 pt-2 mt-1">
-            <span>Total</span>
+            <span>{{ 'POS.BILLS.TOTAL' | translate }}</span>
             <span class="text-primary">{{ formatAmount(transaction.total_amount) }}</span>
           </div>
         </div>
@@ -95,42 +95,42 @@
 
       <!-- Log Bill View -->
       <div *ngIf="isLogBill" class="mb-4 flex-1 overflow-y-auto">
-        <h3 class="text-xl font-bold my-3">Transaction Log</h3>
+        <h3 class="text-xl font-bold my-3">{{ 'POS.BILLS.TRANSACTION_LOG' | translate }}</h3>
         <div class="grid grid-cols-1 overflow-x-auto">
           <table class="log-table">
             <thead>
               <tr>
-                <th class="border-s-0 border-t-0 border-b-0">Field</th>
-                <th class="border-0">Value</th>
+                <th class="border-s-0 border-t-0 border-b-0">{{ 'POS.BILLS.FIELD' | translate }}</th>
+                <th class="border-0">{{ 'POS.BILLS.VALUE' | translate }}</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td class="border-s-0 border-b-0 text-sm font-medium">Transaction No.</td>
+                <td class="border-s-0 border-b-0 text-sm font-medium">{{ 'POS.BILLS.TRANSACTION_NO' | translate }}</td>
                 <td class="border-s-0 border-e-0 border-b-0 font-mono text-xs">{{ transaction.transaction_number }}</td>
               </tr>
               <tr>
-                <td class="border-s-0 border-b-0 text-sm font-medium">Sales Order</td>
+                <td class="border-s-0 border-b-0 text-sm font-medium">{{ 'POS.BILLS.SALES_ORDER' | translate }}</td>
                 <td class="border-s-0 border-e-0 border-b-0 font-mono text-xs break-all">{{ transaction.sales_order_id || '—' }}</td>
               </tr>
               <tr>
-                <td class="border-s-0 border-b-0 text-sm font-medium">Cart ID</td>
+                <td class="border-s-0 border-b-0 text-sm font-medium">{{ 'POS.BILLS.CART_ID' | translate }}</td>
                 <td class="border-s-0 border-e-0 border-b-0 font-mono text-xs break-all">{{ transaction.source_cart_id || '—' }}</td>
               </tr>
               <tr>
-                <td class="border-s-0 border-b-0 text-sm font-medium">Created At</td>
+                <td class="border-s-0 border-b-0 text-sm font-medium">{{ 'POS.BILLS.CREATED_AT' | translate }}</td>
                 <td class="border-s-0 border-e-0 border-b-0 text-xs">{{ formatDate(transaction.created_at) }}</td>
               </tr>
               <tr>
-                <td class="border-s-0 border-b-0 text-sm font-medium">Amount Paid</td>
+                <td class="border-s-0 border-b-0 text-sm font-medium">{{ 'POS.BILLS.AMOUNT_PAID' | translate }}</td>
                 <td class="border-s-0 border-e-0 border-b-0 text-xs">{{ formatAmount(transaction.amount_paid) }}</td>
               </tr>
               <tr>
-                <td class="border-s-0 border-b-0 text-sm font-medium">Change Given</td>
+                <td class="border-s-0 border-b-0 text-sm font-medium">{{ 'POS.BILLS.CHANGE_GIVEN' | translate }}</td>
                 <td class="border-s-0 border-e-0 border-b-0 text-xs">{{ formatAmount(transaction.change_given) }}</td>
               </tr>
               <tr *ngIf="transaction.voided_at">
-                <td class="border-s-0 border-b-0 text-sm font-medium text-red-500">Voided At</td>
+                <td class="border-s-0 border-b-0 text-sm font-medium text-red-500">{{ 'POS.BILLS.VOIDED_AT' | translate }}</td>
                 <td class="border-s-0 border-e-0 border-b-0 text-xs text-red-500">{{ formatDate(transaction.voided_at!) }}</td>
               </tr>
             </tbody>
@@ -140,7 +140,7 @@
 
       <!-- Actions (fixed at bottom, never scrolls) -->
       <div class="flex-shrink-0 mt-4 pb-4">
-        <p class="text-xl font-bold">Actions</p>
+        <p class="text-xl font-bold">{{ 'POS.BILLS.ACTIONS' | translate }}</p>
         <div class="flex justify-evenly items-center gap-4 my-6">
           <button
             (click)="toggleLogBill()"
@@ -148,23 +148,28 @@
             [ngClass]="activeTab === 'log' ? 'btn-active' : 'btn-inactive'"
           >
             <span class="block"><i class="fa fa-search text-xl"></i></span>
-            <span class="block mt-3">Log Bill</span>
+            <span class="block mt-3">{{ 'POS.BILLS.LOG_BILL' | translate }}</span>
           </button>
 
           <button class="btn-tab-discounts relative btn-inactive" disabled title="Edit not available">
             <span class="block"><i class="fa fa-edit text-xl"></i></span>
-            <span class="block mt-3">Edit Bill</span>
+            <span class="block mt-3">{{ 'POS.BILLS.EDIT_BILL' | translate }}</span>
           </button>
 
-          <button class="btn-tab-discounts relative btn-inactive">
-            <span class="block"><i class="fa fa-print text-xl"></i></span>
-            <span class="block mt-3">Print</span>
+          <button
+            (click)="printBill()"
+            [disabled]="isPrinting"
+            class="btn-tab-discounts relative hover:bg-gray-100 cursor-pointer transition-colors text-gray-700 disabled:opacity-50">
+            <span class="block">
+              <i class="fa text-xl text-primary" [class.fa-print]="!isPrinting" [class.fa-spinner]="isPrinting" [class.animate-spin]="isPrinting"></i>
+            </span>
+            <span class="block mt-3 font-semibold">{{ isPrinting ? 'Printing...' : ('POS.BILLS.PRINT' | translate) }}</span>
           </button>
         </div>
 
         <div *ngIf="isLogBill" class="flex-box-row mt-4">
           <button class="btn-primary bg-secondary text-primary px-6" (click)="backToItems()">
-            <i class="fa fa-arrow-left"></i> Back to Items
+            <i class="fa fa-arrow-left rtl:rotate-180"></i> {{ 'POS.BILLS.BACK_TO_ITEMS' | translate }}
           </button>
         </div>
       </div>

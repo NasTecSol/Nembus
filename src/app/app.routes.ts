@@ -39,11 +39,16 @@ export const routes: Routes = environment.pos
   : [
       ...SETUP_AUTH_ROUTES,
       {
-        path: "",
+        path: "dashboard",
         loadChildren: () =>
           import("./features/dashboard-layout/dashboard-layout.routes").then(
             (m) => m.DASHBOARD_LAYOUT_ROUTES
           ),
+      },
+      {
+        path: "",
+        pathMatch: "full",
+        redirectTo: "auth/login",
       },
       {
         path: "**",

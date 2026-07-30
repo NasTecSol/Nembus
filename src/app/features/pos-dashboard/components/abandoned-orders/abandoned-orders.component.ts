@@ -4,12 +4,14 @@ import { CartApiService } from '../../../../core/services/cart-api.service';
 import { Store } from '@ngxs/store';
 import { ToastrService } from 'ngx-toastr';
 import { Subject, takeUntil } from 'rxjs';
-import { RefreshCartTotals, SetCartId, LoadCartItems } from '../../../../core/store/cart/cart.actions';
+import { RefreshCartTotals, SetCartId, LoadCartItems, UpdateCustomerInfo } from '../../../../core/store/cart/cart.actions';
+import { CustomerInfo } from '../../../../core/store/cart/cart.model';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 @Component({
   selector: 'app-abandoned-orders',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, TranslateModule],
   template: `
     <div class="h-full flex flex-col bg-white">
       <div *ngIf="isLoading" class="flex-1 flex justify-center items-center">
@@ -28,9 +30,9 @@ import { RefreshCartTotals, SetCartId, LoadCartItems } from '../../../../core/st
           <div class="flex justify-between items-start mb-2">
             <div>
               <p class="font-bold text-gray-800 text-sm">#{{ cart.cart_number }}</p>
-              <p class="text-xs text-gray-500">{{ cart.customer_name || 'Guest' }}</p>
+              <p class="text-xs text-gray-500">{{ getCartCustomerName(cart) }}</p>
             </div>
-            <span class="bg-yellow-100 text-yellow-800 text-xs font-semibold px-2 py-1 rounded-md">Draft</span>
+            <span class="bg-yellow-100 text-yellow-800 text-xs font-semibold px-2 py-1 rounded-md">{{ 'DRAFT' | translate }}</span>
           </div>
           <div class="flex justify-between items-end mt-3">
             <p class="text-xs text-gray-400"><i class="far fa-clock mr-1"></i> {{ cart.created_at | date:'short' }}</p>
@@ -51,8 +53,20 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
   constructor(
     private cartApi: CartApiService,
     private store: Store,
-    private toasty: ToastrService
+    private toasty: ToastrService,
+    private translate: TranslateService
   ) {}
+
+  getCartCustomerName(cart: any): string {
+    return (
+      cart?.metadata?.customer_name ||
+      cart?.metadata?.name ||
+      cart?.customer?.name ||
+      cart?.customer_name ||
+      cart?.guest_name ||
+      (cart?.guest_phone ? `Guest (${cart.guest_phone})` : 'Guest')
+    );
+  }
 
   ngOnInit(): void {
     this.fetchAbandonedCarts();
@@ -67,10 +81,10 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
     this.isLoading = true;
     try {
       const response = await this.cartApi.getAbandonedCarts();
-      this.abandonedCarts = response?.data?.carts || response?.carts || response || [];
+      this.abandonedCarts = (Array.isArray(response?.data) ? response.data : response?.data?.carts) || response?.carts || response || [];
     } catch (err: any) {
       console.error('Failed to fetch abandoned carts:', err);
-      this.toasty.error(err?.error?.message ?? 'Failed to load abandoned carts.');
+      this.toasty.error(err?.error?.message ?? this.translate.instant('POS.TOAST.FAIL_LOAD_ABANDONED'));
     } finally {
       this.isLoading = false;
     }
@@ -78,7 +92,7 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
 
   async resumeCart(cartNumber: string): Promise<void> {
     try {
-      this.toasty.info('Resuming cart...');
+      this.toasty.info(this.translate.instant('POS.TOAST.RESUMING_CART'));
       const response = await this.cartApi.getCartByNumber(cartNumber);
       const cart = response?.data?.cart || response?.cart || response;
 
@@ -96,18 +110,32 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
           image: item.product?.image_url || undefined,
         }));
 
+        // Extract customer info from cart (check metadata first, then customer/guest fields)
+        const customerName = this.getCartCustomerName(cart);
+
+        const customerInfo: CustomerInfo = {
+          id: cart.customer?.id || cart.customer_id || Date.now(),
+          name: customerName,
+          mobileNo: cart.customer?.phone || cart.guest_phone || cart.customer_phone || '',
+          email: cart.customer?.email || cart.guest_email || '',
+          avatar: 'https://i.pravatar.cc/300',
+          taxNumber: cart.customer?.tax_number || '',
+          guestIdentifier: cart.guest_identifier || '',
+        };
+
         this.store.dispatch(new SetCartId(cart.id));
+        this.store.dispatch(new UpdateCustomerInfo(customerInfo));
         this.store.dispatch(new LoadCartItems(mappedItems));
         this.cartApi.scheduleCartRefresh(cart.id, this.store);
         
-        this.toasty.success('Cart resumed successfully!');
+        this.toasty.success(this.translate.instant('POS.TOAST.CART_RESUMED'));
         this.clearActive.emit();
       } else {
         throw new Error('Invalid cart data received');
       }
     } catch (err: any) {
       console.error('Failed to resume cart:', err);
-      this.toasty.error(err?.error?.message ?? 'Failed to resume cart.');
+      this.toasty.error(err?.error?.message ?? this.translate.instant('POS.TOAST.FAIL_RESUME_CART'));
     }
   }
 }

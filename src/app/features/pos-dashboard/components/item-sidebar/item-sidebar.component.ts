@@ -21,6 +21,7 @@ import {
     SetOrderId,
 } from '../../../../core/store/cart/cart.actions';
 import { ToastrService } from 'ngx-toastr';
+import { TranslateService } from '@ngx-translate/core';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 import { TranslateModule } from '@ngx-translate/core'; 
@@ -46,9 +47,12 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     public isCheckingOut: boolean = false;
     /** True if the logged-in user has the add_customer permission */
     public canCreateCustomer: boolean = false;
+    /** True if the logged-in user has the customer_list permission */
+    public canViewCustomerList: boolean = false;
 
     public cart!: CartStateModel;
     public customer?: CustomerInfo;
+    public abandonedCartsCount: number = 0;
 
     private destroy$ = new Subject<void>();
 
@@ -57,12 +61,15 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         private router: Router,
         private toasty: ToastrService,
         private cartApi: CartApiService,
-        private navPermission: NavPermissionService
+        private navPermission: NavPermissionService,
+        private translate: TranslateService
     ) {}
 
     ngOnInit() {
         // Read permission once — no need to react to runtime changes
         this.canCreateCustomer = this.navPermission.canCreateCustomer();
+        this.canViewCustomerList = this.navPermission.hasAccess('customer_list');
+        this.loadAbandonedCartsCount();
         this.store
             .select(CartState.selectCart)
             .pipe(takeUntil(this.destroy$))
@@ -79,6 +86,16 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
                   totalAmount: cart?.totalAmount,
                 });
             });
+    }
+
+    async loadAbandonedCartsCount(): Promise<void> {
+        try {
+            const response = await this.cartApi.getAbandonedCarts();
+            const carts = (Array.isArray(response?.data) ? response.data : response?.data?.carts) || response?.carts || [];
+            this.abandonedCartsCount = carts.length;
+        } catch (err) {
+            console.warn('⚠️ Failed to load abandoned carts count:', err);
+        }
     }
 
     ngOnDestroy() {
@@ -131,6 +148,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     onClearActiveTab() {
         this.activeTab = null;
         this.isCartView = true;
+        this.loadAbandonedCartsCount();
     }
 
     /** Increase item quantity */
@@ -160,7 +178,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     /** Remove a specific item from cart */
     async removeItem(item: CartItem): Promise<void> {
         this.store.dispatch(new RemoveItem(item.id));
-        this.toasty.info('Item removed from cart');
+        this.toasty.info(this.translate.instant('POS.TOAST.ITEM_REMOVED'));
 
         if (item.cartItemId) {
             try {
@@ -168,7 +186,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
             } catch (err: any) {
                 console.error('❌ Failed to delete item from server:', err);
                 // Optionally show error tooty, but we already removed it optimistically
-                this.toasty.error(err?.error?.message ?? 'Failed to remove item on server.');
+                this.toasty.error(this.getErrorMessage(err, 'POS.TOAST.FAIL_REMOVE_ITEM'));
             }
         }
 
@@ -186,7 +204,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
             await this.cartApi.updateCartItemQuantity(item.cartItemId, deltaQty);
         } catch (err: any) {
             console.error('❌ Failed to update item qty on server:', err);
-            this.toasty.error(err?.error?.message ?? 'Failed to update quantity. Please try again.');
+            this.toasty.error(this.getErrorMessage(err, 'POS.TOAST.FAIL_UPDATE_QTY'));
         }
     }
 
@@ -213,12 +231,13 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
                 await this.cartApi.deleteCart(cartId);
             } catch (err: any) {
                 console.error('❌ Failed to delete cart on server:', err);
-                this.toasty.error(err?.error?.message ?? 'Failed to delete cart on server.');
+                this.toasty.error(this.getErrorMessage(err, 'POS.TOAST.FAIL_DELETE_CART'));
             }
         }
 
         this.store.dispatch(new ClearCart());
-        this.toasty.success('Cart cleared');
+        this.toasty.success(this.translate.instant('POS.TOAST.CART_CLEARED'));
+        this.loadAbandonedCartsCount();
     }
 
     /**
@@ -227,18 +246,38 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     async parkSale(): Promise<void> {
         const cartId = this.cart?.cartId;
         if (!cartId) {
-            this.toasty.warning('No active cart to park');
+            this.toasty.warning(this.translate.instant('POS.TOAST.NO_ACTIVE_CART_PARK'));
             return;
         }
 
         try {
             await this.cartApi.markCartAsDraft(cartId);
-            this.toasty.success('Sale parked successfully');
+            this.toasty.success(this.translate.instant('POS.TOAST.SALE_PARKED'));
             this.store.dispatch(new ClearCart());
+            this.loadAbandonedCartsCount();
         } catch (err: any) {
             console.error('❌ Failed to park sale:', err);
-            this.toasty.error(err?.error?.message ?? 'Failed to park sale. Please try again.');
+            this.toasty.error(this.getErrorMessage(err, 'POS.TOAST.FAIL_PARK_SALE'));
         }
+    }
+
+    public isCheckoutConfirmVisible: boolean = false;
+
+    /**
+     * Shows the checkout confirmation modal.
+     */
+    confirmCheckout(): void {
+        if (!this.cart?.customer?.name) {
+            this.toasty.warning(this.translate.instant('POS.TOAST.ADD_CUSTOMER_PROCEED'));
+            return;
+        }
+
+        if (!this.cart?.items || this.cart.items.length === 0) {
+            this.toasty.warning(this.translate.instant('POS.TOAST.CART_EMPTY_WARNING'));
+            return;
+        }
+
+        this.isCheckoutConfirmVisible = true;
     }
 
     /**
@@ -248,19 +287,20 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
      * 3. Navigates to the checkout page
      */
     async proceedToPayment(): Promise<void> {
+        this.isCheckoutConfirmVisible = false;
         if (!this.cart?.customer?.name) {
-            this.toasty.warning('Please add a customer before proceeding');
+            this.toasty.warning(this.translate.instant('POS.TOAST.ADD_CUSTOMER_PROCEED'));
             return;
         }
 
         if (!this.cart?.items || this.cart.items.length === 0) {
-            this.toasty.warning('Cart is empty');
+            this.toasty.warning(this.translate.instant('POS.TOAST.CART_EMPTY_WARNING'));
             return;
         }
 
         const cartId = this.cart?.cartId;
         if (!cartId) {
-            this.toasty.error('Cart is not initialized. Please add a customer first.');
+            this.toasty.error(this.translate.instant('POS.TOAST.CART_NOT_INITIALIZED'));
             return;
         }
 
@@ -286,11 +326,25 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
             this.router.navigate(['/dashboard/checkout']);
         } catch (err: any) {
             console.error('❌ Checkout failed:', err);
-            this.toasty.error(
-                err?.error?.message ?? 'Checkout failed. Please try again.'
-            );
+            this.toasty.error(this.getErrorMessage(err, 'POS.TOAST.FAIL_CHECKOUT'));
         } finally {
             this.isCheckingOut = false;
         }
+    }
+
+    private getErrorMessage(err: any, fallbackKey: string): string {
+        const serverMsg = err?.error?.message;
+        if (serverMsg) {
+            if (this.translate.currentLang === 'ar') {
+                const lower = serverMsg.toLowerCase();
+                if (lower.includes('stock') || lower.includes('insufficient')) return 'الكمية المطلوبة غير متوفرة في المخزون';
+                if (lower.includes('session')) return 'جلسة أمين الصندوق غير نشطة أو مغلقة';
+                if (lower.includes('customer')) return 'يرجى تحديد عميل أولاً';
+                if (lower.includes('cart')) return 'حدث خطأ في السلة أو السلة غير موجودة';
+                return 'فشل الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
+            }
+            return serverMsg;
+        }
+        return this.translate.instant(fallbackKey);
     }
 }

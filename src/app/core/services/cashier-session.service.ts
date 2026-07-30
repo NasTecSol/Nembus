@@ -58,11 +58,19 @@ export class CashierSessionService {
         this.activeSessionSubject.next(session);
         this.initializeDrawerAmount(session);
         console.log('✅ Loaded active session from storage:', session);
+        return;
       } catch (error) {
         console.error('❌ Failed to parse stored session:', error);
         localStorage.removeItem('cashier_session');
         this.clearDrawerAmount();
       }
+    }
+
+    const cashierId = this.getCashierId();
+    if (this.isCashierMode() && cashierId) {
+      this.fetchActiveSession(cashierId).catch(() => {
+        this.clearDrawerAmount();
+      });
       return;
     }
 
@@ -156,6 +164,11 @@ export class CashierSessionService {
         localStorage.setItem('cashier_session', JSON.stringify(session));
         this.initializeDrawerAmount(session);
         console.log('✅ Active session found:', session);
+
+        // Fetch server-authoritative session summary to sync drawer amount with backend
+        this.fetchSessionSummary(session.id).catch(err => {
+          console.warn('⚠️ Could not fetch session summary on active session fetch:', err);
+        });
       } else {
         console.log('ℹ️ No active session found for cashier:', targetCashierId);
         this.clearSession();
@@ -219,9 +232,18 @@ export class CashierSessionService {
       }
 
       // Save to state and storage
+      if (session.opening_balance === undefined || session.opening_balance === null || isNaN(parseFloat(String(session.opening_balance)))) {
+        session.opening_balance = formattedBalance;
+      }
+
       this.activeSessionSubject.next(session);
       localStorage.setItem('cashier_session', JSON.stringify(session));
       this.setDrawerAmount(parseFloat(formattedBalance) || 0);
+
+      // Silently fetch server summary to refresh session info
+      if (session.id) {
+        this.fetchSessionSummary(session.id).catch(() => {});
+      }
 
       console.log('✅ Session opened successfully:', session);
 
@@ -305,6 +327,29 @@ export class CashierSessionService {
 
       console.log('✅ Session summary fetched:', summary);
 
+      // Sync active session opening_balance if missing/null/NaN
+      const currentActive = this.activeSessionSubject.getValue();
+      if (currentActive && summary && summary.opening_balance !== undefined && summary.opening_balance !== null) {
+        const parsedSummaryOpening = this.parseAmount(summary.opening_balance);
+        if (parsedSummaryOpening !== null && (currentActive.opening_balance === undefined || currentActive.opening_balance === null || isNaN(parseFloat(String(currentActive.opening_balance))))) {
+          currentActive.opening_balance = summary.opening_balance;
+          this.activeSessionSubject.next({ ...currentActive });
+          localStorage.setItem('cashier_session', JSON.stringify(currentActive));
+        }
+      }
+
+      // Sync drawer amount with backend session summary expected balance
+      const backendExpected = this.parseAmount(summary?.expected_balance);
+      if (backendExpected !== null) {
+        this.setDrawerAmount(backendExpected);
+      } else if (summary) {
+        const opening = this.parseAmount(summary.opening_balance) ?? 0;
+        const cashSales = this.parseAmount(summary.cash_sales) ?? 0;
+        const totalCashIn = this.parseAmount(summary.total_cash_in) ?? 0;
+        const totalCashOut = this.parseAmount(summary.total_cash_out) ?? 0;
+        this.setDrawerAmount(opening + cashSales + totalCashIn - totalCashOut);
+      }
+
       return summary;
     } catch (error: any) {
       console.error('❌ Error fetching session summary:', error);
@@ -351,6 +396,27 @@ export class CashierSessionService {
 
   private parseAmount(value: unknown): number | null {
     if (value === null || value === undefined || value === '') return null;
+
+    if (typeof value === 'object' && value !== null) {
+      const obj = value as any;
+      if (obj.Valid === false || obj.valid === false) return null;
+      if (obj.String !== undefined && obj.String !== null) {
+        const parsed = parseFloat(String(obj.String).replace(/,/g, '').trim());
+        return Number.isFinite(parsed) ? parsed : null;
+      }
+      if (obj.string !== undefined && obj.string !== null) {
+        const parsed = parseFloat(String(obj.string).replace(/,/g, '').trim());
+        return Number.isFinite(parsed) ? parsed : null;
+      }
+      if (obj.Float64 !== undefined && obj.Float64 !== null) {
+        return Number.isFinite(obj.Float64) ? obj.Float64 : null;
+      }
+      if (obj.Int !== undefined && obj.Int !== null) {
+        const exp = obj.Exp ?? 0;
+        const parsed = parseFloat(String(obj.Int)) * Math.pow(10, exp);
+        return Number.isFinite(parsed) ? parsed : null;
+      }
+    }
 
     const parsed = parseFloat(String(value).replace(/,/g, '').trim());
     return Number.isFinite(parsed) ? parsed : null;

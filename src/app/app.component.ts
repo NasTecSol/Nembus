@@ -1,22 +1,54 @@
 // app.component.ts
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterOutlet, Router } from '@angular/router';
+import { Component, Inject, OnInit } from '@angular/core';
+import { CommonModule, DOCUMENT } from '@angular/common';
+import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
+import { DeviceConfigService } from './core/services/device-config.service';
+import { filter } from 'rxjs/operators';
+import { environment } from '../environments/environment';
+import { TranslateService } from '@ngx-translate/core';
+
+import { AuthService } from './core/services/auth.service';
+import { CashierSessionService } from './core/services/cashier-session.service';
+import { PrinterErrorModalComponent } from './shared/printer-error-modal/printer-error-modal.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet],
+  imports: [CommonModule, RouterOutlet, PrinterErrorModalComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
 })
 export class AppComponent implements OnInit {
-  constructor(private router: Router) { }
+  constructor(
+    private router: Router,
+    private deviceConfig: DeviceConfigService,
+    private translateService: TranslateService,
+    private authService: AuthService,
+    private cashierSessionService: CashierSessionService,
+    @Inject(DOCUMENT) private document: Document
+  ) {
+    this.router.events
+      .pipe(filter((event) => event instanceof NavigationEnd))
+      .subscribe((event: any) => {
+        const url = event.urlAfterRedirects || event.url || '';
+        const isBackoffice = url.includes('/backoffice');
+        const root = document.documentElement;
+        root.classList.remove('pos-theme', 'bofc-theme');
+        root.classList.add(isBackoffice ? 'bofc-theme' : (environment.pos ? 'pos-theme' : 'bofc-theme'));
+        root.setAttribute('data-app-mode', isBackoffice ? 'bofc' : (environment.pos ? 'pos' : 'bofc'));
+      });
+  }
 
   async ngOnInit() {
     console.log('AppComponent initialized');
 
     try {
+      // Restore device config from disk (or localStorage) first
+      await this.deviceConfig.restore();
+
+      // Apply persistent language globally at boot
+      this.initPersistentLanguage();
+
       // @ts-ignore
       if (window.go && window.go.main && window.go.main.App) {
         // Running inside Wails desktop app — check if already configured
@@ -25,18 +57,86 @@ export class AppComponent implements OnInit {
         console.log('Is app setup?', isSetup);
 
         if (isSetup) {
-          console.log('Navigating to login...');
-          await this.router.navigate(['/auth/login']);
+          await this.waitForBackend();
+          if (this.authService.isLoggedIn()) {
+            console.log('User already logged in — preserving session.');
+            const currentPath = window.location.pathname;
+            if (currentPath === '/' || currentPath === '/auth/login' || currentPath === '') {
+              await this.router.navigate(['/dashboard']);
+            }
+          } else {
+            console.log('Backend ready — clearing stale session & navigating to login...');
+            if (environment.pos) {
+              this.authService.logout();
+              this.cashierSessionService.clearSession();
+            }
+            await this.router.navigate(['/auth/login']);
+          }
         } else {
           console.log('Navigating to setup...');
           await this.router.navigate(['/auth/setup']);
         }
+      } else if (environment.pos) {
+        // Web mode fallback
+        if (this.authService.isLoggedIn()) {
+          console.log('User already logged in in POS mode — preserving session.');
+          const currentPath = window.location.pathname;
+          if (currentPath === '/' || currentPath === '/auth/login' || currentPath === '') {
+            await this.router.navigate(['/dashboard']);
+          }
+        } else {
+          this.authService.logout();
+          this.cashierSessionService.clearSession();
+          await this.router.navigate(['/auth/login']);
+        }
       }
-      // Running in browser — do nothing here.
-      // Angular router + AuthGuard handle all navigation automatically.
     } catch (err) {
-      console.error('Error checking setup status:', err);
-      // Do NOT redirect to auth/setup on error in browser mode.
+      console.error('Error in AppComponent initialization:', err);
     }
+  }
+
+  private initPersistentLanguage(): void {
+    const savedLang = (localStorage.getItem('app_language') as 'en' | 'ar') || 'en';
+    this.translateService.setDefaultLang('en');
+    this.translateService.use(savedLang);
+
+    const htmlTag = this.document.documentElement;
+    htmlTag.setAttribute('lang', savedLang);
+    htmlTag.setAttribute('dir', savedLang === 'ar' ? 'rtl' : 'ltr');
+  }
+
+  /**
+   * Polls IsBackendReady() every 500 ms until it returns true or the timeout
+   * (10 seconds) is reached.
+   */
+  private waitForBackend(timeoutMs = 10000): Promise<void> {
+    return new Promise((resolve) => {
+      const interval = 500;
+      let elapsed = 0;
+
+      const check = async () => {
+        try {
+          // @ts-ignore
+          const ready = await window.go.main.App.IsBackendReady();
+          if (ready) {
+            resolve();
+            return;
+          }
+        } catch {
+          // Ignore errors during startup polling
+        }
+
+        elapsed += interval;
+        if (elapsed >= timeoutMs) {
+          console.warn('Backend readiness timeout reached — proceeding anyway');
+          resolve();
+          return;
+        }
+
+        setTimeout(check, interval);
+      };
+
+      check();
+    });
   }
 }
