@@ -262,6 +262,27 @@ export class MenueManageComponent implements OnInit {
     });
   }
 
+  deleteMenu(menu: Menu): void {
+    if (!menu || !menu.id) return;
+    if (!confirm(`Are you sure you want to delete menu "${menu.name}"?`)) {
+      return;
+    }
+
+    this.isLoading = true;
+    this.errorMsg = '';
+
+    this.http.delete(`${this.apiUrl}/api/menus/${menu.id}`).subscribe({
+      next: () => {
+        this.fetchMenus();
+      },
+      error: (err) => {
+        this.isLoading = false;
+        this.errorMsg = err?.error?.message || 'Failed to delete menu. Please try again.';
+        console.error('Delete menu error:', err);
+      }
+    });
+  }
+
   fetchModules(): void {
     this.modulesLoading = true;
     this.http.get<{ statusCode: number; message: string; data: Module[] }>(
@@ -357,12 +378,12 @@ export class MenueManageComponent implements OnInit {
       payload
     ).subscribe({
       next: () => {
-        this.finishSaveSuccess();
+        this.assignPermissionsToRole(permissionIds);
       },
       error: (err) => {
         // Menu was saved — just log permission error, don't block success
         console.error('Permission assignment error:', err);
-        this.finishSaveSuccess();
+        this.assignPermissionsToRole(permissionIds);
       }
     });
   }
@@ -428,13 +449,36 @@ export class MenueManageComponent implements OnInit {
       payload
     ).subscribe({
       next: () => {
-        this.finishSaveSuccess();
+        this.assignPermissionsToRole(permissionIds);
       },
       error: (err) => {
         console.error('Submenu permission assignment error:', err);
-        this.finishSaveSuccess();
+        this.assignPermissionsToRole(permissionIds);
       }
     });
+  }
+
+  // ── Assign permissions to Role ID 1 ──────────────────────────────────────
+  private assignPermissionsToRole(permissionIds: number[]): void {
+    const assignRolePayload = {
+      permissions: permissionIds.map(id => ({
+        metadata: JSON.stringify({ level: 'admin' }),
+        permission_id: id,
+        scope: 'All'
+      }))
+    };
+
+    this.http
+      .post(`${this.apiUrl}/api/roles/1/permissions`, assignRolePayload)
+      .subscribe({
+        next: () => {
+          this.finishSaveSuccess();
+        },
+        error: (err) => {
+          console.error('Failed to assign permissions to role:', err);
+          this.finishSaveSuccess();
+        }
+      });
   }
 
   private finishSaveSuccess(): void {

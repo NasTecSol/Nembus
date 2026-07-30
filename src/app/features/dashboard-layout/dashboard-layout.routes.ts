@@ -114,18 +114,57 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
 },
           {
             path: "users",
-            loadChildren: () =>
-              import("../user-roles/user-roles.module").then(
-                (m) => m.UserRolesModule
-              ),
+            children: [
+              {
+                path: "list",
+                loadComponent: () =>
+                  import("../user-roles/components/user-list/user-list.component").then(
+                    (m) => m.UserListComponent
+                  ),
+              },
+              {
+                path: "new",
+                loadComponent: () =>
+                  import("../user-roles/components/add-user/add-user.component").then(
+                    (m) => m.AddUserComponent
+                  ),
+              },
+              {
+                path: "",
+                loadChildren: () =>
+                  import("../user-roles/user-roles.module").then(
+                    (m) => m.UserRolesModule
+                  ),
+              },
+            ],
           },
           {
             path: "roles",
-            loadChildren: () =>
-              import("../user-roles/user-roles.module").then(
-                (m) => m.UserRolesModule
-              ),
+            children: [
+              {
+                path: "list",
+                loadComponent: () =>
+                  import("../user-roles/components/role-list/role-list.component").then(
+                    (m) => m.RoleListComponent
+                  ),
+              },
+              {
+                path: "new",
+                loadComponent: () =>
+                  import("../user-roles/components/add-role/add-role.component").then(
+                    (m) => m.AddRoleComponent
+                  ),
+              },
+              {
+                path: "",
+                loadChildren: () =>
+                  import("../user-roles/user-roles.module").then(
+                    (m) => m.UserRolesModule
+                  ),
+              },
+            ],
           },
+
           {
             path: "ui-modules",
             loadChildren: () =>

@@ -1,7 +1,7 @@
 import { CommonModule } from "@angular/common";
 import { Component, OnInit } from "@angular/core";
 import { Router, RouterLink, RouterLinkActive, NavigationEnd } from "@angular/router";
-import { TranslateModule } from "@ngx-translate/core";
+import { TranslateModule, TranslateService } from "@ngx-translate/core";
 import { AuthService } from "../../core/services/auth.service";
 import { filter } from "rxjs/operators";
 import { environment } from "../../../environments/environment";
@@ -122,7 +122,11 @@ export class SidebarComponent implements OnInit {
     'x-circle': 'fas fa-times-circle'
   };
 
-  constructor(private authService: AuthService, private router: Router) {}
+  constructor(
+    private authService: AuthService,
+    private router: Router,
+    private translate: TranslateService
+  ) {}
 
   ngOnInit(): void {
     this.loadNavigationFromStorage();
@@ -205,6 +209,15 @@ export class SidebarComponent implements OnInit {
 
   private mapIcon(apiIcon: string): string {
     return this.iconMap[apiIcon] || `fas fa-${apiIcon}`;
+  }
+
+  public getMenuName(key: string): string {
+    if (!key) return "";
+    const translated = this.translate.instant(key);
+    if (typeof translated === "object" && translated !== null) {
+      return translated["TITLE"] || translated["NAME"] || key;
+    }
+    return typeof translated === "string" ? translated : key;
   }
 
   private expandActiveMenuOnInit(): void {

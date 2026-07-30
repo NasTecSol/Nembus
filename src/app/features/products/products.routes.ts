@@ -28,6 +28,13 @@ export const PRODUCTS_ROUTES: Routes = [
       ),
   },
   {
+    path: "uom",
+    loadComponent: () =>
+      import("../inventory/components/uom/uom.component").then(
+        (m) => m.UomComponent
+      ),
+  },
+  {
     path: "categories",
     children: [
       {
@@ -44,6 +51,13 @@ export const PRODUCTS_ROUTES: Routes = [
       },
       {
         path: "new",
+        loadComponent: () =>
+          import("./components/add-category/add-category.component").then(
+            (m) => m.AddCategoryComponent
+          ),
+      },
+      {
+        path: "edit/:id",
         loadComponent: () =>
           import("./components/add-category/add-category.component").then(
             (m) => m.AddCategoryComponent
@@ -68,6 +82,13 @@ export const PRODUCTS_ROUTES: Routes = [
       },
       {
         path: "new",
+        loadComponent: () =>
+          import("./components/add-brand/add-brand.component").then(
+            (m) => m.AddBrandComponent
+          ),
+      },
+      {
+        path: "edit/:id",
         loadComponent: () =>
           import("./components/add-brand/add-brand.component").then(
             (m) => m.AddBrandComponent

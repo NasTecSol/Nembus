@@ -27,4 +27,11 @@ export const PURCHASE_ORDERS_ROUTES: Routes = [
         (m) => m.ApprovePoComponent
       ),
   },
+  {
+    path: "procurement",
+    loadComponent: () =>
+      import("./components/procuremnt-dashboard/procuremnt-dashboard.component").then(
+        (m) => m.ProcuremntDashboardComponent
+      ),
+  },
 ];

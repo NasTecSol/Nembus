@@ -40,10 +40,10 @@
           <div class="py-1">
             <div *ngFor="let store of stores" (click)="selectStore(store)"
               class="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors"
-              [class.bg-blue-50]="store === selectedStore">
+              [class.bg-blue-50]="store.name === selectedStore">
               <i class="fas fa-store text-gray-400 text-sm"></i>
-              <span class="text-sm text-gray-700" [class.font-medium]="store === selectedStore">{{ store }}</span>
-              <i *ngIf="store === selectedStore" class="fas fa-check ml-auto text-blue-600 text-sm"></i>
+              <span class="text-sm text-gray-700" [class.font-medium]="store.name === selectedStore">{{ store.name }}</span>
+              <i *ngIf="store.name === selectedStore" class="fas fa-check ml-auto text-blue-600 text-sm"></i>
             </div>
           </div>
         </div>

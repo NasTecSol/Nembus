@@ -2,7 +2,7 @@ import { CommonModule } from "@angular/common";
 import { HttpClient } from "@angular/common/http";
 import { Component, OnInit } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { Router } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { environment } from "../../../../../environments/environment";
 import { ProductService } from "../../../../core/services/product.service";
@@ -43,6 +43,8 @@ export class AddCategoryComponent implements OnInit {
 
   public isLoadingParents = false;
   public isSaving = false;
+  public isEditMode = false;
+  public categoryId: string | null = null;
   public errorMessage = "";
   public successMessage = "";
 
@@ -61,6 +63,21 @@ export class AddCategoryComponent implements OnInit {
 
   public errors: Record<string, string> = {};
 
+  public attributes: string[] = [];
+  public newAttributeName = "";
+
+  public addAttribute(): void {
+    const attr = this.newAttributeName.trim();
+    if (attr.length > 0 && !this.attributes.includes(attr)) {
+      this.attributes.push(attr);
+    }
+    this.newAttributeName = "";
+  }
+
+  public removeAttribute(index: number): void {
+    this.attributes.splice(index, 1);
+  }
+
   submenuId = 44;
   submenuName = "Add Category";
   submenuCode = "add_category";
@@ -68,11 +85,21 @@ export class AddCategoryComponent implements OnInit {
   constructor(
     private readonly productService: ProductService,
     private readonly http: HttpClient,
-    private readonly router: Router
+    private readonly router: Router,
+    private readonly route: ActivatedRoute
   ) {}
 
   public ngOnInit(): void {
+    this.categoryId = this.route.snapshot.paramMap.get("id");
+    if (this.categoryId) {
+      this.isEditMode = true;
+      this.submenuName = "Edit Category";
+      this.submenuCode = "edit_category";
+    }
     this.loadParentCategories();
+    if (this.isEditMode) {
+      this.loadCategory();
+    }
   }
 
   public get categoryLevel(): number {
@@ -118,6 +145,34 @@ export class AddCategoryComponent implements OnInit {
     }
   }
 
+  private loadCategory(): void {
+    this.isSaving = true;
+    this.http.get<any>(`${this.apiUrl}/api/product-categories/${this.categoryId}`).subscribe({
+      next: (response) => {
+        this.isSaving = false;
+        const data = response.data || response;
+        this.form.name = data.name || "";
+        this.form.code = data.code || "";
+        this.form.description = data.description || "";
+        this.form.isActive = data.is_active !== undefined ? data.is_active : (data.isActive !== undefined ? data.isActive : true);
+
+        // Parent category mapping
+        this.selectedParentId = data.parent_category_id || data.parentCategoryId || null;
+
+        // Metadata mapping
+        const metadata = data.metadata || {};
+        this.form.defaultTax = metadata.default_tax !== undefined ? metadata.default_tax : (metadata.defaultTax !== undefined ? metadata.defaultTax : null);
+        this.form.storefrontDisplay = metadata.storefront_display !== undefined ? metadata.storefront_display : (metadata.storefrontDisplay !== undefined ? metadata.storefrontDisplay : true);
+        this.attributes = metadata.variant_attributes || metadata.variantAttributes || [];
+      },
+      error: (error: unknown) => {
+        console.error("Failed to load category:", error);
+        this.errorMessage = "Unable to load category details. Please try again.";
+        this.isSaving = false;
+      }
+    });
+  }
+
   public saveCategory(): void {
     this.errorMessage = "";
     this.successMessage = "";
@@ -141,6 +196,7 @@ export class AddCategoryComponent implements OnInit {
       metadata: {
         default_tax: this.form.defaultTax ?? null,
         storefront_display: this.form.storefrontDisplay,
+        variant_attributes: this.attributes,
       },
       name,
       parent_category_id: this.selectedParentId ?? null,
@@ -148,16 +204,20 @@ export class AddCategoryComponent implements OnInit {
 
     this.isSaving = true;
 
-    this.http.post(`${this.apiUrl}/api/product-categories`, payload).subscribe({
+    const request$ = this.isEditMode
+      ? this.http.put(`${this.apiUrl}/api/product-categories/${this.categoryId}`, payload)
+      : this.http.post(`${this.apiUrl}/api/product-categories`, payload);
+
+    request$.subscribe({
       next: () => {
         this.isSaving = false;
-        this.successMessage = "Category created successfully.";
+        this.successMessage = this.isEditMode ? "Category updated successfully." : "Category created successfully.";
         void this.router.navigate(["/products/categories/list"]);
       },
       error: (error: unknown) => {
-        console.error("Failed to save category:", error);
+        console.error(this.isEditMode ? "Failed to update category:" : "Failed to save category:", error);
         this.isSaving = false;
-        this.errorMessage = "Unable to save category. Please try again.";
+        this.errorMessage = this.isEditMode ? "Unable to update category. Please try again." : "Unable to save category. Please try again.";
       },
     });
   }
@@ -176,6 +236,11 @@ export class AddCategoryComponent implements OnInit {
     categories.forEach((cat) => {
       const categoryId = this.parseNumber(cat.category_id);
       const parentId = this.parseNumber(cat.parent_category_id);
+
+      // Exclude the category itself to avoid circular hierarchy
+      if (this.isEditMode && categoryId !== null && String(categoryId) === String(this.categoryId)) {
+        return;
+      }
 
       if (parentId === null && categoryId !== null) {
         map.set(categoryId, this.getString(cat.category_name, `Category ${categoryId}`));

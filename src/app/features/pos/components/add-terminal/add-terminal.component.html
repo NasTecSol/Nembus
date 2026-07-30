@@ -1,10 +1,161 @@
-<section>
+<section class="animate-fade-in">
   <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>POS.ADD_TERMINAL</h2>
+    <!-- Page Header with Action Buttons -->
+    <div class="mb-4 flex items-center justify-between">
+      <div>
+        <h2 class="text-2xl font-bold text-gray-900" translate>POS.ADD_TERMINAL</h2>
+        <p class="text-xs text-gray-500 mt-1">
+          Configure a new Point of Sale register terminal for your store.
+        </p>
+      </div>
+
+      <!-- Action Buttons in Header -->
+      <div class="flex gap-2">
+        <button
+          type="button"
+          (click)="goBack()"
+          class="btn-submit border-primary text-primary border bg-white"
+          [disabled]="isSubmitting"
+        >
+          <span>Cancel</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="onSubmit()"
+          class="btn-submit"
+          [disabled]="isSubmitting || !storeId || !terminalCode || !terminalName || !deviceId"
+          [class.opacity-50]="isSubmitting || !storeId || !terminalCode || !terminalName || !deviceId"
+          [class.cursor-not-allowed]="isSubmitting || !storeId || !terminalCode || !terminalName || !deviceId"
+        >
+          <span *ngIf="!isSubmitting">Create POS Terminal</span>
+          <span *ngIf="isSubmitting" class="flex items-center gap-2">
+            <i class="fas fa-spinner fa-spin"></i>
+            <span>Saving...</span>
+          </span>
+        </button>
+      </div>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Add Terminal Component - Submenu ID: {{ submenuId }}, Code: {{ submenuCode }}</p>
+
+    <!-- Form Container -->
+    <div class="dashboard-card overflow-x-auto rounded-2xl shadow-sm p-6 bg-white border border-gray-100">
+      <form (ngSubmit)="onSubmit()" class="space-y-6">
+
+        <!-- Store & General Terminal Info -->
+        <div>
+          <h3 class="text-sm font-bold text-gray-800 border-b border-gray-100 pb-2 mb-4 flex items-center gap-2">
+            <i class="fas fa-store text-emerald-600"></i>
+            <span>Terminal Identification & Store Assignment</span>
+          </h3>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <!-- Select Store -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-sm font-semibold text-gray-700">Assigned Store <span class="text-red-500">*</span></label>
+              <select
+                class="input general-input"
+                [(ngModel)]="storeId"
+                (change)="onStoreChange()"
+                name="store_id"
+                required
+              >
+                <option *ngFor="let store of stores" [value]="store.id">
+                  {{ store.name }} ({{ store.code }})
+                </option>
+              </select>
+              <p class="text-xs text-gray-400">Select the store/branch for this POS register.</p>
+            </div>
+
+            <!-- Terminal Code -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-sm font-semibold text-gray-700">Terminal Code <span class="text-red-500">*</span></label>
+              <input
+                type="text"
+                [(ngModel)]="terminalCode"
+                name="terminal_code"
+                placeholder="e.g. TRM-001"
+                class="input general-input font-mono"
+                required
+              />
+              <p class="text-xs text-gray-400">Unique identifier code for this register.</p>
+            </div>
+
+            <!-- Terminal Name -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-sm font-semibold text-gray-700">Terminal Name <span class="text-red-500">*</span></label>
+              <input
+                type="text"
+                [(ngModel)]="terminalName"
+                name="terminal_name"
+                placeholder="e.g. Main Counter Register 01"
+                class="input general-input"
+                required
+              />
+              <p class="text-xs text-gray-400">Descriptive name displayed on POS dashboard.</p>
+            </div>
+
+            <!-- Device ID -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-sm font-semibold text-gray-700">Device ID / Hardware MAC <span class="text-red-500">*</span></label>
+              <input
+                type="text"
+                [(ngModel)]="deviceId"
+                name="device_id"
+                placeholder="e.g. DEV-88492-X1"
+                class="input general-input font-mono"
+                required
+              />
+              <p class="text-xs text-gray-400">Hardware device serial number or MAC address.</p>
+            </div>
+
+            <!-- Active Status -->
+            <div class="col-span-1 md:col-span-2 flex items-center gap-3 pt-2">
+              <input
+                type="checkbox"
+                [(ngModel)]="isActive"
+                name="is_active"
+                id="isActive"
+                class="accent-primary h-5 w-5 rounded text-primary border-gray-300 focus:ring-primary cursor-pointer"
+              />
+              <label for="isActive" class="text-sm font-semibold text-gray-700 cursor-pointer">
+                Terminal Active & Enabled for Cashier Sessions
+              </label>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Accepted Payment Methods Section (Dynamic from Selected Store) -->
+        <div class="border-t border-gray-100 pt-6">
+          <h3 class="text-sm font-bold text-gray-800 border-b border-gray-100 pb-2 mb-4 flex items-center gap-2">
+            <i class="fas fa-credit-card text-emerald-600"></i>
+            <span>Accepted Payment Options (Configured by Store)</span>
+          </h3>
+
+          <!-- Dynamic Options Checkboxes -->
+          <div *ngIf="availablePaymentOptions.length > 0" class="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100">
+            <div *ngFor="let opt of availablePaymentOptions; let i = index" class="flex items-center gap-2">
+              <input 
+                type="checkbox" 
+                [id]="'payOpt_' + i" 
+                [(ngModel)]="opt.selected" 
+                [name]="'payOpt_' + i" 
+                class="accent-primary w-4 h-4 cursor-pointer" 
+              />
+              <label [for]="'payOpt_' + i" class="text-xs font-semibold text-gray-800 flex items-center gap-1.5 cursor-pointer">
+                <i [class]="'fas ' + (opt.icon || 'fa-credit-card') + ' text-emerald-600'"></i>
+                <span>{{ opt.name }}</span>
+              </label>
+            </div>
+          </div>
+
+          <div *ngIf="availablePaymentOptions.length === 0" class="text-xs text-gray-400 p-4 bg-slate-50 rounded-xl border border-slate-100 text-center">
+            No payment methods configured for this store.
+          </div>
+        </div>
+
+      </form>
     </div>
   </div>
 </section>

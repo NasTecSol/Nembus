@@ -1,10 +1,283 @@
-<section>
+<section class="animate-fade-in">
   <div class="container px-3 py-1">
-    <div class="mb-3">
+    <!-- Header -->
+    <div class="mb-3 flex items-center justify-between">
       <h2 translate>CASHIERS.SESSION_HISTORY</h2>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p><span translate>CASHIERS.SESSION_HISTORY_SUBMENU_ID</span> {{ submenuId }}, <span translate>CASHIERS.CODE_TEXT</span> {{ submenuCode }}</p>
+
+    <!-- Toolbar: Search and Filters -->
+    <div class="mb-4 flex flex-col md:flex-row gap-3 items-center justify-between bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+      <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto items-stretch sm:items-center">
+        <!-- Search input -->
+        <div class="relative w-full sm:w-80">
+          <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+          <input 
+            type="text" 
+            [(ngModel)]="searchKeyword" 
+            (ngModelChange)="applyFilter()"
+            [placeholder]="'CASHIERS.SEARCH_PLACEHOLDER' | translate" 
+            class="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary placeholder:text-gray-300"
+          />
+        </div>
+
+        <!-- Cashier Filter -->
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold text-gray-500 uppercase whitespace-nowrap" translate>CASHIERS.CASHIER</span>
+          <select 
+            [(ngModel)]="selectedCashierId" 
+            (change)="onCashierChange()"
+            class="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent"
+          >
+            <option value="all">{{ 'CASHIERS.ALL' | translate }}</option>
+            <option *ngFor="let cashier of cashiersList" [value]="cashier.id">
+              {{ cashier.cashier_code }} ({{ cashier.username }})
+            </option>
+          </select>
+        </div>
+
+        <!-- Status Filter -->
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold text-gray-500 uppercase whitespace-nowrap" translate>CASHIERS.FILTER_STATUS</span>
+          <select 
+            [(ngModel)]="statusFilter" 
+            (change)="applyFilter()"
+            class="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent"
+          >
+            <option value="all">{{ 'CASHIERS.ALL' | translate }}</option>
+            <option value="open">{{ 'CASHIERS.OPEN' | translate }}</option>
+            <option value="closed">{{ 'CASHIERS.CLOSED' | translate }}</option>
+          </select>
+        </div>
+
+        <!-- Date Filter -->
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold text-gray-500 uppercase whitespace-nowrap" translate>CASHIERS.FILTER_DATE</span>
+          <select 
+            [(ngModel)]="dateFilter" 
+            (change)="onDateChange()"
+            class="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent"
+          >
+            <option value="all">{{ 'CASHIERS.ALL_TIME' | translate }}</option>
+            <option value="today">{{ 'CASHIERS.TODAY' | translate }}</option>
+            <option value="yesterday">{{ 'CASHIERS.YESTERDAY' | translate }}</option>
+            <option value="last7">{{ 'CASHIERS.LAST_7_DAYS' | translate }}</option>
+            <option value="last30">{{ 'CASHIERS.LAST_30_DAYS' | translate }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4 text-sm font-semibold text-[#3A4D62] self-end md:self-auto">
+        <div class="flex items-center gap-1.5">
+          <i class="fas fa-store text-emerald-600"></i>
+          <span>{{ 'CASHIERS.STORE' | translate }}:</span>
+          <span class="text-black font-bold">{{ selectedStore?.name || '-' }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading State -->
+    <div *ngIf="isLoading" class="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-150 shadow-sm">
+      <i class="fas fa-spinner fa-spin text-4xl text-primary mb-3"></i>
+      <p class="text-gray-500 font-medium" translate>COMMON.LOADING</p>
+    </div>
+
+    <!-- Empty State -->
+    <div *ngIf="!isLoading && filteredSessions.length === 0" class="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-150 shadow-sm">
+      <div class="w-16 h-16 bg-[#87888C1A] text-[#3A4D62] rounded-full flex items-center justify-center mb-4">
+        <i class="fas fa-folder-open text-2xl"></i>
+      </div>
+      <h3 class="text-lg font-bold text-gray-800 mb-1" translate>CASHIERS.NO_HISTORY_SESSIONS</h3>
+    </div>
+
+    <!-- Session History Table -->
+    <div *ngIf="!isLoading && filteredSessions.length > 0" class="dashboard-card overflow-x-auto rounded-2xl border border-gray-150 bg-white p-5 shadow-sm">
+      <table class="data-table w-full">
+        <thead>
+          <tr class="text-dark-bold-lg">
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70"><span translate>CASHIERS.SESSION_NUMBER</span></th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70"><span translate>CASHIERS.CASHIER_CODE</span></th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70"><span translate>CASHIERS.USER</span></th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70"><span translate>CASHIERS.OPENED_AT</span></th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70"><span translate>CASHIERS.CLOSED_AT</span></th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70 text-right"><span translate>CASHIERS.OPENING_BALANCE</span></th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70 text-right"><span translate>CASHIERS.SALES_REVENUE</span></th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70 text-right"><span translate>CASHIERS.VARIANCE</span></th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70 text-center"><span translate>CASHIERS.STATUS</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr 
+            *ngFor="let item of filteredSessions" 
+            (click)="showDetails(item)"
+            class="hoverable-row text-[#666666] cursor-pointer"
+          >
+            <td class="font-semibold text-[#3A4D62] rounded-s-lg text-left rtl:text-right border-b border-gray-150/70 py-4">
+              {{ item.sessionNumber }}
+            </td>
+            <td class="font-bold text-black text-left rtl:text-right border-b border-gray-150/70 py-4">
+              {{ item.cashierCode }}
+            </td>
+            <td class="text-left rtl:text-right border-b border-gray-150/70 py-4">
+              <div class="flex flex-col">
+                <span class="font-semibold text-black">{{ item.username }}</span>
+                <span class="text-xs text-gray-500">{{ item.email }}</span>
+              </div>
+            </td>
+            <td class="text-left rtl:text-right border-b border-gray-150/70 py-4">
+              <span class="block text-black font-semibold">{{ formatDate(item.openedAt) }}</span>
+              <span class="block text-xs text-gray-400 mt-0.5">{{ formatTime(item.openedAt) }}</span>
+            </td>
+            <td class="text-left rtl:text-right border-b border-gray-150/70 py-4">
+              <span *ngIf="item.closedAt" class="block text-black font-semibold">{{ formatDate(item.closedAt) }}</span>
+              <span *ngIf="item.closedAt" class="block text-xs text-gray-400 mt-0.5">{{ formatTime(item.closedAt) }}</span>
+              <span *ngIf="!item.closedAt" class="text-gray-400 italic">--</span>
+            </td>
+            <td class="font-medium text-black text-left rtl:text-right border-b border-gray-150/70 py-4 text-right font-mono">
+              SAR {{ item.openingBalance | number:'1.2-2' }}
+            </td>
+            <td class="font-medium text-sky-600 text-left rtl:text-right border-b border-gray-150/70 py-4 text-right font-mono">
+              SAR {{ item.totalSales | number:'1.2-2' }}
+            </td>
+            <td class="font-bold text-left rtl:text-right border-b border-gray-150/70 py-4 text-right font-mono">
+              <span 
+                *ngIf="item.variance !== null"
+                [ngClass]="{
+                  'text-gray-800': item.variance === 0,
+                  'text-green-600': item.variance > 0,
+                  'text-rose-600': item.variance < 0
+                }"
+              >
+                SAR {{ item.variance | number:'1.2-2' }}
+              </span>
+              <span *ngIf="item.variance === null" class="text-gray-400 italic">--</span>
+            </td>
+            <td class="rounded-e-lg text-left rtl:text-right border-b border-gray-150/70 py-4 text-center">
+              <span 
+                class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border"
+                [ngClass]="{
+                  'bg-emerald-50 text-emerald-800 border-emerald-100': item.status === 'open',
+                  'bg-gray-50 text-gray-700 border-gray-200': item.status === 'closed'
+                }"
+              >
+                {{ (item.status === 'open' ? 'CASHIERS.OPEN' : 'CASHIERS.CLOSED') | translate }}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </section>
+
+<!-- Session Details Modal -->
+<div *ngIf="selectedSession" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
+  <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-gray-100">
+    <!-- Header -->
+    <div class="p-6 border-b border-gray-100 flex items-center justify-between bg-slate-50">
+      <div>
+        <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+          <i class="fas fa-receipt text-gray-400"></i>
+          <span translate>CASHIERS.DETAILS</span>
+        </h3>
+        <p class="text-xs text-gray-400 mt-1">
+          {{ selectedSession.sessionNumber }} &bull; {{ selectedSession.cashierCode }}
+        </p>
+      </div>
+      <button 
+        (click)="closeDetails()" 
+        class="text-gray-400 hover:text-gray-600 p-2 hover:bg-gray-100 rounded-lg transition-colors"
+      >
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <!-- Body -->
+    <div class="p-6 space-y-5 text-sm text-gray-700 max-h-[70vh] overflow-y-auto">
+      <!-- Status and orders count -->
+      <div class="grid grid-cols-2 gap-4">
+        <div class="p-4 bg-slate-50 rounded-xl border border-slate-100">
+          <span class="text-gray-400 text-xs font-bold uppercase tracking-wider block mb-1">Status</span>
+          <span 
+            class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold uppercase"
+            [ngClass]="{
+              'bg-emerald-100 text-emerald-800': selectedSession.status === 'open',
+              'bg-gray-100 text-gray-700': selectedSession.status === 'closed'
+            }"
+          >
+            {{ selectedSession.status }}
+          </span>
+        </div>
+        <div class="p-4 bg-slate-50 rounded-xl border border-slate-100">
+          <span class="text-gray-400 text-xs font-bold uppercase tracking-wider block mb-1">Transaction Count</span>
+          <span class="text-base font-bold text-gray-800">{{ selectedSession.transactionCount }} Orders</span>
+        </div>
+      </div>
+
+      <!-- Time parameters -->
+      <div class="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-2.5">
+        <div class="flex justify-between">
+          <span class="text-gray-500">Opened At:</span>
+          <span class="font-semibold text-gray-900">{{ formatDateTimeFull(selectedSession.openedAt) }}</span>
+        </div>
+        <div class="flex justify-between" *ngIf="selectedSession.closedAt">
+          <span class="text-gray-500">Closed At:</span>
+          <span class="font-semibold text-gray-900">{{ formatDateTimeFull(selectedSession.closedAt) }}</span>
+        </div>
+      </div>
+
+      <!-- Financial breakdown -->
+      <div class="space-y-2">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Financial Summary</h4>
+        <div class="divide-y divide-gray-100 border border-gray-150 rounded-xl overflow-hidden bg-white">
+          <div class="flex justify-between p-3.5">
+            <span class="text-gray-600">Opening Balance:</span>
+            <span class="font-mono font-semibold text-gray-950">SAR {{ selectedSession.openingBalance | number:'1.2-2' }}</span>
+          </div>
+          <div class="flex justify-between p-3.5">
+            <span class="text-gray-600">Sales Revenue:</span>
+            <span class="font-mono font-semibold text-sky-600">SAR {{ selectedSession.totalSales | number:'1.2-2' }}</span>
+          </div>
+          <div class="flex justify-between p-3.5 bg-slate-50/50">
+            <span class="text-gray-800 font-bold">Expected Balance:</span>
+            <span class="font-mono font-bold text-gray-900">SAR {{ selectedSession.expectedBalance | number:'1.2-2' }}</span>
+          </div>
+          <div class="flex justify-between p-3.5" *ngIf="selectedSession.closingBalance !== null">
+            <span class="text-gray-600">Actual Closing Balance:</span>
+            <span class="font-mono font-semibold text-gray-950">SAR {{ selectedSession.closingBalance | number:'1.2-2' }}</span>
+          </div>
+          <div class="flex justify-between p-3.5 bg-slate-50/50" *ngIf="selectedSession.variance !== null">
+            <span class="text-gray-800 font-bold">Variance:</span>
+            <span 
+              class="font-mono font-bold"
+              [ngClass]="{
+                'text-gray-800': selectedSession.variance === 0,
+                'text-green-600': selectedSession.variance > 0,
+                'text-rose-600': selectedSession.variance < 0
+              }"
+            >
+              SAR {{ selectedSession.variance | number:'1.2-2' }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notes -->
+      <div *ngIf="selectedSession.closingNote" class="space-y-1.5">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Closing Notes</h4>
+        <div class="p-3 bg-amber-50/50 border border-amber-100 rounded-xl text-xs text-amber-800 italic">
+          {{ selectedSession.closingNote }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="p-6 border-t border-gray-100 bg-slate-50 flex justify-end">
+      <button 
+        (click)="closeDetails()" 
+        class="btn-submit border border-gray-300 text-gray-700 bg-white"
+      >
+        <span translate>COMMON.CANCEL</span>
+      </button>
+    </div>
+  </div>
+</div>

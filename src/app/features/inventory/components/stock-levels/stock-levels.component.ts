@@ -8,6 +8,7 @@ import { environment } from "../../../../../environments/environment";
 import { TranslateModule } from "@ngx-translate/core";
 import { TranslateService } from "@ngx-translate/core";
 import { AuthService } from "../../../../core/services/auth.service";
+import { ToastyService } from "../../../../core/services/toasty.service";
 
 type StockStatus = "In Stock" | "Low Stock" | "Out of Stock";
 type TrendDirection = "up" | "down";
@@ -188,6 +189,11 @@ export class StockLevelsComponent implements OnInit {
   public transferProductErrorMessage = "";
   public transferSubmitErrorMessage = "";
 
+  // Transfer Approval Modal state properties
+  public showApprovePopup = false;
+  public isApproveSubmitting = false;
+  public createdTransfer: any = null;
+
   public stores: StoreApiItem[] = [];
   public selectedStoreId: number | "all" = "all";
   public selectedCategory = "All Categories";
@@ -206,10 +212,12 @@ export class StockLevelsComponent implements OnInit {
     private readonly route: ActivatedRoute,
     private readonly http: HttpClient,
     private readonly translate: TranslateService,
-    private readonly auth: AuthService
+    private readonly auth: AuthService,
+    private readonly toasty: ToastyService
   ) { }
 
   ngOnInit(): void {
+    this.transferReferenceId = this.generateUUID();
     this.route.queryParamMap.subscribe((params) => {
       const view = params.get("view");
       if (
@@ -242,7 +250,7 @@ export class StockLevelsComponent implements OnInit {
   public adjustmentStorageLocationId: number | null = null;
   public adjustmentStorageLocations: StorageLocation[] = [];
   public transferInitiatedBy = "Alex Chen (Inventory Mgr)";
-  public transferReferenceId = "TRF-2023-00942";
+  public transferReferenceId = "";
   public transferRemarks = "";
   public transferSearchTerm = "";
   public adjustmentSearchTerm = "";
@@ -819,7 +827,13 @@ export class StockLevelsComponent implements OnInit {
     this.currentView = "transfer-step-1";
     this.pendingTransferDefaults = true;
     this.transferSubmitErrorMessage = "";
+    this.transferReferenceId = this.generateUUID();
     this.ensureTransferDefaults();
+  }
+
+  private generateUUID(): string {
+    const randomHex = () => Math.floor((1 + Math.random()) * 0x10000).toString(16).substring(1).toUpperCase();
+    return 'TRF-' + randomHex() + '-' + randomHex();
   }
 
   public backToInventoryOverview(): void {
@@ -965,7 +979,16 @@ export class StockLevelsComponent implements OnInit {
         ).length;
         if (failedCount > 0) {
           this.adjustmentSubmitErrorMessage = `${failedCount} item(s) failed to submit.`;
+          this.toasty.error(
+            `${failedCount} item(s) failed to submit. Please try again.`,
+            'Adjustment Failed'
+          );
         } else {
+          this.adjustmentSubmitErrorMessage = '';
+          this.toasty.success(
+            'Stock adjustment submitted successfully.',
+            'Adjustment Complete'
+          );
           this.adjustmentLines = [];
           this.adjustmentRemarks = "";
           this.adjustmentSearchTerm = "";
@@ -976,6 +999,10 @@ export class StockLevelsComponent implements OnInit {
       error: () => {
         this.adjustmentSubmitErrorMessage =
           "Unable to submit stock adjustment right now.";
+        this.toasty.error(
+          'Unable to submit stock adjustment right now. Please try again.',
+          'Adjustment Failed'
+        );
         this.isSubmittingAdjustment = false;
       },
     });
@@ -1007,39 +1034,159 @@ export class StockLevelsComponent implements OnInit {
       return;
     }
 
-    const movementDate = new Date().toISOString();
-    const requests = itemsToSend.map((item) => {
-      const payload = this.buildStockMovementPayload(item, movementDate);
-      return this.http.post(`${this.apiUrl}/api/stock-movements`, payload).pipe(
-        catchError((error) => {
-          console.error("Failed to create stock movement:", error);
-          return of({ error: true, itemId: item.id });
-        })
-      );
-    });
+    const decoded = this.auth.getDecodedToken?.();
+    const orgIdRaw = decoded?.['organization_id'] ?? decoded?.['organizationId'] ?? null;
+    const organizationId = orgIdRaw ? parseInt(String(orgIdRaw), 10) : null;
+
+    const payload = {
+      expected_delivery_date: null,
+      from_store_id: this.originStoreId || 0,
+      items: itemsToSend.map((item) => ({
+        batch_number: item.batchNumber || null,
+        from_location_id: this.originStorageLocationId || 0,
+        notes: null,
+        product_id: item.productId || 0,
+        product_variant_id: item.productVariantId || null,
+        requested_quantity: Number(item.transferQty) || 0,
+        to_location_id: this.destinationStorageLocationId || 0,
+        uom_id: item.uomId || 0
+      })),
+      metadata: {},
+      notes: this.transferRemarks || "",
+      organization_id: organizationId || 1,
+      request_date: new Date().toISOString(),
+      requested_by: this.getLoggedInUserId(),
+      to_store_id: this.destinationStoreId || 0,
+      transfer_number: this.transferReferenceId || ""
+    };
 
     this.isSubmittingTransfer = true;
 
-    forkJoin(requests).subscribe({
-      next: (results) => {
-        const failedCount = results.filter(
-          (result: any) => result?.error
-        ).length;
-        if (failedCount > 0) {
-          this.transferSubmitErrorMessage = `${failedCount} item(s) failed to submit.`;
+    this.http.post(`${this.apiUrl}/api/transfer-requests`, payload).subscribe({
+      next: (res: any) => {
+        this.transferSubmitErrorMessage = '';
+        const createdData = res?.data || res;
+        this.createdTransfer = createdData;
+
+        // Check if user has permission to approve
+        if (this.hasTransferPermission()) {
+          this.showApprovePopup = true;
+          this.isSubmittingTransfer = false;
         } else {
+          this.toasty.success(
+            'Stock transfer initiated successfully.',
+            'Transfer Complete'
+          );
           this.transferItems = [];
           this.transferRemarks = "";
           this.transferSearchTerm = "";
           this.backToInventoryOverview();
+          this.isSubmittingTransfer = false;
         }
-        this.isSubmittingTransfer = false;
       },
-      error: () => {
-        this.transferSubmitErrorMessage = "Unable to initiate transfer right now.";
+      error: (err) => {
+        console.error("Failed to create stock transfer request:", err);
+        this.transferSubmitErrorMessage = err?.error?.message || "Unable to initiate transfer right now.";
+        this.toasty.error(
+          this.transferSubmitErrorMessage,
+          'Transfer Failed'
+        );
         this.isSubmittingTransfer = false;
-      },
+      }
     });
+  }
+
+  // Permission Check Helpers & Approval handlers
+  public hasTransferPermission(): boolean {
+    try {
+      const navStr = sessionStorage.getItem('UI-navigations');
+      if (!navStr) return false;
+      const navData = JSON.parse(navStr);
+      if (!navData || !navData.data) return false;
+
+      // Search for the inventory module
+      const inventoryModule = navData.data.find((m: any) => m.module_code === 'inventory');
+      if (!inventoryModule || !inventoryModule.menus) return false;
+
+      // Search for stock_overview menu
+      const stockOverviewMenu = inventoryModule.menus.find((menu: any) => menu.menu_code === 'stock_overview');
+      if (!stockOverviewMenu || !stockOverviewMenu.submenus) return false;
+
+      // Search for stock_levels submenu
+      const stockLevelsSubmenu = stockOverviewMenu.submenus.find((s: any) => s.submenu_code === 'stock_levels');
+      if (!stockLevelsSubmenu || !stockLevelsSubmenu.required_permissions) return false;
+
+      // Check if permission includes transfer (case-insensitive check to be safe against typo "trnasfer")
+      return stockLevelsSubmenu.required_permissions.some((p: string) => {
+        const lp = p.toLowerCase();
+        return lp.includes('transfer') || lp.includes('trnasfer');
+      });
+    } catch (e) {
+      console.error('Error checking transfer permissions', e);
+      return false;
+    }
+  }
+
+  public getStoreName(storeId: number | undefined | null): string {
+    if (!storeId) return 'N/A';
+    const store = this.stores.find(s => s.id === storeId);
+    return store ? store.name : `Store ${storeId}`;
+  }
+
+  public approveCreatedTransfer(): void {
+    if (!this.createdTransfer || !this.createdTransfer.id) {
+      this.closeApprovePopup();
+      return;
+    }
+
+    const decoded = this.auth.getDecodedToken?.();
+    const userId = Number(decoded?.user_id ?? decoded?.userId ?? 0);
+
+    const payload = { approved_by: userId || 1 };
+    this.isApproveSubmitting = true;
+
+    this.http.post(`${this.apiUrl}/api/transfer-requests/${this.createdTransfer.id}/approve`, payload).subscribe({
+      next: (res: any) => {
+        this.toasty.success(
+          `Transfer Request ${this.createdTransfer.transfer_number || this.createdTransfer.id} approved successfully.`,
+          'Approved Successfully'
+        );
+        this.isApproveSubmitting = false;
+        this.showApprovePopup = false;
+        
+        // Reset wizard
+        this.transferItems = [];
+        this.transferRemarks = "";
+        this.transferSearchTerm = "";
+        this.backToInventoryOverview();
+      },
+      error: (err) => {
+        console.error('Failed to approve transfer:', err);
+        this.toasty.error(
+          err?.error?.message || 'Unable to approve transfer right now.',
+          'Approval Failed'
+        );
+        this.isApproveSubmitting = false;
+        this.showApprovePopup = false;
+        
+        // Reset wizard anyway since creation was successful
+        this.transferItems = [];
+        this.transferRemarks = "";
+        this.transferSearchTerm = "";
+        this.backToInventoryOverview();
+      }
+    });
+  }
+
+  public closeApprovePopup(): void {
+    this.showApprovePopup = false;
+    this.createdTransfer = null;
+    
+    // Reset wizard
+    this.transferItems = [];
+    this.transferRemarks = "";
+    this.transferSearchTerm = "";
+    this.backToInventoryOverview();
   }
 
   public applyReasonToAll(): void {
@@ -1422,42 +1569,6 @@ export class StockLevelsComponent implements OnInit {
       });
   }
 
-  private buildStockMovementPayload(
-    item: TransferItem,
-    movementDate: string
-  ): Record<string, any> {
-    const quantity = Math.max(0, Number(item.transferQty) || 0);
-    const costPerUnit = Number(item.unitCost) || 0;
-    const referenceId = this.parseReferenceId();
-
-    return {
-      batch_number: item.batchNumber || "",
-      cost_per_unit: String(costPerUnit),
-      from_location_id: this.originStorageLocationId || 0,
-      from_store_id: this.originStoreId || 0,
-      metadata: {
-        remarks: this.transferRemarks || "",
-        origin_store: this.originStoreLabel,
-        destination_store: this.destinationStoreLabel,
-        origin_location: this.originStorageLocationLabel,
-        destination_location: this.destinationStorageLocationLabel,
-      },
-      movement_date: movementDate,
-      movement_type: "Transfer",
-      posted_by: this.getLoggedInUserId(),
-      product_id: item.productId || 0,
-      product_variant_id: item.productVariantId ?? null,
-      quantity: String(quantity),
-      reference_id: referenceId,
-      reference_type: "Transfer",
-      serial_number: item.serialNumber || "",
-      status: "Pending",
-      to_location_id: this.destinationStorageLocationId || 0,
-      to_store_id: this.destinationStoreId || 0,
-      total_value: String(costPerUnit * quantity),
-      uom_id: item.uomId || 0,
-    };
-  }
 
   private buildStockAdjustmentPayload(
     line: AdjustmentLine,
@@ -1471,7 +1582,7 @@ export class StockLevelsComponent implements OnInit {
     const storeId = this.adjustmentStoreId || 0;
 
     return {
-      batch_number: line.batchNumber || "",
+      batch_number: line.batchNumber || null,
       cost_per_unit: String(costPerUnit),
       from_location_id: locationId,
       from_store_id: storeId,
@@ -1491,11 +1602,11 @@ export class StockLevelsComponent implements OnInit {
       movement_type: "Adjustment",
       posted_by: this.getLoggedInUserId(),
       product_id: line.productId || 0,
-      product_variant_id: line.productVariantId ?? null,
+      product_variant_id: line.productVariantId || null,
       quantity: String(quantity),
       reference_id: referenceId,
       reference_type: line.reasonCode || "Adjustment",
-      serial_number: line.serialNumber || "",
+      serial_number: line.serialNumber || null,
       status: "Pending",
       to_location_id: locationId,
       to_store_id: storeId,
@@ -1530,9 +1641,11 @@ export class StockLevelsComponent implements OnInit {
 
   private getLoggedInUserId(): number {
     const decoded = this.auth.getDecodedToken?.();
-    const raw = decoded?.user_id ?? decoded?.userId ?? null;
+    // Prefer the explicit 'user_id' key from the decoded token
+    const raw = decoded?.['user_id'] ?? decoded?.['userId'] ?? null;
     const parsed = Number(raw);
-    return Number.isFinite(parsed) ? parsed : 0;
+    console.log('[Auth] decoded token user_id:', raw, '→ posted_by:', parsed);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
   }
 
   private getStoreLabel(storeId: number | null): string {

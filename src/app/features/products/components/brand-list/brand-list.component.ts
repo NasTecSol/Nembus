@@ -243,6 +243,10 @@ export class BrandListComponent implements OnInit, OnDestroy {
     void this.router.navigate(["/products/brands/new"]);
   }
 
+  public goToEditBrand(id: number): void {
+    void this.router.navigate(["/products/brands/edit", id]);
+  }
+
   public trackByBrandId(_index: number, brand: BrandRow): number {
     return brand.id;
   }

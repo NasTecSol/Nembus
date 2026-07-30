@@ -4,8 +4,17 @@ import { TranslateModule } from "@ngx-translate/core";
 import { environment } from "../../../../../../../environments/environment";
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from "@angular/forms";
+import { forkJoin } from "rxjs";
 import { AddProductService } from "../../../../../../core/services/add-product.service";
 import { CheckIconComponent } from "../../../../../../shared/icons/check.component";
+
+export interface PackagingTemplate {
+  id: number;
+  organization_id: number;
+  name: string;
+  code: string;
+  is_active?: boolean;
+}
 
 @Component({
   selector: "add-item-detail",
@@ -14,6 +23,12 @@ import { CheckIconComponent } from "../../../../../../shared/icons/check.compone
 })
 export class ItemDetailComponent implements OnInit {
   @Output() stepComplete = new EventEmitter<void>();
+
+  packagingTemplates: PackagingTemplate[] = [];
+  selectedTemplate: PackagingTemplate | null = null;
+  selectedTemplateDetails: any = null;
+  isLoadingTemplateDetails = false;
+
   public isTyping: boolean = false;
   public hasVariants: boolean = true;
   apiUrl = environment.baseUrl;
@@ -41,6 +56,15 @@ export class ItemDetailComponent implements OnInit {
 
   ngOnInit(): void {
     this.addProductService.setField("has_variants", this.hasVariants);
+    
+    const payload = this.addProductService.getPayload();
+    if (payload?.organization_id) {
+      this.selectedStoreId = payload.organization_id;
+    }
+    if (payload?.brand_id) {
+      this.selectedBrandId = payload.brand_id;
+    }
+
     this.fetchOragnization();
     this.fetchBrands();
     this.fetchParentCategories();
@@ -56,7 +80,9 @@ export class ItemDetailComponent implements OnInit {
   }
 
   onStoreChange(value: string) {
-    this.addProductService.setField('organization_id', Number(value));
+    this.selectedStoreId = Number(value);
+    this.addProductService.setField('organization_id', this.selectedStoreId);
+    this.loadPackagingTemplates();
   }
 
   fetchBrands() {
@@ -120,6 +146,13 @@ export class ItemDetailComponent implements OnInit {
         type: uom.uom_type,
         code: uom.code
       }));
+
+      // Initialize matching templates if UOM is already selected
+      const baseUomId = this.addProductService.getPayload()?.base_uom_id;
+      if (baseUomId) {
+        this.selectedUomId = baseUomId;
+        this.loadPackagingTemplates();
+      }
     });
   }
 
@@ -160,8 +193,160 @@ export class ItemDetailComponent implements OnInit {
   }
 
 
+  loadPackagingTemplates() {
+    const orgId = Number(this.selectedStoreId || this.addProductService.getPayload()?.organization_id) || 1;
+    const baseUomId = Number(this.selectedUomId || this.addProductService.getPayload()?.base_uom_id);
+
+    if (!baseUomId) {
+      this.packagingTemplates = [];
+      this.selectedTemplate = null;
+      this.selectedTemplateDetails = null;
+      this.addProductService.setField('selected_packaging_template', null);
+      return;
+    }
+
+    this.http.get<any>(`${this.apiUrl}/api/uom-packaging-templates`, {
+      params: { organization_id: String(orgId) }
+    }).subscribe(res => {
+      this.packagingTemplates = Array.isArray(res?.data) ? res.data.filter((t: any) => t.is_active !== false) : [];
+
+      const savedTemplate = this.addProductService.getPayload()?.selected_packaging_template;
+      if (savedTemplate) {
+        const found = this.packagingTemplates.find(t => t.id === savedTemplate.id);
+        if (found) {
+          this.selectTemplate(found);
+        }
+      }
+    });
+  }
+
   onUomChange(value: string) {
-    this.addProductService.setField('base_uom_id', Number(value));
+    const uomId = Number(value);
+    this.selectedUomId = uomId;
+    this.addProductService.setField('base_uom_id', uomId);
+
+    const selectedUom = this.uom.find(u => u.id === uomId);
+    if (selectedUom) {
+      this.addProductService.setBaseUnit(selectedUom.code);
+    }
+
+    this.loadPackagingTemplates();
+  }
+
+  selectTemplate(template: PackagingTemplate) {
+    this.selectedTemplate = template;
+    this.addProductService.setField('selected_packaging_template', template);
+
+    const baseUomId = Number(this.selectedUomId || this.addProductService.getPayload()?.base_uom_id);
+    const selectedUom = this.uom.find(u => u.id === baseUomId);
+    if (!selectedUom) {
+      this.selectedTemplateDetails = null;
+      return;
+    }
+
+    this.isLoadingTemplateDetails = true;
+    this.http.get<any>(`${this.apiUrl}/api/uom-packaging-templates/${template.id}/full`).subscribe({
+      next: (resp) => {
+        const templateData = resp?.data;
+        if (!templateData) {
+          this.selectedTemplateDetails = null;
+          this.isLoadingTemplateDetails = false;
+          return;
+        }
+
+        const levels = templateData.levels || [];
+        levels.sort((a: any, b: any) => a.level_order - b.level_order);
+
+        const uomIdsToFetch = new Set<number>();
+        levels.forEach((lvl: any) => {
+          if (lvl.level_order > 1 && lvl.uom_id) {
+            uomIdsToFetch.add(lvl.uom_id);
+          }
+        });
+
+        const uomCalls: Record<number, any> = {};
+        Array.from(uomIdsToFetch).forEach((id: number) => {
+          uomCalls[id] = this.http.get<any>(`${this.apiUrl}/api/uoms/${id}`);
+        });
+
+        const uomKeys = Object.keys(uomCalls).map(Number);
+        const uomRequests = uomKeys.map(k => uomCalls[k]);
+
+        const handleUomsResolved = (uomResponses: any[]) => {
+          const uomMap = new Map<number, { code: string; name: string }>();
+          uomResponses.forEach((uomResp: any, idx: number) => {
+            const uomData = uomResp?.data;
+            if (uomData) {
+              uomMap.set(uomKeys[idx], {
+                code: uomData.code,
+                name: uomData.name
+              });
+            }
+          });
+
+          const dynamicLevels: any[] = [];
+
+          dynamicLevels.push({
+            level_order: 1,
+            uom_id: selectedUom.id,
+            uomCode: selectedUom.code,
+            uomName: selectedUom.name,
+            multiplier: 1
+          });
+
+          for (let i = 1; i < levels.length; i++) {
+            const lvl = levels[i];
+            const cachedUom = uomMap.get(lvl.uom_id);
+            dynamicLevels.push({
+              level_order: lvl.level_order,
+              uom_id: lvl.uom_id,
+              uomCode: cachedUom?.code || `UOM_${lvl.uom_id}`,
+              uomName: cachedUom?.name || `UOM_${lvl.uom_id}`,
+              multiplier: lvl.multiplier
+            });
+          }
+
+          const formulaParts: string[] = [];
+          for (let i = 1; i < dynamicLevels.length; i++) {
+            const currentLvl = dynamicLevels[i];
+            const prevLvl = dynamicLevels[i - 1];
+            const multStr = Number(currentLvl.multiplier) % 1 === 0
+              ? String(Math.round(currentLvl.multiplier))
+              : String(currentLvl.multiplier);
+            formulaParts.push(`${multStr} ${prevLvl.uomCode} = 1 ${currentLvl.uomCode}`);
+          }
+          const exampleConversion = formulaParts.join(', ');
+
+          this.selectedTemplateDetails = {
+            id: templateData.id,
+            organization_id: templateData.organization_id,
+            name: templateData.name,
+            code: templateData.code,
+            dynamicLevels,
+            exampleConversion
+          };
+
+          this.isLoadingTemplateDetails = false;
+        };
+
+        if (uomRequests.length > 0) {
+          forkJoin(uomRequests).subscribe({
+            next: handleUomsResolved,
+            error: (err) => {
+              console.error("Failed to fetch UOMs", err);
+              this.isLoadingTemplateDetails = false;
+            }
+          });
+        } else {
+          handleUomsResolved([]);
+        }
+      },
+      error: (err) => {
+        console.error("Failed to fetch template details", err);
+        this.selectedTemplateDetails = null;
+        this.isLoadingTemplateDetails = false;
+      }
+    });
   }
   onBarcodeChange(value: string) {
     this.barcodeValue = value;

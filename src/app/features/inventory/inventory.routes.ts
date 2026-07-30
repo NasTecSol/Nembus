@@ -33,25 +33,39 @@ export const INVENTORY_ROUTES: Routes = [
             (m) => m.LowStockComponent
           ),
       },
-    ],
-  },
-  {
-    path: "movements",
-    children: [
-      {
+       {
         path: "history",
         loadComponent: () =>
           import("./components/movement-history/movement-history.component").then(
             (m) => m.MovementHistoryComponent
           ),
       },
-      {
+        {
         path: "new",
         loadComponent: () =>
           import("./components/record-movement/record-movement.component").then(
             (m) => m.RecordMovementComponent
           ),
       },
+    ],
+  },
+  {
+    path: "movements",
+    children: [
+      // {
+      //   path: "history",
+      //   loadComponent: () =>
+      //     import("./components/movement-history/movement-history.component").then(
+      //       (m) => m.MovementHistoryComponent
+      //     ),
+      // },
+      // {
+      //   path: "new",
+      //   loadComponent: () =>
+      //     import("./components/record-movement/record-movement.component").then(
+      //       (m) => m.RecordMovementComponent
+      //     ),
+      // },
     ],
   },
   {

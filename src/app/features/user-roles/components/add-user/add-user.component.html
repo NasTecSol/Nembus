@@ -44,14 +44,6 @@
               [(ngModel)]="email" name="email" />
           </div>
 
-          <div class="flex items-center gap-2 md:mt-12 md:ml-10">
-            <input class="accent-primary block" type="checkbox"
-              [(ngModel)]="isActive" name="isActive" />
-            <label class="text-slate-gray">
-              {{ "USER_ROLES.BOOKED" | translate }}
-            </label>
-          </div>
-
         </div>
 
         <!-- Contact and Login Details -->
@@ -134,36 +126,7 @@
                 placeholder="{{ 'USER_ROLES.ENTER_ZIP' | translate }}" />
             </div>
           </div>
-        </div>
-
-        <!-- Authorization and Security Inputs -->
-        <div
-          class="col-span-4 grid w-full grid-cols-1 gap-3 md:mt-2 md:grid-cols-2 lg:grid-cols-4">
-          <div class="form-group">
-            <label>
-              {{ "USER_ROLES.AUTH_CARD_NO" | translate }}
-              <span class="text-red">*</span>
-            </label>
-            <input class="input border-white-light" type="password"
-              placeholder="{{ 'USER_ROLES.ENTER_CARD' | translate }}"
-              required />
-          </div>
-
-          <div class="form-group">
-            <label>
-              {{ "USER_ROLES.PIN_POS" | translate }}
-              <span class="text-red">*</span>
-            </label>
-            <input class="input border-white-light" type="password"
-              placeholder="{{ 'USER_ROLES.ENTER_PIN' | translate }}" required />
-          </div>
-
-          <div class="form-group">
-            <label>{{ "USER_ROLES.CASH_DRAWER" | translate }}</label>
-            <input class="input border-white-light" type="text"
-              placeholder="{{ 'USER_ROLES.ENTER_DRAWER' | translate }}" />
-          </div>
-        </div>
+        </div>       
 
         <!-- Biometrics + Role Selection -->
         <div
@@ -172,12 +135,12 @@
           <div class="form-group">
             <label class="mb-2 block">
               {{ "USER_ROLES.BIOMETRICS" | translate }}
-              <span class="text-red">*</span>
+              
             </label>
             <div class="relative">
               <input class="input border-white-light" type="text"
                 placeholder="{{ 'USER_ROLES.ADD_FINGERPRINTS' | translate }}"
-                required />
+                 />
               <span class="absolute inset-y-0 right-2 flex items-center pl-3">
                 <i class="fas fa-fingerprint text-slate-gray text-2xl"></i>
               </span>
