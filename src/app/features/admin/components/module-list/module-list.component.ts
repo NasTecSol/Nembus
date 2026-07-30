@@ -381,7 +381,7 @@ export class ModuleListComponent implements OnInit {
     this.createError = '';
 
     // ── STEP 1: Create the module ─────────────────────────────────────────
-    this.savingStep = 'Step 1/3 — Creating module...';
+    this.savingStep = 'Step 1/4 — Creating module...';
 
     const modulePayload: CreateModulePayload = {
       code: this.newModule.code.trim().toUpperCase(),
@@ -400,7 +400,7 @@ export class ModuleListComponent implements OnInit {
           return;
         }
 
-        // If no permissions were selected, skip steps 2 & 3
+        // If no permissions were selected, skip steps 2, 3 & 4
         if (selectedPermKeys.length === 0) {
           this.finishSuccess();
           return;
@@ -416,7 +416,7 @@ export class ModuleListComponent implements OnInit {
 
   // ── STEP 2: Create ALL permissions in a single batch request ─────────────
   private createPermissions(moduleId: number, selectedKeys: string[]): void {
-    this.savingStep = 'Step 2/3 — Creating permissions...';
+    this.savingStep = 'Step 2/4 — Creating permissions...';
 
     const moduleName = this.newModule.name.trim().toLowerCase().replace(/\s+/g, '_');
 
@@ -455,7 +455,7 @@ export class ModuleListComponent implements OnInit {
 
   // ── STEP 3: Assign permissions to the module (send IDs as array) ──────────
   private assignPermissionsToModule(moduleId: number, permissionIds: number[]): void {
-    this.savingStep = 'Step 3/3 — Assigning permissions to module...';
+    this.savingStep = 'Step 3/4 — Assigning permissions to module...';
 
     // Send all permission IDs in a single request as an array
     const assignPayload: AssignPermissionPayload[] = permissionIds.map(id => ({
@@ -467,10 +467,34 @@ export class ModuleListComponent implements OnInit {
       .post(`${this.apiUrl}/api/permissions/module/${moduleId}`, assignPayload)
       .subscribe({
         next: () => {
-          this.finishSuccess();
+          this.assignPermissionsToRole(permissionIds);
         },
         error: (err) => {
           this.finishWithError(err?.error?.message || 'Failed to assign permissions to module.');
+        }
+      });
+  }
+
+  // ── STEP 4: Assign permissions to Role ID 1 ──────────────────────────────
+  private assignPermissionsToRole(permissionIds: number[]): void {
+    this.savingStep = 'Step 4/4 — Assigning permissions to role...';
+
+    const assignRolePayload = {
+      permissions: permissionIds.map(id => ({
+        metadata: JSON.stringify({ level: 'admin' }),
+        permission_id: id,
+        scope: 'All'
+      }))
+    };
+
+    this.http
+      .post(`${this.apiUrl}/api/roles/1/permissions`, assignRolePayload)
+      .subscribe({
+        next: () => {
+          this.finishSuccess();
+        },
+        error: (err) => {
+          this.finishWithError(err?.error?.message || 'Failed to assign permissions to role.');
         }
       });
   }

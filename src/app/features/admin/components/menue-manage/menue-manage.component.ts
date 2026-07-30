@@ -378,12 +378,12 @@ export class MenueManageComponent implements OnInit {
       payload
     ).subscribe({
       next: () => {
-        this.finishSaveSuccess();
+        this.assignPermissionsToRole(permissionIds);
       },
       error: (err) => {
         // Menu was saved — just log permission error, don't block success
         console.error('Permission assignment error:', err);
-        this.finishSaveSuccess();
+        this.assignPermissionsToRole(permissionIds);
       }
     });
   }
@@ -449,13 +449,36 @@ export class MenueManageComponent implements OnInit {
       payload
     ).subscribe({
       next: () => {
-        this.finishSaveSuccess();
+        this.assignPermissionsToRole(permissionIds);
       },
       error: (err) => {
         console.error('Submenu permission assignment error:', err);
-        this.finishSaveSuccess();
+        this.assignPermissionsToRole(permissionIds);
       }
     });
+  }
+
+  // ── Assign permissions to Role ID 1 ──────────────────────────────────────
+  private assignPermissionsToRole(permissionIds: number[]): void {
+    const assignRolePayload = {
+      permissions: permissionIds.map(id => ({
+        metadata: JSON.stringify({ level: 'admin' }),
+        permission_id: id,
+        scope: 'All'
+      }))
+    };
+
+    this.http
+      .post(`${this.apiUrl}/api/roles/1/permissions`, assignRolePayload)
+      .subscribe({
+        next: () => {
+          this.finishSaveSuccess();
+        },
+        error: (err) => {
+          console.error('Failed to assign permissions to role:', err);
+          this.finishSaveSuccess();
+        }
+      });
   }
 
   private finishSaveSuccess(): void {

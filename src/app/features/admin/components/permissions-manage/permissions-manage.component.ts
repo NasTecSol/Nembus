@@ -68,7 +68,17 @@ export class PermissionsManageComponent implements OnInit {
   editForm = {
     name: '',
     code: '',
-    description: ''
+    description: '',
+    moduleId: '',
+    moduleName: '',
+    menuId: '',
+    menuName: '',
+    availableMenus: [] as MenuItem[],
+    isLoadingMenus: false,
+    subMenuId: '',
+    subMenuName: '',
+    availableSubMenus: [] as SubMenuItem[],
+    isLoadingSubMenus: false
   };
 
   constructor(
@@ -225,12 +235,98 @@ export class PermissionsManageComponent implements OnInit {
   openEditForm(permission: PermissionItem): void {
     this.isEditing = true;
     this.editingPermissionId = permission.id;
+
+    const parts = (permission.code || '').split(':');
+    const prefix = parts[0]?.trim().toLowerCase();
+    const matchedModule = this.modules.find(m => m.code.toLowerCase() === prefix);
+    const moduleId = matchedModule ? String(matchedModule.id) : '';
+    const moduleName = matchedModule ? matchedModule.name : '';
+
     this.editForm = {
       name: permission.name,
       code: permission.code,
-      description: permission.description
+      description: permission.description,
+      moduleId: moduleId,
+      moduleName: moduleName,
+      menuId: '',
+      menuName: '',
+      availableMenus: [],
+      isLoadingMenus: false,
+      subMenuId: '',
+      subMenuName: '',
+      availableSubMenus: [],
+      isLoadingSubMenus: false
     };
+
     this.showForm = true;
+
+    if (moduleId) {
+      this.loadMenusForEdit();
+    }
+  }
+
+  loadMenusForEdit(): void {
+    const moduleId = Number(this.editForm.moduleId);
+    if (!moduleId) return;
+
+    this.editForm.isLoadingMenus = true;
+    this.editForm.availableMenus = [];
+    this.editForm.menuId = '';
+    this.editForm.menuName = '';
+
+    this.permissionService.getMenusByModule(moduleId).subscribe({
+      next: (menus) => {
+        this.editForm.availableMenus = menus || [];
+        this.editForm.isLoadingMenus = false;
+      },
+      error: (err) => {
+        console.error('Failed to load menus for edit module:', moduleId, err);
+        this.editForm.availableMenus = [];
+        this.editForm.isLoadingMenus = false;
+        this.toasty.error('Failed to load menus for selected module.');
+      }
+    });
+  }
+
+  onEditMenuChange(): void {
+    const selectedMenu = this.editForm.availableMenus.find(m => m.id === Number(this.editForm.menuId));
+    this.editForm.menuName = selectedMenu ? selectedMenu.name : '';
+
+    this.editForm.subMenuId = '';
+    this.editForm.subMenuName = '';
+    this.editForm.availableSubMenus = [];
+
+    if (this.editForm.menuId) {
+      this.loadSubMenusForEdit();
+    }
+  }
+
+  loadSubMenusForEdit(): void {
+    const menuId = Number(this.editForm.menuId);
+    if (!menuId) return;
+
+    this.editForm.isLoadingSubMenus = true;
+    this.editForm.availableSubMenus = [];
+    this.editForm.subMenuId = '';
+    this.editForm.subMenuName = '';
+
+    this.permissionService.getSubMenusByMenu(menuId).subscribe({
+      next: (submenus) => {
+        this.editForm.availableSubMenus = submenus || [];
+        this.editForm.isLoadingSubMenus = false;
+      },
+      error: (err) => {
+        console.error('Failed to load submenus for edit menu:', menuId, err);
+        this.editForm.availableSubMenus = [];
+        this.editForm.isLoadingSubMenus = false;
+        this.toasty.error('Failed to load submenus for selected menu.');
+      }
+    });
+  }
+
+  onEditSubMenuChange(): void {
+    const selectedSubMenu = this.editForm.availableSubMenus.find(s => s.id === Number(this.editForm.subMenuId));
+    this.editForm.subMenuName = selectedSubMenu ? selectedSubMenu.name : '';
   }
 
   closeForm(): void {
@@ -395,10 +491,45 @@ export class PermissionsManageComponent implements OnInit {
 
       this.permissionService.updatePermission(this.editingPermissionId!, payload).subscribe({
         next: () => {
-          this.toasty.success('Permission updated successfully!', 'Success');
-          this.isSaving = false;
-          this.showForm = false;
-          this.loadPermissions();
+          const assignRequests$: Observable<any>[] = [];
+          const permId = this.editingPermissionId!;
+
+          // 1. Menu assignment request (if selected)
+          const menuId = Number(this.editForm.menuId);
+          if (menuId) {
+            const assignPayload = [{ metadata: {}, permission_id: permId }];
+            assignRequests$.push(this.permissionService.assignPermissionsToMenu(menuId, assignPayload));
+          }
+
+          // 2. Submenu assignment request (if selected)
+          const subMenuId = Number(this.editForm.subMenuId);
+          if (subMenuId) {
+            const assignPayload = [{ metadata: {}, permission_id: permId }];
+            assignRequests$.push(this.permissionService.assignPermissionsToSubmenu(subMenuId, assignPayload));
+          }
+
+          if (assignRequests$.length > 0) {
+            forkJoin(assignRequests$).subscribe({
+              next: () => {
+                this.toasty.success('Permission updated and assigned successfully!', 'Success');
+                this.isSaving = false;
+                this.showForm = false;
+                this.loadPermissions();
+              },
+              error: (err) => {
+                console.error('Failed to complete update assignments:', err);
+                this.toasty.warning('Permission updated, but some assignments failed.', 'Partial Success');
+                this.isSaving = false;
+                this.showForm = false;
+                this.loadPermissions();
+              }
+            });
+          } else {
+            this.toasty.success('Permission updated successfully!', 'Success');
+            this.isSaving = false;
+            this.showForm = false;
+            this.loadPermissions();
+          }
         },
         error: (err) => {
           console.error('Failed to update permission:', err);
