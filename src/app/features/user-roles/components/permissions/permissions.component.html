@@ -1,40 +1,69 @@
-<div class="mt-4 grid grid-cols-1">    
-  <div class="overflow-x-auto">
-    <table class="product-table permission-table">
-      <thead>
-        <tr class="table-divider">
-          <th class="w-64 text-start">{{ "USER_ROLES.MODULE" | translate }}</th>
-          <th class="text-start">{{ "USER_ROLES.PERMISSIONS" | translate }}</th>
-        </tr>
-      </thead>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-6">
 
-      <tbody>
-        <tr *ngFor="let item of tableData; let i = index" class=" text-[#444658]">
-          <td class="w-64 capitalize text-start">
+  <div *ngFor="let item of (showAllModules ? tableData : tableData.slice(0, 6)); let i = index"
+    class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-200 hover:shadow-md">
+
+    <!-- Module Header -->
+    <div class="mb-4 flex items-center justify-between border-b border-gray-100 pb-3">
+
+      <div class="flex items-center gap-3">
+
+        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#009689]/10 border border-[#009689]/20">
+          <i [ngClass]="item.icon" class="text-lg text-[#009689]">
+          </i>
+        </div>
+
+        <div>
+          <h3 class="text-base font-semibold text-gray-800 capitalize">
             {{ item.module.replaceAll('_', ' ') }}
-          </td>
+          </h3>
+        </div>
 
-          <td class="relative">
-            <button type="button" (click)="toggleDropdown(i)"
-              class="flex w-48  justify-between rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50">
-              <span class="truncate capitalize">
-                {{ item.permissions[0].replaceAll('_', ' ') }}
-              </span>
+      </div>
 
-              <i class="fa fa-chevron-down ms-2 text-xs transition-transform duration-200"
-                [ngClass]="{ 'rotate-180': dropdownOpenIndex === i }"></i>
-            </button>
+    </div>
 
-            <div *ngIf="dropdownOpenIndex === i"
-              class="absolute  top-full z-50 mt-2 w-48 rounded-lg border border-gray-200 bg-white shadow-lg">
-              <div *ngFor="let permission of item.permissions"
-                class="cursor-pointer border-b border-gray-100 px-4 py-2 text-sm capitalize last:border-b-0 hover:bg-gray-50">
-                {{ permission.replaceAll('_', ' ') }}
-              </div>
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <!-- Permissions -->
+    <div class="flex flex-wrap gap-2">
+
+      <ng-container *ngFor="let permission of (expandedCards[i] ? item.permissions : item.permissions.slice(0, 5))">
+
+        <span
+          class="rounded-md border border-gray-300 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-700 capitalize">
+          {{ permission.replaceAll('_', ' ') }}
+        </span>
+
+      </ng-container>
+
+      <button *ngIf="item.permissions.length > 5" (click)="toggleCard(i)"
+        class="rounded-md border border-teal-600 px-3 py-1.5 text-xs font-medium text-teal-600 transition-colors hover:bg-teal-50">
+
+        {{
+        expandedCards[i]
+        ? 'Show Less'
+        : '+' + (item.permissions.length - 5) + ' More'
+        }}
+
+      </button>
+
+    </div>
+
   </div>
+
+</div>
+
+<!-- Show More Modules -->
+<div *ngIf="tableData.length > 6" class="mt-6 flex justify-center">
+
+  <button (click)="toggleModules()"
+    class="rounded-lg border border-teal-600 px-5 py-2 text-sm font-medium text-teal-600 transition-colors hover:bg-teal-50">
+
+    {{
+    showAllModules
+    ? 'Show Less Modules'
+    : 'Show ' + (tableData.length - 6) + ' More Modules'
+    }}
+
+  </button>
+
 </div>
