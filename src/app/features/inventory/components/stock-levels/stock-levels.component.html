@@ -899,3 +899,62 @@
     </div>
   </ng-template>
 </ng-template>
+
+<!-- Approve Transfer Popup Modal -->
+<div *ngIf="showApprovePopup" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 font-barlow">
+  <div class="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-5 animate-in fade-in duration-200">
+    
+    <!-- Modal Header -->
+    <div class="flex items-start gap-4">
+      <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+        <i class="fa fa-check-circle text-2xl"></i>
+      </div>
+      <div>
+        <h3 class="text-lg font-bold text-gray-900">Approve Transfer Request?</h3>
+        <p class="text-xs text-gray-500 mt-1">
+          You have permission to approve transfer requests. Would you like to approve this created transfer request now?
+        </p>
+      </div>
+    </div>
+
+    <!-- Details Box -->
+    <div class="rounded-xl bg-gray-50 p-4 space-y-2 text-sm border border-gray-100">
+      <div class="flex justify-between">
+        <span class="text-gray-500 font-medium">Request Number</span>
+        <span class="font-bold text-gray-800">{{ createdTransfer?.transfer_number || '#' + createdTransfer?.id }}</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-500 font-medium">Origin Store</span>
+        <span class="font-bold text-gray-800">{{ getStoreName(createdTransfer?.from_store_id) }}</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-500 font-medium">Destination Store</span>
+        <span class="font-bold text-gray-800">{{ getStoreName(createdTransfer?.to_store_id) }}</span>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="flex gap-3 pt-2">
+      <!-- Approve Button -->
+      <button 
+        type="button" 
+        (click)="approveCreatedTransfer()"
+        [disabled]="isApproveSubmitting"
+        class="flex-1 inline-flex items-center justify-center rounded-lg bg-[var(--color-selectedobj)] px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer">
+        <span *ngIf="!isApproveSubmitting">Yes, Approve Now</span>
+        <span *ngIf="isApproveSubmitting" class="flex items-center gap-1 justify-center">
+          <i class="fa fa-spinner fa-spin"></i> Approving...
+        </span>
+      </button>
+
+      <!-- Cancel / No Button -->
+      <button 
+        type="button" 
+        (click)="closeApprovePopup()"
+        [disabled]="isApproveSubmitting"
+        class="flex-1 inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 cursor-pointer">
+        No, Leave Draft
+      </button>
+    </div>
+  </div>
+</div>
