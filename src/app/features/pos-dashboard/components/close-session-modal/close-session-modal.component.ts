@@ -8,6 +8,7 @@ import { ToastrService } from 'ngx-toastr';
 import { formatLocalDateTime, calculateDuration } from '../../../../core/utils/date-time.utils';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
+import { ReceiptPrinterService } from '../../../../core/services/receipt-printer.service';
 
 interface SessionSummary {
   session_id?: number;
@@ -321,10 +322,11 @@ interface SessionSummary {
             </button>
             <button
               (click)="onPrintSummary()"
-              class="flex-1 bg-primary text-white px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold hover:bg-primary/90 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+              [disabled]="isPrintingSummary"
+              class="flex-1 bg-primary text-white px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
-              <i class="fas fa-print"></i>
-              <span>{{ 'POS.CLOSE_SESSION.PRINT_SUMMARY' | translate }}</span>
+              <i class="fas" [class.fa-print]="!isPrintingSummary" [class.fa-spinner]="isPrintingSummary" [class.animate-spin]="isPrintingSummary"></i>
+              <span>{{ isPrintingSummary ? 'Printing...' : ('POS.CLOSE_SESSION.PRINT_SUMMARY' | translate) }}</span>
             </button>
             <button
               (click)="onLogout()"
@@ -379,7 +381,8 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
     private toasty: ToastrService,
     private navPermission: NavPermissionService,
     private http: HttpClient,
-    private translate: TranslateService
+    private translate: TranslateService,
+    private printerService: ReceiptPrinterService
   ) {}
 
   ngOnInit(): void {
@@ -570,66 +573,61 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
     }
   }
 
+  public isPrintingSummary: boolean = false;
+
   async onPrintSummary(): Promise<void> {
-    if (!this.summary) return;
-
-    const s = this.summary;
-    const cashier = this.cashierName || s.cashier_name || s.user_name || 'Cashier';
-    const terminal = this.terminalName || s.terminal_name || s.pos_terminal_name || 'Terminal';
-    const openedAt = this.formatDateTime(s.opening_time || s.opened_at);
-    const closedAt = this.formatDateTime(s.closing_time || s.closed_at);
-    const varianceSign = this.getVarianceSign(s.variance);
-
-    // ── Build thermal printer payload matching receipt structure ──
-    const decoded = (() => {
-      try { return JSON.parse(localStorage.getItem('decoded') ?? '{}'); } catch { return {}; }
-    })();
-    const printerSettings = (() => {
-      try { return JSON.parse(localStorage.getItem('printer_settings') ?? '{}'); } catch { return {}; }
-    })();
-
-    const orgId = parseInt(decoded?.organization_id ?? '1', 10);
-    const printer = {
-      mode: printerSettings?.mode ?? 'usb',
-      printer_name: printerSettings?.printer_name ?? 'POS-Receipt',
-    };
-
-    const payload = {
-      org_id: orgId,
-      printer,
-      receipt: {
-        type: 'Z-REPORT',
-        receipt_number: s.session_number || '',
-        cashier: cashier,
-        terminal: terminal,
-        opening_balance: parseFloat(String(s.opening_balance)) || 0,
-        total_sales: parseFloat(String(s.total_sales)) || 0,
-        expected_balance: parseFloat(String(s.expected_balance)) || 0,
-        closing_balance: parseFloat(String(s.closing_balance)) || 0,
-        variance: parseFloat(String(s.variance)) || 0,
-        total_transactions: s.transaction_count || s.total_transactions || 0,
-        cash_sales: parseFloat(String(s.cash_sales)) || 0,
-        card_sales: parseFloat(String(s.card_sales)) || 0,
-        other_sales: parseFloat(String(s.other_sales)) || 0,
-        opened_at: openedAt,
-        closed_at: closedAt,
-        closing_note: s.closing_note || '',
-        currency: localStorage.getItem('currency_code') || decoded?.currency_code || '',
-      },
-    };
-
-    console.log('🖨️ Sending session summary print payload to thermal printer:', payload);
-    const url = 'http://localhost:8080/api/print/receipt';
+    if (this.isPrintingSummary || !this.summary) return;
+    this.isPrintingSummary = true;
 
     try {
-      this.toasty.info(this.translate.instant('POS.TOAST.PRINTING_SUMMARY'));
-      await firstValueFrom(this.http.post<any>(url, payload));
-      this.toasty.success(this.translate.instant('POS.TOAST.SUMMARY_PRINTED'));
-      console.log('✅ Print summary dispatched successfully to thermal printer');
-    } catch (err: any) {
-      console.warn('⚠️ Thermal print request failed, falling back to browser print:', err);
-      this.toasty.warning(this.translate.instant('POS.TOAST.PRINTER_UNREACHABLE'));
-      this.fallbackBrowserPrint(s, cashier, terminal, openedAt, closedAt, varianceSign);
+      const s = this.summary;
+      const cashier = this.cashierName || s.cashier_name || s.user_name || 'Cashier';
+      const terminal = this.terminalName || s.terminal_name || s.pos_terminal_name || 'Terminal';
+      const openedAt = this.formatDateTime(s.opening_time || s.opened_at);
+      const closedAt = this.formatDateTime(s.closing_time || s.closed_at);
+
+      // ── Build thermal printer payload matching receipt structure ──
+      const decoded = (() => {
+        try { return JSON.parse(localStorage.getItem('decoded') ?? '{}'); } catch { return {}; }
+      })();
+      const printerSettings = (() => {
+        try { return JSON.parse(localStorage.getItem('printer_settings') ?? '{}'); } catch { return {}; }
+      })();
+
+      const orgId = parseInt(decoded?.organization_id ?? '1', 10);
+      const printer = {
+        mode: printerSettings?.mode ?? 'usb',
+        printer_name: printerSettings?.printer_name ?? 'POS-Receipt',
+      };
+
+      const payload = {
+        org_id: orgId,
+        printer,
+        receipt: {
+          type: 'Z-REPORT',
+          receipt_number: s.session_number || '',
+          cashier: cashier,
+          terminal: terminal,
+          opening_balance: parseFloat(String(s.opening_balance)) || 0,
+          total_sales: parseFloat(String(s.total_sales)) || 0,
+          expected_balance: parseFloat(String(s.expected_balance)) || 0,
+          closing_balance: parseFloat(String(s.closing_balance)) || 0,
+          variance: parseFloat(String(s.variance)) || 0,
+          total_transactions: s.transaction_count || s.total_transactions || 0,
+          cash_sales: parseFloat(String(s.cash_sales)) || 0,
+          card_sales: parseFloat(String(s.card_sales)) || 0,
+          other_sales: parseFloat(String(s.other_sales)) || 0,
+          opened_at: openedAt,
+          closed_at: closedAt,
+          closing_note: s.closing_note || '',
+          currency: localStorage.getItem('currency_code') || decoded?.currency_code || '',
+        },
+      };
+
+      console.log('🖨️ Sending session summary print payload to thermal printer:', payload);
+      await this.printerService.printReceipt(payload);
+    } finally {
+      this.isPrintingSummary = false;
     }
   }
 

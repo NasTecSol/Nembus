@@ -22,11 +22,13 @@ import { CartUIService } from '../../../core/services/cart-ui.service';
 import { DeviceConfigService } from '../../../core/services/device-config.service';
 import { CartState } from '../../../core/store/cart/cart.state';
 import { ClearCart } from '../../../core/store/cart/cart.actions';
+import { ClearRestaurantOrder } from '../../../core/store/restaurant/restaurant-order.actions';
 import { CloseSessionModalComponent } from "../../../features/pos-dashboard/components/close-session-modal/close-session-modal.component";
 import { CashierSessionModalComponent } from "../../../features/pos-dashboard/components/cashier-session-modal/cashier-session-modal.component";
 import { NavMenuItem, NavPermissionService } from '../../../core/services/nav-permission.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
+import { RestaurantOrderState } from '../../../core/store/restaurant/restaurant-order.state';
 
 @Component({
   selector: 'app-header',
@@ -54,6 +56,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   public showCloseSessionModal: boolean = false;
   public isCheckingSession: boolean = false;
   public isDashboardHomeRoute: boolean = false;
+  public isRestaurantTablesRoute: boolean = false;
   public selectedLanguage: 'en' | 'ar' = 'en';
   public isLanguageDropdownOpen: boolean = false;
   public isCashierMode: boolean = false;
@@ -65,6 +68,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   public canCloseSession: boolean = true;
   public canAccessCashRegister: boolean = true;
   public hamburgerMenuItems: NavMenuItem[] = [];
+  public isRestaurantMode: boolean = false;
   @ViewChild('searchInput') private searchInputRef?: ElementRef<HTMLInputElement>;
 
   private subscription: Subscription[] = [];
@@ -92,6 +96,13 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.isCashierMode = this.authService.isCashierMode() && !!this.authService.getToken();
     this.hasActiveSession = this.sessionService.hasActiveSession();
     this.drawerAmount = this.sessionService.getDrawerAmount();
+    this.isRestaurantMode = this.storeService.isRestaurantMode();
+
+    this.subscription.push(
+      this.storeService.isRestaurantMode$.subscribe(isRest => {
+        this.isRestaurantMode = isRest;
+      })
+    );
 
     if (this.isCashierMode && !this.hasActiveSession && this.sessionService.getCashierId()) {
       this.sessionService.fetchActiveSession().then(session => {
@@ -163,10 +174,21 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
       })
     );
 
-    // Subscribe to cart item count
+    // Subscribe to cart item count (retail)
     this.subscription.push(
       this.store.select(CartState.selectCart).subscribe(cart => {
-        this.cartItemCount = cart.totalQuantity || 0;
+        if (!this.isRestaurantMode) {
+          this.cartItemCount = cart.totalQuantity || 0;
+        }
+      })
+    );
+
+    // Subscribe to restaurant order item count
+    this.subscription.push(
+      this.store.select(RestaurantOrderState.selectTotalQuantity).subscribe((count: any) => {
+        if (this.isRestaurantMode) {
+          this.cartItemCount = (count as number) || 0;
+        }
       })
     );
 
@@ -262,8 +284,12 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
 
   navigateToItemsDefault(): void {
     this.headerService.setActiveTab('items');
-    this.headerService.setItemViewMode('grid');
-    this.router.navigate(['/dashboard/items-grid']);
+    if (this.isRestaurantMode) {
+      this.router.navigate(['/dashboard/restaurant-tables']);
+    } else {
+      this.headerService.setItemViewMode('grid');
+      this.router.navigate(['/dashboard/items-grid']);
+    }
   }
 
   navigateToWholesale(): void {
@@ -329,18 +355,22 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   logout(): void {
+    this.store.dispatch(new ClearCart());
+    this.store.dispatch(new ClearRestaurantOrder());
+    this.cartUIService.hideCart();
     this.authService.logout();
     this.sessionService.clearSession();
-    this.router.navigate(['/login']);
+    this.router.navigate(['/auth/login']);
   }
 
   private syncHeaderStateWithRoute(url: string): void {
     const cleanUrl = (url || '').split('?')[0].split('#')[0];
     this.isDashboardHomeRoute = cleanUrl === '/dashboard' || cleanUrl === '/dashboard/';
+    this.isRestaurantTablesRoute = cleanUrl.includes('/restaurant-tables');
 
     if (this.isDashboardHomeRoute) {
       this.headerService.setActiveTab('home');
-    } else if (cleanUrl.includes('/items-grid') || cleanUrl.includes('/items-list') || cleanUrl.includes('/pos')) {
+    } else if (cleanUrl.includes('/items-grid') || cleanUrl.includes('/items-list') || cleanUrl.includes('/pos') || cleanUrl.includes('/restaurant-tables') || cleanUrl.includes('/restaurant-menu')) {
       this.headerService.setActiveTab('items');
       if (cleanUrl.includes('/items-grid')) {
         this.headerService.setItemViewMode('grid');

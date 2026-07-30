@@ -14,12 +14,13 @@ import { ToastrService } from 'ngx-toastr';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
+import { ReceiptPrinterService } from '../../../../core/services/receipt-printer.service';
 
 @Component({
   selector: 'app-checkout',
   standalone: true,
   imports: [CommonModule, FormsModule, TranslateModule],
-  templateUrl: './checkout.component.html',
+  templateUrl: './checkout.component.html'
 })
 export class CheckoutComponent implements OnInit, OnDestroy {
   public cart: CartStateModel | null = null;
@@ -53,7 +54,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     private toasty: ToastrService,
     private sessionService: CashierSessionService,
     private http: HttpClient,
-    private translate: TranslateService
+    private translate: TranslateService,
+    private printerService: ReceiptPrinterService
   ) {}
 
   ngOnInit(): void {
@@ -81,7 +83,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         }
 
         // Auto-select Cash as default
-        const cashOption = this.paymentOptions.find(o => o.name.toLowerCase() === 'cash');
+        const cashOption = this.paymentOptions.find((o: any) => o.name.toLowerCase() === 'cash');
         if (cashOption) {
           this.selectedPaymentMethod = cashOption;
         }
@@ -317,9 +319,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     };
 
     console.log('🖨️ Sending print receipt payload:', payload);
-    const url = 'http://localhost:8080/api/print/receipt';
-    await firstValueFrom(this.http.post<any>(url, payload));
-    console.log('✅ Print receipt dispatched successfully');
+    await this.printerService.printReceipt(payload);
   }
 
 

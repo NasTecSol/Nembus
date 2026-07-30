@@ -23,6 +23,27 @@ export const POS_DASHBOARD_ROUTES: Routes = [
       ),
   },
   {
+    path: "restaurant-tables",
+    loadComponent: () =>
+      import("./components/restaurant/table-selection/table-selection.component").then(
+        (m) => m.TableSelectionComponent
+      ),
+  },
+  {
+    path: "restaurant-menu",
+    loadComponent: () =>
+      import("./components/restaurant/restaurant-menu/restaurant-menu.component").then(
+        (m) => m.RestaurantMenuComponent
+      ),
+  },
+  {
+    path: "restaurant-checkout",
+    loadComponent: () =>
+      import("./components/restaurant/restaurant-checkout/restaurant-checkout.component").then(
+        (m) => m.RestaurantCheckoutComponent
+      ),
+  },
+  {
     path: "bills",
     loadChildren: () =>
       import("./bills/bills.module").then((m) => m.BillsModule),

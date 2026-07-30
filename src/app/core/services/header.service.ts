@@ -31,7 +31,7 @@ export class HeaderService {
     if (path === '/dashboard' || path === '/dashboard/' || path === '') {
       return 'home';
     }
-    if (path.includes('/items-grid') || path.includes('/items-list') || path.includes('/pos')) {
+    if (path.includes('/items-grid') || path.includes('/items-list') || path.includes('/pos') || path.includes('/restaurant-tables') || path.includes('/restaurant-menu')) {
       return 'items';
     }
     if (path.includes('/bills')) {
