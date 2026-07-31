@@ -1,5 +1,8 @@
+const isLocalDev = false;
+
 export const environment = {
   production: true,
-  baseUrl: 'http://localhost:8080',
+  localdev: isLocalDev,
+  baseUrl: isLocalDev ? 'https://nembus.nashrms.com' : 'http://localhost:8080',
   pos: true,
 };

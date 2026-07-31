@@ -18,6 +18,7 @@ export interface RestaurantCartItem {
   notes?: string;
   status?: string; // 'pending', 'confirmed', 'preparing', 'ready', 'served'
   backendLineId?: number;
+  cartItemId?: string;
 }
 
 export interface RestaurantOrderStateModel {

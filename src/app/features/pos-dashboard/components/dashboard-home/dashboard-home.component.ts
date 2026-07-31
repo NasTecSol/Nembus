@@ -581,22 +581,20 @@ export class DashboardHomeComponent implements OnInit {
     this.router.navigate(['/dashboard/restaurant-menu'], { queryParams: { type: 'takeaway' } });
   }
 
-  selectSalesMode(mode: 'retail' | 'wholesale'): void {
+  selectSalesMode(mode: SalesMode): void {
     if (!this.canAccessItems) {
       return;
     }
 
-    // Clicking the active mode again deselects it → back to 'all'
-    const isDeselection = this.selectedSalesMode === mode;
-    const next = isDeselection ? 'all' : mode;
-    this.storeService.setSalesMode(next);
-    
-    // Only navigate to items grid page on selection if user has an active session
-    if (!isDeselection && this.hasActiveSession) {
-      this.headerService.setActiveTab('items');
-      this.headerService.setItemViewMode('grid');
-      this.router.navigate(['/dashboard/items-grid']);
+    if (!this.hasActiveSession) {
+      this.openStartSessionModal();
+      return;
     }
+
+    this.storeService.setSalesMode(mode);
+    this.headerService.setActiveTab('items');
+    this.headerService.setItemViewMode('grid');
+    this.router.navigate(['/dashboard/items-grid']);
   }
 
   hasMode(mode: 'retail' | 'wholesale'): boolean {

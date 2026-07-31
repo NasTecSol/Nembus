@@ -27,6 +27,8 @@ export interface MenuItem {
   id: number;
   name: string;
   short_name?: string;
+  item_name?: string;
+  menu_item_id?: number;
   description?: string;
   image_url?: string;
   base_price: string;
@@ -38,6 +40,7 @@ export interface MenuItem {
   product_id?: number;
   recipe_id?: number;
   tax_category_id?: number;
+  active_modifier_count?: number;
   modifiers?: MenuItemModifier[];
 }
 
@@ -160,7 +163,18 @@ export class RestaurantApiService {
     return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/menu-categories`).pipe(
       map(res => {
         const data = res?.data || res;
-        return (Array.isArray(data) && data.length > 0) ? data : this.mockCategories;
+        const list = Array.isArray(data) ? data : [];
+        if (list.length > 0) {
+          return list.map((raw: any) => ({
+            id: raw.id ?? raw.category_id,
+            name: raw.name ?? raw.category_name,
+            description: raw.description,
+            display_order: raw.display_order ?? raw.category_display_order,
+            is_active: raw.is_active ?? true,
+            icon: raw.icon
+          }));
+        }
+        return this.mockCategories;
       }),
       catchError(() => of(this.mockCategories))
     );
@@ -175,7 +189,33 @@ export class RestaurantApiService {
     return this.http.get<any>(url).pipe(
       map(res => {
         const data = res?.data || res;
-        let items: MenuItem[] = (Array.isArray(data) && data.length > 0) ? data : this.mockMenuItems;
+        const list = Array.isArray(data) ? data : [];
+        let items: MenuItem[] = [];
+        if (list.length > 0) {
+          items = list.map((raw: any) => ({
+            id: raw.id ?? raw.menu_item_id,
+            menu_item_id: raw.menu_item_id ?? raw.id,
+            name: raw.name ?? raw.item_name ?? raw.short_name ?? 'Unnamed Item',
+            item_name: raw.item_name ?? raw.name ?? raw.short_name,
+            short_name: raw.short_name ?? raw.item_name,
+            description: raw.description,
+            image_url: raw.image_url,
+            base_price: String(raw.base_price ?? 0),
+            menu_category_id: raw.menu_category_id ?? raw.category_id,
+            store_id: raw.store_id,
+            is_active: raw.is_active ?? true,
+            is_available: raw.is_available ?? true,
+            preparation_time_min: raw.preparation_time_min,
+            product_id: raw.product_id,
+            recipe_id: raw.recipe_id,
+            tax_category_id: raw.tax_category_id,
+            active_modifier_count: raw.active_modifier_count ?? (raw.modifiers ? raw.modifiers.length : 0),
+            modifiers: raw.modifiers
+          }));
+        } else {
+          items = this.mockMenuItems;
+        }
+
         if (categoryId) {
           items = items.filter(i => i.menu_category_id === categoryId);
         }

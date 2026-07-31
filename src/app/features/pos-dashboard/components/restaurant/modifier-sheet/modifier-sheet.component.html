@@ -5,7 +5,7 @@
     <!-- Header -->
     <div class="flex items-start justify-between pb-4 border-b border-gray-100">
       <div>
-        <h2 class="text-lg font-bold text-gray-900">{{ item.name }}</h2>
+        <h2 class="text-lg font-bold text-gray-900">{{ item.name || item.short_name }}</h2>
         <p class="text-xs text-gray-500 mt-0.5">{{ item.description || 'Customize your item options' }}</p>
       </div>
       <button 

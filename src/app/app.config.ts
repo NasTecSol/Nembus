@@ -20,10 +20,13 @@ export const appConfig: ApplicationConfig = {
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideAnimations(),
     provideToastr({
-      timeOut: 3000,
-      positionClass: "toast-bottom-right",
+      timeOut: 2500,
+      positionClass: "toast-top-right",
       preventDuplicates: true,
       closeButton: true,
+      newestOnTop: true,
+      maxOpened: 3,
+      autoDismiss: true,
     }),
     importProvidersFrom(
       NgxsModule.forRoot([CartState, RestaurantOrderState], {
