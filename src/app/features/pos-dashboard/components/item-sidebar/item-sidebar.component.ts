@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild, ElementRef } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AddCustomerComponent } from '../add-customer/add-customer.component';
@@ -41,6 +41,7 @@ import { TranslateModule } from '@ngx-translate/core';
     templateUrl: './item-sidebar.component.html',
 })
 export class ItemSidebarComponent implements OnInit, OnDestroy {
+    @ViewChild('cartItemsContainer') private cartItemsContainer?: ElementRef;
     public activeTab: any;
     public isCartView: boolean = true;
     public isCartModalVisible: boolean = false;
@@ -55,6 +56,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     public abandonedCartsCount: number = 0;
 
     private destroy$ = new Subject<void>();
+    private prevItemsCount: number = 0;
 
     constructor(
         private store: Store,
@@ -74,18 +76,30 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
             .select(CartState.selectCart)
             .pipe(takeUntil(this.destroy$))
             .subscribe((cart) => {
+                const newCount = cart?.items?.length ?? 0;
+                const isNewItemAdded = newCount > this.prevItemsCount;
+                this.prevItemsCount = newCount;
+
                 this.cart = cart;
                 if (this.cart && this.cart?.customer) {
                     this.customer = cart.customer;
                 }
-                console.log('Component received cart state:', {
-                  cartId: cart?.cartId,
-                  itemsCount: cart?.items?.length ?? 0,
-                  subTotal: cart?.subTotal,
-                  taxAmount: cart?.taxAmount,
-                  totalAmount: cart?.totalAmount,
-                });
+
+                if (isNewItemAdded) {
+                    this.scrollToBottom();
+                }
             });
+    }
+
+    private scrollToBottom(): void {
+        setTimeout(() => {
+            if (this.cartItemsContainer?.nativeElement) {
+                this.cartItemsContainer.nativeElement.scrollTo({
+                    top: this.cartItemsContainer.nativeElement.scrollHeight,
+                    behavior: 'smooth'
+                });
+            }
+        }, 100);
     }
 
     async loadAbandonedCartsCount(): Promise<void> {

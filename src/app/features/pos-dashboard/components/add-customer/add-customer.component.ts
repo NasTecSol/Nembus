@@ -7,6 +7,7 @@ import {
 } from '../../../../core/services/customer.service';
 import { Store } from '@ngxs/store';
 import { UpdateCustomerInfo, SetCartId } from '../../../../core/store/cart/cart.actions';
+import { UpdateRestaurantCustomer } from '../../../../core/store/restaurant/restaurant-order.actions';
 import { CustomerInfo } from '../../../../core/store/cart/cart.model';
 import { CartState } from '../../../../core/store/cart/cart.state';
 import { ToastyService } from '../../../../core/services/toasty.service';
@@ -125,6 +126,13 @@ export class AddCustomerComponent implements OnInit {
 
             // 2. Update NGXS customer info
             this.store.dispatch(new UpdateCustomerInfo(guest));
+            this.store.dispatch(new UpdateRestaurantCustomer({
+                id: guest.id || 0,
+                name: guest.name || '',
+                mobileNo: guest.mobileNo || '',
+                avatar: guest.avatar || '',
+                taxNumber: guest.taxNumber || ''
+            }));
 
             // Check if a cart is already active (e.g. loaded draft order)
             const currentCart = this.store.selectSnapshot(CartState.selectCart);
@@ -170,6 +178,13 @@ export class AddCustomerComponent implements OnInit {
 
             // 2. Update NGXS customer info
             this.store.dispatch(new UpdateCustomerInfo(saved));
+            this.store.dispatch(new UpdateRestaurantCustomer({
+                id: saved.id || 0,
+                name: saved.name || '',
+                mobileNo: saved.mobileNo || '',
+                avatar: saved.avatar || '',
+                taxNumber: saved.taxNumber || ''
+            }));
 
             const currentCart = this.store.selectSnapshot(CartState.selectCart);
             const existingCartId = currentCart?.cartId;
@@ -210,6 +225,13 @@ export class AddCustomerComponent implements OnInit {
         try {
             // Update customer info in store
             this.store.dispatch(new UpdateCustomerInfo(customer));
+            this.store.dispatch(new UpdateRestaurantCustomer({
+                id: customer.id || 0,
+                name: customer.name || '',
+                mobileNo: customer.mobileNo || customer.phone || '',
+                avatar: customer.avatar || '',
+                taxNumber: customer.taxNumber || ''
+            }));
 
             const currentCart = this.store.selectSnapshot(CartState.selectCart);
             const existingCartId = currentCart?.cartId;

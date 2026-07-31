@@ -5,6 +5,7 @@ import { Store } from '@ngxs/store';
 import { RestaurantApiService, RestaurantTable } from '../../../../../core/services/restaurant-api.service';
 import { StoreService } from '../../../../../core/services/store.service';
 import { SetTable, SetOrderType, SetRestaurantOrderId } from '../../../../../core/store/restaurant/restaurant-order.actions';
+import { SetCartTable, SetCartOrderType } from '../../../../../core/store/cart/cart.actions';
 
 @Component({
   selector: 'app-table-selection',
@@ -86,6 +87,7 @@ export class TableSelectionComponent implements OnInit {
 
   onSelectTable(table: RestaurantTable): void {
     this.store.dispatch(new SetTable(table.id, table.table_number));
+    this.store.dispatch(new SetCartTable(table.id, table.table_number));
     
     if (table.status === 'occupied' && table.current_order_id) {
       this.store.dispatch(new SetRestaurantOrderId(table.current_order_id, `RO-${table.current_order_id}`));
@@ -98,7 +100,9 @@ export class TableSelectionComponent implements OnInit {
 
   onSelectTakeaway(): void {
     this.store.dispatch(new SetTable(null, null));
+    this.store.dispatch(new SetCartTable(null, null));
     this.store.dispatch(new SetOrderType('takeaway'));
+    this.store.dispatch(new SetCartOrderType('takeaway'));
     this.store.dispatch(new SetRestaurantOrderId(null, null));
     this.router.navigate(['/dashboard/restaurant-menu'], { queryParams: { type: 'takeaway' } });
   }

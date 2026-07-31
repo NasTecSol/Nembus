@@ -608,7 +608,7 @@ async addFromDetail(): Promise<void> {
         this.store.dispatch(new AddItem(cartItem));
         
         const variantLabel = variant ? ` - ${variant.variant_name}` : '';
-        this.toasty.success(this.translate.instant('POS.TOAST.ADDED_TO_CART', { quantity, uom: pkg.uom_name, variant: variantLabel }));
+        this.toasty.success(this.translate.instant('POS.TOAST.ADDED_TO_CART', { name: itemName, quantity, uom: pkg.uom_name, variant: variantLabel }));
 
         // 2. Persist to backend
         try {
@@ -673,12 +673,15 @@ async addFromDetail(): Promise<void> {
     // Open the product options modal
     openProductModal(product: Product): void {
         this.selectedProduct = product;
-        this.selectedPackage = null;
-        this.selectedQuantity = 1;
+        this.selectedUomTab = 'ALL';
         
         // Load UOM conversions from product metadata
         const backendProduct = (product as any).__backend_data;
-        this.uomConversions = backendProduct?.product_uom_conversions || [];
+        this.uomConversions = backendProduct?.product_uom_conversions || (product as any).product_uom_conversions || [];
+
+        // Auto-select promotional package or first available package
+        this.selectedPackage = product.packages?.find(p => (p.price_list_type ?? '') === 'promotional') || product.packages?.[0] || null;
+        this.selectedQuantity = this.selectedPackage?.min_quantity || 1;
         
         this.isModalOpen = true;
         console.log('Opening modal for product:', product);
@@ -862,7 +865,7 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
 
                 // 1. Optimistic local update
                 this.store.dispatch(new AddItem(cartItem));
-                this.toasty.success(this.translate.instant('POS.TOAST.PRODUCT_ADDED_TO_CART'));
+                this.toasty.success(this.translate.instant('POS.TOAST.ADDED_TO_CART', { name: matchedProduct.name, quantity: 1, uom: 'Item', variant: '' }));
 
                 // 2. Persist to backend
                 try {
@@ -976,17 +979,99 @@ getVariantAttributesArray(variant: any): Array<{key: string, value: any}> {
 /**
  * Check if user can add to cart (variant must be selected if variants exist)
  */
-canAddToCart(): boolean {
-    // Must have a package selected
-    if (!this.detailPackage) {
-        return false;
+    public selectedUomTab: string = 'ALL';
+
+    selectUomTab(uom: string): void {
+        this.selectedUomTab = uom;
     }
-    
-    // If product has variants, one must be selected
-    if (this.hasVariants() && !this.selectedDetailVariant) {
-        return false;
+
+    getAvailableUomTabs(product?: Product | null): string[] {
+        const prod = product || this.selectedProduct || this.selectedDetailProduct;
+        if (!prod || !prod.packages) return [];
+        const uomSet = new Set<string>();
+        prod.packages.forEach((p: any) => {
+            if (p.uom_code) uomSet.add(p.uom_code);
+        });
+        return Array.from(uomSet);
     }
-    
-    return true;
-}
+
+    getFilteredPackages(product?: Product | null): ProductPackage[] {
+        const prod = product || this.selectedProduct || this.selectedDetailProduct;
+        if (!prod || !prod.packages) return [];
+        if (!this.selectedUomTab || this.selectedUomTab === 'ALL') {
+            return prod.packages;
+        }
+        const filtered = prod.packages.filter((p: any) => p.uom_code === this.selectedUomTab);
+        return filtered.length > 0 ? filtered : prod.packages;
+    }
+
+    getOriginalPrice(pkg: any, product?: Product | null): number | null {
+        const prod = product || this.selectedProduct || this.selectedDetailProduct;
+        if (!prod || !pkg) return null;
+
+        const retailPkg = (prod.packages || []).find((p: any) =>
+            ((p.price_list_type ?? '') === 'retail' || (p.price_list_name || '').toLowerCase().includes('retail')) &&
+            p.uom_code === pkg.uom_code
+        );
+
+        const baseRetailPrice = retailPkg?.price || prod.retail_price || (prod as any).retailPrice;
+        if (baseRetailPrice && Number(baseRetailPrice) > Number(pkg.price)) {
+            return Number(baseRetailPrice);
+        }
+        return null;
+    }
+
+    getDiscountPercent(pkg: any, product?: Product | null): number | null {
+        if (pkg?.metadata?.discount_percent) {
+            return Math.round(Number(pkg.metadata.discount_percent));
+        }
+        const orig = this.getOriginalPrice(pkg, product);
+        if (orig && orig > pkg.price) {
+            return Math.round(((orig - pkg.price) / orig) * 100);
+        }
+        return null;
+    }
+
+    getSavingsAmount(pkg: any, product?: Product | null): number | null {
+        const orig = this.getOriginalPrice(pkg, product);
+        if (orig && orig > pkg.price) {
+            return orig - pkg.price;
+        }
+        return null;
+    }
+
+    getUomConversionText(uomCode: string, product?: Product | null): string | null {
+        const prod = product || this.selectedProduct || this.selectedDetailProduct;
+        const conversions = this.uomConversions && this.uomConversions.length > 0
+            ? this.uomConversions
+            : (prod as any)?.product_uom_conversions || (prod as any)?.__backend_data?.product_uom_conversions || [];
+
+        if (!conversions || conversions.length === 0) return null;
+
+        const convFrom = conversions.find((c: any) => c.from_uom_code?.toUpperCase() === uomCode?.toUpperCase());
+        if (convFrom) {
+            return `1 ${convFrom.from_uom_code} = ${convFrom.conversion_factor} ${convFrom.to_uom_code}`;
+        }
+
+        const convTo = conversions.find((c: any) => c.to_uom_code?.toUpperCase() === uomCode?.toUpperCase());
+        if (convTo) {
+            return `1 ${convTo.from_uom_code} = ${convTo.conversion_factor} ${convTo.to_uom_code}`;
+        }
+
+        return null;
+    }
+
+    canAddToCart(): boolean {
+        // Must have a package selected
+        if (!this.detailPackage) {
+            return false;
+        }
+        
+        // If product has variants, one must be selected
+        if (this.hasVariants() && !this.selectedDetailVariant) {
+            return false;
+        }
+        
+        return true;
+    }
 }

@@ -12,6 +12,12 @@ export interface CartItem {
     size?: string;
     category?: string;
     image?: string;
+
+    // Optional restaurant metadata
+    selectedModifiers?: Array<{ id: number; name: string; priceAdjustment: number }>;
+    notes?: string;
+    menuItemId?: number;
+    preparationTimeMin?: number;
 }
 
 // Optional: customer info structure
@@ -44,5 +50,11 @@ export interface CartStateModel {
     cartId?: string | null;
     /** Backend order UUID returned from POST /api/carts/{id}/checkout */
     orderId?: string | null;
+
+    // Optional restaurant order metadata
+    orderType?: 'dine-in' | 'takeaway';
+    tableId?: number | null;
+    tableName?: string | null;
+    restaurantStatus?: string;
 }
 

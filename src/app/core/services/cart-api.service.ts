@@ -4,6 +4,8 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Store } from '@ngxs/store';
 import { RefreshCartTotals, LoadCartItems } from '../store/cart/cart.actions';
+import { CartState } from '../store/cart/cart.state';
+import { CartStateModel } from '../store/cart/cart.model';
 
 @Injectable({
   providedIn: 'root',
@@ -160,18 +162,31 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
         // Sync items list if it is returned as an array in the response
         const itemsList = res?.data?.items ?? res?.items;
         if (Array.isArray(itemsList)) {
-          const mappedItems = itemsList.map((item: any) => ({
-            id: item.product_id || item.product?.id,
-            name: item.product_name || item.product?.name || 'Unknown Item',
-            price: parseFloat(item.unit_price) || parseFloat(item.price) || 0,
-            quantity: Number(item.quantity),
-            cartItemId: item.id, // THE UUID to use for quantity updates later
-            barcode: item.product_sku || item.product?.sku || item.product?.barcode || '',
-            itemNo: item.product_sku || item.product?.item_code || '',
-            category: item.category_name || (typeof item.product?.category === 'string' ? item.product.category : item.product?.category?.name) || item.category || item.product?.category_name || '',
-            image: item.product?.image_url || undefined,
-            size: item.product_package ? `${item.product_package.uom_name} (${item.product_package.uom_code})` : undefined,
-          }));
+          const currentCart = store.selectSnapshot<CartStateModel>(CartState.selectCart);
+          const existingItems = currentCart?.items || [];
+          const mappedItems = itemsList.map((item: any) => {
+            const prodId = item.product_id || item.product?.id;
+            const existing = existingItems.find((e: any) => String(e.id) === String(prodId) || (e.cartItemId && String(e.cartItemId) === String(item.id)));
+            const packageSize = item.product_package
+              ? `${item.product_package.uom_name} (${item.product_package.uom_code})`
+              : (item.uom_name || existing?.size);
+
+            return {
+              id: prodId || existing?.id,
+              name: item.product_name || item.product?.name || existing?.name || 'Unknown Item',
+              price: parseFloat(item.unit_price) || parseFloat(item.price) || existing?.price || 0,
+              quantity: Number(item.quantity),
+              cartItemId: String(item.id),
+              barcode: item.product_sku || item.product?.sku || item.product?.barcode || existing?.barcode || '',
+              itemNo: item.product_sku || item.product?.item_code || existing?.itemNo || '',
+              category: item.category_name || (typeof item.product?.category === 'string' ? item.product.category : item.product?.category?.name) || item.category || item.product?.category_name || existing?.category || '',
+              image: item.product?.image_url || existing?.image,
+              size: packageSize,
+              selectedModifiers: existing?.selectedModifiers,
+              notes: existing?.notes,
+              menuItemId: existing?.menuItemId
+            };
+          });
           
           store.dispatch(new LoadCartItems(mappedItems));
           console.log(`✅ Cart items synced: ${mappedItems.length} items`);

@@ -17,6 +17,8 @@ import {
   SetOrderId,
   RefreshCartTotals,
   LoadCartItems,
+  SetCartTable,
+  SetCartOrderType,
 } from './cart.actions';
 
 @State<CartStateModel>({
@@ -237,6 +239,20 @@ updateItem(ctx: StateContext<CartStateModel>, action: UpdateItem) {
             taxAmount: action.serverTaxAmount,
             totalAmount: action.serverTotal,
         });
+    }
+
+    @Action(SetCartTable)
+    setCartTable(ctx: StateContext<CartStateModel>, action: SetCartTable): void {
+        ctx.patchState({
+            tableId: action.tableId,
+            tableName: action.tableName,
+            orderType: action.tableId ? 'dine-in' : 'takeaway'
+        });
+    }
+
+    @Action(SetCartOrderType)
+    setCartOrderType(ctx: StateContext<CartStateModel>, action: SetCartOrderType): void {
+        ctx.patchState({ orderType: action.orderType });
     }
 
     @Action(ClearCart)

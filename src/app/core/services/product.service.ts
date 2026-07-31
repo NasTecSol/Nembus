@@ -32,6 +32,8 @@ export interface Product {
   category: string;
   categoryId: number;
   price: number;
+  retail_price?: number;
+  discount_percent?: number | string;
   image: string;
   stockQuantity: number;     // quantity_available
   stockOnHand?: number;      // quantity_on_hand

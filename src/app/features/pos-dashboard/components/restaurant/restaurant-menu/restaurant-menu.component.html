@@ -91,7 +91,7 @@
           <!-- Item Name & Description -->
           <div class="my-1">
             <h3 class="font-bold text-sm text-gray-800 group-hover:text-primary transition-colors leading-tight line-clamp-1">
-              {{ item.name }}
+              {{ item.name || item.short_name }}
             </h3>
             <p class="text-[11px] text-gray-500 mt-1 line-clamp-2 leading-relaxed">
               {{ item.description || 'Freshly prepared item' }}
