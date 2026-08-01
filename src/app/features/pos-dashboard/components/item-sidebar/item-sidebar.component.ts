@@ -7,6 +7,7 @@ import { DiscountsComponent } from '../discounts/discounts.component';
 import { ConfirmModalComponent } from '../confirm-modal/confirm-modal.component';
 import { AbandonedOrdersComponent } from '../abandoned-orders/abandoned-orders.component';
 import { Subject, takeUntil } from 'rxjs';
+import { CartUIService } from '../../../../core/services/cart-ui.service';
 import {
     CartStateModel,
     CustomerInfo,
@@ -51,7 +52,14 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     /** True if the logged-in user has the customer_list permission */
     public canViewCustomerList: boolean = false;
 
-    public cart!: CartStateModel;
+    public cart: CartStateModel = {
+        items: [],
+        subTotal: 0,
+        taxAmount: 0,
+        totalAmount: 0,
+        totalQuantity: 0,
+        discount: 0
+    };
     public customer?: CustomerInfo;
     public abandonedCartsCount: number = 0;
 
@@ -64,14 +72,16 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         private toasty: ToastrService,
         private cartApi: CartApiService,
         private navPermission: NavPermissionService,
-        private translate: TranslateService
+        private translate: TranslateService,
+        private cartUIService: CartUIService
     ) {}
 
     ngOnInit() {
-        // Read permission once — no need to react to runtime changes
+        // Read permission once
         this.canCreateCustomer = this.navPermission.canCreateCustomer();
         this.canViewCustomerList = this.navPermission.hasAccess('customer_list');
         this.loadAbandonedCartsCount();
+
         this.store
             .select(CartState.selectCart)
             .pipe(takeUntil(this.destroy$))
@@ -87,6 +97,17 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
 
                 if (isNewItemAdded) {
                     this.scrollToBottom();
+                }
+            });
+
+        // When the cart becomes visible, if no customer is selected yet,
+        // automatically open the customer selection panel
+        this.cartUIService.cartVisible$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(visible => {
+                if (visible && !this.cart?.customer?.name) {
+                    this.activeTab = 'customer';
+                    this.isCartView = false;
                 }
             });
     }
@@ -150,21 +171,28 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     toggleAbandonedOrdersView() {
         this.activeTab = 'abandoned_orders';
         this.isCartView = false;
-    }
-
-    /** Toggle back to cart view */
+    }    /** Toggle back to cart view */
     toggleCartView() {
-        this.activeTab = '';
-        this.isCartView = true;
+        if (!this.customer?.name) {
+            this.activeTab = 'customer';
+            this.isCartView = false;
+        } else {
+            this.activeTab = '';
+            this.isCartView = true;
+        }
     }
 
     /** Clear active tab (called by child components) */
     onClearActiveTab() {
-        this.activeTab = null;
-        this.isCartView = true;
+        if (!this.customer?.name) {
+            this.activeTab = 'customer';
+            this.isCartView = false;
+        } else {
+            this.activeTab = null;
+            this.isCartView = true;
+        }
         this.loadAbandonedCartsCount();
     }
-
     /** Increase item quantity */
     async increaseItemQuantity(item: CartItem): Promise<void> {
         const newQty = item.quantity + 1;
@@ -252,6 +280,10 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         this.store.dispatch(new ClearCart());
         this.toasty.success(this.translate.instant('POS.TOAST.CART_CLEARED'));
         this.loadAbandonedCartsCount();
+        // Return to customer selection step after clearing
+        this.customer = undefined;
+        this.activeTab = 'customer';
+        this.isCartView = false;
     }
 
     /**

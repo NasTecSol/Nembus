@@ -1054,7 +1054,12 @@
       "CHECKOUT_CONFIRM_TITLE": "Are you sure?",
       "CHECKOUT_CONFIRM_MSG": "Do you want to checkout? Items and cart cannot be updated later.",
       "YES_CHECKOUT": "Yes, Checkout",
-      "CANCEL": "Cancel"
+      "CANCEL": "Cancel",
+      "SELECT_CUSTOMER_TITLE": "Select Customer",
+      "SELECT_CUSTOMER_DESC": "Choose or create to begin the cart",
+      "STEP_SELECT_CUSTOMER": "Step 1 — Select a customer",
+      "STEP_ADD_ITEMS": "Add items",
+      "QUICK_ADD": "Quick Add"
     },
     "CHECKOUT": {
       "BACK_TO_CART": "Back to Cart",

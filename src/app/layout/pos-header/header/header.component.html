@@ -205,43 +205,6 @@
         </a>
       </div>
 
-      <!-- Cart Button (Icon-only below 979px) -->
-      <div
-        *ngIf="canAccessItems && !isDashboardHomeRoute && !isRestaurantTablesRoute && activeTab === 'items'"
-        role="tablist"
-        class="flex items-center h-9 sm:h-9.5 shrink-0"
-      >
-        <button
-          *ngIf="!isCartVisible"
-          (click)="openCart()"
-          [disabled]="isCheckingSession"
-          [class.opacity-50]="isCheckingSession"
-          [class.cursor-not-allowed]="isCheckingSession"
-          class="h-full px-2.5 sm:px-3 rounded-lg bg-primary text-white font-medium text-xs sm:text-sm hover:bg-primary/90 transition-colors flex items-center gap-1.5 relative shadow-sm"
-          [title]="'POS.HEADER.OPEN_CART' | translate"
-        >
-          <i *ngIf="!isCheckingSession" class="fa fa-shopping-cart text-xs"></i>
-          <i *ngIf="isCheckingSession" class="fas fa-spinner fa-spin text-xs"></i>
-          <span class="whitespace-nowrap hidden min-[979px]:inline">{{ isCheckingSession ? ('POS.HEADER.CHECKING' | translate) : ('POS.HEADER.OPEN_CART' | translate) }}</span>
-          <!-- Cart Badge -->
-          <span
-            *ngIf="cartItemCount > 0"
-            class="absolute -top-1.5 -end-1.5 bg-red-500 text-white rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-bold shadow-sm"
-          >
-            {{ cartItemCount }}
-          </span>
-        </button>
-
-        <button
-          *ngIf="isCartVisible"
-          (click)="closeCart()"
-          class="h-full px-2.5 sm:px-3 rounded-lg bg-red-600 text-white font-medium text-xs sm:text-sm hover:bg-red-700 transition-colors flex items-center gap-1.5 shadow-sm"
-          [title]="'POS.HEADER.CLOSE_CART' | translate"
-        >
-          <i class="fa fa-times text-xs"></i>
-          <span class="whitespace-nowrap hidden min-[979px]:inline">{{ 'POS.HEADER.CLOSE_CART' | translate }}</span>
-        </button>
-      </div>
 
     </div>
 
