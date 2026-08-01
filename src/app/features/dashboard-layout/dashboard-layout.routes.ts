@@ -72,6 +72,13 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
           ),
       },
       {
+        path: "restaurant",
+        loadChildren: () =>
+          import("../restaurant/restaurant.module").then(
+            (m) => m.RestaurantModule
+          ),
+      },
+      {
         path: "reports",
         loadChildren: () =>
           import("../reports/reports.module").then((m) => m.ReportsModule),

@@ -159,8 +159,8 @@ export class RestaurantApiService {
   getMenuCategories(storeId: number): Observable<MenuCategory[]> {
     return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/menu-categories`).pipe(
       map(res => {
-        const data = res?.data || res;
-        return (Array.isArray(data) && data.length > 0) ? data : this.mockCategories;
+        const data = res?.data !== undefined ? res.data : res;
+        return Array.isArray(data) ? data : [];
       }),
       catchError(() => of(this.mockCategories))
     );
@@ -174,8 +174,8 @@ export class RestaurantApiService {
     }
     return this.http.get<any>(url).pipe(
       map(res => {
-        const data = res?.data || res;
-        let items: MenuItem[] = (Array.isArray(data) && data.length > 0) ? data : this.mockMenuItems;
+        const data = res?.data !== undefined ? res.data : res;
+        let items = Array.isArray(data) ? data : [];
         if (categoryId) {
           items = items.filter(i => i.menu_category_id === categoryId);
         }
@@ -195,8 +195,8 @@ export class RestaurantApiService {
   getItemModifiers(itemId: number): Observable<MenuItemModifier[]> {
     return this.http.get<any>(`${this.apiUrl}/menu-items/${itemId}/modifiers`).pipe(
       map(res => {
-        const data = res?.data || res;
-        return (Array.isArray(data) && data.length > 0) ? data : (this.mockModifiers[itemId] || []);
+        const data = res?.data !== undefined ? res.data : res;
+        return Array.isArray(data) ? data : [];
       }),
       catchError(() => of(this.mockModifiers[itemId] || []))
     );
@@ -206,8 +206,8 @@ export class RestaurantApiService {
   getStoreTables(storeId: number): Observable<RestaurantTable[]> {
     return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/tables`).pipe(
       map(res => {
-        const data = res?.data || res;
-        return (Array.isArray(data) && data.length > 0) ? data : this.mockTables;
+        const data = res?.data !== undefined ? res.data : res;
+        return Array.isArray(data) ? data : [];
       }),
       catchError(() => of(this.mockTables))
     );
@@ -241,5 +241,37 @@ export class RestaurantApiService {
       map(res => res?.data || []),
       catchError(() => of([]))
     );
+  }
+
+  /** CREATE MENU ITEM */
+  createMenuItem(menuItem: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/menu-items`, menuItem);
+  }
+
+  /** GET RECIPES */
+  getRecipes(): Observable<any[]> {
+    return this.http.get<any>(`${this.apiUrl}/recipes`).pipe(
+      map(res => res?.data || res || []),
+      catchError(() => of([]))
+    );
+  }
+
+  /** CREATE RECIPE */
+  createRecipe(recipe: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/recipes`, recipe);
+  }
+
+  /** GET PRODUCT CATALOG */
+  getProductCatalog(orgId: number = 1): Observable<any[]> {
+    const base = this.apiUrl.replace('/api/restaurant', '');
+    return this.http.get<any>(`${base}/api/products/catalog?organization_id=${orgId}`).pipe(
+      map(res => res?.data || res || []),
+      catchError(() => of([]))
+    );
+  }
+
+  /** CREATE TABLE */
+  createTable(table: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/tables`, table);
   }
 }

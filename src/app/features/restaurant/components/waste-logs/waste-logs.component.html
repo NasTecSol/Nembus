@@ -1,0 +1,175 @@
+<section class="space-y-6 px-2 md:px-6 py-4">
+  <!-- Header Section -->
+  <div class="flex flex-col justify-between sm:flex-row sm:items-center">
+    <div>
+      <h2 class="text-2xl font-bold tracking-tight text-[var(--color-primary)]">
+        {{ "RESTAURANT.WASTE.TITLE" | translate }}
+      </h2>
+      <p class="text-[var(--color-gray)] text-sm mt-1">
+        {{ "RESTAURANT.WASTE.SUBTITLE" | translate }}
+      </p>
+    </div>
+    <div class="mt-4 flex flex-col sm:flex-row gap-3 sm:mt-0">
+      <!-- Search Input -->
+      <div class="relative flex items-center">
+        <span class="material-icons absolute left-3 text-[var(--color-gray)] text-lg">search</span>
+        <input
+          type="text"
+          [(ngModel)]="searchTerm"
+          (ngModelChange)="filterLogs()"
+          [placeholder]="'Search waste logs...'"
+          class="w-full sm:w-64 rounded-md border border-[var(--color-gray-light2)] pl-9 pr-3 py-2 text-sm text-[var(--color-primary)] placeholder-[var(--color-gray-light)] focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]"
+        />
+      </div>
+
+      <!-- Log Waste Button -->
+      <button (click)="openLogWaste()"
+        class="flex items-center justify-center gap-2 rounded-md bg-[var(--color-selectedobj)] px-4 py-2 text-white hover:opacity-90 transition-all shadow-sm">
+        <span class="material-icons text-sm">assignment_late</span>
+        {{ "RESTAURANT.WASTE.LOG" | translate }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Cost Dashboard Indicators -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div class="bg-gradient-to-br from-rose-500/10 to-pink-500/5 border border-rose-100 p-6 rounded-2xl flex items-center justify-between shadow-sm">
+      <div>
+        <p class="text-xs font-bold text-rose-700 uppercase tracking-wider">{{ "RESTAURANT.WASTE.TOTAL_COST" | translate }}</p>
+        <h3 class="text-3xl font-extrabold text-rose-900 mt-2">${{ getTotalWasteCost().toFixed(2) }}</h3>
+      </div>
+      <div class="p-3 bg-rose-500/20 text-rose-700 rounded-xl">
+        <span class="material-icons text-2xl">monetization_on</span>
+      </div>
+    </div>
+    
+    <div class="bg-gradient-to-br from-amber-500/10 to-orange-500/5 border border-amber-100 p-6 rounded-2xl flex items-center justify-between shadow-sm">
+      <div>
+        <p class="text-xs font-bold text-amber-700 uppercase tracking-wider">{{ "RESTAURANT.WASTE.TOP_INGREDIENTS" | translate }}</p>
+        <h3 class="text-lg font-extrabold text-amber-900 mt-2">Truffle Parmesan Sauce</h3>
+      </div>
+      <div class="p-3 bg-amber-500/20 text-amber-700 rounded-xl">
+        <span class="material-icons text-2xl">warning</span>
+      </div>
+    </div>
+
+    <div class="bg-gradient-to-br from-indigo-500/10 to-purple-500/5 border border-indigo-100 p-6 rounded-2xl flex items-center justify-between shadow-sm">
+      <div>
+        <p class="text-xs font-bold text-indigo-700 uppercase tracking-wider">Total Incidents</p>
+        <h3 class="text-3xl font-extrabold text-indigo-900 mt-2">{{ logs.length }}</h3>
+      </div>
+      <div class="p-3 bg-indigo-500/20 text-indigo-700 rounded-xl">
+        <span class="material-icons text-2xl">receipt_long</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Card Table -->
+  <div class="dashboard-card custom-shadow border-white-light relative flex flex-col bg-[var(--color-white-snow)] rounded-xl overflow-hidden shadow-sm">
+    <div class="overflow-x-auto">
+      <table class="w-full border-collapse text-left rtl:text-right">
+        <thead>
+          <tr class="border-b border-[var(--color-gray-light2)] bg-gray-50/50">
+            <th class="w-12 px-6 py-4 text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">#</th>
+            <th class="px-6 py-4 text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">Item / Ingredient</th>
+            <th class="px-6 py-4 text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">
+              {{ "RESTAURANT.WASTE.QUANTITY" | translate }}
+            </th>
+            <th class="px-6 py-4 text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">Waste Cost</th>
+            <th class="px-6 py-4 text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">
+              {{ "RESTAURANT.WASTE.REASON" | translate }}
+            </th>
+            <th class="px-6 py-4 text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">
+              {{ "RESTAURANT.WASTE.DATE" | translate }}
+            </th>
+            <th class="px-6 py-4 text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">
+              {{ "RESTAURANT.WASTE.BY" | translate }}
+            </th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[var(--color-gray-light2)]">
+          @for (log of filteredLogs; track log.id; let idx = $index) {
+            <tr class="hover:bg-gray-50/30 transition-colors">
+              <td class="px-6 py-4 text-sm text-[var(--color-gray)]">{{ idx + 1 }}</td>
+              <td class="px-6 py-4 font-semibold text-[var(--color-primary)]">{{ log.item }}</td>
+              <td class="px-6 py-4 text-sm text-[var(--color-gray)]">{{ log.quantity }}</td>
+              <td class="px-6 py-4 text-sm font-bold text-rose-600">${{ log.cost.toFixed(2) }}</td>
+              <td class="px-6 py-4 text-sm">
+                <span [class]="log.reason === 'SPOILED' 
+                        ? 'bg-amber-100 text-amber-800' 
+                        : log.reason === 'BURNT' 
+                          ? 'bg-orange-100 text-orange-800' 
+                          : log.reason === 'EXPIRED' 
+                            ? 'bg-red-100 text-red-800' 
+                            : 'bg-indigo-100 text-indigo-800'"
+                      class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium">
+                  {{ 'RESTAURANT.WASTE.REASONS.' + log.reason | translate }}
+                </span>
+              </td>
+              <td class="px-6 py-4 text-sm text-[var(--color-gray)]">{{ log.date }}</td>
+              <td class="px-6 py-4 text-sm text-[var(--color-gray)] font-medium">{{ log.loggedBy }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="text-center py-8 text-[var(--color-gray)]">
+                {{ "COMMON.NO_DATA" | translate }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Log Waste Modal -->
+  @if (showAddModal) {
+    <div class="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+      <div class="bg-white rounded-2xl max-w-md w-full shadow-xl overflow-hidden border border-gray-100 animate-in fade-in zoom-in-95 duration-200">
+        <div class="px-6 py-5 border-b border-gray-100 flex items-center justify-between">
+          <h4 class="text-lg font-bold text-gray-900">{{ "RESTAURANT.WASTE.LOG" | translate }}</h4>
+          <button (click)="closeLogWaste()" class="text-gray-400 hover:text-gray-600">
+            <span class="material-icons">close</span>
+          </button>
+        </div>
+        <div class="px-6 py-4 space-y-4">
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">Item / Ingredient Name</label>
+            <input type="text" [(ngModel)]="newItem" placeholder="e.g. Ribeye Steak"
+              class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Quantity</label>
+              <input type="text" [(ngModel)]="newQuantity" placeholder="e.g. 2 kg, 3 units"
+                class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Estimated Cost ($)</label>
+              <input type="number" step="0.01" [(ngModel)]="newCost"
+                class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">Reason for Waste</label>
+            <select [(ngModel)]="newReason"
+              class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+              <option value="SPOILED">Spoiled</option>
+              <option value="BURNT">Burnt / Prep Error</option>
+              <option value="EXPIRED">Expired</option>
+              <option value="SPILLED">Spilled / Dropped</option>
+            </select>
+          </div>
+        </div>
+        <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end gap-3">
+          <button (click)="closeLogWaste()" class="px-4 py-2 border border-gray-200 text-gray-600 rounded-lg text-sm font-semibold hover:bg-gray-100 transition-colors">
+            Cancel
+          </button>
+          <button (click)="saveLog()" [disabled]="!newItem"
+            class="px-4 py-2 bg-[var(--color-selectedobj)] text-white rounded-lg text-sm font-semibold hover:opacity-95 transition-opacity disabled:opacity-50">
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</section>
