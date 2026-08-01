@@ -84,6 +84,7 @@ public selectedSubcategory: any = null;
     // Cart visibility state
     public isCartVisible: boolean = false;
     public canAccessItems: boolean = false;
+    public cartItemCount: number = 0;
     public selectedDetailVariant: any = null
 
     // Detail panel state
@@ -121,7 +122,13 @@ public selectedSubcategory: any = null;
         this.subscriptions.push(
             this.cartUIService.cartVisible$.subscribe(visible => {
                 this.isCartVisible = visible;
-                console.log('✅ Cart visibility changed:', visible);
+            })
+        );
+
+        // Subscribe to cart item count for the badge on the cart button
+        this.subscriptions.push(
+            this.store.select(CartState.selectCart).subscribe(cart => {
+                this.cartItemCount = cart?.totalQuantity ?? 0;
             })
         );
 
@@ -163,7 +170,15 @@ public selectedSubcategory: any = null;
         await this.loadCategories();
         
         // Then load all products for the default "All" category
-         await this.loadProductsByCategory(0);
+        await this.loadProductsByCategory(0);
+
+        // Auto-open cart if active session exists and no customer is selected
+        if (this.sessionService.hasActiveSession()) {
+            const cartState = this.store.selectSnapshot(CartState.selectCart);
+            if (!cartState?.customer?.name) {
+                this.cartUIService.showCart();
+            }
+        }
     }
 
     ngAfterViewInit(): void {
@@ -172,6 +187,24 @@ public selectedSubcategory: any = null;
 
     ngOnDestroy(): void {
         this.subscriptions.forEach(s => s.unsubscribe());
+    }
+
+    /**
+     * Opens or closes the cart panel.
+     * If cart is currently visible, closes it.
+     * If not visible, checks for active session first — shows session modal
+     * if no session, otherwise shows the cart (which defaults to customer selection).
+     */
+    openCartPanel(): void {
+        if (this.isCartVisible) {
+            this.cartUIService.hideCart();
+            return;
+        }
+        if (!this.sessionService.hasActiveSession()) {
+            this.headerService.requestOpenSessionModal();
+            return;
+        }
+        this.cartUIService.showCart();
     }
 
     // Load categories from API
@@ -582,6 +615,7 @@ async addFromDetail(): Promise<void> {
 
     if (!cartId) {
         this.toasty.warning(this.translate.instant('POS.TOAST.ADD_CUSTOMER_FIRST'));
+        this.cartUIService.showCart();
         return;
     }
 
@@ -609,6 +643,7 @@ async addFromDetail(): Promise<void> {
         
         const variantLabel = variant ? ` - ${variant.variant_name}` : '';
         this.toasty.success(this.translate.instant('POS.TOAST.ADDED_TO_CART', { name: itemName, quantity, uom: pkg.uom_name, variant: variantLabel }));
+        this.cartUIService.showCart();
 
         // 2. Persist to backend
         try {
@@ -842,6 +877,7 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
 
         if (!cartId) {
             this.toasty.warning(this.translate.instant('POS.TOAST.ADD_CUSTOMER_FIRST'));
+            this.cartUIService.showCart();
             return;
         }
 
@@ -866,6 +902,7 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
                 // 1. Optimistic local update
                 this.store.dispatch(new AddItem(cartItem));
                 this.toasty.success(this.translate.instant('POS.TOAST.ADDED_TO_CART', { name: matchedProduct.name, quantity: 1, uom: 'Item', variant: '' }));
+                this.cartUIService.showCart();
 
                 // 2. Persist to backend
                 try {

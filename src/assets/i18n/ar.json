@@ -1001,7 +1001,12 @@
       "CHECKOUT_CONFIRM_TITLE": "هل أنت متأكد؟",
       "CHECKOUT_CONFIRM_MSG": "هل تريد إتمام الدفع؟ لا يمكن تعديل السلة أو الأصناف لاحقاً.",
       "YES_CHECKOUT": "نعم، إتمام الدفع",
-      "CANCEL": "إلغاء"
+      "CANCEL": "إلغاء",
+      "SELECT_CUSTOMER_TITLE": "اختر العميل",
+      "SELECT_CUSTOMER_DESC": "اختر أو أنشئ عميلاً لبدء السلة",
+      "STEP_SELECT_CUSTOMER": "الخطوة الأولى — اختر العميل",
+      "STEP_ADD_ITEMS": "إضافة أصناف",
+      "QUICK_ADD": "إضافة سريعة"
     },
     "CHECKOUT": {
       "BACK_TO_CART": "العودة للسلة",
