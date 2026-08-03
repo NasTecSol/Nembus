@@ -5,6 +5,7 @@ import { AddDiscountOfferComponent } from './components/add-discount-offer/add-d
 import { AddCouponComponent } from './components/add-coupon/add-coupon.component';
 import { AddCouponTypeComponent } from './components/add-coupon-type/add-coupon-type.component';
 import { AddMembershipOfferComponent } from './components/add-membership-offer/add-membership-offer.component';
+import { CouponsComponent } from './components/coupons/coupons.component';
 
 export const PROMOTION_ROUTES: Routes = [
   {
@@ -17,6 +18,13 @@ export const PROMOTION_ROUTES: Routes = [
     children: [
       { path: '', redirectTo: 'list', pathMatch: 'full' },
       { path: 'list', component: PromotionsListComponent },
+    ],
+  },
+  {
+    path: 'coupon',
+    children: [
+      { path: '', redirectTo: 'list', pathMatch: 'full' },
+      { path: 'list', component: CouponsComponent },
     ],
   },
   {

@@ -1,188 +1,288 @@
-<!-- Layout with 1 column on small screens and 3 columns on medium+ -->
-<div class="my-3 grid grid-cols-1 gap-3 py-2 md:grid-cols-3">
-  <!-- Left Panel: List of discount offers -->
-  <div class="left-col-wrapper dashboard-card custom-shadow">
-    <table class="data-table">
-      <thead>
-        <tr class="text-dark-bold-lg">
-          <th translate>PROMOTIONS.NUMBER</th>
-          <th translate>PROMOTIONS.CODE</th>
-          <th translate>PROMOTIONS.NAME</th>
-        </tr>
-      </thead>
-      <tbody>
-        <!-- Display each offer with click event and active styling -->
-        <tr
-          *ngFor="let item of discountOffers"
-          (click)="setActiveRow(item)"
-          [ngClass]="{
-            'selected-row text-white': activeRow === item,
-            'hoverable-row text-[#666666]': activeRow !== item,
-          }"
-        >
-          <td
-            class="font-bold text-black"
-            [ngClass]="{ 'rounded-l-lg text-white': activeRow === item }"
-          >
-            {{ item.number }}
-          </td>
-          <td>{{ item.code }}</td>
-          <td [ngClass]="{ 'rounded-r-lg': activeRow === item }">
-            {{ item.name }}
-          </td>
-        </tr>
-      </tbody>
-    </table>
+<div class="bofc-theme p-4 md:p-8 w-full mx-auto">
+  <!-- Header Section -->
+  <div class="flex-responsive mb-8">
+    <div>
+      <h2 class="text-3xl font-extrabold text-primary mb-2">Coupon Management</h2>
+      <p class="text-gray-border text-sm max-w-md leading-relaxed">
+        Create, monitor, and analyze promotional campaigns and<br class="hidden md:block">individual discount codes.
+      </p>
+    </div>
+    <div class="flex flex-col md:flex-row gap-4 w-full md:w-auto mt-4 md:mt-0">
+      <button class="flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg border border-gray-light2 text-primary font-semibold bg-white hover:bg-gray-light3 transition shadow-sm text-sm">
+        <i class="fa-solid fa-download text-gray-border"></i>
+        Export CSV
+      </button>
+      <button class="flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-selectedobj text-white font-semibold hover:bg-selectedobj/90 transition shadow-sm text-sm">
+        <i class="fa-solid fa-circle-plus"></i>
+        Generate Coupon Batch
+      </button>
+    </div> 
   </div>
 
-  <!-- Right Panel: Coupon settings form -->
-  <div class="right-col-wrapper dashboard-card custom-shadow">
-    <div class="flex min-h-screen flex-col justify-between">
-      <!-- Form Section -->
-      <div>
-        <h3 class="text-primary-lg" translate>PROMOTIONS.COUPON_SETTINGS</h3>
-        <form class="mb-2 flex-grow">
-          <!-- Input Rows (Grouped) -->
-          <div class="promotion-form-row">
-            <div class="form-group">
-              <label translate>PROMOTIONS.VOUCHER_TYPE</label>
-              <input
-                class="input general-input"
-                type="number"
-                placeholder="Enter"
-                required
-              />
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.ON_STORE</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected translate>
-                  PROMOTIONS.SELECT
-                </option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.REBATE</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected translate>
-                  PROMOTIONS.SELECT
-                </option>
-              </select>
-            </div>
-          </div>
+  <!-- Summary Cards -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+    <div class="dashboard-card custom-shadow flex flex-col justify-between bg-white p-5 rounded-xl border border-gray-light3">
+      <p class="text-xs text-gray-border mb-2 uppercase tracking-wider font-semibold">TOTAL COUPONS</p>
+      <p class="text-3xl font-black text-primary mb-3">24,502</p>
+      <p class="text-xs font-semibold text-emerald flex items-center gap-1">
+        <i class="fa-solid fa-arrow-trend-up"></i> +12% from last month
+      </p>
+    </div>
+    <div class="dashboard-card custom-shadow flex flex-col justify-between bg-white p-5 rounded-xl border border-gray-light3">
+      <p class="text-xs text-gray-border mb-2 uppercase tracking-wider font-semibold">ACTIVE NOW</p>
+      <p class="text-3xl font-black text-selectedobj mb-3">18,290</p>
+      <p class="text-xs font-medium text-gray-light flex items-center gap-1">
+        <i class="fa-regular fa-circle-play text-gray-light"></i> 74% of total volume
+      </p>
+    </div>
+    <div class="dashboard-card custom-shadow flex flex-col justify-between bg-white p-5 rounded-xl border border-gray-light3">
+      <p class="text-xs text-gray-border mb-2 uppercase tracking-wider font-semibold">REDEMPTION RATE</p>
+      <p class="text-3xl font-black text-primary mb-3">4.2%</p>
+      <p class="text-xs font-medium text-gray-light flex items-center gap-1">
+        <i class="fa-solid fa-star text-selectedobj"></i> Top performing: SUMMER24
+      </p>
+    </div>
+    <div class="dashboard-card custom-shadow flex flex-col justify-between bg-white p-5 rounded-xl border border-gray-light3">
+      <p class="text-xs text-gray-border mb-2 uppercase tracking-wider font-semibold">REVENUE IMPACT</p>
+      <p class="text-3xl font-black text-primary mb-3">$42,900</p>
+      <p class="text-xs font-medium text-gray-light flex items-center gap-1">
+        <i class="fa-regular fa-clock text-gray-light"></i> Last updated: 5m ago
+      </p>
+    </div>
+  </div>
 
-          <!-- More grouped inputs -->
-          <div class="promotion-form-row">
-            <div class="form-group">
-              <label translate>PROMOTIONS.FORM_OF_PAYMENT</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected translate>
-                  PROMOTIONS.SELECT
-                </option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.NUMBER_OF_COUPONS</label>
-              <input
-                class="input general-input"
-                type="text"
-                placeholder="Enter"
-              />
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.TO_DATE</label>
-              <input class="input general-input" type="date" />
-            </div>
-          </div>
-
-          <div class="promotion-form-row">
-            <div class="form-group md:col-span-2">
-              <label translate>PROMOTIONS.DESCRIPTION</label>
-              <input
-                class="input general-input"
-                type="text"
-                placeholder="Leave a comment.."
-              />
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.AGAINST_PROMOTION</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected translate>
-                  PROMOTIONS.SELECT
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <div class="promotion-form-row">
-            <div class="form-group">
-              <label translate>PROMOTIONS.CREATED_BY_OPERATOR</label>
-              <input
-                class="input general-input"
-                type="number"
-                placeholder="Enter"
-                required
-              />
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.USED_TIMES</label>
-              <input
-                class="input general-input"
-                type="number"
-                placeholder="Enter"
-                required
-              />
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.CREATED_BY_POS</label>
-              <input
-                class="input general-input"
-                type="number"
-                placeholder="Enter"
-                required
-              />
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.AGAINST_PROMOTION</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected translate>
-                  PROMOTIONS.SELECT
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <div class="promotion-form-row">
-            <div class="form-group">
-              <label translate>PROMOTIONS.AGAINST_OFFER</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected translate>
-                  PROMOTIONS.SELECT
-                </option>
-              </select>
-            </div>
-          </div>
-        </form>
+  <!-- Main Table Section -->
+  <div class="dashboard-card custom-shadow mb-8 overflow-hidden bg-white p-0 rounded-xl border border-gray-light3">
+    <!-- Filters -->
+    <div class="flex-responsive mb-0 gap-4 p-5 border-b border-gray-light3">
+      <div class="flex flex-wrap gap-3 w-full lg:w-auto">
+        <div class="relative w-full md:w-64">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-light z-10"></i>
+          <input type="text" placeholder="Filter by code..." class="w-full pl-9 pr-3 py-2 border border-gray-light2 rounded-lg outline-none bg-gray-light3 text-sm focus:border-primary transition">
+        </div>
+        <div class="relative w-full md:w-36">
+          <select class="w-full appearance-none pl-4 pr-8 py-2 border border-gray-light2 rounded-lg outline-none bg-gray-light3 text-sm text-primary font-medium cursor-pointer">
+            <option>Status: All</option>
+          </select>
+          <i class="fa-solid fa-chevron-down absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-border text-xs z-10 pointer-events-none"></i>
+        </div>
+        <div class="relative w-full md:w-36">
+          <select class="w-full appearance-none pl-4 pr-8 py-2 border border-gray-light2 rounded-lg outline-none bg-gray-light3 text-sm text-primary font-medium cursor-pointer">
+            <option>Type: All</option>
+          </select>
+          <i class="fa-solid fa-chevron-down absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-border text-xs z-10 pointer-events-none"></i>
+        </div>
+        <button class="flex items-center gap-2 px-4 py-2 border border-gray-light2 rounded-lg bg-gray-light3 text-sm text-primary font-medium hover:bg-gray-light2 transition">
+          <i class="fa-regular fa-calendar text-gray-border"></i> Date Range
+        </button>
       </div>
+      <div class="flex items-center gap-3 text-sm text-gray-light">
+        <span>Batch actions:</span>
+        <button class="text-gray-light hover:text-gray-border transition cursor-not-allowed"><i class="fa-solid fa-ban text-lg"></i></button>
+        <button class="text-gray-light hover:text-primary transition cursor-pointer"><i class="fa-solid fa-arrow-up-from-bracket text-lg"></i></button>
+      </div>
+    </div>
 
-      <!-- Action Buttons -->
-      <div class="btn-action-wrapper">
-        <button class="btn-base btn-red">
-          <i class="fa fa-trash text-3xl"></i>
-          <span translate>PROMOTIONS.DELETE</span>
-        </button>
-        <button class="btn-base bg-primary">
-          <i class="fa fa-plus-circle plus-icon"></i>
-          <span translate>PROMOTIONS.GENERATE_VOUCHERS</span>
-        </button>
-        <button class="btn-base bg-primary">
-          <i class="fa fa-print text-3xl"></i>
-          <span translate>PROMOTIONS.PRINT_VOUCHERS</span>
-        </button>
-        <button class="btn-base bg-primary">
-          <i class="fa fa-edit text-3xl"></i>
-          <span translate>PROMOTIONS.EDIT_DETAILS</span>
-        </button>
+    <!-- Table -->
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="text-gray-light text-xs uppercase tracking-wider border-b border-gray-light3 bg-white">
+            <th class="w-10 px-5 py-4"><input type="checkbox" class="checkbox-input rounded text-primary focus:ring-primary border-gray-border w-4 h-4"></th>
+            <th class="px-5 py-4 font-bold">COUPON CODE</th>
+            <th class="px-5 py-4 font-bold">DISCOUNT TYPE</th>
+            <th class="px-5 py-4 font-bold">STATUS</th>
+            <th class="w-48 px-5 py-4 font-bold">USAGE / LIMIT</th>
+            <th class="px-5 py-4 font-bold">EXPIRY DATE</th>
+            <th class="px-5 py-4 font-bold text-center">ACTIONS</th>
+          </tr>
+        </thead>
+        <tbody class="text-sm">
+          <!-- Row 1: Active Percentage -->
+          <tr class="hoverable-row border-b border-gray-light3 group transition bg-white hover:bg-gray-light3 cursor-pointer">
+            <td class="px-5 py-4"><input type="checkbox" class="checkbox-input rounded text-primary focus:ring-primary border-gray-border w-4 h-4"></td>
+            <td class="px-5 py-4">
+              <div class="flex items-center gap-2">
+                <span class="bg-gray-light2 px-2.5 py-1 rounded text-xs font-bold text-primary tracking-wide">SUMMER2024</span>
+                <i class="fa-regular fa-copy text-gray-light cursor-pointer hover:text-primary transition"></i>
+              </div>
+            </td>
+            <td class="px-5 py-4">
+              <div class="text-primary font-bold">Percentage</div>
+              <div class="text-selectedobj text-xs font-bold mt-0.5">20% Off</div>
+            </td>
+            <td class="px-5 py-4">
+              <span class="inline-flex items-center gap-1.5 bg-emerald/10 text-emerald border border-emerald/20 px-2.5 py-1 rounded-full text-xs font-bold">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald"></span> Active
+              </span>
+            </td>
+            <td class="px-5 py-4">
+              <div class="flex-box-row-between text-xs font-bold mb-1.5">
+                <span class="text-primary">458 / 1000</span>
+                <span class="text-gray-light">45%</span>
+              </div>
+              <div class="w-full h-1.5 bg-gray-light2 rounded-full overflow-hidden">
+                <div class="h-full rounded-full bg-selectedobj w-[45%]"></div>
+              </div>
+            </td>
+            <td class="px-5 py-4 font-semibold text-primary">
+              Dec 31,<br>2024
+            </td>
+            <td class="px-5 py-4 text-center text-gray-light">
+              <i class="fa-solid fa-ellipsis-vertical cursor-pointer hover:text-primary text-lg transition p-2"></i>
+            </td>
+          </tr>
+
+          <!-- Row 2: Expired Fixed -->
+          <tr class="hoverable-row border-b border-gray-light3 group transition bg-white hover:bg-gray-light3 cursor-pointer">
+            <td class="px-5 py-4"><input type="checkbox" class="checkbox-input rounded text-primary focus:ring-primary border-gray-border w-4 h-4"></td>
+            <td class="px-5 py-4">
+              <div class="flex items-center gap-2">
+                <span class="bg-gray-light2 px-2.5 py-1 rounded text-xs font-bold text-primary tracking-wide">FLASH50</span>
+                <i class="fa-regular fa-copy text-gray-light cursor-pointer hover:text-primary transition"></i>
+              </div>
+            </td>
+            <td class="px-5 py-4">
+              <div class="text-primary font-bold">Fixed Amount</div>
+              <div class="text-selectedobj text-xs font-bold mt-0.5">$50.00 Off</div>
+            </td>
+            <td class="px-5 py-4">
+              <span class="inline-flex items-center gap-1.5 bg-gray-light3 text-gray-border border border-gray-light2 px-2.5 py-1 rounded-full text-xs font-bold">
+                <span class="w-1.5 h-1.5 rounded-full bg-gray-light"></span> Expired
+              </span>
+            </td>
+            <td class="px-5 py-4">
+              <div class="flex-box-row-between text-xs font-bold mb-1.5">
+                <span class="text-primary">200 / 200</span>
+                <span class="text-red">Maxed</span>
+              </div>
+              <div class="w-full h-1.5 bg-gray-light2 rounded-full overflow-hidden">
+                <div class="h-full rounded-full bg-gray-light w-full"></div>
+              </div>
+            </td>
+            <td class="px-5 py-4 font-semibold text-red">
+              May 15,<br>2024
+            </td>
+            <td class="px-5 py-4 text-center text-gray-light">
+              <i class="fa-solid fa-ellipsis-vertical cursor-pointer hover:text-primary text-lg transition p-2"></i>
+            </td>
+          </tr>
+
+          <!-- Row 3: Active No Limit -->
+          <tr class="hoverable-row border-b border-gray-light3 group transition bg-white hover:bg-gray-light3 cursor-pointer">
+            <td class="px-5 py-4"><input type="checkbox" class="checkbox-input rounded text-primary focus:ring-primary border-gray-border w-4 h-4"></td>
+            <td class="px-5 py-4">
+              <div class="flex items-center gap-2">
+                <span class="bg-gray-light2 px-2.5 py-1 rounded text-xs font-bold text-primary tracking-wide">WELCOME10</span>
+                <i class="fa-regular fa-copy text-gray-light cursor-pointer hover:text-primary transition"></i>
+              </div>
+            </td>
+            <td class="px-5 py-4">
+              <div class="text-primary font-bold">Percentage</div>
+              <div class="text-selectedobj text-xs font-bold mt-0.5">10% Off</div>
+            </td>
+            <td class="px-5 py-4">
+              <span class="inline-flex items-center gap-1.5 bg-emerald/10 text-emerald border border-emerald/20 px-2.5 py-1 rounded-full text-xs font-bold">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald"></span> Active
+              </span>
+            </td>
+            <td class="px-5 py-4">
+              <div class="flex-box-row-between text-xs font-bold mb-1.5">
+                <span class="text-primary">8,401 / &infin;</span>
+                <span class="text-gray-light">No Limit</span>
+              </div>
+              <div class="w-full h-1.5 bg-gray-light2 rounded-full overflow-hidden flex">
+                <div class="h-full bg-selectedobj w-[70%]"></div>
+              </div>
+            </td>
+            <td class="px-5 py-4 font-semibold text-primary">
+              No Expiry
+            </td>
+            <td class="px-5 py-4 text-center text-gray-light">
+              <i class="fa-solid fa-ellipsis-vertical cursor-pointer hover:text-primary text-lg transition p-2"></i>
+            </td>
+          </tr>
+
+          <!-- Row 4: Redeemed Fixed -->
+          <tr class="hoverable-row group transition bg-white hover:bg-gray-light3 cursor-pointer">
+            <td class="px-5 py-4"><input type="checkbox" class="checkbox-input rounded text-primary focus:ring-primary border-gray-border w-4 h-4"></td>
+            <td class="px-5 py-4">
+              <div class="flex items-center gap-2">
+                <span class="bg-gray-light2 px-2.5 py-1 rounded text-xs font-bold text-primary tracking-wide">REDEEM_UNIQUE_X9</span>
+                <i class="fa-regular fa-copy text-gray-light cursor-pointer hover:text-primary transition"></i>
+              </div>
+            </td>
+            <td class="px-5 py-4">
+              <div class="text-primary font-bold">Fixed Amount</div>
+              <div class="text-selectedobj text-xs font-bold mt-0.5">$10.00 Off</div>
+            </td>
+            <td class="px-5 py-4">
+              <span class="inline-flex items-center gap-1.5 bg-yellow-light/20 text-yellow-dark border border-yellow-dark/30 px-2.5 py-1 rounded-full text-xs font-bold">
+                <span class="w-1.5 h-1.5 rounded-full bg-yellow-dark"></span> Redeemed
+              </span>
+            </td>
+            <td class="px-5 py-4">
+              <div class="flex-box-row-between text-xs font-bold mb-1.5">
+                <span class="text-primary">1 / 1</span>
+                <span class="text-selectedobj">Full</span>
+              </div>
+              <div class="w-full h-1.5 bg-gray-light2 rounded-full overflow-hidden">
+                <div class="h-full rounded-full bg-selectedobj w-full"></div>
+              </div>
+            </td>
+            <td class="px-5 py-4 font-semibold text-primary">
+              Jun 30,<br>2024
+            </td>
+            <td class="px-5 py-4 text-center text-gray-light">
+              <i class="fa-solid fa-ellipsis-vertical cursor-pointer hover:text-primary text-lg transition p-2"></i>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="flex-responsive mt-0 p-5 border-t border-gray-light3 bg-white">
+      <div class="text-sm text-gray-border font-medium">
+        Showing <span class="font-bold text-primary">1-10</span> of <span class="font-bold text-primary">24,502</span> results
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button class="w-8 h-8 flex items-center justify-center border border-gray-light2 rounded text-gray-light hover:bg-gray-light3 transition"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+        <button class="w-8 h-8 flex items-center justify-center bg-selectedobj text-white rounded font-bold shadow-sm">1</button>
+        <button class="w-8 h-8 flex items-center justify-center border border-transparent rounded text-primary font-bold hover:bg-gray-light3 transition">2</button>
+        <button class="w-8 h-8 flex items-center justify-center border border-transparent rounded text-primary font-bold hover:bg-gray-light3 transition">3</button>
+        <span class="w-8 h-8 flex items-center justify-center text-gray-light">...</span>
+        <button class="w-8 h-8 flex items-center justify-center border border-transparent rounded text-primary font-bold hover:bg-gray-light3 transition">245</button>
+        <button class="w-8 h-8 flex items-center justify-center border border-gray-light2 rounded text-primary hover:bg-gray-light3 transition"><i class="fa-solid fa-chevron-right text-xs"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Section -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <!-- Coupon Best Practices -->
+    <div class="flex gap-5 bg-selectedobj/10 border border-selectedobj/20 p-6 rounded-2xl">
+      <div class="w-12 h-12 rounded-xl bg-selectedobj text-white flex items-center justify-center flex-shrink-0 text-xl shadow-sm">
+        <i class="fa-regular fa-file-lines"></i>
+      </div>
+      <div>
+        <h3 class="text-primary font-bold text-lg mb-1.5">Coupon Best Practices</h3>
+        <p class="text-gray-border text-sm leading-relaxed">
+          Running a seasonal sale? Use percentage discounts for better conversion. For abandoned carts, fixed dollar amounts typically perform 30% better.
+        </p>
+      </div>
+    </div>
+    
+    <!-- Smart Suggestions -->
+    <div class="flex gap-5 bg-secondary border border-gray-light3 p-6 rounded-2xl">
+      <div class="w-12 h-12 rounded-xl bg-gray-light2 text-gray-border flex items-center justify-center flex-shrink-0 text-xl shadow-sm">
+        <i class="fa-solid fa-wand-magic-sparkles"></i>
+      </div>
+      <div>
+        <h3 class="text-primary font-bold text-lg mb-1.5">Smart Suggestions</h3>
+        <p class="text-gray-border text-sm leading-relaxed">
+          We noticed high redemption on "SUMMER2024". Consider extending this campaign or generating a similar batch for the upcoming weekend.
+        </p>
       </div>
     </div>
   </div>
