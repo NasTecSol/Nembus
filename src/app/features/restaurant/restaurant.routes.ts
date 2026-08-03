@@ -5,6 +5,7 @@ import { MenuCategoriesComponent } from "./components/menu-categories/menu-categ
 import { TableManagementComponent } from "./components/table-management/table-management.component";
 import { ActiveOrdersComponent } from "./components/active-orders/active-orders.component";
 import { WasteLogsComponent } from "./components/waste-logs/waste-logs.component";
+import { MenuModifiersComponent } from "./components/menu-modifiers/menu-modifiers.component";
 
 export const RESTAURANT_ROUTES: Routes = [
   {
@@ -20,6 +21,10 @@ export const RESTAURANT_ROUTES: Routes = [
     component: MenuCategoriesComponent,
   },
   {
+    path: "catalog/menu-modifiers",
+    component: MenuModifiersComponent,
+  },
+  {
     path: "dining/table",
     component: TableManagementComponent,
   },
@@ -31,4 +36,5 @@ export const RESTAURANT_ROUTES: Routes = [
     path: "kitchen",
     component: WasteLogsComponent,
   },
+  
 ];
