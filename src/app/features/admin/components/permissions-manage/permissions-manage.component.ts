@@ -41,6 +41,8 @@ export class PermissionsManageComponent implements OnInit {
   permissions: PermissionItem[] = [];
   modules: ModuleItem[] = [];
   roles: any[] = [];
+  allMenus: any[] = [];
+  allSubMenus: any[] = [];
   isLoading = false;
   isSaving = false;
   errorMessage = '';
@@ -89,6 +91,36 @@ export class PermissionsManageComponent implements OnInit {
   ngOnInit(): void {
     this.loadModules();
     this.loadPermissions();
+    this.loadAllMenusAndSubMenus();
+  }
+
+  loadAllMenusAndSubMenus(): void {
+    forkJoin({
+      menus: this.permissionService.getAllMenus(),
+      submenus: this.permissionService.getAllSubMenus()
+    }).subscribe({
+      next: (res) => {
+        this.allMenus = res.menus || [];
+        this.allSubMenus = res.submenus || [];
+      },
+      error: (err) => {
+        console.error('Failed to load menus or submenus for mapping:', err);
+      }
+    });
+  }
+
+  hasPermission(item: any, permissionId: number, permissionCode: string): boolean {
+    const list = item.menu_permissions || item.permissions || item.required_permissions || [];
+    if (!Array.isArray(list)) return false;
+    return list.some((p: any) => {
+      if (!p) return false;
+      const id = p.permission_id || p.id || p.permission?.id;
+      const code = p.code || p.permission?.code;
+      if (typeof id === 'number' && id === permissionId) return true;
+      if (code && code.toLowerCase() === permissionCode.toLowerCase()) return true;
+      if (typeof p === 'string' && p.toLowerCase() === permissionCode.toLowerCase()) return true;
+      return false;
+    });
   }
 
   loadModules(): void {
@@ -235,18 +267,64 @@ export class PermissionsManageComponent implements OnInit {
   openEditForm(permission: PermissionItem): void {
     this.isEditing = true;
     this.editingPermissionId = permission.id;
+    this.selectedRoleId = '';
+    this.selectedScope = 'All';
+    this.loadActiveRoles();
 
-    const parts = (permission.code || '').split(':');
-    const prefix = parts[0]?.trim().toLowerCase();
-    const matchedModule = this.modules.find(m => m.code.toLowerCase() === prefix);
-    const moduleId = matchedModule ? String(matchedModule.id) : '';
+    // Try to resolve the module, menu, and submenu by looking up assignments
+    let foundModuleId = '';
+    let foundMenuId = '';
+    let foundSubMenuId = '';
+
+    // 1. Check all submenus first
+    for (const sub of this.allSubMenus) {
+      if (this.hasPermission(sub, permission.id, permission.code)) {
+        foundSubMenuId = String(sub.id);
+        const parentMenuId = sub.parent_menu_id || sub.menu_id;
+        const parentMenu = this.allMenus.find(m => m.id === parentMenuId);
+        if (parentMenu) {
+          foundMenuId = String(parentMenu.id);
+          const parentModuleId = parentMenu.module_id || parentMenu.parent_module_id;
+          if (parentModuleId) {
+            foundModuleId = String(parentModuleId);
+          }
+        }
+        break;
+      }
+    }
+
+    // 2. If not found in submenus, check menus
+    if (!foundModuleId) {
+      for (const menu of this.allMenus) {
+        if (this.hasPermission(menu, permission.id, permission.code)) {
+          foundMenuId = String(menu.id);
+          const parentModuleId = menu.module_id || menu.parent_module_id;
+          if (parentModuleId) {
+            foundModuleId = String(parentModuleId);
+          }
+          break;
+        }
+      }
+    }
+
+    // 3. Fallback to parsing from code prefix if not resolved by active assignments
+    if (!foundModuleId) {
+      const parts = (permission.code || '').split(':');
+      const prefix = parts[0]?.trim().toLowerCase();
+      const matchedModule = this.modules.find(m => m.code.toLowerCase() === prefix);
+      if (matchedModule) {
+        foundModuleId = String(matchedModule.id);
+      }
+    }
+
+    const matchedModule = this.modules.find(m => m.id === Number(foundModuleId));
     const moduleName = matchedModule ? matchedModule.name : '';
 
     this.editForm = {
       name: permission.name,
       code: permission.code,
       description: permission.description,
-      moduleId: moduleId,
+      moduleId: foundModuleId,
       moduleName: moduleName,
       menuId: '',
       menuName: '',
@@ -260,7 +338,59 @@ export class PermissionsManageComponent implements OnInit {
 
     this.showForm = true;
 
-    if (moduleId) {
+    // Fetch and populate available menus and submenus based on resolved values
+    if (foundModuleId) {
+      this.editForm.isLoadingMenus = true;
+      this.permissionService.getMenusByModule(Number(foundModuleId)).subscribe({
+        next: (menus) => {
+          this.editForm.availableMenus = menus || [];
+          this.editForm.isLoadingMenus = false;
+
+          if (foundMenuId) {
+            const selectedMenu = menus.find(m => m.id === Number(foundMenuId));
+            this.editForm.menuName = selectedMenu ? selectedMenu.name : '';
+            this.editForm.menuId = foundMenuId;
+
+            this.editForm.isLoadingSubMenus = true;
+            this.permissionService.getSubMenusByMenu(Number(foundMenuId)).subscribe({
+              next: (submenus) => {
+                this.editForm.availableSubMenus = submenus || [];
+                this.editForm.isLoadingSubMenus = false;
+
+                if (foundSubMenuId) {
+                  const selectedSub = submenus.find(s => s.id === Number(foundSubMenuId));
+                  this.editForm.subMenuName = selectedSub ? selectedSub.name : '';
+                  this.editForm.subMenuId = foundSubMenuId;
+                }
+              },
+              error: (err) => {
+                console.error('Failed to load submenus for editing permission', err);
+                this.editForm.isLoadingSubMenus = false;
+              }
+            });
+          }
+        },
+        error: (err) => {
+          console.error('Failed to load menus for editing permission', err);
+          this.editForm.isLoadingMenus = false;
+        }
+      });
+    }
+  }
+
+  onEditModuleChange(): void {
+    const selectedMod = this.modules.find(m => m.id === Number(this.editForm.moduleId));
+    this.editForm.moduleName = selectedMod ? selectedMod.name : '';
+
+    // Reset menu and submenu on module change
+    this.editForm.menuId = '';
+    this.editForm.menuName = '';
+    this.editForm.availableMenus = [];
+    this.editForm.subMenuId = '';
+    this.editForm.subMenuName = '';
+    this.editForm.availableSubMenus = [];
+
+    if (this.editForm.moduleId) {
       this.loadMenusForEdit();
     }
   }
@@ -494,18 +624,37 @@ export class PermissionsManageComponent implements OnInit {
           const assignRequests$: Observable<any>[] = [];
           const permId = this.editingPermissionId!;
 
-          // 1. Menu assignment request (if selected)
+          // 1. Module assignment request (if selected)
+          const moduleId = Number(this.editForm.moduleId);
+          if (moduleId) {
+            const assignPayload = [{ metadata: {}, permission_id: permId }];
+            assignRequests$.push(this.permissionService.assignPermissionsToModule(moduleId, assignPayload));
+          }
+
+          // 2. Menu assignment request (if selected)
           const menuId = Number(this.editForm.menuId);
           if (menuId) {
             const assignPayload = [{ metadata: {}, permission_id: permId }];
             assignRequests$.push(this.permissionService.assignPermissionsToMenu(menuId, assignPayload));
           }
 
-          // 2. Submenu assignment request (if selected)
+          // 3. Submenu assignment request (if selected)
           const subMenuId = Number(this.editForm.subMenuId);
           if (subMenuId) {
             const assignPayload = [{ metadata: {}, permission_id: permId }];
             assignRequests$.push(this.permissionService.assignPermissionsToSubmenu(subMenuId, assignPayload));
+          }
+
+          // 4. Role assignment request (if selected)
+          const targetRoleId = Number(this.selectedRoleId);
+          if (targetRoleId) {
+            const rolePermissions = [{
+              metadata: JSON.stringify({ level: 'admin' }),
+              permission_id: permId,
+              scope: this.selectedScope.toLowerCase()
+            }];
+            const rolePayload = { permissions: rolePermissions };
+            assignRequests$.push(this.permissionService.assignPermissionsToRole(targetRoleId, rolePayload));
           }
 
           if (assignRequests$.length > 0) {

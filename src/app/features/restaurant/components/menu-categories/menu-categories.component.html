@@ -1,0 +1,268 @@
+<section class="space-y-6 px-2 md:px-6 py-4 relative">
+  @if (!showForm) {
+    <!-- ═══════════════════════════════════════════════════════════════════
+         CATEGORIES LIST VIEW
+    ════════════════════════════════════════════════════════════════════════ -->
+    <!-- Breadcrumbs & Header -->
+    <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div>
+        <nav class="flex mb-2" aria-label="Breadcrumb">
+          <ol class="inline-flex items-center space-x-1 md:space-x-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            <li class="inline-flex items-center">
+              <a href="#" class="hover:text-[var(--color-selectedobj)] transition-colors">Home</a>
+            </li>
+            <li>
+              <div class="flex items-center">
+                <span class="mx-1 text-slate-400">/</span>
+                <a href="#" class="hover:text-[var(--color-selectedobj)] transition-colors">Restaurant</a>
+              </div>
+            </li>
+            <li aria-current="page">
+              <div class="flex items-center">
+                <span class="mx-1 text-slate-400">/</span>
+                <span class="text-slate-400 font-bold">Categories</span>
+              </div>
+            </li>
+          </ol>
+        </nav>
+        <h2 class="text-2xl font-bold tracking-tight text-slate-900">
+          {{ "RESTAURANT.CATEGORIES.TITLE" | translate }}
+        </h2>
+        <p class="text-slate-500 text-sm mt-0.5">
+          {{ "RESTAURANT.CATEGORIES.SUBTITLE" | translate }}
+        </p>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-3 sm:items-center">
+        <!-- Search Input -->
+        <div class="relative flex items-center">
+          <span class="material-icons absolute left-3 text-slate-400 text-lg">search</span>
+          <input
+            type="text"
+            [(ngModel)]="searchTerm"
+            (ngModelChange)="filterCategories()"
+            [placeholder]="'Search categories...'"
+            class="w-full sm:w-64 rounded-lg border border-slate-200 pl-9 pr-3 py-2 text-sm text-slate-700 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]"
+          />
+        </div>
+
+        <!-- Add Button -->
+        <button (click)="openAddCategory()"
+          class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-all shadow-sm">
+          <span class="material-icons text-sm">add</span>
+          {{ "RESTAURANT.CATEGORIES.ADD" | translate }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Card Table -->
+    <div class="bg-white border border-slate-100 rounded-2xl overflow-hidden shadow-sm">
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-left">
+          <thead>
+            <tr class="border-b border-slate-100 bg-slate-50/50">
+              <th class="w-16 px-6 py-4 text-xs font-bold tracking-wider text-slate-400 uppercase">Order</th>
+              <th class="w-20 px-6 py-4 text-xs font-bold tracking-wider text-slate-400 uppercase text-center">
+                {{ "RESTAURANT.CATEGORIES.ICON" | translate }}
+              </th>
+              <th class="px-6 py-4 text-xs font-bold tracking-wider text-slate-400 uppercase">
+                {{ "RESTAURANT.CATEGORIES.NAME" | translate }}
+              </th>
+              <th class="px-6 py-4 text-xs font-bold tracking-wider text-slate-400 uppercase text-center">
+                {{ "RESTAURANT.CATEGORIES.ITEMS_COUNT" | translate }}
+              </th>
+              <th class="w-32 px-6 py-4 text-xs font-bold tracking-wider text-slate-400 uppercase text-center">
+                {{ "RESTAURANT.CATEGORIES.STATUS" | translate }}
+              </th>
+              <th class="w-32 px-6 py-4 text-xs font-bold tracking-wider text-slate-400 uppercase text-center">
+                Reorder
+              </th>
+              <th class="w-24 px-6 py-4 text-xs font-bold tracking-wider text-slate-400 uppercase text-center">
+                {{ "COMMON.ACTIONS" | translate }}
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (cat of filteredCategories; track cat.id; let idx = $index) {
+              <tr class="hover:bg-slate-50/30 transition-colors">
+                <td class="px-6 py-4 font-semibold text-slate-900">#{{ cat.order }}</td>
+                <td class="px-6 py-4 text-center">
+                  <span class="inline-flex items-center justify-center p-2 rounded-xl bg-indigo-50 text-indigo-600">
+                    <span class="material-icons text-xl">{{ cat.icon }}</span>
+                  </span>
+                </td>
+                <td class="px-6 py-4 font-semibold text-slate-900">{{ cat.name }}</td>
+                <td class="px-6 py-4 text-sm text-slate-500 text-center font-medium">{{ cat.itemsCount }} items</td>
+                <td class="px-6 py-4 text-center">
+                  <span [class]="cat.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-slate-100 text-slate-500 border-slate-200'"
+                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border">
+                    {{ cat.isActive ? ('RESTAURANT.CATEGORIES.ACTIVE' | translate) : ('RESTAURANT.CATEGORIES.INACTIVE' | translate) }}
+                  </span>
+                </td>
+                <td class="px-6 py-4 text-center">
+                  <div class="inline-flex rounded-md shadow-sm" role="group">
+                    <button (click)="moveUp(cat)" [disabled]="cat.order === 1"
+                            class="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-l-lg hover:bg-slate-50 disabled:opacity-40 transition-colors">
+                      <span class="material-icons text-xs">arrow_upward</span>
+                    </button>
+                    <button (click)="moveDown(cat)" [disabled]="cat.order === categories.length"
+                            class="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border-t border-b border-r border-slate-200 rounded-r-lg hover:bg-slate-50 disabled:opacity-40 transition-colors">
+                      <span class="material-icons text-xs">arrow_downward</span>
+                    </button>
+                  </div>
+                </td>
+                <td class="px-6 py-4 text-center">
+                  <button (click)="toggleActive(cat)" 
+                          [title]="cat.isActive ? 'Deactivate' : 'Activate'"
+                          class="text-[var(--color-selectedobj)] hover:opacity-85 p-1 transition-opacity">
+                    <span class="material-icons text-lg">{{ cat.isActive ? 'block' : 'check_circle' }}</span>
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="text-center py-8 text-slate-500 font-medium">
+                  {{ "COMMON.NO_DATA" | translate }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  } @else {
+    <!-- ═══════════════════════════════════════════════════════════════════
+         CREATE / EDIT FORM VIEW
+    ════════════════════════════════════════════════════════════════════════ -->
+    <!-- Form Breadcrumbs & Header -->
+    <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center border-b border-slate-100 pb-5">
+      <div>
+        <nav class="flex mb-2" aria-label="Breadcrumb">
+          <ol class="inline-flex items-center space-x-1 md:space-x-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            <li class="inline-flex items-center">
+              <a href="#" class="hover:text-[var(--color-selectedobj)] transition-colors">Categories</a>
+            </li>
+            <li>
+              <div class="flex items-center">
+                <span class="mx-1 text-slate-400">/</span>
+                <span class="text-slate-400 font-bold">Create New Category</span>
+              </div>
+            </li>
+          </ol>
+        </nav>
+        <h2 class="text-2xl font-bold tracking-tight text-slate-900">Create New Category</h2>
+        <p class="text-slate-500 text-sm mt-0.5">Define name, display order, icon and details for the menu category.</p>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex gap-3">
+        <button (click)="closeAddCategory()"
+          class="px-5 py-2.5 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 transition-colors shadow-sm">
+          Cancel
+        </button>
+        <button (click)="saveCategory()" [disabled]="!formName"
+          class="px-5 py-2.5 rounded-lg bg-[var(--color-selectedobj)] text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 transition-all shadow-sm">
+          Save Category
+        </button>
+      </div>
+    </div>
+
+    <!-- Form Two Column Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      
+      <!-- Left Column: Form Details -->
+      <div class="lg:col-span-2 space-y-6">
+        
+        <!-- Category Information Card -->
+        <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
+          <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-50 pb-2">Category Details</h3>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Category Name -->
+            <div class="md:col-span-2">
+              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Category Name</label>
+              <input type="text" [(ngModel)]="formName" placeholder="e.g. Breakfast, Mains, Beverages"
+                class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+            </div>
+
+            <!-- Category Code -->
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Category Code (Optional)</label>
+              <input type="text" [(ngModel)]="formCode" placeholder="e.g. CAT-BRK"
+                class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+            </div>
+
+            <!-- Display Order -->
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Display Order</label>
+              <input type="number" [(ngModel)]="formDisplayOrder"
+                class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+            </div>
+
+            <!-- Description -->
+            <div class="md:col-span-2">
+              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Description</label>
+              <textarea [(ngModel)]="formDescription" rows="4" placeholder="Brief description of items included in this category..."
+                class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Custom Styling / Icon Configurations Card -->
+        <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
+          <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-50 pb-2">Configurations & Icon</h3>
+          
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Icon Representation</label>
+            <div class="relative flex items-center">
+              <select [(ngModel)]="formIcon"
+                class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                <option value="restaurant">Mains (Restaurant)</option>
+                <option value="flatware">Appetizers (Flatware)</option>
+                <option value="local_bar">Drinks (Local Bar)</option>
+                <option value="cake">Desserts (Cake)</option>
+                <option value="stars">Specials (Stars)</option>
+                <option value="fastfood">Fast Food</option>
+                <option value="coffee">Coffee / Café</option>
+                <option value="icecream">Ice Cream</option>
+                <option value="bakery_dining">Bakery / Bread</option>
+                <option value="soup_kitchen">Soup / Bowls</option>
+              </select>
+              <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">palette</span>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-1.5">This icon represents the category visually in the POS Dashboard grid layout.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Status & Preview -->
+      <div class="lg:col-span-1 space-y-6">
+        
+        <!-- Icon Preview Card -->
+        <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm flex flex-col items-center justify-center text-center space-y-4">
+          <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-50 pb-2 w-full">ICON PREVIEW</h3>
+          <div class="inline-flex items-center justify-center p-6 rounded-2xl bg-indigo-50 text-indigo-600 transition-transform hover:scale-105 duration-300">
+            <span class="material-icons text-5xl">{{ formIcon }}</span>
+          </div>
+          <span class="text-xs font-bold text-slate-700 mt-2 uppercase tracking-wide">Category Icon</span>
+        </div>
+
+        <!-- Visibility / Status Card -->
+        <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
+          <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-50 pb-2">VISIBILITY & STATUS</h3>
+          
+          <div class="flex items-center justify-between">
+            <div class="flex flex-col">
+              <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Active Status</span>
+              <span class="text-[10px] text-slate-400 mt-0.5">Toggle category visibility in the POS and catalog.</span>
+            </div>
+            
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" [(ngModel)]="formIsActive" class="sr-only peer" />
+              <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</section>

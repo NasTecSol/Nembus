@@ -2501,5 +2501,100 @@
     "SETUP_COMPLETE_DESC": "Your tenant has been cloned and is ready for use.",
     "LOGIN": "Login",
     "STEP_COUNTER": "Step {{step}} of 7"
+  },
+  "RESTAURANT": {
+    "RECIPES": {
+      "TITLE": "Recipes & Formulas",
+      "SUBTITLE": "Manage cooking recipes, ingredient ratios, prep times, and unit costs.",
+      "SEARCH": "Search recipes...",
+      "CREATE": "Create Recipe",
+      "NAME": "Recipe Name",
+      "PREP_TIME": "Prep Time (mins)",
+      "COST": "Portion Cost",
+      "PRICE": "Selling Price",
+      "MARGIN": "Margin",
+      "STATUS": "Status",
+      "INGREDIENTS": "Ingredients count",
+      "ACTIVE": "Active",
+      "INACTIVE": "Needs Review",
+      "VIEW_DETAILS": "View Ingredients"
+    },
+    "MENU_ITEMS": {
+      "TITLE": "Menu Items",
+      "SUBTITLE": "Configure dishes, prices, descriptions, and link them to recipes.",
+      "SEARCH": "Search menu items...",
+      "ADD": "Add Menu Item",
+      "CATEGORY": "Category",
+      "PRICE": "Price",
+      "RECIPE": "Linked Recipe",
+      "STATUS": "Status",
+      "IN_STOCK": "In Stock",
+      "OUT_OF_STOCK": "Out of Stock",
+      "ALL": "All Items",
+      "MAINS": "Mains",
+      "APPETIZERS": "Appetizers",
+      "DRINKS": "Drinks",
+      "DESSERTS": "Desserts"
+    },
+    "CATEGORIES": {
+      "TITLE": "Menu Categories",
+      "SUBTITLE": "Organize the menu structure for POS and online ordering.",
+      "ADD": "Add Category",
+      "NAME": "Category Name",
+      "ICON": "Icon",
+      "ITEMS_COUNT": "Items Count",
+      "ORDER": "Sort Order",
+      "STATUS": "Status",
+      "ACTIVE": "Active",
+      "INACTIVE": "Inactive"
+    },
+    "TABLES": {
+      "TITLE": "Table Management",
+      "SUBTITLE": "Design and monitor dining room table layouts, seating capacities, and active states.",
+      "ADD": "Add Table",
+      "AREAS": "Dining Areas",
+      "ALL": "All Sections",
+      "MAIN_HALL": "Main Hall",
+      "TERRACE": "Terrace",
+      "VIP": "VIP Room",
+      "CAPACITY": "Seats",
+      "SERVER": "Waiter",
+      "BILL": "Current Bill",
+      "STATUS": {
+        "AVAILABLE": "Available",
+        "OCCUPIED": "Occupied",
+        "RESERVED": "Reserved"
+      }
+    },
+    "ORDERS": {
+      "TITLE": "Active Dining Orders",
+      "SUBTITLE": "Track and update live table orders, preparation stages, and delivery status.",
+      "PENDING": "Pending Approval",
+      "PREPARING": "In Preparation",
+      "READY": "Ready to Serve",
+      "SERVED": "Served",
+      "ELAPSED": "Elapsed",
+      "WAITER": "Waiter",
+      "STAGE_NEXT": "Advance Stage",
+      "CANCEL": "Cancel Order",
+      "PRINT_KOT": "Print KOT"
+    },
+    "WASTE": {
+      "TITLE": "Kitchen Waste Logs",
+      "SUBTITLE": "Record and analyze raw ingredient wastage, spoiled food, and kitchen errors.",
+      "TOTAL_COST": "Total Waste Cost",
+      "TOP_INGREDIENTS": "Top Wasted Ingredients",
+      "LOG": "Log Waste Item",
+      "REASON": "Reason for Waste",
+      "QUANTITY": "Quantity",
+      "DATE": "Date Logged",
+      "BY": "Logged By",
+      "REASONS": {
+        "SPOILED": "Spoiled",
+        "BURNT": "Burnt / Prep Error",
+        "EXPIRED": "Expired",
+        "SPILLED": "Spilled / Dropped"
+      }
+    }
   }
 }
