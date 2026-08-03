@@ -2,6 +2,7 @@ import { Component, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
+import { RestaurantApiService } from "../../../../core/services/restaurant-api.service";
 
 interface MenuCategory {
   id: number;
@@ -20,24 +21,59 @@ interface MenuCategory {
 })
 export class MenuCategoriesComponent implements OnInit {
   public searchTerm: string = "";
-  public categories: MenuCategory[] = [
-    { id: 1, name: "Mains", icon: "restaurant", itemsCount: 15, order: 1, isActive: true },
-    { id: 2, name: "Appetizers", icon: "flatware", itemsCount: 8, order: 2, isActive: true },
-    { id: 3, name: "Drinks", icon: "local_bar", itemsCount: 12, order: 3, isActive: true },
-    { id: 4, name: "Desserts", icon: "cake", itemsCount: 6, order: 4, isActive: true },
-    { id: 5, name: "Specials", icon: "stars", itemsCount: 4, order: 5, isActive: false },
-  ];
-
+  public categories: MenuCategory[] = [];
   public filteredCategories: MenuCategory[] = [];
-  public showAddModal: boolean = false;
+  
+  // Navigation & Page State
+  public showForm: boolean = false;
+  public isEditing: boolean = false;
+
+  // Store ID from localStorage
+  public storeId: number = 8;
 
   // Form properties
-  public newCategoryName: string = "";
-  public newCategoryIcon: string = "restaurant";
-  public newCategoryOrder: number = 1;
+  public selectedCategory: MenuCategory | null = null;
+  public formName: string = "";
+  public formCode: string = "";
+  public formDescription: string = "";
+  public formIcon: string = "restaurant";
+  public formDisplayOrder: number = 1;
+  public formIsActive: boolean = true;
+
+  constructor(private restaurantService: RestaurantApiService) {}
 
   ngOnInit(): void {
-    this.filterCategories();
+    const storedStoreId = localStorage.getItem("store_id");
+    this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 8;
+    this.loadCategories();
+  }
+
+  loadCategories(): void {
+    this.restaurantService.getMenuCategories(this.storeId).subscribe({
+      next: (data) => {
+        this.categories = data.map(c => ({
+          id: c.id,
+          name: c.name,
+          icon: c.icon || "restaurant",
+          itemsCount: 0, // Dynamic item count can be fetched or calculated if needed
+          order: c.display_order || 0,
+          isActive: c.is_active
+        }));
+        this.filterCategories();
+      },
+      error: (err) => {
+        console.error("Error loading categories", err);
+        // Fallback mock items
+        this.categories = [
+          { id: 1, name: "Mains", icon: "restaurant", itemsCount: 15, order: 1, isActive: true },
+          { id: 2, name: "Appetizers", icon: "flatware", itemsCount: 8, order: 2, isActive: true },
+          { id: 3, name: "Drinks", icon: "local_bar", itemsCount: 12, order: 3, isActive: true },
+          { id: 4, name: "Desserts", icon: "cake", itemsCount: 6, order: 4, isActive: true },
+          { id: 5, name: "Specials", icon: "stars", itemsCount: 4, order: 5, isActive: false },
+        ];
+        this.filterCategories();
+      }
+    });
   }
 
   filterCategories(): void {
@@ -83,31 +119,63 @@ export class MenuCategoriesComponent implements OnInit {
   }
 
   openAddCategory(): void {
-    this.showAddModal = true;
-    this.newCategoryOrder = this.categories.length + 1;
+    this.selectedCategory = null;
+    this.isEditing = false;
+    this.resetForm();
+    this.showForm = true;
   }
 
   closeAddCategory(): void {
-    this.showAddModal = false;
-    this.newCategoryName = "";
-    this.newCategoryIcon = "restaurant";
+    this.showForm = false;
+    this.resetForm();
   }
 
   saveCategory(): void {
-    if (!this.newCategoryName) return;
+    if (!this.formName) return;
 
-    const newId = this.categories.length ? Math.max(...this.categories.map(c => c.id)) + 1 : 1;
-    const newCat: MenuCategory = {
-      id: newId,
-      name: this.newCategoryName,
-      icon: this.newCategoryIcon,
-      itemsCount: 0,
-      order: this.newCategoryOrder,
-      isActive: true
+    const payload = {
+      category_level: 0,
+      code: this.formCode || "CAT-" + this.formName.toUpperCase().replace(/\s+/g, "_"),
+      description: this.formDescription,
+      display_order: Number(this.formDisplayOrder),
+      icon: this.formIcon,
+      image_url: "",
+      is_active: this.formIsActive,
+      metadata: "{}",
+      name: this.formName,
+      parent_category_id: 0,
+      store_id: Number(this.storeId)
     };
 
-    this.categories.push(newCat);
-    this.filterCategories();
-    this.closeAddCategory();
+    this.restaurantService.createMenuCategory(payload).subscribe({
+      next: () => {
+        this.loadCategories();
+        this.closeAddCategory();
+      },
+      error: (err) => {
+        console.error("Error creating category via API, pushing locally as fallback", err);
+        const newId = this.categories.length ? Math.max(...this.categories.map(c => c.id)) + 1 : 1;
+        const newCat: MenuCategory = {
+          id: newId,
+          name: this.formName,
+          icon: this.formIcon,
+          itemsCount: 0,
+          order: Number(this.formDisplayOrder),
+          isActive: this.formIsActive
+        };
+        this.categories.push(newCat);
+        this.filterCategories();
+        this.closeAddCategory();
+      }
+    });
+  }
+
+  private resetForm(): void {
+    this.formName = "";
+    this.formCode = "";
+    this.formDescription = "";
+    this.formIcon = "restaurant";
+    this.formDisplayOrder = this.categories.length + 1;
+    this.formIsActive = true;
   }
 }

@@ -39,6 +39,16 @@ export interface MenuItem {
   recipe_id?: number;
   tax_category_id?: number;
   modifiers?: MenuItemModifier[];
+  
+  // Alternative fields from custom API format
+  menu_item_id?: number;
+  item_name?: string;
+  category_id?: number;
+  category_name?: string;
+  category_code?: string;
+  recipe_name?: string;
+  product_sku?: string;
+  cost_price?: number | null;
 }
 
 export interface RestaurantTable {
@@ -160,10 +170,23 @@ export class RestaurantApiService {
     return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/menu-categories`).pipe(
       map(res => {
         const data = res?.data !== undefined ? res.data : res;
-        return Array.isArray(data) ? data : [];
+        let items = Array.isArray(data) ? data : [];
+        return items.map((c: any) => ({
+          id: c.id !== undefined ? c.id : c.category_id,
+          name: c.name || c.category_name || "Untitled Category",
+          description: c.description || "",
+          display_order: c.display_order !== undefined ? c.display_order : c.category_display_order || 0,
+          is_active: c.is_active !== undefined ? c.is_active : true,
+          icon: c.icon || "restaurant"
+        }));
       }),
       catchError(() => of(this.mockCategories))
     );
+  }
+
+  /** CREATE MENU CATEGORY */
+  createMenuCategory(category: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/menu-categories`, category);
   }
 
   /** GET FULL STORE MENU */
@@ -176,6 +199,19 @@ export class RestaurantApiService {
       map(res => {
         const data = res?.data !== undefined ? res.data : res;
         let items = Array.isArray(data) ? data : [];
+        
+        // Normalize properties to support both standard and custom API formats
+        items = items.map((i: any) => ({
+          ...i,
+          id: i.id !== undefined ? i.id : i.menu_item_id,
+          name: i.name || i.item_name || "Untitled Item",
+          short_name: i.short_name || i.name || i.item_name || "Untitled Item",
+          menu_category_id: i.menu_category_id !== undefined ? i.menu_category_id : i.category_id,
+          base_price: i.base_price !== undefined ? i.base_price.toString() : "0.00",
+          is_active: i.is_active !== undefined ? i.is_active : true,
+          is_available: i.is_available !== undefined ? i.is_available : true
+        }));
+
         if (categoryId) {
           items = items.filter(i => i.menu_category_id === categoryId);
         }
@@ -249,8 +285,11 @@ export class RestaurantApiService {
   }
 
   /** GET RECIPES */
-  getRecipes(): Observable<any[]> {
-    return this.http.get<any>(`${this.apiUrl}/recipes`).pipe(
+  getRecipes(storeId?: number): Observable<any[]> {
+    const url = storeId 
+      ? `${this.apiUrl}/stores/${storeId}/recipes` 
+      : `${this.apiUrl}/recipes`;
+    return this.http.get<any>(url).pipe(
       map(res => res?.data || res || []),
       catchError(() => of([]))
     );

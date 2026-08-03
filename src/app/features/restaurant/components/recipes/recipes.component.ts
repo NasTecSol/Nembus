@@ -81,15 +81,20 @@ export class RecipesComponent implements OnInit {
   public showIngredientsModal: boolean = false;
   public recipeIngredientsList: string[] = [];
 
+  // Store ID from localStorage
+  public storeId: number = 8;
+
   constructor(private restaurantService: RestaurantApiService) {}
 
   ngOnInit(): void {
+    const storedStoreId = localStorage.getItem("store_id");
+    this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 8;
     this.loadData();
   }
 
   loadData(): void {
     // 1. Load Recipes
-    this.restaurantService.getRecipes().subscribe({
+    this.restaurantService.getRecipes(this.storeId).subscribe({
       next: (data) => {
         const items = data && data.length > 0 ? data : this.getMockRecipes();
         this.recipes = items.map(r => ({

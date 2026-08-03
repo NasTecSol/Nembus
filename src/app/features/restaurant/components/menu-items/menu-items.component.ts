@@ -114,7 +114,26 @@ export class MenuItemsComponent implements OnInit {
   }
 
   loadData(): void {
-    // 1. Fetch categories
+    // 1. Fetch recipes
+    this.restaurantService.getRecipes(this.storeId).subscribe({
+      next: (recipes) => {
+        if (recipes && recipes.length > 0) {
+          this.recipesList = recipes.map(r => ({
+            id: r.id,
+            name: r.recipe_name || r.name || "Untitled Recipe"
+          }));
+        }
+        this.loadCategoriesAndItems();
+      },
+      error: (err) => {
+        console.error("Error loading recipes", err);
+        this.loadCategoriesAndItems();
+      }
+    });
+  }
+
+  loadCategoriesAndItems(): void {
+    // 2. Fetch categories
     this.restaurantService.getMenuCategories(this.storeId).subscribe({
       next: (cats) => {
         this.categories = cats;
@@ -125,7 +144,7 @@ export class MenuItemsComponent implements OnInit {
           this.formMenuCategoryId = cats[0].id;
         }
 
-        // 2. Fetch menu items
+        // 3. Fetch menu items
         this.loadMenuItems();
       },
       error: (err) => {
@@ -140,23 +159,24 @@ export class MenuItemsComponent implements OnInit {
       next: (items) => {
         // Map backend MenuItem structure to local MenuItem representation
         this.menuItems = items.map((item) => {
-          const categoryObj = this.categories.find(c => c.id === item.menu_category_id);
-          const categoryName = categoryObj ? categoryObj.name : "Other";
+          const categoryId = item.menu_category_id !== undefined ? item.menu_category_id : item.category_id;
+          const categoryObj = this.categories.find(c => c.id === categoryId);
+          const categoryName = item.category_name || (categoryObj ? categoryObj.name : "Other");
           
           return {
-            id: item.id,
-            name: item.name,
-            shortName: item.short_name || item.name,
+            id: item.id !== undefined ? item.id : (item.menu_item_id || 0),
+            name: item.name || item.item_name || "Untitled Item",
+            shortName: item.short_name || item.name || item.item_name || "Untitled Item",
             description: item.description || "",
             category: categoryName,
             taxCategory: this.getTaxCategoryName(item.tax_category_id || 1),
-            price: parseFloat(item.base_price) || 0,
-            costPrice: 0,
+            price: parseFloat(item.base_price as any) || 0,
+            costPrice: typeof item.cost_price === 'number' ? item.cost_price : parseFloat(String(item.cost_price || 0)) || 0,
             prepTime: item.preparation_time_min || 15,
-            inStock: item.is_available,
-            isActive: item.is_active,
-            recipeName: this.getRecipeName(item.recipe_id || 0),
-            productName: this.getProductName(item.product_id || 0),
+            inStock: item.is_available !== undefined ? item.is_available : true,
+            isActive: item.is_active !== undefined ? item.is_active : true,
+            recipeName: item.recipe_name || this.getRecipeName(item.recipe_id || 0),
+            productName: item.product_sku || this.getProductName(item.product_id || 0),
             imageUrl: item.image_url
           };
         });
