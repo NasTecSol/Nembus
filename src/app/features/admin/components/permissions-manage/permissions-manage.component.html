@@ -206,94 +206,144 @@
 
     <!-- Edit Mode Layout -->
     @if (isEditing) {
-      <div class="rounded-2xl border border-[#eaecf0] bg-white p-6 shadow-sm">
-        <div class="flex items-center gap-2 text-sm font-semibold text-[#101828] mb-5 border-b pb-3">
-          <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
-            <span class="material-icons text-xs">edit</span>
-          </span>
-          Permission Information
-        </div>
-
-        <!-- Module, Menu, Submenu Assignments -->
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-3 mb-4">
-          <div>
-            <label class="text-xs font-semibold text-[#344054]">Module</label>
-            <input
-              type="text"
-              [value]="editForm.moduleName || 'None'"
-              disabled
-              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-gray-50 px-3 text-sm text-gray-500 outline-none cursor-not-allowed"
-            />
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        
+        <!-- Left Side: Main Form Fields -->
+        <div class="rounded-2xl border border-[#eaecf0] bg-white p-6 shadow-sm">
+          <div class="flex items-center gap-2 text-sm font-semibold text-[#101828] mb-5 border-b pb-3">
+            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+              <span class="material-icons text-xs">edit</span>
+            </span>
+            Permission Information
           </div>
 
-          <div>
-            <label class="text-xs font-semibold text-[#344054]">Menu (Optional)</label>
-            <select
-              [(ngModel)]="editForm.menuId"
-              (change)="onEditMenuChange()"
-              [disabled]="!editForm.moduleId || editForm.isLoadingMenus"
-              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] disabled:bg-gray-50 disabled:text-gray-400"
-            >
-              <option value="">{{ editForm.isLoadingMenus ? 'Loading menus...' : 'Select Menu' }}</option>
-              @for (menu of editForm.availableMenus; track menu.id) {
-                <option [value]="menu.id">{{ menu.name }}</option>
-              }
-            </select>
+          <!-- Module, Menu, Submenu Assignments -->
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3 mb-4">
+            <div>
+              <label class="text-xs font-semibold text-[#344054]">Module *</label>
+              <select
+                [(ngModel)]="editForm.moduleId"
+                (change)="onEditModuleChange()"
+                class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+              >
+                <option value="">Select Module</option>
+                @for (mod of modules; track mod.id) {
+                  <option [value]="mod.id">{{ mod.name }} ({{ mod.code }})</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="text-xs font-semibold text-[#344054]">Menu (Optional)</label>
+              <select
+                [(ngModel)]="editForm.menuId"
+                (change)="onEditMenuChange()"
+                [disabled]="!editForm.moduleId || editForm.isLoadingMenus"
+                class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] disabled:bg-gray-50 disabled:text-gray-400"
+              >
+                <option value="">{{ editForm.isLoadingMenus ? 'Loading menus...' : 'Select Menu' }}</option>
+                @for (menu of editForm.availableMenus; track menu.id) {
+                  <option [value]="menu.id">{{ menu.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="text-xs font-semibold text-[#344054]">Submenu (Optional)</label>
+              <select
+                [(ngModel)]="editForm.subMenuId"
+                (change)="onEditSubMenuChange()"
+                [disabled]="!editForm.menuId || editForm.isLoadingSubMenus"
+                class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] disabled:bg-gray-50 disabled:text-gray-400"
+              >
+                <option value="">{{ editForm.isLoadingSubMenus ? 'Loading submenus...' : 'Select Submenu' }}</option>
+                @for (sub of editForm.availableSubMenus; track sub.id) {
+                  <option [value]="sub.id">{{ sub.name }}</option>
+                }
+              </select>
+            </div>
           </div>
 
-          <div>
-            <label class="text-xs font-semibold text-[#344054]">Submenu (Optional)</label>
-            <select
-              [(ngModel)]="editForm.subMenuId"
-              (change)="onEditSubMenuChange()"
-              [disabled]="!editForm.menuId || editForm.isLoadingSubMenus"
-              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] disabled:bg-gray-50 disabled:text-gray-400"
-            >
-              <option value="">{{ editForm.isLoadingSubMenus ? 'Loading submenus...' : 'Select Submenu' }}</option>
-              @for (sub of editForm.availableSubMenus; track sub.id) {
-                <option [value]="sub.id">{{ sub.name }}</option>
-              }
-            </select>
-          </div>
-        </div>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="text-xs font-semibold text-[#344054]">
+                {{ "PERMISSION_MANAGEMENT.ADD_MODAL.NAME" | translate }} *
+              </label>
+              <input
+                type="text"
+                [(ngModel)]="editForm.name"
+                placeholder="Ex: View Sales"
+                class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+              />
+            </div>
 
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
+            <div>
+              <label class="text-xs font-semibold text-[#344054]">
+                {{ "PERMISSION_MANAGEMENT.ADD_MODAL.CODE" | translate }} *
+              </label>
+              <input
+                type="text"
+                [(ngModel)]="editForm.code"
+                placeholder="Ex: pos:view_sales"
+                class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] font-mono"
+              />
+            </div>
+          </div>
+
+          <div class="mt-4">
             <label class="text-xs font-semibold text-[#344054]">
-              {{ "PERMISSION_MANAGEMENT.ADD_MODAL.NAME" | translate }} *
+              {{ "PERMISSION_MANAGEMENT.ADD_MODAL.DESCRIPTION" | translate }} *
             </label>
-            <input
-              type="text"
-              [(ngModel)]="editForm.name"
-              placeholder="Ex: View Sales"
-              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
-            />
-          </div>
-
-          <div>
-            <label class="text-xs font-semibold text-[#344054]">
-              {{ "PERMISSION_MANAGEMENT.ADD_MODAL.CODE" | translate }} *
-            </label>
-            <input
-              type="text"
-              [(ngModel)]="editForm.code"
-              placeholder="Ex: pos:view_sales"
-              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] font-mono"
-            />
+            <textarea
+              [(ngModel)]="editForm.description"
+              rows="3"
+              placeholder="Ex: Allows users to view sales reports"
+              class="mt-2 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 py-2 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] resize-none"
+            ></textarea>
           </div>
         </div>
 
-        <div class="mt-4">
-          <label class="text-xs font-semibold text-[#344054]">
-            {{ "PERMISSION_MANAGEMENT.ADD_MODAL.DESCRIPTION" | translate }} *
-          </label>
-          <textarea
-            [(ngModel)]="editForm.description"
-            rows="3"
-            placeholder="Ex: Allows users to view sales reports"
-            class="mt-2 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 py-2 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] resize-none"
-          ></textarea>
+        <!-- Right Side: Role Assignment -->
+        <div class="space-y-4">
+          <div class="rounded-2xl border border-[#eaecf0] bg-white p-5 shadow-sm">
+            <div class="flex items-center gap-2 text-sm font-semibold text-[#101828] mb-4 border-b pb-3">
+              <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+                <span class="material-icons text-xs">security</span>
+              </span>
+              Role Assignment
+            </div>
+
+            <div class="space-y-4">
+              <div>
+                <label class="text-xs font-semibold text-[#344054]">Assign to Role (Optional)</label>
+                <select
+                  [(ngModel)]="selectedRoleId"
+                  class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+                >
+                  <option value="">None - Do not assign</option>
+                  @for (role of roles; track role.id) {
+                    <option [value]="role.id">{{ role.name }}</option>
+                  }
+                </select>
+              </div>
+
+              @if (selectedRoleId) {
+                <div>
+                  <label class="text-xs font-semibold text-[#344054]">Scope</label>
+                  <select
+                    [(ngModel)]="selectedScope"
+                    class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+                  >
+                    @for (scope of scopeOptions; track scope) {
+                      <option [value]="scope">{{ scope }}</option>
+                    }
+                  </select>
+                </div>
+              }
+            </div>
+          </div>
         </div>
+
       </div>
     }
 

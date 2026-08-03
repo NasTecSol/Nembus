@@ -13,6 +13,7 @@ import { TenantInterceptor } from "./core/interceptors/tenant.interceptor";
 import { NgxsStoragePluginModule, StorageOption } from "@ngxs/storage-plugin";
 import { NgxsModule, provideStore } from "@ngxs/store";
 import { CartState } from "./core/store/cart/cart.state";
+import { RestaurantOrderState } from "./core/store/restaurant/restaurant-order.state";
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -25,12 +26,12 @@ export const appConfig: ApplicationConfig = {
       closeButton: true,
     }),
     importProvidersFrom(
-      NgxsModule.forRoot([CartState], {
+      NgxsModule.forRoot([CartState, RestaurantOrderState], {
         developmentMode: true,
       }),
        // Persist cart state so it survives page refreshes within the same session
       NgxsStoragePluginModule.forRoot({
-        keys: ['cart'],
+        keys: ['cart', 'restaurantOrder'],
         storage: StorageOption.SessionStorage, // clears when browser tab closes
         migrations: [
           {

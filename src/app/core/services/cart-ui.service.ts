@@ -36,6 +36,20 @@ export class CartUIService {
   }
 
   /**
+   * Open cart sidebar (alias for showCart)
+   */
+  openCart(): void {
+    this.showCart();
+  }
+
+  /**
+   * Close cart sidebar (alias for hideCart)
+   */
+  closeCart(): void {
+    this.hideCart();
+  }
+
+  /**
    * Toggle cart visibility
    */
   toggleCart(): void {

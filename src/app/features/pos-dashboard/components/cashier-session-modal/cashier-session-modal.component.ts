@@ -3,7 +3,7 @@ import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { ToastrService } from 'ngx-toastr';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateService, TranslateModule } from '@ngx-translate/core';
 
 @Component({
   selector: 'app-cashier-session-modal',
@@ -12,110 +12,120 @@ import { TranslateModule } from '@ngx-translate/core';
   template: `
     <div 
       *ngIf="isVisible" 
-      class="fixed inset-0 z-50 flex items-center justify-center"
+      class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-xs"
       (click)="onBackdropClick($event)"
     >
       <div 
-        class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 p-6"
+        class="bg-white rounded-xl shadow-2xl max-w-md w-full mx-auto max-h-[92vh] flex flex-col overflow-hidden border border-gray-100"
         (click)="$event.stopPropagation()"
       >
-        <!-- Header -->
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="text-2xl font-bold text-gray-800">
-            <i class="fas fa-cash-register text-primary me-2"></i>
-            {{ 'POS.SESSION_MODAL.TITLE' | translate }}
+        <!-- Header (Fixed Top) -->
+        <div class="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between shrink-0 bg-white">
+          <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+            <i class="fas fa-cash-register text-primary"></i>
+            <span>{{ 'POS.SESSION_MODAL.TITLE' | translate }}</span>
           </h2>
-        </div>
-
-        <!-- Info Alert -->
-        <div class="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-          <p class="text-sm text-blue-700">
-            <i class="fas fa-info-circle me-2"></i>
-            {{ 'POS.SESSION_MODAL.INFO_ALERT' | translate }}
-          </p>
-        </div>
-
-        <!-- Session Info -->
-        <div class="mb-4 space-y-2">
-          <div class="flex justify-between text-sm">
-            <span class="text-gray-600">{{ 'POS.SESSION_MODAL.CASHIER' | translate }}</span>
-            <span class="font-semibold text-gray-800">{{ cashierName || ('POS.SESSION_MODAL.UNKNOWN' | translate) }}</span>
-          </div>
-          <div class="flex justify-between text-sm">
-            <span class="text-gray-600">{{ 'POS.SESSION_MODAL.TERMINAL' | translate }}</span>
-            <span class="font-semibold text-gray-800">{{ 'POS.SESSION_MODAL.TERMINAL' | translate }} {{ terminalId || ('POS.SESSION_MODAL.NA' | translate) }}</span>
-          </div>
-          <div class="flex justify-between text-sm">
-            <span class="text-gray-600">{{ 'POS.SESSION_MODAL.DATE' | translate }}</span>
-            <span class="font-semibold text-gray-800">{{ currentDate }}</span>
-          </div>
-        </div>
-
-        <!-- Opening Balance Input -->
-        <div class="mb-6">
-          <label for="openingBalance" class="block text-sm font-medium text-gray-700 mb-2">
-            {{ 'POS.SESSION_MODAL.OPENING_BALANCE_LABEL' | translate }} <span class="text-red-500">*</span>
-          </label>
-          <input
-            id="openingBalance"
-            type="number"
-            step="0.01"
-            min="0"
-            [(ngModel)]="openingBalance"
-            [disabled]="isLoading"
-            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-lg"
-            [placeholder]="'POS.SESSION_MODAL.OPENING_BALANCE_PLACEHOLDER' | translate"
-            (keyup.enter)="onStartSession()"
-          />
-          <p class="mt-1 text-xs text-gray-500">
-            {{ 'POS.SESSION_MODAL.OPENING_BALANCE_HINT' | translate }}
-          </p>
-        </div>
-
-        <!-- Error Message -->
-        <div *ngIf="errorMessage" class="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-          <p class="text-sm text-red-700">
-            <i class="fas fa-exclamation-triangle me-2"></i>
-            {{ errorMessage }}
-          </p>
-        </div>
-
-        <!-- Actions -->
-        <div class="flex gap-3">
-          <button
-            (click)="onStartSession()"
-            [disabled]="isLoading || !isBalanceValid()"
-            [class.opacity-50]="isLoading || !isBalanceValid()"
-            [class.cursor-not-allowed]="isLoading || !isBalanceValid()"
-            class="flex-1 bg-primary text-white px-6 py-3 rounded-lg font-semibold hover:bg-primary-dark transition-colors"
-          >
-            <span *ngIf="!isLoading">
-              <i class="fas fa-play-circle me-2"></i>
-              {{ 'POS.SESSION_MODAL.START_SESSION' | translate }}
-            </span>
-            <span *ngIf="isLoading">
-              <i class="fas fa-spinner fa-spin me-2"></i>
-              {{ 'POS.SESSION_MODAL.STARTING' | translate }}
-            </span>
-          </button>
-
-          <button
+          <button 
             *ngIf="allowCancel"
             (click)="onCancel()"
-            [disabled]="isLoading"
-            [class.opacity-50]="isLoading"
-            [class.cursor-not-allowed]="isLoading"
-            class="px-6 py-3 border border-gray-300 rounded-lg font-semibold hover:bg-gray-50 transition-colors"
+            class="text-gray-400 hover:text-gray-600 p-1 rounded-lg transition-colors"
           >
-            {{ 'POS.SESSION_MODAL.CANCEL' | translate }}
+            <i class="fas fa-times text-lg"></i>
           </button>
         </div>
 
-        <!-- Note -->
-        <p class="mt-4 text-xs text-gray-500 text-center">
-          <i class="fas fa-lock me-1"></i>
-          {{ 'POS.SESSION_MODAL.SESSION_TRACKED' | translate }}
-        </p>
+        <!-- Body (Scrollable) -->
+        <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3.5">
+          <!-- Info Alert -->
+          <div class="p-2.5 bg-blue-50 border border-blue-200/80 rounded-lg text-xs text-blue-800 flex items-center gap-2">
+            <i class="fas fa-info-circle text-blue-600 shrink-0"></i>
+            <span>{{ 'POS.SESSION_MODAL.INFO_ALERT' | translate }}</span>
+          </div>
+
+          <!-- Session Info Grid -->
+          <div class="bg-gray-50 p-3 rounded-lg border border-gray-100 text-xs space-y-1.5">
+            <div class="flex justify-between">
+              <span class="text-gray-500">{{ 'POS.SESSION_MODAL.CASHIER' | translate }}</span>
+              <span class="font-semibold text-gray-800 truncate max-w-[150px]">{{ cashierName || ('POS.SESSION_MODAL.UNKNOWN' | translate) }}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-500">{{ 'POS.SESSION_MODAL.TERMINAL' | translate }}</span>
+              <span class="font-semibold text-gray-800">{{ 'POS.SESSION_MODAL.TERMINAL' | translate }} {{ terminalId || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+            </div>
+            <div class="flex justify-between pt-1 border-t border-gray-200/60">
+              <span class="text-gray-500">{{ 'POS.SESSION_MODAL.DATE' | translate }}</span>
+              <span class="font-semibold text-gray-800">{{ currentDate }}</span>
+            </div>
+          </div>
+
+          <!-- Opening Balance Input -->
+          <div>
+            <label for="openingBalance" class="block text-xs font-semibold text-gray-700 mb-1">
+              {{ 'POS.SESSION_MODAL.OPENING_BALANCE_LABEL' | translate }} <span class="text-red-500">*</span>
+            </label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-xs font-bold text-gray-400 pointer-events-none">SAR</span>
+              <input
+                id="openingBalance"
+                type="number"
+                step="0.01"
+                min="0"
+                [(ngModel)]="openingBalance"
+                [disabled]="isLoading"
+                class="w-full pl-11 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-semibold text-gray-800 placeholder:font-normal placeholder:text-gray-400"
+                [placeholder]="'POS.SESSION_MODAL.OPENING_BALANCE_PLACEHOLDER' | translate"
+                (keyup.enter)="onStartSession()"
+              />
+            </div>
+            <p class="mt-1 text-[11px] text-gray-500">
+              {{ 'POS.SESSION_MODAL.OPENING_BALANCE_HINT' | translate }}
+            </p>
+          </div>
+
+          <!-- Error Message -->
+          <div *ngIf="errorMessage" class="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
+            <i class="fas fa-exclamation-triangle me-1"></i>
+            <span>{{ errorMessage }}</span>
+          </div>
+        </div>
+
+        <!-- Footer Actions (Fixed Bottom) -->
+        <div class="px-5 py-3 border-t border-gray-100 bg-gray-50/80 shrink-0 flex flex-col gap-2">
+          <div class="flex gap-2 sm:gap-3 w-full">
+            <button
+              (click)="onStartSession()"
+              [disabled]="isLoading || !isBalanceValid()"
+              [class.opacity-50]="isLoading || !isBalanceValid()"
+              [class.cursor-not-allowed]="isLoading || !isBalanceValid()"
+              class="flex-1 bg-primary text-white px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold hover:bg-primary-dark transition-colors flex items-center justify-center gap-1.5"
+            >
+              <span *ngIf="!isLoading" class="flex items-center gap-1.5">
+                <i class="fas fa-play-circle"></i>
+                <span>{{ 'POS.SESSION_MODAL.START_SESSION' | translate }}</span>
+              </span>
+              <span *ngIf="isLoading" class="flex items-center gap-1.5">
+                <i class="fas fa-spinner fa-spin"></i>
+                <span>{{ 'POS.SESSION_MODAL.STARTING' | translate }}</span>
+              </span>
+            </button>
+
+            <button
+              *ngIf="allowCancel"
+              (click)="onCancel()"
+              [disabled]="isLoading"
+              [class.opacity-50]="isLoading"
+              [class.cursor-not-allowed]="isLoading"
+              class="px-4 py-2.5 border border-gray-300 rounded-lg text-xs sm:text-sm font-semibold hover:bg-gray-100 transition-colors text-gray-700"
+            >
+              {{ 'POS.SESSION_MODAL.CANCEL' | translate }}
+            </button>
+          </div>
+
+          <p class="text-[11px] text-gray-400 text-center">
+            <i class="fas fa-lock me-1"></i>
+            {{ 'POS.SESSION_MODAL.SESSION_TRACKED' | translate }}
+          </p>
+        </div>
       </div>
     </div>
   `,
@@ -141,7 +151,8 @@ export class CashierSessionModalComponent implements OnInit {
 
   constructor(
     private sessionService: CashierSessionService,
-    private toasty: ToastrService
+    private toasty: ToastrService,
+    private translate: TranslateService
   ) {}
 
   ngOnInit(): void {
@@ -192,7 +203,7 @@ export class CashierSessionModalComponent implements OnInit {
       const session = await this.sessionService.openSession(this.openingBalance);
       
       console.log('✅ Session started:', session);
-      this.toasty.success('Cashier session started successfully');
+      this.toasty.success(this.translate.instant('POS.TOAST.SESSION_STARTED'));
       
       this.sessionStarted.emit(session);
       
@@ -201,8 +212,8 @@ export class CashierSessionModalComponent implements OnInit {
       this.isVisible = false;
     } catch (error: any) {
       console.error('❌ Error starting session:', error);
-      this.errorMessage = error.error?.message || error.message || 'Failed to start session';
-      this.toasty.error('Failed to start cashier session');
+      this.errorMessage = error.error?.message || error.message || this.translate.instant('POS.TOAST.FAIL_START_SESSION');
+      this.toasty.error(this.translate.instant('POS.TOAST.FAIL_START_SESSION'));
     } finally {
       this.isLoading = false;
     }
@@ -210,7 +221,7 @@ export class CashierSessionModalComponent implements OnInit {
 
   onCancel(): void {
     if (!this.allowCancel) {
-      this.toasty.warning('You must start a session to continue');
+      this.toasty.warning(this.translate.instant('POS.TOAST.MUST_START_SESSION'));
       return;
     }
     this.cancelled.emit();
@@ -219,7 +230,7 @@ export class CashierSessionModalComponent implements OnInit {
   onBackdropClick(event: MouseEvent): void {
     // Prevent closing on backdrop click if session is required
     if (!this.allowCancel) {
-      this.toasty.warning('You must start a session to continue');
+      this.toasty.warning(this.translate.instant('POS.TOAST.MUST_START_SESSION'));
       return;
     }
     this.cancelled.emit();

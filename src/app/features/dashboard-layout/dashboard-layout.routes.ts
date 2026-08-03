@@ -65,10 +65,17 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
           ),
       },
       {
-        path: "promotions",
+        path: "promotions-discount",
         loadChildren: () =>
           import("../promotion/promotion.module").then(
             (m) => m.PromotionModule
+          ),
+      },
+      {
+        path: "restaurant",
+        loadChildren: () =>
+          import("../restaurant/restaurant.module").then(
+            (m) => m.RestaurantModule
           ),
       },
       {
@@ -93,7 +100,10 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
       },
       {
         path: "dashboard-stores",
-        component: DashboardStoreComponent,
+        loadComponent: () =>
+          import("../dashboard/components/store-dashboard/store-dashboard.component").then(
+            (m) => m.StoreDashboardComponent
+          ),
       },
       {
         path: "admin",
