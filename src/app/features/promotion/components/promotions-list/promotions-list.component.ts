@@ -12,11 +12,6 @@ import { Router } from "@angular/router";
   imports: [
     CommonModule,
     TranslateModule,
-    DiscountOffersComponent,
-    CouponsComponent,
-    CouponTypesComponent,
-    MembershipComponent,
-    MembershipComponent,
   ],
   templateUrl: "./promotions-list.component.html",
 })
