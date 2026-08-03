@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { Observable, of, forkJoin } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
 export interface MenuCategory {
@@ -21,6 +21,7 @@ export interface MenuItemModifier {
   price_adjustment: string; // e.g. "2.50"
   display_order?: number;
   is_active: boolean;
+  menu_item_name?: string;
 }
 
 export interface MenuItem {
@@ -187,6 +188,33 @@ export class RestaurantApiService {
   /** CREATE MENU CATEGORY */
   createMenuCategory(category: any): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/menu-categories`, category);
+  }
+
+  /** GET ALL STORE MODIFIERS BY FETCHING ITS MENU ITEMS */
+  getStoreModifiers(storeId: number): Observable<MenuItemModifier[]> {
+    return this.getStoreMenu(storeId).pipe(
+      switchMap(items => {
+        if (!items || items.length === 0) return of([]);
+        const requests = items.map(item => 
+          this.getItemModifiers(item.id).pipe(
+            map(mods => mods.map(m => ({
+              ...m,
+              menu_item_name: item.name // enrich with menu item name
+            }))),
+            catchError(() => of([]))
+          )
+        );
+        return forkJoin(requests).pipe(
+          map(results => results.reduce((acc, val) => acc.concat(val), [] as MenuItemModifier[]))
+        );
+      }),
+      catchError(() => of([]))
+    );
+  }
+
+  /** CREATE MENU MODIFIER */
+  createModifier(modifier: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/modifiers`, modifier);
   }
 
   /** GET FULL STORE MENU */
