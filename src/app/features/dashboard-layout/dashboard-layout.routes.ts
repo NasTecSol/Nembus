@@ -65,7 +65,7 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
           ),
       },
       {
-        path: "promotions",
+        path: "promotions-discount",
         loadChildren: () =>
           import("../promotion/promotion.module").then(
             (m) => m.PromotionModule

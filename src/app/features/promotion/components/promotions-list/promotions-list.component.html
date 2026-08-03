@@ -1,164 +1,325 @@
-<section class="min-h-screen">
-  <div class="container px-3 py-1">
-    <!-- Page Title -->
-    <div class="mb-3 flex items-center gap-3">
-      <h2 translate>PROMOTIONS.TITLE</h2>
+<section class="min-h-screen bg-secondary/30 font-sans bofc-theme">
+  
+  <!-- Top Navigation Bar -->
+  <header class="flex-box-row-between py-4 px-6 bg-white border-b border-gray-light2">
+    <div class="relative w-full max-w-md">
+      <i class="fa fa-search absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-light"></i>
+      <input 
+        type="text" 
+        placeholder="Search campaigns, coupons, or customers..." 
+        class="login-input-field w-full pl-11 pr-4 py-2 bg-gray-light3 border-none rounded-lg focus:outline-none focus:ring-2 focus:ring-selectedobj/50 transition-all text-sm"
+      >
     </div>
+    <div class="flex items-center gap-5">
+      <button class="text-gray-border hover:text-primary transition-all"><i class="fa fa-bell text-lg"></i></button>
+      <button class="text-gray-border hover:text-primary transition-all"><i class="fa fa-cog text-lg"></i></button>
+      <button class="btn-submit !md:min-w-0 !w-auto">
+        <i class="fa fa-plus plus-icon text-lg"></i> <span translate>New Promotion</span>
+      </button>
+    </div>
+  </header>
 
-    <!-- Tabs -->
-    <div class="flex-responsive w-full">
-      <div class="tabs-container" role="tablist">
-        <button
-          *ngFor="let tab of tabs; let i = index"
-          (click)="setActiveTab(tab)"
-          class="btn-tab"
-          [ngClass]="[
-            activeTab === tab
-              ? 'btn-tab-active rounded-lg'
-              : 'btn-tab-not-active',
-          ]"
-        >
-          <span>{{ promotionsTab[tab] | translate }}</span>
+  <div class="p-4 md:p-8  mx-auto animate-fade-in">
+    <!-- Header Section -->
+    <div class="flex-responsive mb-8">
+      <div>
+        <h1 class="text-primary-lg !text-3xl mb-1" translate>Promotions Dashboard</h1>
+        <p class="text-secondary-normal" translate>Track campaign performance and manage customer incentives.</p>
+      </div>
+      <div class="flex items-center gap-3 mt-4 md:mt-0">
+        <button class="px-4 py-2 border border-gray-light2 rounded-lg flex-box-row gap-2 text-dark-bold hover:bg-gray-light3 transition-all bg-white custom-shadow">
+          <i class="fa-regular fa-calendar"></i> <span translate>Last 30 Days</span>
+        </button>
+        <button class="px-4 py-2 border border-gray-light2 rounded-lg flex-box-row gap-2 text-dark-bold hover:bg-gray-light3 transition-all bg-white custom-shadow">
+          <i class="fa-solid fa-download"></i> <span translate>Export</span>
         </button>
       </div>
+    </div>
 
-      <!-- Action Buttons -->
-      <div>
-        <button
-          *ngIf="activeTab === 'Promotions'"
-          (click)="addPromotion()"
-          class="btn-submit mt-5 md:mt-0"
-        >
-          <i class="fa fa-circle-plus mr-2 text-xl"></i>
-          <span translate>PROMOTIONS.ADD_PROMOTION</span>
-        </button>
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+      <!-- Card 1 -->
+      <div class="dashboard-card bg-white custom-shadow animate-slide-diagonal-down">
+        <div class="flex-box-row-between mb-4">
+          <div class="w-12 h-12 rounded-lg bg-blue-light flex-box-row text-blue text-xl">
+            <i class="fa fa-bullhorn"></i>
+          </div>
+          <span class="bg-emerald/10 text-emerald px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+            <i class="fa fa-arrow-trend-up"></i> 12%
+          </span>
+        </div>
+        <p class="text-gray-label mb-1" translate>Total Active Promotions</p>
+        <h3 class="text-primary-lg !text-3xl">24</h3>
+      </div>
+      
+      <!-- Card 2 -->
+      <div class="dashboard-card bg-white custom-shadow animate-slide-diagonal-down" style="animation-delay: 0.1s;">
+        <div class="flex-box-row-between mb-4">
+          <div class="w-12 h-12 rounded-lg bg-yellow-light/20 flex-box-row text-orange text-xl">
+            <i class="fa fa-ticket"></i>
+          </div>
+          <span class="bg-emerald/10 text-emerald px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+            <i class="fa fa-arrow-trend-up"></i> 4.3%
+          </span>
+        </div>
+        <p class="text-gray-label mb-1" translate>Redemption Rate</p>
+        <h3 class="text-primary-lg !text-3xl">18.5%</h3>
+      </div>
+      
+      <!-- Card 3 -->
+      <div class="dashboard-card bg-white custom-shadow animate-slide-diagonal-down" style="animation-delay: 0.2s;">
+        <div class="flex-box-row-between mb-4">
+          <div class="w-12 h-12 rounded-lg bg-emerald/10 flex-box-row text-emerald text-xl">
+            <i class="fa fa-money-bill-wave"></i>
+          </div>
+          <span class="bg-red-bright/10 text-red-bright px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+            <i class="fa fa-arrow-trend-down"></i> 2.1%
+          </span>
+        </div>
+        <p class="text-gray-label mb-1" translate>Revenue from Discounts</p>
+        <h3 class="text-primary-lg !text-3xl">$42,800.00</h3>
+      </div>
+      
+      <!-- Card 4 -->
+      <div class="dashboard-card bg-white custom-shadow animate-slide-diagonal-down" style="animation-delay: 0.3s;">
+        <div class="flex-box-row-between mb-4">
+          <div class="w-12 h-12 rounded-lg bg-yellow/10 flex-box-row text-yellow text-xl">
+            <i class="fa fa-users"></i>
+          </div>
+          <span class="bg-emerald/10 text-emerald px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+            <i class="fa fa-arrow-trend-up"></i> 8.1%
+          </span>
+        </div>
+        <p class="text-gray-label mb-1" translate>Customer Participation</p>
+        <h3 class="text-primary-lg !text-3xl">12,403</h3>
+      </div>
+    </div>
 
-        <button
-          *ngIf="activeTab === 'Discount Offers'"
-          (click)="addDiscountOffer()"
-          class="btn-submit mt-5 md:mt-0"
-        >
-          <i class="fa fa-circle-plus mr-2 text-xl"></i>
-          <span translate>PROMOTIONS.ADD_DISCOUNT_OFFER</span>
-        </button>
+    <!-- Main Content Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      
+      <!-- Left Column (Active Promotions Table) -->
+      <div class="lg:col-span-2">
+        <div class="flex-box-row-between mb-5">
+          <h2 class="text-dark-bold-lg !text-xl" translate>Active Promotions</h2>
+          <a href="#" class="text-selectedobj font-semibold text-sm hover:underline" translate>View all</a>
+        </div>
+        
+        <div class="dashboard-card bg-white p-0 overflow-x-auto shadow-sm">
+          <table class="product-table w-full">
+            <thead class="bg-gray-light3">
+              <tr class="table-heading-row">
+                <th class="!text-start text-xs text-gray-border" translate>Promotion Details</th>
+                <th class="text-xs text-gray-border" translate>Status</th>
+                <th class="text-xs text-gray-border" translate>Timeline</th>
+                <th class="text-xs text-gray-border" translate>Performance</th>
+                <th class="border-secondary border-t-0"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-light2">
+              
+              <!-- Row 1 -->
+              <tr class="table-body-row hoverable-row">
+                <td class="!text-start !py-4">
+                  <div class="text-dark-bold">Summer Clearance 2024</div>
+                  <div class="text-secondary-normal text-xs mt-1">20% Off All Store Items</div>
+                </td>
+                <td class="!py-4">
+                  <span class="bg-emerald/10 text-emerald px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider">Live</span>
+                </td>
+                <td class="!py-4 text-sm text-gray-border font-semibold">
+                  Jun 01 - Aug 31
+                </td>
+                <td class="!py-4 min-w-[150px]">
+                  <div class="text-[11px] font-bold text-gray-border mb-2 text-start">82% Goal</div>
+                  <div class="w-full bg-gray-light2 rounded-full h-1.5 overflow-hidden">
+                    <div class="bg-selectedobj h-1.5 rounded-full" style="width: 82%"></div>
+                  </div>
+                </td>
+                <td class="!py-4 text-right">
+                  <button class="text-gray-light hover:text-primary transition-all px-2"><i class="fa fa-ellipsis-v"></i></button>
+                </td>
+              </tr>
+              
+              <!-- Row 2 -->
+              <tr class="table-body-row hoverable-row">
+                <td class="!text-start !py-4">
+                  <div class="text-dark-bold">New User Welcome Pack</div>
+                  <div class="text-secondary-normal text-xs mt-1">$10 Credit on 1st Order</div>
+                </td>
+                <td class="!py-4">
+                  <span class="bg-emerald/10 text-emerald px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider">Live</span>
+                </td>
+                <td class="!py-4 text-sm text-gray-border font-semibold">
+                  Ongoing
+                </td>
+                <td class="!py-4 min-w-[150px]">
+                  <div class="text-[11px] font-bold text-gray-border mb-2 text-start">45% Goal</div>
+                  <div class="w-full bg-gray-light2 rounded-full h-1.5 overflow-hidden">
+                    <div class="bg-selectedobj h-1.5 rounded-full" style="width: 45%"></div>
+                  </div>
+                </td>
+                <td class="!py-4 text-right">
+                  <button class="text-gray-light hover:text-primary transition-all px-2"><i class="fa fa-ellipsis-v"></i></button>
+                </td>
+              </tr>
 
-        <div
-          *ngIf="activeTab === 'Coupons'"
-          class="flex flex-wrap md:gap-2 lg:flex-nowrap"
-        >
-          <!-- Sub-tabs -->
-          <div
-            role="tablist"
-            class="flex w-full overflow-hidden rounded-lg border md:w-auto"
-          >
-            <button
-              role="tab"
-              class="min-h-10 w-1/2 px-4 text-nowrap md:min-h-6 md:w-auto"
-              [ngClass]="{
-                'btn-tab-active': couponActiveTab === 'Coupons',
-                'btn-tab-not-active': couponActiveTab !== 'Coupons',
-              }"
-              (click)="setCouponActiveTab('Coupons')"
-            >
-              <span translate>PROMOTIONS.COUPONS</span>
+              <!-- Row 3 -->
+              <tr class="table-body-row hoverable-row">
+                <td class="!text-start !py-4">
+                  <div class="text-dark-bold">Flash Friday Sale</div>
+                  <div class="text-secondary-normal text-xs mt-1">Buy 1 Get 1 Free</div>
+                </td>
+                <td class="!py-4">
+                  <span class="bg-yellow/10 text-yellow px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider">Scheduled</span>
+                </td>
+                <td class="!py-4 text-sm text-gray-border font-semibold">
+                  Jul 12 - Jul 14
+                </td>
+                <td class="!py-4 min-w-[150px]">
+                  <div class="text-[11px] font-bold text-gray-border mb-2 text-start">0% Goal</div>
+                  <div class="w-full bg-gray-light2 rounded-full h-1.5 overflow-hidden">
+                    <div class="bg-selectedobj h-1.5 rounded-full" style="width: 0%"></div>
+                  </div>
+                </td>
+                <td class="!py-4 text-right">
+                  <button class="text-gray-light hover:text-primary transition-all px-2"><i class="fa fa-ellipsis-v"></i></button>
+                </td>
+              </tr>
+
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Right Column (Widgets) -->
+      <div class="lg:col-span-1 flex flex-col gap-6">
+        
+        <!-- Quick Actions Panel -->
+        <div class="bg-selectedobj rounded-lg p-6 text-white custom-shadow animate-slide-up">
+          <h3 class="text-lg font-bold mb-5">Quick Actions</h3>
+          <div class="flex flex-col gap-3">
+            <button class="bg-white/10 hover:bg-white/20 transition-all px-4 py-3 rounded-lg flex items-center gap-3 text-left font-semibold text-sm w-full">
+              <i class="fa fa-plus-circle text-lg"></i> <span translate>Create New Campaign</span>
             </button>
-
-            <button
-              role="tab"
-              class="min-h-10 w-1/2 px-4 text-nowrap md:min-h-6 md:w-auto"
-              [ngClass]="{
-                'btn-tab-active': couponActiveTab === 'Coupon Types',
-                'btn-tab-not-active': couponActiveTab !== 'Coupon Types',
-              }"
-              (click)="setCouponActiveTab('Coupon Types')"
-            >
-              <span translate>PROMOTIONS.COUPON_TYPES</span>
+            <button class="bg-white/10 hover:bg-white/20 transition-all px-4 py-3 rounded-lg flex items-center gap-3 text-left font-semibold text-sm w-full">
+              <i class="fa fa-wand-magic-sparkles text-lg"></i> <span translate>Bulk Coupon Generator</span>
+            </button>
+            <button class="bg-white/10 hover:bg-white/20 transition-all px-4 py-3 rounded-lg flex items-center gap-3 text-left font-semibold text-sm w-full">
+              <i class="fa fa-chart-column text-lg"></i> <span translate>Generate Weekly Report</span>
             </button>
           </div>
-
-          <button
-            *ngIf="couponActiveTab === 'Coupons'"
-            (click)="addCoupon()"
-            class="btn-submit mt-5 md:mt-0"
-          >
-            <i class="fa fa-circle-plus mr-2 text-xl"></i>
-            <span translate>PROMOTIONS.CREATE_COUPONS</span>
-          </button>
-
-          <button
-            *ngIf="couponActiveTab === 'Coupon Types'"
-            (click)="addCouponType()"
-            class="btn-submit mt-5 md:mt-0"
-          >
-            <i class="fa fa-circle-plus mr-2 text-xl"></i>
-            <span translate>PROMOTIONS.CREATE_COUPON_TYPES</span>
-          </button>
         </div>
 
-        <button
-          *ngIf="activeTab === 'Membership Points'"
-          (click)="addDiscountOffer()"
-          class="btn-submit mt-5 md:mt-0"
-        >
-          <i class="fa fa-circle-plus mr-2 text-xl"></i>
-          <span translate>PROMOTIONS.ADD_POINTS_OFFER</span>
-        </button>
+        <!-- Recent Coupons Widget -->
+        <div class="dashboard-card bg-white custom-shadow animate-slide-up" style="animation-delay: 0.1s;">
+          <h3 class="text-dark-bold-lg mb-5" translate>Recent Coupons</h3>
+          
+          <div class="flex flex-col gap-5">
+            <!-- Coupon Item -->
+            <div class="flex items-center gap-4">
+              <div class="w-10 h-10 bg-gray-light3 rounded-lg flex-box-row text-gray-border">
+                <i class="fa fa-qrcode"></i>
+              </div>
+              <div>
+                <div class="text-dark-bold text-sm tracking-wide">SUMMER24-X821</div>
+                <div class="text-secondary-normal text-xs mt-0.5">Generated 2h ago</div>
+              </div>
+            </div>
+            
+            <!-- Coupon Item -->
+            <div class="flex items-center gap-4">
+              <div class="w-10 h-10 bg-gray-light3 rounded-lg flex-box-row text-gray-border">
+                <i class="fa fa-qrcode"></i>
+              </div>
+              <div>
+                <div class="text-dark-bold text-sm tracking-wide">LOYAL-50-KLP3</div>
+                <div class="text-secondary-normal text-xs mt-0.5">Generated 5h ago</div>
+              </div>
+            </div>
+            
+            <!-- Coupon Item -->
+            <div class="flex items-center gap-4">
+              <div class="w-10 h-10 bg-gray-light3 rounded-lg flex-box-row text-gray-border">
+                <i class="fa fa-qrcode"></i>
+              </div>
+              <div>
+                <div class="text-dark-bold text-sm tracking-wide">BOGO-FRE-922A</div>
+                <div class="text-secondary-normal text-xs mt-0.5">Generated 1d ago</div>
+              </div>
+            </div>
+          </div>
+          
+          <div class="mt-6 pt-4 border-t border-gray-light2 text-center">
+            <button class="text-selectedobj font-bold text-xs uppercase tracking-widest hover:text-primary transition-all w-full py-2" translate>View Generation Logs</button>
+          </div>
+        </div>
+        
       </div>
     </div>
 
-    <!-- Promotions Table -->
-    <div *ngIf="activeTab === 'Promotions'" class="my-4 grid grid-cols-1">
-      <div
-        class="dashboard-card border-secondary animate-slide-diagonal-down min-h-screen flex-grow overflow-x-auto rounded-2xl shadow-lg"
-      >
-        <table class="product-table">
-          <thead>
-            <tr class="table-heading-row text-dark-bold-lg">
-              <th class="border-l-0" translate>PROMOTIONS.NO</th>
-              <th translate>PROMOTIONS.CODE</th>
-              <th translate>PROMOTIONS.SYMBOL</th>
-              <th translate>PROMOTIONS.NAME</th>
-              <th translate>PROMOTIONS.BLOCK</th>
-              <th translate>PROMOTIONS.ACTIVE</th>
-              <th translate>PROMOTIONS.FROM_DATE</th>
-              <th class="border-r-0" translate>PROMOTIONS.TO_DATE</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              *ngFor="let item of promotions"
-              class="table-body-row text-[#666666]"
-            >
-              <td class="border-l-0">{{ item.no }}</td>
-              <td>{{ item.code }}</td>
-              <td>{{ item.symbol }}</td>
-              <td>{{ item.name }}</td>
-              <td>{{ item.block ? "Yes" : "No" }}</td>
-              <td>{{ item.active ? "Yes" : "No" }}</td>
-              <td>{{ item.fromDate }}</td>
-              <td class="border-r-0">{{ item.toDate }}</td>
-            </tr>
-          </tbody>
-        </table>
+    <!-- Chart Section -->
+    <div class="dashboard-card bg-white custom-shadow mt-8 p-6 md:p-8 animate-slide-up" style="animation-delay: 0.2s;">
+      <div class="flex-responsive mb-8">
+        <div>
+          <h3 class="text-dark-bold-lg !text-xl mb-1" translate>Campaign Performance Trend</h3>
+          <p class="text-secondary-normal text-sm" translate>Revenue generated by top campaigns this month.</p>
+        </div>
+        <div class="flex items-center gap-5 text-xs text-gray-label uppercase tracking-wide mt-4 md:mt-0">
+          <div class="flex items-center gap-2"><div class="w-2.5 h-2.5 rounded-full bg-selectedobj/40"></div> <span translate>Promotion Revenue</span></div>
+          <div class="flex items-center gap-2"><div class="w-2.5 h-2.5 rounded-full bg-gray-light2"></div> <span translate>Organic Revenue</span></div>
+        </div>
+      </div>
+      
+      <!-- Visual representation of the mock chart layout -->
+      <div class="h-48 md:h-56 flex items-end justify-between gap-1 sm:gap-2 px-1">
+        <!-- Monday -->
+        <div class="flex items-end gap-1 w-full h-full justify-center">
+          <div class="w-full max-w-[40px] bg-selectedobj/20 rounded-t-sm h-[45%]"></div>
+          <div class="w-full max-w-[40px] bg-gray-light2 rounded-t-sm h-[30%]"></div>
+        </div>
+        <!-- Tuesday -->
+        <div class="flex items-end gap-1 w-full h-full justify-center">
+          <div class="w-full max-w-[40px] bg-selectedobj/20 rounded-t-sm h-[35%]"></div>
+          <div class="w-full max-w-[40px] bg-gray-light2 rounded-t-sm h-[40%]"></div>
+        </div>
+        <!-- Wednesday -->
+        <div class="flex items-end gap-1 w-full h-full justify-center">
+          <div class="w-full max-w-[40px] bg-selectedobj/20 rounded-t-sm h-[55%]"></div>
+          <div class="w-full max-w-[40px] bg-gray-light2 rounded-t-sm h-[15%]"></div>
+        </div>
+        <!-- Thursday -->
+        <div class="flex items-end gap-1 w-full h-full justify-center">
+          <div class="w-full max-w-[40px] bg-selectedobj/20 rounded-t-sm h-[45%]"></div>
+          <div class="w-full max-w-[40px] bg-gray-light2 rounded-t-sm h-[25%]"></div>
+        </div>
+        <!-- Friday -->
+        <div class="flex items-end gap-1 w-full h-full justify-center">
+          <div class="w-full max-w-[40px] bg-selectedobj/20 rounded-t-sm h-[70%]"></div>
+          <div class="w-full max-w-[40px] bg-gray-light2 rounded-t-sm h-[10%]"></div>
+        </div>
+        <!-- Saturday -->
+        <div class="flex items-end gap-1 w-full h-full justify-center">
+          <div class="w-full max-w-[40px] bg-selectedobj/20 rounded-t-sm h-[35%]"></div>
+          <div class="w-full max-w-[40px] bg-gray-light2 rounded-t-sm h-[45%]"></div>
+        </div>
+        <!-- Sunday -->
+        <div class="flex items-end gap-1 w-full h-full justify-center">
+          <div class="w-full max-w-[40px] bg-selectedobj/20 rounded-t-sm h-[25%]"></div>
+          <div class="w-full max-w-[40px] bg-gray-light2 rounded-t-sm h-[60%]"></div>
+        </div>
+      </div>
+      
+      <div class="flex justify-between mt-4 text-[10px] sm:text-xs text-gray-border font-bold uppercase tracking-widest px-2 sm:px-6">
+        <span class="w-full text-center">Mon</span>
+        <span class="w-full text-center">Tue</span>
+        <span class="w-full text-center">Wed</span>
+        <span class="w-full text-center">Thu</span>
+        <span class="w-full text-center">Fri</span>
+        <span class="w-full text-center">Sat</span>
+        <span class="w-full text-center">Sun</span>
       </div>
     </div>
-
-    <!-- Tabs content components -->
-    <ng-container *ngIf="activeTab === 'Discount Offers'">
-      <app-discount-offers></app-discount-offers>
-    </ng-container>
-
-    <ng-container *ngIf="activeTab === 'Coupons'">
-      <div *ngIf="couponActiveTab === 'Coupons'">
-        <app-coupons></app-coupons>
-      </div>
-      <div *ngIf="couponActiveTab === 'Coupon Types'">
-        <app-coupon-types></app-coupon-types>
-      </div>
-    </ng-container>
-
-    <ng-container *ngIf="activeTab === 'Membership Points'">
-      <app-membership></app-membership>
-    </ng-container>
+    
   </div>
 </section>
