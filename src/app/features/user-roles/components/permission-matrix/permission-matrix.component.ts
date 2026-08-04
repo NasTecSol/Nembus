@@ -90,6 +90,8 @@ export class PermissionMatrixComponent implements OnInit {
   selectedRole: number | 'all' = 'all';
   permissions: PermissionState = {};
   originalPermissions: PermissionState = {};
+  rolePermissions: { [roleId: number]: Set<string> } = {};
+  originalRolePermissions: { [roleId: number]: Set<string> } = {};
   hasChanges: boolean = false;
   expandedMenus: Set<string> = new Set();
   apiBaseUrl = environment.baseUrl;
@@ -228,6 +230,9 @@ export class PermissionMatrixComponent implements OnInit {
         });
         this.displayRoles.forEach(role => {
           this.fetchNavigationForRole(role.id);
+        });
+        this.displayRoles.forEach(role => {
+          this.fetchRolePermissions(role.id);
         });
       },
       error: (err) => console.error('Error fetching roles', err)
@@ -392,6 +397,19 @@ export class PermissionMatrixComponent implements OnInit {
     });
   }
 
+  fetchRolePermissions(roleId: number): void {
+    const url = `${this.apiBaseUrl}/api/roles/${roleId}/permissions`;
+    this.http.get<any>(url).subscribe({
+      next: (res) => {
+        const permissionCodes = (res.data || []).map((p: any) => p.code || p.scope);
+        this.rolePermissions[roleId] = new Set<string>(permissionCodes);
+        this.originalRolePermissions[roleId] = new Set<string>(permissionCodes);
+        this.checkForChanges();
+      },
+      error: (err) => console.error(`Error fetching permissions for role ${roleId}`, err)
+    });
+  }
+
   mergeModules(newModules: Module[]): void {
     newModules.forEach(newMod => {
       const existing = this.modules.find(m => m.id === newMod.id);
@@ -473,147 +491,160 @@ export class PermissionMatrixComponent implements OnInit {
     return this.expandedMenus.has(`${moduleId}-${menuId}`);
   }
 
-  togglePermission(roleId: number, moduleId: number, menuId: number, submenuId?: number): void {
-    if (!this.permissions[roleId]) this.permissions[roleId] = {};
-    if (!this.permissions[roleId][moduleId]) this.permissions[roleId][moduleId] = {};
+  formatPermissionName(code: string): string {
+    if (!code) return '';
+    return code
+      .replace(/[:_]/g, ' ')
+      .replace(/\b\w/g, c => c.toUpperCase());
+  }
 
-    const key = submenuId ? `${menuId}-${submenuId}` : menuId;
-    this.permissions[roleId][moduleId][key] = !this.permissions[roleId][moduleId][key];
+  isPermissionChecked(roleId: number, moduleId: number, permCode: string): boolean {
+    return this.rolePermissions[roleId]?.has(permCode) || false;
+  }
 
-    const newValue = this.permissions[roleId][moduleId][key];
-    console.log(`[togglePermission] Role: ${roleId}, Module: ${moduleId}, Key: ${key}, New Value: ${newValue}`);
-
-    const module = this.modules.find(m => m.id === moduleId);
-    const menu = module?.menus.find(m => m.id === menuId);
-    if (submenuId) {
-      const submenu = menu?.submenus?.find(s => s.id === submenuId);
-      if (submenu) {
-        const reqPerms = submenu.required_permissions || [];
-        console.log(` -> Submenu: "${submenu.label}" (code: ${submenu.code})`);
-        reqPerms.forEach(permCode => {
-          const mapping = this.permissionMappings.find(p => p.code === permCode);
-          console.log(`   -> reqPerm: "${permCode}" -> Resolved Mapping:`, mapping);
-        });
-      }
-    } else if (menu) {
-      const menuPerms = menu.menu_permissions || [];
-      console.log(` -> Menu: "${menu.label}" (code: ${menu.code})`);
-      menuPerms.forEach(permCode => {
-        const mapping = this.permissionMappings.find(p => p.code === permCode);
-        console.log(`   -> menuPerm: "${permCode}" -> Resolved Mapping:`, mapping);
-      });
+  toggleIndividualPermission(roleId: number, moduleId: number, permCode: string): void {
+    if (!this.rolePermissions[roleId]) {
+      this.rolePermissions[roleId] = new Set<string>();
     }
-
+    if (this.rolePermissions[roleId].has(permCode)) {
+      this.rolePermissions[roleId].delete(permCode);
+    } else {
+      this.rolePermissions[roleId].add(permCode);
+    }
     this.checkForChanges();
   }
 
-  toggleMenu(roleId: number, moduleId: number, menuId: number, event: Event): void {
+  isSubmenuChecked(roleId: number, moduleId: number, menuId: number, submenuId: number): boolean {
+    const module = this.modules.find(m => m.id === moduleId);
+    const menu = module?.menus.find(m => m.id === menuId);
+    const submenu = menu?.submenus?.find(s => s.id === submenuId);
+    if (!submenu) return false;
+
+    const reqPerms = submenu.required_permissions || [];
+    if (reqPerms.length === 0) return false;
+
+    return reqPerms.every(permCode => this.rolePermissions[roleId]?.has(permCode));
+  }
+
+  isSubmenuIndeterminate(roleId: number, moduleId: number, menuId: number, submenuId: number): boolean {
+    const module = this.modules.find(m => m.id === moduleId);
+    const menu = module?.menus.find(m => m.id === menuId);
+    const submenu = menu?.submenus?.find(s => s.id === submenuId);
+    if (!submenu) return false;
+
+    const reqPerms = submenu.required_permissions || [];
+    if (reqPerms.length === 0) return false;
+
+    const hasSome = reqPerms.some(permCode => this.rolePermissions[roleId]?.has(permCode));
+    const hasAll = reqPerms.every(permCode => this.rolePermissions[roleId]?.has(permCode));
+    return hasSome && !hasAll;
+  }
+
+  toggleSubmenu(roleId: number, moduleId: number, menuId: number, submenuId: number, event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
     const module = this.modules.find(m => m.id === moduleId);
     const menu = module?.menus.find(m => m.id === menuId);
+    const submenu = menu?.submenus?.find(s => s.id === submenuId);
+    if (!submenu) return;
 
-    console.log(`[toggleMenu] Role: ${roleId}, Module: ${moduleId}, Menu ID: ${menuId}, Checked: ${checked}`);
-
-    if (!this.permissions[roleId]) this.permissions[roleId] = {};
-    if (!this.permissions[roleId][moduleId]) this.permissions[roleId][moduleId] = {};
-
-    if (menu?.submenus?.length) {
-      menu.submenus.forEach(sub => {
-        const key = `${menuId}-${sub.id}`;
-        this.permissions[roleId][moduleId][key] = checked;
-        const reqPerms = sub.required_permissions || [];
-        console.log(` -> Submenu: "${sub.label}" (code: ${sub.code}) set to ${checked}`);
-        reqPerms.forEach(permCode => {
-          const mapping = this.permissionMappings.find(p => p.code === permCode);
-          console.log(`   -> reqPerm: "${permCode}" -> Resolved Mapping:`, mapping);
-        });
-      });
-    } else if (menu) {
-      this.permissions[roleId][moduleId][menuId] = checked;
-      const menuPerms = menu.menu_permissions || [];
-      console.log(` -> Menu: "${menu.label}" (code: ${menu.code}) set to ${checked}`);
-      menuPerms.forEach(permCode => {
-        const mapping = this.permissionMappings.find(p => p.code === permCode);
-        console.log(`   -> menuPerm: "${permCode}" -> Resolved Mapping:`, mapping);
-      });
+    if (!this.rolePermissions[roleId]) {
+      this.rolePermissions[roleId] = new Set<string>();
     }
 
-    this.checkForChanges();
-  }
-
-  toggleModule(roleId: number, moduleId: number, event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
-    const module = this.modules.find(m => m.id === moduleId);
-
-    console.log(`[toggleModule] Role: ${roleId}, Module: ${moduleId}, Checked: ${checked}`);
-
-    if (!this.permissions[roleId]) this.permissions[roleId] = {};
-    if (!this.permissions[roleId][moduleId]) this.permissions[roleId][moduleId] = {};
-
-    module?.menus.forEach(menu => {
-      if (menu.submenus?.length) {
-        menu.submenus.forEach(sub => {
-          const key = `${menu.id}-${sub.id}`;
-          this.permissions[roleId][moduleId][key] = checked;
-          const reqPerms = sub.required_permissions || [];
-          console.log(` -> Submenu: "${sub.label}" (code: ${sub.code}) set to ${checked}`);
-          reqPerms.forEach(permCode => {
-            const mapping = this.permissionMappings.find(p => p.code === permCode);
-            console.log(`   -> reqPerm: "${permCode}" -> Resolved Mapping:`, mapping);
-          });
-        });
+    const reqPerms = submenu.required_permissions || [];
+    reqPerms.forEach(permCode => {
+      if (checked) {
+        this.rolePermissions[roleId].add(permCode);
       } else {
-        this.permissions[roleId][moduleId][menu.id] = checked;
-        const menuPerms = menu.menu_permissions || [];
-        console.log(` -> Menu: "${menu.label}" (code: ${menu.code}) set to ${checked}`);
-        menuPerms.forEach(permCode => {
-          const mapping = this.permissionMappings.find(p => p.code === permCode);
-          console.log(`   -> menuPerm: "${permCode}" -> Resolved Mapping:`, mapping);
-        });
+        this.rolePermissions[roleId].delete(permCode);
       }
     });
 
     this.checkForChanges();
   }
 
-  checkForChanges(): void {
-    this.hasChanges = JSON.stringify(this.permissions) !== JSON.stringify(this.originalPermissions);
+  getMenuAllPermissions(menu: Menu): string[] {
+    const perms: string[] = [];
+    if (menu.menu_permissions) {
+      perms.push(...menu.menu_permissions);
+    }
+    if (menu.submenus) {
+      menu.submenus.forEach(sub => {
+        if (sub.required_permissions) {
+          perms.push(...sub.required_permissions);
+        }
+      });
+    }
+    return Array.from(new Set(perms));
+  }
+
+  getModuleAllPermissions(module: Module): string[] {
+    const perms: string[] = [];
+    module.menus.forEach(menu => {
+      perms.push(...this.getMenuAllPermissions(menu));
+    });
+    return Array.from(new Set(perms));
   }
 
   isMenuChecked(roleId: number, moduleId: number, menuId: number): boolean {
     const module = this.modules.find(m => m.id === moduleId);
     const menu = module?.menus.find(m => m.id === menuId);
-
     if (!menu) return false;
 
-    if (menu.submenus?.length) {
-      return menu.submenus.every(sub => this.permissions[roleId]?.[moduleId]?.[`${menuId}-${sub.id}`]);
-    } else {
-      return this.permissions[roleId]?.[moduleId]?.[menuId] || false;
-    }
+    const allPerms = this.getMenuAllPermissions(menu);
+    if (allPerms.length === 0) return false;
+
+    return allPerms.every(permCode => this.rolePermissions[roleId]?.has(permCode));
   }
 
   isMenuIndeterminate(roleId: number, moduleId: number, menuId: number): boolean {
     const module = this.modules.find(m => m.id === moduleId);
     const menu = module?.menus.find(m => m.id === menuId);
+    if (!menu) return false;
 
-    if (!menu?.submenus?.length) return false;
+    const allPerms = this.getMenuAllPermissions(menu);
+    if (allPerms.length === 0) return false;
 
-    const subStates = menu.submenus.map(sub => !!this.permissions[roleId]?.[moduleId]?.[`${menuId}-${sub.id}`]);
-    return subStates.some(s => s) && !subStates.every(s => s);
+    const hasSome = allPerms.some(permCode => this.rolePermissions[roleId]?.has(permCode));
+    const hasAll = allPerms.every(permCode => this.rolePermissions[roleId]?.has(permCode));
+    return hasSome && !hasAll;
   }
 
-  isSubmenuChecked(roleId: number, moduleId: number, menuId: number, submenuId: number): boolean {
-    return this.permissions[roleId]?.[moduleId]?.[`${menuId}-${submenuId}`] === true;
+  toggleMenu(roleId: number, moduleId: number, menuId: number, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    const module = this.modules.find(m => m.id === moduleId);
+    const menu = module?.menus.find(m => m.id === menuId);
+    if (!menu) return;
+
+    if (!this.rolePermissions[roleId]) {
+      this.rolePermissions[roleId] = new Set<string>();
+    }
+
+    const allPerms = this.getMenuAllPermissions(menu);
+    allPerms.forEach(permCode => {
+      if (checked) {
+        this.rolePermissions[roleId].add(permCode);
+      } else {
+        this.rolePermissions[roleId].delete(permCode);
+      }
+    });
+
+    this.checkForChanges();
   }
 
   isModuleChecked(roleId: number, moduleId: number): boolean | 'indeterminate' {
     const module = this.modules.find(m => m.id === moduleId);
     if (!module) return false;
 
-    const menuStates = module.menus.map(menu => this.isMenuChecked(roleId, moduleId, menu.id));
-    if (menuStates.every(s => s)) return true;
-    if (menuStates.some(s => s)) return 'indeterminate';
+    const allPerms = this.getModuleAllPermissions(module);
+    if (allPerms.length === 0) return false;
+
+    const hasAll = allPerms.every(permCode => this.rolePermissions[roleId]?.has(permCode));
+    if (hasAll) return true;
+
+    const hasSome = allPerms.some(permCode => this.rolePermissions[roleId]?.has(permCode));
+    if (hasSome) return 'indeterminate';
+
     return false;
   }
 
@@ -621,64 +652,75 @@ export class PermissionMatrixComponent implements OnInit {
     return this.isModuleChecked(roleId, moduleId) === 'indeterminate';
   }
 
+  toggleModule(roleId: number, moduleId: number, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    const module = this.modules.find(m => m.id === moduleId);
+    if (!module) return;
+
+    if (!this.rolePermissions[roleId]) {
+      this.rolePermissions[roleId] = new Set<string>();
+    }
+
+    const allPerms = this.getModuleAllPermissions(module);
+    allPerms.forEach(permCode => {
+      if (checked) {
+        this.rolePermissions[roleId].add(permCode);
+      } else {
+        this.rolePermissions[roleId].delete(permCode);
+      }
+    });
+
+    this.checkForChanges();
+  }
+
+  checkForChanges(): void {
+    let changes = false;
+    for (const role of this.roles) {
+      const current = Array.from(this.rolePermissions[role.id] || []).sort();
+      const original = Array.from(this.originalRolePermissions[role.id] || []).sort();
+      if (JSON.stringify(current) !== JSON.stringify(original)) {
+        changes = true;
+        break;
+      }
+    }
+    this.hasChanges = changes;
+  }
+
   getPermissionChanges(roleId: number): { toAdd: PermissionPayload[], toDelete: PermissionPayload[] } {
     const toAdd: PermissionPayload[] = [];
     const toDelete: PermissionPayload[] = [];
 
-    const currentPerms = this.permissions[roleId] || {};
-    const originalPerms = this.originalPermissions[roleId] || {};
+    const current = this.rolePermissions[roleId] || new Set<string>();
+    const original = this.originalRolePermissions[roleId] || new Set<string>();
 
-    this.modules.forEach(module => {
-      const moduleId = module.id;
-
-      module.menus.forEach(menu => {
-        if (menu.submenus?.length) {
-          menu.submenus.forEach(submenu => {
-            const key = `${menu.id}-${submenu.id}`;
-            const currentState = currentPerms[moduleId]?.[key] || false;
-            const originalState = originalPerms[moduleId]?.[key] || false;
-
-            const reqPerms = submenu.required_permissions || [];
-            reqPerms.forEach(permCode => {
-              const mapping = this.permissionMappings.find(p => p.code === permCode);
-              if (mapping) {
-                const payload: PermissionPayload = {
-                  permission_id: mapping.permission_id,
-                  scope: permCode,
-                  metadata: { notes: "Updated permission" }
-                };
-                if (currentState && !originalState) toAdd.push(payload);
-                if (!currentState && originalState) toDelete.push(payload);
-              }
-            });
-          });
-        } else {
-          const key = menu.id;
-          const currentState = currentPerms[moduleId]?.[key] || false;
-          const originalState = originalPerms[moduleId]?.[key] || false;
-
-          const menuPerms = menu.menu_permissions || [];
-          menuPerms.forEach(permCode => {
-            const mapping = this.permissionMappings.find(p => p.code === permCode);
-            if (mapping) {
-              const payload: PermissionPayload = {
-                permission_id: mapping.permission_id,
-                scope: permCode,
-                metadata: { notes: "Updated permission" }
-              };
-              if (currentState && !originalState) toAdd.push(payload);
-              if (!currentState && originalState) toDelete.push(payload);
-            }
+    current.forEach(permCode => {
+      if (!original.has(permCode)) {
+        const mapping = this.permissionMappings.find(p => p.code === permCode);
+        if (mapping) {
+          toAdd.push({
+            permission_id: mapping.permission_id,
+            scope: permCode,
+            metadata: { notes: "Updated permission" }
           });
         }
-      });
+      }
     });
-    const unique = (arr: PermissionPayload[]) =>
-      arr.filter((p, i, self) => i === self.findIndex(x => x.permission_id === p.permission_id));
 
-    return { toAdd: unique(toAdd), toDelete: unique(toDelete) };
+    original.forEach(permCode => {
+      if (!current.has(permCode)) {
+        const mapping = this.permissionMappings.find(p => p.code === permCode);
+        if (mapping) {
+          toDelete.push({
+            permission_id: mapping.permission_id,
+            scope: permCode,
+            metadata: { notes: "Updated permission" }
+          });
+        }
+      }
+    });
+
+    return { toAdd, toDelete };
   }
-
 
   handleSave(): void {
     if (!this.hasChanges || this.isSaving) return;
@@ -686,7 +728,7 @@ export class PermissionMatrixComponent implements OnInit {
     this.isSaving = true;
     const saveRequests: any[] = [];
 
-    Object.keys(this.permissions).forEach(roleIdStr => {
+    Object.keys(this.rolePermissions).forEach(roleIdStr => {
       const roleId = parseInt(roleIdStr);
       if (roleId === 1) return;
 
@@ -717,7 +759,11 @@ export class PermissionMatrixComponent implements OnInit {
     forkJoin(saveRequests).subscribe({
       next: responses => {
         console.log('Permissions updated successfully', responses);
-        this.originalPermissions = JSON.parse(JSON.stringify(this.permissions));
+        this.originalRolePermissions = {};
+        Object.keys(this.rolePermissions).forEach(roleIdStr => {
+          const roleId = parseInt(roleIdStr);
+          this.originalRolePermissions[roleId] = new Set<string>(this.rolePermissions[roleId]);
+        });
         this.hasChanges = false;
         this.isSaving = false;
         this.toasty.success(this.translate.instant('PERMISSION_MATRIX.PERMISSIONS_UPDATED'));
@@ -730,81 +776,13 @@ export class PermissionMatrixComponent implements OnInit {
     });
   }
 
-
-
-  getChangedPermissionsForRole(roleId: number): PermissionPayload[] {
-    const changedPermissions: PermissionPayload[] = [];
-    const currentPerms = this.permissions[roleId] || {};
-    const originalPerms = this.originalPermissions[roleId] || {};
-
-    // Iterate through all modules
-    this.modules.forEach(module => {
-      const moduleId = module.id;
-
-      module.menus.forEach(menu => {
-        // Check if menu has submenus
-        if (menu.submenus && menu.submenus.length > 0) {
-          menu.submenus.forEach(submenu => {
-            const key = `${menu.id}-${submenu.id}`;
-            const currentState = currentPerms[moduleId]?.[key] || false;
-            const originalState = originalPerms[moduleId]?.[key] || false;
-
-            // If state changed
-            if (currentState !== originalState) {
-              // Find permission mappings for required permissions
-              const reqPerms = submenu.required_permissions || [];
-              reqPerms.forEach(permCode => {
-                const mapping = this.permissionMappings.find(p => p.code === permCode);
-                if (mapping && currentState) {
-                  // Only add if permission is now enabled
-                  changedPermissions.push({
-                    permission_id: mapping.permission_id,
-                    scope: permCode,  // Send the code in scope field
-                    metadata: {
-                      notes: "Updated permission"
-                    }
-                  });
-                }
-              });
-            }
-          });
-        } else {
-          // Menu without submenus
-          const key = menu.id;
-          const currentState = currentPerms[moduleId]?.[key] || false;
-          const originalState = originalPerms[moduleId]?.[key] || false;
-
-          if (currentState !== originalState) {
-            // Find permission mappings for menu permissions
-            const menuPerms = menu.menu_permissions || [];
-            menuPerms.forEach(permCode => {
-              const mapping = this.permissionMappings.find(p => p.code === permCode);
-              if (mapping && currentState) {
-                changedPermissions.push({
-                  permission_id: mapping.permission_id,
-                  scope: permCode,  // Send the code in scope field
-                  metadata: {
-                    notes: "Updated permission"
-                  }
-                });
-              }
-            });
-          }
-        }
-      });
-    });
-
-    // Remove duplicates based on permission_id
-    const uniquePermissions = changedPermissions.filter((perm, index, self) =>
-      index === self.findIndex(p => p.permission_id === perm.permission_id)
-    );
-
-    return uniquePermissions;
-  }
-
   handleReset(): void {
     if (confirm(this.translate.instant('PERMISSION_MATRIX.ARE_YOU_SURE_RESET'))) {
-      this.permissions = JSON.parse(JSON.stringify(this.originalPermissions));
+      this.rolePermissions = {};
+      Object.keys(this.originalRolePermissions).forEach(roleIdStr => {
+        const roleId = parseInt(roleIdStr);
+        this.rolePermissions[roleId] = new Set<string>(this.originalRolePermissions[roleId]);
+      });
       this.hasChanges = false;
     }
   }
