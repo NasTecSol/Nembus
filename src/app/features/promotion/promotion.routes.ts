@@ -18,6 +18,10 @@ export const PROMOTION_ROUTES: Routes = [
     children: [
       { path: '', redirectTo: 'list', pathMatch: 'full' },
       { path: 'list', component: PromotionsListComponent },
+      {
+        path: 'new',
+        component: AddPromotionComponent,
+      },
     ],
   },
   {
@@ -25,19 +29,15 @@ export const PROMOTION_ROUTES: Routes = [
     children: [
       { path: '', redirectTo: 'list', pathMatch: 'full' },
       { path: 'list', component: CouponsComponent },
+      {
+        path: 'new',
+        component: AddCouponComponent,
+      },
     ],
-  },
-  {
-    path: 'add-promotion',
-    component: AddPromotionComponent,
   },
   {
     path: 'add-discount-offer',
     component: AddDiscountOfferComponent,
-  },
-  {
-    path: 'add-coupon',
-    component: AddCouponComponent,
   },
   {
     path: 'add-coupon-type',
