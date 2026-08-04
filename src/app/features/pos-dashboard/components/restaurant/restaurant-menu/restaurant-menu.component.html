@@ -18,14 +18,20 @@
         </h1>
       </div>
 
-      <!-- Search Box -->
-      <div class="relative w-full sm:w-72">
-        <i class="fas fa-search absolute left-3.5 top-3 text-gray-400 text-xs"></i>
-        <input 
-          type="text"
-          [(ngModel)]="searchQuery"
-          placeholder="Search menu items..."
-          class="w-full rounded-xl border border-gray-200 bg-secondary/50 py-2 pl-9 pr-4 text-xs text-gray-800 placeholder-gray-400 focus:border-primary focus:bg-white focus:outline-none transition-colors">
+      <!-- Cart Toggle Button -->
+      <div>
+        <button 
+          (click)="toggleCart()"
+          [ngClass]="isCartVisible ? 'bg-primary text-white border-primary hover:bg-primary/95' : 'bg-white text-gray-700 border-gray-200 hover:border-primary hover:text-primary'"
+          class="rounded-xl border px-4 py-2 text-xs font-bold flex items-center gap-2 shadow-sm transition-all active:scale-95 whitespace-nowrap">
+          <i class="fas" [ngClass]="isCartVisible ? 'fa-eye-slash' : 'fa-shopping-cart'"></i>
+          <span>{{ isCartVisible ? 'Hide Order' : 'Show Order' }}</span>
+          <span *ngIf="cartQuantity > 0"
+                [ngClass]="isCartVisible ? 'bg-white text-primary' : 'bg-primary text-white'"
+                class="min-w-[18px] h-[18px] rounded-full text-[9px] font-black flex items-center justify-center px-1 shadow-sm">
+            {{ cartQuantity }}
+          </span>
+        </button>
       </div>
     </div>
 

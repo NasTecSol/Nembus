@@ -63,6 +63,12 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     public customer?: CustomerInfo;
     public abandonedCartsCount: number = 0;
 
+    // Keypad overlay
+    public keypadItem: CartItem | null = null;
+    public keypadValue: string = '';
+    public keypadVisible: boolean = false;
+    public keypadClosing: boolean = false;
+
     private destroy$ = new Subject<void>();
     private prevItemsCount: number = 0;
 
@@ -193,6 +199,61 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         }
         this.loadAbandonedCartsCount();
     }
+    // ─── Keypad Overlay ────────────────────────────────────────────────
+    openKeypad(item: CartItem): void {
+        this.keypadItem = item;
+        this.keypadValue = String(item.quantity);
+        this.keypadVisible = true;
+    }
+
+    closeKeypad(): void {
+        this.keypadClosing = true;
+        setTimeout(() => {
+            this.keypadVisible = false;
+            this.keypadClosing = false;
+            this.keypadItem = null;
+            this.keypadValue = '';
+        }, 280); // match CSS transition duration
+    }
+
+    keypadPress(digit: string): void {
+        if (this.keypadValue === '0') {
+            this.keypadValue = digit;
+        } else {
+            if (this.keypadValue.length < 4) {
+                this.keypadValue += digit;
+            }
+        }
+    }
+
+    keypadBackspace(): void {
+        this.keypadValue = this.keypadValue.slice(0, -1) || '0';
+    }
+
+    async keypadConfirm(): Promise<void> {
+        const qty = parseInt(this.keypadValue, 10);
+        if (!this.keypadItem || isNaN(qty) || qty < 1) {
+            this.closeKeypad();
+            return;
+        }
+        const item = this.keypadItem;
+        const delta = qty - item.quantity;  // delta from current qty
+        const updatedItem: CartItem = { ...item, quantity: qty };
+        this.store.dispatch(new UpdateItem(updatedItem));
+
+        // Persist to backend using delta quantity (same as +/- buttons)
+        try {
+            if (item.cartItemId && delta !== 0) {
+                await this.cartApi.updateCartItemQuantity(item.cartItemId, delta);
+            }
+        } catch (e) {
+            console.error('Keypad qty update failed', e);
+        }
+        this.triggerServerRefresh();
+        this.closeKeypad();
+    }
+    // ───────────────────────────────────────────────────────────────────
+
     /** Increase item quantity */
     async increaseItemQuantity(item: CartItem): Promise<void> {
         const newQty = item.quantity + 1;
