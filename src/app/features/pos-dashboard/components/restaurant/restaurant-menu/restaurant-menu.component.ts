@@ -62,6 +62,13 @@ export class RestaurantMenuComponent implements OnInit {
     this.cartUIService.cartVisible$.subscribe(visible => {
       this.isCartVisible = visible;
     });
+    this.cartUIService.showCart();
+
+    // Sync cart from backend immediately on page load if one is active
+    const activeCartId = this.store.selectSnapshot(CartState.selectCart)?.cartId;
+    if (activeCartId) {
+      this.cartApi.scheduleCartRefresh(activeCartId, this.store);
+    }
 
     this.route.queryParams.subscribe(params => {
       if (params['type'] === 'takeaway') {
@@ -116,17 +123,22 @@ export class RestaurantMenuComponent implements OnInit {
       return;
     }
 
+    const customer = this.store.selectSnapshot(RestaurantOrderState.selectOrder)?.customer;
+    if (!customer?.name) {
+      this.toasty.warning(this.translate.instant('POS.TOAST.ADD_CUSTOMER_FIRST'));
+      this.cartUIService.showCart();
+      return;
+    }
+
     let cartId = this.store.selectSnapshot(CartState.selectCart)?.cartId;
 
     if (!cartId) {
-      // Auto-create cart for walk-in guest if no cart exists yet
-      const customer = this.store.selectSnapshot(RestaurantOrderState.selectOrder)?.customer;
       try {
         cartId = await this.cartApi.createCart({
-          name: customer?.name || 'Walk-in Guest',
-          phone: customer?.mobileNo || '',
-          email: customer?.email || '',
-          customerId: customer?.id ?? null
+          name: customer.name,
+          phone: customer.mobileNo || '',
+          email: customer.email || '',
+          customerId: customer.id ?? null
         });
         if (cartId) {
           this.store.dispatch(new SetCartId(cartId));
@@ -173,6 +185,9 @@ export class RestaurantMenuComponent implements OnInit {
       notes: finalCartItem.notes,
       menuItemId: finalCartItem.menuItemId
     }));
+
+    // Auto-open cart sidebar on item addition
+    this.cartUIService.showCart();
 
     if (cartId) {
       this.toasty.success(this.translate.instant('POS.TOAST.ADDED_TO_CART', { quantity: finalCartItem.quantity, uom: 'Item', variant: '' }));
@@ -254,6 +269,14 @@ export class RestaurantMenuComponent implements OnInit {
   onModifierCancelled(): void {
     this.showModifierSheet = false;
     this.selectedItemForModifiers = null;
+  }
+
+  toggleCart(): void {
+    this.cartUIService.toggleCart();
+  }
+
+  get cartQuantity(): number {
+    return this.store.selectSnapshot(CartState.selectCart)?.totalQuantity || 0;
   }
 
   backToTables(): void {
