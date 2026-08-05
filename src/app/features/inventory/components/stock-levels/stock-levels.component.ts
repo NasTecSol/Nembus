@@ -9,6 +9,7 @@ import { TranslateModule } from "@ngx-translate/core";
 import { TranslateService } from "@ngx-translate/core";
 import { AuthService } from "../../../../core/services/auth.service";
 import { ToastyService } from "../../../../core/services/toasty.service";
+import * as XLSX from "xlsx";
 
 type StockStatus = "In Stock" | "Low Stock" | "Out of Stock";
 type TrendDirection = "up" | "down";
@@ -290,6 +291,11 @@ export class StockLevelsComponent implements OnInit {
   public transferItems: TransferItem[] = [];
 
   public adjustmentLines: AdjustmentLine[] = [];
+
+  // Bulk Import state properties
+  public unmatchedImportItems: Array<{ sku?: string; name?: string; qty?: number; reason: string }> = [];
+  public importSummary: { total: number; success: number; failed: number } | null = null;
+  public importFileName = "";
 
   public get currentStep(): number {
     if (this.currentView === "transfer-step-1") {
@@ -828,6 +834,7 @@ export class StockLevelsComponent implements OnInit {
     this.pendingTransferDefaults = true;
     this.transferSubmitErrorMessage = "";
     this.transferReferenceId = this.generateUUID();
+    this.clearImportState();
     this.ensureTransferDefaults();
   }
 
@@ -921,6 +928,227 @@ export class StockLevelsComponent implements OnInit {
     const index = this.transferItems.findIndex((item) => item.id === id);
     if (index >= 0) {
       this.transferItems.splice(index, 1);
+    }
+  }
+
+  public clearImportState(): void {
+    this.unmatchedImportItems = [];
+    this.importSummary = null;
+    this.importFileName = "";
+  }
+
+  public downloadSampleExcel(): void {
+    try {
+      const data = [
+        {
+          "SKU": "SKU-001",
+          "Item Name": "Sample Item A",
+          "Quantity": 10
+        },
+        {
+          "SKU": "SKU-002",
+          "Item Name": "Sample Item B",
+          "Quantity": 5
+        }
+      ];
+
+      const worksheet = XLSX.utils.json_to_sheet(data);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Sample Products");
+
+      const excelBuffer: any = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+      const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'stock_transfer_sample.xlsx';
+      link.click();
+      window.URL.revokeObjectURL(url);
+      this.toasty.success("Sample Excel file downloaded successfully.", "Download Complete");
+    } catch (err) {
+      console.error("Error generating Excel sample", err);
+      this.toasty.error("Failed to generate sample Excel file.", "Download Error");
+    }
+  }
+
+  public onExcelUpload(event: Event): void {
+    const target = event.target as HTMLInputElement;
+    if (!target.files || target.files.length === 0) {
+      return;
+    }
+    const file = target.files[0];
+    this.importFileName = file.name;
+    this.unmatchedImportItems = [];
+    this.importSummary = null;
+
+    const reader = new FileReader();
+    reader.onload = (e: any) => {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+        const rows = XLSX.utils.sheet_to_json<any[]>(worksheet, { header: 1 });
+        this.processExcelRows(rows);
+      } catch (err) {
+        console.error("Error parsing Excel file", err);
+        this.toasty.error("Failed to parse the Excel file. Please ensure it is a valid Excel format.", "Upload Error");
+      }
+    };
+    reader.readAsArrayBuffer(file);
+    target.value = "";
+  }
+
+  private processExcelRows(rows: any[]): void {
+    if (!rows || rows.length === 0) {
+      this.toasty.error("The uploaded file is empty.", "Upload Error");
+      return;
+    }
+
+    let headerRowIndex = -1;
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i] && rows[i].length > 0) {
+        headerRowIndex = i;
+        break;
+      }
+    }
+
+    if (headerRowIndex === -1) {
+      this.toasty.error("Could not find any data in the Excel file.", "Upload Error");
+      return;
+    }
+
+    const headers = rows[headerRowIndex].map((h: any) => String(h || "").trim().toLowerCase());
+    
+    let skuIdx = headers.findIndex((h: string) => h === "sku" || h.includes("barcode") || h.includes("product sku") || h.includes("item sku"));
+    let nameIdx = headers.findIndex((h: string) => h.includes("name") || h === "item" || h === "product");
+    let qtyIdx = headers.findIndex((h: string) => h.includes("qty") || h.includes("quantity") || h.includes("count") || h.includes("number"));
+
+    if (skuIdx === -1 && nameIdx === -1 && qtyIdx === -1) {
+      skuIdx = 0;
+      nameIdx = 1;
+      qtyIdx = 2;
+    } else {
+      if (skuIdx === -1) {
+        skuIdx = [0, 1, 2].find(idx => idx !== nameIdx && idx !== qtyIdx) ?? -1;
+      }
+      if (nameIdx === -1) {
+        nameIdx = [0, 1, 2].find(idx => idx !== skuIdx && idx !== qtyIdx) ?? -1;
+      }
+      if (qtyIdx === -1) {
+        qtyIdx = [0, 1, 2].find(idx => idx !== skuIdx && idx !== nameIdx) ?? -1;
+      }
+    }
+
+    const startDataIndex = headerRowIndex + 1;
+    let successCount = 0;
+    let failedCount = 0;
+    const unmatched: Array<{ sku?: string; name?: string; qty?: number; reason: string }> = [];
+    const catalog = this.transferProductOptions;
+
+    for (let i = startDataIndex; i < rows.length; i++) {
+      const row = rows[i];
+      if (!row || row.length === 0) continue;
+
+      const hasContent = row.some((cell: any) => cell !== null && cell !== undefined && String(cell).trim() !== "");
+      if (!hasContent) continue;
+
+      const rawSku = skuIdx !== -1 && row[skuIdx] !== undefined ? String(row[skuIdx]).trim() : "";
+      const rawName = nameIdx !== -1 && row[nameIdx] !== undefined ? String(row[nameIdx]).trim() : "";
+      const rawQtyStr = qtyIdx !== -1 && row[qtyIdx] !== undefined ? String(row[qtyIdx]).trim() : "";
+      
+      const qty = parseInt(rawQtyStr, 10);
+
+      if (isNaN(qty) || qty <= 0) {
+        failedCount++;
+        unmatched.push({
+          sku: rawSku,
+          name: rawName,
+          qty: isNaN(qty) ? undefined : qty,
+          reason: "Invalid quantity (must be greater than 0)"
+        });
+        continue;
+      }
+
+      if (!rawSku && !rawName) {
+        failedCount++;
+        unmatched.push({
+          sku: rawSku,
+          name: rawName,
+          qty,
+          reason: "Both SKU and Item Name are missing"
+        });
+        continue;
+      }
+
+      let matchedProduct: StockLevelRow | undefined;
+
+      if (rawSku) {
+        matchedProduct = catalog.find(
+          (p) => p.sku.toLowerCase() === rawSku.toLowerCase()
+        );
+      }
+
+      if (!matchedProduct && rawName) {
+        matchedProduct = catalog.find(
+          (p) => p.itemName.toLowerCase() === rawName.toLowerCase()
+        );
+      }
+
+      if (!matchedProduct && rawName) {
+        matchedProduct = catalog.find(
+          (p) => p.itemName.toLowerCase().includes(rawName.toLowerCase())
+        );
+      }
+
+      if (matchedProduct) {
+        const existing = this.transferItems.find(
+          (item) => item.sourceRowId === matchedProduct!.rowId
+        );
+        if (existing) {
+          existing.transferQty = qty;
+        } else {
+          this.transferItems.push({
+            id: matchedProduct.rowId,
+            sourceRowId: matchedProduct.rowId,
+            name: matchedProduct.itemName,
+            categoryPath: matchedProduct.category,
+            sku: matchedProduct.sku,
+            availableStock: matchedProduct.inStock,
+            transferQty: qty,
+            unit: "Units",
+            productId: matchedProduct.productId,
+            productVariantId: matchedProduct.productVariantId,
+            uomId: matchedProduct.uomId,
+            unitCost: matchedProduct.unitValue,
+            batchNumber: matchedProduct.batchNumber,
+            serialNumber: matchedProduct.serialNumber,
+          });
+        }
+        successCount++;
+      } else {
+        failedCount++;
+        unmatched.push({
+          sku: rawSku,
+          name: rawName,
+          qty,
+          reason: "Product not found in origin store catalog"
+        });
+      }
+    }
+
+    this.unmatchedImportItems = unmatched;
+    this.importSummary = {
+      total: successCount + failedCount,
+      success: successCount,
+      failed: failedCount
+    };
+
+    if (successCount > 0) {
+      this.toasty.success(`Successfully imported ${successCount} products.`, "Import Successful");
+    }
+    if (failedCount > 0) {
+      this.toasty.warning(`${failedCount} products could not be imported. Check the warnings below.`, "Import Warnings");
     }
   }
 
@@ -1350,6 +1578,7 @@ export class StockLevelsComponent implements OnInit {
     this.transferItems = [];
     this.transferSearchTerm = "";
     this.transferProductErrorMessage = "";
+    this.clearImportState();
 
     if (!storeId) {
       return;

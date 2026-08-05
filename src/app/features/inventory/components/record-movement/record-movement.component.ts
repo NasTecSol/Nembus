@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
 import { forkJoin, of } from 'rxjs';
@@ -46,10 +47,15 @@ export class RecordMovementComponent implements OnInit {
   deliveredCount = 85;
 
   constructor(
+    private router: Router,
     private http: HttpClient,
     private authService: AuthService,
     private toastyService: ToastyService
   ) {}
+
+  initiateNewTransfer(): void {
+    this.router.navigate(['/inventory/overview/levels'], { queryParams: { view: 'transfer-step-1' } });
+  }
 
   ngOnInit(): void {
     // Decode user organization & user details
