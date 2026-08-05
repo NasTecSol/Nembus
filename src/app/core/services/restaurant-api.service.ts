@@ -45,8 +45,6 @@ export interface MenuItem {
   modifiers?: MenuItemModifier[];
   
   // Alternative fields from custom API format
-  menu_item_id?: number;
-  item_name?: string;
   category_id?: number;
   category_name?: string;
   category_code?: string;

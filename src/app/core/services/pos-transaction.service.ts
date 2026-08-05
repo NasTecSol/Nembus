@@ -155,21 +155,6 @@ export class PosTransactionService {
   }
 
   /**
-   * GET /api/pos/transactions/{id}/full
-   * Get POS transaction with lines
-   */
-  async getTransactionFull(id: number): Promise<any> {
-    const url = `${this.apiUrl}/api/pos/transactions/${id}/full`;
-    try {
-      const response = await firstValueFrom(this.http.get<any>(url));
-      return response;
-    } catch (error) {
-      console.error('Error fetching full transaction:', error);
-      return null;
-    }
-  }
-
-  /**
    * Parse transaction details response array/object into PosTransaction model with line items
    */
   public parseTransactionDetailsResponse(response: any): PosTransaction | null {
