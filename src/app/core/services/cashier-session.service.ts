@@ -449,7 +449,7 @@ export class CashierSessionService {
    * Calls GET /api/cashier-sessions/closed/{cashierId}.
    */
   async getCashierSessionHistory(cashierId: number, startDate?: string, endDate?: string): Promise<any[]> {
-    let url = `${this.apiUrl}/api/cashier-sessions/closed/${cashierId}`;
+    let url = `${this.apiUrl}/api/cashier-sessions/list/${cashierId}`;
     const params: string[] = [];
     if (startDate && endDate) {
       params.push(`start_date=${startDate}`);

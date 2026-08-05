@@ -216,4 +216,26 @@ export class PermissionService {
       { headers: this.getHeaders() }
     );
   }
+
+  /**
+   * GET /api/menus
+   * Fetches all menus list.
+   */
+  getAllMenus(): Observable<any[]> {
+    return this.http.get<{ statusCode: number; message: string; data: any[] }>(
+      `${this.apiUrl}/api/menus`,
+      { headers: this.getHeaders() }
+    ).pipe(map(response => response.data));
+  }
+
+  /**
+   * GET /api/submenus
+   * Fetches all submenus list.
+   */
+  getAllSubMenus(): Observable<any[]> {
+    return this.http.get<{ statusCode: number; message: string; data: any[] }>(
+      `${this.apiUrl}/api/submenus`,
+      { headers: this.getHeaders() }
+    ).pipe(map(response => response.data));
+  }
 }

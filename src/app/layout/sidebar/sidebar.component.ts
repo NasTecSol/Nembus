@@ -119,7 +119,87 @@ export class SidebarComponent implements OnInit {
     'percent': 'fas fa-percent',
     'eye': 'fas fa-eye',
     'menu': 'fas fa-bars',
-    'x-circle': 'fas fa-times-circle'
+    'x-circle': 'fas fa-times-circle',
+
+    // Menu manager icon Defs mappings
+    'people': 'fas fa-users',
+    'inventory': 'fas fa-boxes',
+    'shipping': 'fas fa-shipping-fast',
+    'warehouse': 'fas fa-warehouse',
+    'receipt': 'fas fa-receipt',
+    'money': 'fas fa-money-bill-wave',
+    'chart': 'fas fa-chart-bar',
+    'analytics': 'fas fa-chart-pie',
+    'document': 'fas fa-file-alt',
+    'folder': 'fas fa-folder',
+    'build': 'fas fa-tools',
+    'security': 'fas fa-shield-alt',
+    'key': 'fas fa-key',
+    'admin': 'fas fa-user-shield',
+    'group': 'fas fa-users-cog',
+    'business': 'fas fa-briefcase',
+    'location': 'fas fa-map-marker-alt',
+    'map': 'fas fa-map',
+    'schedule': 'fas fa-calendar-alt',
+    'notifications': 'fas fa-bell',
+    'email': 'fas fa-envelope',
+    'cloud': 'fas fa-cloud',
+    'code': 'fas fa-code',
+    'cart': 'fas fa-shopping-cart',
+    'payments': 'fas fa-credit-card',
+    'bank': 'fas fa-university',
+    'trending': 'fas fa-chart-line',
+    'restaurant': 'fas fa-utensils',
+    'pos': 'fas fa-cash-register',
+    'category': 'fas fa-tags',
+    'layers': 'fas fa-layer-group',
+    'support': 'fas fa-life-ring',
+    'report': 'fas fa-file-invoice-dollar',
+    'pie': 'fas fa-chart-pie',
+    'link': 'fas fa-link',
+
+    // New icon options
+    'user': 'fas fa-user',
+    'bell': 'fas fa-bell',
+    'search': 'fas fa-search',
+    'trash': 'fas fa-trash',
+    'edit': 'fas fa-edit',
+    'phone': 'fas fa-phone',
+    'globe': 'fas fa-globe',
+    'refresh': 'fas fa-sync-alt',
+    'database': 'fas fa-database',
+    'gift': 'fas fa-gift',
+    'calculator': 'fas fa-calculator',
+    'adjustments': 'fas fa-sliders-h',
+
+    // POS/retail icon mappings
+    'barcode': 'fas fa-barcode',
+    'cash-register': 'fas fa-cash-register',
+    'printer': 'fas fa-print',
+    'ticket': 'fas fa-ticket-alt',
+    'wallet': 'fas fa-wallet',
+    'vault': 'fas fa-shield-alt',
+    'archive': 'fas fa-archive',
+    'badge': 'fas fa-award',
+    'clipboard-list': 'fas fa-clipboard-list',
+    'terminal': 'fas fa-terminal',
+    'user-group': 'fas fa-users',
+    'wifi': 'fas fa-wifi',
+    'scale': 'fas fa-balance-scale',
+    'building-office': 'fas fa-building',
+    'cube': 'fas fa-cube',
+    'lock-open': 'fas fa-lock-open',
+    'identification': 'fas fa-id-card',
+
+    // Restaurant icon mappings
+    'utensils': 'fas fa-utensils',
+    'kitchen': 'fas fa-fire',
+    'beverage': 'fas fa-glass-martini-alt',
+    'cake': 'fas fa-birthday-cake',
+    'table': 'fas fa-table',
+    'meals': 'fas fa-hamburger',
+    'dining-menu': 'fas fa-book-open',
+    'items': 'fas fa-list'
   };
 
   constructor(
@@ -340,6 +420,6 @@ private expandActiveMenu(): void {
 
   logout(): void {
     this.authService.logout();
-    this.router.navigate(["/login"]);
+    this.router.navigate(["/auth/login"]);
   }
 }

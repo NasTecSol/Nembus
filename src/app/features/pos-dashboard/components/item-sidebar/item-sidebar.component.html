@@ -18,7 +18,7 @@
   <!-- HEADER (always visible)                      -->
   <!-- ════════════════════════════════════════════ -->
   <div class="shrink-0 flex items-center justify-between px-3 py-3"
-       style="background:#0F172B; border-bottom:1px solid rgba(255,255,255,0.06);">
+       style="background: linear-gradient(135deg, #0F172B 0%, #163352 60%, #009689 100%); border-bottom:1px solid rgba(255,255,255,0.06);">
     <div class="flex items-center gap-2.5 min-w-0">
       <div class="relative shrink-0">
         <!-- Prominent theme-accented cart icon box -->
@@ -270,8 +270,7 @@
                 [disabled]="!cart.customer?.name || isCheckingOut"
                 [class.opacity-40]="!cart.customer?.name || isCheckingOut"
                 [class.cursor-not-allowed]="!cart.customer?.name || isCheckingOut"
-                class="flex-1 h-10 rounded-xl font-bold text-xs text-white flex items-center justify-center gap-2 transition-all hover:opacity-90 active:scale-98 shadow-md"
-                style="background:linear-gradient(135deg,#0F172B 0%,#163352 60%,#009689 100%);">
+                class="flex-1 h-10 rounded-xl font-bold text-xs text-white flex items-center justify-center gap-2 transition-all shadow-md btn-pos-gradient">
           <ng-container *ngIf="!isCheckingOut">
             <span>{{ 'POS.CART.PROCEED_PAYMENT' | translate }}</span>
             <i class="fas fa-arrow-right text-xs shrink-0 rtl:rotate-180"></i>
@@ -311,8 +310,7 @@
           {{ 'POS.CART.CANCEL' | translate }}
         </button>
         <button (click)="proceedToPayment()"
-                class="px-5 py-2.5 rounded-lg text-sm font-bold text-white hover:opacity-90 transition-colors"
-                style="background:#0F172B;">
+                class="px-5 py-2.5 rounded-lg text-sm font-bold text-white transition-colors btn-pos-gradient">
           {{ 'POS.CART.YES_CHECKOUT' | translate }}
         </button>
       </div>

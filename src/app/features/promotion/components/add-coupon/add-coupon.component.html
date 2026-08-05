@@ -1,162 +1,182 @@
-<div class="container mb-10 px-3 py-1">
-  <!-- Header -->
-  <div class="mb-3 flex items-center gap-3">
-    <div>
-      <button (click)="goBack()">
-        <i class="fa fa-circle-chevron-left btn-back"></i>
+<div class="bofc-theme p-4 md:p-8 w-full max-w-7xl mx-auto">
+  <!-- Header & Top Buttons -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between mb-8">
+    <div class="mb-4 md:mb-0">
+      <!-- <div class="text-xs text-gray-border font-semibold mb-2 uppercase tracking-wider flex items-center gap-2">
+        <span class="cursor-pointer hover:text-primary transition" (click)="goBack()">PROMOTIONS</span>
+        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+        <span class="cursor-pointer hover:text-primary transition">COUPON MANAGEMENT</span>
+        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+        <span class="text-primary font-bold">GENERATE BATCH</span>
+      </div> -->
+      <h2 class="text-3xl font-extrabold text-primary mb-1">Generate Coupon Batch</h2>
+      <p class="text-gray-border text-sm">Create and configure large-scale sets of unique discount codes.</p>
+    </div>
+    
+    <div class="flex gap-3">
+      <button  class="px-5 py-2.5 rounded-lg border border-gray-light2 text-primary font-semibold bg-white hover:bg-gray-light3 transition shadow-sm text-sm">
+        Cancel
+      </button>
+      <button class="flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-selectedobj text-white font-semibold hover:bg-selectedobj/90 transition shadow-sm text-sm">
+        <i class="fa-solid fa-wand-magic-sparkles"></i>
+        Generate Batch
       </button>
     </div>
-    <h2 translate>PROMOTIONS.CREATE_COUPON</h2>
   </div>
 
-  <!-- Card -->
-  <div class="dashboard-card custom-shadow border-1 border-black/5 px-5 py-4">
-    <div class="flex min-h-screen flex-col justify-between">
-      <!-- Form -->
-      <div>
-        <h3 class="text-primary-lg" translate>PROMOTIONS.COUPON</h3>
-        <form class="mb-2 flex-grow">
-          <!-- Row 1 -->
-          <div class="add-coupon-row">
-            <div class="form-group">
-              <label translate>PROMOTIONS.NAME</label>
-              <input
-                class="input general-input"
-                type="number"
-                placeholder="{{ 'PROMOTIONS.ENTER' | translate }}"
-                required
-              />
-            </div>
-
-            <div class="form-group">
-              <label translate>PROMOTIONS.CODE</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected>
-                  {{ "PROMOTIONS.SELECT" | translate }}
-                </option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label translate>PROMOTIONS.VOUCHER_TYPE</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected>
-                  {{ "PROMOTIONS.SELECT" | translate }}
-                </option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label translate>PROMOTIONS.OWNER</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected>
-                  {{ "PROMOTIONS.SELECT" | translate }}
-                </option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label translate>PROMOTIONS.REBATE</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected>
-                  {{ "PROMOTIONS.SELECT" | translate }}
-                </option>
-              </select>
-            </div>
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Left Column (Form) -->
+    <div class="lg:col-span-2 flex flex-col gap-6">
+      
+      <!-- Batch Configuration -->
+      <div class="bg-white rounded-xl border border-gray-light2 p-6 shadow-sm">
+        <div class="flex items-center gap-2 mb-6">
+          <i class="fa-solid fa-sliders text-selectedobj text-lg"></i>
+          <h3 class="text-lg font-bold text-primary">Batch Configuration</h3>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
+          <div>
+            <label class="block text-sm font-semibold text-gray-border mb-2">Batch Name</label>
+            <input type="text" placeholder="e.g., Summer Sale 2024 - Newsletter" class="w-full px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm bg-gray-light3">
           </div>
-
-          <!-- Row 2 -->
-          <div class="add-coupon-row">
-            <div class="form-group">
-              <label translate>PROMOTIONS.FORM_OF_PAYMENT</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected>
-                  {{ "PROMOTIONS.SELECT" | translate }}
-                </option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label translate>PROMOTIONS.VALUE</label>
-              <input
-                class="input general-input"
-                type="text"
-                placeholder="{{ 'PROMOTIONS.ENTER' | translate }}"
-              />
-            </div>
-
-            <div class="form-group">
-              <label translate>PROMOTIONS.EXPIRY_DATE</label>
-              <input
-                class="input general-input"
-                type="date"
-                placeholder="{{ 'PROMOTIONS.ENTER' | translate }}"
-              />
-            </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-border mb-2">Quantity</label>
+            <input type="number" placeholder="1000" class="w-full px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm bg-gray-light3">
           </div>
-
-          <!-- Row 3 -->
-          <div class="add-coupon-row">
-            <div class="form-group md:col-span-2">
-              <label translate>PROMOTIONS.DESCRIPTION</label>
-              <input
-                class="input general-input"
-                type="text"
-                placeholder="{{ 'PROMOTIONS.COMMENT' | translate }}"
-              />
-            </div>
-
-            <div class="form-group">
-              <label translate>PROMOTIONS.CREATION_DATE</label>
-              <input
-                class="input general-input"
-                type="date"
-                placeholder="{{ 'PROMOTIONS.ENTER' | translate }}"
-              />
-            </div>
+        </div>
+        
+        <div>
+          <label class="block text-sm font-semibold text-gray-border mb-2">Link to Promotion</label>
+          <div class="relative">
+            <select class="w-full appearance-none px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm text-primary cursor-pointer bg-gray-light3">
+              <option>Seasonal Clearance - 15% OFF</option>
+            </select>
+            <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-light text-xs pointer-events-none"></i>
           </div>
-
-          <!-- Row 4 -->
-          <div class="add-coupon-row">
-            <div class="form-group">
-              <label translate>PROMOTIONS.CREATED_BY_OPERATOR</label>
-              <input
-                class="input general-input"
-                type="number"
-                placeholder="{{ 'PROMOTIONS.ENTER' | translate }}"
-                required
-              />
-            </div>
-
-            <div class="form-group">
-              <label translate>PROMOTIONS.CREATED_BY_POS</label>
-              <input
-                class="input general-input"
-                type="number"
-                placeholder="{{ 'PROMOTIONS.ENTER' | translate }}"
-                required
-              />
-            </div>
-
-            <div class="form-group">
-              <label translate>PROMOTIONS.TIMES_USED</label>
-              <input
-                class="input general-input"
-                type="number"
-                placeholder="{{ 'PROMOTIONS.ENTER' | translate }}"
-                required
-              />
-            </div>
-          </div>
-        </form>
+        </div>
       </div>
 
-      <!-- Submit Button -->
-      <div class="my-8 flex justify-center">
-        <button (click)="submit()" class="btn-submit">
-          <span translate>PROMOTIONS.SAVE_CHANGES</span>
-        </button>
+      <!-- Code Format -->
+      <div class="bg-white rounded-xl border border-gray-light2 p-6 shadow-sm">
+        <div class="flex items-center gap-2 mb-6">
+          <i class="fa-solid fa-font text-selectedobj text-lg"></i>
+          <h3 class="text-lg font-bold text-primary">Code Format</h3>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
+          <div>
+            <label class="block text-sm font-semibold text-gray-border mb-2">Prefix</label>
+            <input type="text" placeholder="SUM-" class="w-full px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm bg-gray-light3">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-border mb-2">Suffix</label>
+            <input type="text" placeholder="-24" class="w-full px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm bg-gray-light3">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div>
+            <label class="block text-sm font-semibold text-gray-border mb-2">Code Length (Random Part)</label>
+            <input type="number" placeholder="8" class="w-full px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm bg-gray-light3">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-border mb-2">Character Set</label>
+            <div class="relative">
+              <select class="w-full appearance-none px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm text-primary cursor-pointer bg-gray-light3">
+                <option>Alphanumeric (A-Z, 0-9)</option>
+              </select>
+              <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-light text-xs pointer-events-none"></i>
+            </div>
+          </div>
+        </div>
       </div>
+
+      <!-- Usage & Expiry -->
+      <div class="bg-white rounded-xl border border-gray-light2 p-6 shadow-sm">
+        <div class="flex items-center gap-2 mb-6">
+          <i class="fa-solid fa-stopwatch text-selectedobj text-lg"></i>
+          <h3 class="text-lg font-bold text-primary">Usage & Expiry</h3>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-2">
+          <div>
+            <label class="block text-sm font-semibold text-gray-border mb-2">Usage Limit per Coupon</label>
+            <input type="number" placeholder="1" class="w-full px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm bg-gray-light3">
+            <p class="text-xs text-gray-light mt-2">Times an individual code can be redeemed.</p>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-border mb-2">Expiry Date</label>
+            <input type="date" placeholder="mm/dd/yyyy" class="w-full px-4 py-2 border border-gray-light2 rounded-lg outline-none text-gray-border focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm bg-gray-light3">
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right Column (Sidebar) -->
+    <div class="flex flex-col gap-6">
+      
+      <!-- Live Preview -->
+      <div class="bg-primary rounded-xl p-6 text-white shadow-lg flex flex-col h-full">
+        <div class="flex items-center gap-2 mb-6">
+          <i class="fa-regular fa-eye text-selectedobj text-lg"></i>
+          <h3 class="text-lg font-bold text-white">Live Preview</h3>
+        </div>
+        
+        <p class="text-xs font-bold text-gray-light mb-4 tracking-wider">SAMPLE GENERATED CODES</p>
+        
+        <div class="flex flex-col gap-3 mb-8">
+          <div class="flex items-center justify-between bg-white/5 border border-white/10 p-3.5 rounded-lg">
+            <span class="text-selectedobj font-mono font-bold tracking-widest text-sm">SUM-8XJ2K9L4-24</span>
+            <i class="fa-regular fa-copy text-gray-light hover:text-white cursor-pointer transition"></i>
+          </div>
+          <div class="flex items-center justify-between bg-white/5 border border-white/10 p-3.5 rounded-lg">
+            <span class="text-selectedobj font-mono font-bold tracking-widest text-sm">SUM-P3M7Q5N1-24</span>
+            <i class="fa-regular fa-copy text-gray-light hover:text-white cursor-pointer transition"></i>
+          </div>
+          <div class="flex items-center justify-between bg-white/5 border border-white/10 p-3.5 rounded-lg">
+            <span class="text-selectedobj font-mono font-bold tracking-widest text-sm">SUM-B9W4V0X7-24</span>
+            <i class="fa-regular fa-copy text-gray-light hover:text-white cursor-pointer transition"></i>
+          </div>
+        </div>
+        
+        <div class="border-t border-white/10 pt-6 mt-auto">
+          <div class="flex justify-between items-center mb-3">
+            <span class="text-sm text-gray-light">Total Codes</span>
+            <span class="font-bold">1,000</span>
+          </div>
+          <div class="flex justify-between items-center mb-3">
+            <span class="text-sm text-gray-light">Estimated Size</span>
+            <span class="font-bold">24.5 KB</span>
+          </div>
+          <div class="flex justify-between items-center mb-6">
+            <span class="text-sm text-gray-light">Redemption Potential</span>
+            <span class="font-bold text-emerald">1,000 total uses</span>
+          </div>
+          
+          <div class="bg-selectedobj/10 border border-selectedobj/30 p-4 rounded-lg flex gap-3 items-start">
+            <i class="fa-solid fa-circle-info text-selectedobj mt-0.5"></i>
+            <p class="text-xs text-white/80 leading-relaxed">
+              Codes are guaranteed unique within this batch. NEMBUS collision-prevention is active.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Module Health -->
+      <div class="bg-selectedobj/10 border border-selectedobj/20 rounded-xl p-5">
+        <div class="flex items-center gap-2 mb-4">
+          <i class="fa-solid fa-microchip text-primary text-sm"></i>
+          <h4 class="font-bold text-primary">Module Health</h4>
+        </div>
+        
+        <div class="w-full h-2.5 bg-gray-light2 rounded-full overflow-hidden mb-3">
+          <div class="h-full bg-selectedobj w-[85%] rounded-full"></div>
+        </div>
+        <p class="text-xs text-gray-border">85% of monthly coupon quota used.</p>
+      </div>
+      
     </div>
   </div>
 </div>

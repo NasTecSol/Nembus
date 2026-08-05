@@ -27,6 +27,7 @@ interface HistoricalSessionRow {
   transactionCount: number;
   status: 'open' | 'closed';
   closingNote?: string;
+  metadata?: any;
 }
 
 @Component({
@@ -158,25 +159,29 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
         const promises = this.cashiersList.map(async (cashier) => {
           try {
             const data = await this.cashierSessionService.getCashierSessionHistory(cashier.id, startDate, endDate);
-            return data.map(s => ({
-              id: s.id || s.session_id,
-              sessionNumber: s.session_number || `SES-${s.id}`,
-              cashierId: cashier.id,
-              cashierCode: cashier.cashier_code,
-              userId: cashier.user_id,
-              username: cashier.username,
-              email: cashier.email || '',
-              openedAt: s.opening_time || s.opened_at,
-              closedAt: s.closing_time || s.closed_at,
-              openingBalance: parseFloat(s.opening_balance) || 0,
-              closingBalance: s.closing_balance !== null ? parseFloat(s.closing_balance) : null,
-              expectedBalance: s.expected_balance !== null ? parseFloat(s.expected_balance) : null,
-              variance: s.variance !== null ? parseFloat(s.variance) : null,
-              totalSales: parseFloat(s.total_sales) || 0,
-              transactionCount: parseInt(s.transaction_count) || 0,
-              status: s.status || 'closed',
-              closingNote: s.closing_note || ''
-            }));
+            return data.map(s => {
+              const meta = this.decodeMetadata(s.metadata);
+              return {
+                id: s.id || s.session_id,
+                sessionNumber: s.session_number || `SES-${s.id}`,
+                cashierId: cashier.id,
+                cashierCode: cashier.cashier_code,
+                userId: cashier.user_id,
+                username: cashier.username,
+                email: cashier.email || '',
+                openedAt: s.opening_time || s.opened_at,
+                closedAt: s.closing_time || s.closed_at,
+                openingBalance: parseFloat(s.opening_balance) || 0,
+                closingBalance: s.closing_balance !== null ? parseFloat(s.closing_balance) : null,
+                expectedBalance: s.expected_balance !== null ? parseFloat(s.expected_balance) : null,
+                variance: s.variance !== null ? parseFloat(s.variance) : null,
+                totalSales: parseFloat(s.total_sales) || 0,
+                transactionCount: parseInt(s.transaction_count) || 0,
+                status: s.status || 'closed',
+                closingNote: meta?.closing_note || s.closing_note || '',
+                metadata: meta
+              };
+            });
           } catch (e) {
             console.warn(`Error loading sessions for cashier ${cashier.id}:`, e);
             return [];
@@ -190,25 +195,29 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
         if (cashier) {
           try {
             const data = await this.cashierSessionService.getCashierSessionHistory(cashier.id, startDate, endDate);
-            sessions = data.map(s => ({
-              id: s.id || s.session_id,
-              sessionNumber: s.session_number || `SES-${s.id}`,
-              cashierId: cashier.id,
-              cashierCode: cashier.cashier_code,
-              userId: cashier.user_id,
-              username: cashier.username,
-              email: cashier.email || '',
-              openedAt: s.opening_time || s.opened_at,
-              closedAt: s.closing_time || s.closed_at,
-              openingBalance: parseFloat(s.opening_balance) || 0,
-              closingBalance: s.closing_balance !== null ? parseFloat(s.closing_balance) : null,
-              expectedBalance: s.expected_balance !== null ? parseFloat(s.expected_balance) : null,
-              variance: s.variance !== null ? parseFloat(s.variance) : null,
-              totalSales: parseFloat(s.total_sales) || 0,
-              transactionCount: parseInt(s.transaction_count) || 0,
-              status: s.status || 'closed',
-              closingNote: s.closing_note || ''
-            }));
+            sessions = data.map(s => {
+              const meta = this.decodeMetadata(s.metadata);
+              return {
+                id: s.id || s.session_id,
+                sessionNumber: s.session_number || `SES-${s.id}`,
+                cashierId: cashier.id,
+                cashierCode: cashier.cashier_code,
+                userId: cashier.user_id,
+                username: cashier.username,
+                email: cashier.email || '',
+                openedAt: s.opening_time || s.opened_at,
+                closedAt: s.closing_time || s.closed_at,
+                openingBalance: parseFloat(s.opening_balance) || 0,
+                closingBalance: s.closing_balance !== null ? parseFloat(s.closing_balance) : null,
+                expectedBalance: s.expected_balance !== null ? parseFloat(s.expected_balance) : null,
+                variance: s.variance !== null ? parseFloat(s.variance) : null,
+                totalSales: parseFloat(s.total_sales) || 0,
+                transactionCount: parseInt(s.transaction_count) || 0,
+                status: s.status || 'closed',
+                closingNote: meta?.closing_note || s.closing_note || '',
+                metadata: meta
+              };
+            });
           } catch (e) {
             console.error(`Error loading sessions for cashier ${cashier.id}:`, e);
           }
@@ -285,6 +294,23 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
   formatDateTimeFull(dateStr?: string | null): string {
     if (!dateStr) return '';
     return `${this.formatDate(dateStr)} ${this.formatTime(dateStr)}`;
+  }
+
+  decodeMetadata(metadata: any): any {
+    if (!metadata || typeof metadata !== 'string') {
+      return {};
+    }
+    try {
+      const decoded = atob(metadata);
+      return JSON.parse(decoded);
+    } catch (e) {
+      try {
+        return JSON.parse(metadata);
+      } catch (e2) {
+        console.warn('Failed to parse session metadata:', metadata);
+        return {};
+      }
+    }
   }
 
   goBack(): void {

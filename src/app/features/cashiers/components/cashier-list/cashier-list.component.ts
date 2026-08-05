@@ -298,7 +298,34 @@ export class CashierListComponent implements OnInit, OnDestroy {
     }
 
     // 2. Fetch/Generate mock session history for this cashier via centralized service
-    const historyRows = await this.cashierSessionService.getCashierSessionHistory(cashier.id);
+    const rawHistory = await this.cashierSessionService.getCashierSessionHistory(cashier.id);
+    const historyRows = rawHistory.map((s: any) => {
+      let meta: any = {};
+      if (s.metadata && typeof s.metadata === 'string') {
+        try {
+          meta = JSON.parse(atob(s.metadata));
+        } catch (e) {
+          try {
+            meta = JSON.parse(s.metadata);
+          } catch (e2) {}
+        }
+      }
+      return {
+        id: s.id || s.session_id,
+        sessionNumber: s.session_number || `SES-${s.id}`,
+        openedAt: s.opening_time || s.opened_at,
+        closedAt: s.closing_time || s.closed_at,
+        openingBalance: parseFloat(s.opening_balance) || 0,
+        closingBalance: s.closing_balance !== null ? parseFloat(s.closing_balance) : null,
+        expectedBalance: s.expected_balance !== null ? parseFloat(s.expected_balance) : null,
+        variance: s.variance !== null ? parseFloat(s.variance) : null,
+        totalSales: parseFloat(s.total_sales) || 0,
+        transactionCount: parseInt(s.transaction_count) || 0,
+        status: s.status || 'closed',
+        closingNote: meta?.closing_note || s.closing_note || '',
+        metadata: meta
+      };
+    });
 
     // If there is an active session, prepend it to history list as "Open"
     if (this.cashierActiveSession) {
@@ -313,7 +340,9 @@ export class CashierListComponent implements OnInit, OnDestroy {
         variance: null,
         totalSales: this.cashierActiveSession.salesRevenue,
         transactionCount: this.cashierActiveSession.transactionCount || 0,
-        status: 'open'
+        status: 'open',
+        closingNote: '',
+        metadata: {}
       });
     }
 

@@ -323,7 +323,7 @@ interface SessionSummary {
             <button
               (click)="onPrintSummary()"
               [disabled]="isPrintingSummary"
-              class="flex-1 bg-primary text-white px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+              class="flex-1 text-white px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap btn-pos-gradient"
             >
               <i class="fas" [class.fa-print]="!isPrintingSummary" [class.fa-spinner]="isPrintingSummary" [class.animate-spin]="isPrintingSummary"></i>
               <span>{{ isPrintingSummary ? 'Printing...' : ('POS.CLOSE_SESSION.PRINT_SUMMARY' | translate) }}</span>

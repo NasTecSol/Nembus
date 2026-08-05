@@ -13,3 +13,22 @@
 :is(html.pos-theme, html.bofc-theme) .btn-submit {
   border: none !important;
 }
+
+/* POS Unified Premium Gradient Styling (Static background) */
+.bg-pos-gradient {
+  background: linear-gradient(135deg, #0F172B 0%, #163352 60%, #009689 100%) !important;
+}
+
+/* POS Unified Premium Gradient Button (Interactive) */
+.btn-pos-gradient {
+  background: linear-gradient(135deg, #0F172B 0%, #163352 60%, #009689 100%) !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.btn-pos-gradient:hover:not(:disabled) {
+  opacity: 0.95;
+  filter: brightness(1.08);
+  box-shadow: 0 4px 14px rgba(15, 23, 43, 0.22);
+}
+.btn-pos-gradient:active:not(:disabled) {
+  transform: scale(0.97);
+}

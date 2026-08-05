@@ -99,7 +99,7 @@
                      text-white shadow-lg transition-all duration-300 hover:scale-105 active:scale-95 ms-1.5"
               [style.background]="isCartVisible
                 ? 'linear-gradient(135deg, #ef4444, #dc2626)'
-                : 'linear-gradient(135deg, #0F172B 0%, #1e3a5f 60%, #009689 100%)'"
+                : 'linear-gradient(135deg, #0F172B 0%, #163352 60%, #009689 100%)'"
               [title]="isCartVisible ? 'Close Cart' : 'Open Cart'"
             >
               <i class="fa text-sm" [ngClass]="isCartVisible ? 'fa-times' : 'fa-shopping-cart'"></i>
@@ -318,7 +318,7 @@
                 [disabled]="product.stockQuantity <= 0"
                 [class.opacity-50]="product.stockQuantity <= 0"
                 class="flex-[2] flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold text-white
-                       bg-primary hover:bg-opacity-90 transition-colors rounded-be-2xl">
+                       transition-colors rounded-be-2xl btn-pos-gradient">
                 <i class="fas fa-cart-plus text-[11px]"></i>
                 {{ 'POS.ITEMS_GRID.ADD_TO_CART' | translate }}
               </button>
@@ -684,8 +684,7 @@
           (click)="addFromDetail()"
           [disabled]="!canAddToCart()"
           [class.opacity-50]="!canAddToCart()"
-          class="w-full py-3.5 bg-primary text-white font-bold rounded-2xl flex items-center justify-center gap-2
-                 hover:bg-opacity-90 transition-all hover:shadow-lg disabled:cursor-not-allowed">
+          class="w-full py-3.5 text-white font-bold rounded-2xl flex items-center justify-center gap-2 transition-all disabled:cursor-not-allowed btn-pos-gradient">
           <i class="fas fa-cart-plus text-base"></i>
           <span *ngIf="!hasVariants() || selectedDetailVariant">
             {{ 'POS.ITEMS_GRID.ADD_TO_CART' | translate }} ({{ detailQty }})
@@ -896,7 +895,7 @@
         [disabled]="!selectedPackage"
         [class.opacity-50]="!selectedPackage"
         [class.cursor-not-allowed]="!selectedPackage"
-        class="h-10 flex-1 px-4 bg-primary text-white rounded-xl text-xs sm:text-sm font-bold transition-all hover:bg-primary/90 shadow-md flex items-center justify-center gap-2">
+        class="h-10 flex-1 px-4 text-white rounded-xl text-xs sm:text-sm font-bold transition-all shadow-md flex items-center justify-center gap-2 btn-pos-gradient">
         <i class="fas fa-cart-plus text-xs sm:text-sm"></i>
         <span>{{ 'POS.ITEMS_GRID.ADD_TO_CART' | translate }}</span>
       </button>
