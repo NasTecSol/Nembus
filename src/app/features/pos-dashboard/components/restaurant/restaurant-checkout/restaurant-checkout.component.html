@@ -131,7 +131,7 @@
     <button 
       (click)="completeSettlement()"
       [disabled]="isProcessing || (selectedPaymentMethod === 'cash' && !isTenderedSufficient)"
-      class="flex-1 rounded-xl bg-primary py-3.5 text-base font-bold text-white hover:bg-primary/90 shadow-md disabled:opacity-40 transition-all flex items-center justify-center gap-2">
+      class="flex-1 rounded-xl py-3.5 text-base font-bold text-white shadow-md disabled:opacity-40 transition-all flex items-center justify-center gap-2 btn-pos-gradient">
       <i class="fas fa-check-circle text-lg" [class.animate-spin]="isProcessing"></i>
       <span>COMPLETE & SETTLE ORDER • SAR {{ (orderState?.totalAmount || 0).toFixed(2) }}</span>
     </button>

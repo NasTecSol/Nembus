@@ -166,26 +166,7 @@
         </a>
       </div>
 
-      <!-- Dynamic Price List Tabs (Retail/Wholesale/Promotional — hidden in restaurant mode) -->
-      <div
-        *ngIf="!isDashboardHomeRoute && activeTab === 'items' && priceListTabs.length > 0 && !isRestaurantMode"
-        role="tablist"
-        class="flex items-center h-9 sm:h-9.5 rounded-lg border border-primary/30 overflow-hidden bg-white text-xs font-medium shrink-0"
-      >
-        <button
-          *ngFor="let priceListTab of priceListTabs; let isLast = last"
-          role="tab"
-          class="h-full px-2 sm:px-2.5 flex items-center justify-center transition-colors"
-          [ngClass]="{
-            'bg-primary text-white': isPriceListTabActive(priceListTab),
-            'text-primary hover:bg-gray-100': !isPriceListTabActive(priceListTab),
-            'border-e border-primary/20': !isLast
-          }"
-          (click)="setPriceListTab(priceListTab)"
-        >
-          <span>{{ priceListTab.label }}</span>
-        </button>
-      </div>
+
 
       <!-- Scan Tab (Icon-only below 979px) -->
       <div role="tablist" class="flex items-center h-9 sm:h-9.5 rounded-lg border border-primary/30 overflow-hidden bg-white text-xs sm:text-sm font-medium shrink-0">

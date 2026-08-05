@@ -82,7 +82,7 @@
       <button
         (click)="onRetry()"
         [disabled]="state.isRetrying"
-        class="w-full rounded-xl bg-primary py-3 text-xs font-bold text-white hover:bg-primary/90 shadow-md transition-all flex items-center justify-center gap-2">
+        class="w-full rounded-xl py-3 text-xs font-bold text-white shadow-md transition-all flex items-center justify-center gap-2 btn-pos-gradient">
         <i class="fas fa-sync-alt text-xs" [class.animate-spin]="state.isRetrying"></i>
         <span>{{ state.isRetrying ? ('PRINTER_MODAL.RETRYING' | translate) : ('PRINTER_MODAL.TRY_AGAIN' | translate) }}</span>
       </button>
@@ -262,7 +262,7 @@
 
       <button
         (click)="onProceed()"
-        class="flex-1 rounded-xl bg-primary py-3 text-xs font-bold text-white hover:bg-primary/90 shadow-md transition-all flex items-center justify-center gap-2">
+        class="flex-1 rounded-xl py-3 text-xs font-bold text-white shadow-md transition-all flex items-center justify-center gap-2 btn-pos-gradient">
         <i class="fas fa-check-circle text-xs"></i>
         <span>{{ 'PRINTER_MODAL.PROCEED' | translate }}</span>
       </button>

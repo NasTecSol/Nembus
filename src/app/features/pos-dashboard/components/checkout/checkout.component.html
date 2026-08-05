@@ -68,8 +68,8 @@
             <button
               *ngFor="let option of paymentOptions"
               (click)="selectPaymentMethod(option)"
-              [class.border-primary]="isPaymentMethodSelected(option)"
-              [class.bg-primary]="isPaymentMethodSelected(option)"
+              [class.border-transparent]="isPaymentMethodSelected(option)"
+              [class.bg-pos-gradient]="isPaymentMethodSelected(option)"
               [class.border-gray-300]="!isPaymentMethodSelected(option)"
               [class.bg-white]="!isPaymentMethodSelected(option)"
               class="border-2 rounded-xl p-3 lg:p-4 hover:shadow-sm transition-all flex flex-col items-center justify-center gap-1.5 min-h-[80px] lg:min-h-[96px]">
@@ -185,7 +185,7 @@
             [disabled]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder"
             [class.opacity-50]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder"
             [class.cursor-not-allowed]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder"
-            class="w-full h-12 lg:h-14 bg-primary hover:bg-primary/90 text-white font-bold rounded-xl transition-all shadow-md text-xs sm:text-sm lg:text-base flex items-center justify-center gap-2">
+            class="w-full h-12 lg:h-14 text-white font-bold rounded-xl transition-all shadow-md text-xs sm:text-sm lg:text-base flex items-center justify-center gap-2 btn-pos-gradient">
             <ng-container *ngIf="!isCompletingOrder">
               <i class="fas fa-check-circle text-base sm:text-lg lg:text-xl"></i>
               <span>{{ 'POS.CHECKOUT.COMPLETE_ORDER' | translate }}</span>

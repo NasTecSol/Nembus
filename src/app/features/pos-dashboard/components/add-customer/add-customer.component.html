@@ -151,7 +151,7 @@
        *ngIf="isAddCustomer"
        type="submit"
        [disabled]="customerFormRef.invalid || isLoading"
-       class="h-10 px-4 w-full bg-primary text-white font-semibold rounded-lg text-xs sm:text-sm hover:bg-primary/90 transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+       class="h-10 px-4 w-full text-white font-semibold rounded-lg text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 bg-pos-gradient"
     >
       <i *ngIf="isLoading" class="fas fa-circle-notch fa-spin"></i>
       <span>{{ isLoading ? ('POS.CUSTOMER.CREATING_CART' | translate) : ('POS.CUSTOMER.SAVE_START_CART' | translate) }}</span>
@@ -245,7 +245,7 @@
         (click)="saveGuestCustomer()"
         [disabled]="isGuestLoading || !guestForm.name.trim()"
         [class.opacity-50]="isGuestLoading || !guestForm.name.trim()"
-        class="h-10 flex-1 px-3 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm"
+        class="h-10 flex-1 px-3 text-white rounded-lg transition-colors text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm bg-pos-gradient"
       >
         <i *ngIf="isGuestLoading" class="fas fa-circle-notch fa-spin text-xs"></i>
         <span>{{ isGuestLoading ? ('POS.CUSTOMER.CREATING' | translate) : ('POS.CUSTOMER.CREATE_GUEST' | translate) }}</span>
