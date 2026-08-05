@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild, ElementRef } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AddCustomerComponent } from '../add-customer/add-customer.component';
@@ -7,6 +7,7 @@ import { DiscountsComponent } from '../discounts/discounts.component';
 import { ConfirmModalComponent } from '../confirm-modal/confirm-modal.component';
 import { AbandonedOrdersComponent } from '../abandoned-orders/abandoned-orders.component';
 import { Subject, takeUntil } from 'rxjs';
+import { CartUIService } from '../../../../core/services/cart-ui.service';
 import {
     CartStateModel,
     CustomerInfo,
@@ -41,6 +42,7 @@ import { TranslateModule } from '@ngx-translate/core';
     templateUrl: './item-sidebar.component.html',
 })
 export class ItemSidebarComponent implements OnInit, OnDestroy {
+    @ViewChild('cartItemsContainer') private cartItemsContainer?: ElementRef;
     public activeTab: any;
     public isCartView: boolean = true;
     public isCartModalVisible: boolean = false;
@@ -50,11 +52,25 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     /** True if the logged-in user has the customer_list permission */
     public canViewCustomerList: boolean = false;
 
-    public cart!: CartStateModel;
+    public cart: CartStateModel = {
+        items: [],
+        subTotal: 0,
+        taxAmount: 0,
+        totalAmount: 0,
+        totalQuantity: 0,
+        discount: 0
+    };
     public customer?: CustomerInfo;
     public abandonedCartsCount: number = 0;
 
+    // Keypad overlay
+    public keypadItem: CartItem | null = null;
+    public keypadValue: string = '';
+    public keypadVisible: boolean = false;
+    public keypadClosing: boolean = false;
+
     private destroy$ = new Subject<void>();
+    private prevItemsCount: number = 0;
 
     constructor(
         private store: Store,
@@ -62,30 +78,55 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         private toasty: ToastrService,
         private cartApi: CartApiService,
         private navPermission: NavPermissionService,
-        private translate: TranslateService
+        private translate: TranslateService,
+        private cartUIService: CartUIService
     ) {}
 
     ngOnInit() {
-        // Read permission once — no need to react to runtime changes
+        // Read permission once
         this.canCreateCustomer = this.navPermission.canCreateCustomer();
         this.canViewCustomerList = this.navPermission.hasAccess('customer_list');
         this.loadAbandonedCartsCount();
+
         this.store
             .select(CartState.selectCart)
             .pipe(takeUntil(this.destroy$))
             .subscribe((cart) => {
+                const newCount = cart?.items?.length ?? 0;
+                const isNewItemAdded = newCount > this.prevItemsCount;
+                this.prevItemsCount = newCount;
+
                 this.cart = cart;
                 if (this.cart && this.cart?.customer) {
                     this.customer = cart.customer;
                 }
-                console.log('Component received cart state:', {
-                  cartId: cart?.cartId,
-                  itemsCount: cart?.items?.length ?? 0,
-                  subTotal: cart?.subTotal,
-                  taxAmount: cart?.taxAmount,
-                  totalAmount: cart?.totalAmount,
-                });
+
+                if (isNewItemAdded) {
+                    this.scrollToBottom();
+                }
             });
+
+        // When the cart becomes visible, if no customer is selected yet,
+        // automatically open the customer selection panel
+        this.cartUIService.cartVisible$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(visible => {
+                if (visible && !this.cart?.customer?.name) {
+                    this.activeTab = 'customer';
+                    this.isCartView = false;
+                }
+            });
+    }
+
+    private scrollToBottom(): void {
+        setTimeout(() => {
+            if (this.cartItemsContainer?.nativeElement) {
+                this.cartItemsContainer.nativeElement.scrollTo({
+                    top: this.cartItemsContainer.nativeElement.scrollHeight,
+                    behavior: 'smooth'
+                });
+            }
+        }, 100);
     }
 
     async loadAbandonedCartsCount(): Promise<void> {
@@ -136,20 +177,82 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     toggleAbandonedOrdersView() {
         this.activeTab = 'abandoned_orders';
         this.isCartView = false;
-    }
-
-    /** Toggle back to cart view */
+    }    /** Toggle back to cart view */
     toggleCartView() {
-        this.activeTab = '';
-        this.isCartView = true;
+        if (!this.customer?.name) {
+            this.activeTab = 'customer';
+            this.isCartView = false;
+        } else {
+            this.activeTab = '';
+            this.isCartView = true;
+        }
     }
 
     /** Clear active tab (called by child components) */
     onClearActiveTab() {
-        this.activeTab = null;
-        this.isCartView = true;
+        if (!this.customer?.name) {
+            this.activeTab = 'customer';
+            this.isCartView = false;
+        } else {
+            this.activeTab = null;
+            this.isCartView = true;
+        }
         this.loadAbandonedCartsCount();
     }
+    // ─── Keypad Overlay ────────────────────────────────────────────────
+    openKeypad(item: CartItem): void {
+        this.keypadItem = item;
+        this.keypadValue = String(item.quantity);
+        this.keypadVisible = true;
+    }
+
+    closeKeypad(): void {
+        this.keypadClosing = true;
+        setTimeout(() => {
+            this.keypadVisible = false;
+            this.keypadClosing = false;
+            this.keypadItem = null;
+            this.keypadValue = '';
+        }, 280); // match CSS transition duration
+    }
+
+    keypadPress(digit: string): void {
+        if (this.keypadValue === '0') {
+            this.keypadValue = digit;
+        } else {
+            if (this.keypadValue.length < 4) {
+                this.keypadValue += digit;
+            }
+        }
+    }
+
+    keypadBackspace(): void {
+        this.keypadValue = this.keypadValue.slice(0, -1) || '0';
+    }
+
+    async keypadConfirm(): Promise<void> {
+        const qty = parseInt(this.keypadValue, 10);
+        if (!this.keypadItem || isNaN(qty) || qty < 1) {
+            this.closeKeypad();
+            return;
+        }
+        const item = this.keypadItem;
+        const delta = qty - item.quantity;  // delta from current qty
+        const updatedItem: CartItem = { ...item, quantity: qty };
+        this.store.dispatch(new UpdateItem(updatedItem));
+
+        // Persist to backend using delta quantity (same as +/- buttons)
+        try {
+            if (item.cartItemId && delta !== 0) {
+                await this.cartApi.updateCartItemQuantity(item.cartItemId, delta);
+            }
+        } catch (e) {
+            console.error('Keypad qty update failed', e);
+        }
+        this.triggerServerRefresh();
+        this.closeKeypad();
+    }
+    // ───────────────────────────────────────────────────────────────────
 
     /** Increase item quantity */
     async increaseItemQuantity(item: CartItem): Promise<void> {
@@ -238,6 +341,10 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         this.store.dispatch(new ClearCart());
         this.toasty.success(this.translate.instant('POS.TOAST.CART_CLEARED'));
         this.loadAbandonedCartsCount();
+        // Return to customer selection step after clearing
+        this.customer = undefined;
+        this.activeTab = 'customer';
+        this.isCartView = false;
     }
 
     /**

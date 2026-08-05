@@ -1,11 +1,26 @@
 <div class="mx-4" *ngIf="canAccessItems; else restrictedItemsGrid">
 
-  <!-- Dynamic Grid: Full width when cart closed, 75% when cart open -->
-  <div class="grid gap-5 items-start"
-       [ngClass]="isCartVisible ? 'grid-cols-4' : 'grid-cols-1'">
+  <style>
+    .cart-sidebar-col {
+      width: 360px;
+      opacity: 1;
+    }
+    @media (min-width: 1280px) {
+      .cart-sidebar-col {
+        width: 390px;
+      }
+    }
+    .cart-sidebar-col-closed {
+      width: 0 !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+  </style>
 
-    <!-- Products Column (Dynamic width) -->
-    <div [ngClass]="isCartVisible ? 'col-span-3' : 'col-span-full'">
+  <div class="flex items-start">
+
+    <!-- Products Column (Fills remaining space) -->
+    <div class="flex-1 min-w-0">
 
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <!-- CATEGORY NAVIGATION                                                -->
@@ -76,6 +91,27 @@
                      transition-colors shadow-sm">
               <i class="fas fa-chevron-right text-sm text-gray-600 rtl:rotate-180"></i>
             </button>
+
+            <!-- Cart Toggle Button — icon-only pill, right of category row -->
+            <button
+              (click)="openCartPanel()"
+              class="flex-shrink-0 relative flex items-center justify-center w-10 h-10 rounded-full
+                     text-white shadow-lg transition-all duration-300 hover:scale-105 active:scale-95 ms-1.5"
+              [style.background]="isCartVisible
+                ? 'linear-gradient(135deg, #ef4444, #dc2626)'
+                : 'linear-gradient(135deg, #0F172B 0%, #1e3a5f 60%, #009689 100%)'"
+              [title]="isCartVisible ? 'Close Cart' : 'Open Cart'"
+            >
+              <i class="fa text-sm" [ngClass]="isCartVisible ? 'fa-times' : 'fa-shopping-cart'"></i>
+              <span
+                *ngIf="cartItemCount > 0 && !isCartVisible"
+                class="absolute -top-1 -end-1 text-white rounded-full min-w-[18px] h-[18px]
+                       px-1 flex items-center justify-center text-[10px] font-extrabold shadow-md ring-2 ring-white"
+                style="background: #009689;"
+              >
+                {{ cartItemCount }}
+              </span>
+            </button>
           </div>
         </div>
 
@@ -139,7 +175,7 @@
         <!-- Loading State (Skeleton Loader) -->
         <div *ngIf="isLoading || isCategoriesLoading" 
              class="grid gap-3"
-             [ngClass]="isCartVisible ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'">
+             [ngClass]="isCartVisible ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'">
           <div *ngFor="let i of [1,2,3,4,5,6,7,8]" 
                class="relative bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col animate-pulse">
             <div class="flex gap-3 p-3 flex-1">
@@ -190,14 +226,14 @@
         <div
           *ngIf="!isLoading && !isCategoriesLoading && filteredProducts.length > 0; else noProducts"
           class="grid gap-3"
-          [ngClass]="isCartVisible ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'">
+          [ngClass]="isCartVisible ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'">
 
           <div
             *ngFor="let product of filteredProducts"
             class="relative bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col">
 
             <!-- Top-end badge strip (RTL-safe: end-2 instead of right-2) -->
-            <div class="absolute top-2 end-2 z-10 flex flex-row gap-1 flex-wrap justify-end">
+            <div class="absolute top-2 end-2 z-1 flex flex-row gap-1 flex-wrap justify-end">
               <span *ngIf="hasPromoPackage(product)"
                 class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-500 text-white shadow">
                 <i class="fas fa-fire-alt text-[8px]"></i> {{ 'POS.ITEMS_GRID.PROMO' | translate }}
@@ -240,9 +276,19 @@
                 <!-- Price + stock row -->
                 <div class="flex items-end justify-between mt-2">
                   <div>
-                    <p class="text-base font-extrabold text-primary leading-none">
-                      {{ getCurrency(product) }}&nbsp;{{ product.price }}
-                    </p>
+                    <div *ngIf="hasPromoPackage(product) && product.retail_price && product.retail_price > product.price"
+                      class="text-[11px] text-gray-400 line-through leading-none mb-0.5">
+                      {{ getCurrency(product) }}&nbsp;{{ product.retail_price }}
+                    </div>
+                    <div class="flex items-center gap-1">
+                      <p class="text-base font-extrabold text-primary leading-none">
+                        {{ getCurrency(product) }}&nbsp;{{ product.price }}
+                      </p>
+                      <span *ngIf="hasPromoPackage(product) && product.discount_percent"
+                        class="bg-rose-50 text-rose-700 border border-rose-200/80 text-[9px] font-semibold px-1.5 py-0.5 rounded-md leading-none">
+                        {{ product.discount_percent }}% OFF
+                      </span>
+                    </div>
                     <p class="text-[10px] text-gray-400 mt-0.5">
                       {{ product.stockQuantity }} {{ 'POS.ITEMS_GRID.AVAILABLE' | translate }}
                     </p>
@@ -288,10 +334,13 @@
       </div>
     </div>
 
-    <!-- Cart Sidebar Column (Conditional) -->
-    <div *ngIf="isCartVisible"
-         class="col-span-1 sticky top-0 self-start h-[calc(100vh-90px)]">
-      <app-item-sidebar></app-item-sidebar>
+    <!-- Cart Sidebar Column -->
+    <div class="cart-sidebar-col shrink-0 sticky top-0 self-start h-[calc(100vh-90px)] z-10 transition-all duration-300 ease-in-out overflow-hidden"
+         [class.cart-sidebar-col-closed]="!isCartVisible"
+         [style.margin-inline-start]="isCartVisible ? '20px' : '0'">
+      <div class="h-full w-[360px] xl:w-[390px]">
+        <app-item-sidebar></app-item-sidebar>
+      </div>
     </div>
   </div>
 </div>
@@ -468,56 +517,108 @@
       </div>
 
       <!-- Pricing Details (Packages) -->
-      <div class="px-6 py-4 border-b border-gray-100">
-        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">
-          <i class="fas fa-tags me-1"></i> {{ 'POS.ITEMS_GRID.PRICING_PACKAGES' | translate }}
+      <div class="px-6 py-4 border-b border-slate-100">
+        <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
+          <i class="fas fa-tags me-1 text-slate-400"></i> {{ 'POS.ITEMS_GRID.PRICING_PACKAGES' | translate }}
         </h3>
+
+        <!-- Modern Minimalist Segmented UOM Filter Tabs -->
+        <div *ngIf="getAvailableUomTabs(selectedDetailProduct).length > 1" class="bg-slate-100 p-1 rounded-xl border border-slate-200/60 flex gap-1 mb-3 overflow-x-auto scrollbar-hide">
+          <button
+            (click)="selectUomTab('ALL')"
+            [ngClass]="selectedUomTab === 'ALL' ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80 font-bold' : 'text-slate-600 hover:text-slate-900 font-medium'"
+            class="px-3 py-1 rounded-lg text-xs transition-all shrink-0">
+            All ({{ selectedDetailProduct.packages?.length || 0 }})
+          </button>
+          <button
+            *ngFor="let uom of getAvailableUomTabs(selectedDetailProduct)"
+            (click)="selectUomTab(uom)"
+            [ngClass]="selectedUomTab === uom ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80 font-bold' : 'text-slate-600 hover:text-slate-900 font-medium'"
+            class="px-3 py-1 rounded-lg text-xs transition-all flex items-center gap-1 shrink-0">
+            <span>{{ uom }}</span>
+            <span *ngIf="getUomConversionText(uom, selectedDetailProduct)"
+              class="text-[10px] text-slate-400 font-normal">
+              ({{ getUomConversionText(uom, selectedDetailProduct) }})
+            </span>
+          </button>
+        </div>
 
         <div class="flex flex-col gap-2">
           <div
-            *ngFor="let pkg of selectedDetailProduct.packages"
+            *ngFor="let pkg of getFilteredPackages(selectedDetailProduct)"
             (click)="setDetailPackage(pkg)"
-            [class.ring-2]="detailPackage === pkg"
-            [class.ring-primary]="detailPackage === pkg"
-            [class.bg-blue-50]="detailPackage === pkg"
-            class="rounded-xl border border-gray-200 px-4 py-3 cursor-pointer transition-all hover:border-primary hover:shadow-sm">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <!-- Type badge -->
-                <span [class]="getPkgTypeBadgeClass(pkg.price_list_type ?? '') + ' px-2 py-0.5 rounded text-[10px] font-bold border'">
-                  {{ (pkg.price_list_type ?? 'retail') | titlecase }}
-                </span>
-                <!-- UOM -->
-                <span class="text-sm font-semibold text-gray-800">{{ pkg.uom_name }} ({{ pkg.uom_code }})</span>
-                <span *ngIf="pkg.min_quantity > 1"
-                  class="text-[10px] text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">
-                  {{ 'POS.ITEMS_GRID.MIN' | translate }} {{ pkg.min_quantity }}
-                </span>
+            [class.ring-1]="detailPackage === pkg"
+            [class.ring-slate-800]="detailPackage === pkg"
+            [class.border-slate-800]="detailPackage === pkg"
+            [class.bg-slate-50]="detailPackage === pkg"
+            [class.border-slate-200]="detailPackage !== pkg"
+            class="rounded-2xl border px-4 py-3 cursor-pointer transition-all hover:border-slate-400 hover:shadow-xs bg-white">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-1 flex-wrap">
+                  <!-- Type badge -->
+                  <span *ngIf="(pkg.price_list_type ?? '') === 'promotional'"
+                    class="bg-amber-50 text-amber-700 border border-amber-200/80 px-2 py-0.5 rounded-md text-[10px] font-semibold flex items-center gap-1">
+                    <i class="fas fa-tag text-[9px] text-amber-500"></i>
+                    <span>{{ pkg.metadata?.promotion_name || pkg.price_list || 'Special Offer' }}</span>
+                  </span>
+                  <span *ngIf="(pkg.price_list_type ?? '') !== 'promotional'"
+                    class="bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md text-[10px] font-medium">
+                    {{ (pkg.price_list_type ?? 'retail') | titlecase }}
+                  </span>
+
+                  <!-- UOM -->
+                  <span class="text-sm font-bold text-slate-900">{{ pkg.uom_name }} ({{ pkg.uom_code }})</span>
+                  <span *ngIf="pkg.min_quantity > 1"
+                    class="text-[10px] text-slate-500 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-md font-medium">
+                    Min {{ pkg.min_quantity }}
+                  </span>
+                  <span *ngIf="getUomConversionText(pkg.uom_code, selectedDetailProduct)"
+                    class="text-[10px] font-mono text-slate-400 bg-slate-50 border border-slate-200/60 px-1.5 py-0.5 rounded-md">
+                    {{ getUomConversionText(pkg.uom_code, selectedDetailProduct) }}
+                  </span>
+                </div>
+                <p class="text-[10px] text-slate-400">{{ pkg.price_list_name }}</p>
               </div>
-              <!-- Price -->
-              <span class="text-base font-bold text-primary">
-                {{ pkg.currency_code || 'SAR' }}&nbsp;{{ pkg.price.toFixed(2) }}
-              </span>
+
+              <!-- Price & Discounts -->
+              <div class="text-end shrink-0">
+                <div *ngIf="getOriginalPrice(pkg, selectedDetailProduct)" class="text-xs text-slate-400 line-through font-normal">
+                  {{ formatPrice(getOriginalPrice(pkg, selectedDetailProduct)!, pkg.currency_code) }}
+                </div>
+                <div class="text-base font-bold text-slate-900">
+                  {{ pkg.currency_code || 'SAR' }}&nbsp;{{ pkg.price.toFixed(2) }}
+                </div>
+                <div *ngIf="getDiscountPercent(pkg, selectedDetailProduct)" class="mt-0.5">
+                  <span class="bg-rose-50 text-rose-700 border border-rose-200/80 font-semibold text-[9px] px-1.5 py-0.5 rounded-md">
+                    {{ getDiscountPercent(pkg, selectedDetailProduct) }}% OFF
+                  </span>
+                </div>
+              </div>
             </div>
-            <p class="text-[10px] text-gray-400 mt-1">{{ pkg.price_list_name }}</p>
           </div>
         </div>
       </div>
 
       <!-- UOM Conversions -->
-      <div *ngIf="uomConversions.length > 0" class="px-6 py-4 border-b border-gray-100">
-        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">
-          <i class="fas fa-exchange-alt me-1"></i> {{ 'POS.ITEMS_GRID.UOM_CONVERSIONS' | translate }}
+      <div *ngIf="uomConversions.length > 0" class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+        <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3 flex items-center justify-between">
+          <span><i class="fas fa-exchange-alt me-1 text-slate-400"></i> {{ 'POS.ITEMS_GRID.UOM_CONVERSIONS' | translate }}</span>
+          <span class="text-[10px] text-slate-500 font-normal">Tap conversion to filter</span>
         </h3>
         <div class="flex flex-col gap-2">
           <div *ngFor="let conv of uomConversions"
-            class="flex items-center gap-2 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl px-4 py-2 border border-blue-100 text-sm">
-            <span class="font-mono font-bold text-blue-700 bg-white px-2 py-0.5 rounded shadow-sm text-xs">{{ conv.from_uom_code }}</span>
-            <span class="text-gray-400 font-semibold text-base">{{ conv.from_uom_name }}</span>
-            <i class="fas fa-arrow-right text-gray-300 text-xs mx-1 rtl:rotate-180"></i>
-            <span class="font-bold text-primary">{{ conv.conversion_factor }}</span>
-            <span class="font-mono font-bold text-indigo-700 bg-white px-2 py-0.5 rounded shadow-sm text-xs">{{ conv.to_uom_code }}</span>
-            <span class="text-gray-400 text-xs">{{ conv.to_uom_name }}</span>
+            (click)="selectUomTab(conv.from_uom_code)"
+            class="flex items-center justify-between bg-white rounded-xl px-3.5 py-2.5 border border-slate-200 shadow-2xs hover:border-slate-400 cursor-pointer transition-all">
+            <div class="flex items-center gap-2 text-xs flex-wrap">
+              <span class="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 font-mono">{{ conv.from_uom_code }}</span>
+              <span class="text-slate-600 font-medium">{{ conv.from_uom_name }}</span>
+              <i class="fas fa-arrow-right text-slate-300 text-xs mx-1 rtl:rotate-180"></i>
+              <span class="font-extrabold text-slate-900 text-sm">{{ conv.conversion_factor }}</span>
+              <span class="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 font-mono">{{ conv.to_uom_code }}</span>
+              <span class="text-slate-400 text-xs">({{ conv.to_uom_name }})</span>
+            </div>
+            <i class="fas fa-filter text-slate-400 text-xs ms-2"></i>
           </div>
         </div>
       </div>
@@ -640,55 +741,116 @@
 
     <!-- Package Options List (Scrollable) -->
     <div class="flex-1 overflow-y-auto px-4 py-3 sm:px-6 sm:py-4">
-      <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2.5">{{ 'POS.ITEMS_GRID.AVAILABLE_PACKAGES' | translate }}</h3>
-      <div class="flex flex-col gap-2">
+      <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2.5">{{ 'POS.ITEMS_GRID.AVAILABLE_PACKAGES' | translate }}</h3>
+      
+      <!-- Modern Minimalist Segmented UOM Filter Tabs -->
+      <div *ngIf="getAvailableUomTabs(selectedProduct).length > 1" class="bg-slate-100 p-1 rounded-xl border border-slate-200/60 flex gap-1 mb-4 overflow-x-auto scrollbar-hide">
+        <button
+          (click)="selectUomTab('ALL')"
+          [ngClass]="selectedUomTab === 'ALL' ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80 font-bold' : 'text-slate-600 hover:text-slate-900 font-medium'"
+          class="px-3 py-1.5 rounded-lg text-xs transition-all shrink-0">
+          All Packages ({{ selectedProduct.packages?.length || 0 }})
+        </button>
+        <button
+          *ngFor="let uom of getAvailableUomTabs(selectedProduct)"
+          (click)="selectUomTab(uom)"
+          [ngClass]="selectedUomTab === uom ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80 font-bold' : 'text-slate-600 hover:text-slate-900 font-medium'"
+          class="px-3 py-1.5 rounded-lg text-xs transition-all flex items-center gap-1 shrink-0">
+          <span>{{ uom }}</span>
+          <span *ngIf="getUomConversionText(uom, selectedProduct)"
+            class="text-[10px] text-slate-400 font-normal">
+            ({{ getUomConversionText(uom, selectedProduct) }})
+          </span>
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-2.5">
         <div
-          *ngFor="let pkg of selectedProduct.packages"
+          *ngFor="let pkg of getFilteredPackages(selectedProduct)"
           (click)="selectPackageOption(pkg)"
-          [class.border-primary]="isPackageSelected(pkg)"
-          [class.bg-blue-50]="isPackageSelected(pkg)"
-          [class.ring-2]="isPackageSelected(pkg)"
-          [class.ring-primary]="isPackageSelected(pkg)"
-          [class.border-gray-200]="!isPackageSelected(pkg)"
-          class="border rounded-xl p-3 cursor-pointer transition-all hover:border-primary hover:shadow-sm">
+          [class.border-slate-800]="isPackageSelected(pkg)"
+          [class.bg-slate-50]="isPackageSelected(pkg)"
+          [class.ring-1]="isPackageSelected(pkg)"
+          [class.ring-slate-800]="isPackageSelected(pkg)"
+          [class.border-slate-200]="!isPackageSelected(pkg)"
+          class="border rounded-2xl p-3.5 cursor-pointer transition-all hover:border-slate-400 hover:shadow-xs bg-white">
           <div class="flex items-center justify-between gap-3">
             <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2 mb-1 flex-wrap">
-                <h4 [class.text-primary]="isPackageSelected(pkg)"
-                    [class.text-gray-800]="!isPackageSelected(pkg)"
-                    class="text-sm sm:text-base font-bold truncate">
+              <!-- Title & Badges Row -->
+              <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+                <h4 class="text-sm sm:text-base font-bold text-slate-900 truncate">
                   {{ getPackageLabel(pkg) }}
                 </h4>
-                <span *ngIf="pkg.price_list"
-                  [class.bg-primary]="isPackageSelected(pkg)"
-                  [class.bg-gray-200]="!isPackageSelected(pkg)"
-                  [class.text-white]="isPackageSelected(pkg)"
-                  [class.text-gray-700]="!isPackageSelected(pkg)"
-                  class="px-2 py-0.5 rounded text-[10px] font-semibold">
-                  {{ pkg.price_list }}
+                
+                <!-- Promotional Badge (Warm Soft Amber) -->
+                <span *ngIf="(pkg.price_list_type ?? '') === 'promotional'"
+                  class="bg-amber-50 text-amber-700 border border-amber-200/80 px-2 py-0.5 rounded-md text-[10px] font-semibold flex items-center gap-1">
+                  <i class="fas fa-tag text-[9px] text-amber-500"></i>
+                  <span>{{ pkg.metadata?.promotion_name || pkg.price_list || 'Special Offer' }}</span>
+                </span>
+
+                <!-- Wholesale Badge (Clean Slate) -->
+                <span *ngIf="(pkg.price_list_type ?? '') === 'wholesale'"
+                  class="bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md text-[10px] font-semibold">
+                  Wholesale {{ pkg.min_quantity > 1 ? '(Min ' + pkg.min_quantity + ')' : '' }}
+                </span>
+
+                <!-- Retail Badge (Subtle Slate) -->
+                <span *ngIf="(pkg.price_list_type ?? '') === 'retail'"
+                  class="bg-slate-100 text-slate-600 border border-slate-200 px-2 py-0.5 rounded-md text-[10px] font-medium">
+                  Retail
+                </span>
+
+                <!-- UOM Conversion Badge -->
+                <span *ngIf="getUomConversionText(pkg.uom_code, selectedProduct)"
+                  class="bg-slate-50 text-slate-500 border border-slate-200/60 px-2 py-0.5 rounded-md text-[10px] font-mono">
+                  {{ getUomConversionText(pkg.uom_code, selectedProduct) }}
                 </span>
               </div>
-              <div class="flex items-baseline gap-1.5">
-                <span class="text-base sm:text-lg font-extrabold text-primary">
+
+              <!-- Price & Discount Line -->
+              <div class="flex items-baseline gap-2 flex-wrap">
+                <!-- Struck-through Original Retail Price -->
+                <span *ngIf="getOriginalPrice(pkg, selectedProduct)"
+                  class="text-xs text-slate-400 line-through font-normal">
+                  {{ formatPrice(getOriginalPrice(pkg, selectedProduct)!, pkg.currency_code) }}
+                </span>
+
+                <!-- Effective Price -->
+                <span class="text-base sm:text-lg font-bold text-slate-900">
                   {{ formatPrice(pkg.price, pkg.currency_code) }}
                 </span>
-                <span class="text-xs text-gray-400">{{ 'POS.ITEMS_GRID.PER' | translate }} {{ pkg.uom_code }}</span>
+                <span class="text-xs text-slate-400 font-normal">/ {{ pkg.uom_code }}</span>
+
+                <!-- Discount Percent Badge (Soft Pastel Rose) -->
+                <span *ngIf="getDiscountPercent(pkg, selectedProduct)"
+                  class="bg-rose-50 text-rose-700 border border-rose-200/80 font-semibold text-[10px] px-2 py-0.5 rounded-md">
+                  {{ getDiscountPercent(pkg, selectedProduct) }}% OFF
+                </span>
+
+                <!-- Savings Amount (Muted Slate) -->
+                <span *ngIf="getSavingsAmount(pkg, selectedProduct)"
+                  class="text-xs text-slate-500 font-medium ms-0.5">
+                  (Save {{ formatPrice(getSavingsAmount(pkg, selectedProduct)!, pkg.currency_code) }})
+                </span>
               </div>
             </div>
+
+            <!-- Radio Check Indicator -->
             <div class="ms-2 flex-shrink-0">
-              <div [class.bg-primary]="isPackageSelected(pkg)"
-                   [class.bg-gray-200]="!isPackageSelected(pkg)"
+              <div [class.bg-slate-900]="isPackageSelected(pkg)"
+                   [class.bg-slate-100]="!isPackageSelected(pkg)"
                    class="w-7 h-7 rounded-full flex items-center justify-center transition-all">
                 <i [class.text-white]="isPackageSelected(pkg)"
-                   [class.text-gray-400]="!isPackageSelected(pkg)"
+                   [class.text-slate-400]="!isPackageSelected(pkg)"
                    class="fas fa-check text-xs"></i>
               </div>
             </div>
           </div>
         </div>
       </div>
-      <div *ngIf="!selectedProduct.packages || selectedProduct.packages.length === 0"
-           class="text-center py-6 text-gray-400">
+      <div *ngIf="!selectedProduct.packages || selectedProduct.packages?.length === 0"
+           class="text-center py-6 text-slate-400">
         <i class="fas fa-box-open text-4xl mb-2 block"></i>
         <p class="text-sm">{{ 'POS.ITEMS_GRID.NO_PACKAGE_OPTIONS' | translate }}</p>
       </div>
@@ -741,7 +903,6 @@
     </div>
   </div>
 </div>
-
 <ng-template #restrictedItemsGrid>
   <div class="m-6 rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm">
     <i class="fas fa-lock mb-4 text-5xl text-slate-300"></i>

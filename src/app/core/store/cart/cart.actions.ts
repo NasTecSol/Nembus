@@ -129,3 +129,16 @@ export class LoadCartItems {
   static readonly type = '[Cart] Load Cart Items';
   constructor(public items: CartItem[]) {}
 }
+
+/**
+ * Restaurant Table & Order Type Actions
+ */
+export class SetCartTable {
+  static readonly type = '[Cart] Set Cart Table';
+  constructor(public tableId: number | null, public tableName: string | null) {}
+}
+
+export class SetCartOrderType {
+  static readonly type = '[Cart] Set Cart Order Type';
+  constructor(public orderType: 'dine-in' | 'takeaway') {}
+}

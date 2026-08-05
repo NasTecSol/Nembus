@@ -1,59 +1,96 @@
-<div class="sidebar-wrapper h-full overflow-hidden flex flex-col bg-white rounded-xl border border-gray-200 shadow-sm">
-  <!-- Header -->
-  <div class="flex items-center justify-between p-2.5 sm:p-3 border-b border-gray-200 shrink-0">
-    <div class="flex items-center gap-2 min-w-0">
-      <i class="fas fa-shopping-cart text-primary text-base sm:text-lg shrink-0"></i>
-      <h3 class="text-sm sm:text-base font-bold truncate">{{ 'POS.CART.ACTIVE_CART' | translate }} ({{ cart.totalQuantity }})</h3>
-    </div>
-    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-      <button 
-        (click)="toggleAbandonedOrdersView()"
-        class="text-blue-600 hover:text-blue-700 text-xs font-semibold flex items-center gap-1">
-        <i class="fas fa-list text-[11px]"></i>
-        <span class="hidden sm:inline">{{ 'POS.CART.DRAFT_ORDERS' | translate }}</span>
-        <span *ngIf="abandonedCartsCount > 0" class="flex items-center justify-center bg-red-600 text-white text-[9px] font-extrabold h-4 min-w-[16px] px-1 rounded-full leading-none text-center">
-          {{ abandonedCartsCount }}
-        </span>
-      </button>
-      <button 
-        *ngIf="cart.items.length > 0"
-        (click)="showCartModal()"
-        class="text-red-600 hover:text-red-700 text-xs font-semibold flex items-center gap-1">
-        <i class="fas fa-trash-alt text-[11px]"></i>
-        <span>{{ 'POS.CART.CLEAR' | translate }}</span>
-      </button>
-    </div>
-  </div>
+<style>
+  /* ── Cart sidebar ── */
+  .cart-enter { animation: cartIn 0.28s cubic-bezier(0.16,1,0.3,1); }
+  @keyframes cartIn { from { opacity:0; transform:translateX(14px); } to { opacity:1; transform:translateX(0); } }
+  .view-enter { animation: viewIn 0.22s ease; }
+  @keyframes viewIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+  .slim-scroll::-webkit-scrollbar { width:3px; }
+  .slim-scroll::-webkit-scrollbar-track { background:transparent; }
+  .slim-scroll::-webkit-scrollbar-thumb { background:rgba(15,23,43,0.12); border-radius:99px; }
+  .slim-scroll-light::-webkit-scrollbar { width:3px; }
+  .slim-scroll-light::-webkit-scrollbar-thumb { background:rgba(15,23,43,0.12); border-radius:99px; }
+</style>
 
-  <!-- Customer Section -->
-  <div *ngIf="canCreateCustomer || canViewCustomerList" class="p-2 sm:p-2.5 border-b border-gray-200 shrink-0">
-    <button
-      (click)="toggleCustomerView('customer')"
-      class="w-full flex items-center justify-between p-2 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
-      <div class="flex items-center gap-2 min-w-0">
-        <div class="w-8 h-8 bg-primary rounded-full flex items-center justify-center shrink-0">
-          <i class="fas fa-user text-white text-xs"></i>
+<div class="h-full flex flex-col rounded-xl shadow-lg cart-enter overflow-hidden"
+     style="background:#fff; border:1px solid #e2e8f0;">
+
+  <!-- ════════════════════════════════════════════ -->
+  <!-- HEADER (always visible)                      -->
+  <!-- ════════════════════════════════════════════ -->
+  <div class="shrink-0 flex items-center justify-between px-3 py-3"
+       style="background:#0F172B; border-bottom:1px solid rgba(255,255,255,0.06);">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="relative shrink-0">
+        <!-- Prominent theme-accented cart icon box -->
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center shadow-md"
+             style="background:#009689; border:1px solid rgba(0,208,200,0.3);">
+          <i class="fas fa-shopping-cart text-sm text-white"></i>
         </div>
-        <div class="text-start min-w-0">
-          <p class="text-[10px] text-gray-500 leading-tight">{{ 'POS.CART.CUSTOMER' | translate }}</p>
-          <p class="font-semibold text-xs sm:text-sm text-gray-800 truncate leading-tight">
-            {{ customer?.name || ('POS.CART.ADD_CUSTOMER' | translate) }}
-          </p>
-        </div>
+        <span *ngIf="cart.totalQuantity > 0"
+              class="absolute -top-1.5 -end-1.5 min-w-[18px] h-[18px] rounded-full text-[9px] font-black text-white flex items-center justify-center px-1 shadow-md"
+              style="background:#ef4444; border:2px solid #0F172B;">{{ cart.totalQuantity }}</span>
       </div>
-      <i class="fas fa-chevron-right text-gray-400 text-xs shrink-0 rtl:rotate-180"></i>
-    </button>
+      <div class="min-w-0">
+        <p class="font-bold text-sm leading-none text-white">{{ 'POS.CART.ACTIVE_CART' | translate }}</p>
+        <p class="text-[10px] mt-1.5 leading-none font-medium">
+          <span *ngIf="!customer?.name" class="text-slate-300">{{ 'POS.CART.STEP_SELECT_CUSTOMER' | translate }}</span>
+          <span *ngIf="customer?.name && cart.items.length === 0" style="color:#00cfc8;">
+            <i class="fas fa-check-circle text-[8px] me-0.5 animate-pulse"></i>{{ customer?.name }} · {{ 'POS.CART.STEP_ADD_ITEMS' | translate }}
+          </span>
+          <span *ngIf="customer?.name && cart.items.length > 0" style="color:#00cfc8;">
+            <i class="fas fa-check-circle text-[8px] me-0.5"></i>{{ customer?.name }}
+          </span>
+        </p>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <!-- Prominent draft orders list button -->
+      <button (click)="toggleAbandonedOrdersView()"
+              class="relative w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-white/20"
+              style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.12);"
+              title="Draft Orders">
+        <i class="fas fa-list text-xs text-white"></i>
+        <span *ngIf="abandonedCartsCount > 0"
+              class="absolute -top-0.5 -end-0.5 w-3.5 h-3.5 rounded-full text-[7px] font-black text-white flex items-center justify-center shadow"
+              style="background:#ef4444;">{{ abandonedCartsCount }}</span>
+      </button>
+      <!-- Prominent trash button -->
+      <button *ngIf="cart.items.length > 0" (click)="showCartModal()"
+              class="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-red-500/20"
+              style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.12);" title="Clear Cart">
+        <i class="fas fa-trash text-xs text-white"></i>
+      </button>
+    </div>
   </div>
 
-  <!-- Add Customer Component (Full View) -->
-  <div *ngIf="activeTab === 'customer'" class="absolute inset-0 bg-white z-10 flex flex-col overflow-hidden">
-    <div class="p-3 border-b border-gray-200 flex items-center gap-2 flex-shrink-0">
-      <button (click)="toggleCartView()" class="text-gray-600 hover:text-gray-900 p-1">
-        <i class="fas fa-arrow-left text-base rtl:rotate-180"></i>
-      </button>
-      <h3 class="text-sm font-bold">{{ 'POS.CART.ADD_CUSTOMER' | translate }}</h3>
+  <div *ngIf="activeTab === 'customer'"
+       class="flex-1 flex flex-col min-h-0 overflow-hidden view-enter"
+       style="background:#ffffff;">
+
+    <!-- Title block -->
+    <div class="shrink-0 px-4 pt-5 pb-2">
+      <div class="flex items-start justify-between">
+        <div>
+          <h2 class="text-lg font-bold leading-tight" style="color:#0F172B;">{{ 'POS.CART.SELECT_CUSTOMER_TITLE' | translate }}</h2>
+          <p class="text-xs mt-0.5" style="color:#64748b;">{{ 'POS.CART.SELECT_CUSTOMER_DESC' | translate }}</p>
+        </div>
+        <button *ngIf="customer?.name" (click)="toggleCartView()"
+                class="w-7 h-7 rounded-full flex items-center justify-center mt-0.5 shrink-0 transition-all hover:bg-gray-100"
+                style="background:#f1f5f9; border:1px solid #e2e8f0;">
+          <i class="fas fa-times text-xs" style="color:#0F172B;"></i>
+        </button>
+      </div>
+
+      <!-- Search & list rendered by the customer component below -->
     </div>
-    <div class="p-3 flex-1 overflow-y-auto">
+
+    <!-- Quick Add label -->
+    <div class="shrink-0 flex items-center justify-between px-4 pb-1">
+      <p class="text-[11px] font-bold uppercase tracking-wider" style="color:#64748b;">{{ 'POS.CART.QUICK_ADD' | translate }}</p>
+    </div>
+
+    <!-- Customer component — provides actual search + list functionality -->
+    <div class="flex-1 overflow-y-auto slim-scroll px-3 pb-4">
       <app-add-customer
         [activeTab]="activeTab"
         [canCreateGuest]="canCreateCustomer"
@@ -63,166 +100,192 @@
     </div>
   </div>
 
-  <!-- Discounts Component (Full View) -->
-  <div *ngIf="activeTab === 'discount'" class="absolute inset-0 bg-white z-10 flex flex-col overflow-hidden">
-    <div class="p-3 border-b border-gray-200 flex items-center gap-2 flex-shrink-0">
-      <button (click)="toggleCartView()" class="text-gray-600 hover:text-gray-900 p-1">
-        <i class="fas fa-arrow-left text-base rtl:rotate-180"></i>
+  <!-- ════════════════════════════════════════════ -->
+  <!-- VIEW: DISCOUNTS                              -->
+  <!-- ════════════════════════════════════════════ -->
+  <div *ngIf="activeTab === 'discount'" class="flex-1 flex flex-col min-h-0 view-enter">
+    <div class="shrink-0 flex items-center gap-2 px-3 py-2.5" style="border-bottom:1px solid #f0f0f0;">
+      <button (click)="toggleCartView()"
+              class="w-7 h-7 rounded-full flex items-center justify-center hover:bg-gray-100 transition-colors"
+              style="background:#f5f5f5;">
+        <i class="fas fa-arrow-left text-xs rtl:rotate-180" style="color:#0F172B;"></i>
       </button>
-      <h3 class="text-sm font-bold">{{ 'POS.CART.DISCOUNTS_OFFERS' | translate }}</h3>
+      <p class="font-bold text-sm" style="color:#0F172B;">{{ 'POS.CART.DISCOUNTS_OFFERS' | translate }}</p>
     </div>
-    <div class="p-3 flex-1 overflow-y-auto">
-      <app-discounts
-        [activeTab]="activeTab"
-        (clearActive)="onClearActiveTab()"
-      ></app-discounts>
+    <div class="flex-1 overflow-y-auto p-3 slim-scroll-light">
+      <app-discounts [activeTab]="activeTab" (clearActive)="onClearActiveTab()"></app-discounts>
     </div>
   </div>
 
-  <!-- Abandoned Orders Component (Full View) -->
-  <div *ngIf="activeTab === 'abandoned_orders'" class="absolute inset-0 bg-white z-10 flex flex-col overflow-hidden">
-    <div class="p-3 border-b border-gray-200 flex items-center justify-between flex-shrink-0">
-      <div class="flex items-center gap-2">
-        <button (click)="toggleCartView()" class="text-gray-600 hover:text-gray-900 p-1">
-          <i class="fas fa-arrow-left text-base rtl:rotate-180"></i>
-        </button>
-        <h3 class="text-sm font-bold">{{ 'POS.CART.ABANDONED_ORDERS' | translate }}</h3>
-      </div>
+  <!-- ════════════════════════════════════════════ -->
+  <!-- VIEW: ABANDONED ORDERS                       -->
+  <!-- ════════════════════════════════════════════ -->
+  <div *ngIf="activeTab === 'abandoned_orders'" class="flex-1 flex flex-col min-h-0 view-enter">
+    <div class="shrink-0 flex items-center gap-2 px-3 py-2.5" style="border-bottom:1px solid #f0f0f0;">
+      <button (click)="toggleCartView()"
+              class="w-7 h-7 rounded-full flex items-center justify-center hover:bg-gray-100 transition-colors"
+              style="background:#f5f5f5;">
+        <i class="fas fa-arrow-left text-xs rtl:rotate-180" style="color:#0F172B;"></i>
+      </button>
+      <p class="font-bold text-sm" style="color:#0F172B;">{{ 'POS.CART.ABANDONED_ORDERS' | translate }}</p>
     </div>
     <div class="flex-1 overflow-hidden">
-      <app-abandoned-orders
-        (clearActive)="onClearActiveTab()"
-      ></app-abandoned-orders>
+      <app-abandoned-orders (clearActive)="onClearActiveTab()"></app-abandoned-orders>
     </div>
   </div>
 
-  <!-- Cart Items List (Scrollable Container with Minimum Height Guaranteed) -->
-  <div *ngIf="isCartView" class="flex-1 min-h-[140px] overflow-y-auto p-2 sm:p-3">
-    <!-- Empty Cart State -->
-    <div *ngIf="cart.items.length === 0" class="flex flex-col items-center justify-center h-full text-center py-8">
-      <i class="fas fa-shopping-cart text-4xl text-gray-300 mb-2"></i>
-      <p class="text-gray-500 text-sm font-semibold">{{ 'POS.CART.CART_EMPTY' | translate }}</p>
-      <p class="text-gray-400 text-xs mt-1">{{ 'POS.CART.CART_EMPTY_DESC' | translate }}</p>
+  <!-- ════════════════════════════════════════════ -->
+  <!-- VIEW: CART ITEMS                             -->
+  <!-- ════════════════════════════════════════════ -->
+  <ng-container *ngIf="isCartView">
+
+    <!-- Customer chip -->
+    <div class="shrink-0 mx-2.5 mt-2.5 rounded-xl cursor-pointer transition-all hover:shadow-sm active:scale-99"
+         style="background:#f8fafc; border:1px solid #e9eef5;"
+         (click)="toggleCustomerView('customer')">
+      <div class="flex items-center gap-2.5 px-3 py-2">
+        <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 font-bold text-xs text-white"
+             style="background:#0F172B;">
+          {{ customer?.name ? customer!.name.charAt(0).toUpperCase() : '?' }}
+        </div>
+        <div class="flex-1 min-w-0">
+          <p *ngIf="customer?.name" class="font-bold text-xs truncate" style="color:#0F172B;">{{ customer?.name }}</p>
+          <p *ngIf="!customer?.name" class="text-xs font-medium" style="color:#94a3b8;">No customer selected</p>
+          <p class="text-[9px] mt-0.5" style="color:#009689;">
+            <i class="fas fa-pen text-[7px] me-0.5"></i>{{ customer?.name ? 'Tap to change' : 'Tap to select' }}
+          </p>
+        </div>
+        <i class="fas fa-chevron-right text-[9px] shrink-0 rtl:rotate-180" style="color:#cbd5e1;"></i>
+      </div>
     </div>
 
-    <!-- Cart Items -->
-    <div *ngIf="cart.items.length > 0" class="space-y-2">
-      <div *ngFor="let item of cart.items" 
-           class="bg-white border border-gray-200 rounded-lg p-2.5 hover:shadow-sm transition-shadow">
-        <div class="flex gap-2.5 items-center">
-          <!-- Product Image -->
-          <div class="w-11 h-11 bg-gray-50 rounded-lg flex-shrink-0 overflow-hidden border border-gray-100">
-            <img 
-              [src]="item.image || './assets/images/products/image-1.png'" 
-              [alt]="item.name"
-              class="w-full h-full object-cover"
-            />
-          </div>
+    <!-- Items list -->
+    <div #cartItemsContainer class="flex-1 min-h-0 overflow-y-auto slim-scroll-light px-2.5 py-2 space-y-1.5">
 
-          <!-- Product Info -->
+      <!-- Empty state -->
+      <div *ngIf="cart.items.length === 0"
+           class="flex flex-col items-center justify-center h-full py-8 text-center view-enter">
+        <div class="w-12 h-12 rounded-2xl flex items-center justify-center mb-3"
+             style="background:#f1f5f9;">
+          <i class="fas fa-cart-plus text-xl" style="color:#cbd5e1;"></i>
+        </div>
+        <p class="text-sm font-semibold" style="color:#64748b;">{{ 'POS.CART.CART_EMPTY' | translate }}</p>
+        <p class="text-xs mt-1" style="color:#94a3b8;">{{ 'POS.CART.CART_EMPTY_DESC' | translate }}</p>
+      </div>
+
+      <!-- Item cards -->
+      <div *ngFor="let item of cart.items"
+           class="rounded-xl p-2.5 transition-all hover:shadow-sm"
+           style="background:#fff; border:1px solid #f0f4f8;">
+        <div class="flex gap-2.5 items-center">
+          <div class="w-10 h-10 rounded-lg shrink-0 overflow-hidden" style="background:#f8fafc; border:1px solid #edf2f7;">
+            <img [src]="item.image || './assets/images/products/image-1.png'" [alt]="item.name"
+                 class="w-full h-full object-cover" />
+          </div>
           <div class="flex-1 min-w-0">
-            <h4 class="font-bold text-gray-800 text-xs truncate leading-tight">{{ item.name }}</h4>
-            <p class="text-[10px] text-gray-500 truncate">{{ 'POS.CART.SKU' | translate }} {{ item.barcode || item.itemNo }}</p>
-            <p *ngIf="item.size" class="text-[10px] text-gray-400 truncate">{{ item.size }}</p>
-            
-            <!-- Quantity Controls -->
-            <div class="flex items-center gap-1.5 mt-1">
-              <button 
-                (click)="decreaseItemQuantity(item)"
-                class="w-6 h-6 bg-gray-100 rounded flex items-center justify-center hover:bg-gray-200 transition-colors">
-                <i class="fas fa-minus text-[10px] text-gray-600"></i>
+            <p class="font-bold text-xs leading-tight truncate" style="color:#0F172B;">{{ item.name }}</p>
+            <p class="text-[10px] leading-tight mt-0.5 truncate" style="color:#94a3b8;">{{ item.barcode || item.itemNo }}</p>
+            <p *ngIf="item.size" class="text-[10px] truncate" style="color:#94a3b8;">{{ item.size }}</p>
+            <div class="flex items-center gap-1.5 mt-1.5">
+              <button (click)="decreaseItemQuantity(item)"
+                      class="w-6 h-6 rounded-md flex items-center justify-center transition-all active:scale-90"
+                      style="background:#f1f5f9; border:1px solid #e2e8f0;">
+                <i class="fas fa-minus text-[8px]" style="color:#0F172B;"></i>
               </button>
-              <span class="w-6 text-center font-bold text-xs">{{ item.quantity }}</span>
-              <button 
-                (click)="increaseItemQuantity(item)"
-                class="w-6 h-6 bg-gray-100 rounded flex items-center justify-center hover:bg-gray-200 transition-colors">
-                <i class="fas fa-plus text-[10px] text-gray-600"></i>
+              <span class="w-6 text-center font-black text-xs" style="color:#0F172B;">{{ item.quantity }}</span>
+              <button (click)="increaseItemQuantity(item)"
+                      class="w-6 h-6 rounded-md flex items-center justify-center transition-all active:scale-90 text-white"
+                      style="background:#0F172B;">
+                <i class="fas fa-plus text-[8px]"></i>
+              </button>
+              <!-- Keypad button -->
+              <button (click)="openKeypad(item)"
+                      class="w-6 h-6 rounded-md flex items-center justify-center transition-all active:scale-90"
+                      style="background:#e6faf9; border:1px solid #b2ece9;"
+                      title="Edit quantity">
+                <i class="fas fa-keyboard text-[8px]" style="color:#009689;"></i>
               </button>
             </div>
           </div>
-
-          <!-- Price & Remove -->
-          <div class="flex flex-col items-end justify-between self-stretch shrink-0">
-            <button 
-              (click)="removeItem(item)"
-              class="text-red-500 hover:text-red-700 transition-colors p-0.5"
-              title="Remove item">
-              <i class="fas fa-trash-alt text-xs"></i>
+          <div class="flex flex-col items-end gap-2 self-stretch shrink-0">
+            <button (click)="removeItem(item)" 
+                    class="w-6 h-6 rounded-md flex items-center justify-center transition-colors hover:bg-red-50 text-[#ef4444] hover:text-[#dc2626]" 
+                    title="Remove">
+              <i class="fas fa-trash-alt text-[10px]"></i>
             </button>
-            <p class="font-bold text-gray-900 text-xs">SAR {{ (item.price * item.quantity).toFixed(2) }}</p>
+            <p class="font-black text-xs" style="color:#0F172B;">SAR {{ (item.price * item.quantity).toFixed(2) }}</p>
           </div>
         </div>
       </div>
     </div>
-  </div>
 
-  <!-- Cart Summary (Fixed at bottom) -->
-  <div *ngIf="isCartView && cart.items.length > 0" class="border-t border-gray-200 bg-white p-2.5 sm:p-3 space-y-2 shrink-0">
-    <!-- Discount Button -->
-    <button
-      (click)="toggleDiscountView('discounts')"
-      class="w-full flex items-center justify-between p-2 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
-      <div class="flex items-center gap-2">
-        <div class="w-7 h-7 bg-primary rounded-full flex items-center justify-center shrink-0">
-          <i class="fas fa-tag text-white text-xs"></i>
+    <!-- Summary footer -->
+    <div *ngIf="cart.items.length > 0"
+         class="shrink-0 px-2.5 pt-2 pb-2.5 space-y-2"
+         style="border-top:1px solid #f0f4f8; background:#fafbfc;">
+
+      <!-- Discount -->
+      <button (click)="toggleDiscountView('discounts')"
+              class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all hover:shadow-sm"
+              style="background:#fff; border:1px solid #edf2f7;">
+        <div class="w-6 h-6 rounded-full flex items-center justify-center shrink-0" style="background:#009689;">
+          <i class="fas fa-tag text-white text-[9px]"></i>
         </div>
-        <div class="text-start min-w-0">
-          <p class="text-[10px] text-gray-500 leading-tight">{{ 'POS.CART.DISCOUNTS_OFFERS' | translate }}</p>
-          <p class="font-semibold text-xs text-green-600 leading-tight">{{ cart.discount }}{{ 'POS.CART.DISCOUNT_OFF' | translate }}</p>
+        <div class="flex-1 text-start">
+          <p class="text-[9px]" style="color:#94a3b8;">{{ 'POS.CART.DISCOUNTS_OFFERS' | translate }}</p>
+          <p class="font-semibold text-[10px]" style="color:#009689;">{{ cart.discount }}{{ 'POS.CART.DISCOUNT_OFF' | translate }}</p>
         </div>
-      </div>
-      <i class="fas fa-chevron-right text-gray-400 text-xs shrink-0"></i>
-    </button>
-
-    <!-- Summary Breakdown -->
-    <div class="space-y-1 text-xs">
-      <div class="flex justify-between text-gray-600">
-        <span>{{ 'POS.CART.SUBTOTAL' | translate }}</span>
-        <span>SAR {{ displaySubtotal | number:'1.2-2' }}</span>
-      </div>
-      <div class="flex justify-between text-gray-600">
-        <span>{{ 'POS.CART.TAX_VAT' | translate }}</span>
-        <span>SAR {{ displayTax | number:'1.2-2' }}</span>
-      </div>
-      <div class="flex justify-between text-green-600">
-        <span>{{ 'POS.CART.DISCOUNT' | translate }}</span>
-        <span>-SAR {{ displayDiscount | number:'1.2-2' }}</span>
-      </div>
-      <div class="flex justify-between text-sm sm:text-base font-bold text-gray-900 pt-1.5 border-t border-gray-200">
-        <span>{{ 'POS.CART.TOTAL' | translate }}</span>
-        <span class="text-primary">SAR {{ displayTotal | number:'1.2-2' }}</span>
-      </div>
-    </div>
-
-    <!-- Action Buttons -->
-    <div class="flex gap-2">
-      <button 
-        (click)="parkSale()"
-        class="flex-1 px-3 py-2 bg-gray-100 text-gray-700 rounded-lg font-semibold text-xs hover:bg-gray-200 transition-colors flex items-center justify-center gap-1.5">
-        <i class="fas fa-tag text-xs"></i>
-        <span>{{ 'POS.CART.PARK_SALE' | translate }}</span>
+        <i class="fas fa-chevron-right text-[9px] rtl:rotate-180" style="color:#cbd5e1;"></i>
       </button>
+
+      <!-- Totals -->
+      <div class="px-1 space-y-1">
+        <div class="flex justify-between text-[10px]" style="color:#94a3b8;">
+          <span>{{ 'POS.CART.SUBTOTAL' | translate }}</span>
+          <span>SAR {{ displaySubtotal | number:'1.2-2' }}</span>
+        </div>
+        <div class="flex justify-between text-[10px]" style="color:#94a3b8;">
+          <span>{{ 'POS.CART.TAX_VAT' | translate }}</span>
+          <span>SAR {{ displayTax | number:'1.2-2' }}</span>
+        </div>
+        <div class="flex justify-between text-[10px]" style="color:#009689;">
+          <span>{{ 'POS.CART.DISCOUNT' | translate }}</span>
+          <span>-SAR {{ displayDiscount | number:'1.2-2' }}</span>
+        </div>
+        <div class="flex justify-between font-black text-sm pt-1.5" style="border-top:1px solid #f0f4f8;">
+          <span style="color:#0F172B;">{{ 'POS.CART.TOTAL' | translate }}</span>
+          <span style="color:#009689;">SAR {{ displayTotal | number:'1.2-2' }}</span>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex gap-2">
+        <button (click)="parkSale()"
+                class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-all hover:shadow active:scale-95"
+                style="background:#f1f5f9; border:1px solid #e2e8f0;"
+                [title]="'POS.CART.PARK_SALE' | translate">
+          <i class="fas fa-pause text-xs" style="color:#0F172B;"></i>
+        </button>
+        <button (click)="confirmCheckout()"
+                [disabled]="!cart.customer?.name || isCheckingOut"
+                [class.opacity-40]="!cart.customer?.name || isCheckingOut"
+                [class.cursor-not-allowed]="!cart.customer?.name || isCheckingOut"
+                class="flex-1 h-10 rounded-xl font-bold text-xs text-white flex items-center justify-center gap-2 transition-all hover:opacity-90 active:scale-98 shadow-md"
+                style="background:linear-gradient(135deg,#0F172B 0%,#163352 60%,#009689 100%);">
+          <ng-container *ngIf="!isCheckingOut">
+            <span>{{ 'POS.CART.PROCEED_PAYMENT' | translate }}</span>
+            <i class="fas fa-arrow-right text-xs shrink-0 rtl:rotate-180"></i>
+          </ng-container>
+          <ng-container *ngIf="isCheckingOut">
+            <i class="fas fa-circle-notch fa-spin text-xs"></i>
+            <span>{{ 'POS.CART.PROCESSING' | translate }}</span>
+          </ng-container>
+        </button>
+      </div>
     </div>
+  </ng-container>
 
-    <!-- Proceed to Payment Button -->
-    <button 
-      (click)="confirmCheckout()"
-      [disabled]="!cart.customer?.name || isCheckingOut"
-      [class.opacity-50]="!cart.customer?.name || isCheckingOut"
-      [class.cursor-not-allowed]="!cart.customer?.name || isCheckingOut"
-      class="w-full bg-primary hover:bg-primary/90 text-white font-bold py-2.5 sm:py-3 rounded-lg transition-all flex items-center justify-center gap-2 shadow-md text-xs sm:text-sm">
-      <ng-container *ngIf="!isCheckingOut">
-        <span>{{ 'POS.CART.PROCEED_PAYMENT' | translate }} (F9)</span>
-        <i class="fas fa-arrow-right text-xs rtl:rotate-180"></i>
-      </ng-container>
-      <ng-container *ngIf="isCheckingOut">
-        <i class="fas fa-circle-notch fa-spin text-xs"></i>
-        <span>{{ 'POS.CART.PROCESSING' | translate }}</span>
-      </ng-container>
-    </button>
-  </div>
-
-  <!-- Confirm Modal -->
+  <!-- Modals -->
   <app-confirm-modal
     [showModal]="isCartModalVisible"
     (close)="isCartModalVisible = false"
@@ -232,37 +295,107 @@
     [message]="'POS.CART.CLEAR_CART_MSG' | translate"
   />
 
-  <!-- Checkout Confirm Modal -->
   <div class="modal-overlay" *ngIf="isCheckoutConfirmVisible" (click)="isCheckoutConfirmVisible = false">
-    <div
-      class="modal-content md:max-w-[400px] p-6 rounded-xl shadow-2xl bg-white"
-      (click)="$event.stopPropagation()"
-    >
+    <div class="modal-content md:max-w-[400px] p-6 rounded-xl shadow-2xl bg-white" (click)="$event.stopPropagation()">
       <div class="flex items-center gap-4 mb-4">
-        <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
-          <i class="fas fa-exclamation-triangle text-xl"></i>
+        <div class="w-12 h-12 rounded-full flex items-center justify-center" style="background:#fff7ed;">
+          <i class="fas fa-exclamation-triangle text-xl" style="color:#f59e0b;"></i>
         </div>
-        <div>
-          <h3 class="text-lg font-bold text-gray-900">{{ 'POS.CART.CHECKOUT_CONFIRM_TITLE' | translate }}</h3>
-        </div>
+        <h3 class="text-lg font-bold" style="color:#0F172B;">{{ 'POS.CART.CHECKOUT_CONFIRM_TITLE' | translate }}</h3>
       </div>
-      <p class="text-gray-600 mb-6 pl-16">
-        {{ 'POS.CART.CHECKOUT_CONFIRM_MSG' | translate }}
-      </p>
-      
-      <div class="flex justify-end gap-3 w-full">
-        <button 
-          (click)="isCheckoutConfirmVisible = false"
-          class="px-5 py-2.5 rounded-lg font-semibold text-gray-600 hover:bg-gray-100 transition-colors">
+      <p class="mb-6 pl-16 text-sm" style="color:#64748b;">{{ 'POS.CART.CHECKOUT_CONFIRM_MSG' | translate }}</p>
+      <div class="flex justify-end gap-3">
+        <button (click)="isCheckoutConfirmVisible = false"
+                class="px-5 py-2.5 rounded-lg text-sm font-semibold hover:bg-gray-100 transition-colors"
+                style="color:#64748b;">
           {{ 'POS.CART.CANCEL' | translate }}
         </button>
-        <button 
-          (click)="proceedToPayment()"
-          class="px-5 py-2.5 rounded-lg font-bold bg-primary text-white hover:bg-primary/90 transition-colors">
+        <button (click)="proceedToPayment()"
+                class="px-5 py-2.5 rounded-lg text-sm font-bold text-white hover:opacity-90 transition-colors"
+                style="background:#0F172B;">
           {{ 'POS.CART.YES_CHECKOUT' | translate }}
         </button>
       </div>
     </div>
   </div>
 
-</div>
+  <!-- KEYPAD OVERLAY -->
+  <style>
+    /* Backdrop fade */
+    @keyframes kp-backdrop-in  { from { opacity:0 } to { opacity:1 } }
+    @keyframes kp-backdrop-out { from { opacity:1 } to { opacity:0 } }
+    /* Panel slide */
+    @keyframes kp-slide-in  { from { transform:translateY(100%) } to { transform:translateY(0) } }
+    @keyframes kp-slide-out { from { transform:translateY(0) } to { transform:translateY(100%) } }
+
+    .kp-backdrop       { animation: kp-backdrop-in  .25s cubic-bezier(.32,0,.67,0) forwards; }
+    .kp-backdrop-close { animation: kp-backdrop-out .28s cubic-bezier(.33,1,.68,1) forwards; }
+    .kp-panel          { animation: kp-slide-in  .28s cubic-bezier(.32,0,.67,0) forwards; }
+    .kp-panel-close    { animation: kp-slide-out .28s cubic-bezier(.33,1,.68,1) forwards; }
+  </style>
+
+  <div *ngIf="keypadVisible"
+       class="absolute inset-0 z-50 flex items-end justify-stretch kp-backdrop"
+       [class.kp-backdrop-close]="keypadClosing"
+       style="background:rgba(15,23,43,0.35); backdrop-filter:blur(3px);"
+       (click)="closeKeypad()">
+
+    <!-- Panel -->
+    <div class="w-full rounded-t-2xl overflow-hidden shadow-2xl kp-panel"
+         [class.kp-panel-close]="keypadClosing"
+         style="background:#ffffff;"
+         (click)="$event.stopPropagation()">
+
+      <!-- Header: item name -->
+      <div class="flex items-center justify-between px-4 pt-4 pb-2"
+           style="border-bottom:1px solid #f0f4f8;">
+        <div>
+          <p class="text-[9px] font-bold uppercase tracking-widest" style="color:#009689;">Edit Quantity</p>
+          <p class="text-sm font-bold truncate" style="color:#0F172B; max-width:200px;">{{ keypadItem?.name }}</p>
+        </div>
+        <button (click)="closeKeypad()"
+                class="w-7 h-7 rounded-full flex items-center justify-center transition-colors hover:bg-gray-100"
+                style="background:#f1f5f9; border:1px solid #e2e8f0;">
+          <i class="fas fa-times text-xs" style="color:#64748b;"></i>
+        </button>
+      </div>
+
+      <!-- Display -->
+      <div class="flex items-center justify-between px-5 py-3"
+           style="background:#f8fafc; border-bottom:1px solid #f0f4f8;">
+        <span class="text-4xl font-black tracking-widest" style="color:#0F172B;">{{ keypadValue || '0' }}</span>
+        <button (click)="keypadBackspace()"
+                class="w-10 h-10 rounded-xl flex items-center justify-center transition-colors hover:bg-red-50"
+                style="background:#fff1f2; border:1px solid #fecdd3;">
+          <i class="fas fa-backspace" style="color:#f43f5e; font-size:13px;"></i>
+        </button>
+      </div>
+
+      <!-- Digit grid -->
+      <div class="grid grid-cols-3" style="border-top:1px solid #f0f4f8;">
+        <button *ngFor="let d of ['1','2','3','4','5','6','7','8','9']" (click)="keypadPress(d)"
+                class="h-14 flex items-center justify-center text-xl font-semibold transition-all active:scale-95"
+                style="color:#0F172B; border-right:1px solid #f0f4f8; border-bottom:1px solid #f0f4f8; background:#fff;"
+                onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#fff'">
+          {{ d }}
+        </button>
+        <!-- Bottom row -->
+        <button (click)="keypadValue = '0'"
+                class="h-14 flex items-center justify-center text-sm font-bold transition-all active:scale-95"
+                style="color:#94a3b8; border-right:1px solid #f0f4f8; background:#fafafa;"
+                onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='#fafafa'">CLR</button>
+        <button (click)="keypadPress('0')"
+                class="h-14 flex items-center justify-center text-xl font-semibold transition-all active:scale-95"
+                style="color:#0F172B; border-right:1px solid #f0f4f8; background:#fff;"
+                onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#fff'">0</button>
+        <button (click)="keypadConfirm()"
+                class="h-14 flex items-center justify-center transition-all active:scale-95 text-white font-bold"
+                style="background:#009689;">
+          <i class="fas fa-check text-lg"></i>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+</div>

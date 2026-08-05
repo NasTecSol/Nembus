@@ -7,6 +7,7 @@ import { Store } from '@ngxs/store';
 import { CartState } from '../../../../core/store/cart/cart.state';
 import { CartStateModel } from '../../../../core/store/cart/cart.model';
 import { ClearCart, SetOrderId } from '../../../../core/store/cart/cart.actions';
+import { ClearRestaurantOrder } from '../../../../core/store/restaurant/restaurant-order.actions';
 import { Subject, takeUntil, firstValueFrom } from 'rxjs';
 import { StoreService } from '../../../../core/services/store.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
@@ -178,6 +179,16 @@ export class CheckoutComponent implements OnInit, OnDestroy {
    * 3. PUT /api/orders/{id}/status
    * Then fires POST /api/print/receipt for thermal printing.
    */
+  private navigateAfterCheckout(): void {
+    const isRestaurant = this.storeService.isRestaurantMode() || !!this.cart?.tableId;
+    if (isRestaurant) {
+      this.store.dispatch(new ClearRestaurantOrder());
+      this.router.navigate(['/dashboard/restaurant-tables']);
+    } else {
+      this.router.navigate(['/dashboard/items-grid']);
+    }
+  }
+
   async completeOrder(): Promise<void> {
     if (!this.selectedPaymentMethod) {
       this.toasty.warning(this.translate.instant('POS.TOAST.SELECT_PAYMENT_METHOD'));
@@ -197,7 +208,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       console.warn('⚠️ No order ID found in cart state — skipping status updates');
       this.toasty.success(this.translate.instant('POS.TOAST.ORDER_SUCCESS'));
       this.store.dispatch(new ClearCart());
-      this.router.navigate(['/dashboard/items-grid']);
+      this.navigateAfterCheckout();
       return;
     }
 
@@ -245,8 +256,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         this.toasty.warning(this.translate.instant('POS.TOAST.PRINT_FAILED'));
       });
 
-      // Navigate back to POS immediately
-      this.router.navigate(['/dashboard/items-grid']);
+      // Navigate back to POS according to store mode (Restaurant vs Retail)
+      this.navigateAfterCheckout();
 
     } catch (err: any) {
       console.error('❌ Complete order failed:', err);

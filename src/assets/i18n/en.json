@@ -3,7 +3,7 @@
     "LOADING": "Loading...",
     "CANCEL": "Cancel",
     "SAVE": "Save",
-     "SAVING": "Saving...",
+    "SAVING": "Saving...",
     "DELETE": "Delete",
     "SEARCH": "Search...",
     "REFRESH": "Refresh",
@@ -855,11 +855,9 @@
     "ADD_CUSTOMER_SUBMENU_ID": "Add Customer Component - Submenu ID:",
     "CUSTOMER_HISTORY_SUBMENU_ID": "Customer History Component - Submenu ID:",
     "CUSTOMER_LIST_SUBMENU_ID": "Customer List Component - Submenu ID:",
-
     "LIST_TITLE": "Customers",
     "LIST_SUBTITLE": "Manage your customer accounts and balances.",
     "ADD_BUTTON": "Add Customer",
-
     "TOTAL_CUSTOMERS": "Total Customers",
     "THIS_MONTH": "this month",
     "ACTIVE": "Active",
@@ -869,7 +867,6 @@
     "LOYALTY_POINTS": "Loyalty Points",
     "THIS_QUARTER": "this quarter",
     "ISSUED": "issued",
-
     "SEARCH_PLACEHOLDER": "Search by name, code",
     "FILTER": "All Filters",
     "CLEAR": "Clear",
@@ -881,7 +878,6 @@
     "WHOLESALE": "Wholesale",
     "PROMOTIONAL": "Promotional",
     "GUEST": "Guest",
-
     "CODE": "Code",
     "CUSTOMER_DETAILS": "Customer Details",
     "TYPE_PRICE_LIST": "Type / Price List",
@@ -894,7 +890,6 @@
     "STATUS_ACTIVE": "Active",
     "STATUS_INACTIVE": "Inactive",
     "NO_VALUE": "—",
-
     "TITLE": "Edit Customer",
     "NAME": "Name",
     "EMAIL": "Email",
@@ -908,7 +903,6 @@
     "CANCEL": "Cancel",
     "UPDATE": "Update Customer",
     "UPDATING": "Updating...",
-
     "SUBTITLE": "Fill in the details to create a new customer account.",
     "SECTION_BASIC": "Basic Information",
     "CUSTOMER_CODE": "Customer Code",
@@ -927,13 +921,11 @@
     "LOYALTY_HINT": "Starting loyalty points balance.",
     "SAVE": "Save Customer",
     "SAVING": "Saving...",
-
     "DELETE_TITLE": "Delete Customer",
     "DELETE_CONFIRM": "Are you sure you want to delete",
     "DELETE_WARNING": "This action cannot be undone.",
     "DELETE": "Delete",
     "DELETING": "Deleting...",
-
     "ADD_SUBTITLE": "Fill in the details to create a new customer account.",
     "ADD_OUTSTANDING_BALANCE": "Outstanding Balance",
     "ADD_LOYALTY_POINTS": "Loyalty Points",
@@ -996,6 +988,7 @@
       "SUBTITLE": "Manage your retail and wholesale sales operations today",
       "RETAIL_MODE": "Retail Mode",
       "WHOLESALE": "Wholesale",
+      "BOTH_MODES": "Both Modes",
       "QUICK_ACTIONS": "Quick Actions",
       "QUICK_ACTIONS_DESC": "Fast shortcuts for day-to-day tasks.",
       "START_SALE": "Start Sale",
@@ -1116,7 +1109,12 @@
       "CHECKOUT_CONFIRM_TITLE": "Are you sure?",
       "CHECKOUT_CONFIRM_MSG": "Do you want to checkout? Items and cart cannot be updated later.",
       "YES_CHECKOUT": "Yes, Checkout",
-      "CANCEL": "Cancel"
+      "CANCEL": "Cancel",
+      "SELECT_CUSTOMER_TITLE": "Select Customer",
+      "SELECT_CUSTOMER_DESC": "Choose or create to begin the cart",
+      "STEP_SELECT_CUSTOMER": "Step 1 — Select a customer",
+      "STEP_ADD_ITEMS": "Add items",
+      "QUICK_ADD": "Quick Add"
     },
     "CHECKOUT": {
       "BACK_TO_CART": "Back to Cart",
@@ -1317,7 +1315,7 @@
       "SELECT_VARIANT": "Please select a variant",
       "START_SESSION_FIRST": "Please start a session first",
       "ADD_CUSTOMER_FIRST": "Please add a customer first to start the cart",
-      "ADDED_TO_CART": "Added {{quantity}} {{uom}}(s){{variant}} to cart",
+      "ADDED_TO_CART": "{{name}} added to cart ({{quantity}} {{uom}})",
       "FAIL_SYNC": "Failed to sync item with server. Please try again.",
       "OUT_OF_STOCK": "Product out of stock",
       "SELECT_PACKAGE_OPTION": "Please select a package option",
@@ -1938,9 +1936,8 @@
       "TOTAL": "Total Amount"
     }
   },
-  
-  "PURCHASE_ORDERS":{
-    "procurement_dashboard":"Procurement Dashboard",
+  "PURCHASE_ORDERS": {
+    "procurement_dashboard": "Procurement Dashboard",
     "PO_LIST": "Purchase Orders List"
   },
   "MODULE_LIST": {
@@ -2457,8 +2454,6 @@
     }
   },
   "Cashier List": "Cashiers",
-
-
   "COMMON": {
     "LOADING": "Loading...",
     "CANCEL": "Cancel",
@@ -2590,5 +2585,45 @@
         "SPILLED": "Spilled / Dropped"
       }
     }
+  "PRINTER_MODAL": {
+    "TITLE": "Receipt Printer Not Available",
+    "UNREACHABLE_DESC": "The thermal receipt printer (at localhost:8080) is unreachable or disconnected.",
+    "TARGET_PRINTER": "Target Printer:",
+    "STATUS": "Status:",
+    "CONNECTION_FAILED": "Connection Failed",
+    "QUESTION_PROMPT": "Do you still wish to proceed or try again?",
+    "TRY_AGAIN": "Try Printing Again",
+    "RETRYING": "Retrying Print Request...",
+    "SHOW_ON_SCREEN": "Show Receipt on Screen",
+    "PROCEED_WITHOUT_PRINTING": "Proceed Without Printing →",
+    "Z_REPORT_TITLE": "📊 Session Z-Report Summary",
+    "RECEIPT_PREVIEW_TITLE": "🧾 Receipt Preview",
+    "DIGITAL_PREVIEW_SUBTITLE": "Continuous thermal roll preview",
+    "DONE_PROCEED": "Done / Proceed",
+    "PRINT_VIA_BROWSER": "Print via Browser",
+    "PRINTING": "Printing...",
+    "PROCEED": "Proceed",
+    "POINT_OF_SALE": "Point of Sale System",
+    "RECEIPT_NO": "Receipt #:",
+    "CASHIER": "Cashier:",
+    "TERMINAL": "Terminal:",
+    "CUSTOMER": "Customer:",
+    "TOTAL_ITEMS": "Total Items Count:",
+    "SUBTOTAL": "Subtotal",
+    "DISCOUNT": "Discount",
+    "VAT": "VAT (15%)",
+    "TOTAL": "TOTAL",
+    "PAYMENT_METHOD": "Payment Method:",
+    "THANK_YOU": "Thank you for shopping with us!",
+    "Z_REPORT_SUMMARY": "Z-REPORT SUMMARY",
+    "OPENED_AT": "Opened At:",
+    "CLOSED_AT": "Closed At:",
+    "OPENING_BALANCE": "Opening Balance:",
+    "CASH_SALES": "Cash Sales:",
+    "CARD_OTHER_SALES": "Card / Other Sales:",
+    "TOTAL_SALES": "TOTAL SALES:",
+    "EXPECTED_CASH": "Expected Cash:",
+    "CLOSING_CASH": "Closing Cash:",
+    "VARIANCE": "Variance:"
   }
 }

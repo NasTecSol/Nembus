@@ -139,19 +139,20 @@ export class PosTransactionService {
     }
   }
 
-  /**
-   * GET /api/pos/transactions/{id}
-   */
-  async getTransactionById(id: number): Promise<PosTransaction | null> {
-    const url = `${this.apiUrl}/api/pos/transactions/${id}`;
-    try {
-      const response = await firstValueFrom(this.http.get<any>(url));
-      return this.parseTransactionDetailsResponse(response);
-    } catch (error) {
-      console.error('Error fetching transaction by id:', error);
-      return null;
-    }
-  }
+  /**
+   * GET /api/pos/transactions/{id}/full
+   * Get POS transaction with lines
+   */
+  async getTransactionFull(id: number): Promise<any> {
+    const url = `${this.apiUrl}/api/pos/transactions/${id}/full`;
+    try {
+      const response = await firstValueFrom(this.http.get<any>(url));
+      return response;
+    } catch (error) {
+      console.error('Error fetching full transaction:', error);
+      return null;
+    }
+  }
 
   /**
    * GET /api/pos/transactions/{id}/full

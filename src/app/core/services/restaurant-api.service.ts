@@ -28,6 +28,8 @@ export interface MenuItem {
   id: number;
   name: string;
   short_name?: string;
+  item_name?: string;
+  menu_item_id?: number;
   description?: string;
   image_url?: string;
   base_price: string;
@@ -39,6 +41,7 @@ export interface MenuItem {
   product_id?: number;
   recipe_id?: number;
   tax_category_id?: number;
+  active_modifier_count?: number;
   modifiers?: MenuItemModifier[];
   
   // Alternative fields from custom API format
