@@ -360,6 +360,10 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.cartUIService.hideCart();
     this.authService.logout();
     this.sessionService.clearSession();
+    this.cartUIService.clearState();
+    this.headerService.setActiveTab('items');
+    this.isDropdownOpen = false;
+    this.router.navigateByUrl('/auth/login', { replaceUrl: true });
     this.router.navigate(['/auth/login']);
   }
 

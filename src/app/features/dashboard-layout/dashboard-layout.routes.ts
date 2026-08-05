@@ -13,6 +13,11 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
     canActivateChild: [AuthGuard],
     children: [
       {
+        path: "",
+        pathMatch: "full",
+        redirectTo: "dashboard",
+      },
+      {
         path: "dashboard",
         loadChildren: () =>
           import("../dashboard/dashboard.module").then(
@@ -60,10 +65,17 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
           ),
       },
       {
-        path: "promotions",
+        path: "promotions-discount",
         loadChildren: () =>
           import("../promotion/promotion.module").then(
             (m) => m.PromotionModule
+          ),
+      },
+      {
+        path: "restaurant",
+        loadChildren: () =>
+          import("../restaurant/restaurant.module").then(
+            (m) => m.RestaurantModule
           ),
       },
       {
@@ -230,6 +242,10 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
           import("../admin/admin.module").then(
             (m) => m.AdminModule
           ),
+      },
+      {
+        path: "**",
+        redirectTo: "dashboard",
       },
     ],
   },

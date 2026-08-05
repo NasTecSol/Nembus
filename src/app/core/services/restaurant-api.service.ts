@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { Observable, of, forkJoin } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
 export interface MenuCategory {
@@ -21,6 +21,7 @@ export interface MenuItemModifier {
   price_adjustment: string; // e.g. "2.50"
   display_order?: number;
   is_active: boolean;
+  menu_item_name?: string;
 }
 
 export interface MenuItem {
@@ -42,6 +43,16 @@ export interface MenuItem {
   tax_category_id?: number;
   active_modifier_count?: number;
   modifiers?: MenuItemModifier[];
+  
+  // Alternative fields from custom API format
+  menu_item_id?: number;
+  item_name?: string;
+  category_id?: number;
+  category_name?: string;
+  category_code?: string;
+  recipe_name?: string;
+  product_sku?: string;
+  cost_price?: number | null;
 }
 
 export interface RestaurantTable {
@@ -162,22 +173,51 @@ export class RestaurantApiService {
   getMenuCategories(storeId: number): Observable<MenuCategory[]> {
     return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/menu-categories`).pipe(
       map(res => {
-        const data = res?.data || res;
-        const list = Array.isArray(data) ? data : [];
-        if (list.length > 0) {
-          return list.map((raw: any) => ({
-            id: raw.id ?? raw.category_id,
-            name: raw.name ?? raw.category_name,
-            description: raw.description,
-            display_order: raw.display_order ?? raw.category_display_order,
-            is_active: raw.is_active ?? true,
-            icon: raw.icon
-          }));
-        }
-        return this.mockCategories;
+        const data = res?.data !== undefined ? res.data : res;
+        let items = Array.isArray(data) ? data : [];
+        return items.map((c: any) => ({
+          id: c.id !== undefined ? c.id : c.category_id,
+          name: c.name || c.category_name || "Untitled Category",
+          description: c.description || "",
+          display_order: c.display_order !== undefined ? c.display_order : c.category_display_order || 0,
+          is_active: c.is_active !== undefined ? c.is_active : true,
+          icon: c.icon || "restaurant"
+        }));
       }),
       catchError(() => of(this.mockCategories))
     );
+  }
+
+  /** CREATE MENU CATEGORY */
+  createMenuCategory(category: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/menu-categories`, category);
+  }
+
+  /** GET ALL STORE MODIFIERS BY FETCHING ITS MENU ITEMS */
+  getStoreModifiers(storeId: number): Observable<MenuItemModifier[]> {
+    return this.getStoreMenu(storeId).pipe(
+      switchMap(items => {
+        if (!items || items.length === 0) return of([]);
+        const requests = items.map(item => 
+          this.getItemModifiers(item.id).pipe(
+            map(mods => mods.map(m => ({
+              ...m,
+              menu_item_name: item.name // enrich with menu item name
+            }))),
+            catchError(() => of([]))
+          )
+        );
+        return forkJoin(requests).pipe(
+          map(results => results.reduce((acc, val) => acc.concat(val), [] as MenuItemModifier[]))
+        );
+      }),
+      catchError(() => of([]))
+    );
+  }
+
+  /** CREATE MENU MODIFIER */
+  createModifier(modifier: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/modifiers`, modifier);
   }
 
   /** GET FULL STORE MENU */
@@ -188,33 +228,20 @@ export class RestaurantApiService {
     }
     return this.http.get<any>(url).pipe(
       map(res => {
-        const data = res?.data || res;
-        const list = Array.isArray(data) ? data : [];
-        let items: MenuItem[] = [];
-        if (list.length > 0) {
-          items = list.map((raw: any) => ({
-            id: raw.id ?? raw.menu_item_id,
-            menu_item_id: raw.menu_item_id ?? raw.id,
-            name: raw.name ?? raw.item_name ?? raw.short_name ?? 'Unnamed Item',
-            item_name: raw.item_name ?? raw.name ?? raw.short_name,
-            short_name: raw.short_name ?? raw.item_name,
-            description: raw.description,
-            image_url: raw.image_url,
-            base_price: String(raw.base_price ?? 0),
-            menu_category_id: raw.menu_category_id ?? raw.category_id,
-            store_id: raw.store_id,
-            is_active: raw.is_active ?? true,
-            is_available: raw.is_available ?? true,
-            preparation_time_min: raw.preparation_time_min,
-            product_id: raw.product_id,
-            recipe_id: raw.recipe_id,
-            tax_category_id: raw.tax_category_id,
-            active_modifier_count: raw.active_modifier_count ?? (raw.modifiers ? raw.modifiers.length : 0),
-            modifiers: raw.modifiers
-          }));
-        } else {
-          items = this.mockMenuItems;
-        }
+        const data = res?.data !== undefined ? res.data : res;
+        let items = Array.isArray(data) ? data : [];
+        
+        // Normalize properties to support both standard and custom API formats
+        items = items.map((i: any) => ({
+          ...i,
+          id: i.id !== undefined ? i.id : i.menu_item_id,
+          name: i.name || i.item_name || "Untitled Item",
+          short_name: i.short_name || i.name || i.item_name || "Untitled Item",
+          menu_category_id: i.menu_category_id !== undefined ? i.menu_category_id : i.category_id,
+          base_price: i.base_price !== undefined ? i.base_price.toString() : "0.00",
+          is_active: i.is_active !== undefined ? i.is_active : true,
+          is_available: i.is_available !== undefined ? i.is_available : true
+        }));
 
         if (categoryId) {
           items = items.filter(i => i.menu_category_id === categoryId);
@@ -235,8 +262,8 @@ export class RestaurantApiService {
   getItemModifiers(itemId: number): Observable<MenuItemModifier[]> {
     return this.http.get<any>(`${this.apiUrl}/menu-items/${itemId}/modifiers`).pipe(
       map(res => {
-        const data = res?.data || res;
-        return (Array.isArray(data) && data.length > 0) ? data : (this.mockModifiers[itemId] || []);
+        const data = res?.data !== undefined ? res.data : res;
+        return Array.isArray(data) ? data : [];
       }),
       catchError(() => of(this.mockModifiers[itemId] || []))
     );
@@ -246,8 +273,8 @@ export class RestaurantApiService {
   getStoreTables(storeId: number): Observable<RestaurantTable[]> {
     return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/tables`).pipe(
       map(res => {
-        const data = res?.data || res;
-        return (Array.isArray(data) && data.length > 0) ? data : this.mockTables;
+        const data = res?.data !== undefined ? res.data : res;
+        return Array.isArray(data) ? data : [];
       }),
       catchError(() => of(this.mockTables))
     );
@@ -281,5 +308,40 @@ export class RestaurantApiService {
       map(res => res?.data || []),
       catchError(() => of([]))
     );
+  }
+
+  /** CREATE MENU ITEM */
+  createMenuItem(menuItem: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/menu-items`, menuItem);
+  }
+
+  /** GET RECIPES */
+  getRecipes(storeId?: number): Observable<any[]> {
+    const url = storeId 
+      ? `${this.apiUrl}/stores/${storeId}/recipes` 
+      : `${this.apiUrl}/recipes`;
+    return this.http.get<any>(url).pipe(
+      map(res => res?.data || res || []),
+      catchError(() => of([]))
+    );
+  }
+
+  /** CREATE RECIPE */
+  createRecipe(recipe: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/recipes`, recipe);
+  }
+
+  /** GET PRODUCT CATALOG */
+  getProductCatalog(orgId: number = 1): Observable<any[]> {
+    const base = this.apiUrl.replace('/api/restaurant', '');
+    return this.http.get<any>(`${base}/api/products/catalog?organization_id=${orgId}`).pipe(
+      map(res => res?.data || res || []),
+      catchError(() => of([]))
+    );
+  }
+
+  /** CREATE TABLE */
+  createTable(table: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/tables`, table);
   }
 }

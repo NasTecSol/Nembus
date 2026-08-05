@@ -175,26 +175,49 @@
               <!-- Submenu Rows (Expandable) -->
               <ng-container
                 *ngIf="isMenuExpanded(module.id, menu.id) && menu.submenus">
-                <tr
-                  *ngFor="let submenu of menu.submenus"
-                  class="bg-gray-50 transition-colors hover:bg-gray-100">
-                  <td
-                    class="sticky left-0 z-10 bg-gray-50 px-6 py-2 pl-20 hover:bg-gray-100">
-                    <div class="flex items-center gap-2 text-sm text-gray-600">
-                      <i class="fa fa-circle text-[4px] text-gray-400"></i>
-                      {{ submenu.label }}
-                    </div>
-                  </td>
-                  <td *ngFor="let role of displayRoles"
-                    class="px-4 py-2 text-center">
-                    <input
-                      type="checkbox"
-                      [checked]="isSubmenuChecked(role.id, module.id, menu.id, submenu.id)"
-                      (change)="togglePermission(role.id, module.id, menu.id, submenu.id)"
-                      style="accent-color: var(--color-selectedobj)"
-                      class="form-checkbox h-4 w-4 cursor-pointer rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary/20" />
-                  </td>
-                </tr>
+                <ng-container *ngFor="let submenu of menu.submenus">
+                  <tr class="bg-gray-50 transition-colors hover:bg-gray-100">
+                    <td
+                      class="sticky left-0 z-10 bg-gray-50 px-6 py-2 pl-20 hover:bg-gray-100">
+                      <div class="flex items-center gap-2 text-sm text-gray-600">
+                        <i class="fa fa-circle text-[4px] text-gray-400"></i>
+                        {{ submenu.label }}
+                      </div>
+                    </td>
+                    <td *ngFor="let role of displayRoles"
+                      class="px-4 py-2 text-center">
+                      <input
+                        type="checkbox"
+                        [checked]="isSubmenuChecked(role.id, module.id, menu.id, submenu.id)"
+                        [indeterminate]="isSubmenuIndeterminate(role.id, module.id, menu.id, submenu.id)"
+                        (change)="toggleSubmenu(role.id, module.id, menu.id, submenu.id, $event)"
+                        style="accent-color: var(--color-selectedobj)"
+                        class="form-checkbox h-4 w-4 cursor-pointer rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary/20" />
+                    </td>
+                  </tr>
+
+                  <!-- Individual Submenu Permissions -->
+                  <tr
+                    *ngFor="let perm of submenu.required_permissions"
+                    class="bg-white transition-colors hover:bg-gray-50">
+                    <td
+                      class="sticky left-0 z-10 bg-white px-6 py-1.5 pl-28 hover:bg-gray-50">
+                      <div class="flex items-center gap-2 text-xs text-gray-500 font-medium" [title]="perm">
+                        <i class="fa fa-key text-[10px] text-yellow-600"></i>
+                        {{ formatPermissionName(perm) }}
+                      </div>
+                    </td>
+                    <td *ngFor="let role of displayRoles"
+                      class="px-4 py-1.5 text-center">
+                      <input
+                        type="checkbox"
+                        [checked]="isPermissionChecked(role.id, module.id, perm)"
+                        (change)="toggleIndividualPermission(role.id, module.id, perm)"
+                        style="accent-color: var(--color-selectedobj)"
+                        class="form-checkbox h-3.5 w-3.5 cursor-pointer rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary/20" />
+                    </td>
+                  </tr>
+                </ng-container>
               </ng-container>
             </ng-container>
           </ng-container>
