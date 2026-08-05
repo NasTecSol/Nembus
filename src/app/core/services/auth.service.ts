@@ -83,7 +83,15 @@ export class AuthService {
   }
 
   isLoggedIn(): boolean {
-    return !!localStorage.getItem('token');
+    const hasToken = !!localStorage.getItem('token');
+    const hasPermissions = !!sessionStorage.getItem('UI-navigations');
+
+    if (hasToken && !hasPermissions) {
+      this.logout();
+      return false;
+    }
+
+    return hasToken && hasPermissions;
   }
 
   getToken(): string | null {
