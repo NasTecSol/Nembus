@@ -435,11 +435,15 @@ export class UomComponent implements OnInit, OnDestroy {
         },
       };
 
+      let uomId = this.editingId;
       if (this.editingId === null) {
         // Create mode (POST) includes code field
         payload['code'] = this.form.code.trim().toUpperCase();
         console.log('[UOM Create] POST /api/uoms payload:', JSON.stringify(payload, null, 2));
-        await firstValueFrom(this.http.post(this.apiUrl, payload, { headers: this.getHeaders() }));
+        const res = await firstValueFrom(
+          this.http.post<any>(this.apiUrl, payload, { headers: this.getHeaders() })
+        );
+        uomId = res?.data?.id ?? res?.id;
         this.toasty.success('Unit of measurement created successfully.', 'UOM Created');
       } else {
         // Edit mode (PUT) uses specific structure without code
@@ -447,6 +451,49 @@ export class UomComponent implements OnInit, OnDestroy {
         await firstValueFrom(this.http.put(`${this.apiUrl}/${this.editingId}`, payload, { headers: this.getHeaders() }));
         this.toasty.success('Unit of measurement updated successfully.', 'UOM Updated');
       }
+
+      // Sync packaging templates to backend pipeline if uomId exists
+      if (uomId) {
+        const templatesToSave = this.packagingTemplates
+          .filter((tpl) => tpl.levels && tpl.levels.length > 0)
+          .map((tpl) => {
+            const levels = [
+              {
+                level_order: 1,
+                uom_code: this.form.code.trim().toUpperCase(),
+                multiplier: (1).toFixed(6),
+              },
+              ...tpl.levels.map((lvl, index) => ({
+                level_order: index + 2,
+                uom_code: lvl.code.trim().toUpperCase(),
+                multiplier: Number(lvl.multiplier).toFixed(6),
+              })),
+            ];
+            const template_code = [1, ...tpl.levels.map((lvl) => lvl.multiplier || 1)].join('-');
+            return {
+              template_name: tpl.name.trim() || 'Standard Pattern',
+              template_code,
+              template_active: true,
+              levels,
+            };
+          });
+
+        const pipelinePayload = {
+          organization_id: this.getOrganizationId(),
+          uom_id: uomId,
+          templates: templatesToSave,
+        };
+
+        console.log('[Packaging Templates Pipeline] POST /api/uom-packaging-templates/pipeline payload:', JSON.stringify(pipelinePayload, null, 2));
+        await firstValueFrom(
+          this.http.post(
+            `${this.baseUrl}/api/uom-packaging-templates/pipeline`,
+            pipelinePayload,
+            { headers: this.getHeaders() }
+          )
+        );
+      }
+
       this.closeModal();
       await this.fetchUoms();
     } catch (err: any) {
@@ -493,5 +540,16 @@ export class UomComponent implements OnInit, OnDestroy {
       'x-tenant-id': tenantId,
       Authorization: `Bearer ${token}`,
     });
+  }
+
+  private getOrganizationId(): number {
+    const raw = localStorage.getItem('decoded');
+    if (!raw) return 1;
+    try {
+      const decoded = JSON.parse(raw);
+      return parseInt(decoded?.organization_id ?? decoded?.organizationId ?? '1', 10);
+    } catch {
+      return 1;
+    }
   }
 }

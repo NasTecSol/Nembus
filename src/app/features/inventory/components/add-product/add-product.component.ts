@@ -5,7 +5,6 @@ import { ItemDetailComponent } from "./components/item-detail/item-detail.compon
 import { DimensionComponent } from "./components/dimension/dimension.component";
 import { InventoryDetailComponent } from "./components/inventory-detail/inventory-detail.component";
 import { TaxInfoComponent } from "./components/tax-info/tax-info.component";
-import { WholesaleComponent } from "./components/wholesale/wholesale.component";
 import { PriceComponent } from "./components/price/price.component";
 import { Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
@@ -23,7 +22,6 @@ import { Subscription } from "rxjs";
     ItemDetailComponent,
     InventoryDetailComponent,
     TaxInfoComponent,
-    WholesaleComponent,
     PriceComponent,
     PackagingComponent,
   ],
@@ -35,14 +33,12 @@ export class AddProductComponent implements OnInit, OnDestroy {
     "Tax Info",
     "Product Variants",
     "Inventory Details",
-    "WholeSale & UoM",
     "Prices",
   ];
   private readonly tabsWithoutVariants: string[] = [
     "Item Details",
     "Tax Info",
     "Inventory Details",
-    "WholeSale & UoM",
     "Prices",
   ];
 
