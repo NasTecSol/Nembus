@@ -52,7 +52,7 @@ export class PosSignInNembusComponent implements OnInit {
 
   // Hardcoded token fallback
   hardcodedToken =
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODU5MDkyMjEsImlhdCI6MTc4NTgyMjgyMSwidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.aDnbJiSbtJCQZSh6Cojy0LPGHcRUF4BEpv6hJ8veaSU";
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODU5OTU3NTcsImlhdCI6MTc4NTkwOTM1NywidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.o4F4AnT_mNo6oIgO6aG0JRZn1TFVS03TGdpSlzSAQP8";
   private loginUrl = `${this.apiUrl}/api/auth/login`;
 
   constructor(
@@ -190,10 +190,11 @@ export class PosSignInNembusComponent implements OnInit {
   }
 
   fetchCashiers() {
+    if (!this.selectedStore?.id) return;
     this.loadingCashiers = true;
     const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
 
-    this.http.get<any>(`${this.apiUrl}/api/cashiers/all`, { headers }).subscribe({
+    this.http.get<any>(`${this.apiUrl}/api/cashiers/store/${this.selectedStore.id}`, { headers }).subscribe({
       next: (response) => {
         if (Array.isArray(response)) {
           this.cashiers = response;

@@ -226,11 +226,12 @@ export class PosSignInComponent implements OnInit {
   }
 
   async fetchCashiers() {
+    if (!this.selectedStore?.id) return;
     this.loadingCashiers = true;
     const token = await this.getDevToken();
     const headers = { Authorization: `Bearer ${token}` };
 
-    this.http.get<any>(`${this.apiUrl}/api/cashiers/all`, { headers }).subscribe({
+    this.http.get<any>(`${this.apiUrl}/api/cashiers/store/${this.selectedStore.id}`, { headers }).subscribe({
       next: (response) => {
         if (Array.isArray(response)) {
           this.cashiers = response;
