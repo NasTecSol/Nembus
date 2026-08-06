@@ -142,6 +142,52 @@ export class ProductService {
    * Transform backend product to frontend model
    */
   private transformProduct(backendProduct: BackendProduct, index: number): Product {
+    // Parse packages
+    const pckgs = (() => {
+      let raw = backendProduct.package_n_price;
+      if (!raw) return [];
+      if (Array.isArray(raw)) return [...raw];
+      if (typeof raw === 'string') {
+        try {
+          const decoded = atob(raw);
+          const parsed = JSON.parse(decoded);
+          if (Array.isArray(parsed)) return [...parsed];
+        } catch (e) {
+          console.error('Failed to decode base64 packages:', e);
+        }
+      }
+      return [];
+    })();
+
+    // Check if the backend returns promotion info at the root level of the product
+    const hasPromo = !!(backendProduct.promo_price && backendProduct.promo_price > 0 && backendProduct.promotion_name);
+
+    if (hasPromo && pckgs.length > 0) {
+      // Check if a promotional package already exists
+      const alreadyHasPromoPkg = pckgs.some(p => (p.price_list_type ?? '') === 'promotional');
+      if (!alreadyHasPromoPkg) {
+        // Find base package (prefer retail, fallback to first one)
+        const basePkg = pckgs.find(p => (p.price_list_type ?? '') === 'retail') || pckgs[0];
+        if (basePkg) {
+          const promoPkg: ProductPackage = {
+            ...basePkg,
+            price: backendProduct.promo_price!,
+            min_quantity: backendProduct.promo_min_quantity || 1.0,
+            price_list: backendProduct.promotion_name || 'Special Offer',
+            price_list_name: backendProduct.promotion_name || 'Special Offer',
+            price_list_code: 'PROMOTIONAL',
+            price_list_type: 'promotional',
+            metadata: {
+              ...(basePkg.metadata || {}),
+              promotion_name: backendProduct.promotion_name
+            }
+          };
+          // Insert the promotional package at the beginning of the packages array
+          pckgs.unshift(promoPkg);
+        }
+      }
+    }
+
     const transformed: Product = {
       id: backendProduct.product_id,
       barcode: backendProduct.barcode,
@@ -150,7 +196,9 @@ export class ProductService {
       name: backendProduct.product_name,
       category: backendProduct.category_name || 'Other',
       categoryId: backendProduct.category_id,
-      price: backendProduct.effective_price,
+      price: hasPromo ? backendProduct.promo_price! : backendProduct.effective_price,
+      retail_price: backendProduct.retail_price,
+      discount_percent: hasPromo ? backendProduct.discount_percent || undefined : undefined,
       image: this.defaultImages[backendProduct.category_id] || './assets/images/products/image-1.png',
       stockQuantity: backendProduct.quantity_available,
       stockOnHand: backendProduct.quantity_on_hand,
@@ -158,21 +206,7 @@ export class ProductService {
       sku: backendProduct.sku,
       brandName: backendProduct.brand_name || undefined,
       description: backendProduct.description,
-      packages: (() => {
-        let raw = backendProduct.package_n_price;
-        if (!raw) return [];
-        if (Array.isArray(raw)) return raw;
-        if (typeof raw === 'string') {
-          try {
-            const decoded = atob(raw);
-            const parsed = JSON.parse(decoded);
-            if (Array.isArray(parsed)) return parsed;
-          } catch (e) {
-            console.error('Failed to decode base64 packages:', e);
-          }
-        }
-        return [];
-      })(),
+      packages: pckgs,
       variants: (backendProduct as any).product_variants || [],
       allowDecimalQuantity: backendProduct.allow_decimal_quantity,
       decimalPlaces: backendProduct.decimal_places,
@@ -183,7 +217,7 @@ export class ProductService {
     (transformed as any).__backend_data = {
       product_uom_conversions: backendProduct.product_uom_conversions || [],
       brand_name: backendProduct.brand_name,
-      has_promotion: backendProduct.has_promotion,
+      has_promotion: backendProduct.has_promotion || hasPromo,
       promotion_name: backendProduct.promotion_name,
     };
 

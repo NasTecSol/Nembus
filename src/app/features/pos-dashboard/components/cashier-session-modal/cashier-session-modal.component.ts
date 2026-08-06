@@ -97,7 +97,7 @@ import { TranslateService, TranslateModule } from '@ngx-translate/core';
               [disabled]="isLoading || !isBalanceValid()"
               [class.opacity-50]="isLoading || !isBalanceValid()"
               [class.cursor-not-allowed]="isLoading || !isBalanceValid()"
-              class="flex-1 bg-primary text-white px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold hover:bg-primary-dark transition-colors flex items-center justify-center gap-1.5"
+              class="flex-1 text-white px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 btn-pos-gradient"
             >
               <span *ngIf="!isLoading" class="flex items-center gap-1.5">
                 <i class="fas fa-play-circle"></i>

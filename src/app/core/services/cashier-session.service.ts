@@ -265,7 +265,8 @@ export class CashierSessionService {
     closingBalance: string,
     expectedBalance: string,
     variance: string,
-    closingNote?: string
+    closingNote?: string,
+    metadata?: any
   ): Promise<void> {
     try {
       const url = `${this.apiUrl}/api/cashier-sessions/${sessionId}/close`;
@@ -281,12 +282,13 @@ export class CashierSessionService {
         }
       }
 
-      const payload = {
+      const payload: any = {
         closed_by: closedBy,
         closing_balance: String(parseFloat(closingBalance).toFixed(2)),
         expected_balance: String(parseFloat(expectedBalance).toFixed(2)),
         variance: String(parseFloat(variance).toFixed(2)),
-        closing_note: closingNote || ''
+        closing_note: closingNote || '',
+        ...(metadata ? { metadata } : {})
       };
 
       console.log('🔵 Closing session:', sessionId, 'with payload:', payload);

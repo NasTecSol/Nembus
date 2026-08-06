@@ -37,6 +37,14 @@ interface SessionSummary {
   closing_note?: string;
 }
 
+export interface DenominationItem {
+  value: number;
+  type: 'note' | 'coin';
+  label: string;
+  count: number | null;
+  total: number;
+}
+
 @Component({
   selector: 'app-close-session-modal',
   standalone: true,
@@ -48,7 +56,7 @@ interface SessionSummary {
       (click)="onBackdropClick($event)"
     >
       <div 
-        class="bg-white rounded-xl shadow-2xl max-w-lg w-full mx-auto max-h-[92vh] flex flex-col overflow-hidden border border-gray-100"
+        class="bg-white rounded-xl shadow-2xl max-w-5xl lg:max-w-6xl w-full mx-auto max-h-[92vh] flex flex-col overflow-hidden border border-gray-100"
         (click)="$event.stopPropagation()"
       >
         <!-- Step 1: Close Session Form -->
@@ -68,114 +76,286 @@ interface SessionSummary {
             </button>
           </div>
 
-          <!-- Body (Scrollable) -->
-          <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
-            <!-- Warning Alert -->
-            <div class="p-2.5 bg-amber-50 border border-amber-200/80 rounded-lg text-xs text-amber-800 flex items-center gap-2">
-              <i class="fas fa-exclamation-triangle text-amber-600 shrink-0"></i>
-              <span>{{ 'POS.CLOSE_SESSION.WARNING' | translate }}</span>
-            </div>
+          <!-- Body (Scrollable Horizontal Layout) -->
+          <div class="p-4 sm:p-5 overflow-y-auto flex-1">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+              
+              <!-- Left Column: Session Info & Financial Summary Inputs (5 cols) -->
+              <div class="md:col-span-5 space-y-3">
+                <!-- Warning Alert -->
+                <div class="p-2.5 bg-amber-50 border border-amber-200/80 rounded-lg text-xs text-amber-800 flex items-center gap-2">
+                  <i class="fas fa-exclamation-triangle text-amber-600 shrink-0"></i>
+                  <span>{{ 'POS.CLOSE_SESSION.WARNING' | translate }}</span>
+                </div>
 
-            <!-- Session Info Grid -->
-            <div class="bg-gray-50 p-3 rounded-lg border border-gray-100 text-xs space-y-1.5">
-              <div class="grid grid-cols-2 gap-x-4 gap-y-1.5">
-                <div class="flex justify-between">
-                  <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.SESSION_NUMBER' | translate }}</span>
-                  <span class="font-semibold text-gray-800 truncate max-w-[110px]">{{ sessionNumber || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+                <!-- Session Info Grid -->
+                <div class="bg-gray-50 p-3 rounded-lg border border-gray-100 text-xs space-y-1.5">
+                  <div class="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                    <div class="flex justify-between">
+                      <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.SESSION_NUMBER' | translate }}</span>
+                      <span class="font-semibold text-gray-800 truncate max-w-[110px]">{{ sessionNumber || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                      <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.CASHIER' | translate }}</span>
+                      <span class="font-semibold text-gray-800 truncate max-w-[100px]">{{ cashierName || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                      <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.TERMINAL' | translate }}</span>
+                      <span class="font-semibold text-gray-800">{{ terminalName || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                      <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.DURATION' | translate }}</span>
+                      <span class="font-semibold text-gray-800">{{ sessionDuration || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+                    </div>
+                  </div>
+                  <div class="flex justify-between pt-1 border-t border-gray-200/60 font-medium">
+                    <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.OPENING_BALANCE' | translate }}</span>
+                    <span class="font-bold text-emerald-600">SAR {{ openingBalance }}</span>
+                  </div>
                 </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.CASHIER' | translate }}</span>
-                  <span class="font-semibold text-gray-800 truncate max-w-[100px]">{{ cashierName || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+
+                <!-- Closing Balance Input -->
+                <div>
+                  <label for="closingBalance" class="block text-xs font-semibold text-gray-700 mb-1">
+                    {{ 'POS.CLOSE_SESSION.CLOSING_BALANCE_LABEL' | translate }} <span class="text-red-500">*</span>
+                  </label>
+                  <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-xs font-bold text-gray-400 pointer-events-none">SAR</span>
+                    <input
+                      id="closingBalance"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      [(ngModel)]="closeData.closing_balance"
+                      [disabled]="isLoading"
+                      class="w-full pl-11 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-semibold text-gray-800 placeholder:font-normal placeholder:text-gray-400"
+                      [placeholder]="'POS.CLOSE_SESSION.CLOSING_BALANCE_PLACEHOLDER' | translate"
+                      (keyup.enter)="onCloseSession()"
+                    />
+                  </div>
                 </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.TERMINAL' | translate }}</span>
-                  <span class="font-semibold text-gray-800">{{ terminalName || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+
+                <!-- Expected Balance & Variance in 2 columns -->
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label for="expectedBalance" class="block text-xs font-semibold text-gray-700 mb-1">
+                      {{ 'POS.CLOSE_SESSION.EXPECTED_BALANCE_LABEL' | translate }}
+                    </label>
+                    <input
+                      id="expectedBalance"
+                      type="number"
+                      step="0.01"
+                      [value]="closeData.expected_balance || '0.00'"
+                      readonly
+                      class="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-xs font-semibold text-gray-700 cursor-not-allowed"
+                    />
+                  </div>
+
+                  <div *ngIf="closeData.closing_balance && closeData.expected_balance">
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">
+                      {{ 'POS.CLOSE_SESSION.VARIANCE' | translate }}
+                    </label>
+                    <div 
+                      class="px-2.5 py-2 rounded-lg border text-xs font-bold flex items-center justify-between gap-1.5 overflow-hidden"
+                      [ngClass]="{
+                        'bg-emerald-50 border-emerald-200 text-emerald-700': getVariance() === 0,
+                        'bg-amber-50 border-amber-200 text-amber-700': getVariance() > 0,
+                        'bg-rose-50 border-rose-200 text-rose-700': getVariance() < 0
+                      }"
+                    >
+                      <span class="whitespace-nowrap font-extrabold">{{ getVariance() >= 0 ? '+' : '' }}SAR {{ getVariance().toFixed(2) }}</span>
+                      <span class="text-[10px] font-semibold uppercase text-end shrink-0 whitespace-nowrap">{{ getVariance() === 0 ? ('POS.CLOSE_SESSION.PERFECT_MATCH' | translate) : getVariance() > 0 ? ('POS.CLOSE_SESSION.OVERAGE' | translate) : ('POS.CLOSE_SESSION.SHORTAGE' | translate) }}</span>
+                    </div>
+                  </div>
                 </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.DURATION' | translate }}</span>
-                  <span class="font-semibold text-gray-800">{{ sessionDuration || ('POS.SESSION_MODAL.NA' | translate) }}</span>
+
+                <!-- Closing Note -->
+                <div>
+                  <label for="closingNote" class="block text-xs font-semibold text-gray-700 mb-1">
+                    {{ 'POS.CLOSE_SESSION.CLOSING_NOTES_LABEL' | translate }}
+                  </label>
+                  <textarea
+                    id="closingNote"
+                    rows="2"
+                    [(ngModel)]="closeData.closing_note"
+                    [disabled]="isLoading"
+                    class="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+                    [placeholder]="'POS.CLOSE_SESSION.CLOSING_NOTES_PLACEHOLDER' | translate"
+                  ></textarea>
+                </div>
+
+                <!-- Error Message -->
+                <div *ngIf="errorMessage" class="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
+                  <i class="fas fa-exclamation-triangle me-1"></i>
+                  <span>{{ errorMessage }}</span>
                 </div>
               </div>
-              <div class="flex justify-between pt-1 border-t border-gray-200/60 font-medium">
-                <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.OPENING_BALANCE' | translate }}</span>
-                <span class="font-bold text-emerald-600">SAR {{ openingBalance }}</span>
-              </div>
-            </div>
 
-            <!-- Closing Balance Input -->
-            <div>
-              <label for="closingBalance" class="block text-xs font-semibold text-gray-700 mb-1">
-                {{ 'POS.CLOSE_SESSION.CLOSING_BALANCE_LABEL' | translate }} <span class="text-red-500">*</span>
-              </label>
-              <div class="relative">
-                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-xs font-bold text-gray-400 pointer-events-none">SAR</span>
-                <input
-                  id="closingBalance"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  [(ngModel)]="closeData.closing_balance"
-                  [disabled]="isLoading"
-                  class="w-full pl-11 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm font-semibold text-gray-800 placeholder:font-normal placeholder:text-gray-400"
-                  [placeholder]="'POS.CLOSE_SESSION.CLOSING_BALANCE_PLACEHOLDER' | translate"
-                  (keyup.enter)="onCloseSession()"
-                />
-              </div>
-            </div>
+              <!-- Right Column: Currency Count Panel (7 cols) -->
+              <div class="md:col-span-7">
+                <div class="rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col h-full shadow-sm">
+                  
+                  <!-- Panel Header -->
+                  <div class="px-3 py-3" style="background: linear-gradient(135deg, #0F172B 0%, #0d3a36 60%, #009689 100%);">
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-lg bg-white/15 text-white flex items-center justify-center text-xs">
+                          <i class="fas fa-coins"></i>
+                        </div>
+                        <span class="text-sm font-bold text-white">{{ 'POS.CLOSE_SESSION.CURRENCY_COUNT_TITLE' | translate }}</span>
+                      </div>
+                      <div class="flex items-center gap-3">
+                        <button
+                          type="button"
+                          (click)="resetDenominations()"
+                          [disabled]="isLoading || calculateDenominationsTotal() === 0"
+                          class="text-[10px] font-bold px-3 py-1.5 rounded-md transition-all flex items-center gap-1.5 disabled:opacity-30"
+                          style="background-color: #ffffff; color: #334155;"
+                        >
+                          <i class="fas fa-undo text-[9px]"></i>
+                          <span>{{ 'POS.CLOSE_SESSION.RESET_COUNTS' | translate }}</span>
+                        </button>
+                        <div class="text-end">
+                          <span class="text-[10px] text-white/70 uppercase tracking-wide font-semibold block leading-none mb-0.5">Counted Cash</span>
+                          <span class="text-base font-black text-white">SAR {{ calculateDenominationsTotal().toFixed(2) }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
 
-            <!-- Expected Balance & Variance in 2 columns -->
-            <div class="grid grid-cols-2 gap-2.5">
-              <div>
-                <label for="expectedBalance" class="block text-xs font-semibold text-gray-700 mb-1">
-                  {{ 'POS.CLOSE_SESSION.EXPECTED_BALANCE_LABEL' | translate }}
-                </label>
-                <input
-                  id="expectedBalance"
-                  type="number"
-                  step="0.01"
-                  [value]="closeData.expected_balance || '0.00'"
-                  readonly
-                  class="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-xs font-semibold text-gray-700 cursor-not-allowed"
-                />
-              </div>
+                  <!-- Main Body: denominations + keypad side-by-side -->
+                  <div class="flex flex-1 min-h-0">
 
-              <div *ngIf="closeData.closing_balance && closeData.expected_balance">
-                <label class="block text-xs font-semibold text-gray-700 mb-1">
-                  {{ 'POS.CLOSE_SESSION.VARIANCE' | translate }}
-                </label>
-                <div 
-                  class="px-3 py-2 rounded-lg border text-xs font-bold flex items-center justify-between"
-                  [ngClass]="{
-                    'bg-emerald-50 border-emerald-200 text-emerald-700': getVariance() === 0,
-                    'bg-amber-50 border-amber-200 text-amber-700': getVariance() > 0,
-                    'bg-rose-50 border-rose-200 text-rose-700': getVariance() < 0
-                  }"
-                >
-                  <span>{{ getVariance() >= 0 ? '+' : '' }}SAR {{ getVariance().toFixed(2) }}</span>
-                  <span class="text-[10px] font-normal uppercase">{{ getVariance() === 0 ? ('POS.CLOSE_SESSION.PERFECT_MATCH' | translate) : getVariance() > 0 ? ('POS.CLOSE_SESSION.OVERAGE' | translate) : ('POS.CLOSE_SESSION.SHORTAGE' | translate) }}</span>
+                    <!-- LEFT: Denomination chips (label on top, input below) -->
+                    <div class="flex-1 p-2 border-r border-slate-100 overflow-auto">
+
+                      <!-- Banknotes Section -->
+                      <div class="mb-2">
+                        <div class="flex items-center gap-1 mb-1">
+                          <i class="fas fa-money-bill text-[8px] text-selectedobj"></i>
+                          <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Banknotes</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1">
+                          <div
+                            *ngFor="let denom of denominations | slice:0:8"
+                            class="flex flex-col items-center rounded-lg border pt-1 pb-1 px-1 transition-all cursor-pointer"
+                            [ngClass]="activeDenom === denom
+                              ? 'bg-teal-50 border-selectedobj ring-1 ring-selectedobj/30'
+                              : 'bg-slate-50 border-slate-200 hover:border-selectedobj/50'"
+                            (click)="selectDenom(denom)"
+                          >
+                            <span class="text-[9px] font-bold leading-tight mb-1" [ngClass]="activeDenom === denom ? 'text-selectedobj' : 'text-slate-500'">{{ denom.label }}</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              [(ngModel)]="denom.count"
+                              (ngModelChange)="onDenomChange(denom)"
+                              (focus)="selectDenom(denom)"
+                              (click)="$event.stopPropagation()"
+                              placeholder="0"
+                              class="w-full text-center text-xs font-black rounded border py-0.5 focus:outline-none transition-colors bg-white"
+                              [ngClass]="activeDenom === denom ? 'border-selectedobj text-selectedobj focus:border-teal-600' : 'border-slate-200 text-slate-600 focus:border-selectedobj'"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Coins Section -->
+                      <div>
+                        <div class="flex items-center gap-1 mb-1">
+                          <i class="fas fa-coins text-[8px] text-selectedobj"></i>
+                          <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Coins</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1">
+                          <div
+                            *ngFor="let denom of denominations | slice:8"
+                            class="flex flex-col items-center rounded-lg border pt-1 pb-1 px-1 transition-all cursor-pointer"
+                            [ngClass]="activeDenom === denom
+                              ? 'bg-teal-50 border-selectedobj ring-1 ring-selectedobj/30'
+                              : 'bg-slate-50 border-slate-200 hover:border-selectedobj/50'"
+                            (click)="selectDenom(denom)"
+                          >
+                            <span class="text-[9px] font-bold leading-tight mb-1" [ngClass]="activeDenom === denom ? 'text-selectedobj' : 'text-slate-500'">{{ denom.label }}</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              [(ngModel)]="denom.count"
+                              (ngModelChange)="onDenomChange(denom)"
+                              (focus)="selectDenom(denom)"
+                              (click)="$event.stopPropagation()"
+                              placeholder="0"
+                              class="w-full text-center text-xs font-black rounded border py-0.5 focus:outline-none transition-colors bg-white"
+                              [ngClass]="activeDenom === denom ? 'border-selectedobj text-selectedobj focus:border-teal-600' : 'border-slate-200 text-slate-600 focus:border-selectedobj'"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                    </div>
+
+                    <!-- RIGHT: Numpad -->
+                    <div class="w-[200px] shrink-0 p-2 bg-slate-50 flex flex-col gap-1.5">
+
+                      <!-- Active denom display -->
+                      <div class="rounded-lg px-2 py-2 text-center" style="background: linear-gradient(135deg, #0F172B 0%, #0d3a36 100%);">
+                        <div class="text-[9px] text-white/60 uppercase tracking-wide leading-none font-semibold">Editing</div>
+                        <div class="text-xs font-black text-selectedobj truncate mt-0.5">{{ activeDenom ? activeDenom.label : 'Select a row' }}</div>
+                        <div class="text-2xl font-black text-white leading-tight mt-0.5">{{ activeDenom?.count || 0 }}</div>
+                        <div class="text-[10px] text-white/70 font-bold mt-0.5" *ngIf="activeDenom && (activeDenom.count || 0) > 0">
+                          = SAR {{ activeDenom.total.toFixed(2) }}
+                        </div>
+                      </div>
+
+                      <!-- Number keys 1–9 -->
+                      <div class="grid grid-cols-3 gap-1 flex-1">
+                        <button type="button" (click)="keypadPress('1')"
+                          class="py-2.5 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 transition-all shadow-sm">1</button>
+                        <button type="button" (click)="keypadPress('2')"
+                          class="py-2.5 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 transition-all shadow-sm">2</button>
+                        <button type="button" (click)="keypadPress('3')"
+                          class="py-2.5 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 transition-all shadow-sm">3</button>
+                        <button type="button" (click)="keypadPress('4')"
+                          class="py-2.5 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 transition-all shadow-sm">4</button>
+                        <button type="button" (click)="keypadPress('5')"
+                          class="py-2.5 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 transition-all shadow-sm">5</button>
+                        <button type="button" (click)="keypadPress('6')"
+                          class="py-2.5 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 transition-all shadow-sm">6</button>
+                        <button type="button" (click)="keypadPress('7')"
+                          class="py-2.5 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 transition-all shadow-sm">7</button>
+                        <button type="button" (click)="keypadPress('8')"
+                          class="py-2.5 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 transition-all shadow-sm">8</button>
+                        <button type="button" (click)="keypadPress('9')"
+                          class="py-2.5 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 transition-all shadow-sm">9</button>
+
+                        <!-- CLR | 0 | ⌫ -->
+                        <button type="button" (click)="keypadClear()"
+                          class="py-2.5 bg-rose-500 hover:bg-rose-600 active:scale-95 text-white rounded-lg text-[10px] font-black transition-all shadow-sm">CLR</button>
+                        <button type="button" (click)="keypadPress('0')"
+                          class="py-2.5 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 transition-all shadow-sm">0</button>
+                        <button type="button" (click)="keypadBackspace()"
+                          class="py-2.5 bg-slate-700 hover:bg-slate-800 active:scale-95 text-white rounded-lg text-xs font-bold transition-all shadow-sm"><i class="fas fa-backspace"></i></button>
+                      </div>
+
+                        <!-- Prev / Next -->
+                        <div class="grid grid-cols-2 gap-1">
+                          <button type="button" (click)="prevDenom()"
+                            class="py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition-all">
+                            <i class="fas fa-chevron-up text-[8px]"></i> Prev
+                          </button>
+                          <button type="button" (click)="nextDenom()"
+                            class="py-1.5 bg-selectedobj hover:bg-teal-700 text-white rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition-all">
+                            Next <i class="fas fa-chevron-down text-[8px]"></i>
+                          </button>
+                        </div>
+                    </div>
+
+                  </div>
+
                 </div>
               </div>
-            </div>
 
-            <!-- Closing Note -->
-            <div>
-              <label for="closingNote" class="block text-xs font-semibold text-gray-700 mb-1">
-                {{ 'POS.CLOSE_SESSION.CLOSING_NOTES_LABEL' | translate }}
-              </label>
-              <textarea
-                id="closingNote"
-                rows="2"
-                [(ngModel)]="closeData.closing_note"
-                [disabled]="isLoading"
-                class="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
-                [placeholder]="'POS.CLOSE_SESSION.CLOSING_NOTES_PLACEHOLDER' | translate"
-              ></textarea>
-            </div>
-
-            <!-- Error Message -->
-            <div *ngIf="errorMessage" class="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
-              <i class="fas fa-exclamation-triangle me-1"></i>
-              <span>{{ errorMessage }}</span>
             </div>
           </div>
 
@@ -376,6 +556,146 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
   public terminalName: string = '';
   private expectedBalanceSource: 'session' | 'summary' | 'drawer' = 'session';
 
+  // Saudi Banknotes & Coins Denominations
+  public denominations: DenominationItem[] = [
+    { value: 1000, type: 'note', label: '1000 SAR', count: null, total: 0 },
+    { value: 500,  type: 'note', label: '500 SAR',  count: null, total: 0 },
+    { value: 200,  type: 'note', label: '200 SAR',  count: null, total: 0 },
+    { value: 100,  type: 'note', label: '100 SAR',  count: null, total: 0 },
+    { value: 50,   type: 'note', label: '50 SAR',   count: null, total: 0 },
+    { value: 20,   type: 'note', label: '20 SAR',   count: null, total: 0 },
+    { value: 10,   type: 'note', label: '10 SAR',   count: null, total: 0 },
+    { value: 5,    type: 'note', label: '5 SAR',    count: null, total: 0 },
+    { value: 2,    type: 'coin', label: '2 SAR',    count: null, total: 0 },
+    { value: 1,    type: 'coin', label: '1 SAR',    count: null, total: 0 },
+    { value: 0.5,  type: 'coin', label: '0.50 SAR', count: null, total: 0 },
+    { value: 0.25, type: 'coin', label: '0.25 SAR', count: null, total: 0 }
+  ];
+
+  public autoSyncClosingBalance: boolean = true;
+  public activeDenom: DenominationItem | null = null;
+
+  public selectDenom(denom: DenominationItem): void {
+    this.activeDenom = denom;
+  }
+
+  public keypadPress(digit: string): void {
+    if (!this.activeDenom) {
+      this.activeDenom = this.denominations[0];
+    }
+    const currentStr = (this.activeDenom.count !== null && this.activeDenom.count !== 0) ? String(this.activeDenom.count) : '';
+    const newStr = currentStr + digit;
+    if (newStr.length > 5) return;
+    this.activeDenom.count = parseInt(newStr, 10) || 0;
+    this.onDenomChange(this.activeDenom);
+  }
+
+  public keypadClear(): void {
+    if (!this.activeDenom) return;
+    this.activeDenom.count = null;
+    this.onDenomChange(this.activeDenom);
+  }
+
+  public keypadBackspace(): void {
+    if (!this.activeDenom) return;
+    const str = this.activeDenom.count !== null ? String(this.activeDenom.count) : '';
+    if (str.length <= 1) {
+      this.activeDenom.count = null;
+    } else {
+      this.activeDenom.count = parseInt(str.slice(0, -1), 10) || null;
+    }
+    this.onDenomChange(this.activeDenom);
+  }
+
+  public prevDenom(): void {
+    if (!this.activeDenom) {
+      this.activeDenom = this.denominations[0];
+      return;
+    }
+    const idx = this.denominations.indexOf(this.activeDenom);
+    if (idx > 0) {
+      this.activeDenom = this.denominations[idx - 1];
+    }
+  }
+
+  public nextDenom(): void {
+    if (!this.activeDenom) {
+      this.activeDenom = this.denominations[0];
+      return;
+    }
+    const idx = this.denominations.indexOf(this.activeDenom);
+    if (idx < this.denominations.length - 1) {
+      this.activeDenom = this.denominations[idx + 1];
+    }
+  }
+
+  public onDenomChange(denom: DenominationItem): void {
+    if (denom.count !== null && denom.count < 0) {
+      denom.count = 0;
+    }
+    denom.total = (denom.count || 0) * denom.value;
+    if (this.autoSyncClosingBalance) {
+      this.syncClosingBalanceFromDenominations();
+    }
+  }
+
+  public adjustDenomCount(denom: DenominationItem, delta: number): void {
+    const current = denom.count || 0;
+    const next = Math.max(0, current + delta);
+    denom.count = next === 0 ? null : next;
+    denom.total = (denom.count || 0) * denom.value;
+    if (this.autoSyncClosingBalance) {
+      this.syncClosingBalanceFromDenominations();
+    }
+  }
+
+  public calculateDenominationsTotal(): number {
+    return this.denominations.reduce((sum, d) => sum + ((d.count || 0) * d.value), 0);
+  }
+
+  public syncClosingBalanceFromDenominations(): void {
+    const total = this.calculateDenominationsTotal();
+    if (total > 0) {
+      this.closeData.closing_balance = total.toFixed(2);
+    }
+  }
+
+  public applyCountToClosingBalance(): void {
+    const total = this.calculateDenominationsTotal();
+    this.closeData.closing_balance = total.toFixed(2);
+  }
+
+  public resetDenominations(): void {
+    this.denominations.forEach(d => {
+      d.count = null;
+      d.total = 0;
+    });
+    this.activeDenom = this.denominations[0];
+  }
+
+  public getDenominationMetadata(): any {
+    const activeDenoms = this.denominations.filter(d => (d.count || 0) > 0);
+    if (activeDenoms.length === 0) {
+      return null;
+    }
+    
+    return {
+      currency: 'SAR',
+      counted_cash_total: parseFloat(this.calculateDenominationsTotal().toFixed(2)),
+      cash_denominations: activeDenoms.reduce((acc, d) => {
+        acc[String(d.value)] = d.count || 0;
+        return acc;
+      }, {} as Record<string, number>),
+      denominations_breakdown: activeDenoms.map(d => ({
+        denomination: d.value,
+        type: d.type,
+        label: d.label,
+        count: d.count || 0,
+        subtotal: parseFloat(((d.count || 0) * d.value).toFixed(2))
+      }))
+    };
+  }
+
   constructor(
     private sessionService: CashierSessionService,
     private toasty: ToastrService,
@@ -394,6 +714,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
     // Reload session info when modal becomes visible
     if (changes['isVisible'] && changes['isVisible'].currentValue === true) {
       console.log('🔵 Modal opened, reloading session info...');
+      this.resetDenominations();
       void this.loadSessionInfo();
     }
   }
@@ -522,13 +843,17 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
       // Calculate variance
       const variance = this.getVariance();
       
+      // Get denomination metadata if cashier entered currency count
+      const metadata = this.getDenominationMetadata();
+      
       // Close session with all data
       await this.sessionService.closeSession(
         session.id,
         this.closeData.closing_balance,
         expectedBalance,
         variance.toFixed(2),
-        this.closeData.closing_note
+        this.closeData.closing_note,
+        metadata
       );
 
       console.log('✅ Session closed successfully');
