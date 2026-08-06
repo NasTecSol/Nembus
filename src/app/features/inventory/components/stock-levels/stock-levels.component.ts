@@ -209,6 +209,8 @@ export class StockLevelsComponent implements OnInit {
   private readonly transferProductsByStore = new Map<number, StockLevelRow[]>();
   private readonly adjustmentProductsByStore = new Map<number, StockLevelRow[]>();
 
+  public uomOptions: any[] = [];
+
   constructor(
     private readonly route: ActivatedRoute,
     private readonly http: HttpClient,
@@ -239,6 +241,7 @@ export class StockLevelsComponent implements OnInit {
     });
 
     this.fetchStores();
+    this.fetchUoms();
   }
 
   public originStoreId: number | null = null;
@@ -638,6 +641,23 @@ export class StockLevelsComponent implements OnInit {
         this.overviewErrorMessage = "Unable to load stores right now.";
       },
     });
+  }
+
+  private fetchUoms(): void {
+    this.http.get<any>(`${this.apiUrl}/api/uoms/active`).subscribe({
+      next: (res) => {
+        this.uomOptions = Array.isArray(res?.data) ? res.data : [];
+      },
+      error: (err) => {
+        console.error("Failed to fetch active UOMs:", err);
+      }
+    });
+  }
+
+  public getUomName(uomId: number | null): string {
+    if (!uomId) return "Units";
+    const found = this.uomOptions.find((u) => u.id === uomId);
+    return found ? found.name : "Units";
   }
 
   private fetchProductsForSelectedStore(): void {

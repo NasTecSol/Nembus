@@ -1,10 +1,12 @@
 import { CommonModule } from "@angular/common";
 import { HttpClient, HttpParams } from "@angular/common/http";
-import { Component, OnInit } from "@angular/core";
+import { Component, OnInit, OnDestroy } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { environment } from "../../../../../environments/environment";
 import { TranslateModule } from "@ngx-translate/core";
+import { Subscription } from "rxjs";
+import { StoreService, StoreData } from "../../../../core/services/store.service";
 
 type ProductStatus = "Active" | "Inactive";
 type ProductType = "Physical" | "Digital";
@@ -184,13 +186,15 @@ interface InventoryStockUpsertPayload {
   imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: "./itemslist.component.html",
 })
-export class ItemslistComponent implements OnInit {
+export class ItemslistComponent implements OnInit, OnDestroy {
   private readonly apiUrl = environment.baseUrl;
   private readonly organizationId = 1;
+  private storeSub?: Subscription;
 
   constructor(
     private readonly router: Router,
-    private readonly http: HttpClient
+    private readonly http: HttpClient,
+    private readonly storeService: StoreService
   ) { }
 
   public readonly pageSizeOptions: number[] = [20, 50, 100];
@@ -262,7 +266,17 @@ export class ItemslistComponent implements OnInit {
   public selectedVariantId: number | null = null;
   public selectedStockId: number | null = null;
 
-  public totalProducts = 0;
+  private _totalProducts = 0;
+  public get totalProducts(): number {
+    const storeId = this.getStoreId();
+    if (storeId) {
+      return this.allFilteredProducts.length;
+    }
+    return this._totalProducts;
+  }
+  public set totalProducts(val: number) {
+    this._totalProducts = val;
+  }
   public selectedProduct: ProductRow | null = null;
   public products: ProductRow[] = [];
   public categoryOptions: string[] = ["All"];
@@ -294,10 +308,33 @@ export class ItemslistComponent implements OnInit {
   private historyRows: StockMovementHistoryRow[] = [];
 
   ngOnInit(): void {
-    this.fetchProducts();
+    this.storeSub = this.storeService.storeData$.subscribe((store) => {
+      this.currentPage = 1;
+      this.fetchProducts(store);
+    });
   }
 
-  public get filteredProducts(): ProductRow[] {
+  ngOnDestroy(): void {
+    this.storeSub?.unsubscribe();
+  }
+
+  private getStoreId(): number | null {
+    try {
+      const storeDataStr = localStorage.getItem("store_data");
+      if (storeDataStr) {
+        const storeData = JSON.parse(storeDataStr);
+        if (storeData && storeData.id) {
+          return Number(storeData.id);
+        }
+      }
+    } catch (e) {
+      console.error("Error parsing store_data from localStorage:", e);
+    }
+    const storeId = localStorage.getItem("store_id");
+    return storeId ? Number(storeId) : null;
+  }
+
+  public get allFilteredProducts(): ProductRow[] {
     const query = this.searchTerm.trim().toLowerCase();
 
     return this.products.filter((product) => {
@@ -317,6 +354,16 @@ export class ItemslistComponent implements OnInit {
 
       return matchesSearch && matchesCategory && matchesStatus && matchesType;
     });
+  }
+
+  public get filteredProducts(): ProductRow[] {
+    const filtered = this.allFilteredProducts;
+    const storeId = this.getStoreId();
+    if (storeId) {
+      const start = (this.currentPage - 1) * this.limit;
+      return filtered.slice(start, start + this.limit);
+    }
+    return filtered;
   }
 
   public get summaryCards(): SummaryCard[] {
@@ -517,14 +564,24 @@ export class ItemslistComponent implements OnInit {
   }
 
   public get showingFrom(): number {
-    return this.filteredProducts.length === 0 ? 0 : this.offset + 1;
+    const storeId = this.getStoreId();
+    const filteredLength = storeId ? this.allFilteredProducts.length : this.filteredProducts.length;
+    return filteredLength === 0 ? 0 : this.offset + 1;
   }
 
   public get showingTo(): number {
+    const storeId = this.getStoreId();
+    if (storeId) {
+      return Math.min(this.offset + this.limit, this.allFilteredProducts.length);
+    }
     return this.offset + this.filteredProducts.length;
   }
 
   public get totalPages(): number {
+    const storeId = this.getStoreId();
+    if (storeId) {
+      return Math.max(1, Math.ceil(this.allFilteredProducts.length / this.limit));
+    }
     if (this.totalFromApi !== null) {
       return Math.max(1, Math.ceil(this.totalFromApi / this.limit));
     }
@@ -533,6 +590,10 @@ export class ItemslistComponent implements OnInit {
   }
 
   public get canGoNext(): boolean {
+    const storeId = this.getStoreId();
+    if (storeId) {
+      return this.currentPage < this.totalPages;
+    }
     if (this.totalFromApi !== null) {
       return this.currentPage < this.totalPages;
     }
@@ -877,9 +938,47 @@ export class ItemslistComponent implements OnInit {
     return row.id;
   }
 
-  private fetchProducts(): void {
+  private fetchProducts(currentStore?: StoreData | null): void {
     this.isLoading = true;
     this.errorMessage = "";
+
+    const storeId = currentStore ? currentStore.id : this.getStoreId();
+    console.log("Fetching products for store ID:", storeId);
+
+    if (storeId) {
+      this.http
+        .get<any>(`${this.apiUrl}/api/pos/stores/${storeId}/products`)
+        .subscribe({
+          next: (response) => {
+            const items = Array.isArray(response?.data) ? response.data : (Array.isArray(response) ? response : []);
+            this.products = items.map((item: any) => this.mapProduct(item));
+            this.updateCategoryOptions(this.products);
+
+            this.totalFromApi = null;
+            this.hasNextPage = false;
+
+            if (this.selectedProduct) {
+              const updated = this.products.find(
+                (product) => product.id === this.selectedProduct?.id
+              );
+              if (updated) {
+                this.selectedProduct = updated;
+              }
+            }
+
+            this.isLoading = false;
+          },
+          error: (error) => {
+            console.error("❌ Failed to fetch store products:", error);
+            this.products = [];
+            this.totalFromApi = null;
+            this.hasNextPage = false;
+            this.errorMessage = "Unable to load products for the selected store. Please try again.";
+            this.isLoading = false;
+          },
+        });
+      return;
+    }
 
     let params = new HttpParams()
       .set("organization_id", String(this.organizationId))
@@ -933,50 +1032,61 @@ export class ItemslistComponent implements OnInit {
       });
   }
 
-  private mapProduct(item: CatalogProductResponseItem): ProductRow {
+  private mapProduct(item: any): ProductRow {
     const inventory = Array.isArray(item.inventory) ? item.inventory : [];
-    const variants = Array.isArray(item.variants) ? item.variants : [];
+    const variants = Array.isArray(item.variants ?? item.product_variants) ? (item.variants ?? item.product_variants) : [];
 
-    const category = (item.category_name || "Uncategorized").trim();
+    const category = (item.category_name || item.categoryName || "Uncategorized").trim();
     const categoryId = this.getCategoryId(item);
     if (categoryId !== null) {
       this.categoryIdByName.set(category, categoryId);
     }
 
-    const basePriceValue = this.getBasePrice(item);
-    const stock = inventory.reduce(
-      (sum, row) => sum + this.toNumber(row.quantity_on_hand),
-      0
-    );
+    let basePriceValue = this.getBasePrice(item);
+    if (basePriceValue === null && item.effective_price !== undefined) {
+      basePriceValue = this.toNumber(item.effective_price);
+    }
+
+    let stock = 0;
+    if (inventory.length > 0) {
+      stock = inventory.reduce(
+        (sum: number, row: any) => sum + this.toNumber(row.quantity_on_hand),
+        0
+      );
+    } else {
+      stock = this.toNumber(item.quantity_on_hand) ?? this.toNumber(item.quantity_available) ?? 0;
+    }
+
+    const itemId = this.toNumber(item.id ?? item.product_id ?? item.productId);
 
     return {
-      id: this.toNumber(item.id),
-      sku: (item.sku || `SKU-${item.id}`).trim(),
-      name: (item.name || "Unnamed Product").trim(),
+      id: itemId,
+      sku: (item.sku || `SKU-${itemId}`).trim(),
+      name: (item.name || item.product_name || "Unnamed Product").trim(),
       category,
       categoryPath: category,
       categoryId,
-      manufacturer: (item.brand_name || "N/A").trim(),
+      manufacturer: (item.brand_name || item.brandName || "N/A").trim(),
       weight: this.extractWeight(variants),
       type: this.inferProductType(item),
       basePrice:
         basePriceValue !== null ? this.formatCurrency(basePriceValue) : "N/A",
       basePriceValue,
       stock: Number.isFinite(stock) ? stock : null,
-      status: item.is_active ? "Active" : "Inactive",
+      status: (item.is_active ?? true) ? "Active" : "Inactive",
       description: item.description || "",
       variants,
       inventory,
     };
   }
 
-  private getCategoryId(item: CatalogProductResponseItem): number | null {
+  private getCategoryId(item: any): number | null {
     const raw = item.category_id ?? item["categoryId"] ?? item["categoryID"];
     const parsed = Number(raw);
     return Number.isFinite(parsed) ? parsed : null;
   }
 
-  private getBasePrice(item: CatalogProductResponseItem): number | null {
+  private getBasePrice(item: any): number | null {
     const candidates = [
       item["base_price"],
       item["basePrice"],
@@ -996,7 +1106,7 @@ export class ItemslistComponent implements OnInit {
     return null;
   }
 
-  private inferProductType(item: CatalogProductResponseItem): ProductType {
+  private inferProductType(item: any): ProductType {
     const rawType = String(item["product_type"] || "").toLowerCase();
     return rawType.includes("digital") ? "Digital" : "Physical";
   }
