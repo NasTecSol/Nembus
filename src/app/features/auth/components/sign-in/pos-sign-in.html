@@ -20,65 +20,101 @@
 
 <div class="grad-vertical-tb min-h-screen flex flex-col lg:flex-row overflow-y-auto">
   <!-- Left container - Dynamic content (Original structure & classes restored exactly) -->
-  <div class="hidden lg:flex flex-box-col h-auto w-full lg:w-5/12 gap-5 p-8 lg:gap-10">
+  <div class="hidden lg:flex flex-box-col h-auto w-full lg:w-5/12 gap-4 p-6 bg-pos-gradient text-white border-r border-white/5 shadow-2xl">
     <!-- Normal Login Left Side -->
-    <div *ngIf="!showCashierLogin">
-      <h1 class="text-center text-3xl font-[400] text-white lg:text-4xl xl:text-5xl">
-        <span translate>AUTH.NEED_FULL_CONTROL</span>
-        <br />
-        <span class="text-primary font-[800]" translate>AUTH.NASPOS</span> <br />
-        <span translate>AUTH.POWERS_EVERYTHING</span>
-      </h1>
+    <div *ngIf="!showCashierLogin" class="flex flex-col items-center justify-center h-full gap-5">
+      <div class="text-center">
+        <!-- Brand Logo Container -->
+        <div class="mb-4 flex justify-center animate-fadeIn">
+          <img src="../../../../../assets/images/logo-curved.svg" alt="Logo" class="h-40 w-40 object-contain" />
+        </div>
+        <h1 class="text-xl sm:text-2xl lg:text-3xl font-[400] text-white mb-2 leading-tight">
+          <span translate>AUTH.NEED_FULL_CONTROL</span>
+          <br />
+          <span class="text-[#00cfc8] font-[800]" translate>AUTH.NASPOS</span>&nbsp;<span translate>AUTH.POWERS_EVERYTHING</span>
+        </h1>
+        <p class="text-slate-200 text-xs lg:text-sm max-w-sm mx-auto leading-relaxed">
+          Manage inventory, analyze sales reports, track vendor invoices, and control operations from one centralized portal.
+        </p>
+      </div>
+
+      <!-- Feature Grid -->
+      <div class="grid grid-cols-2 gap-4 max-w-md w-full mt-2 animate-fadeIn">
+        <div class="text-center">
+          <div class="bg-white/10 border border-white/15 backdrop-blur-md rounded-xl py-2 px-3 mb-2 shadow-inner">
+            <i class="fas fa-boxes text-2xl text-yellow-300"></i>
+          </div>
+          <p class="text-white text-xs sm:text-sm font-bold">Inventory</p>
+          <p class="text-slate-300 text-[10px] mt-0.5">Real-time stock tracking</p>
+        </div>
+        <div class="text-center">
+          <div class="bg-white/10 border border-white/15 backdrop-blur-md rounded-xl py-2 px-3 mb-2 shadow-inner">
+            <i class="fas fa-chart-line text-2xl text-emerald-300"></i>
+          </div>
+          <p class="text-white text-xs sm:text-sm font-bold">Analytics</p>
+          <p class="text-slate-300 text-[10px] mt-0.5">Deep sales reports</p>
+        </div>
+        <div class="text-center">
+          <div class="bg-white/10 border border-white/15 backdrop-blur-md rounded-xl py-2 px-3 mb-2 shadow-inner">
+            <i class="fas fa-user-shield text-2xl text-sky-300"></i>
+          </div>
+          <p class="text-white text-xs sm:text-sm font-bold">Permissions</p>
+          <p class="text-slate-300 text-[10px] mt-0.5">Security & role controls</p>
+        </div>
+        <div class="text-center">
+          <div class="bg-white/10 border border-white/15 backdrop-blur-md rounded-xl py-2 px-3 mb-2 shadow-inner">
+            <i class="fas fa-file-invoice-dollar text-2xl text-rose-300"></i>
+          </div>
+          <p class="text-white text-xs sm:text-sm font-bold">Purchasing</p>
+          <p class="text-slate-300 text-[10px] mt-0.5">Vendor invoice management</p>
+        </div>
+      </div>
     </div>
 
     <!-- Cashier Login Left Side -->
-    <div *ngIf="showCashierLogin" class="flex flex-col items-center justify-center h-full gap-8">
+    <div *ngIf="showCashierLogin" class="flex flex-col items-center justify-center h-full gap-5">
       <div class="text-center">
-        <div class="mb-6 flex justify-center">
-          <div class="rounded-full bg-white/10 p-8 backdrop-blur-sm">
-            <i class="fas fa-cash-register text-6xl text-white lg:text-7xl"></i>
-          </div>
+        <!-- Brand Logo Container for Cashier View -->
+        <div class="mb-4 flex justify-center animate-fadeIn">
+          <img src="../../../../../assets/images/logo-curved.svg" alt="Logo" class="h-40 w-40 object-contain" />
         </div>
-        <h1 class="text-3xl font-[400] text-white lg:text-4xl mb-4">
+        <h1 class="text-xl sm:text-2xl lg:text-3xl font-[400] text-white mb-2 leading-tight">
           <span translate>AUTH.POS_SIGNIN.QUICK_SECURE</span>
           <br />
-          <span class="text-primary font-[800]" translate>AUTH.POS_SIGNIN.CASHIER_ACCESS</span>
+          <span class="text-[#00cfc8] font-[800]" translate>AUTH.POS_SIGNIN.CASHIER_ACCESS</span>
         </h1>
-        <p class="text-white/80 text-base lg:text-lg mt-4 max-w-md mx-auto" translate>
+        <p class="text-slate-200 text-xs lg:text-sm max-w-sm mx-auto leading-relaxed" translate>
           AUTH.POS_SIGNIN.FAST_LOGIN_DESC
         </p>
       </div>
 
-      <div class="grid grid-cols-2 gap-4 max-w-md w-full">
+      <!-- Cashier Access Grid -->
+      <div class="grid grid-cols-2 gap-4 max-w-md w-full mt-2 animate-fadeIn">
         <div class="text-center">
-          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-3 mb-2">
-            <i class="fas fa-fingerprint text-2xl text-[#38D48E]"></i>
+          <div class="bg-white/10 border border-white/15 backdrop-blur-md rounded-xl py-2 px-3 mb-2 shadow-inner">
+            <i class="fas fa-fingerprint text-2xl text-emerald-300"></i>
           </div>
-          <p class="text-white/90 text-xs sm:text-sm" translate>AUTH.POS_SIGNIN.BIOMETRIC_AUTHENTICATION</p>
+          <p class="text-white text-xs sm:text-sm font-bold" translate>AUTH.POS_SIGNIN.BIOMETRIC_AUTHENTICATION</p>
         </div>
         <div class="text-center">
-          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-3 mb-2">
-            <i class="fas fa-shield-alt text-2xl text-white"></i>
+          <div class="bg-white/10 border border-white/15 backdrop-blur-md rounded-xl py-2 px-3 mb-2 shadow-inner">
+            <i class="fas fa-shield-alt text-2xl text-sky-300"></i>
           </div>
-          <p class="text-white/90 text-xs sm:text-sm" translate>AUTH.POS_SIGNIN.SECURE_ACCESS</p>
+          <p class="text-white text-xs sm:text-sm font-bold" translate>AUTH.POS_SIGNIN.SECURE_ACCESS</p>
         </div>
         <div class="text-center">
-          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-3 mb-2">
-            <i class="fas fa-users text-2xl text-white"></i>
+          <div class="bg-white/10 border border-white/15 backdrop-blur-md rounded-xl py-2 px-3 mb-2 shadow-inner">
+            <i class="fas fa-users text-2xl text-indigo-300"></i>
           </div>
-          <p class="text-white/90 text-xs sm:text-sm" translate>AUTH.POS_SIGNIN.MULTI_CASHIER</p>
+          <p class="text-white text-xs sm:text-sm font-bold" translate>AUTH.POS_SIGNIN.MULTI_CASHIER</p>
         </div>
         <div class="text-center">
-          <div class="bg-primary/10 backdrop-blur-sm rounded-xl p-3 mb-2">
-            <i class="fas fa-clock text-2xl text-white"></i>
+          <div class="bg-white/10 border border-white/15 backdrop-blur-md rounded-xl py-2 px-3 mb-2 shadow-inner">
+            <i class="fas fa-clock text-2xl text-amber-300"></i>
           </div>
-          <p class="text-white/90 text-xs sm:text-sm" translate>AUTH.POS_SIGNIN.24_7_READY</p>
+          <p class="text-white text-xs sm:text-sm font-bold" translate>AUTH.POS_SIGNIN.24_7_READY</p>
         </div>
       </div>
-    </div>
-
-    <div *ngIf="!showCashierLogin">
-      <img src="../../../../../assets/images/logo-curved.svg" alt="Logo" class="h-40 w-40" />
     </div>
   </div>
 
@@ -189,7 +225,7 @@
           </div>
 
           <div class="space-y-3">
-            <button class="btn-primary w-full text-sm py-2.5 rounded-lg shadow-md shadow-primary/10 hover:shadow-lg transition-all" (click)="onLogin()" translate>
+            <button class="w-full text-sm py-2.5 rounded-lg transition-all btn-pos-gradient" (click)="onLogin()" translate>
               SIGNIN.LOGIN_BUTTON
             </button>
 
@@ -541,7 +577,7 @@
               <!-- Action Buttons -->
               <div class="space-y-2 mt-3">
                 <button
-                  class="btn-primary w-full text-sm py-2.5 rounded-lg shadow-md shadow-primary/10 hover:shadow-lg transition-all flex items-center justify-center gap-2"
+                  class="w-full text-sm py-2.5 rounded-lg transition-all flex items-center justify-center gap-2 btn-pos-gradient"
                   (click)="onCashierLogin()"
                   [disabled]="!cashierPin || cashierPin.length === 0 || isLoggingInCashier"
                   [class.opacity-50]="!cashierPin || cashierPin.length === 0 || isLoggingInCashier"
@@ -562,7 +598,7 @@
                 <button
                   type="button"
                   (click)="startBiometricSignIn()"
-                  class="w-full py-2.5 px-4 rounded-lg bg-slate-950 hover:bg-slate-900 text-white font-bold text-xs flex items-center justify-center gap-2.5 transition-all shadow-md active:scale-[0.99]"
+                  class="w-full py-2.5 px-4 rounded-lg text-white font-bold text-xs flex items-center justify-center gap-2.5 transition-all shadow-md btn-pos-gradient"
                   [disabled]="isScanningBiometric || isLoggingInCashier"
                 >
                   <i class="fas fa-fingerprint text-emerald-400 text-base"></i>
