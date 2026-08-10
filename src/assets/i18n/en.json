@@ -186,7 +186,6 @@
     "ITEM_DETAILS": "Item Details",
     "DIMENSIONS": "Dimensions",
     "INVENTORY_DETAILS": "Inventory Details",
-    
     "TAX_INFO": "Tax Info",
     "WHOLESALE_UOM": "Wholesale & UoM",
     "PACKAGING": "Packaging",
@@ -267,7 +266,7 @@
     "TAX_CODE": "Tax Code",
     "TAX_RATE": "Tax Rate",
     "TAX": "Tax",
-    "INVENTORY.TAX":"Tax",
+    "INVENTORY.TAX": "Tax",
     "SELECT_TAX": "Select Tax Code",
     "STORAGE_LOCATION": "Storage Location",
     "SELECT_STORAGE_LOCATION": "Select Storage Location",
@@ -2665,6 +2664,9 @@
     "AUDIT_LOG": "Audit Log",
     "MANAGER_INSIGHT": "Manager Insight",
     "DAILY_AVG_TRANSFERS": "Daily Average Transfers"
+  },
+  "STORES": {
+    "STORE_CONFIG": "Store Configuration"
   },
   "SUBMENU MANAGEMENT": "Submenu Management",
   "Configure navigation submenus, routes, and visibility.": "Configure navigation submenus, routes, and visibility.",

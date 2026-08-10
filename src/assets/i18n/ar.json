@@ -149,9 +149,9 @@
     "BILLS": "الفواتير",
     "STORE": "المتجر",
     "BRAND": "العلامة التجارية",
-    "ORGANIZATION":"المنظمة",
-    "SELECT_ORGANIZATION":"اختر المنظمة",
-    "SELECT_CATEGORY_GROUP":"اختر مجموعة الفئات",
+    "ORGANIZATION": "المنظمة",
+    "SELECT_ORGANIZATION": "اختر المنظمة",
+    "SELECT_CATEGORY_GROUP": "اختر مجموعة الفئات",
     "SELECT_BRAND": "اختر العلامة التجارية",
     "ITEM_NUMBER": "رقم العنصر",
     "NAME": "الاسم",
@@ -205,11 +205,11 @@
     "BILL_NO": "رقم الفاتورة",
     "AMOUNT": "المبلغ",
     "USER": "المستخدم",
-    "UOM":"وحدة القياس",
-    "TAX":"الضريبة",
-    "SELECT_TAX":"اختر الضريبة",
-    "TAX_CODE":"رمز الضريبة",
-    "TAX_RATE":"نسبة الضريبة",
+    "UOM": "وحدة القياس",
+    "TAX": "الضريبة",
+    "SELECT_TAX": "اختر الضريبة",
+    "TAX_CODE": "رمز الضريبة",
+    "TAX_RATE": "نسبة الضريبة",
     "PAYMENT_METHOD": "طريقة الدفع",
     "DATE_TIME": "التاريخ والوقت",
     "CUSTOMER": "العميل",
@@ -748,11 +748,9 @@
     "ADD_CUSTOMER_SUBMENU_ID": "مكون إضافة عميل - معرف القائمة الفرعية:",
     "CUSTOMER_HISTORY_SUBMENU_ID": "مكون سجل العملاء - معرف القائمة الفرعية:",
     "CUSTOMER_LIST_SUBMENU_ID": "مكون قائمة العملاء - معرف القائمة الفرعية:",
-
     "LIST_TITLE": "العملاء",
     "LIST_SUBTITLE": "إدارة حسابات العملاء والأرصدة.",
     "ADD_BUTTON": "إضافة عميل",
-
     "TOTAL_CUSTOMERS": "إجمالي العملاء",
     "THIS_MONTH": "هذا الشهر",
     "ACTIVE": "النشطون",
@@ -762,7 +760,6 @@
     "LOYALTY_POINTS": "نقاط الولاء",
     "THIS_QUARTER": "هذا الربع",
     "ISSUED": "صادرة",
-
     "SEARCH_PLACEHOLDER": "البحث بالاسم أو الرمز",
     "FILTER": "جميع الفلاتر",
     "CLEAR": "مسح",
@@ -774,7 +771,6 @@
     "WHOLESALE": "جملة",
     "PROMOTIONAL": "عرض ترويجي",
     "GUEST": "ضيف",
-
     "CODE": "الرمز",
     "CUSTOMER_DETAILS": "بيانات العميل",
     "TYPE_PRICE_LIST": "النوع / قائمة الأسعار",
@@ -787,7 +783,6 @@
     "STATUS_ACTIVE": "نشط",
     "STATUS_INACTIVE": "غير نشط",
     "NO_VALUE": "—",
-
     "TITLE": "تعديل العميل",
     "NAME": "الاسم",
     "EMAIL": "البريد الإلكتروني",
@@ -801,7 +796,6 @@
     "CANCEL": "إلغاء",
     "UPDATE": "تحديث العميل",
     "UPDATING": "جاري التحديث...",
-
     "SUBTITLE": "أدخل التفاصيل لإنشاء حساب عميل جديد.",
     "SECTION_BASIC": "المعلومات الأساسية",
     "CUSTOMER_CODE": "رمز العميل",
@@ -820,13 +814,11 @@
     "LOYALTY_HINT": "رصيد نقاط الولاء الابتدائي.",
     "SAVE": "حفظ العميل",
     "SAVING": "جاري الحفظ...",
-
     "DELETE_TITLE": "حذف العميل",
     "DELETE_CONFIRM": "هل أنت متأكد أنك تريد حذف",
     "DELETE_WARNING": "لا يمكن التراجع عن هذا الإجراء.",
     "DELETE": "حذف",
     "DELETING": "جارٍ الحذف...",
-
     "ADD_SUBTITLE": "املأ التفاصيل لإنشاء حساب عميل جديد.",
     "ADD_OUTSTANDING_BALANCE": "الرصيد المستحق",
     "ADD_LOYALTY_POINTS": "نقاط الولاء",
@@ -2509,6 +2501,9 @@
     "MANAGER_INSIGHT": "رؤية المدير",
     "DAILY_AVG_TRANSFERS": "متوسط عمليات النقل اليومية"
   },
+  "STORES": {
+    "STORE_CONFIG": "تكوين المتجر"
+  },
   "SUBMENU MANAGEMENT": "إدارة القائمة الفرعية",
   "Configure navigation submenus, routes, and visibility.": "تكوين القوائم الفرعية للتنقل والمسارات والرؤية.",
   "Add New Submenu": "إضافة قائمة فرعية جديدة",
@@ -2528,4 +2523,3 @@
   "Are you sure you want to delete submenu": "هل أنت متأكد أنك تريد حذف القائمة الفرعية",
   "Delete Submenu": "حذف القائمة الفرعية"
 }
-
