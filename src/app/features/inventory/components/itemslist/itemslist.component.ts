@@ -1033,7 +1033,25 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   private mapProduct(item: any): ProductRow {
-    const inventory = Array.isArray(item.inventory) ? item.inventory : [];
+    let inventory = Array.isArray(item.inventory) ? item.inventory : [];
+    if (inventory.length === 0 && (item.quantity_on_hand !== undefined || item.quantity_available !== undefined)) {
+      inventory = [{
+        stock_id: 1,
+        store_id: item.store_id || 1,
+        reorder_level: this.toNumber(item.reorder_level) || 0,
+        max_stock_level: 0,
+        quantity_on_hand: this.toNumber(item.quantity_on_hand) || 0,
+        reorder_quantity: 0,
+        quantity_on_order: 0,
+        product_variant_id: null as any,
+        quantity_allocated: this.toNumber(item.quantity_allocated) || 0,
+        quantity_available: this.toNumber(item.quantity_available) || 0,
+        storage_location_id: 1,
+        storage_location_code: "DEFAULT",
+        storage_location_name: "Default Location",
+        product_id: this.toNumber(item.product_id || item.id)
+      }];
+    }
     const variants = Array.isArray(item.variants ?? item.product_variants) ? (item.variants ?? item.product_variants) : [];
 
     const category = (item.category_name || item.categoryName || "Uncategorized").trim();
@@ -1059,6 +1077,8 @@ export class ItemslistComponent implements OnInit, OnDestroy {
 
     const itemId = this.toNumber(item.id ?? item.product_id ?? item.productId);
 
+    const prodCurrency = this.getProductCurrency(item);
+
     return {
       id: itemId,
       sku: (item.sku || `SKU-${itemId}`).trim(),
@@ -1070,7 +1090,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       weight: this.extractWeight(variants),
       type: this.inferProductType(item),
       basePrice:
-        basePriceValue !== null ? this.formatCurrency(basePriceValue) : "N/A",
+        basePriceValue !== null ? this.formatCurrency(basePriceValue, prodCurrency) : "N/A",
       basePriceValue,
       stock: Number.isFinite(stock) ? stock : null,
       status: (item.is_active ?? true) ? "Active" : "Inactive",
@@ -1207,22 +1227,43 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     return Number.isFinite(parsed) ? parsed : 0;
   }
 
-  private formatCurrency(value: number): string {
-    return value.toLocaleString(undefined, {
-      style: "currency",
-      currency: "USD",
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
+  private getProductCurrency(item: any): string {
+    if (item.currency_code) {
+      return item.currency_code;
+    }
+    const packages = item.package_n_price ?? item.packages;
+    if (Array.isArray(packages) && packages.length > 0 && packages[0].currency_code) {
+      return packages[0].currency_code;
+    }
+    return localStorage.getItem('currency_code') || 'SAR';
   }
 
-  private formatCompactCurrency(value: number): string {
-    return value.toLocaleString(undefined, {
-      style: "currency",
-      currency: "USD",
-      notation: "compact",
-      maximumFractionDigits: 1,
-    });
+  private formatCurrency(value: number, currencyCode?: string): string {
+    const currency = currencyCode || localStorage.getItem('currency_code') || 'SAR';
+    try {
+      return value.toLocaleString(undefined, {
+        style: "currency",
+        currency: currency.toUpperCase(),
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+    } catch (e) {
+      return `${currency.toUpperCase()} ${value.toFixed(2)}`;
+    }
+  }
+
+  private formatCompactCurrency(value: number, currencyCode?: string): string {
+    const currency = currencyCode || localStorage.getItem('currency_code') || 'SAR';
+    try {
+      return value.toLocaleString(undefined, {
+        style: "currency",
+        currency: currency.toUpperCase(),
+        notation: "compact",
+        maximumFractionDigits: 1,
+      });
+    } catch (e) {
+      return `${currency.toUpperCase()} ${value.toFixed(1)}`;
+    }
   }
 
   private createDefaultStockUpdateForm(): StockUpdateForm {

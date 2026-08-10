@@ -92,7 +92,7 @@ export class MenueManageComponent implements OnInit {
   apiUrl = environment.baseUrl;
 
   // View state
-  currentView: 'list' | 'add-menu' | 'add-submenu' | 'edit-menu' | 'edit-submenu' | 'edit' = 'list';
+  currentView: 'list' | 'add-menu' | 'edit-menu' | 'edit' = 'list';
 
   // Type selector modal
   showTypeSelector = false;
@@ -346,10 +346,6 @@ export class MenueManageComponent implements OnInit {
   saveMenu(): void {
     if (this.currentView === 'edit-menu') {
       this.updateParentMenu();
-    } else if (this.currentView === 'edit-submenu') {
-      this.updateSubmenu();
-    } else if (this.currentView === 'add-submenu') {
-      this.saveSubmenu();
     } else {
       this.saveParentMenu();
     }
@@ -438,54 +434,7 @@ export class MenueManageComponent implements OnInit {
     });
   }
 
-  // ── Save Submenu → then assign permissions via /api/permissions/submenu/{id}
-  private saveSubmenu(): void {
-    if (!this.form.name || !this.form.code || !this.form.route_path) {
-      this.saveError = 'Please fill in all required fields: Name, Code, Route Path.';
-      return;
-    }
-    if (!this.form.parent_menu_id) {
-      this.saveError = 'Please select a Parent Menu.';
-      return;
-    }
 
-    const payload: CreateSubmenuPayload = {
-      code: this.form.code.trim(),
-      display_order: Number(this.form.display_order),
-      icon: this.form.icon,
-      is_active: this.form.is_active,
-      menu_id: Number(this.form.parent_menu_id),
-      metadata: JSON.stringify({ color: 'blue' }),
-      name: this.form.name.trim(),
-      parent_submenu_id: null,
-      route_path: this.form.route_path.trim()
-    };
-
-    this.isSaving = true;
-    this.saveError = '';
-    this.saveSuccess = false;
-
-    this.http.post<{ statusCode: number; message: string; data: any }>(
-      `${this.apiUrl}/api/submenus`, payload
-    ).subscribe({
-      next: (res) => {
-        const submenuId = res?.data?.id;
-
-        if (!submenuId || this.form.selectedPermissionIds.length === 0) {
-          this.finishSaveSuccess();
-          return;
-        }
-
-        // Assign selected permissions to the submenu
-        this.assignPermissionsToSubmenu(submenuId, this.form.selectedPermissionIds);
-      },
-      error: (err) => {
-        this.isSaving = false;
-        this.saveError = err?.error?.message || 'Failed to save submenu. Please try again.';
-        console.error('Save submenu error:', err);
-      }
-    });
-  }
 
   private updateParentMenu(): void {
     if (!this.editingMenu) return;
@@ -535,74 +484,7 @@ export class MenueManageComponent implements OnInit {
     });
   }
 
-  private updateSubmenu(): void {
-    if (!this.editingMenu) return;
-    if (!this.form.name || !this.form.code || !this.form.route_path) {
-      this.saveError = 'Please fill in all required fields: Name, Code, Route Path.';
-      return;
-    }
-    if (!this.form.parent_menu_id) {
-      this.saveError = 'Please select a Parent Menu.';
-      return;
-    }
 
-    const payload: CreateSubmenuPayload = {
-      code: this.form.code.trim(),
-      display_order: Number(this.form.display_order),
-      icon: this.form.icon,
-      is_active: this.form.is_active,
-      menu_id: Number(this.form.parent_menu_id),
-      metadata: JSON.stringify({ color: 'blue' }),
-      name: this.form.name.trim(),
-      parent_submenu_id: null,
-      route_path: this.form.route_path.trim()
-    };
-
-    this.isSaving = true;
-    this.saveError = '';
-    this.saveSuccess = false;
-
-    this.http.put<{ statusCode: number; message: string; data: any }>(
-      `${this.apiUrl}/api/submenus/${this.editingMenu.id}`, payload
-    ).subscribe({
-      next: (res) => {
-        this.fetchMenus();
-
-        if (this.form.selectedPermissionIds.length === 0) {
-          this.finishSaveSuccess();
-          return;
-        }
-
-        this.assignPermissionsToSubmenu(this.editingMenu!.id, this.form.selectedPermissionIds);
-      },
-      error: (err) => {
-        this.isSaving = false;
-        this.saveError = err?.error?.message || 'Failed to update submenu. Please try again.';
-        console.error('Update submenu error:', err);
-      }
-    });
-  }
-
-  // ── Assign permissions to a Submenu ──────────────────────────────────────
-  private assignPermissionsToSubmenu(submenuId: number, permissionIds: number[]): void {
-    const payload = permissionIds.map(id => ({
-      metadata: {},
-      permission_id: id
-    }));
-
-    this.http.post(
-      `${this.apiUrl}/api/permissions/submenu/${submenuId}`,
-      payload
-    ).subscribe({
-      next: () => {
-        this.assignPermissionsToRole(permissionIds);
-      },
-      error: (err) => {
-        console.error('Submenu permission assignment error:', err);
-        this.assignPermissionsToRole(permissionIds);
-      }
-    });
-  }
 
   // ── Assign permissions to Role ID 1 ──────────────────────────────────────
   private assignPermissionsToRole(permissionIds: number[]): void {
@@ -633,18 +515,7 @@ export class MenueManageComponent implements OnInit {
     setTimeout(() => this.backToList(), 900);
   }
 
-  // ── Parent menu change handler ────────────────────────────────────────────
-  onParentMenuChange(menuId: string | number | null): void {
-    if (!menuId) {
-      this.form.parent_menu_route = '';
-      return;
-    }
-    const selected = this.allMenus.find(m => m.id === Number(menuId));
-    if (selected) {
-      this.form.parent_menu_route = selected.route_path;
-      this.form.route_path = selected.route_path;
-    }
-  }
+
 
   // ── Filters ───────────────────────────────────────────────────────────────
   applyFilters(): void {
@@ -686,31 +557,18 @@ export class MenueManageComponent implements OnInit {
 
   // ── View navigation ───────────────────────────────────────────────────────
   openTypeSelector(): void {
-    this.selectedType = null;
-    this.showTypeSelector = true;
-  }
-
-  closeTypeSelector(): void {
-    this.showTypeSelector = false;
-    this.selectedType = null;
-  }
-
-  selectType(type: 'menu' | 'submenu'): void {
-    this.selectedType = type;
-  }
-
-  confirmTypeAndNavigate(): void {
-    if (!this.selectedType) return;
     this.form = this.emptyForm();
     this.permissionSearch = '';
     this.saveError = '';
     this.saveSuccess = false;
-    this.currentView = this.selectedType === 'menu' ? 'add-menu' : 'add-submenu';
+    this.currentView = 'add-menu';
     this.showTypeSelector = false;
-    this.selectedType = null;
   }
 
   openEdit(menu: Menu): void {
+    if (menu.parent_menu_id !== null) {
+      return;
+    }
     this.editingMenu = menu;
     this.saveError = '';
     this.saveSuccess = false;
@@ -744,15 +602,13 @@ export class MenueManageComponent implements OnInit {
       display_order: menu.display_order,
       is_active: menu.is_active,
       module_id: menu.module_id,
-      parent_menu_id: menu.parent_menu_id ?? null,
-      parent_menu_route: menu.parent_menu_id
-        ? (this.allMenus.find(m => m.id === menu.parent_menu_id)?.route_path || '')
-        : '',
+      parent_menu_id: null,
+      parent_menu_route: '',
       hide_no_perm: false,
       show_in_sidebar: true,
       selectedPermissionIds: selectedIds
     };
-    this.currentView = menu.parent_menu_id ? 'edit-submenu' : 'edit-menu';
+    this.currentView = 'edit-menu';
   }
 
   backToList(): void {
