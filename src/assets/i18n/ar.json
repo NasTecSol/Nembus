@@ -2508,6 +2508,24 @@
     "AUDIT_LOG": "سجل التدقيق",
     "MANAGER_INSIGHT": "رؤية المدير",
     "DAILY_AVG_TRANSFERS": "متوسط عمليات النقل اليومية"
-  }
+  },
+  "SUBMENU MANAGEMENT": "إدارة القائمة الفرعية",
+  "Configure navigation submenus, routes, and visibility.": "تكوين القوائم الفرعية للتنقل والمسارات والرؤية.",
+  "Add New Submenu": "إضافة قائمة فرعية جديدة",
+  "Submenu Name": "اسم القائمة الفرعية",
+  "Submenu Name Placeholder": "مثال: إدارة المستخدمين",
+  "Edit Submenu": "تعديل القائمة الفرعية",
+  "Search submenus, codes, or paths...": "البحث في القوائم الفرعية أو الرموز أو المسارات...",
+  "Loading submenus...": "جارٍ تحميل القوائم الفرعية...",
+  "No submenus found.": "لم يتم العثور على قوائم فرعية.",
+  "Parent Menu": "القائمة الأب",
+  "Select Parent Menu": "اختر القائمة الأب",
+  "Parent Submenu": "القائمة الفرعية الأب (اختياري)",
+  "Select Parent Submenu": "اختر القائمة الفرعية الأب",
+  "Submenu saved successfully! Redirecting...": "تم حفظ القائمة الفرعية بنجاح!",
+  "Failed to save submenu. Please try again.": "فشل حفظ القائمة الفرعية. يرجى المحاولة مرة أخرى.",
+  "Failed to update submenu. Please try again.": "فشل تحديث القائمة الفرعية. يرجى المحاولة مرة أخرى.",
+  "Are you sure you want to delete submenu": "هل أنت متأكد أنك تريد حذف القائمة الفرعية",
+  "Delete Submenu": "حذف القائمة الفرعية"
 }
 
