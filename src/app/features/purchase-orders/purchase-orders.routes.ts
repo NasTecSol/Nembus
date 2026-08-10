@@ -34,4 +34,12 @@ export const PURCHASE_ORDERS_ROUTES: Routes = [
         (m) => m.ProcuremntDashboardComponent
       ),
   },
+  {
+    path:"quotation",
+    loadComponent: () =>
+      import("./components/quotations/quotations.component").then(
+        (m) => m.QuotationsComponent
+      ),
+  },
+ 
 ];
