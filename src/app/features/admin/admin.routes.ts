@@ -95,6 +95,13 @@ export const ADMIN_ROUTES: Routes = [
             (m) => m.PermissionsManageComponent
           ),
       },
+      {
+        path:"submenu",
+        loadComponent: () =>
+          import("./components/submenu-manage/submenu-manage.component").then(
+            (m) => m.SubmenuManageComponent
+          ),
+      }
    
     
     ],

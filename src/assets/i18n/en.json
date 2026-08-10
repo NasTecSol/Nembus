@@ -2665,5 +2665,23 @@
     "AUDIT_LOG": "Audit Log",
     "MANAGER_INSIGHT": "Manager Insight",
     "DAILY_AVG_TRANSFERS": "Daily Average Transfers"
-  }
+  },
+  "SUBMENU MANAGEMENT": "Submenu Management",
+  "Configure navigation submenus, routes, and visibility.": "Configure navigation submenus, routes, and visibility.",
+  "Add New Submenu": "Add New Submenu",
+  "Submenu Name": "Submenu Name",
+  "Submenu Name Placeholder": "e.g. User Management",
+  "Edit Submenu": "Edit Submenu",
+  "Search submenus, codes, or paths...": "Search submenus, codes, or paths...",
+  "Loading submenus...": "Loading submenus...",
+  "No submenus found.": "No submenus found.",
+  "Parent Menu": "Parent Menu",
+  "Select Parent Menu": "Select Parent Menu",
+  "Parent Submenu": "Parent Submenu (Optional)",
+  "Select Parent Submenu": "Select Parent Submenu",
+  "Submenu saved successfully! Redirecting...": "Submenu saved successfully!",
+  "Failed to save submenu. Please try again.": "Failed to save submenu. Please try again.",
+  "Failed to update submenu. Please try again.": "Failed to update submenu. Please try again.",
+  "Are you sure you want to delete submenu": "Are you sure you want to delete submenu",
+  "Delete Submenu": "Delete Submenu"
 }
