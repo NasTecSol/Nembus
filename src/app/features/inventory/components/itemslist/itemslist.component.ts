@@ -268,10 +268,6 @@ export class ItemslistComponent implements OnInit, OnDestroy {
 
   private _totalProducts = 0;
   public get totalProducts(): number {
-    const storeId = this.getStoreId();
-    if (storeId) {
-      return this.allFilteredProducts.length;
-    }
     return this._totalProducts;
   }
   public set totalProducts(val: number) {
@@ -357,13 +353,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   public get filteredProducts(): ProductRow[] {
-    const filtered = this.allFilteredProducts;
-    const storeId = this.getStoreId();
-    if (storeId) {
-      const start = (this.currentPage - 1) * this.limit;
-      return filtered.slice(start, start + this.limit);
-    }
-    return filtered;
+    return this.allFilteredProducts;
   }
 
   public get summaryCards(): SummaryCard[] {
@@ -564,24 +554,15 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   public get showingFrom(): number {
-    const storeId = this.getStoreId();
-    const filteredLength = storeId ? this.allFilteredProducts.length : this.filteredProducts.length;
+    const filteredLength = this.filteredProducts.length;
     return filteredLength === 0 ? 0 : this.offset + 1;
   }
 
   public get showingTo(): number {
-    const storeId = this.getStoreId();
-    if (storeId) {
-      return Math.min(this.offset + this.limit, this.allFilteredProducts.length);
-    }
     return this.offset + this.filteredProducts.length;
   }
 
   public get totalPages(): number {
-    const storeId = this.getStoreId();
-    if (storeId) {
-      return Math.max(1, Math.ceil(this.allFilteredProducts.length / this.limit));
-    }
     if (this.totalFromApi !== null) {
       return Math.max(1, Math.ceil(this.totalFromApi / this.limit));
     }
@@ -590,10 +571,6 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   public get canGoNext(): boolean {
-    const storeId = this.getStoreId();
-    if (storeId) {
-      return this.currentPage < this.totalPages;
-    }
     if (this.totalFromApi !== null) {
       return this.currentPage < this.totalPages;
     }
@@ -941,44 +918,6 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   private fetchProducts(currentStore?: StoreData | null): void {
     this.isLoading = true;
     this.errorMessage = "";
-
-    const storeId = currentStore ? currentStore.id : this.getStoreId();
-    console.log("Fetching products for store ID:", storeId);
-
-    if (storeId) {
-      this.http
-        .get<any>(`${this.apiUrl}/api/pos/stores/${storeId}/products`)
-        .subscribe({
-          next: (response) => {
-            const items = Array.isArray(response?.data) ? response.data : (Array.isArray(response) ? response : []);
-            this.products = items.map((item: any) => this.mapProduct(item));
-            this.updateCategoryOptions(this.products);
-
-            this.totalFromApi = null;
-            this.hasNextPage = false;
-
-            if (this.selectedProduct) {
-              const updated = this.products.find(
-                (product) => product.id === this.selectedProduct?.id
-              );
-              if (updated) {
-                this.selectedProduct = updated;
-              }
-            }
-
-            this.isLoading = false;
-          },
-          error: (error) => {
-            console.error("❌ Failed to fetch store products:", error);
-            this.products = [];
-            this.totalFromApi = null;
-            this.hasNextPage = false;
-            this.errorMessage = "Unable to load products for the selected store. Please try again.";
-            this.isLoading = false;
-          },
-        });
-      return;
-    }
 
     let params = new HttpParams()
       .set("organization_id", String(this.organizationId))
