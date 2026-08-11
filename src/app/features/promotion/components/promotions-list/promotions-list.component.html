@@ -13,7 +13,7 @@
     <div class="flex items-center gap-5">
       <button class="text-gray-border hover:text-primary transition-all"><i class="fa fa-bell text-lg"></i></button>
       <button class="text-gray-border hover:text-primary transition-all"><i class="fa fa-cog text-lg"></i></button>
-      <button class="btn-submit !md:min-w-0 !w-auto">
+      <button class="btn-submit !md:min-w-0 !w-auto" (click)="newPromotion()">
         <i class="fa fa-plus plus-icon text-lg"></i> <span translate>New Promotion</span>
       </button>
     </div>
@@ -112,82 +112,61 @@
                 <th class="!text-start text-xs text-gray-border" translate>Promotion Details</th>
                 <th class="text-xs text-gray-border" translate>Status</th>
                 <th class="text-xs text-gray-border" translate>Timeline</th>
-                <th class="text-xs text-gray-border" translate>Performance</th>
+                <th class="text-xs text-gray-border" translate>Type</th>
                 <th class="border-secondary border-t-0"></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-light2">
-              
-              <!-- Row 1 -->
-              <tr class="table-body-row hoverable-row">
-                <td class="!text-start !py-4">
-                  <div class="text-dark-bold">Summer Clearance 2024</div>
-                  <div class="text-secondary-normal text-xs mt-1">20% Off All Store Items</div>
-                </td>
-                <td class="!py-4">
-                  <span class="bg-emerald/10 text-emerald px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider">Live</span>
-                </td>
-                <td class="!py-4 text-sm text-gray-border font-semibold">
-                  Jun 01 - Aug 31
-                </td>
-                <td class="!py-4 min-w-[150px]">
-                  <div class="text-[11px] font-bold text-gray-border mb-2 text-start">82% Goal</div>
-                  <div class="w-full bg-gray-light2 rounded-full h-1.5 overflow-hidden">
-                    <div class="bg-selectedobj h-1.5 rounded-full" style="width: 82%"></div>
-                  </div>
-                </td>
-                <td class="!py-4 text-right">
-                  <button class="text-gray-light hover:text-primary transition-all px-2"><i class="fa fa-ellipsis-v"></i></button>
-                </td>
-              </tr>
-              
-              <!-- Row 2 -->
-              <tr class="table-body-row hoverable-row">
-                <td class="!text-start !py-4">
-                  <div class="text-dark-bold">New User Welcome Pack</div>
-                  <div class="text-secondary-normal text-xs mt-1">$10 Credit on 1st Order</div>
-                </td>
-                <td class="!py-4">
-                  <span class="bg-emerald/10 text-emerald px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider">Live</span>
-                </td>
-                <td class="!py-4 text-sm text-gray-border font-semibold">
-                  Ongoing
-                </td>
-                <td class="!py-4 min-w-[150px]">
-                  <div class="text-[11px] font-bold text-gray-border mb-2 text-start">45% Goal</div>
-                  <div class="w-full bg-gray-light2 rounded-full h-1.5 overflow-hidden">
-                    <div class="bg-selectedobj h-1.5 rounded-full" style="width: 45%"></div>
-                  </div>
-                </td>
-                <td class="!py-4 text-right">
-                  <button class="text-gray-light hover:text-primary transition-all px-2"><i class="fa fa-ellipsis-v"></i></button>
-                </td>
-              </tr>
+  <tr
+    *ngFor="let promotion of promotions"
+    class="table-body-row hoverable-row">
 
-              <!-- Row 3 -->
-              <tr class="table-body-row hoverable-row">
-                <td class="!text-start !py-4">
-                  <div class="text-dark-bold">Flash Friday Sale</div>
-                  <div class="text-secondary-normal text-xs mt-1">Buy 1 Get 1 Free</div>
-                </td>
-                <td class="!py-4">
-                  <span class="bg-yellow/10 text-yellow px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider">Scheduled</span>
-                </td>
-                <td class="!py-4 text-sm text-gray-border font-semibold">
-                  Jul 12 - Jul 14
-                </td>
-                <td class="!py-4 min-w-[150px]">
-                  <div class="text-[11px] font-bold text-gray-border mb-2 text-start">0% Goal</div>
-                  <div class="w-full bg-gray-light2 rounded-full h-1.5 overflow-hidden">
-                    <div class="bg-selectedobj h-1.5 rounded-full" style="width: 0%"></div>
-                  </div>
-                </td>
-                <td class="!py-4 text-right">
-                  <button class="text-gray-light hover:text-primary transition-all px-2"><i class="fa fa-ellipsis-v"></i></button>
-                </td>
-              </tr>
+    <!-- Promotion Details -->
+    <td class="!text-start !py-4">
+      <div class="text-dark-bold">
+        {{ promotion.name }}
+      </div>
 
-            </tbody>
+      <div class="text-secondary-normal text-xs mt-1">
+        {{ promotion.code }}
+      </div>
+    </td>
+
+    <!-- Status -->
+    <td class="!py-4">
+      <span
+        class="px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider"
+        [ngClass]="promotion.is_active
+          ? 'bg-emerald/10 text-emerald'
+          : 'bg-red/10 text-red'">
+
+        {{ promotion.is_active ? 'Live' : 'Inactive' }}
+
+      </span>
+    </td>
+
+    <!-- Timeline -->
+    <td class="!py-4 text-sm text-gray-border font-semibold">
+      {{ promotion.valid_from | date:'dd MMM yyyy' }}
+      -
+      {{ promotion.valid_to | date:'dd MMM yyyy' }}
+    </td>
+
+    <!-- Promotion Type -->
+    <td class="!py-4 text-sm">
+      {{ promotion.promotion_type }}
+    </td>
+
+    <!-- Actions -->
+    <td class="!py-4 text-right">
+      <button
+        class="text-gray-light hover:text-primary transition-all px-2">
+        <i class="fa fa-ellipsis-v"></i>
+      </button>
+    </td>
+
+  </tr>
+</tbody>
           </table>
         </div>
       </div>
