@@ -197,13 +197,30 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
           ? localMatch.category 
           : ((localMatch.category as any)?.name || '');
 
+        let matchedPkg = localMatch.packages?.find(pkg => 
+          (pkg.barcodes || []).some((b: any) => String(b).toLowerCase() === queryLower)
+        );
+
+        if (!matchedPkg) {
+          // If no package matched the scanned barcode directly, check if any package is promotional
+          matchedPkg = localMatch.packages?.find(pkg => (pkg.price_list_type ?? '') === 'promotional') || localMatch.packages?.[0];
+        }
+
+        const uomIdVal = matchedPkg?.uom_id;
+        const priceListIdVal = matchedPkg?.price_list_id;
+        const priceVal = matchedPkg ? matchedPkg.price : localMatch.price;
+        const sizeVal = matchedPkg ? `${matchedPkg.uom_name} (${matchedPkg.uom_code})` : '';
+
         await this.addScannedItemToCart(
           localMatch.id,
           localMatch.name,
-          localMatch.price,
+          priceVal,
           localMatch.barcode || '',
           localMatch.sku || (localMatch as any).itemNo || '',
-          categoryName
+          categoryName,
+          uomIdVal,
+          priceListIdVal,
+          sizeVal
         );
       } else {
         // 2. Fallback to barcode API search
@@ -212,13 +229,46 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
 
         if (prodData && (prodData.product_id || prodData.id)) {
           const categoryName = prodData.category_name || (typeof prodData.category === 'string' ? prodData.category : prodData.category?.name) || '';
+          
+          const packages = (() => {
+            const raw = prodData.package_n_price;
+            if (!raw) return [];
+            if (Array.isArray(raw)) return [...raw];
+            if (typeof raw === 'string') {
+              try {
+                const decoded = atob(raw);
+                const parsed = JSON.parse(decoded);
+                if (Array.isArray(parsed)) return [...parsed];
+              } catch (e) {
+                console.error('Failed to decode base64 packages:', e);
+              }
+            }
+            return [];
+          })();
+
+          let matchedPkg = packages.find((pkg: any) => 
+            (pkg.barcodes || []).some((b: any) => String(b).toLowerCase() === queryLower)
+          );
+
+          if (!matchedPkg) {
+            matchedPkg = packages.find((pkg: any) => (pkg.price_list_type ?? '') === 'promotional') || packages[0];
+          }
+
+          const uomIdVal = matchedPkg?.uom_id;
+          const priceListIdVal = matchedPkg?.price_list_id;
+          const priceVal = matchedPkg ? matchedPkg.price : Number(prodData.effective_price || prodData.price || 0);
+          const sizeVal = matchedPkg ? `${matchedPkg.uom_name} (${matchedPkg.uom_code})` : '';
+
           await this.addScannedItemToCart(
             prodData.product_id || prodData.id,
             prodData.product_name || prodData.name || 'Scanned Item',
-            Number(prodData.effective_price || prodData.price || 0),
+            priceVal,
             prodData.barcode || rawBarcode,
             prodData.sku || '',
-            categoryName
+            categoryName,
+            uomIdVal,
+            priceListIdVal,
+            sizeVal
           );
         } else {
           this.toasty.error(this.translate.instant('POS.TOAST.PRODUCT_NOT_FOUND'));
@@ -241,10 +291,17 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
     price: number,
     barcode: string,
     sku: string,
-    categoryName: string
+    categoryName: string,
+    uomId?: number,
+    priceListId?: number,
+    size: string = ''
   ): Promise<void> {
     if (!this.canAddItemsToCart) {
       this.toasty.warning('You do not have permission to add items to the cart.');
+      return;
+    }
+    if (!priceListId) {
+      this.toasty.warning(this.translate.instant('POS.TOAST.NO_PRICE_LIST_ID'));
       return;
     }
     let cartState = this.store.selectSnapshot(CartState.selectCart);
@@ -262,7 +319,7 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
       price: price,
       barcode: barcode,
       itemNo: sku,
-      size: '',
+      size: size,
       category: categoryName,
     };
 
@@ -283,8 +340,8 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
           product_id: productId,
           product_variant_id: 0,
           quantity: 1,
-          uom_id: 1,
-          price_list_id: 1,
+          uom_id: uomId ?? 1,
+          price_list_id: priceListId,
         });
 
         if (backendItemId) {

@@ -1276,6 +1276,7 @@
       "ADD_CUSTOMER_FIRST": "Please add a customer first to start the cart",
       "ADDED_TO_CART": "{{name}} added to cart ({{quantity}} {{uom}})",
       "FAIL_SYNC": "Failed to sync item with server. Please try again.",
+      "NO_PRICE_LIST_ID": "Unable to add item: missing price list ID.",
       "OUT_OF_STOCK": "Product out of stock",
       "SELECT_PACKAGE_OPTION": "Please select a package option",
       "MIN_QTY_WARNING": "Minimum quantity is {{min}}",

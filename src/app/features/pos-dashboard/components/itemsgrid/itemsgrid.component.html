@@ -288,7 +288,7 @@
                       </p>
                       <span *ngIf="hasPromoPackage(product) && product.discount_percent"
                         class="bg-rose-50 text-rose-700 border border-rose-200/80 text-[9px] font-semibold px-1.5 py-0.5 rounded-md leading-none">
-                        {{ product.discount_percent }}% OFF
+                        {{ sanitizeDiscount(product.discount_percent) }}% OFF
                       </span>
                     </div>
                     <p class="text-[10px] text-gray-400 mt-0.5">

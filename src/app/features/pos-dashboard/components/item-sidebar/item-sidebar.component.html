@@ -160,7 +160,7 @@
     </div>
 
     <!-- Items list -->
-    <div #cartItemsContainer class="flex-1 min-h-0 overflow-y-auto slim-scroll-light px-2.5 py-2 space-y-1.5">
+    <div #cartItemsContainer class="flex-1 min-h-[140px] overflow-y-auto slim-scroll-light px-2.5 py-2 space-y-1.5">
 
       <!-- Empty state -->
       <div *ngIf="cart.items.length === 0"
@@ -229,7 +229,7 @@
          style="border-top:1px solid #f0f4f8; background:#fafbfc;">
 
       <!-- Discount -->
-      <button *ngIf="canApplyDiscounts" (click)="toggleDiscountView('discounts')"
+      <button (click)="toggleDiscountView('discounts')"
               class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all hover:shadow-sm"
               style="background:#fff; border:1px solid #edf2f7;">
         <div class="w-6 h-6 rounded-full flex items-center justify-center shrink-0" style="background:#009689;">

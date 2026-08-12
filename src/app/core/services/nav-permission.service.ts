@@ -174,7 +174,10 @@ export class NavPermissionService {
 
   /** Apply discounts permission check */
   canApplyDiscounts(): boolean {
-    return this.hasPermission('pos:apply_discounts') || this.hasPermission('promotions_&_discounts:add') || this.hasPermission('promotions_&_discounts:list');
+    return this.hasPermission('sale:apply_discounts_and_coupons') ||
+           this.hasPermission('pos:apply_discounts') ||
+           this.hasPermission('promotions_&_discounts:add') ||
+           this.hasPermission('promotions_&_discounts:list');
   }
 
 
