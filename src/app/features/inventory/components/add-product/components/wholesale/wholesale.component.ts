@@ -8,6 +8,7 @@ import { AddProductService } from "../../../../../../core/services/add-product.s
 
 @Component({
   selector: 'add-wholesale',
+  standalone: true,
   imports: [CommonModule, TranslateModule, FormsModule],
   templateUrl: './wholesale.component.html',
 })
