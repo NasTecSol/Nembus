@@ -618,6 +618,10 @@ async addFromDetail(): Promise<void> {
             this.headerService.requestOpenSessionModal();
             return;
         }
+        if (!pkg || !pkg.price_list_id) {
+            this.toasty.warning(this.translate.instant('POS.TOAST.NO_PRICE_LIST_ID'));
+            return;
+        }
 
         // Guard: cart must be initialized
     const cartState = this.store.selectSnapshot(CartState.selectCart);
@@ -669,7 +673,7 @@ async addFromDetail(): Promise<void> {
                     product_variant_id: variant?.id || 0, // Pass variant ID
                     quantity: quantity,
                     uom_id: pkg.uom_id ?? 1,
-                    price_list_id: this.activePriceList?.id ?? 1,
+                    price_list_id: pkg.price_list_id,
                 });
                 
                 // 3. Store the backend cart item UUID
@@ -906,6 +910,12 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
                 const defaultPackage = matchedProduct.packages[0];
                 await this.addToCartWithPackage(matchedProduct, defaultPackage, defaultPackage.min_quantity);
             } else {
+                const priceListId = this.activePriceList?.id;
+                if (!priceListId) {
+                    this.toasty.warning(this.translate.instant('POS.TOAST.NO_PRICE_LIST_ID'));
+                    return;
+                }
+
                 const cartItem: CartItem = {
                     id: matchedProduct.id,
                     name: matchedProduct.name,
@@ -936,7 +946,7 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
                             product_variant_id: 0,
                             quantity: 1,
                             uom_id: 1,
-                            price_list_id: this.activePriceList?.id ?? 1,
+                            price_list_id: priceListId,
                         });
                         // 3. Store the backend cart item UUID on the local CartItem
                         if (backendItemId) {
@@ -1088,6 +1098,11 @@ getVariantAttributesArray(variant: any): Array<{key: string, value: any}> {
             return Math.round(((orig - pkg.price) / orig) * 100);
         }
         return null;
+    }
+
+    sanitizeDiscount(val: any): string {
+        if (val === null || val === undefined) return '';
+        return val.toString().replace(/%/g, '');
     }
 
     getSavingsAmount(pkg: any, product?: Product | null): number | null {

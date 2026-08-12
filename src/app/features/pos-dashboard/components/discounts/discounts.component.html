@@ -1,175 +1,218 @@
-<div>
-  <!-- Section Header -->
-  <h3 class="text-xl font-bold my-1">
-    {{ 'POS.DISCOUNTS.TITLE' | translate }}
-  </h3>
-
-  <!-- Tabs -->
-  <div class="my-2 flex-box-row-between flex-wrap w-full gap-3">
+<div class="space-y-4">
+  <!-- Segmented Control Tabs -->
+  <div class="grid grid-cols-4 gap-1.5 p-1 bg-slate-100/80 border border-slate-200/50 rounded-xl">
+    
     <!-- Discount Tab -->
     <button
       (click)="setDiscountActiveTab('Discounts')"
-      class="btn-tab-discounts"
-      [ngClass]="discountActiveTab === 'Discounts' ? 'btn-active' : 'btn-inactive'"
+      [class.bg-white]="discountActiveTab === 'Discounts'"
+      [class.text-[#009689]]="discountActiveTab === 'Discounts'"
+      [class.shadow-sm]="discountActiveTab === 'Discounts'"
+      [class.border-slate-200]="discountActiveTab === 'Discounts'"
+      [class.text-slate-500]="discountActiveTab !== 'Discounts'"
+      class="py-2.5 rounded-lg text-center font-bold text-[10px] sm:text-xs transition-all flex flex-col items-center justify-center gap-1 border border-transparent hover:bg-white/50"
     >
-      <span class="block">
-        <i class="fa fa-percentage text-2xl"></i>
-      </span>
-      <span class="block">{{ 'POS.DISCOUNTS.TAB_DISCOUNTS' | translate }}</span>
+      <i class="fas fa-percentage text-xs sm:text-sm"></i>
+      <span class="truncate max-w-full text-[9px] uppercase tracking-wider">{{ 'POS.DISCOUNTS.TAB_DISCOUNTS' | translate }}</span>
     </button>
 
     <!-- Coupon Tab -->
     <button
       (click)="setDiscountActiveTab('Coupons')"
-      class="btn-tab-discounts"
-      [ngClass]="discountActiveTab === 'Coupons' ? 'btn-active' : 'btn-inactive'"
+      [class.bg-white]="discountActiveTab === 'Coupons'"
+      [class.text-[#009689]]="discountActiveTab === 'Coupons'"
+      [class.shadow-sm]="discountActiveTab === 'Coupons'"
+      [class.border-slate-200]="discountActiveTab === 'Coupons'"
+      [class.text-slate-500]="discountActiveTab !== 'Coupons'"
+      class="py-2.5 rounded-lg text-center font-bold text-[10px] sm:text-xs transition-all flex flex-col items-center justify-center gap-1 border border-transparent hover:bg-white/50"
     >
-      <span class="block">
-        <i class="fa fa-ticket text-2xl"></i>
-      </span>
-      <span class="block">{{ 'POS.DISCOUNTS.TAB_COUPONS' | translate }}</span>
+      <i class="fas fa-ticket-alt text-xs sm:text-sm"></i>
+      <span class="truncate max-w-full text-[9px] uppercase tracking-wider">{{ 'POS.DISCOUNTS.TAB_COUPONS' | translate }}</span>
     </button>
 
     <!-- Rewards Tab -->
     <button
       (click)="setDiscountActiveTab('Rewards')"
-      class="btn-tab-discounts"
-      [ngClass]="discountActiveTab === 'Rewards' ? 'btn-active' : 'btn-inactive'"
+      [class.bg-white]="discountActiveTab === 'Rewards'"
+      [class.text-[#009689]]="discountActiveTab === 'Rewards'"
+      [class.shadow-sm]="discountActiveTab === 'Rewards'"
+      [class.border-slate-200]="discountActiveTab === 'Rewards'"
+      [class.text-slate-500]="discountActiveTab !== 'Rewards'"
+      class="py-2.5 rounded-lg text-center font-bold text-[10px] sm:text-xs transition-all flex flex-col items-center justify-center gap-1 border border-transparent hover:bg-white/50"
     >
-      <span class="block">
-        <i class="fa fa-gift text-2xl"></i>
-      </span>
-      <span class="block">{{ 'POS.DISCOUNTS.TAB_REWARDS' | translate }}</span>
+      <i class="fas fa-gift text-xs sm:text-sm"></i>
+      <span class="truncate max-w-full text-[9px] uppercase tracking-wider">{{ 'POS.DISCOUNTS.TAB_REWARDS' | translate }}</span>
     </button>
 
     <!-- Promotions Tab -->
     <button
       (click)="setDiscountActiveTab('Promotions')"
-      class="btn-tab-discounts"
-      [ngClass]="discountActiveTab === 'Promotions' ? 'btn-active' : 'btn-inactive'"
+      [class.bg-white]="discountActiveTab === 'Promotions'"
+      [class.text-[#009689]]="discountActiveTab === 'Promotions'"
+      [class.shadow-sm]="discountActiveTab === 'Promotions'"
+      [class.border-slate-200]="discountActiveTab === 'Promotions'"
+      [class.text-slate-500]="discountActiveTab !== 'Promotions'"
+      class="py-2.5 rounded-lg text-center font-bold text-[10px] sm:text-xs transition-all flex flex-col items-center justify-center gap-1 border border-transparent hover:bg-white/50"
     >
-      <span class="block">
-        <i class="fa fa-bullhorn text-2xl"></i>
-      </span>
-      <span class="block">{{ 'POS.DISCOUNTS.TAB_PROMOTIONS' | translate }}</span>
+      <i class="fas fa-bullhorn text-xs sm:text-sm"></i>
+      <span class="truncate max-w-full text-[9px] uppercase tracking-wider">{{ 'POS.DISCOUNTS.TAB_PROMOTIONS' | translate }}</span>
     </button>
   </div>
 
   <!-- Discounts Tab Content -->
-  <div *ngIf="discountActiveTab === 'Discounts'" class="my-3">
-    <!-- Toggle between manual entry and offer selection -->
+  <div *ngIf="discountActiveTab === 'Discounts'" class="space-y-3 view-enter">
+    
+    <!-- Mode Toggle Button -->
     <button
-      *ngIf="!isSelectOffer"
-      class="btn-primary w-full rounded-2xl py-3"
-      (click)="isSelectOffer = true"
+      (click)="isSelectOffer = !isSelectOffer"
+      class="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs transition-all bg-white shadow-sm"
     >
-      {{ 'POS.DISCOUNTS.ENTER_MANUALLY' | translate }} <i class="fa fa-rotate text-xl ms-2"></i>
+      <span>{{ (isSelectOffer ? 'POS.DISCOUNTS.SELECT_OFFER' : 'POS.DISCOUNTS.ENTER_MANUALLY') | translate }}</span>
+      <i class="fas fa-sync-alt text-[10px]"></i>
     </button>
 
-    <div *ngIf="isSelectOffer">
-      <button
-      class="btn-primary w-full rounded-2xl py-4 bg-secondary text-primary"
-      (click)="isSelectOffer = false"
-    >
-      {{ 'POS.DISCOUNTS.SELECT_OFFER' | translate }} <i class="fa fa-rotate text-xl ms-2"></i>
-    </button>
+    <!-- MANUAL DISCOUNT INPUT SECTION -->
+    <div *ngIf="isSelectOffer" class="space-y-3">
+      <!-- Input Display -->
+      <div class="relative bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-inner flex flex-col items-stretch">
+        <label class="text-[10px] text-[#009689] font-black uppercase tracking-wider leading-none mb-1">
+          Discount Percentage (%)
+        </label>
+        <div class="flex items-center justify-between mt-1">
+          <span class="text-lg font-black text-slate-400">%</span>
+          <input
+            class="w-full bg-transparent text-[#0F172B] text-2xl font-black text-end outline-none focus:ring-0"
+            type="text"
+            [(ngModel)]="amount"
+            readonly
+          />
+        </div>
+      </div>
 
-    <!-- Manual input field -->
-    <input
-      class="custom-input bg-secondary text-primary text-3xl rounded-2xl border-0 text-end py-4 px-4"
-        type="text"
-        [(ngModel)]="amount"
-        readonly
-    />
-      <app-numberpad
-        [(value)]="amount"
-        [allowDecimal]="true"
-        (enterPressed)="applyDiscount($event)"
-        />
-   </div>
-
-    <!-- Offer List -->
-    <div *ngIf="!isSelectOffer">
-      <ul *ngFor="let discount of dummyData">
-        <li 
-         (click)="applyDiscount(discount.discountPercent)"
-          class="flex-box-row-between my-3 rounded-xl bg-white px-3 py-5 font-bold text-base shadow-sm cursor-pointer"
-        >
-          <p>{{ discount.id }}</p>
-          <p>{{ discount.description }}</p>
-          <div class="flex-box-row">
-            <i class="fa fa-plus-circle text-primary text-3xl"></i>
-          </div>
-        </li>
-      </ul>
+      <!-- Numberpad -->
+      <div class="bg-white border border-slate-200/65 rounded-2xl p-1 shadow-sm">
+        <app-numberpad
+          [(value)]="amount"
+          [allowDecimal]="true"
+          (enterPressed)="applyDiscount($event)"
+        ></app-numberpad>
+      </div>
     </div>
+
+    <!-- CHOOSE DISCOUNT OFFER LIST SECTION -->
+    <div *ngIf="!isSelectOffer" class="space-y-2">
+      <p class="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Available Offers</p>
+      
+      <div 
+        *ngFor="let discount of dummyData"
+        (click)="applyDiscount(discount.discountPercent)"
+        class="flex items-center justify-between p-3.5 border border-slate-200 hover:border-[#009689] rounded-xl hover:bg-emerald-50/10 cursor-pointer transition-all bg-white shadow-sm hover:shadow group"
+      >
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center shrink-0">
+            <i class="fas fa-percent text-emerald-600 text-xs"></i>
+          </div>
+          <div>
+            <p class="font-bold text-xs text-slate-800">Code: {{ discount.id }}</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">{{ discount.description }}</p>
+          </div>
+        </div>
+        <i class="fas fa-plus-circle text-slate-300 group-hover:text-[#009689] text-xl transition-all"></i>
+      </div>
+    </div>
+
   </div>
 
   <!-- Coupons Tab Content -->
-  <div *ngIf="discountActiveTab === 'Coupons'" class="my-3">
-    <!-- Search input -->
-    <input
-      class="custom-input bg-secondary text-[#838383] text-base rounded-2xl border-0 py-4 px-4"
-      type="text"
-      name="coupon"
-      [placeholder]="'POS.DISCOUNTS.SEARCH_COUPONS' | translate"
-      value=""
-    />
-
-    <!-- Coupon List -->
-    <div>
-      <ul *ngFor="let item of dummyData">
-        <li
-          class="flex-box-row-between my-3 rounded-xl bg-white px-3 py-5 font-bold text-base shadow-sm cursor-pointer"
-          (click)="showVerificationModal = true"
-        >
-          <p>{{ item.id }}</p>
-          <p>{{ item.description }}</p>
-          <div class="flex-box-row">
-            <i class="fa fa-plus-circle text-primary text-3xl"></i>
-          </div>
-        </li>
-      </ul>
+  <div *ngIf="discountActiveTab === 'Coupons'" class="space-y-3 view-enter">
+    
+    <!-- Search Bar -->
+    <div class="relative rounded-xl bg-white border border-slate-200 flex items-center px-3 shadow-sm">
+      <span class="text-slate-400 me-2 shrink-0">
+        <i class="fas fa-search text-xs"></i>
+      </span>
+      <input
+        type="text"
+        [placeholder]="'POS.DISCOUNTS.SEARCH_COUPONS' | translate"
+        class="w-full bg-transparent py-2.5 outline-none text-xs text-slate-800 placeholder-slate-400"
+      />
     </div>
+
+    <!-- Coupons List -->
+    <div class="space-y-2">
+      <div 
+        *ngFor="let coupon of dummyData"
+        (click)="showVerificationModal = true"
+        class="flex items-center justify-between p-3.5 border border-slate-200 hover:border-[#009689] rounded-xl hover:bg-emerald-50/10 cursor-pointer transition-all bg-white shadow-sm hover:shadow group"
+      >
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0">
+            <i class="fas fa-ticket-alt text-blue-600 text-xs"></i>
+          </div>
+          <div>
+            <p class="font-bold text-xs text-slate-800">Coupon: {{ coupon.id }}</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">{{ coupon.description }}</p>
+          </div>
+        </div>
+        <i class="fas fa-plus-circle text-slate-300 group-hover:text-[#009689] text-xl transition-all"></i>
+      </div>
+    </div>
+
   </div>
 
   <!-- Rewards Tab Content -->
-  <div *ngIf="discountActiveTab === 'Rewards'" class="my-3">
-    <h3>{{ 'POS.DISCOUNTS.REWARDS_CONTENT' | translate }}</h3>
-  </div>
-
-  <!-- Promotions Tab Content -->
-  <div *ngIf="discountActiveTab === 'Promotions'" class="my-3">
-    <!-- Search input -->
-    <input
-      class="custom-input bg-secondary text-[#838383] text-base rounded-2xl border-0 py-4 px-4"
-      type="text"
-      name="promotion"
-      [placeholder]="'POS.DISCOUNTS.SEARCH_PROMOTIONS' | translate"
-      value=""
-    />
-
-    <!-- Promotions List -->
-    <div>
-      <ul *ngFor="let item of dummyData">
-        <li
-          class="flex-box-row-between my-3 rounded-xl bg-white px-3 py-5 font-bold text-base shadow-sm cursor-pointer"
-          (click)="showVerificationModal = true"
-        >
-          <p>{{ item.id }}</p>
-          <p>{{ item.description }}</p>
-          <div class="flex-box-row">
-            <i class="fa fa-plus-circle text-primary text-3xl"></i>
-          </div>
-        </li>
-      </ul>
+  <div *ngIf="discountActiveTab === 'Rewards'" class="view-enter">
+    <div class="flex flex-col items-center justify-center py-10 text-center border border-dashed border-slate-200 rounded-2xl bg-slate-50/50 p-4">
+      <div class="w-12 h-12 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center mb-3 text-amber-500">
+        <i class="fas fa-gift text-lg"></i>
+      </div>
+      <p class="font-bold text-xs text-[#0F172B] uppercase tracking-widest">{{ 'POS.DISCOUNTS.TAB_REWARDS' | translate }}</p>
+      <p class="text-xs text-slate-400 mt-2 max-w-[220px] leading-relaxed font-medium">
+        {{ 'POS.DISCOUNTS.REWARDS_CONTENT' | translate }}
+      </p>
     </div>
   </div>
 
-  <!-- Reusable Modal Component -->
+  <!-- Promotions Tab Content -->
+  <div *ngIf="discountActiveTab === 'Promotions'" class="space-y-3 view-enter">
+    
+    <!-- Search Bar -->
+    <div class="relative rounded-xl bg-white border border-slate-200 flex items-center px-3 shadow-sm">
+      <span class="text-slate-400 me-2 shrink-0">
+        <i class="fas fa-search text-xs"></i>
+      </span>
+      <input
+        type="text"
+        [placeholder]="'POS.DISCOUNTS.SEARCH_PROMOTIONS' | translate"
+        class="w-full bg-transparent py-2.5 outline-none text-xs text-slate-800 placeholder-slate-400"
+      />
+    </div>
+
+    <!-- Promotions List -->
+    <div class="space-y-2">
+      <div 
+        *ngFor="let promo of dummyData"
+        (click)="showVerificationModal = true"
+        class="flex items-center justify-between p-3.5 border border-slate-200 hover:border-[#009689] rounded-xl hover:bg-emerald-50/10 cursor-pointer transition-all bg-white shadow-sm hover:shadow group"
+      >
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-full bg-purple-50 border border-purple-100 flex items-center justify-center shrink-0">
+            <i class="fas fa-bullhorn text-purple-600 text-xs"></i>
+          </div>
+          <div>
+            <p class="font-bold text-xs text-slate-800">Promo ID: {{ promo.id }}</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">{{ promo.description }}</p>
+          </div>
+        </div>
+        <i class="fas fa-plus-circle text-slate-300 group-hover:text-[#009689] text-xl transition-all"></i>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Verification Modal -->
   <app-verification-modal
     [isOpen]="showVerificationModal"
     (close)="showVerificationModal = false"
   ></app-verification-modal>
-
 </div>

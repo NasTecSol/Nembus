@@ -7,9 +7,11 @@ import { Store } from '@ngxs/store';
 import { Inject } from '@angular/core';
 import { ApplyDiscount } from '../../../../core/store/cart/cart.actions';
 import { TranslateModule } from '@ngx-translate/core';
+import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 
 @Component({
     selector: 'app-discounts',
+    standalone: true,
     imports: [
         CommonModule,   
         FormsModule,
@@ -41,7 +43,10 @@ export class DiscountsComponent implements OnInit, OnDestroy {
             description: '10% above 3000',
         },
     ];
-    constructor(private store: Store) {}
+    constructor(
+        private store: Store,
+        private navPermission: NavPermissionService
+    ) {}
 
     ngOnInit(): void {}
     ngOnDestroy(): void {}
@@ -51,6 +56,10 @@ export class DiscountsComponent implements OnInit, OnDestroy {
     }
 
     applyDiscount(val: any) {
+        if (!this.navPermission.canApplyDiscounts()) {
+            this.showVerificationModal = true;
+            return;
+        }
         const numericVal = parseFloat(val) || 0;
         this.store.dispatch(new ApplyDiscount(numericVal));
         this.amount = ''
