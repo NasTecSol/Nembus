@@ -51,6 +51,13 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     public canCreateCustomer: boolean = false;
     /** True if the logged-in user has the customer_list permission */
     public canViewCustomerList: boolean = false;
+    /** True if the logged-in user can access the cart */
+    public canAccessCart: boolean = false;
+    /** True if the logged-in user can apply discounts */
+    public canApplyDiscounts: boolean = false;
+    public canAddItemsToCart: boolean = false;
+    public canDeleteItemsFromCart: boolean = false;
+    public canDraftOrders: boolean = false;
 
     public cart: CartStateModel = {
         items: [],
@@ -86,6 +93,11 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         // Read permission once
         this.canCreateCustomer = this.navPermission.canCreateCustomer();
         this.canViewCustomerList = this.navPermission.hasAccess('customer_list');
+        this.canAccessCart = this.navPermission.canAccessCart();
+        this.canApplyDiscounts = this.navPermission.canApplyDiscounts();
+        this.canAddItemsToCart = this.navPermission.canAddItemsToCart();
+        this.canDeleteItemsFromCart = this.navPermission.canDeleteItemsFromCart();
+        this.canDraftOrders = this.navPermission.canDraftOrders();
         this.loadAbandonedCartsCount();
 
         this.store
@@ -169,6 +181,10 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
 
     /** Toggle discount view */
     toggleDiscountView(tab: any) {
+        if (!this.canApplyDiscounts) {
+            this.toasty.warning('You do not have permission to apply discounts.');
+            return;
+        }
         this.activeTab = 'discount';
         this.isCartView = false;
     }
@@ -231,6 +247,11 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     }
 
     async keypadConfirm(): Promise<void> {
+        if (!this.canAddItemsToCart) {
+            this.toasty.warning('You do not have permission to add items to the cart.');
+            this.closeKeypad();
+            return;
+        }
         const qty = parseInt(this.keypadValue, 10);
         if (!this.keypadItem || isNaN(qty) || qty < 1) {
             this.closeKeypad();
@@ -256,6 +277,10 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
 
     /** Increase item quantity */
     async increaseItemQuantity(item: CartItem): Promise<void> {
+        if (!this.canAddItemsToCart) {
+            this.toasty.warning('You do not have permission to add items to the cart.');
+            return;
+        }
         const newQty = item.quantity + 1;
         const updatedItem: CartItem = { ...item, quantity: newQty };
         this.store.dispatch(new UpdateItem(updatedItem));
@@ -267,6 +292,10 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
 
     /** Decrease item quantity, remove if reaches 0 */
     async decreaseItemQuantity(item: CartItem): Promise<void> {
+        if (!this.canDeleteItemsFromCart) {
+            this.toasty.warning('You do not have permission to delete items from the cart.');
+            return;
+        }
         if (item.quantity > 1) {
             const newQty = item.quantity - 1;
             const updatedItem: CartItem = { ...item, quantity: newQty };
@@ -280,6 +309,10 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
 
     /** Remove a specific item from cart */
     async removeItem(item: CartItem): Promise<void> {
+        if (!this.canDeleteItemsFromCart) {
+            this.toasty.warning('You do not have permission to delete items from the cart.');
+            return;
+        }
         this.store.dispatch(new RemoveItem(item.id));
         this.toasty.info(this.translate.instant('POS.TOAST.ITEM_REMOVED'));
 
@@ -326,6 +359,10 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
 
     /** Clear entire cart */
     async clearCart(): Promise<void> {
+        if (!this.canDeleteItemsFromCart) {
+            this.toasty.warning('You do not have permission to delete items from the cart.');
+            return;
+        }
         this.isCartModalVisible = false;
 
         const cartId = this.cart?.cartId;
@@ -351,6 +388,10 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
      * Park Sale: Marks the current cart as draft/parked.
      */
     async parkSale(): Promise<void> {
+        if (!this.canDraftOrders) {
+            this.toasty.warning('You do not have permission to park or draft sales.');
+            return;
+        }
         const cartId = this.cart?.cartId;
         if (!cartId) {
             this.toasty.warning(this.translate.instant('POS.TOAST.NO_ACTIVE_CART_PARK'));
@@ -374,6 +415,10 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
      * Shows the checkout confirmation modal.
      */
     confirmCheckout(): void {
+        if (!this.canAccessCart) {
+            this.toasty.warning('You do not have permission to manage the cart.');
+            return;
+        }
         if (!this.cart?.customer?.name) {
             this.toasty.warning(this.translate.instant('POS.TOAST.ADD_CUSTOMER_PROCEED'));
             return;
@@ -394,6 +439,10 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
      * 3. Navigates to the checkout page
      */
     async proceedToPayment(): Promise<void> {
+        if (!this.canAccessCart) {
+            this.toasty.warning('You do not have permission to manage the cart.');
+            return;
+        }
         this.isCheckoutConfirmVisible = false;
         if (!this.cart?.customer?.name) {
             this.toasty.warning(this.translate.instant('POS.TOAST.ADD_CUSTOMER_PROCEED'));

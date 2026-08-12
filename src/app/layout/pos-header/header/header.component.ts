@@ -67,6 +67,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   public canAccessItems: boolean = true;
   public canCloseSession: boolean = true;
   public canAccessCashRegister: boolean = true;
+  public canAccessBills: boolean = true;
   public hamburgerMenuItems: NavMenuItem[] = [];
   public isRestaurantMode: boolean = false;
   @ViewChild('searchInput') private searchInputRef?: ElementRef<HTMLInputElement>;
@@ -226,6 +227,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.canAccessItems        = this.navPermission.canAccessItems();
     this.canCloseSession       = this.navPermission.canAccessCloseSession();
     this.canAccessCashRegister = this.navPermission.canAccessCashRegister();
+    this.canAccessBills        = this.navPermission.canAccessBills();
     this.hamburgerMenuItems    = this.navPermission.getHamburgerItems();
   }
 

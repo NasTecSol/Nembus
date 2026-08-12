@@ -45,6 +45,9 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
   // Cart visibility state
   public isCartVisible: boolean = false;
   public canAccessItems: boolean = false;
+  public canAccessCart: boolean = false;
+  public canAddItemsToCart: boolean = false;
+  public canDeleteItemsFromCart: boolean = false;
   private subscriptions: Subscription[] = [];
   private destroy$ = new Subject<void>();
   private isProcessingScan = false;
@@ -66,6 +69,9 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit() {
     this.canAccessItems = this.navPermission.canAccessItems();
+    this.canAccessCart = this.navPermission.canAccessCart();
+    this.canAddItemsToCart = this.navPermission.canAddItemsToCart();
+    this.canDeleteItemsFromCart = this.navPermission.canDeleteItemsFromCart();
 
     this.store
       .select(CartState.selectCart)
@@ -237,6 +243,10 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
     sku: string,
     categoryName: string
   ): Promise<void> {
+    if (!this.canAddItemsToCart) {
+      this.toasty.warning('You do not have permission to add items to the cart.');
+      return;
+    }
     let cartState = this.store.selectSnapshot(CartState.selectCart);
     let cartId = cartState?.cartId;
 
@@ -298,6 +308,10 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
 
 
   async increaseCartQuantity(cartItem: CartItem) {
+    if (!this.canAddItemsToCart) {
+      this.toasty.warning('You do not have permission to add items to the cart.');
+      return;
+    }
     const product = this.productList.find((p) => p.id === cartItem.id);
     if (!product || product.stockQuantity > 0) {
       this.store.dispatch(new IncrementItemQuantity(cartItem.id));
@@ -314,6 +328,10 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   async decreaseCartQuantity(cartItem: CartItem) {
+    if (!this.canDeleteItemsFromCart) {
+      this.toasty.warning('You do not have permission to delete items from the cart.');
+      return;
+    }
     if (cartItem.quantity > 1) {
       this.store.dispatch(new DecrementItemQuantity(cartItem.id));
       if (cartItem.cartItemId) {
@@ -331,6 +349,10 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   async removeCartItem(productId: number) {
+    if (!this.canDeleteItemsFromCart) {
+      this.toasty.warning('You do not have permission to delete items from the cart.');
+      return;
+    }
     const removedItem = this.cartItems.find((i) => i.id === productId);
     if (removedItem) {
       this.store.dispatch(new RemoveItem(productId));

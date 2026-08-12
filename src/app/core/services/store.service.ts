@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
+import { NavPermissionService } from './nav-permission.service';
 
 export interface StoreData {
   id: number;
@@ -45,14 +46,16 @@ export class StoreService {
   public isRestaurantMode$: Observable<boolean> = new Observable(observer => {
     this.storeData$.subscribe(store => {
       const type = (store?.store_type || '').toLowerCase();
-      observer.next(type === 'cafe' || type === 'restaurant' || type === 'fast_food');
+      const hasType = type === 'cafe' || type === 'restaurant' || type === 'fast_food';
+      observer.next(hasType && this.navPermission.hasAccess('restaurant-pos'));
     });
   });
 
   public isRestaurantMode(): boolean {
     const store = this.storeDataSubject.getValue();
     const type = (store?.store_type || '').toLowerCase();
-    return type === 'cafe' || type === 'restaurant' || type === 'fast_food';
+    const hasType = type === 'cafe' || type === 'restaurant' || type === 'fast_food';
+    return hasType && this.navPermission.hasAccess('restaurant-pos');
   }
 
   private selectedSalesModeSubject = new BehaviorSubject<SalesMode>(this.getStoredSalesMode());
@@ -66,7 +69,10 @@ export class StoreService {
 
   private allPriceListTabs: PriceListTab[] = [];
 
-  constructor(private http: HttpClient) {
+  constructor(
+    private http: HttpClient,
+    private navPermission: NavPermissionService
+  ) {
     this.loadStoreFromLocalStorage();
   }
 
@@ -330,26 +336,31 @@ export class StoreService {
   }
 
   private resolveAvailableSalesModes(tabs: PriceListTab[]): Array<'retail' | 'wholesale'> {
-    if (tabs.length === 0) {
+    let modes: Array<'retail' | 'wholesale'> = [];
+    
+    const hasRetail = tabs.length === 0 || tabs.some(tab => tab.type === 'retail');
+    const hasWholesale = tabs.length === 0 || tabs.some(tab => tab.type === 'wholesale');
+    
+    if (hasRetail) modes.push('retail');
+    if (hasWholesale) modes.push('wholesale');
+
+    // Filter by permissions
+    modes = modes.filter(mode => {
+      if (mode === 'retail') {
+        return this.navPermission.hasAccess('retail-pos');
+      }
+      if (mode === 'wholesale') {
+        return this.navPermission.hasAccess('wholesale-pos');
+      }
+      return true;
+    });
+
+    if (modes.length === 0) {
+      // Fallback if no permissions loaded yet
       return ['retail', 'wholesale'];
     }
 
-    const hasRetail = tabs.some(tab => tab.type === 'retail');
-    const hasWholesale = tabs.some(tab => tab.type === 'wholesale');
-
-    if (hasRetail && hasWholesale) {
-      return ['retail', 'wholesale'];
-    }
-
-    if (hasRetail) {
-      return ['retail'];
-    }
-
-    if (hasWholesale) {
-      return ['wholesale'];
-    }
-
-    return ['retail', 'wholesale'];
+    return modes;
   }
 
   private resolveSalesMode(
