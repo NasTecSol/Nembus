@@ -1,10 +1,12 @@
 import { CommonModule } from "@angular/common";
 import { HttpClient, HttpParams } from "@angular/common/http";
-import { Component, OnInit } from "@angular/core";
+import { Component, OnInit, OnDestroy } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { environment } from "../../../../../environments/environment";
 import { TranslateModule } from "@ngx-translate/core";
+import { Subscription } from "rxjs";
+import { StoreService, StoreData } from "../../../../core/services/store.service";
 
 type ProductStatus = "Active" | "Inactive";
 type ProductType = "Physical" | "Digital";
@@ -184,13 +186,15 @@ interface InventoryStockUpsertPayload {
   imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: "./itemslist.component.html",
 })
-export class ItemslistComponent implements OnInit {
+export class ItemslistComponent implements OnInit, OnDestroy {
   private readonly apiUrl = environment.baseUrl;
   private readonly organizationId = 1;
+  private storeSub?: Subscription;
 
   constructor(
     private readonly router: Router,
-    private readonly http: HttpClient
+    private readonly http: HttpClient,
+    private readonly storeService: StoreService
   ) { }
 
   public readonly pageSizeOptions: number[] = [20, 50, 100];
@@ -262,7 +266,13 @@ export class ItemslistComponent implements OnInit {
   public selectedVariantId: number | null = null;
   public selectedStockId: number | null = null;
 
-  public totalProducts = 0;
+  private _totalProducts = 0;
+  public get totalProducts(): number {
+    return this._totalProducts;
+  }
+  public set totalProducts(val: number) {
+    this._totalProducts = val;
+  }
   public selectedProduct: ProductRow | null = null;
   public products: ProductRow[] = [];
   public categoryOptions: string[] = ["All"];
@@ -294,10 +304,33 @@ export class ItemslistComponent implements OnInit {
   private historyRows: StockMovementHistoryRow[] = [];
 
   ngOnInit(): void {
-    this.fetchProducts();
+    this.storeSub = this.storeService.storeData$.subscribe((store) => {
+      this.currentPage = 1;
+      this.fetchProducts(store);
+    });
   }
 
-  public get filteredProducts(): ProductRow[] {
+  ngOnDestroy(): void {
+    this.storeSub?.unsubscribe();
+  }
+
+  private getStoreId(): number | null {
+    try {
+      const storeDataStr = localStorage.getItem("store_data");
+      if (storeDataStr) {
+        const storeData = JSON.parse(storeDataStr);
+        if (storeData && storeData.id) {
+          return Number(storeData.id);
+        }
+      }
+    } catch (e) {
+      console.error("Error parsing store_data from localStorage:", e);
+    }
+    const storeId = localStorage.getItem("store_id");
+    return storeId ? Number(storeId) : null;
+  }
+
+  public get allFilteredProducts(): ProductRow[] {
     const query = this.searchTerm.trim().toLowerCase();
 
     return this.products.filter((product) => {
@@ -317,6 +350,10 @@ export class ItemslistComponent implements OnInit {
 
       return matchesSearch && matchesCategory && matchesStatus && matchesType;
     });
+  }
+
+  public get filteredProducts(): ProductRow[] {
+    return this.allFilteredProducts;
   }
 
   public get summaryCards(): SummaryCard[] {
@@ -517,7 +554,8 @@ export class ItemslistComponent implements OnInit {
   }
 
   public get showingFrom(): number {
-    return this.filteredProducts.length === 0 ? 0 : this.offset + 1;
+    const filteredLength = this.filteredProducts.length;
+    return filteredLength === 0 ? 0 : this.offset + 1;
   }
 
   public get showingTo(): number {
@@ -877,7 +915,7 @@ export class ItemslistComponent implements OnInit {
     return row.id;
   }
 
-  private fetchProducts(): void {
+  private fetchProducts(currentStore?: StoreData | null): void {
     this.isLoading = true;
     this.errorMessage = "";
 
@@ -933,50 +971,81 @@ export class ItemslistComponent implements OnInit {
       });
   }
 
-  private mapProduct(item: CatalogProductResponseItem): ProductRow {
-    const inventory = Array.isArray(item.inventory) ? item.inventory : [];
-    const variants = Array.isArray(item.variants) ? item.variants : [];
+  private mapProduct(item: any): ProductRow {
+    let inventory = Array.isArray(item.inventory) ? item.inventory : [];
+    if (inventory.length === 0 && (item.quantity_on_hand !== undefined || item.quantity_available !== undefined)) {
+      inventory = [{
+        stock_id: 1,
+        store_id: item.store_id || 1,
+        reorder_level: this.toNumber(item.reorder_level) || 0,
+        max_stock_level: 0,
+        quantity_on_hand: this.toNumber(item.quantity_on_hand) || 0,
+        reorder_quantity: 0,
+        quantity_on_order: 0,
+        product_variant_id: null as any,
+        quantity_allocated: this.toNumber(item.quantity_allocated) || 0,
+        quantity_available: this.toNumber(item.quantity_available) || 0,
+        storage_location_id: 1,
+        storage_location_code: "DEFAULT",
+        storage_location_name: "Default Location",
+        product_id: this.toNumber(item.product_id || item.id)
+      }];
+    }
+    const variants = Array.isArray(item.variants ?? item.product_variants) ? (item.variants ?? item.product_variants) : [];
 
-    const category = (item.category_name || "Uncategorized").trim();
+    const category = (item.category_name || item.categoryName || "Uncategorized").trim();
     const categoryId = this.getCategoryId(item);
     if (categoryId !== null) {
       this.categoryIdByName.set(category, categoryId);
     }
 
-    const basePriceValue = this.getBasePrice(item);
-    const stock = inventory.reduce(
-      (sum, row) => sum + this.toNumber(row.quantity_on_hand),
-      0
-    );
+    let basePriceValue = this.getBasePrice(item);
+    if (basePriceValue === null && item.effective_price !== undefined) {
+      basePriceValue = this.toNumber(item.effective_price);
+    }
+
+    let stock = 0;
+    if (inventory.length > 0) {
+      stock = inventory.reduce(
+        (sum: number, row: any) => sum + this.toNumber(row.quantity_on_hand),
+        0
+      );
+    } else {
+      stock = this.toNumber(item.quantity_on_hand) ?? this.toNumber(item.quantity_available) ?? 0;
+    }
+
+    const itemId = this.toNumber(item.id ?? item.product_id ?? item.productId);
+
+    const prodCurrency = this.getProductCurrency(item);
 
     return {
-      id: this.toNumber(item.id),
-      sku: (item.sku || `SKU-${item.id}`).trim(),
-      name: (item.name || "Unnamed Product").trim(),
+      id: itemId,
+      sku: (item.sku || `SKU-${itemId}`).trim(),
+      name: (item.name || item.product_name || "Unnamed Product").trim(),
       category,
       categoryPath: category,
       categoryId,
-      manufacturer: (item.brand_name || "N/A").trim(),
+      manufacturer: (item.brand_name || item.brandName || "N/A").trim(),
       weight: this.extractWeight(variants),
       type: this.inferProductType(item),
       basePrice:
-        basePriceValue !== null ? this.formatCurrency(basePriceValue) : "N/A",
+        basePriceValue !== null ? this.formatCurrency(basePriceValue, prodCurrency) : "N/A",
       basePriceValue,
       stock: Number.isFinite(stock) ? stock : null,
-      status: item.is_active ? "Active" : "Inactive",
+      status: (item.is_active ?? true) ? "Active" : "Inactive",
       description: item.description || "",
       variants,
       inventory,
     };
   }
 
-  private getCategoryId(item: CatalogProductResponseItem): number | null {
+  private getCategoryId(item: any): number | null {
     const raw = item.category_id ?? item["categoryId"] ?? item["categoryID"];
     const parsed = Number(raw);
     return Number.isFinite(parsed) ? parsed : null;
   }
 
-  private getBasePrice(item: CatalogProductResponseItem): number | null {
+  private getBasePrice(item: any): number | null {
     const candidates = [
       item["base_price"],
       item["basePrice"],
@@ -996,7 +1065,7 @@ export class ItemslistComponent implements OnInit {
     return null;
   }
 
-  private inferProductType(item: CatalogProductResponseItem): ProductType {
+  private inferProductType(item: any): ProductType {
     const rawType = String(item["product_type"] || "").toLowerCase();
     return rawType.includes("digital") ? "Digital" : "Physical";
   }
@@ -1097,22 +1166,43 @@ export class ItemslistComponent implements OnInit {
     return Number.isFinite(parsed) ? parsed : 0;
   }
 
-  private formatCurrency(value: number): string {
-    return value.toLocaleString(undefined, {
-      style: "currency",
-      currency: "USD",
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
+  private getProductCurrency(item: any): string {
+    if (item.currency_code) {
+      return item.currency_code;
+    }
+    const packages = item.package_n_price ?? item.packages;
+    if (Array.isArray(packages) && packages.length > 0 && packages[0].currency_code) {
+      return packages[0].currency_code;
+    }
+    return localStorage.getItem('currency_code') || 'SAR';
   }
 
-  private formatCompactCurrency(value: number): string {
-    return value.toLocaleString(undefined, {
-      style: "currency",
-      currency: "USD",
-      notation: "compact",
-      maximumFractionDigits: 1,
-    });
+  private formatCurrency(value: number, currencyCode?: string): string {
+    const currency = currencyCode || localStorage.getItem('currency_code') || 'SAR';
+    try {
+      return value.toLocaleString(undefined, {
+        style: "currency",
+        currency: currency.toUpperCase(),
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+    } catch (e) {
+      return `${currency.toUpperCase()} ${value.toFixed(2)}`;
+    }
+  }
+
+  private formatCompactCurrency(value: number, currencyCode?: string): string {
+    const currency = currencyCode || localStorage.getItem('currency_code') || 'SAR';
+    try {
+      return value.toLocaleString(undefined, {
+        style: "currency",
+        currency: currency.toUpperCase(),
+        notation: "compact",
+        maximumFractionDigits: 1,
+      });
+    } catch (e) {
+      return `${currency.toUpperCase()} ${value.toFixed(1)}`;
+    }
   }
 
   private createDefaultStockUpdateForm(): StockUpdateForm {

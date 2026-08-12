@@ -93,16 +93,19 @@ export class StoreslistComponent implements OnInit {
     private toasty: ToastrService
   ) {}
 
-  public tabs: string[] = [
-    "General",
-    "Payment Options",
-    "Price Lists",
-    "Storage Locations",
-    "POS Terminals",
-    "Cashiers",
-    "Users",
-    "Settings",
-  ];
+  public get visibleTabs(): string[] {
+    if (!this.selectedStore) return ["General"];
+    const t = ["General", "Payment Options", "Price Lists"];
+    if (this.selectedStore.is_warehouse) {
+      t.push("Storage Locations");
+    }
+    t.push("POS Terminals");
+    if (this.selectedStore.is_pos_enabled) {
+      t.push("Cashiers");
+    }
+    t.push("Users", "Settings");
+    return t;
+  }
 
   public tabTranslationMap: any = {
     "General": "GENERAL",
@@ -227,6 +230,11 @@ export class StoreslistComponent implements OnInit {
     this.posTerminals = [];
     this.storeUsers = [];
     this.cashiers = [];
+
+    // Ensure activeTab is valid for the selected store
+    if (!this.visibleTabs.includes(this.activeTab)) {
+      this.activeTab = "General";
+    }
 
     // Load related data for the selected store
     await this.loadStoreDetails(store.id);
@@ -360,6 +368,10 @@ async loadCashiers(storeId: number): Promise<void> {
     this.router.navigate(["/stores/add-store"]);
   }
 
+  configureStore(): void {
+    this.router.navigate(["/stores/config"]);
+  }
+
   setFormActiveTab(tab: string): void {
     this.activeTab = tab;
   }
@@ -407,7 +419,16 @@ async loadCashiers(storeId: number): Promise<void> {
 
     try {
       const url = `${this.apiUrl}/api/stores/${this.selectedStore.id}`;
-      await this.http.put(url, this.selectedStore).toPromise();
+      const payload = {
+        name: this.selectedStore.name,
+        store_type: this.selectedStore.store_type,
+        is_warehouse: this.selectedStore.is_warehouse,
+        is_pos_enabled: this.selectedStore.is_pos_enabled,
+        is_active: this.selectedStore.is_active,
+        timezone: this.selectedStore.timezone,
+        metadata: this.selectedStore.metadata
+      };
+      await this.http.patch(url, payload).toPromise();
       
       this.toasty.success('Store updated successfully');
       await this.loadStores();

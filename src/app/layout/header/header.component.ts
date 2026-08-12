@@ -1,11 +1,12 @@
 import { CommonModule } from "@angular/common";
-import { Component, ElementRef, HostListener, ViewChild, OnInit } from "@angular/core";
+import { Component, ElementRef, HostListener, ViewChild, OnInit, OnDestroy } from "@angular/core";
 import { TranslateService, TranslateModule } from "@ngx-translate/core";
 import { AuthService } from "../../core/services/auth.service";
 import { Router } from "@angular/router";
 import { HttpClient } from "@angular/common/http";
 import { StoreService, StoreData } from "../../core/services/store.service";
 import { environment } from "../../../environments/environment";
+import { Subscription } from "rxjs";
 
 @Component({
   selector: "app-header",
@@ -13,7 +14,7 @@ import { environment } from "../../../environments/environment";
   imports: [TranslateModule, CommonModule],
   templateUrl: "./header.component.html",
 })
-export class HeaderComponent implements OnInit {
+export class HeaderComponent implements OnInit, OnDestroy {
   @ViewChild('searchInput') searchInput!: ElementRef;
   public currentLang: string = "en";
   public languageDropdownOpen: boolean = false;
@@ -23,6 +24,7 @@ export class HeaderComponent implements OnInit {
   storeDropdownOpen = false;
   selectedStore = 'Select Store';
   stores: StoreData[] = [];
+  private storeSub?: Subscription;
 
   constructor(
     private translate: TranslateService,
@@ -43,6 +45,17 @@ export class HeaderComponent implements OnInit {
 
   ngOnInit() {
     this.fetchStores();
+    this.storeSub = this.storeService.storeData$.subscribe(store => {
+      if (store) {
+        this.selectedStore = store.name;
+      } else {
+        this.selectedStore = 'Select Store';
+      }
+    });
+  }
+
+  ngOnDestroy() {
+    this.storeSub?.unsubscribe();
   }
 
   fetchStores() {
@@ -61,18 +74,34 @@ export class HeaderComponent implements OnInit {
         this.stores = storesList;
 
         if (storesList.length > 0) {
-          // Check if there is already a store in StoreService / localStorage
+          // 1. Check if there is already a store in StoreService
           const currentStore = this.storeService.getCurrentStore();
-          if (currentStore) {
-            // Check if it is in our fetched stores list
+          if (currentStore && currentStore.id) {
             const matched = storesList.find(s => s.id === currentStore.id);
             if (matched) {
               this.selectedStore = matched.name;
+              this.storeService.setStoreData(matched);
               return;
             }
           }
 
-          // If no current store or not matched, check if there is a store_id in localStorage
+          // 2. Check store_data from localStorage
+          try {
+            const storeDataStr = localStorage.getItem('store_data');
+            if (storeDataStr) {
+              const storeData = JSON.parse(storeDataStr);
+              if (storeData && storeData.id) {
+                const matched = storesList.find(s => s.id === Number(storeData.id));
+                if (matched) {
+                  this.selectedStore = matched.name;
+                  this.storeService.setStoreData(matched);
+                  return;
+                }
+              }
+            }
+          } catch (e) {}
+
+          // 3. Check store_id from localStorage
           const storedStoreId = localStorage.getItem('store_id');
           if (storedStoreId) {
             const matched = storesList.find(s => s.id === parseInt(storedStoreId, 10));
@@ -83,7 +112,7 @@ export class HeaderComponent implements OnInit {
             }
           }
 
-          // Fallback to the first store in the list
+          // 4. Default Fallback: Select the first store in the list
           const firstStore = storesList[0];
           this.selectedStore = firstStore.name;
           this.storeService.setStoreData(firstStore);

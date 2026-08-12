@@ -270,25 +270,6 @@
             <div class="add-store-row">
 
               <div class="lg-gap-3 col-span-3 mb-3 flex items-center gap-2 md:mt-11 md:mb-0">
-                <div class="flex items-center gap-3">
-                <button
-                  type="button"
-                  (click)="storeData.is_warehouse = !storeData.is_warehouse; updateTabsForWarehouse()"
-                  class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors"
-                  [class.bg-selectedobj]="storeData.is_warehouse"
-                  [class.bg-slate-300]="!storeData.is_warehouse"
-                >
-                  <span
-                    class="inline-block h-5 w-5 transform rounded-full bg-white transition-transform"
-                    [class.translate-x-5]="storeData.is_warehouse"
-                    [class.translate-x-1]="!storeData.is_warehouse"
-                  ></span>
-                </button>
-
-                <label class="cursor-pointer text-slate-gray" translate>
-                  STORES_LOCATIONS.IS_WAREHOUSE
-                </label>
-              </div>
 
                 <div class="flex items-center gap-3">
                 <button

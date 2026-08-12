@@ -87,8 +87,8 @@ export class AddStoreComponent implements OnInit {
     "General",
     "POS Terminals",
     "Users",
-    "Shifts",
-    "Inventory",
+    // "Shifts",
+    // "Inventory",
   ];
 
   public storeTabTranslationMap: any = {

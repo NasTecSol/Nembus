@@ -136,27 +136,69 @@
   </div>
   <p class="mb-4 text-xs text-gray-400" translate>PRICING.SECTION_PACKAGING_DESC</p>
 
-  <!-- Packaging Templates -->
+  <!-- Packaging Templates (Display as Searchable Dropdown) -->
   <div *ngIf="packagingTemplates.length" class="mb-4 rounded-lg border border-gray-100 bg-white/60 p-3">
     <div class="mb-2 flex items-center justify-between">
       <div class="text-xs font-semibold uppercase tracking-wide text-gray-400">Templates</div>
-      <div class="text-[11px] text-gray-400">Click a template to apply its ratios</div>
+      <div class="text-[11px] text-gray-400">Select a template to apply its ratios</div>
     </div>
-    <div class="flex flex-wrap gap-2">
-      <button *ngFor="let template of packagingTemplates" type="button"
-        class="group flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-all"
-        [ngClass]="selectedPackagingTemplateId === template.id ? 'border-primary bg-primary/5 text-primary' : 'border-gray-200 bg-white'"
-        (click)="applyPackagingTemplate(template)">
-        <span
-          class="flex h-6 min-w-[52px] items-center justify-center rounded-md bg-gray-100 px-2 text-[11px] font-bold text-gray-500"
-          [ngClass]="selectedPackagingTemplateId === template.id ? 'bg-primary/10 text-primary' : ''">
-          {{ template.code }}
+    
+    <div class="relative max-w-md">
+      <!-- Select Box Button -->
+      <button type="button" (click)="toggleDropdown()"
+        class="input border-white-light w-full flex items-center justify-between text-left bg-white cursor-pointer py-2 px-3 text-sm rounded-lg">
+        <span *ngIf="selectedPackagingTemplate" class="text-primary font-semibold">
+          {{ selectedPackagingTemplate.name }} <span class="text-xs font-mono text-gray-400">({{ selectedPackagingTemplate.code }})</span>
         </span>
-        <span class="flex flex-col">
-          <span class="font-semibold">{{ template.name }}</span>
-          <span class="text-[11px] text-gray-400">Code {{ template.code }}</span>
+        <span *ngIf="!selectedPackagingTemplate" class="text-gray-400">
+          -- Select a Packaging Template --
         </span>
+        <i class="fa fa-chevron-down text-gray-400 text-xs"></i>
       </button>
+
+      <!-- Backdrop to close dropdown -->
+      <div *ngIf="isDropdownOpen" class="fixed inset-0 z-10 cursor-default" (click)="isDropdownOpen = false"></div>
+
+      <!-- Dropdown Panel -->
+      <div *ngIf="isDropdownOpen" 
+        class="absolute z-20 mt-1.5 w-full rounded-lg border border-gray-200 bg-white shadow-xl max-h-64 flex flex-col overflow-hidden">
+        
+        <!-- Search Input inside dropdown -->
+        <div class="p-2 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
+          <i class="fa fa-search text-gray-400 text-xs shrink-0"></i>
+          <input type="text" [(ngModel)]="searchQuery" [ngModelOptions]="{ standalone: true }"
+            placeholder="Search templates..."
+            class="w-full bg-transparent text-xs text-primary outline-none py-1"
+            (click)="$event.stopPropagation()" />
+          <button *ngIf="searchQuery" type="button" (click)="searchQuery = ''; $event.stopPropagation()" class="text-gray-400 hover:text-gray-600 text-xs">
+            <i class="fa fa-times"></i>
+          </button>
+        </div>
+
+        <!-- Options List -->
+        <div class="overflow-y-auto max-h-48 divide-y divide-gray-50">
+          <!-- Clear/None option -->
+          <div (click)="selectTemplateFromDropdown(null)"
+            class="cursor-pointer px-3 py-2.5 text-xs text-red-500 hover:bg-red-50 transition-colors flex items-center justify-between font-semibold">
+            <span>None (Clear Selection)</span>
+          </div>
+
+          <div *ngFor="let template of filteredTemplates" (click)="selectTemplateFromDropdown(template)"
+            class="cursor-pointer px-3 py-2.5 text-xs transition-colors flex items-center justify-between"
+            [ngClass]="selectedPackagingTemplateId === template.id ? 'bg-primary/5 text-primary font-semibold' : 'text-primary hover:bg-gray-50'">
+            <div class="flex flex-col">
+              <span>{{ template.name }}</span>
+              <span class="text-[10px] text-gray-400 mt-0.5">Pattern Code: {{ template.code }}</span>
+            </div>
+            <i *ngIf="selectedPackagingTemplateId === template.id" class="fa fa-check text-primary text-xs"></i>
+          </div>
+
+          <!-- Empty search results -->
+          <div *ngIf="filteredTemplates.length === 0" class="px-3 py-4 text-center text-xs text-gray-400">
+            No matching templates found.
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
