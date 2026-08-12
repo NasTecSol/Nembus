@@ -7,10 +7,16 @@
       <h2 class="mb-3">
         <span translate>STORES_LOCATIONS.STORES_LOCATION</span>
       </h2>
-      <button (click)="addStore()" class="btn-add md:mr-2" role="button">
-        <i class="fa fa-plus-circle plus-icon"></i>
-        <span translate>STORES_LOCATIONS.ADD_STORE</span>
-      </button>
+      <div class="flex items-center gap-2">
+        <button (click)="configureStore()" class="flex w-full min-h-12 items-center justify-center gap-2 rounded-lg border border-selectedobj px-4 text-selectedobj hover:bg-[#009689]/10 transition-all md:w-auto text-lg font-medium" role="button">
+          <i class="fas fa-cog"></i>
+          <span>Configure Store</span>
+        </button>
+        <button (click)="addStore()" class="btn-add md:mr-2" role="button">
+          <i class="fa fa-plus-circle plus-icon"></i>
+          <span translate>STORES_LOCATIONS.ADD_STORE</span>
+        </button>
+      </div>
     </div>
 
     <div class="grid grid-cols-1 gap-3 py-2 md:grid-cols-2">
@@ -63,7 +69,7 @@
       <div class="dashboard-card custom-shadow rounded-2xl p-4">
         <div role="tablist" class="tabs-container flex-wrap">
           <button
-            *ngFor="let tab of tabs"
+            *ngFor="let tab of visibleTabs"
             (click)="setFormActiveTab(tab)"
             class="btn-tab"
             [ngClass]="{
@@ -214,8 +220,8 @@
                 </div>
               </div>
 
-              <!-- Update Button -->
-              <div class="mt-6 flex justify-end gap-3">
+              <!-- Delete Button -->
+              <div class="mt-6 flex justify-end">
                 <button
                   type="button"
                   (click)="deleteStore()"
@@ -223,14 +229,6 @@
                 >
                   <i class="fas fa-trash mr-2"></i>
                   <span>Delete Store</span>
-                </button>
-                <button
-                  type="button"
-                  (click)="updateStore()"
-                  class="btn-submit"
-                >
-                  <i class="fas fa-save mr-2"></i>
-                  <span>Update Store</span>
                 </button>
               </div>
             </form>

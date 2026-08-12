@@ -9,9 +9,20 @@ const SETUP_AUTH_ROUTES: Routes = [
   },
 ];
 
+const PUBLIC_ROUTES: Routes = [
+  {
+    path: "public/quotation/:id",
+    loadComponent: () =>
+      import(
+        "./features/purchase-orders/components/public-quotation/public-quotation.component"
+      ).then((m) => m.PublicQuotationComponent),
+  },
+];
+
 export const routes: Routes = environment.pos
   ? [
       ...SETUP_AUTH_ROUTES,
+      ...PUBLIC_ROUTES,
       {
         path: "dashboard",
         loadChildren: () =>
@@ -38,6 +49,7 @@ export const routes: Routes = environment.pos
     ]
   : [
       ...SETUP_AUTH_ROUTES,
+      ...PUBLIC_ROUTES,
       {
         path: "",
         pathMatch: "full",

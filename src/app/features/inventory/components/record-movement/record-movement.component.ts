@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
 import { forkJoin, of } from 'rxjs';
@@ -46,10 +47,15 @@ export class RecordMovementComponent implements OnInit {
   deliveredCount = 85;
 
   constructor(
+    private router: Router,
     private http: HttpClient,
     private authService: AuthService,
     private toastyService: ToastyService
   ) {}
+
+  initiateNewTransfer(): void {
+    this.router.navigate(['/inventory/overview/levels'], { queryParams: { view: 'transfer-step-1' } });
+  }
 
   ngOnInit(): void {
     // Decode user organization & user details
@@ -103,98 +109,128 @@ export class RecordMovementComponent implements OnInit {
         if (res && res.statusCode === 200 && res.data) {
           const d = res.data;
           
-          // Generate sufficient or shortage mock validation checks
-          const items = (d.items || []).map((item: any) => {
-            const requested = Number(item.requested_quantity) || 0;
-            // Generate dynamic stock validation mockup logic
-            let inStock = requested + 35;
-            let validation = 'SUFFICIENT STOCK';
-            let validationClass = 'text-emerald font-semibold text-xs flex items-center gap-1';
-
-            // Simulate stock shortage triggers on specific product characteristics or quantities > 10
-            if (requested > 10 || item.product_sku?.includes('BEAM') || item.product_name?.toLowerCase().includes('oil')) {
-              inStock = Math.max(0, Math.floor(requested - 4));
-              validation = 'STOCK SHORTAGE';
-              validationClass = 'text-red font-semibold text-xs flex items-center gap-1';
+          // Generate UOM request observables for each item
+          const uomRequests = (d.items || []).map((item: any) => {
+            if (item.uom_id) {
+              return this.http.get<any>(`${this.apiUrl}/api/uoms/${item.uom_id}`).pipe(
+                catchError((err: any) => {
+                  console.error(`Error fetching UOM with ID ${item.uom_id}`, err);
+                  return of({ statusCode: 200, data: { name: item.uom_name || 'unit' } });
+                })
+              );
+            } else {
+              return of({ statusCode: 200, data: { name: item.uom_name || 'unit' } });
             }
-
-            return {
-              name: item.product_name,
-              sku: item.product_sku,
-              requestedQty: requested,
-              inStock: inStock,
-              validation: validation,
-              validationClass: validationClass
-            };
           });
 
-          // Build a clean history timeline
-          const history = [];
-          if (d.request_date || d.created_at) {
-            history.push({
-              title: 'Request Created',
-              user: `by ${d.requested_by_name || 'Admin'}`,
-              time: this.formatDate(d.request_date || d.created_at),
-              completed: true
-            });
-          }
-          
-          history.push({
-            title: 'System Validation',
-            user: items.some((i: any) => i.validation === 'STOCK SHORTAGE') 
-              ? 'Stock levels checked automatically. Shortage flagged.' 
-              : 'Stock levels verified. Sufficient stock.',
-            time: this.formatDate(d.request_date || d.created_at),
-            completed: true
-          });
+          const obs$: any = uomRequests.length > 0 ? forkJoin(uomRequests) : of<any[]>([]);
 
-          if (d.shipped_at) {
-            history.push({
-              title: 'Shipped',
-              user: `Shipped by User ID ${d.shipped_by || 'Admin'}`,
-              time: this.formatDate(d.shipped_at),
-              completed: true
-            });
-          }
+          obs$.subscribe({
+            next: (uomResponses: any[]) => {
+              // Generate sufficient or shortage mock validation checks
+              const items = (d.items || []).map((item: any, index: number) => {
+                const requested = Number(item.requested_quantity) || 0;
+                // Generate dynamic stock validation mockup logic
+                let inStock = requested + 35;
+                let validation = 'SUFFICIENT STOCK';
+                let validationClass = 'text-emerald font-semibold text-xs flex items-center gap-1';
 
-          if (d.received_at) {
-            history.push({
-              title: 'Delivered',
-              user: `Received by User ID ${d.received_by || 'Staff'}`,
-              time: this.formatDate(d.received_at),
-              completed: true
-            });
-          } else {
-            history.push({
-              title: 'Awaiting Action',
-              user: d.status === 'draft' ? 'Awaiting manager approval and release.' : 'Decision pending by Operations Manager.',
-              time: '',
-              completed: false
-            });
-          }
+                // Simulate stock shortage triggers on specific product characteristics or quantities > 10
+                if (requested > 10 || item.product_sku?.includes('BEAM') || item.product_name?.toLowerCase().includes('oil')) {
+                  inStock = Math.max(0, Math.floor(requested - 4));
+                  validation = 'STOCK SHORTAGE';
+                  validationClass = 'text-red font-semibold text-xs flex items-center gap-1';
+                }
 
-          this.selectedTransfer = {
-            id: d.id,
-            requestNo: d.transfer_number,
-            status: d.status,
-            requester: d.requested_by_name || 'System / Admin',
-            submissionDate: this.formatDate(d.request_date || d.created_at),
-            priority: d.status === 'draft' ? 'LOW' : 'HIGH',
-            priorityClass: d.status === 'draft'
-              ? 'bg-gray-light2 text-gray font-bold px-2 py-0.5 rounded text-[11px] tracking-wider'
-              : 'bg-red-bright/10 text-red-bright font-bold px-2 py-0.5 rounded text-[11px] tracking-wider',
-            source: d.from_store_name || `Store ${d.from_store_id}`,
-            sourceSub: `Store ID: ${d.from_store_id}`,
-            destination: d.to_store_name || `Store ${d.to_store_id}`,
-            destinationSub: `Store ID: ${d.to_store_id}`,
-            items: items,
-            history: history,
-            insight: {
-              dailyAvg: d.status === 'draft' ? '1.2k' : '2.4k',
-              quote: `Approving this will reduce ${d.from_store_name || 'source warehouse'} availability to 82% of its recommended safety buffer.`
+                const uomResponse = uomResponses[index];
+                const uomName = uomResponse?.data?.name || item.uom_name || 'unit';
+                const uomCode = uomResponse?.data?.code || item.uom_code || '';
+
+                return {
+                  name: item.product_name,
+                  sku: item.product_sku,
+                  requestedQty: requested,
+                  inStock: inStock,
+                  validation: validation,
+                  validationClass: validationClass,
+                  uomName: uomName,
+                  uomCode: uomCode
+                };
+              });
+
+              // Build a clean history timeline
+              const history = [];
+              if (d.request_date || d.created_at) {
+                history.push({
+                  title: 'Request Created',
+                  user: `by ${d.requested_by_name || 'Admin'}`,
+                  time: this.formatDate(d.request_date || d.created_at),
+                  completed: true
+                });
+              }
+              
+              history.push({
+                title: 'System Validation',
+                user: items.some((i: any) => i.validation === 'STOCK SHORTAGE') 
+                  ? 'Stock levels checked automatically. Shortage flagged.' 
+                  : 'Stock levels verified. Sufficient stock.',
+                time: this.formatDate(d.request_date || d.created_at),
+                completed: true
+              });
+
+              if (d.shipped_at) {
+                history.push({
+                  title: 'Shipped',
+                  user: `Shipped by User ID ${d.shipped_by || 'Admin'}`,
+                  time: this.formatDate(d.shipped_at),
+                  completed: true
+                });
+              }
+
+              if (d.received_at) {
+                history.push({
+                  title: 'Delivered',
+                  user: `Received by User ID ${d.received_by || 'Staff'}`,
+                  time: this.formatDate(d.received_at),
+                  completed: true
+                });
+              } else {
+                history.push({
+                  title: 'Awaiting Action',
+                  user: d.status === 'draft' ? 'Awaiting manager approval and release.' : 'Decision pending by Operations Manager.',
+                  time: '',
+                  completed: false
+                });
+              }
+
+              this.selectedTransfer = {
+                id: d.id,
+                requestNo: d.transfer_number,
+                status: d.status,
+                requester: d.requested_by_name || 'System / Admin',
+                submissionDate: this.formatDate(d.request_date || d.created_at),
+                priority: d.status === 'draft' ? 'LOW' : 'HIGH',
+                priorityClass: d.status === 'draft'
+                  ? 'bg-gray-light2 text-gray font-bold px-2 py-0.5 rounded text-[11px] tracking-wider'
+                  : 'bg-red-bright/10 text-red-bright font-bold px-2 py-0.5 rounded text-[11px] tracking-wider',
+                source: d.from_store_name || `Store ${d.from_store_id}`,
+                sourceSub: `Store ID: ${d.from_store_id}`,
+                destination: d.to_store_name || `Store ${d.to_store_id}`,
+                destinationSub: `Store ID: ${d.to_store_id}`,
+                items: items,
+                history: history,
+                insight: {
+                  dailyAvg: d.status === 'draft' ? '1.2k' : '2.4k',
+                  quote: `Approving this will reduce ${d.from_store_name || 'source warehouse'} availability to 82% of its recommended safety buffer.`
+                }
+              };
+              this.managerComment = '';
+            },
+            error: (err: any) => {
+              console.error('Error resolving UOM details:', err);
+              this.toastyService.error('Failed to retrieve unit of measurement details.', 'Error');
             }
-          };
-          this.managerComment = '';
+          });
         } else {
           this.toastyService.error(res?.message || 'Failed to retrieve request details.', 'Error');
         }

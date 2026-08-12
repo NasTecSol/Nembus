@@ -45,9 +45,6 @@
       <div *ngIf="roleActiveTab === 'Inventory Details'">
         <add-inventory-detail (stepComplete)="onStepComplete()"></add-inventory-detail>
       </div>
-      <div *ngIf="roleActiveTab === 'WholeSale & UoM'">
-        <add-wholesale (stepComplete)="onStepComplete()"></add-wholesale>
-      </div>
       <div *ngIf="roleActiveTab === 'Prices'">
         <add-price (stepComplete)="onStepComplete()"></add-price>
       </div>
