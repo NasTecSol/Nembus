@@ -1,11 +1,13 @@
 import { CommonModule } from "@angular/common";
-import { Component } from "@angular/core";
+import { Component, OnInit } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
+import { HttpClient } from "@angular/common/http";
 import { DiscountOffersComponent } from "../discount-offers/discount-offers.component";
 import { CouponsComponent } from "../coupons/coupons.component";
 import { CouponTypesComponent } from "../coupon-types/coupon-types.component";
 import { MembershipComponent } from "../membership/membership.component";
 import { Router } from "@angular/router";
+import { environment } from "../../../../../environments/environment";
 
 @Component({
   selector: "app-list",
@@ -15,7 +17,8 @@ import { Router } from "@angular/router";
   ],
   templateUrl: "./promotions-list.component.html",
 })
-export class PromotionsListComponent {
+export class PromotionsListComponent implements OnInit {
+  private baseUrl = environment.baseUrl;
   public tabs: string[] = [
     "Promotions",
     "Discount Offers",
@@ -37,40 +40,35 @@ export class PromotionsListComponent {
 
   public couponActiveTab: string = this.couponTabs[0];
 
-  public promotions = [
-    {
-      no: 1,
-      code: 1001,
-      symbol: "1+1 offer",
-      name: "Pepsi Carton",
-      block: false,
-      active: true,
-      fromDate: "01-06-2025",
-      toDate: "30-06-2025",
-    },
-    {
-      no: 2,
-      code: 1002,
-      symbol: "1+1 offer",
-      name: "Pepsi Carton",
-      block: false,
-      active: true,
-      fromDate: "01-07-2025",
-      toDate: "31-07-2025",
-    },
-    {
-      no: 3,
-      code: 1003,
-      symbol: "1+1 offer",
-      name: "Pepsi Carton",
-      block: true,
-      active: false,
-      fromDate: "01-05-2025",
-      toDate: "15-05-2025",
-    },
-  ];
+  public promotions: any[] = [];
 
-  constructor(private router: Router) {}
+  constructor(private router: Router,
+    private http: HttpClient
+  ) {}
+
+  ngOnInit(): void {
+    this.getPromotions();
+  }
+
+  getPromotions(): void {
+  const storeData = JSON.parse(localStorage.getItem('store_data') || '{}');
+
+  this.http
+    .get<any>(`${this.baseUrl}/api/promotions`, {
+      params: {
+        organization_id: storeData.organization_id
+      }
+    })
+    .subscribe({
+      next: (res) => {
+        this.promotions = res.data;
+        console.log(this.promotions);
+      },
+      error: (err) => {
+        console.error(err);
+      }
+    });
+}
 
   setActiveTab(tab: string) {
     this.activeTab = tab;
@@ -93,4 +91,8 @@ export class PromotionsListComponent {
   addMembershipOffer() {
     this.router.navigate(["/promotions/add-membership-offer"]);
   }
+
+  newPromotion(): void {
+  this.router.navigate(['/promotions-discount/promotion/new']);
+}
 }
