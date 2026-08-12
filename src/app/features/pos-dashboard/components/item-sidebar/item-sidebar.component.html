@@ -45,7 +45,7 @@
     </div>
     <div class="flex items-center gap-1.5 shrink-0">
       <!-- Prominent draft orders list button -->
-      <button (click)="toggleAbandonedOrdersView()"
+      <button *ngIf="canDraftOrders" (click)="toggleAbandonedOrdersView()"
               class="relative w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-white/20"
               style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.12);"
               title="Draft Orders">
@@ -55,7 +55,7 @@
               style="background:#ef4444;">{{ abandonedCartsCount }}</span>
       </button>
       <!-- Prominent trash button -->
-      <button *ngIf="cart.items.length > 0" (click)="showCartModal()"
+      <button *ngIf="cart.items.length > 0 && canDeleteItemsFromCart" (click)="showCartModal()"
               class="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-red-500/20"
               style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.12);" title="Clear Cart">
         <i class="fas fa-trash text-xs text-white"></i>
@@ -188,18 +188,21 @@
             <p *ngIf="item.size" class="text-[10px] truncate" style="color:#94a3b8;">{{ item.size }}</p>
             <div class="flex items-center gap-1.5 mt-1.5">
               <button (click)="decreaseItemQuantity(item)"
+                      [class.opacity-40]="!canDeleteItemsFromCart"
                       class="w-6 h-6 rounded-md flex items-center justify-center transition-all active:scale-90"
                       style="background:#f1f5f9; border:1px solid #e2e8f0;">
                 <i class="fas fa-minus text-[8px]" style="color:#0F172B;"></i>
               </button>
               <span class="w-6 text-center font-black text-xs" style="color:#0F172B;">{{ item.quantity }}</span>
               <button (click)="increaseItemQuantity(item)"
+                      [class.opacity-40]="!canAddItemsToCart"
                       class="w-6 h-6 rounded-md flex items-center justify-center transition-all active:scale-90 text-white"
                       style="background:#0F172B;">
                 <i class="fas fa-plus text-[8px]"></i>
               </button>
               <!-- Keypad button -->
               <button (click)="openKeypad(item)"
+                      [class.opacity-40]="!canAddItemsToCart"
                       class="w-6 h-6 rounded-md flex items-center justify-center transition-all active:scale-90"
                       style="background:#e6faf9; border:1px solid #b2ece9;"
                       title="Edit quantity">
@@ -209,6 +212,7 @@
           </div>
           <div class="flex flex-col items-end gap-2 self-stretch shrink-0">
             <button (click)="removeItem(item)" 
+                    [class.opacity-40]="!canDeleteItemsFromCart"
                     class="w-6 h-6 rounded-md flex items-center justify-center transition-colors hover:bg-red-50 text-[#ef4444] hover:text-[#dc2626]" 
                     title="Remove">
               <i class="fas fa-trash-alt text-[10px]"></i>
@@ -225,7 +229,7 @@
          style="border-top:1px solid #f0f4f8; background:#fafbfc;">
 
       <!-- Discount -->
-      <button (click)="toggleDiscountView('discounts')"
+      <button *ngIf="canApplyDiscounts" (click)="toggleDiscountView('discounts')"
               class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all hover:shadow-sm"
               style="background:#fff; border:1px solid #edf2f7;">
         <div class="w-6 h-6 rounded-full flex items-center justify-center shrink-0" style="background:#009689;">
@@ -268,8 +272,8 @@
         </button>
         <button (click)="confirmCheckout()"
                 [disabled]="!cart.customer?.name || isCheckingOut"
-                [class.opacity-40]="!cart.customer?.name || isCheckingOut"
-                [class.cursor-not-allowed]="!cart.customer?.name || isCheckingOut"
+                [class.opacity-40]="!cart.customer?.name || isCheckingOut || !canAccessCart"
+                [class.cursor-not-allowed]="!cart.customer?.name || isCheckingOut || !canAccessCart"
                 class="flex-1 h-10 rounded-xl font-bold text-xs text-white flex items-center justify-center gap-2 transition-all shadow-md btn-pos-gradient">
           <ng-container *ngIf="!isCheckingOut">
             <span>{{ 'POS.CART.PROCEED_PAYMENT' | translate }}</span>

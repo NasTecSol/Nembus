@@ -11,6 +11,38 @@ export interface NavMenuItem {
 @Injectable({ providedIn: 'root' })
 export class NavPermissionService {
 
+  constructor() {
+    if (typeof window !== 'undefined') {
+      (window as any).debugPermissions = () => {
+        const modules = this.parse();
+        console.group('%c🔑 POS Permissions Debugger', 'color: #009689; font-weight: bold; font-size: 14px;');
+        
+        const summary: any[] = [];
+        modules.forEach(mod => {
+          (mod.menus ?? []).forEach((menu: any) => {
+            (menu.submenus ?? []).forEach((sub: any) => {
+              const matchedPerms = menu.menu_permissions?.filter((p: string) => 
+                sub.required_permissions?.some((rp: string) => rp.toLowerCase() === p.toLowerCase())
+              ) || [];
+              summary.push({
+                'Menu': menu.menu_name,
+                'Submenu Name': sub.submenu_name,
+                'Submenu Code': sub.submenu_code,
+                'Has Access': sub.has_access ? '🟢 YES' : '🔴 NO',
+                'Required Permissions': sub.required_permissions?.join(', ') || 'None',
+                'Granted Permissions': matchedPerms.join(', ') || 'None'
+              });
+            });
+          });
+        });
+        
+        console.table(summary);
+        console.groupEnd();
+        return 'Permissions debug complete.';
+      };
+    }
+  }
+
   /** Parse sessionStorage every call — cheap and always fresh */
   private parse(): any[] {
     try {
@@ -25,17 +57,41 @@ export class NavPermissionService {
 
   /** Returns true ONLY if the submenu code exists AND has_access === true */
   hasAccess(submenuCode: string): boolean {
+    if (!submenuCode) return false;
     const modules = this.parse();
+    const target = submenuCode.toLowerCase().replace(/_/g, '-');
     for (const mod of modules) {
       for (const menu of mod.menus ?? []) {
         for (const sub of menu.submenus ?? []) {
-          if (sub.submenu_code === submenuCode) {
+          const code = (sub.submenu_code ?? '').toLowerCase().replace(/_/g, '-');
+          if (code === target) {
             return sub.has_access === true;
           }
         }
       }
     }
-    // NOT found → no access (strict mode)
+
+    // Specific custom mapping for legacy/plural/combination checks:
+    if (target === 'active-sessions' || target === 'active-session') {
+      return this.hasAccess('active-session') || this.hasAccess('open-session');
+    }
+    return false;
+  }
+
+  /** Checks for a specific granular permission string in the menu_permissions arrays */
+  hasPermission(permission: string): boolean {
+    if (!permission) return false;
+    const modules = this.parse();
+    const target = permission.toLowerCase();
+    for (const mod of modules) {
+      for (const menu of mod.menus ?? []) {
+        for (const perm of menu.menu_permissions ?? []) {
+          if (perm.toLowerCase() === target) {
+            return true;
+          }
+        }
+      }
+    }
     return false;
   }
 
@@ -49,26 +105,76 @@ export class NavPermissionService {
    * Grid and List views are both allowed if items access is true.
    */
   canAccessItems(): boolean {
-    return this.hasAnyAccess(['process_sale', 'WHOLESALE', 'RETAILS', 'RESTURANT']);
+    return this.canAccessRetail() || this.canAccessWholesale() || this.canAccessRestaurant() || this.hasPermission('sale:view_products');
   }
 
   canAccessRestaurant(): boolean {
-    return this.hasAnyAccess(['RESTURANT', 'process_sale']);
+    return this.hasPermission('sale:view_restaurant_mode');
+  }
+
+  canAccessRetail(): boolean {
+    return this.hasPermission('sale:view_retail_pricelist');
+  }
+
+  canAccessWholesale(): boolean {
+    return this.hasPermission('sale:view_wholesale_pricelist');
   }
 
   /** Cash Collection / Cash Register hamburger item */
   canAccessCashRegister(): boolean {
-    return this.hasAccess('CASH_REGISTER');
+    return this.hasPermission('sale:view_collection') || this.hasPermission('sale:submit_collection');
   }
 
   /** Close Shift in hamburger */
   canAccessCloseSession(): boolean {
-    return this.hasAccess('close_session');
+    return this.hasPermission('sale:close_session');
+  }
+
+  /** Start / Open session */
+  canOpenSession(): boolean {
+    return this.hasPermission('sale:open_session');
+  }
+
+  /** View session summary / history */
+  canViewSessionHistory(): boolean {
+    return this.hasPermission('sale:view_summary');
   }
 
   /** Add Customer — show "Create Guest Customer" button in POS sidebar */
   canCreateCustomer(): boolean {
-    return this.hasAccess('add_customer');
+    return this.hasPermission('sale:add_customer') || this.hasPermission('sale:add_guest');
+  }
+
+  /** View customer list search */
+  canViewCustomerList(): boolean {
+    return this.hasPermission('sale:view_list');
+  }
+
+  /** View Bills list */
+  canAccessBills(): boolean {
+    return this.hasPermission('sale:view_bills') || this.hasPermission('sale:edit_bills');
+  }
+
+  /** Cart actions */
+  canAccessCart(): boolean {
+    return this.hasPermission('sale:open_cart') || this.canAddItemsToCart() || this.canDeleteItemsFromCart();
+  }
+
+  canAddItemsToCart(): boolean {
+    return this.hasPermission('sale:add_items') || this.hasPermission('sale:add_to_cart');
+  }
+
+  canDeleteItemsFromCart(): boolean {
+    return this.hasPermission('sale:delete_items');
+  }
+
+  canDraftOrders(): boolean {
+    return this.hasPermission('sale:draft_order') || this.hasPermission('sale:biometric_draft_order');
+  }
+
+  /** Apply discounts permission check */
+  canApplyDiscounts(): boolean {
+    return this.hasPermission('pos:apply_discounts') || this.hasPermission('promotions_&_discounts:add') || this.hasPermission('promotions_&_discounts:list');
   }
 
 

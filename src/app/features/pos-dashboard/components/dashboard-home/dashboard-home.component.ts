@@ -12,6 +12,7 @@ import { formatLocalTime, calculateDuration } from '../../../../core/utils/date-
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 import { PosTransactionService } from '../../../../core/services/pos-transaction.service';
+import { ToastrService } from 'ngx-toastr';
 
 interface QuickStat {
   label: string;
@@ -66,6 +67,10 @@ export class DashboardHomeComponent implements OnInit {
   public canAccessSessionHistory: boolean = false;
   public canActivateSession: boolean = false;
   public canAccessItems: boolean = false;
+  public canAccessBills: boolean = false;
+  public canAccessCashRegister: boolean = false;
+  public canCloseSession: boolean = false;
+  public canViewActiveSession: boolean = false;
 
   // Quick stats
   public quickStats: QuickStat[] = [];
@@ -102,13 +107,18 @@ export class DashboardHomeComponent implements OnInit {
     private headerService: HeaderService,
     private translate: TranslateService,
     private navPermission: NavPermissionService,
-    private posTransactionService: PosTransactionService
+    private posTransactionService: PosTransactionService,
+    private toasty: ToastrService
   ) {}
 
   async ngOnInit(): Promise<void> {
-    this.canAccessSessionHistory = this.navPermission.hasAccess('session_history');
-    this.canActivateSession = this.navPermission.hasAccess('active_sessions');
+    this.canAccessSessionHistory = this.navPermission.canViewSessionHistory() || this.navPermission.canAccessBills();
+    this.canActivateSession = this.navPermission.canOpenSession();
     this.canAccessItems = this.navPermission.canAccessItems();
+    this.canAccessBills = this.navPermission.canAccessBills();
+    this.canAccessCashRegister = this.navPermission.canAccessCashRegister();
+    this.canCloseSession = this.navPermission.canAccessCloseSession();
+    this.canViewActiveSession = this.navPermission.hasAccess('active-session');
     this.isRestaurantMode = this.storeService.isRestaurantMode();
     this.subscriptions.push(
       this.storeService.isRestaurantMode$.subscribe(isRest => {
@@ -634,10 +644,18 @@ export class DashboardHomeComponent implements OnInit {
 
   onSessionAction(): void {
     if (this.hasActiveSession) {
+      if (!this.canCloseSession) {
+        this.toasty.warning('You do not have permission to close session.');
+        return;
+      }
       this.openCloseSessionModal();
       return;
     }
 
+    if (!this.canActivateSession) {
+      this.toasty.warning('You do not have permission to open session.');
+      return;
+    }
     this.openStartSessionModal();
   }
 

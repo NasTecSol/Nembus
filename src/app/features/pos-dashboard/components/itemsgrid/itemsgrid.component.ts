@@ -84,6 +84,7 @@ public selectedSubcategory: any = null;
     // Cart visibility state
     public isCartVisible: boolean = false;
     public canAccessItems: boolean = false;
+    public canAddItemsToCart: boolean = false;
     public cartItemCount: number = 0;
     public selectedDetailVariant: any = null
 
@@ -113,6 +114,7 @@ public selectedSubcategory: any = null;
 
     async ngOnInit(): Promise<void> {
         this.canAccessItems = this.navPermission.canAccessItems();
+        this.canAddItemsToCart = this.navPermission.canAddItemsToCart();
 
         // Ensure ProductService has the latest store_id
         const storeId = this.productService.getStoreId();
@@ -573,6 +575,10 @@ closeDetail(): void {
  * Update addFromDetail to include variant information
  */
 async addFromDetail(): Promise<void> {
+    if (!this.navPermission.canAddItemsToCart()) {
+        this.toasty.warning('You do not have permission to add items to the cart.');
+        return;
+    }
     if (!this.selectedDetailProduct || !this.detailPackage) {
         this.toasty.warning(this.translate.instant('POS.TOAST.SELECT_PACKAGE'));
         return;
@@ -603,6 +609,10 @@ async addFromDetail(): Promise<void> {
         quantity: number,
         variant: any = null
     ): Promise<void> {
+        if (!this.navPermission.canAddItemsToCart()) {
+            this.toasty.warning('You do not have permission to add items to the cart.');
+            return;
+        }
         if (!this.sessionService.hasActiveSession()) {
             this.toasty.warning(this.translate.instant('POS.TOAST.START_SESSION_FIRST'));
             this.headerService.requestOpenSessionModal();
@@ -842,6 +852,10 @@ async addFromDetail(): Promise<void> {
 
     // Add selected package to cart from modal
     addSelectedPackageToCart(): void {
+        if (!this.navPermission.canAddItemsToCart()) {
+            this.toasty.warning('You do not have permission to add items to the cart.');
+            return;
+        }
         if (!this.selectedProduct || !this.selectedPackage) {
             this.toasty.warning(this.translate.instant('POS.TOAST.SELECT_PACKAGE_OPTION'));
             return;
@@ -865,6 +879,10 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
 }
     // Original add to cart method (for products without multiple packages)
     async addToCart(product: Product): Promise<void> {
+        if (!this.navPermission.canAddItemsToCart()) {
+            this.toasty.warning('You do not have permission to add items to the cart.');
+            return;
+        }
         if (!this.sessionService.hasActiveSession()) {
             this.toasty.warning(this.translate.instant('POS.TOAST.START_SESSION_FIRST'));
             this.headerService.requestOpenSessionModal();
@@ -1059,8 +1077,11 @@ getVariantAttributesArray(variant: any): Array<{key: string, value: any}> {
     }
 
     getDiscountPercent(pkg: any, product?: Product | null): number | null {
-        if (pkg?.metadata?.discount_percent) {
-            return Math.round(Number(pkg.metadata.discount_percent));
+        const directDiscount = pkg?.discount_percent ? Number(pkg.discount_percent) : 0;
+        const metaDiscount = pkg?.metadata?.discount_percent ? Number(pkg.metadata.discount_percent) : 0;
+        const discount = directDiscount || metaDiscount;
+        if (discount > 0) {
+            return Math.round(discount);
         }
         const orig = this.getOriginalPrice(pkg, product);
         if (orig && orig > pkg.price) {

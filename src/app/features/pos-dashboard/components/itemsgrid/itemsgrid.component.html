@@ -318,7 +318,7 @@
               <button
                 (click)="onProductClick(product)"
                 [disabled]="product.stockQuantity <= 0"
-                [class.opacity-50]="product.stockQuantity <= 0"
+                [class.opacity-50]="product.stockQuantity <= 0 || !canAddItemsToCart"
                 class="flex-[2] flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold text-white
                        transition-colors rounded-be-2xl btn-pos-gradient">
                 <i class="fas fa-cart-plus text-[11px]"></i>
@@ -685,7 +685,7 @@
         <button
           (click)="addFromDetail()"
           [disabled]="!canAddToCart()"
-          [class.opacity-50]="!canAddToCart()"
+          [class.opacity-50]="!canAddToCart() || !canAddItemsToCart"
           class="w-full py-3.5 text-white font-bold rounded-2xl flex items-center justify-center gap-2 transition-all disabled:cursor-not-allowed btn-pos-gradient">
           <i class="fas fa-cart-plus text-base"></i>
           <span *ngIf="!hasVariants() || selectedDetailVariant">
@@ -880,7 +880,7 @@
 
       <!-- Right: Total Price -->
       <div class="flex items-center gap-2 ms-auto">
-        <span class="text-xs text-gray-500 font-medium">{{ 'POS.ITEMS_GRID.TOTAL_PRICE' | translate }}:</span>
+        <span class="text-xs text-gray-500 font-medium">{{ 'POS.ITEMS_GRID.TOTAL_PRICE' | translate }}</span>
         <span class="text-base sm:text-lg font-extrabold text-primary">
           {{ formatPrice(selectedPackage.price * selectedQuantity, selectedPackage.currency_code) }}
         </span>
@@ -895,8 +895,8 @@
       </button>
       <button (click)="addSelectedPackageToCart()"
         [disabled]="!selectedPackage"
-        [class.opacity-50]="!selectedPackage"
-        [class.cursor-not-allowed]="!selectedPackage"
+        [class.opacity-50]="!selectedPackage || !canAddItemsToCart"
+        [class.cursor-not-allowed]="!selectedPackage || !canAddItemsToCart"
         class="h-10 flex-1 px-4 text-white rounded-xl text-xs sm:text-sm font-bold transition-all shadow-md flex items-center justify-center gap-2 btn-pos-gradient">
         <i class="fas fa-cart-plus text-xs sm:text-sm"></i>
         <span>{{ 'POS.ITEMS_GRID.ADD_TO_CART' | translate }}</span>
