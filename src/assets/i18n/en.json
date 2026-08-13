@@ -3049,5 +3049,50 @@
     "COMPLETE_TITLE": "Terminal Setup Complete!",
     "COMPLETE_DESC": "Your POS terminal is configured, synced, and ready for retail checkout.",
     "LAUNCH_POS": "Launch POS & Log In"
+  },
+  "PRODUCTS.PRICE_LIST_MGMT": "Price List Management",
+  "PRODUCTS.ADD_PRICE_LIST": "Add Price List",
+  "PRODUCTS.EDIT_PRICE_LIST": "Edit Price List",
+  "PRICE_LISTS": {
+    "TITLE": "Price List Directory",
+    "SUBTITLE": "Manage and configure pricing models, currency targets, and active periods",
+    "ADD_PRICE_LIST": "Add Price List",
+    "EDIT_PRICE_LIST": "Edit Price List",
+    "SEARCH_PLACEHOLDER": "Filter by price list name, code...",
+    "FILTERS": "Filters",
+    "STATUS_ALL": "All Statuses",
+    "STATUS_ACTIVE": "Active",
+    "STATUS_INACTIVE": "Inactive",
+    "TYPE_ALL": "All Types",
+    "TYPE_RETAIL": "Retail",
+    "TYPE_WHOLESALE": "Wholesale",
+    "TYPE_PROMOTIONAL": "Promotional",
+    "TABLE": {
+      "NAME": "Name",
+      "CODE": "Code",
+      "TYPE": "Type",
+      "CURRENCY": "Currency",
+      "VALIDITY": "Validity Period",
+      "STATUS": "Status",
+      "DEFAULT": "Default",
+      "ACTIONS": "Actions",
+      "LOADING": "Loading price lists...",
+      "NO_PRICE_LISTS": "No price lists found."
+    },
+    "PAGINATION": {
+      "SHOWING": "Showing",
+      "TO": "to",
+      "OF": "of",
+      "PRICE_LISTS": "price lists",
+      "ROWS": "Rows"
+    },
+    "CARDS": {
+      "ACTIVE_RATE": "Active Rate",
+      "ACTIVE_RATE_DESC": "{{percent}}% of price lists are online.",
+      "DEFAULT_LIST": "Default Price List",
+      "DEFAULT_LIST_DESC": "Primary pricing: {{name}}",
+      "VALIDITY_ALERT": "Validity Status",
+      "VALIDITY_ALERT_DESC": "Active pricing structures in use."
+    }
   }
 }
