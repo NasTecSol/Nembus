@@ -1096,7 +1096,9 @@
       "SELECT_OFFER": "اختر عرضاً",
       "SEARCH_COUPONS": "اختر أو ابحث عن قسائم",
       "SEARCH_PROMOTIONS": "اختر أو ابحث عن عروض",
-      "REWARDS_CONTENT": "محتوى تبويب نقاط المكافآت"
+      "REWARDS_CONTENT": "محتوى تبويب نقاط المكافآت",
+      "APPLY_COUPON": "تطبيق القسيمة",
+      "APPLYING": "جارٍ التطبيق..."
     },
     "CUSTOMER": {
       "CREATING_CART": "جارٍ إنشاء السلة…",
@@ -1234,6 +1236,8 @@
       "PRODUCT_ADDED_TO_CART": "تم إضافة المنتج إلى السلة",
       "ITEM_REMOVED": "تم إزالة الصنف من السلة",
       "CART_CLEARED": "تم تفريغ السلة",
+      "COUPON_APPLIED": "تم تطبيق القسيمة بنجاح",
+      "COUPON_REMOVED": "تم إزالة القسيمة بنجاح",
       "NO_ACTIVE_CART_PARK": "لا توجد سلة نشطة لتعليقها",
       "SALE_PARKED": "تم تعليق البيع بنجاح",
       "ADD_CUSTOMER_PROCEED": "يرجى إضافة عميل قبل المتابعة",
@@ -1242,6 +1246,7 @@
       "FAIL_REMOVE_ITEM": "فشل إزالة الصنف من الخادم.",
       "FAIL_UPDATE_QTY": "فشل تحديث الكمية. يرجى المحاولة مرة أخرى.",
       "FAIL_DELETE_CART": "فشل حذف السلة من الخادم.",
+      "FAIL_REMOVE_COUPON": "فشل إزالة القسيمة من الخادم.",
       "FAIL_PARK_SALE": "فشل تعليق البيع. يرجى المحاولة مرة أخرى.",
       "FAIL_CHECKOUT": "فشل الدفع. يرجى التحقق من الدفع والمحاولة مرة أخرى.",
       "SELECT_PAYMENT_METHOD": "يرجى تحديد طريقة الدفع",

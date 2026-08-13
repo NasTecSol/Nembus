@@ -154,6 +154,7 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
         taxAmount: Number(cart.tax_amount ?? 0),
         total: Number(cart.total_amount ?? 0),
         discountAmount: Number(cart.discount_amount ?? 0),
+        couponCode: cart.coupon_code || null,
       };
 
       console.log('Dispatching server totals:', serverValues);
@@ -198,7 +199,8 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
             serverValues.subtotal,
             serverValues.taxAmount,
             serverValues.total,
-            serverValues.discountAmount
+            serverValues.discountAmount,
+            serverValues.couponCode
           )
         );
       });
@@ -476,5 +478,51 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
         console.error('❌ Failed to cancel order:', cancelErr);
       }
     }
+  }
+
+  /**
+   * POST /api/promotions/apply-coupon
+   * Applies a coupon code to a cart using the promotions engine.
+   */
+  async applyCoupon(cartId: string | number, couponCode: string): Promise<any> {
+    const url = `${this.apiUrl}/api/promotions/apply-coupon`;
+    const payload = {
+      cart_id: String(cartId),
+      coupon_code: couponCode || "",
+      organization_id: this.getOrganizationId()
+    };
+    console.log('🎫 Applying coupon to cart via promotion engine:', payload);
+    const response = await firstValueFrom(this.http.post<any>(url, payload));
+    console.log('✅ Coupon apply response:', response);
+    return response;
+  }
+
+  /**
+   * POST /api/promotions/validate-coupon
+   * Validates a coupon code for a cart using the promotions engine without applying it.
+   */
+  async validateCoupon(cartId: string | number, couponCode: string): Promise<any> {
+    const url = `${this.apiUrl}/api/promotions/validate-coupon`;
+    const payload = {
+      cart_id: String(cartId),
+      coupon_code: couponCode || "",
+      organization_id: this.getOrganizationId()
+    };
+    console.log('🎫 Validating coupon for cart via promotion engine:', payload);
+    const response = await firstValueFrom(this.http.post<any>(url, payload));
+    console.log('✅ Coupon validation response:', response);
+    return response;
+  }
+
+  /**
+   * GET /api/promotions
+   * Lists all active promotions.
+   */
+  async getPromotions(): Promise<any[]> {
+    const url = `${this.apiUrl}/api/promotions`;
+    const orgId = this.getOrganizationId();
+    const response = await firstValueFrom(this.http.get<any>(`${url}?organization_id=${orgId}`));
+    console.log('📊 Promotions listed:', response);
+    return response?.data ?? response ?? [];
   }
 }

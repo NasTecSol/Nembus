@@ -19,6 +19,7 @@ import {
   LoadCartItems,
   SetCartTable,
   SetCartOrderType,
+  SetCouponCode,
 } from './cart.actions';
 
 @State<CartStateModel>({
@@ -30,6 +31,7 @@ import {
         totalAmount: 0,
         totalQuantity: 0,
         discount: 0,
+        couponCode: null,
         serviceCharge: 0,
         isDraft: false,
         cartId: null,
@@ -238,6 +240,14 @@ updateItem(ctx: StateContext<CartStateModel>, action: UpdateItem) {
             subTotal: action.serverSubtotal,
             taxAmount: action.serverTaxAmount,
             totalAmount: action.serverTotal,
+            couponCode: action.serverCouponCode !== undefined ? action.serverCouponCode : ctx.getState().couponCode
+        });
+    }
+
+    @Action(SetCouponCode)
+    setCouponCode(ctx: StateContext<CartStateModel>, action: SetCouponCode): void {
+        ctx.patchState({
+            couponCode: action.couponCode
         });
     }
 
