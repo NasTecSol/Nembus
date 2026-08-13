@@ -118,6 +118,13 @@ export const PRODUCTS_ROUTES: Routes = [
             (m) => m.AddPriceListComponent
           ),
       },
+      {
+        path: "edit/:id",
+        loadComponent: () =>
+          import("./components/add-price-list/add-price-list.component").then(
+            (m) => m.AddPriceListComponent
+          ),
+      },
     ],
   },
 ];
