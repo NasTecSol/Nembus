@@ -211,6 +211,61 @@
                 </div>
             </div>
 
+            <!-- Step 6: Store and Terminal Setup -->
+            <div *ngIf="step === 6" class="space-y-6 animate-fadeIn">
+                <h2 class="text-2xl font-semibold text-selectedobj">Device Configuration</h2>
+                <p class="text-gray-600 text-sm">Select the Store and Terminal that this device will run.</p>
+
+                <!-- Store Selection -->
+                <div class="space-y-2">
+                    <label class="text-xs font-bold text-gray-700 uppercase tracking-wider">Select Store</label>
+                    <div *ngIf="loadingStores" class="flex items-center gap-2 text-primary py-2">
+                        <i class="fas fa-spinner fa-spin"></i>
+                        <span class="text-xs">Loading stores...</span>
+                    </div>
+                    <select 
+                        *ngIf="!loadingStores"
+                        class="login-input-field w-full text-sm bg-white rounded-lg border border-gray-200 py-2.5 px-3"
+                        [ngModel]="selectedStore"
+                        (ngModelChange)="selectStore($event)"
+                    >
+                        <option [ngValue]="null" disabled>-- Choose a Store --</option>
+                        <option *ngFor="let s of stores" [ngValue]="s">{{s.name}} ({{s.code}})</option>
+                    </select>
+                </div>
+
+                <!-- Terminal Selection -->
+                <div class="space-y-2" *ngIf="selectedStore">
+                    <label class="text-xs font-bold text-gray-700 uppercase tracking-wider">Select Terminal</label>
+                    <div *ngIf="loadingTerminals" class="flex items-center gap-2 text-primary py-2">
+                        <i class="fas fa-spinner fa-spin"></i>
+                        <span class="text-xs">Loading terminals...</span>
+                    </div>
+                    <select 
+                        *ngIf="!loadingTerminals"
+                        class="login-input-field w-full text-sm bg-white rounded-lg border border-gray-200 py-2.5 px-3"
+                        [ngModel]="selectedTerminal"
+                        (ngModelChange)="selectTerminal($event)"
+                    >
+                        <option [ngValue]="null" disabled>-- Choose a Terminal --</option>
+                        <option *ngFor="let t of terminals" [ngValue]="t">{{t.terminal_name}} ({{t.terminal_code}})</option>
+                    </select>
+                    <p *ngIf="!loadingTerminals && terminals.length === 0" class="text-red-500 text-xs mt-1">
+                        No active terminals found in this store. Please register one in the backoffice first.
+                    </p>
+                </div>
+
+                <!-- Action Button -->
+                <button 
+                    type="button" 
+                    (click)="saveDeviceSetup()" 
+                    [disabled]="!selectedStore || !selectedTerminal"
+                    [class]="'w-full font-semibold py-3.5 rounded-xl transition-all duration-200 shadow-md active:scale-[0.98] ' + (selectedStore && selectedTerminal ? 'btn-primary' : 'bg-gray-300 text-gray-500 cursor-not-allowed')"
+                >
+                    Save & Complete Setup
+                </button>
+            </div>
+
             <!-- Step 7: Setup Complete -->
             <div *ngIf="step === 7" class="space-y-6 flex flex-col items-center py-4 animate-fadeIn">
                 <div

@@ -2408,6 +2408,15 @@
     "NEED_FULL_CONTROL": "Need full control over your business operations?",
     "NASPOS": "NASPOS",
     "POWERS_EVERYTHING": "powers everything behind your POS.",
+    "SIDEBAR_DESC": "Manage inventory, analyze sales reports, track vendor invoices, and control operations from one centralized portal.",
+    "INVENTORY_TITLE": "Inventory",
+    "INVENTORY_DESC": "Real-time stock tracking",
+    "ANALYTICS_TITLE": "Analytics",
+    "ANALYTICS_DESC": "Deep sales reports",
+    "PERMISSIONS_TITLE": "Permissions",
+    "PERMISSIONS_DESC": "Security & role controls",
+    "PURCHASING_TITLE": "Purchasing",
+    "PURCHASING_DESC": "Vendor invoice management",
     "SIGNIN_TITLE": "Sign In",
     "SIGNIN_SUBTITLE": "Please enter your email and password to access the backoffice.",
     "LOGIN_AS_CASHIER": "Login as a Cashier",
@@ -2460,7 +2469,12 @@
       "STEP_STORE": "1. Store",
       "STEP_TERMINAL": "2. Terminal",
       "STEP_CASHIER": "3. Cashier",
-      "STEP_LOGIN": "4. Login"
+      "STEP_LOGIN": "4. Login",
+      "RESET_CONFIG_BTN": "Reset Store & Terminal Selection",
+      "RESET_MODAL_TITLE": "Admin Login Required",
+      "RESET_MODAL_DESC": "To reset the store and terminal selection for this device, you need to log in to the administrator/backoffice panel.",
+      "RESET_MODAL_CANCEL": "Cancel",
+      "RESET_MODAL_GO": "Go to Admin Login"
     }
   },
   "ADD_CATEGORY": {
