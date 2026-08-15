@@ -47,6 +47,11 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   private destroy$ = new Subject<void>();
 
+  // Partial (Split) Payments State
+  public splitPayments: Array<{ methodId: string | number; name: string; amount: number; icon: string }> = [];
+  public selectedSplitMethod: any = null;
+  public splitAmountInput: string = '';
+
   constructor(
     private store: Store,
     private router: Router,
@@ -73,20 +78,33 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     this.storeService.paymentOptions$
       .pipe(takeUntil(this.destroy$))
       .subscribe((options) => {
+        const fallbackOptions = [
+          { id: 'cash', name: 'Cash', icon: 'fa-money-bill-wave' },
+          { id: 'credit_card', name: 'Credit Card', icon: 'fa-credit-card' },
+          { id: 'debit_card', name: 'Debit Card', icon: 'fa-credit-card' },
+          { id: 'loyalty_points', name: 'Loyalty Points', icon: 'fa-star' },
+          { id: 'partial_payment', name: 'Partial Payment', icon: 'fa-layer-group' }
+        ];
+
         if (options && options.length > 0) {
-          this.paymentOptions = options;
+          this.paymentOptions = [...options];
+          // If store options do not include partial payment, add it to allow fallback testing
+          const hasPartial = this.paymentOptions.some((o: any) =>
+            String(o.id).toLowerCase().includes('partial') || String(o.name).toLowerCase().includes('partial')
+          );
+          if (!hasPartial) {
+            this.paymentOptions.push({ id: 'partial_payment', name: 'Partial Payment', icon: 'fa-layer-group' });
+          }
         } else {
-          this.paymentOptions = [
-            { id: 1, name: 'Cash', icon: 'fa-money-bill-wave' },
-            { id: 2, name: 'Credit Card', icon: 'fa-credit-card' },
-            { id: 3, name: 'Loyalty Points', icon: 'fa-star' }
-          ];
+          this.paymentOptions = fallbackOptions;
         }
 
         // Auto-select Cash as default
         const cashOption = this.paymentOptions.find((o: any) => o.name.toLowerCase() === 'cash');
         if (cashOption) {
           this.selectedPaymentMethod = cashOption;
+        } else if (this.paymentOptions.length > 0) {
+          this.selectedPaymentMethod = this.paymentOptions[0];
         }
       });
   }
@@ -102,8 +120,6 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   calculateTax(): number {
     if (!this.cart) return 0;
-    // taxAmount is set from server on every RefreshCartTotals dispatch;
-    // falls back to 0 until the first server response arrives.
     return this.cart.taxAmount ?? 0;
   }
 
@@ -135,50 +151,150 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     ].filter((v, i, a) => a.indexOf(v) === i);
   }
 
+  parseAmount(val: string): number {
+    return parseFloat(val) || 0;
+  }
+
+  isPartialPaymentSelected(): boolean {
+    if (!this.selectedPaymentMethod) return false;
+    const id = String(this.selectedPaymentMethod.id).toLowerCase();
+    const name = String(this.selectedPaymentMethod.name || '').toLowerCase();
+    return id.includes('partial') || name.includes('partial');
+  }
+
+  getAvailableSplitMethods(): any[] {
+    return this.paymentOptions.filter((opt: any) => {
+      const id = String(opt.id).toLowerCase();
+      const name = String(opt.name || '').toLowerCase();
+      return !id.includes('partial') && !name.includes('partial');
+    });
+  }
+
   selectPaymentMethod(option: any): void {
     this.selectedPaymentMethod = option;
+    if (this.isPartialPaymentSelected()) {
+      const available = this.getAvailableSplitMethods();
+      if (available.length > 0 && !this.selectedSplitMethod) {
+        this.selectedSplitMethod = available[0];
+      }
+      const remaining = this.getRemainingBalance();
+      this.splitAmountInput = remaining > 0 ? remaining.toFixed(2) : '';
+    }
+    this.calculateChange();
   }
 
   isPaymentMethodSelected(option: any): boolean {
     return this.selectedPaymentMethod?.id === option.id;
   }
 
+  selectSplitMethod(method: any): void {
+    this.selectedSplitMethod = method;
+  }
+
+  addSplitPayment(): void {
+    const amount = parseFloat(this.splitAmountInput) || 0;
+    if (amount <= 0) {
+      this.toasty.warning(this.translate.instant('POS.TOAST.AMOUNT_LESS_THAN_TOTAL'));
+      return;
+    }
+    if (!this.selectedSplitMethod) {
+      const available = this.getAvailableSplitMethods();
+      if (available.length > 0) {
+        this.selectedSplitMethod = available[0];
+      } else {
+        return;
+      }
+    }
+
+    this.splitPayments.push({
+      methodId: this.selectedSplitMethod.id,
+      name: this.selectedSplitMethod.name,
+      amount: amount,
+      icon: this.getPaymentIcon(this.selectedSplitMethod)
+    });
+
+    const remaining = this.getRemainingBalance();
+    this.splitAmountInput = remaining > 0 ? remaining.toFixed(2) : '';
+    this.calculateChange();
+  }
+
+  removeSplitPayment(index: number): void {
+    if (index >= 0 && index < this.splitPayments.length) {
+      this.splitPayments.splice(index, 1);
+      const remaining = this.getRemainingBalance();
+      this.splitAmountInput = remaining > 0 ? remaining.toFixed(2) : '';
+      this.calculateChange();
+    }
+  }
+
+  getTotalSplitPaid(): number {
+    return this.splitPayments.reduce((sum, item) => sum + item.amount, 0);
+  }
+
+  getRemainingBalance(): number {
+    const total = this.getTotal();
+    const splitPaid = this.getTotalSplitPaid();
+    return Math.max(0, total - splitPaid);
+  }
+
+  fillRemainingSplitAmount(): void {
+    this.splitAmountInput = this.getRemainingBalance().toFixed(2);
+  }
+
   addDigit(digit: string): void {
-    if (digit === '.' && this.amountTendered.includes('.')) return;
-    if (this.amountTendered === '0' && digit === '0') return;
-    if (this.amountTendered === '0' && digit !== '.') {
-      this.amountTendered = digit;
+    if (this.isPartialPaymentSelected()) {
+      if (digit === '.' && this.splitAmountInput.includes('.')) return;
+      if (this.splitAmountInput === '0' && digit === '0') return;
+      if (this.splitAmountInput === '0' && digit !== '.') {
+        this.splitAmountInput = digit;
+      } else {
+        this.splitAmountInput += digit;
+      }
     } else {
-      this.amountTendered += digit;
+      if (digit === '.' && this.amountTendered.includes('.')) return;
+      if (this.amountTendered === '0' && digit === '0') return;
+      if (this.amountTendered === '0' && digit !== '.') {
+        this.amountTendered = digit;
+      } else {
+        this.amountTendered += digit;
+      }
     }
     this.calculateChange();
   }
 
   clearAmount(): void {
-    if (this.amountTendered.length > 0) {
-      this.amountTendered = this.amountTendered.slice(0, -1);
-      this.calculateChange();
+    if (this.isPartialPaymentSelected()) {
+      if (this.splitAmountInput.length > 0) {
+        this.splitAmountInput = this.splitAmountInput.slice(0, -1);
+      }
+    } else {
+      if (this.amountTendered.length > 0) {
+        this.amountTendered = this.amountTendered.slice(0, -1);
+      }
     }
+    this.calculateChange();
   }
 
   setQuickCash(amount: number): void {
-    this.amountTendered = amount.toFixed(2);
+    if (this.isPartialPaymentSelected()) {
+      this.splitAmountInput = amount.toFixed(2);
+    } else {
+      this.amountTendered = amount.toFixed(2);
+    }
     this.calculateChange();
   }
 
   calculateChange(): void {
-    const tendered = parseFloat(this.amountTendered) || 0;
     const total = this.getTotal();
-    this.changeDue = tendered - total;
+    if (this.isPartialPaymentSelected()) {
+      const splitPaid = this.getTotalSplitPaid();
+      this.changeDue = splitPaid - total;
+    } else {
+      const tendered = parseFloat(this.amountTendered) || 0;
+      this.changeDue = tendered - total;
+    }
   }
 
-  /**
-   * Complete the order — runs 3 API calls in sequence:
-   * 1. PUT /api/orders/{id}/payment-status
-   * 2. PUT /api/orders/{id}/fulfillment-status
-   * 3. PUT /api/orders/{id}/status
-   * Then fires POST /api/print/receipt for thermal printing.
-   */
   private navigateAfterCheckout(): void {
     const isRestaurant = this.storeService.isRestaurantMode() || !!this.cart?.tableId;
     if (isRestaurant) {
@@ -195,12 +311,38 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const tendered = parseFloat(this.amountTendered) || 0;
     const total = this.getTotal();
+    const isPartial = this.isPartialPaymentSelected();
 
-    if (tendered < total) {
-      this.toasty.warning(this.translate.instant('POS.TOAST.AMOUNT_LESS_THAN_TOTAL'));
-      return;
+    let paidAmount = 0;
+    let paymentMethod = '';
+    let isCashPayment = false;
+    let netDrawerDelta = 0;
+
+    if (isPartial) {
+      paidAmount = this.getTotalSplitPaid();
+      if (paidAmount < total) {
+        this.toasty.warning(this.translate.instant('POS.TOAST.AMOUNT_LESS_THAN_TOTAL'));
+        return;
+      }
+      paymentMethod = 'partial';
+      const cashSplitTotal = this.splitPayments
+        .filter(s => String(s.name).toLowerCase().includes('cash'))
+        .reduce((sum, s) => sum + s.amount, 0);
+      const changeGiven = Math.max(this.changeDue, 0);
+      isCashPayment = cashSplitTotal > 0;
+      netDrawerDelta = isCashPayment ? Math.max(cashSplitTotal - changeGiven, 0) : 0;
+    } else {
+      const tendered = parseFloat(this.amountTendered) || 0;
+      if (tendered < total) {
+        this.toasty.warning(this.translate.instant('POS.TOAST.AMOUNT_LESS_THAN_TOTAL'));
+        return;
+      }
+      paidAmount = tendered;
+      paymentMethod = (this.selectedPaymentMethod?.name ?? 'cash').toLowerCase();
+      isCashPayment = paymentMethod === 'cash';
+      const changeGiven = Math.max(this.changeDue, 0);
+      netDrawerDelta = isCashPayment ? Math.max(paidAmount - changeGiven, 0) : 0;
     }
 
     const orderId = this.cart?.orderId;
@@ -217,28 +359,23 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       console.log(`🚀 Completing order #${orderId}...`);
 
       const paymentStatus = 'paid';
-      const paidAmount = parseFloat(this.amountTendered) || 0;
-      const paymentMethod = (this.selectedPaymentMethod?.name ?? 'cash').toLowerCase();
       const paymentGateway = 'pos';
-      const isCashPayment = paymentMethod === 'cash';
-      const changeGiven = Math.max(this.changeDue, 0);
-      const netDrawerDelta = isCashPayment ? Math.max(paidAmount - changeGiven, 0) : 0;
 
       // Steps 1 → 2 → 3
       await this.cartApi.completeOrder(orderId, paymentStatus, paidAmount, paymentMethod, paymentGateway);
 
-      // Re-sync session summary from backend to keep drawer in sync with single-counted backend calculations
+      // Re-sync session summary from backend to keep drawer in sync
       const activeSession = this.sessionService.getActiveSession();
       if (activeSession?.id) {
         try {
           await this.sessionService.fetchSessionSummary(activeSession.id);
         } catch (err) {
           console.warn('⚠️ Could not refresh session summary after checkout:', err);
-          if (isCashPayment) {
+          if (isCashPayment && netDrawerDelta > 0) {
             this.sessionService.adjustDrawerAmount(netDrawerDelta);
           }
         }
-      } else if (isCashPayment) {
+      } else if (isCashPayment && netDrawerDelta > 0) {
         this.sessionService.adjustDrawerAmount(netDrawerDelta);
       }
 
@@ -250,13 +387,13 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       // Clear cart state
       this.store.dispatch(new ClearCart());
 
-      // Fire print request (non-blocking — errors are just warned, not fatal)
-      this.sendPrintReceipt(orderId, cartSnapshot, paidAmount, paymentMethod).catch(err => {
+      // Fire print request (non-blocking)
+      this.sendPrintReceipt(orderId, cartSnapshot, paidAmount, paymentMethod, isPartial ? this.splitPayments : []).catch(err => {
         console.warn('⚠️ Print request failed (non-fatal):', err);
         this.toasty.warning(this.translate.instant('POS.TOAST.PRINT_FAILED'));
       });
 
-      // Navigate back to POS according to store mode (Restaurant vs Retail)
+      // Navigate back to POS according to store mode
       this.navigateAfterCheckout();
 
     } catch (err: any) {
@@ -275,7 +412,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     orderId: string,
     cart: CartStateModel,
     paidAmount: number,
-    paymentMethod: string
+    paymentMethod: string,
+    splitPayments: Array<any> = []
   ): Promise<void> {
     // ── Org / printer info from localStorage ────────────────────────────────
     const decoded = (() => {
@@ -311,6 +449,10 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     const taxRate = subtotal > 0 ? taxAmount / subtotal : 0;
     const discountAmount = cart.discount ? (subtotal * cart.discount) / 100 : 0;
 
+    const formattedPaymentMethod = splitPayments.length > 0
+      ? `PARTIAL (${splitPayments.map(s => `${s.name}: ${s.amount.toFixed(2)}`).join(', ')})`
+      : paymentMethod.toUpperCase();
+
     const payload = {
       org_id: orgId,
       printer,
@@ -323,7 +465,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         discount: discountAmount,
         tax_rate: taxRate,
         paid: paidAmount,
-        payment_method: paymentMethod.toUpperCase(),
+        payment_method: formattedPaymentMethod,
+        split_payments: splitPayments.map(s => ({ method: s.name, amount: s.amount })),
         currency: localStorage.getItem('currency_code') || decoded?.currency_code || '',
         barcode: orderId,
       },

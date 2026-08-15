@@ -1084,7 +1084,15 @@
       "AMOUNT_SHORT": "المبلغ ناقص",
       "INSUFFICIENT": "المبلغ غير كافٍ",
       "COMPLETE_ORDER": "إتمام الطلب",
-      "PROCESSING": "جارٍ المعالجة..."
+      "PROCESSING": "جارٍ المعالجة...",
+      "DEBIT_CARD": "بطاقة مدى / خصم",
+      "PARTIAL_PAYMENT": "دفع جزئي",
+      "SPLIT_PAYMENTS": "المدفوعات المجزأة",
+      "ADD_PAYMENT": "إضافة مبلغ",
+      "REMAINING": "المبلغ المتبقي",
+      "TOTAL_PAID": "إجمالي المدفوع",
+      "PAY_REMAINING": "تعبئة المتبقي",
+      "SELECT_SPLIT_METHOD": "اختر طريقة الدفع المجزأة"
     },
     "DISCOUNTS": {
       "TITLE": "الخصومات والعروض",

@@ -1192,7 +1192,15 @@
       "AMOUNT_SHORT": "Amount Short",
       "INSUFFICIENT": "Insufficient amount",
       "COMPLETE_ORDER": "COMPLETE ORDER",
-      "PROCESSING": "Processing..."
+      "PROCESSING": "Processing...",
+      "DEBIT_CARD": "Debit Card",
+      "PARTIAL_PAYMENT": "Partial Payment",
+      "SPLIT_PAYMENTS": "Split Payments",
+      "ADD_PAYMENT": "Add Payment",
+      "REMAINING": "Remaining Balance",
+      "TOTAL_PAID": "Total Paid",
+      "PAY_REMAINING": "Fill Remaining",
+      "SELECT_SPLIT_METHOD": "Select Split Method"
     },
     "DISCOUNTS": {
       "TITLE": "Discounts & Offers",
