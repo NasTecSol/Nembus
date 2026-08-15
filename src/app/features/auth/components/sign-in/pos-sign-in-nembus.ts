@@ -1,6 +1,6 @@
 import { CommonModule } from "@angular/common";
 import { HttpClient } from "@angular/common/http";
-import { Component, OnInit } from "@angular/core";
+import { Component, OnInit, ViewChild, ElementRef } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { jwtDecode } from "jwt-decode";
@@ -21,6 +21,8 @@ import { UpdateService } from "../../../../core/services/update.service";
   imports: [FormsModule, CommonModule, TranslateModule],
 })
 export class PosSignInNembusComponent implements OnInit {
+  @ViewChild('adminEmailInput') adminEmailInputRef?: ElementRef<HTMLInputElement>;
+
   public email = "";
   public password = "";
   public errorMsg = "";
@@ -50,9 +52,12 @@ export class PosSignInNembusComponent implements OnInit {
   public showBiometricModal = false;
   public selectedLanguage: 'en' | 'ar' = 'en';
 
+  // Admin Reset Modal State
+  showResetModal = false;
+
   // Hardcoded token fallback
   hardcodedToken =
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODY2MDM1MjYsImlhdCI6MTc4NjUxNzEyNiwidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.KbSyNnO1AGgskuljU2aa__rsPTaMCccgDKMRuRkxWHc";
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODY4NzU2NzksImlhdCI6MTc4Njc4OTI3OSwidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.eBUtJ-eLnjv_EY_R_hn_keS5s6F6Gt4_GgwkvetNiZ0";
   private loginUrl = `${this.apiUrl}/api/auth/login`;
 
   constructor(
@@ -67,10 +72,56 @@ export class PosSignInNembusComponent implements OnInit {
     public updateService: UpdateService
   ) { }
 
+  showResetConfig = false;
+
   ngOnInit(): void {
     const saved = (localStorage.getItem('app_language') as 'en' | 'ar') || 'en';
     this.selectedLanguage = saved;
     this.updateService.checkForUpdates();
+
+    this.checkSavedDeviceConfig();
+  }
+
+  checkSavedDeviceConfig() {
+    const storeId = localStorage.getItem('store_id');
+    const terminalId = localStorage.getItem('terminal_id');
+    const storeDataRaw = localStorage.getItem('store_data');
+
+    this.showResetConfig = !!storeId;
+
+    if (storeId && terminalId && storeDataRaw) {
+      try {
+        this.selectedStore = JSON.parse(storeDataRaw);
+        this.selectedTerminal = {
+          id: parseInt(terminalId, 10),
+          terminal_name: localStorage.getItem('terminal_name') || ''
+        };
+        // Auto-select cashier step directly
+        this.showCashierLogin = true;
+        this.cashierStep = 'cashier';
+        this.fetchCashiers();
+      } catch (err) {
+        console.warn('Error restoring saved device config on boot:', err);
+      }
+    }
+  }
+
+  resetDeviceConfig() {
+    this.showResetModal = true;
+  }
+
+  closeResetModal() {
+    this.showResetModal = false;
+  }
+
+  goToAdminLogin() {
+    this.showResetModal = false;
+    this.switchToNormalLogin();
+    setTimeout(() => {
+      if (this.adminEmailInputRef) {
+        this.adminEmailInputRef.nativeElement.focus();
+      }
+    }, 100);
   }
 
   changeLanguage(lang: 'en' | 'ar') {
@@ -94,9 +145,19 @@ export class PosSignInNembusComponent implements OnInit {
 
   switchToCashierLogin() {
     this.showCashierLogin = true;
-    this.cashierStep = "store";
     this.errorMsg = "";
-    this.fetchStores();
+
+    const storeId = localStorage.getItem('store_id');
+    const terminalId = localStorage.getItem('terminal_id');
+    const storeDataRaw = localStorage.getItem('store_data');
+
+    if (storeId && terminalId && storeDataRaw) {
+      this.cashierStep = "cashier";
+      this.fetchCashiers();
+    } else {
+      this.cashierStep = "store";
+      this.fetchStores();
+    }
   }
 
   switchToNormalLogin() {
@@ -220,13 +281,23 @@ export class PosSignInNembusComponent implements OnInit {
   }
 
   goBackCashierStep() {
+    const isDeviceConfigured = this.showResetConfig;
+
     if (this.cashierStep === "terminal") {
+      if (isDeviceConfigured) {
+        this.switchToNormalLogin();
+        return;
+      }
       this.cashierStep = "store";
       this.selectedStore = null;
       this.selectedTerminal = null;
       this.selectedCashier = null;
       localStorage.removeItem("store_id");
     } else if (this.cashierStep === "cashier") {
+      if (isDeviceConfigured) {
+        this.switchToNormalLogin();
+        return;
+      }
       this.cashierStep = "terminal";
       this.selectedTerminal = null;
       this.selectedCashier = null;
@@ -517,9 +588,11 @@ export class PosSignInNembusComponent implements OnInit {
         localStorage.setItem("decoded", JSON.stringify(decoded));
         localStorage.removeItem("cashier_mode");
         localStorage.removeItem("cashier_id");
-        localStorage.removeItem("store_id");
-        localStorage.removeItem("terminal_id");
-        localStorage.removeItem("store_data");
+        if (!environment.pos) {
+          localStorage.removeItem("store_id");
+          localStorage.removeItem("terminal_id");
+          localStorage.removeItem("store_data");
+        }
         this.sessionService.clearSession();
 
         const navUrl = `${this.apiUrl}/api/navigation/user/${userId}`;

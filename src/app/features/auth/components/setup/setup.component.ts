@@ -4,6 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { OnInit } from '@angular/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../../../environments/environment';
+import { DeviceConfigService } from '../../../../core/services/device-config.service';
+import { StoreService } from '../../../../core/services/store.service';
 
 @Component({
     selector: 'app-setup',
@@ -20,6 +25,17 @@ export class SetupComponent implements OnInit {
     searchSlug: string = '';
     selectedLanguage: 'en' | 'ar' = 'en';
 
+    apiUrl = environment.baseUrl;
+    stores: any[] = [];
+    selectedStore: any = null;
+    loadingStores = false;
+
+    terminals: any[] = [];
+    selectedTerminal: any = null;
+    loadingTerminals = false;
+
+    private cachedDevToken = '';
+
     dbConfig = {
         username: 'postgres',
         password: 'password',
@@ -29,7 +45,10 @@ export class SetupComponent implements OnInit {
 
     constructor(
         private router: Router,
-        private translateService: TranslateService
+        private translateService: TranslateService,
+        private http: HttpClient,
+        private deviceConfig: DeviceConfigService,
+        private storeService: StoreService
     ) { }
 
     async ngOnInit() {
@@ -142,8 +161,9 @@ export class SetupComponent implements OnInit {
                 // Save slug for automated selection in Login
                 localStorage.setItem('last_cloned_tenant', this.selectedTenant.slug);
                 setTimeout(() => {
-                    this.step = 7; // Final Success Screen
+                    this.step = 6; // Go to Store & Terminal selection
                     this.statusMessage = '';
+                    this.fetchStores();
                 }, 2000);
             } else {
                 this.statusMessage = 'Error: ' + result;
@@ -159,12 +179,114 @@ export class SetupComponent implements OnInit {
         }
     }
 
+    async getDevToken(): Promise<string> {
+        if (this.cachedDevToken) {
+            return this.cachedDevToken;
+        }
+        try {
+            // @ts-ignore
+            const wailsApp = window.go?.main?.App;
+            if (wailsApp?.GetDevToken) {
+                const token = await wailsApp.GetDevToken();
+                if (token) {
+                    this.cachedDevToken = token;
+                    return token;
+                }
+            }
+        } catch (err) {
+            console.warn("Wails GetDevToken unavailable in setup:", err);
+        }
+        try {
+            const res = await firstValueFrom(
+                this.http.get<{ token: string }>(`${this.apiUrl}/dev/token`)
+            );
+            if (res?.token) {
+                this.cachedDevToken = res.token;
+                return res.token;
+            }
+        } catch (err) {
+            console.error("Failed to fetch dev token in setup:", err);
+        }
+        return "";
+    }
+
+    async fetchStores() {
+        this.loadingStores = true;
+        try {
+            const token = await this.getDevToken();
+            const headers = { Authorization: `Bearer ${token}` };
+            const response: any = await firstValueFrom(
+                this.http.get<any>(`${this.apiUrl}/api/stores`, { headers })
+            );
+            if (Array.isArray(response)) {
+                this.stores = response.filter((s) => s.is_active);
+            } else if (response?.data && Array.isArray(response.data)) {
+                this.stores = response.data.filter((s: any) => s.is_active);
+            } else {
+                this.stores = [];
+            }
+        } catch (err) {
+            console.error('Failed to fetch stores in setup:', err);
+            this.statusMessage = 'Failed to load stores. Please try again.';
+        } finally {
+            this.loadingStores = false;
+        }
+    }
+
+    selectStore(store: any) {
+        this.selectedStore = store;
+        this.selectedTerminal = null;
+        this.terminals = [];
+        this.fetchTerminals();
+    }
+
+    async fetchTerminals() {
+        if (!this.selectedStore?.id) return;
+        this.loadingTerminals = true;
+        try {
+            const token = await this.getDevToken();
+            const headers = { Authorization: `Bearer ${token}` };
+            const response: any = await firstValueFrom(
+                this.http.get<any>(`${this.apiUrl}/api/pos/stores/${this.selectedStore.id}/terminals/active`, { headers })
+            );
+            if (Array.isArray(response)) {
+                this.terminals = response;
+            } else if (response?.data && Array.isArray(response.data)) {
+                this.terminals = response.data;
+            } else {
+                this.terminals = [];
+            }
+        } catch (err) {
+            console.error('Failed to fetch terminals in setup:', err);
+            this.statusMessage = 'Failed to load terminals. Please try again.';
+        } finally {
+            this.loadingTerminals = false;
+        }
+    }
+
+    selectTerminal(terminal: any) {
+        this.selectedTerminal = terminal;
+    }
+
+    async saveDeviceSetup() {
+        if (!this.selectedStore || !this.selectedTerminal) return;
+
+        localStorage.setItem("store_id", this.selectedStore.id?.toString() ?? String(this.selectedStore.id));
+        localStorage.setItem("store_data", JSON.stringify(this.selectedStore));
+        this.storeService.setStoreData(this.selectedStore);
+
+        localStorage.setItem("terminal_id", this.selectedTerminal.id?.toString() ?? String(this.selectedTerminal.id));
+        localStorage.setItem("terminal_name", this.selectedTerminal.terminal_name ?? this.selectedTerminal.name ?? '');
+
+        await this.deviceConfig.save();
+        this.step = 7; // Go to complete
+    }
+
     launchApp() {
         console.log('App launched - navigating to login');
         this.router.navigate(['/auth/login']);
     }
 
-    // setup.component.ts
     navigateToLogin() {
         console.log('Navigating to login from setup...');
         this.router.navigate(['/auth/login']).then(success => {

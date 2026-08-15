@@ -92,8 +92,8 @@
         <!-- Payment Inputs & Numberpad Grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6 items-start">
           
-          <!-- Sub-column 1: Amount Tendered & Quick Cash -->
-          <div class="flex flex-col gap-3">
+          <!-- Sub-column 1: Standard Amount Tendered & Quick Cash (Single Payment Mode) -->
+          <div *ngIf="!isPartialPaymentSelected()" class="flex flex-col gap-3">
             <!-- Amount Tendered Box -->
             <div class="bg-white border-2 border-emerald-500/80 rounded-xl p-3 sm:p-4 shadow-sm">
               <label class="text-[10px] lg:text-xs text-emerald-700 font-bold uppercase tracking-wider mb-1 block">
@@ -121,6 +121,104 @@
                 </button>
               </div>
             </div>
+          </div>
+
+          <!-- Sub-column 1: Partial / Split Payments Controls (Partial Payment Mode) -->
+          <div *ngIf="isPartialPaymentSelected()" class="flex flex-col gap-3">
+            
+            <!-- Split Method Selector -->
+            <div>
+              <label class="text-[10px] lg:text-xs text-gray-500 font-bold uppercase tracking-wider mb-1.5 block">
+                {{ 'POS.CHECKOUT.SELECT_SPLIT_METHOD' | translate }}
+              </label>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  *ngFor="let m of getAvailableSplitMethods()"
+                  (click)="selectSplitMethod(m)"
+                  [class.bg-pos-gradient]="selectedSplitMethod?.id === m.id"
+                  [class.text-white]="selectedSplitMethod?.id === m.id"
+                  [class.border-transparent]="selectedSplitMethod?.id === m.id"
+                  [class.bg-slate-50]="selectedSplitMethod?.id !== m.id"
+                  [class.text-slate-700]="selectedSplitMethod?.id !== m.id"
+                  [class.border-slate-200]="selectedSplitMethod?.id !== m.id"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 border shadow-2xs">
+                  <i [class]="'fas ' + getPaymentIcon(m)"></i>
+                  <span>{{ getPaymentName(m) }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Split Amount Input Box & Action Buttons -->
+            <div class="bg-emerald-50/40 border-2 border-emerald-500/80 rounded-xl p-3 shadow-sm space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="text-[10px] lg:text-xs text-emerald-800 font-bold uppercase tracking-wider block">
+                  {{ 'POS.CHECKOUT.ADD_PAYMENT' | translate }} ({{ selectedSplitMethod ? getPaymentName(selectedSplitMethod) : '' }})
+                </label>
+                <button
+                  (click)="fillRemainingSplitAmount()"
+                  class="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 bg-white px-2 py-0.5 rounded border border-emerald-300 hover:border-emerald-500 transition-all shadow-2xs">
+                  <i class="fas fa-magic me-1"></i>{{ 'POS.CHECKOUT.PAY_REMAINING' | translate }}
+                </button>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <div class="flex-1 bg-white border border-emerald-300 rounded-lg px-3 py-1.5 flex items-baseline shadow-2xs">
+                  <span class="text-xs font-bold text-emerald-700 me-1.5">SAR</span>
+                  <span class="text-lg font-extrabold text-gray-900 truncate">
+                    {{ splitAmountInput || '0.00' }}
+                  </span>
+                </div>
+                <button
+                  (click)="addSplitPayment()"
+                  [disabled]="!splitAmountInput || parseAmount(splitAmountInput) <= 0"
+                  [class.opacity-50]="!splitAmountInput || parseAmount(splitAmountInput) <= 0"
+                  class="btn-pos-gradient text-white font-bold text-xs px-3.5 py-2.5 rounded-lg transition-all flex items-center gap-1 shadow-sm shrink-0">
+                  <i class="fas fa-plus-circle"></i>
+                  <span>{{ 'POS.CHECKOUT.ADD_PAYMENT' | translate }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Split Payments List -->
+            <div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+              <label class="text-[10px] text-gray-500 font-bold uppercase tracking-wide block">
+                {{ 'POS.CHECKOUT.SPLIT_PAYMENTS' | translate }} ({{ splitPayments.length }})
+              </label>
+              
+              <div *ngIf="splitPayments.length === 0" class="text-center py-3 bg-gray-50 rounded-lg border border-dashed border-gray-200 text-gray-400 text-xs font-medium">
+                No partial payments added yet.
+              </div>
+
+              <div
+                *ngFor="let split of splitPayments; let idx = index"
+                class="flex items-center justify-between p-2 rounded-lg bg-white border border-gray-200 text-xs shadow-2xs">
+                <div class="flex items-center gap-2 min-w-0">
+                  <div class="w-6 h-6 rounded-full bg-emerald-100/80 text-emerald-800 flex items-center justify-center text-xs shrink-0">
+                    <i [class]="'fas ' + split.icon"></i>
+                  </div>
+                  <span class="font-semibold text-gray-800 truncate">{{ split.name }}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="font-bold text-emerald-700">SAR {{ split.amount.toFixed(2) }}</span>
+                  <button (click)="removeSplitPayment(idx)" class="text-red-500 hover:text-red-700 p-1">
+                    <i class="fas fa-trash-alt text-xs"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Split Totals Summary Bar -->
+            <div class="grid grid-cols-2 gap-2 text-xs font-semibold p-2.5 bg-slate-100/90 border border-slate-200 rounded-xl shadow-2xs">
+              <div class="flex justify-between">
+                <span class="text-slate-500">{{ 'POS.CHECKOUT.TOTAL_PAID' | translate }}:</span>
+                <span class="font-extrabold text-slate-900">SAR {{ getTotalSplitPaid() | number:'1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">{{ 'POS.CHECKOUT.REMAINING' | translate }}:</span>
+                <span class="font-extrabold text-emerald-700">SAR {{ getRemainingBalance() | number:'1.2-2' }}</span>
+              </div>
+            </div>
+
           </div>
 
           <!-- Sub-column 2: Numberpad -->
@@ -175,16 +273,16 @@
             <div class="text-lg sm:text-xl lg:text-2xl font-extrabold shrink-0"
                  [class.text-emerald-700]="changeDue >= 0"
                  [class.text-red-600]="changeDue < 0">
-              SAR {{ amountTendered ? (changeDue >= 0 ? changeDue.toFixed(2) : (changeDue * -1).toFixed(2)) : '0.00' }}
+              SAR {{ changeDue >= 0 ? changeDue.toFixed(2) : (changeDue * -1).toFixed(2) }}
             </div>
           </div>
 
           <!-- Complete Order Button -->
           <button 
             (click)="completeOrder()"
-            [disabled]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder"
-            [class.opacity-50]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder"
-            [class.cursor-not-allowed]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder"
+            [disabled]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder || (isPartialPaymentSelected() && splitPayments.length === 0)"
+            [class.opacity-50]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder || (isPartialPaymentSelected() && splitPayments.length === 0)"
+            [class.cursor-not-allowed]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder || (isPartialPaymentSelected() && splitPayments.length === 0)"
             class="w-full h-12 lg:h-14 text-white font-bold rounded-xl transition-all shadow-md text-xs sm:text-sm lg:text-base flex items-center justify-center gap-2 btn-pos-gradient">
             <ng-container *ngIf="!isCompletingOrder">
               <i class="fas fa-check-circle text-base sm:text-lg lg:text-xl"></i>

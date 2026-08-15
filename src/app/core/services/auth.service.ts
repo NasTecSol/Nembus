@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { environment } from '../../../environments/environment';
 
 @Injectable({
   providedIn: 'root',
@@ -62,10 +63,12 @@ export class AuthService {
     localStorage.removeItem('cashier_drawer_amount');
 
     // Store & terminal metadata
-    localStorage.removeItem('store_id');
-    localStorage.removeItem('store_data');
-    localStorage.removeItem('terminal_id');
-    localStorage.removeItem('terminal_name');
+    if (!environment.pos) {
+      localStorage.removeItem('store_id');
+      localStorage.removeItem('store_data');
+      localStorage.removeItem('terminal_id');
+      localStorage.removeItem('terminal_name');
+    }
     localStorage.removeItem('currency_code');
 
     // Permissions & navigation
