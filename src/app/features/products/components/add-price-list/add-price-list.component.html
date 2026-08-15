@@ -1,10 +1,278 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>PRODUCTS.ADD_PRICE_LIST</h2>
+<section class="space-y-6 px-2 py-4 md:px-6 md:py-6">
+  <!-- Top Header Action Bar -->
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <h2 class="text-2xl font-semibold text-[#101828]">
+        {{ isEditMode ? 'Edit Price List' : 'Price List Details' }}
+      </h2>
+      <p class="mt-1 text-sm text-[#667085]">
+        {{ isEditMode ? 'Update target pricing strategies, validity periods, and default systems' : 'Configure pricing systems, targets, and system-wide attributes' }}
+      </p>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Add Price List Component - Submenu ID: {{ submenuId }}, Code: {{ submenuCode }}</p>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        (click)="onCancel()"
+        class="inline-flex h-9 items-center justify-center rounded-lg border border-[#e4e7ec] bg-white px-4 text-sm font-semibold text-[#344054] transition-colors hover:bg-[#f9fafb]"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        (click)="onSubmit()"
+        [disabled]="isSaving"
+        class="inline-flex h-9 items-center justify-center rounded-lg bg-[var(--color-selectedobj)] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {{ isSaving ? "Saving..." : (isEditMode ? "Update Price List" : "Save Price List") }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Form Grid Layout -->
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <!-- Left Column (General Info & Metadata) -->
+    <div class="space-y-4">
+      <!-- General Information Card -->
+      <div class="rounded-2xl border border-[#eaecf0] bg-white p-4 shadow-sm">
+        <div class="flex items-center gap-2 text-sm font-semibold text-[#101828]">
+          <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+            <i class="fa fa-info text-xs"></i>
+          </span>
+          General Information
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <!-- Name -->
+          <div>
+            <label class="text-xs font-semibold text-[#344054]">
+              Price List Name <span class="text-[#d92d20]">*</span>
+            </label>
+            <input
+              type="text"
+              name="priceListName"
+              [(ngModel)]="form.name"
+              placeholder="e.g. Retail Saudi Arabia"
+              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+            />
+            <p *ngIf="errors.name" class="mt-1 text-xs text-[#d92d20]">
+              {{ errors.name }}
+            </p>
+          </div>
+
+          <!-- Code -->
+          <div>
+            <label class="text-xs font-semibold text-[#344054]">
+              Unique Code <span class="text-[#d92d20]">*</span>
+            </label>
+            <input
+              type="text"
+              name="priceListCode"
+              [(ngModel)]="form.code"
+              (blur)="formatCode()"
+              [disabled]="isEditMode"
+              placeholder="e.g. SAR-RTL-01"
+              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)] disabled:bg-[#f2f4f7] disabled:text-[#667085] disabled:cursor-not-allowed"
+            />
+            <p class="mt-1 text-[11px] text-[#98a2b3]">
+              System identifier, cannot be modified once set.
+            </p>
+            <p *ngIf="errors.code" class="mt-1 text-xs text-[#d92d20]">
+              {{ errors.code }}
+            </p>
+          </div>
+
+          <!-- Price List Type -->
+          <div>
+            <label class="text-xs font-semibold text-[#344054]">Price List Type</label>
+            <select
+              name="priceListType"
+              [(ngModel)]="form.price_list_type"
+              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+            >
+              <option value="retail">Retail</option>
+              <option value="wholesale">Wholesale</option>
+              <option value="promotional">Promotional</option>
+            </select>
+          </div>
+
+          <!-- Currency Code -->
+          <div>
+            <label class="text-xs font-semibold text-[#344054]">
+              Currency Code <span class="text-[#d92d20]">*</span>
+            </label>
+            <input
+              type="text"
+              name="currencyCode"
+              [(ngModel)]="form.currency_code"
+              (blur)="formatCurrency()"
+              placeholder="e.g. SAR"
+              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+            />
+            <p *ngIf="errors.currency_code" class="mt-1 text-xs text-[#d92d20]">
+              {{ errors.currency_code }}
+            </p>
+          </div>
+
+          <!-- Valid From -->
+          <div>
+            <label class="text-xs font-semibold text-[#344054]">
+              Valid From <span class="text-[#d92d20]">*</span>
+            </label>
+            <input
+              type="date"
+              name="validFrom"
+              [(ngModel)]="form.valid_from"
+              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+            />
+            <p *ngIf="errors.valid_from" class="mt-1 text-xs text-[#d92d20]">
+              {{ errors.valid_from }}
+            </p>
+          </div>
+
+          <!-- Valid To -->
+          <div>
+            <label class="text-xs font-semibold text-[#344054]">Valid To</label>
+            <input
+              type="date"
+              name="validTo"
+              [(ngModel)]="form.valid_to"
+              placeholder="Leave empty for indefinite"
+              class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+            />
+            <p class="mt-1 text-[11px] text-[#98a2b3]">
+              Expiry date. Leave blank for indefinite validity.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Additional Metadata Card -->
+      <div class="rounded-2xl border border-[#eaecf0] bg-white p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-sm font-semibold text-[#101828]">
+            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+              <i class="fa fa-database text-xs"></i>
+            </span>
+            Additional Metadata
+          </div>
+          <button
+            type="button"
+            (click)="addMetadataRow()"
+            class="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-selectedobj)]"
+          >
+            <i class="fa fa-plus-circle text-xs"></i>
+            Add Field
+          </button>
+        </div>
+
+        <div class="mt-4 space-y-3">
+          <div
+            *ngFor="let row of metadataRows; let i = index"
+            class="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px]"
+          >
+            <div>
+              <label class="text-[11px] font-semibold text-[#98a2b3]">Key</label>
+              <input
+                type="text"
+                [name]="'metaKey' + i"
+                [(ngModel)]="row.key"
+                placeholder="e.g. SalesRegion"
+                class="mt-1 h-9 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#c0c4cc] focus:border-[var(--color-selectedobj)]"
+              />
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-[#98a2b3]">Value</label>
+              <input
+                type="text"
+                [name]="'metaValue' + i"
+                [(ngModel)]="row.value"
+                placeholder="e.g. Riyadh"
+                class="mt-1 h-9 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors placeholder:text-[#c0c4cc] focus:border-[var(--color-selectedobj)]"
+              />
+            </div>
+            <div class="flex items-end justify-end">
+              <button
+                type="button"
+                (click)="removeMetadataRow(i)"
+                class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#f2f4f7] text-[#98a2b3] transition-colors hover:text-[#d92d20]"
+                [disabled]="metadataRows.length === 1"
+              >
+                <i class="fa fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column (Configuration Settings) -->
+    <div class="space-y-4">
+      <!-- Status & Default Flags -->
+      <div class="rounded-2xl border border-[#eaecf0] bg-white p-4 shadow-sm">
+        <h3 class="text-sm font-semibold text-[#101828]">Configuration</h3>
+
+        <!-- Status Active / Inactive Switch -->
+        <div class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#f2f4f7] bg-[#fcfcfd] px-3 py-3">
+          <div>
+            <p class="text-xs font-semibold text-[#344054]">Active Status</p>
+            <p class="mt-1 text-[11px] text-[#98a2b3]">Enable pricing rules</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="switch">
+              <input
+                type="checkbox"
+                class="peer sr-only"
+                [(ngModel)]="form.is_active"
+                name="isActive"
+              />
+              <div class="switch-background"></div>
+              <div class="switch-dot"></div>
+            </label>
+            <span class="text-xs font-semibold text-[#101828]">
+              {{ form.is_active ? "Active" : "Inactive" }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Is Default Switch -->
+        <div class="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[#f2f4f7] bg-[#fcfcfd] px-3 py-3">
+          <div>
+            <p class="text-xs font-semibold text-[#344054]">Default System</p>
+            <p class="mt-1 text-[11px] text-[#98a2b3]">Primary fallback price list</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="switch">
+              <input
+                type="checkbox"
+                class="peer sr-only"
+                [(ngModel)]="form.is_default"
+                name="isDefault"
+              />
+              <div class="switch-background"></div>
+              <div class="switch-dot"></div>
+            </label>
+            <span class="text-xs font-semibold text-[#101828]">
+              {{ form.is_default ? "Default" : "Normal" }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Help/Tips Purple Card -->
+      <div class="rounded-2xl border border-[#e9d7fe] bg-[#f4ebff] p-4">
+        <div class="flex items-start gap-3">
+          <div class="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[var(--color-selectedobj)]">
+            <i class="fa fa-question-circle text-sm"></i>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-[#42307d]">Pricing Help</p>
+            <p class="mt-1 text-xs text-[#6941c6]">
+              A default price list acts as the fallback pricing source. Active dates restrict when a price list can be selected in sales orders.
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>

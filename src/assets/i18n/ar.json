@@ -2579,5 +2579,50 @@
   "Failed to save submenu. Please try again.": "فشل حفظ القائمة الفرعية. يرجى المحاولة مرة أخرى.",
   "Failed to update submenu. Please try again.": "فشل تحديث القائمة الفرعية. يرجى المحاولة مرة أخرى.",
   "Are you sure you want to delete submenu": "هل أنت متأكد أنك تريد حذف القائمة الفرعية",
-  "Delete Submenu": "حذف القائمة الفرعية"
+  "Delete Submenu": "حذف القائمة الفرعية",
+  "PRODUCTS.PRICE_LIST_MGMT": "إدارة قوائم الأسعار",
+  "PRODUCTS.ADD_PRICE_LIST": "إضافة قائمة أسعار",
+  "PRODUCTS.EDIT_PRICE_LIST": "تعديل قائمة أسعار",
+  "PRICE_LISTS": {
+    "TITLE": "دليل قوائم الأسعار",
+    "SUBTITLE": "إدارة وتكوين نماذج التسعير، والعملات المستهدفة، وفترات الصلاحية",
+    "ADD_PRICE_LIST": "إضافة قائمة أسعار",
+    "EDIT_PRICE_LIST": "تعديل قائمة أسعار",
+    "SEARCH_PLACEHOLDER": "البحث باسم قائمة الأسعار، الرمز...",
+    "FILTERS": "الفلاتر",
+    "STATUS_ALL": "جميع الحالات",
+    "STATUS_ACTIVE": "نشط",
+    "STATUS_INACTIVE": "غير نشط",
+    "TYPE_ALL": "جميع الأنواع",
+    "TYPE_RETAIL": "التجزئة",
+    "TYPE_WHOLESALE": "الجملة",
+    "TYPE_PROMOTIONAL": "العروض الترويجية",
+    "TABLE": {
+      "NAME": "الاسم",
+      "CODE": "الرمز",
+      "TYPE": "النوع",
+      "CURRENCY": "العملة",
+      "VALIDITY": "فترة الصلاحية",
+      "STATUS": "الحالة",
+      "DEFAULT": "الافتراضي",
+      "ACTIONS": "الإجراءات",
+      "LOADING": "جاري تحميل قوائم الأسعار...",
+      "NO_PRICE_LISTS": "لم يتم العثور على قوائم أسعار."
+    },
+    "PAGINATION": {
+      "SHOWING": "عرض",
+      "TO": "إلى",
+      "OF": "من",
+      "PRICE_LISTS": "قوائم الأسعار",
+      "ROWS": "الصفوف"
+    },
+    "CARDS": {
+      "ACTIVE_RATE": "معدل النشاط",
+      "ACTIVE_RATE_DESC": "{{percent}}% من قوائم الأسعار متصلة بالإنترنت.",
+      "DEFAULT_LIST": "قائمة الأسعار الافتراضية",
+      "DEFAULT_LIST_DESC": "استراتيجية التسعير الأساسية: {{name}}",
+      "VALIDITY_ALERT": "حالة الصلاحية",
+      "VALIDITY_ALERT_DESC": "هياكل التسعير النشطة قيد الاستخدام."
+    }
+  }
 }
