@@ -1084,7 +1084,15 @@
       "AMOUNT_SHORT": "المبلغ ناقص",
       "INSUFFICIENT": "المبلغ غير كافٍ",
       "COMPLETE_ORDER": "إتمام الطلب",
-      "PROCESSING": "جارٍ المعالجة..."
+      "PROCESSING": "جارٍ المعالجة...",
+      "DEBIT_CARD": "بطاقة مدى / خصم",
+      "PARTIAL_PAYMENT": "دفع جزئي",
+      "SPLIT_PAYMENTS": "المدفوعات المجزأة",
+      "ADD_PAYMENT": "إضافة مبلغ",
+      "REMAINING": "المبلغ المتبقي",
+      "TOTAL_PAID": "إجمالي المدفوع",
+      "PAY_REMAINING": "تعبئة المتبقي",
+      "SELECT_SPLIT_METHOD": "اختر طريقة الدفع المجزأة"
     },
     "DISCOUNTS": {
       "TITLE": "الخصومات والعروض",
@@ -2376,6 +2384,15 @@
     "NEED_FULL_CONTROL": "هل تحتاج إلى التحكم الكامل في عمليات عملك؟",
     "NASPOS": "ناس بوس",
     "POWERS_EVERYTHING": "يدير كل شيء خلف نقطة البيع الخاصة بك.",
+    "SIDEBAR_DESC": "إدارة المخزون، وتحليل تقارير المبيعات، وتتبع فواتير الموردين، والتحكم في العمليات من بوابة مركزية واحدة.",
+    "INVENTORY_TITLE": "المخزون",
+    "INVENTORY_DESC": "تتبع المخزون في الوقت الحقيقي",
+    "ANALYTICS_TITLE": "التحليلات",
+    "ANALYTICS_DESC": "تقارير مبيعات مفصلة",
+    "PERMISSIONS_TITLE": "الصلاحيات",
+    "PERMISSIONS_DESC": "التحكم في الأمان والأدوار",
+    "PURCHASING_TITLE": "المشتريات",
+    "PURCHASING_DESC": "إدارة فواتير الموردين",
     "SIGNIN_TITLE": "تسجيل الدخول",
     "SIGNIN_SUBTITLE": "يرجى إدخال البريد الإلكتروني وكلمة المرور للوصول إلى المكتب الخلفي.",
     "LOGIN_AS_CASHIER": "تسجيل الدخول كصراف",
@@ -2428,7 +2445,12 @@
       "STEP_STORE": "1. المتجر",
       "STEP_TERMINAL": "2. الجهاز",
       "STEP_CASHIER": "3. الصراف",
-      "STEP_LOGIN": "4. تسجيل الدخول"
+      "STEP_LOGIN": "4. تسجيل الدخول",
+      "RESET_CONFIG_BTN": "إعادة تعيين المتجر والجهاز",
+      "RESET_MODAL_TITLE": "تسجيل دخول المسؤول مطلوب",
+      "RESET_MODAL_DESC": "لإعادة تعيين إعدادات المتجر وجهاز الدفع لهذا الجهاز، تحتاج إلى تسجيل الدخول إلى لوحة المسؤول/المكتب الخلفي.",
+      "RESET_MODAL_CANCEL": "إلغاء",
+      "RESET_MODAL_GO": "الذهاب لتسجيل دخول المسؤول"
     }
   },
   "SETUP": {

@@ -211,6 +211,72 @@
                 </div>
             </div>
 
+            <!-- Step 6: Store and Terminal Setup -->
+            <div *ngIf="step === 6" class="space-y-6 animate-fadeIn">
+                <div class="text-center space-y-1">
+                    <h2 class="text-2xl font-bold text-selectedobj tracking-tight">Device Configuration</h2>
+                    <p class="text-gray-500 text-sm">Select the store location and terminal device that this hardware runs.</p>
+                </div>
+
+                <!-- Store Selection -->
+                <div class="space-y-2">
+                    <label class="text-xs font-bold text-gray-700 uppercase tracking-wider block">Select Store</label>
+                    <div *ngIf="loadingStores" class="flex items-center gap-2 text-primary py-2">
+                        <i class="fas fa-spinner fa-spin animate-spin"></i>
+                        <span class="text-xs font-semibold">Loading stores...</span>
+                    </div>
+                    <div *ngIf="!loadingStores" class="relative group">
+                        <select 
+                            class="login-input-field w-full text-sm bg-white rounded-xl border border-gray-200 py-3.5 px-4 pr-10 appearance-none focus:border-primary focus:ring-1 focus:ring-primary shadow-sm hover:border-gray-300 transition-all duration-200 cursor-pointer"
+                            [ngModel]="selectedStore"
+                            (ngModelChange)="selectStore($event)"
+                        >
+                            <option [ngValue]="null" disabled>-- Choose a Store --</option>
+                            <option *ngFor="let s of stores" [ngValue]="s">{{s.name}} ({{s.code}})</option>
+                        </select>
+                        <div class="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none text-gray-400 group-hover:text-gray-600 transition-colors">
+                            <i class="fas fa-chevron-down text-xs"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Terminal Selection -->
+                <div class="space-y-2" *ngIf="selectedStore">
+                    <label class="text-xs font-bold text-gray-700 uppercase tracking-wider block">Select Terminal</label>
+                    <div *ngIf="loadingTerminals" class="flex items-center gap-2 text-primary py-2">
+                        <i class="fas fa-spinner fa-spin animate-spin"></i>
+                        <span class="text-xs font-semibold">Loading terminals...</span>
+                    </div>
+                    <div *ngIf="!loadingTerminals" class="relative group">
+                        <select 
+                            class="login-input-field w-full text-sm bg-white rounded-xl border border-gray-200 py-3.5 px-4 pr-10 appearance-none focus:border-primary focus:ring-1 focus:ring-primary shadow-sm hover:border-gray-300 transition-all duration-200 cursor-pointer"
+                            [ngModel]="selectedTerminal"
+                            (ngModelChange)="selectTerminal($event)"
+                        >
+                            <option [ngValue]="null" disabled>-- Choose a Terminal --</option>
+                            <option *ngFor="let t of terminals" [ngValue]="t">{{t.terminal_name}} ({{t.terminal_code}})</option>
+                        </select>
+                        <div class="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none text-gray-400 group-hover:text-gray-600 transition-colors">
+                            <i class="fas fa-chevron-down text-xs"></i>
+                        </div>
+                    </div>
+                    <p *ngIf="!loadingTerminals && terminals.length === 0" class="text-red-500 text-xs mt-1 font-semibold">
+                        No active terminals found in this store. Please register one in the backoffice first.
+                    </p>
+                </div>
+
+                <!-- Action Button -->
+                <button 
+                    type="button" 
+                    (click)="saveDeviceSetup()" 
+                    [disabled]="!selectedStore || !selectedTerminal"
+                    [class]="'w-full font-bold py-4 rounded-xl transition-all duration-200 shadow-md active:scale-[0.98] mt-2 flex items-center justify-center gap-2 ' + (selectedStore && selectedTerminal ? 'bg-primary text-white hover:bg-primary-hover hover:shadow-lg hover:shadow-primary/20' : 'bg-gray-200 text-gray-400 cursor-not-allowed')"
+                >
+                    <span>Save & Complete Setup</span>
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+            </div>
+
             <!-- Step 7: Setup Complete -->
             <div *ngIf="step === 7" class="space-y-6 flex flex-col items-center py-4 animate-fadeIn">
                 <div
