@@ -19,9 +19,11 @@ export class AddPromotionComponent implements OnInit {
   public showModal: boolean = false;
   public selectedProduct: any = null;
   selectedType = 'percentage_discount';
-  public categories = [];
 
+  public categories = [];
   public products = [];
+  public uoms: any[] = [];
+
   code: string = '';
   name: string = '';
   description: string = '';
@@ -51,7 +53,7 @@ export class AddPromotionComponent implements OnInit {
   scheduleJson: any = null;
   metadata: any = {};
 
-  public appliesTo: 'product' | 'category' = 'product';
+  public appliesTo: 'product' | 'category' | 'all' = 'product';
   public selectedProducts: any[] = [];
   public selectedCategories: any[] = [];
   public searchText: string = '';
@@ -85,6 +87,7 @@ export class AddPromotionComponent implements OnInit {
   ngOnInit(): void {
     this.getCategories();
     this.getProducts();
+    this.getUoms();
   }
 
   toggleHappyHourDay(day: string): void {
@@ -111,14 +114,21 @@ export class AddPromotionComponent implements OnInit {
 
   getProducts(): void {
     const storeId = localStorage.getItem('store_id');
+    const storeData = JSON.parse(localStorage.getItem('store_data') || '{}');
+    const organizationId = Number(storeData.organization_id);
 
     if (!storeId) {
       console.error('Store ID not found');
       return;
     }
 
+    if (!organizationId) {
+    console.error('Organization ID not found');
+    return;
+  }
+
     this.http
-      .get<any>(`${this.baseUrl}/api/pos/stores/${storeId}/products`)
+      .get<any>(`${this.baseUrl}/api/products/catalog?organization_id=${organizationId}`)
       .subscribe({
         next: (res) => {
           this.products = res.data;
@@ -129,11 +139,63 @@ export class AddPromotionComponent implements OnInit {
       });
   }
 
+  getUoms(): void {
+  this.http
+    .get<any>(`${this.baseUrl}/api/uoms`)
+    .subscribe({
+      next: (res) => {
+        this.uoms = res.data || [];
+
+        console.log('UOMs:', this.uoms);
+      },
+      error: (err) => {
+        console.error('Error fetching UOMs:', err);
+      },
+    });
+}
+
+getProductUoms(product: any): void {
+  this.http
+    .get<any>(
+      `${this.baseUrl}/api/products/${product.id}/uom-conversions`
+    )
+    .subscribe({
+      next: (res) => {
+        const conversions = res.data || [];
+
+        const uomIds = new Set<number>();
+
+        conversions.forEach((conversion: any) => {
+          uomIds.add(Number(conversion.from_uom_id));
+          uomIds.add(Number(conversion.to_uom_id));
+        });
+
+        product.uoms = this.uoms.filter((uom: any) =>
+          uomIds.has(Number(uom.id))
+        );
+
+        product.selectedUomId = null;
+
+        console.log('Product:', product.name);
+        console.log('Available UOMs:', product.uoms);
+      },
+
+      error: (err) => {
+        console.error(
+          `Error fetching UOM conversions for product ${product.id}:`,
+          err
+        );
+      },
+    });
+}
+
   createPromotion(): void {
     const storeId = Number(localStorage.getItem('store_id'));
+    const storeData = JSON.parse(localStorage.getItem('store_data') || '{}');
+    const organizationId = Number(storeData.organization_id);
 
     const payload: any = {
-      organization_id: 1,
+      organization_id: organizationId,
       code: this.code,
       name: this.name,
       description: this.description,
@@ -151,7 +213,7 @@ export class AddPromotionComponent implements OnInit {
         : null,
       valid_to: this.validTo ? new Date(this.validTo).toISOString() : null,
 
-      min_order_amount: this.minOrderAmount,
+      min_order_amount: `${this.minOrderAmount}`,
       min_quantity: this.minQuantity ? String(this.minQuantity) : null,
 
       coupon_code: this.couponCode || null,
@@ -168,6 +230,15 @@ export class AddPromotionComponent implements OnInit {
       metadata: {},
     };
 
+    // percentage_discount & fixed_discount
+    if (this.selectedType === 'percentage_discount' || this.selectedType === 'fixed_discount') {
+      if (this.appliesTo === 'product') {
+        payload.target_product_ids = this.selectedProducts.map(p => p.id);
+      } else if (this.appliesTo === 'category') {
+        payload.target_category_ids = this.selectedCategories.map(c => c.category_id);
+      }
+    }
+
     // buy_x_get_y
     if (this.selectedType === 'buy_x_get_y') {
       payload.applies_to = 'product';
@@ -175,7 +246,7 @@ export class AddPromotionComponent implements OnInit {
       if (this.buyProductId) targetIds.push(Number(this.buyProductId));
       if (this.getProductId) targetIds.push(Number(this.getProductId));
       payload.target_product_ids = targetIds;
-      
+
       payload.action_metadata = {
         buy_id: this.buyProductId,
         buy_qty: this.minQuantity,
@@ -206,7 +277,6 @@ export class AddPromotionComponent implements OnInit {
     });
   }
 
-
   addProduct(product: any) {
     this.selectedProduct = product;
     this.showModal = true;
@@ -218,32 +288,41 @@ export class AddPromotionComponent implements OnInit {
   }
 
   filterOptions(): void {
-  const value = this.searchText.toLowerCase().trim();
+    const value = this.searchText.toLowerCase().trim();
 
-  if (!value) {
-    this.filteredOptions = [];
-    return;
+    if (!value) {
+      this.filteredOptions = [];
+      return;
+    }
+
+    if (this.appliesTo === 'product') {
+      this.filteredOptions = this.products.filter((product: any) =>
+        product.name?.toLowerCase().includes(value),
+      );
+    } else {
+      this.filteredOptions = this.categories.filter((category: any) =>
+        category.category_name?.toLowerCase().includes(value),
+      );
+    }
   }
 
-  if (this.appliesTo === 'product') {
-    this.filteredOptions = this.products.filter((product: any) =>
-      product.product_name?.toLowerCase().includes(value)
-    );
-  } else {
-    this.filteredOptions = this.categories.filter((category: any) =>
-      category.category_name?.toLowerCase().includes(value)
-    );
-  }
-}
-
-selectOption(item: any): void {
+  selectOption(item: any): void {
   if (this.appliesTo === 'product') {
     const exists = this.selectedProducts.some(
-      (product: any) => product.product_id === item.product_id
+      (product: any) => product.id === item.id
     );
 
     if (!exists) {
-      this.selectedProducts.push(item);
+      const selectedProduct = {
+        ...item,
+        uoms: [],
+        selectedUomId: null
+      };
+
+      this.selectedProducts.push(selectedProduct);
+
+      // Fetch UOMs for the selected product
+      this.getProductUoms(selectedProduct);
     }
   } else {
     const exists = this.selectedCategories.some(
@@ -255,29 +334,29 @@ selectOption(item: any): void {
     }
   }
 
-  this.searchText = '';
   this.filteredOptions = [];
+  this.searchText = '';
 }
 
-removeOption(item: any): void {
-  if (this.appliesTo === 'product') {
-    this.selectedProducts = this.selectedProducts.filter(
-      (product: any) => product.product_id !== item.product_id
-    );
-  } else {
-    this.selectedCategories = this.selectedCategories.filter(
-      (category: any) => category.category_id !== item.category_id
-    );
+  removeOption(item: any): void {
+    if (this.appliesTo === 'product') {
+      this.selectedProducts = this.selectedProducts.filter(
+        (product: any) => product.id !== item.id
+      );
+    } else {
+      this.selectedCategories = this.selectedCategories.filter(
+        (category: any) => category.category_id !== item.category_id
+      );
+    }
   }
-}
 
-changeAppliesTo(): void {
-  this.selectedProducts = [];
-  this.selectedCategories = [];
+  changeAppliesTo(): void {
+    this.selectedProducts = [];
+    this.selectedCategories = [];
 
-  this.searchText = '';
-  this.filteredOptions = [];
-}
+    this.searchText = '';
+    this.filteredOptions = [];
+  }
 
   goBack() {
     this.location.back();
