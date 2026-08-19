@@ -76,11 +76,33 @@ export class CustomerService {
         : response?.data ?? [];
 
       const customers = raw.map((c) => this.mapApiCustomer(c));
+      const hasGuest = customers.some((c) => (c.name || '') === 'Guest ضيف');
+      if (!hasGuest) {
+        customers.unshift({
+          id: 'guest-hardcoded',
+          name: 'Guest ضيف',
+          mobileNo: '',
+          avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent('Guest')}&background=7c3aed&color=fff`,
+          taxNumber: '',
+          email: '',
+          customerType: 'guest',
+          priceListId: 1,
+        });
+      }
       console.log(`✅ Loaded ${customers.length} active customers`);
       return customers;
     } catch (error) {
       console.error('❌ Failed to load customers from API:', error);
-      return [];
+      return [{
+        id: 'guest-hardcoded',
+        name: 'Guest ضيف',
+        mobileNo: '',
+        avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent('Guest')}&background=7c3aed&color=fff`,
+        taxNumber: '',
+        email: '',
+        customerType: 'guest',
+        priceListId: 1,
+      }];
     }
   }
 

@@ -126,36 +126,86 @@
   <!-- Coupons Tab Content -->
   <div *ngIf="discountActiveTab === 'Coupons'" class="space-y-3 view-enter">
     
-    <!-- Search Bar -->
-    <div class="relative rounded-xl bg-white border border-slate-200 flex items-center px-3 shadow-sm">
-      <span class="text-slate-400 me-2 shrink-0">
-        <i class="fas fa-search text-xs"></i>
-      </span>
-      <input
-        type="text"
-        [placeholder]="'POS.DISCOUNTS.SEARCH_COUPONS' | translate"
-        class="w-full bg-transparent py-2.5 outline-none text-xs text-slate-800 placeholder-slate-400"
-      />
+    <!-- Current Applied Coupon -->
+    <div *ngIf="cart.couponCode" class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between shadow-sm">
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 rounded-full bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-600">
+          <i class="fas fa-check text-xs"></i>
+        </div>
+        <div>
+          <p class="text-[10px] text-emerald-700 font-bold uppercase tracking-wider leading-none">Applied Coupon</p>
+          <p class="font-black text-sm text-emerald-950 mt-1">{{ cart.couponCode }}</p>
+        </div>
+      </div>
+      <button 
+        (click)="removeCouponCode()"
+        [disabled]="isLoadingCoupons"
+        class="text-xs text-rose-600 hover:text-rose-700 font-black hover:bg-rose-50 px-2.5 py-1.5 rounded-lg border border-transparent hover:border-rose-100 transition-all bg-transparent"
+      >
+        Remove
+      </button>
     </div>
 
-    <!-- Coupons List -->
-    <div class="space-y-2">
-      <div 
-        *ngFor="let coupon of dummyData"
-        (click)="showVerificationModal = true"
-        class="flex items-center justify-between p-3.5 border border-slate-200 hover:border-[#009689] rounded-xl hover:bg-emerald-50/10 cursor-pointer transition-all bg-white shadow-sm hover:shadow group"
-      >
-        <div class="flex items-center gap-3">
-          <div class="w-8 h-8 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0">
-            <i class="fas fa-ticket-alt text-blue-600 text-xs"></i>
-          </div>
-          <div>
-            <p class="font-bold text-xs text-slate-800">Coupon: {{ coupon.id }}</p>
-            <p class="text-[10px] text-slate-400 mt-0.5">{{ coupon.description }}</p>
-          </div>
+    <!-- Manual Coupon Code Entry -->
+    <div *ngIf="!cart.couponCode" class="space-y-2">
+      <div class="relative bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-inner flex flex-col items-stretch">
+        <label class="text-[10px] text-[#009689] font-black uppercase tracking-wider leading-none mb-1">
+          Promo / Coupon Code
+        </label>
+        <div class="flex items-center justify-between mt-1">
+          <input
+            class="w-full bg-transparent text-[#0F172B] text-lg font-black outline-none focus:ring-0 placeholder:text-slate-400 placeholder:font-medium"
+            type="text"
+            [(ngModel)]="couponCodeInput"
+            [disabled]="isLoadingCoupons"
+            placeholder="e.g. SUMMER20"
+            (keyup.enter)="applyCouponCode()"
+          />
         </div>
-        <i class="fas fa-plus-circle text-slate-300 group-hover:text-[#009689] text-xl transition-all"></i>
       </div>
+
+      <!-- Action Button -->
+      <button
+        (click)="applyCouponCode()"
+        [disabled]="isLoadingCoupons || !couponCodeInput"
+        class="w-full py-2.5 rounded-xl text-white transition-all btn-pos-gradient flex items-center justify-center gap-2 font-bold text-xs shadow-sm hover:shadow"
+      >
+        <i *ngIf="isLoadingCoupons" class="fas fa-spinner fa-spin"></i>
+        <span>{{ (isLoadingCoupons ? 'POS.DISCOUNTS.APPLYING' : 'POS.DISCOUNTS.APPLY_COUPON') | translate }}</span>
+      </button>
+
+      <!-- Inline Error Message -->
+      <div *ngIf="couponErrorMessage" class="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-100 p-2.5 rounded-lg text-center">
+        {{ couponErrorMessage }}
+      </div>
+    </div>
+
+    <!-- Active Available Coupons List -->
+    <div class="space-y-2">
+      <p class="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Available Coupons</p>
+      
+      <div *ngIf="availablePromotions.length === 0" class="py-6 text-center text-xs text-slate-400 font-medium">
+        No active coupons available
+      </div>
+
+      <ng-container *ngFor="let promo of availablePromotions">
+        <div 
+          *ngIf="promo.coupon_code"
+          (click)="applyCouponCode(promo.coupon_code)"
+          class="flex items-center justify-between p-3.5 border border-slate-200 hover:border-[#009689] rounded-xl hover:bg-emerald-50/10 cursor-pointer transition-all bg-white shadow-sm hover:shadow group"
+        >
+          <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0">
+              <i class="fas fa-ticket-alt text-blue-600 text-xs"></i>
+            </div>
+            <div>
+              <p class="font-bold text-xs text-slate-800">Coupon: {{ promo.coupon_code }}</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">{{ promo.name }}</p>
+            </div>
+          </div>
+          <i class="fas fa-plus-circle text-slate-300 group-hover:text-[#009689] text-xl transition-all"></i>
+        </div>
+      </ng-container>
     </div>
 
   </div>
@@ -176,35 +226,33 @@
   <!-- Promotions Tab Content -->
   <div *ngIf="discountActiveTab === 'Promotions'" class="space-y-3 view-enter">
     
-    <!-- Search Bar -->
-    <div class="relative rounded-xl bg-white border border-slate-200 flex items-center px-3 shadow-sm">
-      <span class="text-slate-400 me-2 shrink-0">
-        <i class="fas fa-search text-xs"></i>
-      </span>
-      <input
-        type="text"
-        [placeholder]="'POS.DISCOUNTS.SEARCH_PROMOTIONS' | translate"
-        class="w-full bg-transparent py-2.5 outline-none text-xs text-slate-800 placeholder-slate-400"
-      />
-    </div>
-
-    <!-- Promotions List -->
     <div class="space-y-2">
+      <p class="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Active Store Promotions</p>
+      
+      <div *ngIf="availablePromotions.length === 0" class="py-6 text-center text-xs text-slate-400 font-medium">
+        No active promotions available
+      </div>
+
       <div 
-        *ngFor="let promo of dummyData"
-        (click)="showVerificationModal = true"
-        class="flex items-center justify-between p-3.5 border border-slate-200 hover:border-[#009689] rounded-xl hover:bg-emerald-50/10 cursor-pointer transition-all bg-white shadow-sm hover:shadow group"
+        *ngFor="let promo of availablePromotions"
+        class="flex items-center justify-between p-3.5 border border-slate-200 rounded-xl bg-white shadow-sm transition-all"
       >
         <div class="flex items-center gap-3">
           <div class="w-8 h-8 rounded-full bg-purple-50 border border-purple-100 flex items-center justify-center shrink-0">
             <i class="fas fa-bullhorn text-purple-600 text-xs"></i>
           </div>
           <div>
-            <p class="font-bold text-xs text-slate-800">Promo ID: {{ promo.id }}</p>
-            <p class="text-[10px] text-slate-400 mt-0.5">{{ promo.description }}</p>
+            <p class="font-bold text-xs text-slate-800">{{ promo.name }}</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">
+              Type: {{ promo.promotion_type }} 
+              <span *ngIf="promo.discount_value">({{ promo.discount_value }}{{ promo.promotion_type === 'percentage_discount' ? '%' : '' }} off)</span>
+            </p>
+            <p class="text-[9px] text-[#009689] font-medium mt-0.5">{{ promo.description || 'Valid store offer' }}</p>
           </div>
         </div>
-        <i class="fas fa-plus-circle text-slate-300 group-hover:text-[#009689] text-xl transition-all"></i>
+        <div *ngIf="promo.coupon_code" class="shrink-0 bg-blue-50 border border-blue-100 text-blue-700 text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded-md">
+          Code: {{ promo.coupon_code }}
+        </div>
       </div>
     </div>
 

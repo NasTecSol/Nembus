@@ -60,13 +60,18 @@ export class AddCustomerComponent implements OnInit {
         private translate: TranslateService
     ) {}
 
+    public isGuest(customer: any): boolean {
+        if (!customer) return false;
+        return (customer.name || '') === 'Guest ضيف';
+    }
+
     ngOnInit(): void {
         if (this.canViewList) {
             this.isCustomersLoading = true;
             this.customerService.getAllCustomers().then((data) => {
                 const sorted = [...data].sort((a: any, b: any) => {
-                    const typeA = a.customerType?.toLowerCase() === 'guest' ? 1 : 0;
-                    const typeB = b.customerType?.toLowerCase() === 'guest' ? 1 : 0;
+                    const typeA = this.isGuest(a) ? 1 : 0;
+                    const typeB = this.isGuest(b) ? 1 : 0;
                     return typeB - typeA;
                 });
                 this.customersList = sorted;
@@ -304,8 +309,8 @@ export class AddCustomerComponent implements OnInit {
                     customer.taxNumber.toLowerCase().includes(term))
         );
         this.filteredCustomers = filtered.sort((a: any, b: any) => {
-            const typeA = a.customerType?.toLowerCase() === 'guest' ? 1 : 0;
-            const typeB = b.customerType?.toLowerCase() === 'guest' ? 1 : 0;
+            const typeA = this.isGuest(a) ? 1 : 0;
+            const typeB = this.isGuest(b) ? 1 : 0;
             return typeB - typeA;
         });
     }

@@ -15,7 +15,13 @@ export class RefreshCartTotals {
     public serverTaxAmount: number,
     public serverTotal: number,
     public serverDiscountAmount: number,
+    public serverCouponCode?: string | null
   ) {}
+}
+
+export class SetCouponCode {
+  static readonly type = '[Cart] Set Coupon Code';
+  constructor(public couponCode: string | null) {}
 }
 
 /**

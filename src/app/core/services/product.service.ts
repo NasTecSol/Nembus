@@ -182,11 +182,27 @@ export class ProductService {
               promotion_name: backendProduct.promotion_name
             }
           };
-          // Insert the promotional package at the beginning of the packages array
           pckgs.unshift(promoPkg);
         }
       }
     }
+    // Sort packages: Carton -> Box -> Pieces
+    const getUomWeight = (uom: string): number => {
+      const code = (uom || '').toLowerCase();
+      if (code.includes('ctn') || code.includes('carton') || code.includes('crt')) return 0;
+      if (code.includes('box') || code.includes('bx')) return 1;
+      if (code.includes('pcs') || code.includes('pc') || code.includes('piece') || code.includes('single') || code.includes('unit')) return 2;
+      return 3;
+    };
+
+    pckgs.sort((a, b) => {
+      const wA = getUomWeight(a.uom_code);
+      const wB = getUomWeight(b.uom_code);
+      if (wA !== wB) return wA - wB;
+      const promoA = (a.price_list_type ?? '') === 'promotional' ? 0 : 1;
+      const promoB = (b.price_list_type ?? '') === 'promotional' ? 0 : 1;
+      return promoA - promoB;
+    });
 
     const transformed: Product = {
       id: backendProduct.product_id,

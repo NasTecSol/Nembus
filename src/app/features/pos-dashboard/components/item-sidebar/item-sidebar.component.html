@@ -237,7 +237,14 @@
         </div>
         <div class="flex-1 text-start">
           <p class="text-[9px]" style="color:#94a3b8;">{{ 'POS.CART.DISCOUNTS_OFFERS' | translate }}</p>
-          <p class="font-semibold text-[10px]" style="color:#009689;">{{ cart.discount }}{{ 'POS.CART.DISCOUNT_OFF' | translate }}</p>
+          <p class="font-semibold text-[10px]" style="color:#009689;">
+            <ng-container *ngIf="cart.couponCode">
+              Coupon: {{ cart.couponCode }}
+            </ng-container>
+            <ng-container *ngIf="!cart.couponCode">
+              {{ cart.discount }}{{ 'POS.CART.DISCOUNT_OFF' | translate }}
+            </ng-container>
+          </p>
         </div>
         <i class="fas fa-chevron-right text-[9px] rtl:rotate-180" style="color:#cbd5e1;"></i>
       </button>

@@ -1212,7 +1212,9 @@
       "SELECT_OFFER": "Select Offer",
       "SEARCH_COUPONS": "Select or Search Coupons",
       "SEARCH_PROMOTIONS": "Select or Search Promotions",
-      "REWARDS_CONTENT": "Rewards Point tab Content"
+      "REWARDS_CONTENT": "Rewards Point tab Content",
+      "APPLY_COUPON": "Apply Coupon",
+      "APPLYING": "Applying..."
     },
     "CUSTOMER": {
       "CREATING_CART": "Creating cart…",
@@ -1240,7 +1242,8 @@
       "GUEST_OPTIONAL": "(optional)",
       "CANCEL": "Cancel",
       "CREATE_GUEST": "Create Guest",
-      "CREATING": "Creating…"
+      "CREATING": "Creating…",
+      "GUEST_PINNED": "Pinned Guest"
     },
     "CONFIRM_MODAL": {
       "DRAFT_ORDER": "Draft Order",
@@ -1350,6 +1353,8 @@
       "PRODUCT_ADDED_TO_CART": "Product added to cart",
       "ITEM_REMOVED": "Item removed from cart",
       "CART_CLEARED": "Cart cleared",
+      "COUPON_APPLIED": "Coupon applied successfully",
+      "COUPON_REMOVED": "Coupon removed successfully",
       "NO_ACTIVE_CART_PARK": "No active cart to park",
       "SALE_PARKED": "Sale parked successfully",
       "ADD_CUSTOMER_PROCEED": "Please add a customer before proceeding",
@@ -1358,6 +1363,7 @@
       "FAIL_REMOVE_ITEM": "Failed to remove item on server.",
       "FAIL_UPDATE_QTY": "Failed to update quantity. Please try again.",
       "FAIL_DELETE_CART": "Failed to delete cart on server.",
+      "FAIL_REMOVE_COUPON": "Failed to remove coupon on server.",
       "FAIL_PARK_SALE": "Failed to park sale. Please try again.",
       "FAIL_CHECKOUT": "Failed to checkout. Please check payment and try again.",
       "SELECT_PAYMENT_METHOD": "Please select a payment method",
