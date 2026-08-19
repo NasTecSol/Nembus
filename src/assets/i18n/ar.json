@@ -1134,7 +1134,8 @@
       "GUEST_OPTIONAL": "(اختياري)",
       "CANCEL": "إلغاء",
       "CREATE_GUEST": "إنشاء ضيف",
-      "CREATING": "جارٍ الإنشاء…"
+      "CREATING": "جارٍ الإنشاء…",
+      "GUEST_PINNED": "ضيف مثبت"
     },
     "CONFIRM_MODAL": {
       "DRAFT_ORDER": "طلب مسودة",

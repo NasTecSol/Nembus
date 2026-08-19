@@ -69,17 +69,25 @@
     <ul *ngIf="!isCustomersLoading && filteredCustomers.length > 0" class="space-y-2">
       <li
         *ngFor="let customer of filteredCustomers"
-        class="flex items-center justify-between gap-3 cursor-pointer hover:bg-gray-50/80 border border-[#e2e8f0] rounded-xl p-3 transition-all hover:shadow-sm bg-white"
+        class="flex items-center justify-between gap-3 cursor-pointer hover:bg-gray-50/80 border rounded-xl p-3 transition-all hover:shadow-sm"
+        [ngClass]="isGuest(customer) ? 'border-violet-200 bg-violet-50/30' : 'border-[#e2e8f0] bg-white'"
         (click)="onSelectCustomer(customer)"
       >
         <div class="flex items-center gap-3 min-w-0">
           <!-- Letter avatar circle with distinct background -->
           <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs text-white shrink-0 shadow-sm"
-               [style.background]="(customer.name || '').toLowerCase().includes('guest') ? 'linear-gradient(135deg, #8b5cf6, #7c3aed)' : 'linear-gradient(135deg, #6366f1, #4f46e5)'">
+               [style.background]="isGuest(customer) ? 'linear-gradient(135deg, #8b5cf6, #7c3aed)' : 'linear-gradient(135deg, #6366f1, #4f46e5)'">
             {{ customer.name ? (customer.name.split(' ')[0].charAt(0) + (customer.name.split(' ')[1] ? customer.name.split(' ')[1].charAt(0) : '') | uppercase) : '?' }}
           </div>
           <div class="flex flex-col min-w-0">
-            <p class="font-bold text-xs text-[#0f172b] truncate">{{ customer.name }}</p>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <p class="font-bold text-xs text-[#0f172b] truncate">{{ customer.name }}</p>
+              <span *ngIf="isGuest(customer)" 
+                    class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-violet-100 text-violet-700 border border-violet-200">
+                <i class="fas fa-thumbtack text-[8px] rotate-45 text-violet-500"></i>
+                {{ 'POS.CUSTOMER.GUEST_PINNED' | translate }}
+              </span>
+            </div>
             <p class="text-[10px] text-gray-400 truncate mt-0.5">{{ customer.mobileNo }}</p>
           </div>
         </div>

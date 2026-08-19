@@ -84,7 +84,7 @@ export class CartApiService {
       channel: 'pos',
       coupon_code: '',
       created_by_user_id: this.getUserId(),
-      customer_id: guest.customerId ?? null,
+      customer_id: guest.customerId === 'guest-hardcoded' ? null : (guest.customerId ?? null),
       device_info: {},
       discount_code: '',
       expires_at: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),

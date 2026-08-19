@@ -79,7 +79,8 @@ import { CustomerService, Customer } from '../../../core/services/customer.servi
           *ngFor="let item of filteredCustomers" 
           [class.ring-2]="isSelectedCustomer(item)"
           [class.ring-primary]="isSelectedCustomer(item)"
-          class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden flex flex-col justify-between"
+          [ngClass]="isGuest(item) ? 'border-violet-200 bg-violet-50/10' : 'border-slate-200 bg-white'"
+          class="rounded-2xl p-6 border shadow-sm hover:shadow-md transition-shadow relative overflow-hidden flex flex-col justify-between"
         >
           <!-- Selected Ribbon badge -->
           <div 
@@ -95,9 +96,19 @@ import { CustomerService, Customer } from '../../../core/services/customer.servi
             <div class="flex items-center gap-4 mb-5">
               <img [src]="item.avatar" alt="Avatar" class="w-12 h-12 rounded-xl shadow-sm bg-slate-100 object-cover" />
               <div>
-                <h3 class="text-base font-bold text-slate-800 tracking-tight">{{ item.name }}</h3>
-                <span class="inline-flex px-2 py-0.5 bg-slate-100 text-slate-600 rounded-lg text-[10px] font-semibold border mt-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <h3 class="text-base font-bold text-slate-800 tracking-tight">{{ item.name }}</h3>
+                  <span *ngIf="isGuest(item)" 
+                        class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-violet-100 text-violet-700 border border-violet-200">
+                    <i class="fas fa-thumbtack text-[8px] rotate-45 text-violet-500"></i>
+                    {{ 'POS.CUSTOMER.GUEST_PINNED' | translate }}
+                  </span>
+                </div>
+                <span *ngIf="!isGuest(item)" class="inline-flex px-2 py-0.5 bg-slate-100 text-slate-600 rounded-lg text-[10px] font-semibold border mt-1">
                   ID: #{{ item.id }}
+                </span>
+                <span *ngIf="isGuest(item)" class="inline-flex px-2 py-0.5 bg-violet-100 text-violet-700 rounded-lg text-[10px] font-semibold border mt-1">
+                  System Default
                 </span>
               </div>
             </div>
@@ -252,6 +263,11 @@ export class CustomerListComponent implements OnInit {
       (c.email && c.email.toLowerCase().includes(q)) ||
       (c.taxNumber && c.taxNumber.includes(q))
     );
+  }
+
+  isGuest(customer: any): boolean {
+    if (!customer) return false;
+    return (customer.name || '') === 'Guest ضيف';
   }
 
   isSelectedCustomer(customer: Customer): boolean {

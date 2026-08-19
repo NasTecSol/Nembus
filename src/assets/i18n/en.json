@@ -1242,7 +1242,8 @@
       "GUEST_OPTIONAL": "(optional)",
       "CANCEL": "Cancel",
       "CREATE_GUEST": "Create Guest",
-      "CREATING": "Creating…"
+      "CREATING": "Creating…",
+      "GUEST_PINNED": "Pinned Guest"
     },
     "CONFIRM_MODAL": {
       "DRAFT_ORDER": "Draft Order",
