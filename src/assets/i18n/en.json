@@ -989,7 +989,9 @@
     "ADD_OUTSTANDING_BALANCE": "Outstanding Balance",
     "ADD_LOYALTY_POINTS": "Loyalty Points",
     "ADD_SAVE": "Add Customer",
-    "ADD_SAVING": "Adding Customer..."
+    "ADD_SAVING": "Adding Customer...",
+    "TAX_ID": "Tax ID",
+    "TAX_ID_PLACEHOLDER": "Enter Tax ID"
   },
   "role_builder.title": "Role Builder",
   "role_builder.subtitle": "Create custom roles with specific permissions",
