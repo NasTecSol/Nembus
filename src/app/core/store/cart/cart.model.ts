@@ -51,6 +51,7 @@ export interface CartStateModel {
     cartId?: string | null;
     /** Backend order UUID returned from POST /api/carts/{id}/checkout */
     orderId?: string | null;
+    notes?: string;
 
     // Optional restaurant order metadata
     orderType?: 'dine-in' | 'takeaway';

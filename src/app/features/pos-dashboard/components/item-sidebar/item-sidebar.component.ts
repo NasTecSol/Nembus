@@ -20,6 +20,7 @@ import {
     RemoveItem,
     ClearCart,
     SetOrderId,
+    SetCartNotes,
 } from '../../../../core/store/cart/cart.actions';
 import { ToastrService } from 'ngx-toastr';
 import { TranslateService } from '@ngx-translate/core';
@@ -41,6 +42,7 @@ import { TranslateModule } from '@ngx-translate/core';
     ],
     templateUrl: './item-sidebar.component.html',
 })
+// Cosmetic comment to force re-evaluation of types in template
 export class ItemSidebarComponent implements OnInit, OnDestroy {
     @ViewChild('cartItemsContainer') private cartItemsContainer?: ElementRef;
     public activeTab: any;
@@ -406,6 +408,18 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         } catch (err: any) {
             console.error('❌ Failed to park sale:', err);
             this.toasty.error(this.getErrorMessage(err, 'POS.TOAST.FAIL_PARK_SALE'));
+        }
+    }
+
+    async clearCartRemarks(cartId: any): Promise<void> {
+        if (!cartId) return;
+        try {
+            await this.cartApi.revertCartToActive(cartId, '');
+            this.store.dispatch(new SetCartNotes(''));
+            this.toasty.success(this.translate.instant('POS.TOAST.REMARKS_CLEARED') || 'Remarks cleared successfully.');
+        } catch (err: any) {
+            console.error('❌ Failed to clear remarks:', err);
+            this.toasty.error('Failed to clear remarks.');
         }
     }
 

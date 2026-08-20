@@ -20,6 +20,7 @@ import {
   SetCartTable,
   SetCartOrderType,
   SetCouponCode,
+  SetCartNotes,
 } from './cart.actions';
 
 @State<CartStateModel>({
@@ -265,6 +266,12 @@ updateItem(ctx: StateContext<CartStateModel>, action: UpdateItem) {
         ctx.patchState({ orderType: action.orderType });
     }
 
+    @Action(SetCartNotes)
+    setCartNotes(ctx: StateContext<CartStateModel>, action: SetCartNotes): void {
+        // Update the notes in the cart state model
+        ctx.patchState({ notes: action.notes });
+    }
+
     @Action(ClearCart)
     clearCart(ctx: StateContext<CartStateModel>): void {
         ctx.setState({
@@ -278,6 +285,7 @@ updateItem(ctx: StateContext<CartStateModel>, action: UpdateItem) {
             isDraft: false,
             cartId: null,
             orderId: null,
+            notes: '',
             customer: {
                 id: '',
                 name: '',

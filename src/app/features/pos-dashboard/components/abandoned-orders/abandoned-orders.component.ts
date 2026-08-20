@@ -38,6 +38,11 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
             <p class="text-xs text-gray-400"><i class="far fa-clock mr-1"></i> {{ cart.created_at | date:'short' }}</p>
             <p class="font-bold text-primary">SAR {{ cart.total_amount | number:'1.2-2' }}</p>
           </div>
+          <!-- Remarks display -->
+          <div *ngIf="cart.notes" class="mt-2.5 text-xs text-amber-700 bg-amber-50/50 border border-amber-200/50 rounded-lg p-2 flex items-start gap-1.5">
+            <i class="fas fa-comment-alt mt-0.5 shrink-0 text-amber-500"></i>
+            <span class="font-medium">Remarks: {{ cart.notes }}</span>
+          </div>
         </div>
       </div>
     </div>

@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Store } from '@ngxs/store';
-import { RefreshCartTotals, LoadCartItems } from '../store/cart/cart.actions';
+import { RefreshCartTotals, LoadCartItems, SetCartNotes } from '../store/cart/cart.actions';
 import { CartState } from '../store/cart/cart.state';
 import { CartStateModel } from '../store/cart/cart.model';
 
@@ -203,6 +203,9 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
             serverValues.couponCode
           )
         );
+        if (cart.notes !== undefined) {
+          store.dispatch(new SetCartNotes(cart.notes || ''));
+        }
       });
 
       console.log(
@@ -427,14 +430,20 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
    * PUT /api/carts/{id}/status
    * Reverts a converted cart back to 'active' status and clears order reference.
    */
-  async revertCartToActive(cartId: string | number): Promise<any> {
+  async revertCartToActive(cartId: string | number, remarks: string = ''): Promise<any> {
     const url = `${this.apiUrl}/api/carts/${cartId}/status`;
-    const payload = {
+    const payload: any = {
       cart_status: 'active',
       converted_at: '',
       converted_to_order_id: '',
+      notes: remarks
     };
-    console.log(`🔄 Reverting cart #${cartId} back to active`);
+    if (remarks) {
+      payload.metadata = {
+        remarks: remarks
+      };
+    }
+    console.log(`🔄 Reverting cart #${cartId} back to active with remarks: ${remarks}`);
     const response = await firstValueFrom(this.http.put<any>(url, payload));
     console.log('✅ Cart reverted to active:', response);
     return response;

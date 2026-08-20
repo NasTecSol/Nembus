@@ -64,7 +64,7 @@
         <!-- Payment Methods Selection -->
         <div>
           <h3 class="text-xs lg:text-sm font-bold text-gray-700 uppercase tracking-wide mb-2.5">{{ 'POS.CHECKOUT.SELECT_PAYMENT' | translate }}</h3>
-          <div class="grid grid-cols-3 gap-3 lg:gap-4">
+          <div class="grid grid-cols-3 sm:grid-cols-4 min-[900px]:grid-cols-3 min-[1150px]:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2 sm:gap-2.5 lg:gap-3">
             <button
               *ngFor="let option of paymentOptions"
               (click)="selectPaymentMethod(option)"
@@ -72,17 +72,17 @@
               [class.bg-pos-gradient]="isPaymentMethodSelected(option)"
               [class.border-gray-300]="!isPaymentMethodSelected(option)"
               [class.bg-white]="!isPaymentMethodSelected(option)"
-              class="border-2 rounded-xl p-3 lg:p-4 hover:shadow-sm transition-all flex flex-col items-center justify-center gap-1.5 min-h-[80px] lg:min-h-[96px]">
+              class="border-2 rounded-xl p-2.5 min-[1150px]:p-3 hover:shadow-sm transition-all flex flex-col items-center justify-center gap-1 min-h-[68px] min-[1150px]:min-h-[80px]">
               <div 
                 [class.text-white]="isPaymentMethodSelected(option)"
                 [class.text-gray-500]="!isPaymentMethodSelected(option)"
-                class="text-2xl lg:text-3xl">
+                class="text-xl min-[1150px]:text-2xl">
                 <i [class]="'fas ' + getPaymentIcon(option)"></i>
               </div>
               <span 
                 [class.text-white]="isPaymentMethodSelected(option)"
                 [class.text-gray-700]="!isPaymentMethodSelected(option)"
-                class="font-bold text-xs lg:text-sm truncate">
+                class="font-bold text-[10px] min-[1150px]:text-xs truncate max-w-full text-center">
                 {{ getPaymentName(option) }}
               </span>
             </button>
@@ -250,8 +250,8 @@
 
         </div>
 
-        <!-- Bottom Action Bar: Side-by-Side Change Due & Complete Order Button -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 lg:gap-4 pt-1 items-stretch">
+        <!-- Bottom Action Bar: Side-by-Side Change Due, Suspend, & Complete Order Button -->
+        <div class="flex flex-col sm:flex-row items-stretch gap-3 lg:gap-4 pt-1">
           
           <!-- Change Due Display (Side-by-side Box) -->
           <div 
@@ -259,7 +259,7 @@
             [class.border-emerald-300]="changeDue >= 0"
             [class.bg-red-50]="changeDue < 0"
             [class.border-red-300]="changeDue < 0"
-            class="border-2 rounded-xl p-3 lg:p-3.5 flex items-center justify-between min-h-[52px] lg:min-h-[58px]">
+            class="flex-1 border-2 rounded-xl p-3 lg:p-3.5 flex items-center justify-between min-h-[52px] lg:min-h-[58px]">
             <div>
               <label class="text-[10px] lg:text-xs font-bold uppercase tracking-wider block leading-tight"
                      [class.text-emerald-800]="changeDue >= 0"
@@ -277,13 +277,21 @@
             </div>
           </div>
 
+          <!-- Suspend Button -->
+          <button 
+            (click)="openSuspendModal()"
+            class="flex-1 h-12 lg:h-14 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold rounded-xl transition-all shadow-md text-xs sm:text-sm lg:text-base flex items-center justify-center gap-2">
+            <i class="fas fa-pause text-base sm:text-lg lg:text-xl"></i>
+            <span>{{ 'POS.CHECKOUT.SUSPEND' | translate }}</span>
+          </button>
+
           <!-- Complete Order Button -->
           <button 
             (click)="completeOrder()"
             [disabled]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder || (isPartialPaymentSelected() && splitPayments.length === 0)"
             [class.opacity-50]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder || (isPartialPaymentSelected() && splitPayments.length === 0)"
             [class.cursor-not-allowed]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder || (isPartialPaymentSelected() && splitPayments.length === 0)"
-            class="w-full h-12 lg:h-14 text-white font-bold rounded-xl transition-all shadow-md text-xs sm:text-sm lg:text-base flex items-center justify-center gap-2 btn-pos-gradient">
+            class="flex-[2] h-12 lg:h-14 text-white font-bold rounded-xl transition-all shadow-md text-xs sm:text-sm lg:text-base flex items-center justify-center gap-2 btn-pos-gradient">
             <ng-container *ngIf="!isCompletingOrder">
               <i class="fas fa-check-circle text-base sm:text-lg lg:text-xl"></i>
               <span>{{ 'POS.CHECKOUT.COMPLETE_ORDER' | translate }}</span>
@@ -298,6 +306,49 @@
 
       </div>
 
+    </div>
+  <!-- Suspend Order Modal Overlay -->
+  <div *ngIf="showSuspendModal" class="fixed inset-0 bg-gray-900/60 flex items-center justify-center z-50 p-4 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl overflow-hidden border border-gray-100 animate-in fade-in zoom-in-95 duration-150">
+      <div class="p-5 border-b border-gray-150 bg-gray-50 flex items-center gap-3">
+        <div class="p-2.5 bg-primary/10 text-primary rounded-xl">
+          <i class="fas fa-pause text-lg"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-gray-900">{{ 'POS.CHECKOUT.SUSPEND_ORDER_TITLE' | translate }}</h3>
+          <p class="text-xs text-gray-500 mt-0.5">{{ 'POS.CHECKOUT.SUSPEND_ORDER_DESC' | translate }}</p>
+        </div>
+      </div>
+      
+      <div class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+            {{ 'POS.CHECKOUT.REMARKS_LABEL' | translate }}
+          </label>
+          <textarea
+            [(ngModel)]="suspendRemarks"
+            [placeholder]="'POS.CHECKOUT.REMARKS_PLACEHOLDER' | translate"
+            rows="3"
+            class="w-full px-4 py-2.5 border border-gray-205 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm bg-gray-50 resize-none">
+          </textarea>
+        </div>
+      </div>
+
+      <div class="p-5 border-t border-gray-150 bg-gray-50 flex gap-3">
+        <button
+          (click)="confirmSuspend()"
+          [disabled]="isSuspending"
+          class="flex-1 py-3 text-white rounded-xl font-bold text-xs sm:text-sm transition-all shadow-sm flex items-center justify-center gap-2 btn-pos-gradient">
+          <i *ngIf="isSuspending" class="fas fa-spinner fa-spin"></i>
+          <span>{{ 'POS.CHECKOUT.CONFIRM_SUSPEND' | translate }}</span>
+        </button>
+        <button
+          (click)="closeSuspendModal()"
+          [disabled]="isSuspending"
+          class="px-5 py-3 border border-gray-200 hover:bg-gray-100 bg-white text-gray-700 rounded-xl font-bold text-xs sm:text-sm transition-colors">
+          {{ 'POS.CHECKOUT.CANCEL' | translate }}
+        </button>
+      </div>
     </div>
   </div>
 

@@ -1087,12 +1087,21 @@
       "PROCESSING": "جارٍ المعالجة...",
       "DEBIT_CARD": "بطاقة مدى / خصم",
       "PARTIAL_PAYMENT": "دفع جزئي",
+      "SPLIT_PAYMENT": "دفع مجزأ",
       "SPLIT_PAYMENTS": "المدفوعات المجزأة",
       "ADD_PAYMENT": "إضافة مبلغ",
       "REMAINING": "المبلغ المتبقي",
       "TOTAL_PAID": "إجمالي المدفوع",
       "PAY_REMAINING": "تعبئة المتبقي",
-      "SELECT_SPLIT_METHOD": "اختر طريقة الدفع المجزأة"
+      "SELECT_SPLIT_METHOD": "اختر طريقة الدفع المجزأة",
+      "SUSPEND": "تعليق وتعديل السلة",
+      "SUSPEND_ORDER_TITLE": "تعليق الطلب",
+      "SUSPEND_ORDER_DESC": "أدخل سبباً لتعليق هذا الطلب وإلغاء قفل السلة.",
+      "REMARKS_LABEL": "ملاحظات / أسباب التعليق",
+      "REMARKS_PLACEHOLDER": "مثال: ذهب العميل لإحضار نقود، بانتظار التأكيد...",
+      "CONFIRM_SUSPEND": "تعليق وتعديل",
+      "BACK_TO_CART": "العودة للسلة",
+      "CANCEL": "إلغاء"
     },
     "DISCOUNTS": {
       "TITLE": "الخصومات والعروض",
@@ -1282,7 +1291,10 @@
       "PRINTING_SUMMARY": "جارٍ إرسال ملخص الوردية إلى الطابعة الحرارية...",
       "SUMMARY_PRINTED": "تم طباعة ملخص الوردية بنجاح",
       "PRINTER_UNREACHABLE": "الطابعة الحرارية غير متصلة. فتح معاينة طباعة المتصفح...",
-      "NO_SUMMARY_TO_PRINT": "لا يوجد ملخص وردية نشطة للطباعة."
+      "NO_SUMMARY_TO_PRINT": "لا يوجد ملخص وردية نشطة للطباعة.",
+      "ORDER_SUSPENDED": "تم تعليق الطلب وإلغاء قفل السلة",
+      "FAIL_SUSPEND": "فشل تعليق الطلب",
+      "REMARKS_CLEARED": "تم مسح ملاحظات التعليق بنجاح"
     },
     "CASH_COLLECTION": {
       "SUBMIT_TITLE": "تقديم تحصيل النقد",
