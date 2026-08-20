@@ -63,7 +63,7 @@ interface CatalogProductResponseItem {
 interface CatalogResponse {
   statusCode?: number;
   message?: string;
-  data?: CatalogProductResponseItem[];
+  data?: CatalogProductResponseItem[] | any;
   total?: number;
   total_count?: number;
   count?: number;
@@ -88,6 +88,10 @@ interface ProductRow {
   category: string;
   categoryPath: string;
   categoryId: number | null;
+  categoryCode?: string;
+  brandId?: number | null;
+  brandName?: string | null;
+  brandCode?: string | null;
   manufacturer: string;
   weight: string;
   type: ProductType;
@@ -98,6 +102,23 @@ interface ProductRow {
   description: string;
   variants: CatalogVariant[];
   inventory: CatalogInventory[];
+  productTypeRaw?: string;
+  isSerialized?: boolean;
+  isBatchManaged?: boolean;
+  isSellable?: boolean;
+  isPurchasable?: boolean;
+  allowDecimalQuantity?: boolean;
+  trackInventory?: boolean;
+  taxCategoryId?: number | null;
+  taxCategoryName?: string | null;
+  taxRate?: number;
+  taxInclusive?: boolean;
+  baseUomId?: number;
+  baseUomCode?: string;
+  baseUomName?: string;
+  uomConversions?: any[];
+  prices?: any[];
+  barcodes?: any[];
 }
 
 interface SummaryCard {
@@ -197,7 +218,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     private readonly storeService: StoreService
   ) { }
 
-  public readonly pageSizeOptions: number[] = [20, 50, 100];
+  public readonly pageSizeOptions: number[] = [20, 50, 100, 200, 500];
 
   public readonly quickActions: QuickAction[] = [
     {
@@ -255,7 +276,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   public selectedStatus: ProductStatus | "All" = "All";
   public selectedType: ProductType | "All" = "All";
   public currentPage = 1;
-  public limit = 20;
+  public limit = 100;
   public isEditMode = false;
   public isLoading = false;
   public errorMessage = "";
@@ -265,6 +286,14 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   public stockUpdateErrorMessage = "";
   public selectedVariantId: number | null = null;
   public selectedStockId: number | null = null;
+  
+  // Tab & Barcode Printing State
+  public selectedDetailTab: 'inventory' | 'pricing' | 'barcodes' | 'general' | 'conversions' = 'general';
+  public isBarcodePrintModalOpen = false;
+  public barcodePrintQty = 1;
+  public barcodePrintSelectedValue = '';
+  public barcodePrintIncludePrice = true;
+  public barcodePrintIncludeName = true;
 
   private _totalProducts = 0;
   public get totalProducts(): number {
@@ -794,7 +823,136 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       void this.router.navigate(["/inventory/overview/levels"], {
         queryParams: { view: "transfer-step-1" },
       });
+    } else if (actionId === "barcode") {
+      this.openBarcodePrintModal();
     }
+  }
+
+  public openBarcodePrintModal(): void {
+    if (!this.selectedProduct) return;
+    this.isBarcodePrintModalOpen = true;
+    this.barcodePrintQty = 1;
+    this.barcodePrintIncludePrice = true;
+    this.barcodePrintIncludeName = true;
+    
+    const barcodes = this.selectedProduct.barcodes || [];
+    const primary = barcodes.find((b: any) => b.is_primary) || barcodes[0];
+    this.barcodePrintSelectedValue = primary ? primary.barcode : this.selectedProduct.sku;
+  }
+
+  public closeBarcodePrintModal(): void {
+    this.isBarcodePrintModalOpen = false;
+  }
+
+  public printBarcodeLabels(): void {
+    const printWindow = window.open("", "_blank", "width=800,height=600");
+    if (!printWindow) {
+      alert("Please allow popups to print barcodes.");
+      return;
+    }
+
+    const productName = this.selectedProduct?.name || "";
+    const priceText = this.selectedProduct?.basePrice || "";
+    const barcodeVal = this.barcodePrintSelectedValue;
+
+    let labelHtml = "";
+    for (let i = 0; i < this.barcodePrintQty; i++) {
+      labelHtml += `
+        <div class="barcode-label">
+          ${this.barcodePrintIncludeName ? `<div class="product-name">${productName}</div>` : ""}
+          <svg class="barcode-svg" data-value="${barcodeVal}"></svg>
+          ${this.barcodePrintIncludePrice ? `<div class="product-price">${priceText}</div>` : ""}
+        </div>
+      `;
+    }
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Print Barcode Labels - ${productName}</title>
+          <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+          <style>
+            @page {
+              margin: 0;
+            }
+            body {
+              font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+              margin: 0;
+              padding: 10px;
+              background: #fff;
+              display: flex;
+              flex-wrap: wrap;
+              gap: 15px;
+              justify-content: center;
+            }
+            .barcode-label {
+              width: 200px;
+              border: 1px dashed #ccc;
+              padding: 10px;
+              text-align: center;
+              box-sizing: border-box;
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              justify-content: center;
+              background: white;
+            }
+            .product-name {
+              font-size: 11px;
+              font-weight: bold;
+              margin-bottom: 4px;
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+              width: 100%;
+            }
+            .product-price {
+              font-size: 12px;
+              font-weight: bold;
+              margin-top: 4px;
+            }
+            .barcode-svg {
+              max-width: 100%;
+              height: auto;
+            }
+            @media print {
+              .barcode-label {
+                page-break-inside: avoid;
+                border: none;
+              }
+            }
+          </style>
+        </head>
+        <body>
+          ${labelHtml}
+          <script>
+            window.onload = function() {
+              const svgs = document.querySelectorAll('.barcode-svg');
+              svgs.forEach(svg => {
+                const val = svg.getAttribute('data-value');
+                try {
+                  JsBarcode(svg, val, {
+                    format: 'CODE128',
+                    width: 1.5,
+                    height: 45,
+                    fontSize: 10,
+                    margin: 2
+                  });
+                } catch(e) {
+                  console.error(e);
+                }
+              });
+              setTimeout(function() {
+                window.print();
+                window.close();
+              }, 300);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+    this.closeBarcodePrintModal();
   }
 
   public setAdjustmentAction(action: AdjustmentAction): void {
@@ -810,7 +968,14 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     if (!this.selectedProduct) {
       return "Product Details";
     }
-
+    if (this.hasVariants && this.selectedVariantId !== null) {
+      const activeVariant = this.selectedProduct.variants.find(
+        (v) => v.id === this.selectedVariantId
+      );
+      if (activeVariant) {
+        return `${activeVariant.variant_name} (${activeVariant.variant_sku})`;
+      }
+    }
     return `${this.selectedProduct.name} (${this.selectedProduct.sku})`;
   }
 
@@ -823,11 +988,52 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   public get selectedProductWeight(): string {
+    if (!this.selectedProduct) return "N/A";
+    if (this.hasVariants && this.selectedVariantId !== null) {
+      const activeVariant = this.selectedProduct.variants.find(
+        (v) => v.id === this.selectedVariantId
+      );
+      if (activeVariant) {
+        const attrs = activeVariant.variant_attributes ?? {};
+        const weightCandidate =
+          attrs["Weight"] ||
+          attrs["weight"] ||
+          attrs["Quantity"] ||
+          attrs["quantity"];
+        if (typeof weightCandidate === "string" && weightCandidate.trim().length > 0) {
+          return weightCandidate.trim();
+        }
+      }
+    }
     return this.selectedProduct?.weight ?? "N/A";
   }
 
   public get selectedProductTotalOnHand(): number {
     return this.stockByLocationRows.reduce((sum, row) => sum + row.onHand, 0);
+  }
+
+  public get selectedVariantPrices(): any[] {
+    if (!this.selectedProduct) return [];
+    const all = this.selectedProduct.prices || [];
+    if (this.selectedVariantId === null) {
+      return all;
+    }
+    const filtered = all.filter(
+      (p) => this.toNumber(p.product_variant_id) === this.selectedVariantId
+    );
+    return filtered.length > 0 ? filtered : all;
+  }
+
+  public get selectedVariantBarcodes(): any[] {
+    if (!this.selectedProduct) return [];
+    const all = this.selectedProduct.barcodes || [];
+    if (this.selectedVariantId === null) {
+      return all;
+    }
+    const filtered = all.filter(
+      (b) => this.toNumber(b.product_variant_id) === this.selectedVariantId
+    );
+    return filtered.length > 0 ? filtered : all;
   }
 
   public isLowStock(product: ProductRow): boolean {
@@ -934,10 +1140,17 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     }
 
     this.http
-      .get<CatalogResponse>(`${this.apiUrl}/api/products/catalog`, { params })
+      .get<CatalogResponse>(`${this.apiUrl}/api/products/master-catalog`, { params })
       .subscribe({
         next: (response) => {
-          const items = Array.isArray(response?.data) ? response.data : [];
+          let items: CatalogProductResponseItem[] = [];
+          if (response?.data) {
+            if (Array.isArray(response.data)) {
+              items = response.data;
+            } else if (response.data && Array.isArray((response.data as any).data)) {
+              items = (response.data as any).data;
+            }
+          }
           this.products = items.map((item) => this.mapProduct(item));
           this.updateCategoryOptions(this.products);
 
@@ -1025,6 +1238,10 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       category,
       categoryPath: category,
       categoryId,
+      categoryCode: item.category_code,
+      brandId: item.brand_id,
+      brandName: item.brand_name,
+      brandCode: item.brand_code,
       manufacturer: (item.brand_name || item.brandName || "N/A").trim(),
       weight: this.extractWeight(variants),
       type: this.inferProductType(item),
@@ -1036,6 +1253,23 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       description: item.description || "",
       variants,
       inventory,
+      productTypeRaw: item.product_type,
+      isSerialized: item.is_serialized,
+      isBatchManaged: item.is_batch_managed,
+      isSellable: item.is_sellable,
+      isPurchasable: item.is_purchasable,
+      allowDecimalQuantity: item.allow_decimal_quantity,
+      trackInventory: item.track_inventory,
+      taxCategoryId: item.tax_category_id,
+      taxCategoryName: item.tax_category_name,
+      taxRate: this.toNumber(item.tax_rate),
+      taxInclusive: item.tax_inclusive,
+      baseUomId: item.base_uom_id,
+      baseUomCode: item.base_uom_code,
+      baseUomName: item.base_uom_name,
+      uomConversions: Array.isArray(item.uom_conversions) ? item.uom_conversions : [],
+      prices: Array.isArray(item.prices) ? item.prices : [],
+      barcodes: Array.isArray(item.barcodes) ? item.barcodes : []
     };
   }
 
@@ -1059,6 +1293,14 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       const parsed = Number(candidate);
       if (Number.isFinite(parsed)) {
         return parsed;
+      }
+    }
+
+    if (Array.isArray(item.prices)) {
+      const retailPriceObj = item.prices.find((p: any) => p.is_active && String(p.price_list_code || '').toUpperCase().includes('RETAIL'))
+        || item.prices.find((p: any) => p.is_active);
+      if (retailPriceObj && Number.isFinite(Number(retailPriceObj.price))) {
+        return Number(retailPriceObj.price);
       }
     }
 
@@ -1107,6 +1349,9 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       response.count,
       response.meta?.total,
       response.pagination?.total,
+      (response.data as any)?.total_count,
+      (response.data as any)?.total,
+      (response.data as any)?.count,
     ];
 
     for (const candidate of candidates) {
@@ -1120,6 +1365,11 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   private extractHasNext(response: CatalogResponse, currentLength: number): boolean {
+    const totalPages = (response.data as any)?.total_pages || (response as any)?.total_pages;
+    if (totalPages) {
+      return this.currentPage < totalPages;
+    }
+
     const explicitCandidates = [
       response.has_next,
       response.hasNext,
@@ -1127,6 +1377,8 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       response.meta?.hasNext,
       response.pagination?.has_next,
       response.pagination?.hasNext,
+      (response.data as any)?.has_next,
+      (response.data as any)?.hasNext,
     ];
 
     for (const candidate of explicitCandidates) {

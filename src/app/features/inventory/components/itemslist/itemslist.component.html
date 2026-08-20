@@ -66,6 +66,7 @@
               <th class="px-4 py-3 font-semibold">{{ 'ITEMS_LIST.TABLE.PRODUCT_NAME' | translate }}</th>
               <th class="px-4 py-3 font-semibold">{{ 'ITEMS_LIST.TABLE.CATEGORY' | translate }}</th>
               <th class="px-4 py-3 font-semibold">{{ 'ITEMS_LIST.TABLE.TYPE' | translate }}</th>
+              <th class="px-4 py-3 font-semibold">{{ 'ITEMS_LIST.TABLE.BASE_UOM' | translate }}</th>
               <th class="px-4 py-3 font-semibold">{{ 'ITEMS_LIST.TABLE.BASE_PRICE' | translate }}</th>
               <th class="px-4 py-3 font-semibold">{{ 'ITEMS_LIST.TABLE.STOCK' | translate }}</th>
               <th class="px-4 py-3 font-semibold">{{ 'ITEMS_LIST.TABLE.STATUS' | translate }}</th>
@@ -75,13 +76,13 @@
 
           <tbody class="divide-y divide-[#eaecf0]">
             <tr *ngIf="isLoading">
-              <td colspan="8" class="px-4 py-8 text-center text-sm font-medium text-[#98a2b3]">
+              <td colspan="9" class="px-4 py-8 text-center text-sm font-medium text-[#98a2b3]">
                 {{ 'ITEMS_LIST.TABLE.LOADING' | translate }}
               </td>
             </tr>
 
             <tr *ngIf="!isLoading && errorMessage">
-              <td colspan="8" class="px-4 py-8 text-center text-sm font-medium text-[#ef4444]">
+              <td colspan="9" class="px-4 py-8 text-center text-sm font-medium text-[#ef4444]">
                 {{ errorMessage }}
               </td>
             </tr>
@@ -100,6 +101,7 @@
                   </span>
                 </td>
                 <td class="px-4 py-3 text-[#475467]">{{ product.type }}</td>
+                <td class="px-4 py-3 text-[#475467]">{{ product.baseUomCode || product.baseUomName || 'N/A' }}</td>
                 <td class="px-4 py-3 font-semibold text-[#101828]">{{ product.basePrice }}</td>
                 <td class="px-4 py-3 font-semibold"
                   [ngClass]="isLowStock(product) ? 'text-[#ef4444]' : 'text-[var(--color-selectedobj)]'">
@@ -120,15 +122,21 @@
                   </span>
                 </td>
                 <td class="px-4 py-3">
-                  <div class="flex items-center justify-center gap-3 text-[#98a2b3]">
-                    <button type="button" (click)="openEditView(product)" class="hover:text-[var(--color-selectedobj)]">
-                      <i class="fa fa-eye"></i>
+                  <div class="flex items-center justify-center gap-1.5">
+                    <button type="button" (click)="openEditView(product)"
+                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#e4e7ec] bg-white text-[#475467] hover:bg-[#f9fafb] hover:text-[var(--color-selectedobj)] transition-colors shadow-sm cursor-pointer"
+                            title="View Details">
+                      <i class="fas fa-eye text-xs"></i>
                     </button>
-                    <button type="button" (click)="openEditView(product)" class="hover:text-[var(--color-selectedobj)]">
-                      <i class="fa fa-edit"></i>
+                    <button type="button" (click)="openEditView(product)"
+                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#e4e7ec] bg-white text-[#475467] hover:bg-[#f9fafb] hover:text-[var(--color-selectedobj)] transition-colors shadow-sm cursor-pointer"
+                            title="Edit Product">
+                      <i class="fas fa-edit text-xs"></i>
                     </button>
-                    <button type="button" class="hover:text-[var(--color-selectedobj)]">
-                      <i class="fa fa-copy"></i>
+                    <button type="button"
+                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#e4e7ec] bg-white text-[#475467] hover:bg-[#f9fafb] hover:text-[var(--color-selectedobj)] transition-colors shadow-sm cursor-pointer"
+                            title="Copy Product">
+                      <i class="fas fa-copy text-xs"></i>
                     </button>
                   </div>
                 </td>
@@ -136,7 +144,7 @@
             </ng-container>
 
             <tr *ngIf="!isLoading && !errorMessage && filteredProducts.length === 0">
-              <td colspan="8" class="px-4 py-8 text-center text-sm font-medium text-[#98a2b3]">
+              <td colspan="9" class="px-4 py-8 text-center text-sm font-medium text-[#98a2b3]">
                 {{ 'ITEMS_LIST.TABLE.NO_PRODUCTS' | translate }}
               </td>
             </tr>
@@ -298,8 +306,81 @@
         <p class="mt-1 text-xs font-medium text-[#667085]">{{ card.subtitle | translate }}</p>
       </div>
     </div>
+    <!-- Detail Tab Cards -->
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 mt-2">
+      <!-- Card 1: General Specifications -->
+      <div (click)="selectedDetailTab = 'general'"
+           class="cursor-pointer rounded-xl border p-4 transition-all duration-200 flex items-start gap-3 select-none"
+           [ngClass]="selectedDetailTab === 'general' ? 'border-[var(--color-selectedobj)] bg-[var(--color-selectedobj)]/5 shadow-sm' : 'border-[#e4e7ec] bg-white hover:bg-[#f9fafb]'">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-lg animate-pulse"
+             [ngClass]="selectedDetailTab === 'general' ? 'bg-[var(--color-selectedobj)] text-white' : 'bg-gray-100 text-[#667085]'">
+          <i class="fa fa-list-alt"></i>
+        </div>
+        <div>
+          <h5 class="text-sm font-bold text-[#101828]">General Specifications</h5>
+          <p class="text-xs text-[#667085] mt-0.5">Product settings & description</p>
+        </div>
+      </div>
 
-    <div class="grid grid-cols-1 gap-4 xl:grid-cols-12">
+      <!-- Card 2: Pricing Details -->
+      <div (click)="selectedDetailTab = 'pricing'"
+           class="cursor-pointer rounded-xl border p-4 transition-all duration-200 flex items-start gap-3 select-none"
+           [ngClass]="selectedDetailTab === 'pricing' ? 'border-[var(--color-selectedobj)] bg-[var(--color-selectedobj)]/5 shadow-sm' : 'border-[#e4e7ec] bg-white hover:bg-[#f9fafb]'">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-lg animate-pulse"
+             [ngClass]="selectedDetailTab === 'pricing' ? 'bg-[var(--color-selectedobj)] text-white' : 'bg-gray-100 text-[#667085]'">
+          <i class="fa fa-money"></i>
+        </div>
+        <div>
+          <h5 class="text-sm font-bold text-[#101828]">Pricing Catalog</h5>
+          <p class="text-xs text-[#667085] mt-0.5">Base price & price lists</p>
+        </div>
+      </div>
+
+      <!-- Card 3: Barcodes -->
+      <div (click)="selectedDetailTab = 'barcodes'"
+           class="cursor-pointer rounded-xl border p-4 transition-all duration-200 flex items-start gap-3 select-none"
+           [ngClass]="selectedDetailTab === 'barcodes' ? 'border-[var(--color-selectedobj)] bg-[var(--color-selectedobj)]/5 shadow-sm' : 'border-[#e4e7ec] bg-white hover:bg-[#f9fafb]'">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-lg animate-pulse"
+             [ngClass]="selectedDetailTab === 'barcodes' ? 'bg-[var(--color-selectedobj)] text-white' : 'bg-gray-100 text-[#667085]'">
+          <i class="fa fa-barcode"></i>
+        </div>
+        <div>
+          <h5 class="text-sm font-bold text-[#101828]">Barcodes</h5>
+          <p class="text-xs text-[#667085] mt-0.5">Primary & variant barcodes</p>
+        </div>
+      </div>
+
+      <!-- Card 4: UOM Conversions -->
+      <div (click)="selectedDetailTab = 'conversions'"
+           class="cursor-pointer rounded-xl border p-4 transition-all duration-200 flex items-start gap-3 select-none"
+           [ngClass]="selectedDetailTab === 'conversions' ? 'border-[var(--color-selectedobj)] bg-[var(--color-selectedobj)]/5 shadow-sm' : 'border-[#e4e7ec] bg-white hover:bg-[#f9fafb]'">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-lg animate-pulse"
+             [ngClass]="selectedDetailTab === 'conversions' ? 'bg-[var(--color-selectedobj)] text-white' : 'bg-gray-100 text-[#667085]'">
+          <i class="fa fa-balance-scale"></i>
+        </div>
+        <div>
+          <h5 class="text-sm font-bold text-[#101828]">UOM Conversions</h5>
+          <p class="text-xs text-[#667085] mt-0.5">Unit of measure conversions</p>
+        </div>
+      </div>
+
+      <!-- Card 5: Inventory Details -->
+      <div (click)="selectedDetailTab = 'inventory'"
+           class="cursor-pointer rounded-xl border p-4 transition-all duration-200 flex items-start gap-3 select-none"
+           [ngClass]="selectedDetailTab === 'inventory' ? 'border-[var(--color-selectedobj)] bg-[var(--color-selectedobj)]/5 shadow-sm' : 'border-[#e4e7ec] bg-white hover:bg-[#f9fafb]'">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-lg animate-pulse"
+             [ngClass]="selectedDetailTab === 'inventory' ? 'bg-[var(--color-selectedobj)] text-white' : 'bg-gray-100 text-[#667085]'">
+          <i class="fa fa-cubes"></i>
+        </div>
+        <div>
+          <h5 class="text-sm font-bold text-[#101828]">Inventory Details</h5>
+          <p class="text-xs text-[#667085] mt-0.5">Stock by location & adjustment</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inventory Tab Content -->
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-12 mt-2 animate-fadeIn" *ngIf="selectedDetailTab === 'inventory'">
       <div class="overflow-hidden rounded-xl border border-[#e4e7ec] bg-white xl:col-span-9">
         <div class="flex items-center justify-between border-b border-[#eaecf0] px-4 py-3">
           <h4 class="text-base font-bold text-[#101828]">
@@ -471,6 +552,222 @@
       </div>
     </div>
 
+    <!-- Pricing Tab Content -->
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-12 mt-2 animate-fadeIn" *ngIf="selectedDetailTab === 'pricing'">
+      <div class="xl:col-span-8 rounded-xl border border-[#e4e7ec] bg-white p-5 space-y-4">
+        <h4 class="text-base font-bold text-[#101828] border-b border-[#eaecf0] pb-2">
+          Pricing Catalog
+        </h4>
+        <div class="divide-y divide-[#eaecf0]">
+          <div *ngFor="let price of selectedVariantPrices" class="py-3 flex items-center justify-between">
+            <div>
+              <p class="text-sm font-bold text-[#101828]">{{ price.price_list_name }}</p>
+              <p class="text-xs text-[#667085] mt-0.5">
+                UOM: {{ price.uom_code }} ({{ price.uom_name }})
+                <span class="mx-1.5" *ngIf="price.min_quantity">|</span>
+                <span *ngIf="price.min_quantity">Min Qty: {{ price.min_quantity }}</span>
+              </p>
+              <p class="text-xs text-orange-600 mt-1" *ngIf="price.valid_from || price.valid_to">
+                <i class="fa fa-calendar mr-1"></i>Promo period: {{ price.valid_from || 'Always' }} to {{ price.valid_to || 'Always' }}
+              </p>
+            </div>
+            <div class="text-right">
+              <span class="text-lg font-bold text-[var(--color-selectedobj)]">
+                {{ price.price | number:'1.2-2' }} SAR
+              </span>
+              <span *ngIf="!price.is_active" class="block text-[10px] uppercase tracking-wider text-red-500 font-bold mt-1">Inactive</span>
+            </div>
+          </div>
+          <div *ngIf="!selectedVariantPrices?.length" class="text-center text-sm text-[#98a2b3] py-8">
+            No prices configured for this product.
+          </div>
+        </div>
+      </div>
+      
+      <div class="xl:col-span-4 rounded-xl border border-[#e4e7ec] bg-white p-5 space-y-4">
+        <h4 class="text-base font-bold text-[#101828] border-b border-[#eaecf0] pb-2">
+          Tax Info & Summary
+        </h4>
+        <div class="space-y-4">
+          <div class="p-3 bg-[#f9fafb] rounded-lg border border-[#e4e7ec]">
+            <span class="text-xs text-[#98a2b3] uppercase font-bold tracking-wider">Base Selling Price</span>
+            <p class="text-2xl font-bold text-[#101828] mt-1">{{ selectedProduct?.basePrice }}</p>
+          </div>
+          <div class="space-y-2 text-sm">
+            <div class="flex justify-between">
+              <span class="text-[#667085]">Tax Category:</span>
+              <span class="font-semibold text-[#101828]">{{ selectedProduct?.taxCategoryName || 'Standard VAT' }}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#667085]">Tax Rate:</span>
+              <span class="font-semibold text-[#101828]">{{ selectedProduct?.taxRate || 0 }}%</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#667085]">Tax Treatment:</span>
+              <span class="font-semibold text-[#101828]">{{ selectedProduct?.taxInclusive ? 'Inclusive (VAT Inc)' : 'Exclusive (VAT Extra)' }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Barcodes Tab Content -->
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-12 mt-2 animate-fadeIn" *ngIf="selectedDetailTab === 'barcodes'">
+      <div class="xl:col-span-8 rounded-xl border border-[#e4e7ec] bg-white p-5 space-y-4">
+        <h4 class="text-base font-bold text-[#101828] border-b border-[#eaecf0] pb-2">
+          Registered Barcodes
+        </h4>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div *ngFor="let barcode of selectedVariantBarcodes" class="flex items-center justify-between border border-[#e4e7ec] rounded-xl p-4 bg-[#f9fafb]">
+            <div class="flex items-center gap-3">
+              <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100 text-lg text-[#667085]">
+                <i class="fa fa-barcode"></i>
+              </div>
+              <div>
+                <p class="text-sm font-bold text-[#101828]">{{ barcode.barcode }}</p>
+                <p class="text-xs text-[#667085]">{{ barcode.barcode_type }}</p>
+              </div>
+            </div>
+            <span *ngIf="barcode.is_primary" class="inline-flex rounded bg-[var(--color-selectedobj)]/10 px-2 py-0.5 text-xs font-bold text-[var(--color-selectedobj)] uppercase">
+              Primary
+            </span>
+          </div>
+          <div *ngIf="!selectedVariantBarcodes?.length" class="sm:col-span-2 text-center text-sm text-[#98a2b3] py-8">
+            No barcodes registered for this product.
+          </div>
+        </div>
+      </div>
+      
+      <div class="xl:col-span-4 rounded-xl border border-[#e4e7ec] bg-white p-5 space-y-4">
+        <h4 class="text-base font-bold text-[#101828] border-b border-[#eaecf0] pb-2">
+          UOM & Weights
+        </h4>
+        <div class="space-y-4">
+          <div class="p-3 bg-[#f9fafb] rounded-lg border border-[#e4e7ec]">
+            <span class="text-xs text-[#98a2b3] uppercase font-bold tracking-wider">Base UOM</span>
+            <p class="text-lg font-bold text-[#101828] mt-1">{{ selectedProduct?.baseUomName || 'N/A' }} <span class="text-sm text-[#667085] font-normal">({{ selectedProduct?.baseUomCode || 'N/A' }})</span></p>
+          </div>
+          <div class="p-3 bg-[#f9fafb] rounded-lg border border-[#e4e7ec]">
+            <span class="text-xs text-[#98a2b3] uppercase font-bold tracking-wider">Product Weight</span>
+            <p class="text-lg font-bold text-[#101828] mt-1">{{ selectedProductWeight }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- UOM Conversions Tab Content -->
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-12 mt-2 animate-fadeIn" *ngIf="selectedDetailTab === 'conversions'">
+      <div class="xl:col-span-8 rounded-xl border border-[#e4e7ec] bg-white p-5 space-y-4">
+        <h4 class="text-base font-bold text-[#101828] border-b border-[#eaecf0] pb-2">
+          UOM Conversions List
+        </h4>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div *ngFor="let conv of selectedProduct?.uomConversions" class="flex items-center justify-between border border-[#e4e7ec] rounded-xl p-4 bg-[#f9fafb]">
+            <div>
+              <p class="text-sm font-bold text-[#101828]">1 {{ conv.from_uom_name }} ({{ conv.from_uom_code }})</p>
+              <p class="text-xs text-[#667085] mt-1">Factor: {{ conv.conversion_factor }}</p>
+            </div>
+            <div class="text-right">
+              <p class="text-sm font-bold text-[var(--color-selectedobj)]">= {{ conv.conversion_factor }} {{ conv.to_uom_name || conv.to_uom_code }}</p>
+              <span *ngIf="conv.is_default" class="inline-flex rounded bg-green-50 border border-green-200 px-2 py-0.5 text-xs font-bold text-green-700 mt-1.5">Default</span>
+            </div>
+          </div>
+          <div *ngIf="!selectedProduct?.uomConversions?.length" class="sm:col-span-2 text-center text-sm text-[#98a2b3] py-8">
+            No UOM conversions configured for this product.
+          </div>
+        </div>
+      </div>
+      
+      <div class="xl:col-span-4 rounded-xl border border-[#e4e7ec] bg-white p-5 space-y-4">
+        <h4 class="text-base font-bold text-[#101828] border-b border-[#eaecf0] pb-2">
+          Base UOM Details
+        </h4>
+        <div class="space-y-4">
+          <div class="p-3 bg-[#f9fafb] rounded-lg border border-[#e4e7ec]">
+            <span class="text-xs text-[#98a2b3] uppercase font-bold tracking-wider">Base Unit of Measure</span>
+            <p class="text-lg font-bold text-[#101828] mt-1">{{ selectedProduct?.baseUomName || 'N/A' }} <span class="text-sm text-[#667085] font-normal">({{ selectedProduct?.baseUomCode || 'N/A' }})</span></p>
+          </div>
+          <p class="text-xs text-[#667085] leading-relaxed">
+            The Base Unit of Measure (UOM) is the primary unit used to track stock levels and operations. All conversions scale from this unit.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- General Specifications Tab Content -->
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-12 mt-2 animate-fadeIn" *ngIf="selectedDetailTab === 'general'">
+      <div class="overflow-hidden rounded-xl border border-[#e4e7ec] bg-white xl:col-span-12 p-5 space-y-6">
+        <h4 class="text-base font-bold text-[#101828] border-b border-[#eaecf0] pb-2">
+          Product Details & Specifications
+        </h4>
+        
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+          <div class="sm:col-span-2 md:col-span-3">
+            <span class="text-xs font-semibold text-[#98a2b3] uppercase tracking-wider block">Description</span>
+            <p class="text-sm font-medium text-[#344054] mt-1">{{ selectedProduct?.description || 'No description provided.' }}</p>
+          </div>
+          <div>
+            <span class="text-xs font-semibold text-[#98a2b3] uppercase tracking-wider block">Product Type</span>
+            <p class="text-sm font-medium text-[#344054] mt-1 uppercase">{{ selectedProduct?.productTypeRaw || selectedProduct?.type }}</p>
+          </div>
+          <div>
+            <span class="text-xs font-semibold text-[#98a2b3] uppercase tracking-wider block">Base UOM</span>
+            <p class="text-sm font-medium text-[#344054] mt-1">{{ selectedProduct?.baseUomName || 'N/A' }} <span class="text-[#98a2b3]" *ngIf="selectedProduct?.baseUomCode">({{ selectedProduct?.baseUomCode }})</span></p>
+          </div>
+          <div>
+            <span class="text-xs font-semibold text-[#98a2b3] uppercase tracking-wider block">Category Code</span>
+            <p class="text-sm font-medium text-[#344054] mt-1">{{ selectedProduct?.categoryCode || 'N/A' }}</p>
+          </div>
+          <div>
+            <span class="text-xs font-semibold text-[#98a2b3] uppercase tracking-wider block">Brand / Brand Code</span>
+            <p class="text-sm font-medium text-[#344054] mt-1">
+              {{ selectedProduct?.brandName || 'N/A' }}
+              <span class="text-[#98a2b3]" *ngIf="selectedProduct?.brandCode">({{ selectedProduct?.brandCode }})</span>
+            </p>
+          </div>
+          <div>
+            <span class="text-xs font-semibold text-[#98a2b3] uppercase tracking-wider block">Weight / Mass</span>
+            <p class="text-sm font-medium text-[#344054] mt-1">{{ selectedProductWeight || 'N/A' }}</p>
+          </div>
+        </div>
+
+        <div class="border-t border-[#eaecf0] pt-4">
+          <span class="text-xs font-semibold text-[#98a2b3] uppercase tracking-wider block mb-3">System & Inventory Settings</span>
+          <div class="flex flex-wrap gap-2">
+            <span class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold border"
+                  [ngClass]="selectedProduct?.isSerialized ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-gray-50 text-gray-500 border-gray-200'">
+              <i class="fa" [ngClass]="selectedProduct?.isSerialized ? 'fa-check-circle text-blue-500' : 'fa-times-circle text-gray-400'"></i>
+              Serialized Product
+            </span>
+            <span class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold border"
+                  [ngClass]="selectedProduct?.isBatchManaged ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-gray-50 text-gray-500 border-gray-200'">
+              <i class="fa" [ngClass]="selectedProduct?.isBatchManaged ? 'fa-check-circle text-blue-500' : 'fa-times-circle text-gray-400'"></i>
+              Batch Managed
+            </span>
+            <span class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold border"
+                  [ngClass]="selectedProduct?.isSellable ? 'bg-green-50 text-green-700 border-green-200' : 'bg-red-50 text-red-700 border-red-200'">
+              <i class="fa" [ngClass]="selectedProduct?.isSellable ? 'fa-check-circle text-green-500' : 'fa-times-circle text-red-400'"></i>
+              Sellable
+            </span>
+            <span class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold border"
+                  [ngClass]="selectedProduct?.isPurchasable ? 'bg-green-50 text-green-700 border-green-200' : 'bg-red-50 text-red-700 border-red-200'">
+              <i class="fa" [ngClass]="selectedProduct?.isPurchasable ? 'fa-check-circle text-green-500' : 'fa-times-circle text-red-400'"></i>
+              Purchasable
+            </span>
+            <span class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold border"
+                  [ngClass]="selectedProduct?.allowDecimalQuantity ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-gray-50 text-gray-500 border-gray-200'">
+              <i class="fa" [ngClass]="selectedProduct?.allowDecimalQuantity ? 'fa-check-circle text-purple-500' : 'fa-times-circle text-gray-400'"></i>
+              Allow Decimal Quantity
+            </span>
+            <span class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold border"
+                  [ngClass]="selectedProduct?.trackInventory ? 'bg-green-50 text-green-700 border-green-200' : 'bg-gray-50 text-gray-500 border-gray-200'">
+              <i class="fa" [ngClass]="selectedProduct?.trackInventory ? 'fa-check-circle text-green-500' : 'fa-times-circle text-gray-400'"></i>
+              Track Inventory
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
     <div *ngIf="isUpdateStockModalOpen"
       class="fixed inset-0 z-50 flex items-center justify-center bg-[#101828]/60 px-3 py-4"
       (click)="closeUpdateStockModal()">
@@ -720,6 +1017,70 @@
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Barcode Print Dialog Modal -->
+    <div *ngIf="isBarcodePrintModalOpen"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-[#101828]/60 px-3 py-4"
+      (click)="closeBarcodePrintModal()">
+      <div class="w-full max-w-md overflow-hidden rounded-xl border border-[#d0d5dd] bg-white shadow-2xl"
+        (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between bg-[#1d2939] px-5 py-3 text-white">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex h-6 w-6 items-center justify-center rounded bg-[var(--color-selectedobj)] text-xs">
+              <i class="fa fa-barcode animate-pulse"></i>
+            </span>
+            <h5 class="text-sm font-semibold">Print Barcode Labels</h5>
+          </div>
+          <button type="button" (click)="closeBarcodePrintModal()"
+            class="text-[#98a2b3] transition-colors hover:text-white">
+            <i class="fa fa-times text-base"></i>
+          </button>
+        </div>
+
+        <div class="space-y-4 p-5">
+          <div>
+            <label class="text-xs font-semibold text-[#344054] block mb-1">Select Barcode / Value</label>
+            <select [(ngModel)]="barcodePrintSelectedValue"
+              class="h-10 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]">
+              <option *ngFor="let barcode of selectedVariantBarcodes" [value]="barcode.barcode">
+                {{ barcode.barcode }} ({{ barcode.barcode_type }}) {{ barcode.is_primary ? '- Primary' : '' }}
+              </option>
+              <option [value]="selectedProduct?.sku">
+                {{ selectedProduct?.sku }} (Product SKU)
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label class="text-xs font-semibold text-[#344054] block mb-1">Number of Labels (Copies)</label>
+            <input type="number" min="1" max="100" [(ngModel)]="barcodePrintQty"
+              class="h-10 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]" />
+          </div>
+
+          <div class="space-y-2 pt-1">
+            <label class="flex items-center gap-2 text-xs font-semibold text-[#344054] cursor-pointer">
+              <input type="checkbox" [(ngModel)]="barcodePrintIncludeName" class="rounded border-[#d0d5dd] text-[var(--color-selectedobj)] focus:ring-[var(--color-selectedobj)]" />
+              Include Product Name on Label
+            </label>
+            <label class="flex items-center gap-2 text-xs font-semibold text-[#344054] cursor-pointer">
+              <input type="checkbox" [(ngModel)]="barcodePrintIncludePrice" class="rounded border-[#d0d5dd] text-[var(--color-selectedobj)] focus:ring-[var(--color-selectedobj)]" />
+              Include Base Price on Label
+            </label>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-4 border-t border-[#eaecf0]">
+            <button type="button" (click)="closeBarcodePrintModal()"
+              class="rounded-md border border-[#d0d5dd] bg-white px-4 py-2 text-sm font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb]">
+              Cancel
+            </button>
+            <button type="button" (click)="printBarcodeLabels()"
+              class="rounded-md bg-[var(--color-selectedobj)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90">
+              <i class="fa fa-print mr-1"></i> Print Labels
+            </button>
           </div>
         </div>
       </div>
