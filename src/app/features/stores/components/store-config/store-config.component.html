@@ -561,11 +561,46 @@
 
         <!-- Settings Tab -->
         <div *ngIf="activeTab === 'Settings'">
-          <div class="mx-auto mt-6">
-            <app-accordion
-              [items]="settings"
-              [showSwitch]="true"
-            ></app-accordion>
+                          <div class="py-4">
+            <h3 class="mb-4 text-lg font-semibold">Store Settings</h3>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <!-- Draft Settings -->
+              <div class="rounded-xl border border-slate-100 bg-slate-50 p-5 shadow-sm">
+                <h4 class="mb-4 text-sm font-bold text-slate-700">
+                  <i class="fa-solid fa-file-pen mr-2 text-primary"></i>Draft Orders
+                </h4>
+                <div class="space-y-4">
+                  <div class="flex items-center justify-between">
+                    <div>
+                      <p class="text-sm font-semibold text-slate-800">Enable Drafts</p>
+                    </div>
+                    <label class="relative inline-flex cursor-pointer items-center">
+                      <input type="checkbox" class="peer sr-only" [(ngModel)]="selectedStore!.metadata!.draft_settings!.enabled" name="draft_enabled" />
+                      <div class="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-primary peer-checked:after:translate-x-full peer-checked:after:border-white"></div>
+                    </label>
+                  </div>
+                  <div class="form-group mb-0" [class.opacity-50]="!selectedStore!.metadata!.draft_settings!.enabled">
+                    <label class="text-xs font-semibold">Max Draft Limit</label>
+                    <input class="input general-input" type="number" [(ngModel)]="selectedStore!.metadata!.draft_settings!.max_limit" name="draft_limit" [disabled]="!selectedStore!.metadata!.draft_settings!.enabled" min="1" required />
+                  </div>
+                  <div class="form-group mb-0" [class.opacity-50]="!selectedStore!.metadata!.draft_settings!.enabled">
+                    <label class="text-xs font-semibold">Expiry Duration (Hours)</label>
+                    <input class="input general-input" type="number" [(ngModel)]="selectedStore!.metadata!.draft_settings!.expiry_hours" name="draft_expiry" [disabled]="!selectedStore!.metadata!.draft_settings!.enabled" min="1" required />
+                  </div>
+                </div>
+              </div>
+              <!-- Other Settings (Placeholder) -->
+              <div class="rounded-xl border border-slate-100 bg-slate-50 p-5 shadow-sm">
+                <h4 class="mb-4 text-sm font-bold text-slate-700">
+                  <i class="fas fa-cogs mr-2 text-primary"></i>Advanced Settings
+                </h4>
+                <app-accordion
+                  [items]="settings"
+                  [showSwitch]="true"
+                ></app-accordion>
+              </div>
+            </div>
           </div>
         </div>
       </div>

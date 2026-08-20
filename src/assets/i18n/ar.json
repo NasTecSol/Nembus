@@ -881,7 +881,9 @@
     "ADD_OUTSTANDING_BALANCE": "الرصيد المستحق",
     "ADD_LOYALTY_POINTS": "نقاط الولاء",
     "ADD_SAVE": "إضافة عميل",
-    "ADD_SAVING": "جارٍ إضافة العميل..."
+    "ADD_SAVING": "جارٍ إضافة العميل...",
+    "TAX_ID": "الرقم الضريبي",
+    "TAX_ID_PLACEHOLDER": "أدخل الرقم الضريبي"
   },
   "role_builder.title": "منشئ الأدوار",
   "role_builder.subtitle": "إنشاء أدوار مخصصة مع أذونات محددة",

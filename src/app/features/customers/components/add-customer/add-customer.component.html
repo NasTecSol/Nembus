@@ -119,6 +119,23 @@
           </div>
         </div>
 
+        <!-- Tax ID -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ 'CUSTOMERS.TAX_ID' | translate }}
+          </label>
+          <div class="relative">
+            <i class="fa fa-id-card pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs"></i>
+            <input
+              type="text"
+              name="tax_number"
+              [(ngModel)]="tax_id"
+              [placeholder]="'CUSTOMERS.TAX_ID_PLACEHOLDER' | translate"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] pl-8 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            />
+          </div>
+        </div>
+
         <!-- Address -->
         <div class="form-group mt-0 md:col-span-2 lg:col-span-3">
           <label class="mb-1.5 block text-sm">

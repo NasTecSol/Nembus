@@ -37,6 +37,11 @@ interface Store {
     address_3?: string;
     payment_options?: any[];
     price_lists?: any[];
+    draft_settings?: {
+      enabled: boolean;
+      max_limit: number;
+      expiry_hours: number;
+    };
     [key: string]: any;
   };
 }
@@ -157,11 +162,8 @@ export class StoreConfigComponent implements OnInit, OnDestroy {
 
   public availablePaymentOptions = [
     { id: 'cash', name: 'Cash', icon: 'fa-money-bill', enabled: false },
-    { id: 'credit_card', name: 'Credit Card', icon: 'fa-credit-card', enabled: false },
-    { id: 'debit_card', name: 'Debit Card', icon: 'fa-credit-card', enabled: false },
-    { id: 'mobile_wallet', name: 'Mobile Wallet', icon: 'fa-mobile-alt', enabled: false },
-    { id: 'bank_transfer', name: 'Bank Transfer', icon: 'fa-university', enabled: false },
-    { id: 'check', name: 'Check', icon: 'fa-file-invoice-dollar', enabled: false },
+    { id: 'card', name: 'Card', icon: 'fa-credit-card', enabled: false },
+    { id: 'split_payment', name: 'Split Payment', icon: 'fa-columns', enabled: false },
   ];
 
   public newPOSTerminal = {
@@ -275,6 +277,13 @@ export class StoreConfigComponent implements OnInit, OnDestroy {
         }
         if (!this.selectedStore.metadata.price_lists) {
           this.selectedStore.metadata.price_lists = [];
+          }
+        if (!this.selectedStore.metadata.draft_settings) {
+          this.selectedStore.metadata.draft_settings = {
+            enabled: false,
+            max_limit: 10,
+            expiry_hours: 2
+          };
         }
       }
     
