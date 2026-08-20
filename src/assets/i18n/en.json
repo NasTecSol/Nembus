@@ -2029,6 +2029,7 @@
       "PRODUCT_NAME": "Product Name",
       "CATEGORY": "Category",
       "TYPE": "Type",
+      "BASE_UOM": "Base UOM",
       "BASE_PRICE": "Base Price",
       "STOCK": "Stock",
       "STATUS": "Status",
