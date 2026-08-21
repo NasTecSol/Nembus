@@ -295,6 +295,24 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   public barcodePrintIncludePrice = true;
   public barcodePrintIncludeName = true;
 
+  // Edit forms states
+  public activePriceLists: any[] = [];
+  public activeUoms: any[] = [];
+  public readonly defaultUomCodes = ['EA', 'KG', 'PCS', 'BOX', 'CTN', 'PK', 'DZ'];
+  public newBarcodeValue = "";
+  public newBarcodeType = "EAN13";
+  public newBarcodeIsPrimary = false;
+  
+  public newPriceValue: number | null = null;
+  public newPriceListId: number | null = null;
+  public newPriceUomCode = "EA";
+  public newPriceMinQuantity = 1;
+  public newPriceValidFrom = "";
+  public newPriceValidTo = "";
+  
+  public editingPriceId: number | null = null;
+  public editingPriceValue: number | null = null;
+
   private _totalProducts = 0;
   public get totalProducts(): number {
     return this._totalProducts;
@@ -337,6 +355,8 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       this.currentPage = 1;
       this.fetchProducts(store);
     });
+    this.fetchActivePriceLists();
+    this.fetchActiveUoms();
   }
 
   ngOnDestroy(): void {
@@ -1815,5 +1835,146 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     const hour = String(date.getHours()).padStart(2, "0");
     const minute = String(date.getMinutes()).padStart(2, "0");
     return `${year}-${month}-${day} ${hour}:${minute}`;
+  }
+
+  public fetchActivePriceLists(): void {
+    this.http.get<any>(`${this.apiUrl}/api/price-lists/active`).subscribe({
+      next: (res) => {
+        this.activePriceLists = Array.isArray(res) ? res : (res?.data || []);
+        if (this.activePriceLists.length > 0 && !this.newPriceListId) {
+          this.newPriceListId = this.activePriceLists[0].id;
+        }
+      },
+      error: (err) => console.error("Error fetching active price lists:", err)
+    });
+  }
+
+  public fetchActiveUoms(): void {
+    this.http.get<any>(`${this.apiUrl}/api/uoms`).subscribe({
+      next: (res) => {
+        this.activeUoms = Array.isArray(res) ? res : (res?.data || []);
+      },
+      error: (err) => console.error("Error fetching active UOMs:", err)
+    });
+  }
+
+  public addBarcode(): void {
+    if (!this.selectedProduct || !this.newBarcodeValue.trim()) return;
+
+    const payload = {
+      barcode: this.newBarcodeValue.trim(),
+      barcode_type: this.newBarcodeType,
+      is_primary: this.newBarcodeIsPrimary,
+      metadata: {},
+      product_id: this.selectedProduct.id,
+      product_variant_id: this.selectedVariantId
+    };
+
+    this.http.post(`${this.apiUrl}/api/product-barcodes`, payload).subscribe({
+      next: () => {
+        this.newBarcodeValue = "";
+        this.newBarcodeIsPrimary = false;
+        this.fetchProducts();
+      },
+      error: (err) => {
+        console.error("Failed to add barcode:", err);
+        alert("Failed to add barcode. Please try again.");
+      }
+    });
+  }
+
+  public deleteBarcode(id: number): void {
+    if (!confirm("Are you sure you want to delete this barcode?")) return;
+
+    this.http.delete(`${this.apiUrl}/api/product-barcodes/${id}`).subscribe({
+      next: () => {
+        this.fetchProducts();
+      },
+      error: (err) => {
+        console.error("Failed to delete barcode:", err);
+        alert("Failed to delete barcode. Please try again.");
+      }
+    });
+  }
+
+  public startEditPrice(priceItem: any): void {
+    this.editingPriceId = priceItem.id;
+    this.editingPriceValue = priceItem.price;
+  }
+
+  public cancelEditPrice(): void {
+    this.editingPriceId = null;
+    this.editingPriceValue = null;
+  }
+
+  public saveEditPrice(priceItem: any): void {
+    if (this.editingPriceValue === null || this.editingPriceValue < 0) return;
+
+    const payload = {
+      price: Number(this.editingPriceValue),
+      price_list_id: priceItem.price_list_id,
+      uom_code: priceItem.uom_code,
+      min_quantity: priceItem.min_quantity,
+      valid_from: priceItem.valid_from,
+      valid_to: priceItem.valid_to,
+      is_active: priceItem.is_active,
+      product_id: priceItem.product_id,
+      product_variant_id: priceItem.product_variant_id
+    };
+
+    this.http.put(`${this.apiUrl}/api/product-prices/${priceItem.id}`, payload).subscribe({
+      next: () => {
+        this.cancelEditPrice();
+        this.fetchProducts();
+      },
+      error: (err) => {
+        console.error("Failed to update price:", err);
+        alert("Failed to update price. Please try again.");
+      }
+    });
+  }
+
+  public deletePrice(id: number): void {
+    if (!confirm("Are you sure you want to delete this price list entry?")) return;
+
+    this.http.delete(`${this.apiUrl}/api/product-prices/${id}`).subscribe({
+      next: () => {
+        this.fetchProducts();
+      },
+      error: (err) => {
+        console.error("Failed to delete price:", err);
+        alert("Failed to delete price. Please try again.");
+      }
+    });
+  }
+
+  public addPrice(): void {
+    if (!this.selectedProduct || this.newPriceValue === null || this.newPriceValue < 0 || !this.newPriceListId) return;
+
+    const payload = {
+      price: Number(this.newPriceValue),
+      price_list_id: Number(this.newPriceListId),
+      uom_code: this.newPriceUomCode,
+      min_quantity: Number(this.newPriceMinQuantity),
+      valid_from: this.newPriceValidFrom || null,
+      valid_to: this.newPriceValidTo || null,
+      is_active: true,
+      product_id: this.selectedProduct.id,
+      product_variant_id: this.selectedVariantId
+    };
+
+    this.http.post(`${this.apiUrl}/api/product-prices`, payload).subscribe({
+      next: () => {
+        this.newPriceValue = null;
+        this.newPriceMinQuantity = 1;
+        this.newPriceValidFrom = "";
+        this.newPriceValidTo = "";
+        this.fetchProducts();
+      },
+      error: (err) => {
+        console.error("Failed to add price:", err);
+        alert("Failed to add price. Please try again.");
+      }
+    });
   }
 }

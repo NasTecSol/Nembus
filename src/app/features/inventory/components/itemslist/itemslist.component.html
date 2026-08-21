@@ -554,16 +554,16 @@
 
     <!-- Pricing Tab Content -->
     <div class="grid grid-cols-1 gap-4 xl:grid-cols-12 mt-2 animate-fadeIn" *ngIf="selectedDetailTab === 'pricing'">
-      <div class="xl:col-span-8 rounded-xl border border-[#e4e7ec] bg-white p-5 space-y-4">
+      <div class="xl:col-span-8 rounded-xl border border-[#e4e7ec] bg-white p-5 space-y-5">
         <h4 class="text-base font-bold text-[#101828] border-b border-[#eaecf0] pb-2">
           Pricing Catalog
         </h4>
-        <div class="divide-y divide-[#eaecf0]">
+        <div class="divide-y divide-[#eaecf0] space-y-1">
           <div *ngFor="let price of selectedVariantPrices" class="py-3 flex items-center justify-between">
-            <div>
+            <div class="flex-1">
               <p class="text-sm font-bold text-[#101828]">{{ price.price_list_name }}</p>
               <p class="text-xs text-[#667085] mt-0.5">
-                UOM: {{ price.uom_code }} ({{ price.uom_name }})
+                UOM: {{ price.uom_code }} ({{ price.uom_name || price.uom_code }})
                 <span class="mx-1.5" *ngIf="price.min_quantity">|</span>
                 <span *ngIf="price.min_quantity">Min Qty: {{ price.min_quantity }}</span>
               </p>
@@ -571,16 +571,107 @@
                 <i class="fa fa-calendar mr-1"></i>Promo period: {{ price.valid_from || 'Always' }} to {{ price.valid_to || 'Always' }}
               </p>
             </div>
-            <div class="text-right">
-              <span class="text-lg font-bold text-[var(--color-selectedobj)]">
-                {{ price.price | number:'1.2-2' }} SAR
-              </span>
-              <span *ngIf="!price.is_active" class="block text-[10px] uppercase tracking-wider text-red-500 font-bold mt-1">Inactive</span>
+            
+            <div class="flex items-center gap-3">
+              <!-- Edit View -->
+              <div *ngIf="editingPriceId === price.id" class="flex items-center gap-2">
+                <input type="number" step="0.01" [(ngModel)]="editingPriceValue"
+                       class="h-9 w-24 rounded-md border border-[#d0d5dd] bg-white px-2 text-sm text-[#344054] font-bold outline-none focus:border-[var(--color-selectedobj)]" />
+                <button type="button" (click)="saveEditPrice(price)"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-green-600 text-white hover:bg-green-700 transition-colors shadow-sm cursor-pointer animate-bounce"
+                        title="Save Price">
+                  <i class="fa fa-check text-xs"></i>
+                </button>
+                <button type="button" (click)="cancelEditPrice()"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#eaecf0] bg-white text-[#667085] hover:bg-[#f9fafb] transition-colors shadow-sm cursor-pointer"
+                        title="Cancel">
+                  <i class="fa fa-times text-xs"></i>
+                </button>
+              </div>
+
+              <!-- Default View -->
+              <div *ngIf="editingPriceId !== price.id" class="text-right">
+                <span class="text-lg font-bold text-[var(--color-selectedobj)] block">
+                  {{ price.price | number:'1.2-2' }} SAR
+                </span>
+                <span *ngIf="!price.is_active" class="text-[10px] uppercase tracking-wider text-red-500 font-bold block mt-0.5">Inactive</span>
+              </div>
+
+              <!-- Action Icons -->
+              <div *ngIf="editingPriceId !== price.id" class="flex items-center gap-1.5 ml-2 border-l border-[#eaecf0] pl-3">
+                <button type="button" (click)="startEditPrice(price)"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#eaecf0] bg-white text-[#475467] hover:bg-[#f9fafb] hover:text-[var(--color-selectedobj)] transition-colors shadow-sm cursor-pointer"
+                        title="Edit Price">
+                  <i class="fa fa-edit text-xs"></i>
+                </button>
+                <button type="button" (click)="deletePrice(price.id)"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#fecdca] bg-[#fffbfa] text-[#d92d20] hover:bg-[#fee4e2] transition-colors shadow-sm cursor-pointer"
+                        title="Delete Price">
+                  <i class="fa fa-trash text-xs"></i>
+                </button>
+              </div>
             </div>
           </div>
           <div *ngIf="!selectedVariantPrices?.length" class="text-center text-sm text-[#98a2b3] py-8">
             No prices configured for this product.
           </div>
+        </div>
+
+        <!-- Add Price List Entry Form -->
+        <div class="border-t border-[#eaecf0] pt-4 mt-2">
+          <h5 class="text-sm font-bold text-[#101828] mb-3">Add Price List Entry</h5>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#667085] block mb-1">Price (SAR)</label>
+              <input type="number" step="0.01" [(ngModel)]="newPriceValue" placeholder="0.00"
+                     class="h-9 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]" />
+            </div>
+
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#667085] block mb-1">Price List</label>
+              <select [(ngModel)]="newPriceListId"
+                      class="h-9 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]">
+                <option *ngFor="let list of activePriceLists" [value]="list.id">
+                  {{ list.name }}
+                </option>
+                <option *ngIf="activePriceLists.length === 0" [value]="1">Standard Price List</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#667085] block mb-1">UOM Code</label>
+              <select [(ngModel)]="newPriceUomCode"
+                      class="h-9 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]">
+                <option *ngFor="let uom of activeUoms" [value]="uom.uom_code || uom.code">
+                  {{ uom.name }} ({{ uom.uom_code || uom.code }})
+                </option>
+                <option *ngFor="let code of defaultUomCodes" [value]="code">{{ code }}</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#667085] block mb-1">Min Quantity</label>
+              <input type="number" min="1" [(ngModel)]="newPriceMinQuantity"
+                     class="h-9 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]" />
+            </div>
+
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#667085] block mb-1">Valid From</label>
+              <input type="date" [(ngModel)]="newPriceValidFrom"
+                     class="h-9 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]" />
+            </div>
+
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#667085] block mb-1">Valid To</label>
+              <input type="date" [(ngModel)]="newPriceValidTo"
+                     class="h-9 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]" />
+            </div>
+          </div>
+          <button type="button" (click)="addPrice()"
+                  [disabled]="newPriceValue === null || newPriceValue < 0 || !newPriceListId"
+                  class="mt-3 rounded-lg bg-[var(--color-selectedobj)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fa fa-plus mr-1"></i> Add Price Entry
+          </button>
         </div>
       </div>
       
@@ -613,7 +704,7 @@
 
     <!-- Barcodes Tab Content -->
     <div class="grid grid-cols-1 gap-4 xl:grid-cols-12 mt-2 animate-fadeIn" *ngIf="selectedDetailTab === 'barcodes'">
-      <div class="xl:col-span-8 rounded-xl border border-[#e4e7ec] bg-white p-5 space-y-4">
+      <div class="xl:col-span-8 rounded-xl border border-[#e4e7ec] bg-white p-5 space-y-5">
         <h4 class="text-base font-bold text-[#101828] border-b border-[#eaecf0] pb-2">
           Registered Barcodes
         </h4>
@@ -628,13 +719,59 @@
                 <p class="text-xs text-[#667085]">{{ barcode.barcode_type }}</p>
               </div>
             </div>
-            <span *ngIf="barcode.is_primary" class="inline-flex rounded bg-[var(--color-selectedobj)]/10 px-2 py-0.5 text-xs font-bold text-[var(--color-selectedobj)] uppercase">
-              Primary
-            </span>
+            <div class="flex items-center gap-2">
+              <span *ngIf="barcode.is_primary" class="inline-flex rounded bg-[var(--color-selectedobj)]/10 px-2 py-0.5 text-xs font-bold text-[var(--color-selectedobj)] uppercase">
+                Primary
+              </span>
+              <button type="button" (click)="deleteBarcode(barcode.id)"
+                      class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#fecdca] bg-[#fffbfa] text-[#d92d20] hover:bg-[#fee4e2] transition-colors shadow-sm cursor-pointer"
+                      title="Delete Barcode">
+                <i class="fa fa-trash text-xs"></i>
+              </button>
+            </div>
           </div>
           <div *ngIf="!selectedVariantBarcodes?.length" class="sm:col-span-2 text-center text-sm text-[#98a2b3] py-8">
             No barcodes registered for this product.
           </div>
+        </div>
+
+        <!-- Register New Barcode Form -->
+        <div class="border-t border-[#eaecf0] pt-4 mt-2">
+          <h5 class="text-sm font-bold text-[#101828] mb-3">Register New Barcode</h5>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 items-end">
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#667085] block mb-1">Barcode Value</label>
+              <input type="text" [(ngModel)]="newBarcodeValue" placeholder="Scan or enter barcode"
+                     class="h-9 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]" />
+            </div>
+
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-[0.06em] text-[#667085] block mb-1">Barcode Type</label>
+              <select [(ngModel)]="newBarcodeType"
+                      class="h-9 w-full rounded-md border border-[#d0d5dd] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]">
+                <option value="EAN13">EAN13 (Standard)</option>
+                <option value="EAN8">EAN8</option>
+                <option value="UPC">UPC</option>
+                <option value="CODE128">CODE128</option>
+                <option value="CODE39">CODE39</option>
+                <option value="ITF">ITF</option>
+                <option value="QR">QR Code</option>
+              </select>
+            </div>
+
+            <div class="h-9 flex items-center">
+              <label class="flex items-center gap-2 text-xs font-semibold text-[#344054] cursor-pointer select-none">
+                <input type="checkbox" [(ngModel)]="newBarcodeIsPrimary"
+                       class="rounded border-[#d0d5dd] text-[var(--color-selectedobj)] focus:ring-[var(--color-selectedobj)]" />
+                Mark as Primary Barcode
+              </label>
+            </div>
+          </div>
+          <button type="button" (click)="addBarcode()"
+                  [disabled]="!newBarcodeValue.trim()"
+                  class="mt-3 rounded-lg bg-[var(--color-selectedobj)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fa fa-plus mr-1"></i> Register Barcode
+          </button>
         </div>
       </div>
       
