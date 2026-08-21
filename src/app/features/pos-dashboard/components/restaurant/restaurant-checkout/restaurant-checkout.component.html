@@ -68,14 +68,14 @@
       <!-- Payment Method Selection -->
       <div>
         <h2 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Select Payment Method</h2>
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-3 sm:grid-cols-4 min-[900px]:grid-cols-3 min-[1150px]:grid-cols-4 xl:grid-cols-5 gap-2.5">
           <button
             *ngFor="let pm of paymentMethods"
             (click)="selectPaymentMethod(pm.id)"
             [class]="selectedPaymentMethod === pm.id ? 'bg-primary/10 border-primary text-primary font-bold shadow-sm' : 'bg-gray-50 border-gray-200 text-gray-700 hover:border-gray-300 font-medium'"
-            class="rounded-xl border p-4 text-center transition-all flex flex-col items-center justify-center gap-2">
-            <i [class]="'fas ' + pm.icon + ' text-xl'"></i>
-            <span class="text-xs">{{ pm.label }}</span>
+            class="rounded-xl border p-2.5 min-[1150px]:p-3 text-center transition-all flex flex-col items-center justify-center gap-1 min-h-[68px] min-[1150px]:min-h-[80px]">
+            <i [class]="'fas ' + pm.icon + ' text-lg min-[1150px]:text-xl'"></i>
+            <span class="text-[10px] min-[1150px]:text-xs truncate max-w-full text-center">{{ pm.label }}</span>
           </button>
         </div>
       </div>

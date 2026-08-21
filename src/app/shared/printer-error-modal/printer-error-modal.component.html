@@ -1,4 +1,35 @@
 <style>
+  @keyframes receiptSlideIn {
+    0% {
+      transform: translateY(-100%);
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.15);
+    }
+    100% {
+      transform: translateY(0);
+      box-shadow: 0 0 0 0 rgba(0, 0, 0, 0);
+    }
+  }
+
+  @keyframes slotShadowFade {
+    0% {
+      opacity: 1;
+    }
+    85% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  .animate-receipt-slide {
+    animation: receiptSlideIn var(--receipt-duration, 1.8s) cubic-bezier(0.3, 0.3, 0.3, 1) 0.15s both;
+  }
+
+  .animate-slot-shadow {
+    animation: slotShadowFade var(--receipt-duration, 1.8s) cubic-bezier(0.3, 0.3, 0.3, 1) 0.15s both;
+  }
+
   @media print {
     html, body, app-root, app-printer-error-modal, .fixed, .inset-0 {
       height: auto !important;
@@ -136,8 +167,12 @@
     </div>
 
     <!-- Paper Thermal Receipt Container (Printable Area) -->
-    <div id="printable-receipt-area" class="flex-1 overflow-y-auto pr-1">
-      <div id="printable-receipt-paper" class="bg-amber-50/40 border-2 border-dashed border-amber-200/80 rounded-2xl p-5 text-gray-800 font-mono text-xs shadow-inner space-y-4 max-w-sm mx-auto">
+    <div class="relative flex-1 overflow-hidden flex flex-col">
+      <!-- Top Slot Shadow (simulates slot opening casting shadow) -->
+      <div [style.--receipt-duration]="receiptDuration" class="absolute top-0 left-0 right-0 h-4 bg-gradient-to-b from-black/10 to-transparent pointer-events-none z-10 animate-slot-shadow"></div>
+
+      <div id="printable-receipt-area" class="flex-1 overflow-y-auto pr-1 py-4">
+        <div id="printable-receipt-paper" [style.--receipt-duration]="receiptDuration" class="bg-amber-50/40 border-2 border-dashed border-amber-200/80 rounded-2xl p-5 text-gray-800 font-mono text-xs space-y-4 max-w-sm mx-auto animate-receipt-slide">
         
         <!-- Header / Store Info -->
         <div class="text-center border-b border-dashed border-amber-300 pb-3">
@@ -249,6 +284,7 @@
 
       </div>
     </div>
+  </div>
 
     <!-- Bottom Actions (no-print) -->
     <div class="pt-4 border-t border-gray-100 flex items-center justify-between gap-3 no-print">

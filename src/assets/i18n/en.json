@@ -1195,12 +1195,21 @@
       "PROCESSING": "Processing...",
       "DEBIT_CARD": "Debit Card",
       "PARTIAL_PAYMENT": "Partial Payment",
+      "SPLIT_PAYMENT": "Split Payment",
       "SPLIT_PAYMENTS": "Split Payments",
       "ADD_PAYMENT": "Add Payment",
       "REMAINING": "Remaining Balance",
       "TOTAL_PAID": "Total Paid",
       "PAY_REMAINING": "Fill Remaining",
-      "SELECT_SPLIT_METHOD": "Select Split Method"
+      "SELECT_SPLIT_METHOD": "Select Split Method",
+      "SUSPEND": "Suspend & Edit",
+      "SUSPEND_ORDER_TITLE": "Suspend Order",
+      "SUSPEND_ORDER_DESC": "Enter a reason to suspend and unlock this order.",
+      "REMARKS_LABEL": "Remarks / Notes",
+      "REMARKS_PLACEHOLDER": "e.g., Customer went to fetch cash, waiting for approval...",
+      "CONFIRM_SUSPEND": "Suspend & Edit",
+      "BACK_TO_CART": "Back to Cart",
+      "CANCEL": "Cancel"
     },
     "DISCOUNTS": {
       "TITLE": "Discounts & Offers",
@@ -1243,7 +1252,7 @@
       "CANCEL": "Cancel",
       "CREATE_GUEST": "Create Guest",
       "CREATING": "Creating…",
-      "GUEST_PINNED": "Pinned Guest"
+      "GUEST_PINNED": "Guest"
     },
     "CONFIRM_MODAL": {
       "DRAFT_ORDER": "Draft Order",
@@ -1390,7 +1399,10 @@
       "PRINTING_SUMMARY": "Sending summary report to thermal printer...",
       "SUMMARY_PRINTED": "Summary report printed successfully",
       "PRINTER_UNREACHABLE": "Thermal printer unreachable. Opening browser print preview...",
-      "NO_SUMMARY_TO_PRINT": "No active session summary to print."
+      "NO_SUMMARY_TO_PRINT": "No active session summary to print.",
+      "ORDER_SUSPENDED": "Order suspended and cart unlocked",
+      "FAIL_SUSPEND": "Failed to suspend order",
+      "REMARKS_CLEARED": "Remarks cleared successfully"
     },
     "CASH_COLLECTION": {
       "SUBMIT_TITLE": "Submit Cash Collection",

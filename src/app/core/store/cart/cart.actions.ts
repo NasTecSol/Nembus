@@ -148,3 +148,8 @@ export class SetCartOrderType {
   static readonly type = '[Cart] Set Cart Order Type';
   constructor(public orderType: 'dine-in' | 'takeaway') {}
 }
+
+export class SetCartNotes {
+  static readonly type = '[Cart] Set Cart Notes';
+  constructor(public notes: string) {}
+}

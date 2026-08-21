@@ -1,12 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Store } from '@ngxs/store';
 import { CartState } from '../../../../core/store/cart/cart.state';
 import { CartStateModel } from '../../../../core/store/cart/cart.model';
-import { ClearCart, SetOrderId } from '../../../../core/store/cart/cart.actions';
+import { ClearCart, SetOrderId, SetCartNotes } from '../../../../core/store/cart/cart.actions';
 import { ClearRestaurantOrder } from '../../../../core/store/restaurant/restaurant-order.actions';
 import { Subject, takeUntil, firstValueFrom } from 'rxjs';
 import { StoreService } from '../../../../core/services/store.service';
@@ -52,6 +52,11 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   public selectedSplitMethod: any = null;
   public splitAmountInput: string = '';
 
+  // Suspend Order Modal State
+  public showSuspendModal: boolean = false;
+  public suspendRemarks: string = '';
+  public isSuspending: boolean = false;
+
   constructor(
     private store: Store,
     private router: Router,
@@ -83,18 +88,11 @@ export class CheckoutComponent implements OnInit, OnDestroy {
           { id: 'credit_card', name: 'Credit Card', icon: 'fa-credit-card' },
           { id: 'debit_card', name: 'Debit Card', icon: 'fa-credit-card' },
           { id: 'loyalty_points', name: 'Loyalty Points', icon: 'fa-star' },
-          { id: 'partial_payment', name: 'Partial Payment', icon: 'fa-layer-group' }
+          { id: 'split_payment', name: 'Split Payment', icon: 'fa-columns' }
         ];
 
         if (options && options.length > 0) {
           this.paymentOptions = [...options];
-          // If store options do not include partial payment, add it to allow fallback testing
-          const hasPartial = this.paymentOptions.some((o: any) =>
-            String(o.id).toLowerCase().includes('partial') || String(o.name).toLowerCase().includes('partial')
-          );
-          if (!hasPartial) {
-            this.paymentOptions.push({ id: 'partial_payment', name: 'Partial Payment', icon: 'fa-layer-group' });
-          }
         } else {
           this.paymentOptions = fallbackOptions;
         }
@@ -159,14 +157,14 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     if (!this.selectedPaymentMethod) return false;
     const id = String(this.selectedPaymentMethod.id).toLowerCase();
     const name = String(this.selectedPaymentMethod.name || '').toLowerCase();
-    return id.includes('partial') || name.includes('partial');
+    return id.includes('partial') || name.includes('partial') || id.includes('split') || name.includes('split');
   }
 
   getAvailableSplitMethods(): any[] {
     return this.paymentOptions.filter((opt: any) => {
       const id = String(opt.id).toLowerCase();
       const name = String(opt.name || '').toLowerCase();
-      return !id.includes('partial') && !name.includes('partial');
+      return !id.includes('partial') && !name.includes('partial') && !id.includes('split') && !name.includes('split');
     });
   }
 
@@ -241,6 +239,42 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     this.splitAmountInput = this.getRemainingBalance().toFixed(2);
   }
 
+  @HostListener('document:keydown', ['$event'])
+  handleKeyboardInput(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement;
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+
+    const key = event.key;
+
+    if ((key >= '0' && key <= '9') || key === '.') {
+      event.preventDefault();
+      this.addDigit(key);
+    } else if (key === 'Backspace' || key === 'Delete') {
+      event.preventDefault();
+      this.clearAmount();
+    } else if (key === 'Enter') {
+      event.preventDefault();
+      if (this.isPartialPaymentSelected()) {
+        const remaining = this.getRemainingBalance();
+        const inputAmount = parseFloat(this.splitAmountInput) || 0;
+        if (inputAmount > 0) {
+          this.addSplitPayment();
+        } else if (remaining <= 0) {
+          this.completeOrder();
+        }
+      } else {
+        this.completeOrder();
+      }
+    }
+  }
+
   addDigit(digit: string): void {
     if (this.isPartialPaymentSelected()) {
       if (digit === '.' && this.splitAmountInput.includes('.')) return;
@@ -302,6 +336,56 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       this.router.navigate(['/dashboard/restaurant-tables']);
     } else {
       this.router.navigate(['/dashboard/items-grid']);
+    }
+  }
+
+  openSuspendModal(): void {
+    this.suspendRemarks = '';
+    this.showSuspendModal = true;
+  }
+
+  closeSuspendModal(): void {
+    this.showSuspendModal = false;
+  }
+
+  async confirmSuspend(): Promise<void> {
+    const cartId = this.cart?.cartId;
+    const orderId = this.cart?.orderId;
+    if (!cartId) {
+      this.toasty.warning(this.translate.instant('POS.TOAST.CART_NOT_INITIALIZED'));
+      return;
+    }
+
+    this.isSuspending = true;
+    try {
+      const remarks = this.suspendRemarks.trim();
+
+      // 1. Reopen the cart on backend via API (no payload)
+      await this.cartApi.reopenCart(cartId);
+
+      // 2. Save remarks locally to localStorage
+      if (remarks) {
+        localStorage.setItem(`cart_remarks_${cartId}`, remarks);
+      } else {
+        localStorage.removeItem(`cart_remarks_${cartId}`);
+      }
+
+      // 3. Update store notes & reset order ID
+      this.store.dispatch(new SetCartNotes(remarks));
+      this.store.dispatch(new SetOrderId(null));
+
+      // 4. Schedule cart refresh to sync fresh status in store
+      this.cartApi.scheduleCartRefresh(cartId, this.store);
+      this.toasty.success(this.translate.instant('POS.TOAST.ORDER_SUSPENDED') || 'Order suspended and cart unlocked.');
+
+      // 4. Navigate back to cart view
+      this.showSuspendModal = false;
+      this.navigateAfterCheckout();
+    } catch (err: any) {
+      console.error('❌ Failed to suspend order:', err);
+      this.toasty.error(this.getErrorMessage(err, 'POS.TOAST.FAIL_SUSPEND') || 'Failed to suspend order.');
+    } finally {
+      this.isSuspending = false;
     }
   }
 

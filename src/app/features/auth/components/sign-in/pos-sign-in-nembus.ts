@@ -57,7 +57,7 @@ export class PosSignInNembusComponent implements OnInit {
 
   // Hardcoded token fallback
   hardcodedToken =
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODcxNDI0NjcsImlhdCI6MTc4NzA1NjA2NywidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.i-LGoTvzarn18iHAU3jaOYcUD_wgqCgWT1UbyoucYaY";
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODcyOTI1NDMsImlhdCI6MTc4NzIwNjE0MywidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.0av7JqupAnsJf-OOtymm7Bt2YK93Ta4S36KwMONLxfM";
   private loginUrl = `${this.apiUrl}/api/auth/login`;
 
   constructor(

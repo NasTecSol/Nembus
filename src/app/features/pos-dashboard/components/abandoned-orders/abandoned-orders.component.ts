@@ -38,6 +38,11 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
             <p class="text-xs text-gray-400"><i class="far fa-clock mr-1"></i> {{ cart.created_at | date:'short' }}</p>
             <p class="font-bold text-primary">SAR {{ cart.total_amount | number:'1.2-2' }}</p>
           </div>
+          <!-- Remarks display -->
+          <div *ngIf="getCartRemarks(cart.id)" class="mt-2.5 text-xs text-amber-700 bg-amber-50/50 border border-amber-200/50 rounded-lg p-2 flex items-start gap-1.5">
+            <i class="fas fa-comment-alt mt-0.5 shrink-0 text-amber-500"></i>
+            <span class="font-medium">Remarks: {{ getCartRemarks(cart.id) }}</span>
+          </div>
         </div>
       </div>
     </div>
@@ -56,6 +61,11 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
     private toasty: ToastrService,
     private translate: TranslateService
   ) {}
+
+  getCartRemarks(cartId: any): string | null {
+    if (!cartId) return null;
+    return localStorage.getItem(`cart_remarks_${cartId}`);
+  }
 
   getCartCustomerName(cart: any): string {
     return (
