@@ -129,6 +129,9 @@
     "ENTER": "Enter",
     "ENTER_EMAIL": "Enter Email",
     "ENTER_PASSWORD": "Enter password",
+    "NEW_PASSWORD": "New Password",
+    "CONFIRM_PASSWORD": "Confirm Password",
+    "PASSWORDS_DO_NOT_MATCH": "Passwords do not match",
     "ENTER_ADDRESS": "Enter Address",
     "ENTER_ADDRESS2": "Enter Address2",
     "ENTER_CITY": "Enter City",
@@ -159,7 +162,9 @@
     "DELETE_CONFIRM": "Are you sure you want to delete",
     "DELETE_WARNING": "This action cannot be undone.",
     "DELETE": "Delete",
-    "DELETING": "Deleting..."
+    "DELETING": "Deleting...",
+    "UPDATE_PASSWORD": "Update Password",
+    "ENTER_NEW_PASSWORD": "Enter new password for"
   },
   "INVENTORY": {
     "TITLE": "Items & Inventory",
