@@ -449,6 +449,14 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
     return response;
   }
 
+  async reopenCart(cartId: string | number): Promise<any> {
+    const url = `${this.apiUrl}/api/carts/${cartId}/reopen`;
+    console.log(`🔓 Reopening cart #${cartId} via API (no payload)`);
+    const response = await firstValueFrom(this.http.post<any>(url, {}));
+    console.log('✅ Cart reopened successfully:', response);
+    return response;
+  }
+
   /**
    * DELETE /api/orders/{id}
    * Permanently deletes an order.

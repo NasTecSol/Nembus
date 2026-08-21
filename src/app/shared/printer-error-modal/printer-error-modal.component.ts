@@ -55,6 +55,19 @@ export class PrinterErrorModalComponent implements OnInit, OnDestroy {
     return this.receiptData?.items || [];
   }
 
+  get receiptDuration(): string {
+    if (this.isZReport) {
+      return '2.2s';
+    }
+    const itemsCount = this.formattedItems.length;
+    const baseHeight = 320; 
+    const itemHeight = 40;  
+    const estimatedHeight = baseHeight + itemsCount * itemHeight;
+    const speed = 200; // 200px per second feed speed
+    const duration = Math.max(Math.min(estimatedHeight / speed, 5.0), 1.0); 
+    return `${duration.toFixed(2)}s`;
+  }
+
   onRetry(): void {
     this.printerService.retryPrint();
   }

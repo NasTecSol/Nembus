@@ -360,17 +360,22 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     try {
       const remarks = this.suspendRemarks.trim();
 
-      // 1. Revert cart to active status on backend with remarks
-      await this.cartApi.revertCartToActive(cartId, remarks);
+      // 1. Reopen the cart on backend via API (no payload)
+      await this.cartApi.reopenCart(cartId);
 
-      // 2. Delete or cancel the pending order
-      if (orderId) {
-        await this.cartApi.deleteOrCancelOrder(orderId);
+      // 2. Save remarks locally to localStorage
+      if (remarks) {
+        localStorage.setItem(`cart_remarks_${cartId}`, remarks);
+      } else {
+        localStorage.removeItem(`cart_remarks_${cartId}`);
       }
 
       // 3. Update store notes & reset order ID
       this.store.dispatch(new SetCartNotes(remarks));
       this.store.dispatch(new SetOrderId(null));
+
+      // 4. Schedule cart refresh to sync fresh status in store
+      this.cartApi.scheduleCartRefresh(cartId, this.store);
       this.toasty.success(this.translate.instant('POS.TOAST.ORDER_SUSPENDED') || 'Order suspended and cart unlocked.');
 
       // 4. Navigate back to cart view

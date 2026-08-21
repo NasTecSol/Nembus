@@ -411,16 +411,16 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         }
     }
 
-    async clearCartRemarks(cartId: any): Promise<void> {
+    getCartRemarks(cartId: any): string | null {
+        if (!cartId) return null;
+        return localStorage.getItem(`cart_remarks_${cartId}`);
+    }
+
+    clearCartRemarks(cartId: any): void {
         if (!cartId) return;
-        try {
-            await this.cartApi.revertCartToActive(cartId, '');
-            this.store.dispatch(new SetCartNotes(''));
-            this.toasty.success(this.translate.instant('POS.TOAST.REMARKS_CLEARED') || 'Remarks cleared successfully.');
-        } catch (err: any) {
-            console.error('❌ Failed to clear remarks:', err);
-            this.toasty.error('Failed to clear remarks.');
-        }
+        localStorage.removeItem(`cart_remarks_${cartId}`);
+        this.store.dispatch(new SetCartNotes(''));
+        this.toasty.success(this.translate.instant('POS.TOAST.REMARKS_CLEARED') || 'Remarks cleared successfully.');
     }
 
     public isCheckoutConfirmVisible: boolean = false;
