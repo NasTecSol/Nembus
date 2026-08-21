@@ -137,7 +137,12 @@
     "DELETE_CONFIRM": "هل أنت متأكد أنك تريد حذف",
     "DELETE_WARNING": "لا يمكن التراجع عن هذا الإجراء.",
     "DELETE": "حذف",
-    "DELETING": "جارٍ الحذف..."
+    "DELETING": "جارٍ الحذف...",
+    "UPDATE_PASSWORD": "تحديث كلمة المرور",
+    "ENTER_NEW_PASSWORD": "أدخل كلمة المرور الجديدة لـ",
+    "NEW_PASSWORD": "كلمة المرور الجديدة",
+    "CONFIRM_PASSWORD": "تأكيد كلمة المرور",
+    "PASSWORDS_DO_NOT_MATCH": "كلمات المرور غير متطابقة"
   },
   "INVENTORY": {
     "TITLE": "العناصر والمخزون",
@@ -211,7 +216,7 @@
     "TAX_CODE": "رمز الضريبة",
     "TAX_RATE": "نسبة الضريبة",
     "PAYMENT_METHOD": "طريقة الدفع",
-    "DATE_TIME": "التاريخ والوقت",
+    "DATE_TIME": "التاريخ / الوقت",
     "CUSTOMER": "العميل",
     "BILL_ITEMS": "عناصر الفاتورة",
     "ACTIONS": "الإجراءات",
@@ -295,7 +300,6 @@
     "STATUS_RECEIVED": "تم الاستلام",
     "FROM_DATE_LABEL": "من تاريخ",
     "TO_DATE_LABEL": "إلى تاريخ",
-    "DATE_TIME": "التاريخ / الوقت",
     "TRANSFER_NUMBER": "رقم التحويل",
     "SOURCE_STORE_FROM": "المتجر المصدر (من)",
     "DEST_STORE_TO": "المتجر الوجهة (إلى)",

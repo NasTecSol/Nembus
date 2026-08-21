@@ -1,5 +1,6 @@
 import {
   Component,
+  OnInit,
   OnChanges,
   SimpleChanges,
   Input,
@@ -45,13 +46,14 @@ interface UserDetails {
   imports: [CommonModule, TranslateModule, FormsModule],
   templateUrl: './user-details.component.html',
 })
-export class UserDetailsComponent implements OnChanges {
+export class UserDetailsComponent implements OnInit, OnChanges {
   @Input() userId: number | null = null;
   @Output() userDeleted = new EventEmitter<void>();
   @Output() userUpdated = new EventEmitter<void>();
 
   public user: UserDetails | null = null;
   public roleName: string = '';
+  public phoneNumber: string = '';
 
   private baseUrl = environment.baseUrl;
 
@@ -61,10 +63,56 @@ export class UserDetailsComponent implements OnChanges {
   isEditing = false;
   isSaving = false;
 
+  showUpdatePasswordModal = false;
+  isUpdatingPassword = false;
+  newPassword = '';
+  confirmPassword = '';
+  showPassword = false;
+  showConfirmPassword = false;
+
+  hasDeletePermission = false;
+  hasUpdatePermission = false;
+  hasResetPasswordPermission = false;
+
   constructor(
     private http: HttpClient,
     private toasty: ToastyService,
   ) {}
+
+  ngOnInit(): void {
+    this.checkPermissions();
+  }
+
+  checkPermissions(): void {
+    try {
+      const navStr = sessionStorage.getItem('UI-navigations');
+      if (!navStr) return;
+      const navData = JSON.parse(navStr);
+      if (!navData || !navData.data) return;
+
+      const usersModule = navData.data.find((m: any) => m.module_code === 'users');
+      if (!usersModule || !usersModule.menus) return;
+
+      const usersMenu = usersModule.menus.find((menu: any) => menu.menu_code === 'users');
+      const userListSubmenu = usersMenu.submenus.find((s: any) => s.submenu_code === 'user_list');
+      if (!userListSubmenu || !userListSubmenu.required_permissions) {
+        this.hasDeletePermission = false;
+        this.hasUpdatePermission = false;
+        this.hasResetPasswordPermission = false;
+        return;
+      }
+
+      const subPerms = userListSubmenu.required_permissions;
+      this.hasDeletePermission = subPerms.includes('users:delete');
+      this.hasUpdatePermission = subPerms.includes('users:update');
+      this.hasResetPasswordPermission = subPerms.includes('users:reset_password');
+    } catch (e) {
+      console.error('Error checking permissions:', e);
+      this.hasDeletePermission = false;
+      this.hasUpdatePermission = false;
+      this.hasResetPasswordPermission = false;
+    }
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['userId'] && this.userId != null) {
@@ -80,6 +128,57 @@ export class UserDetailsComponent implements OnChanges {
     this.showDeleteModal = false;
   }
 
+  openUpdatePasswordModal(): void {
+    this.newPassword = '';
+    this.confirmPassword = '';
+    this.showPassword = false;
+    this.showConfirmPassword = false;
+    this.showUpdatePasswordModal = true;
+  }
+
+  closeUpdatePasswordModal(): void {
+    this.showUpdatePasswordModal = false;
+  }
+
+  togglePasswordVisibility(): void {
+    this.showPassword = !this.showPassword;
+  }
+
+  toggleConfirmPasswordVisibility(): void {
+    this.showConfirmPassword = !this.showConfirmPassword;
+  }
+
+  updatePassword(): void {
+    if (!this.user) {
+      return;
+    }
+    
+    if (!this.newPassword) {
+      this.toasty.error('Password cannot be empty.', 'Error');
+      return;
+    }
+
+    if (this.newPassword !== this.confirmPassword) {
+      this.toasty.error('Passwords do not match.', 'Error');
+      return;
+    }
+
+    this.isUpdatingPassword = true;
+    const payload = { new_password: this.newPassword };
+
+    this.http.put(`${this.baseUrl}/api/users/${this.user.id}/password`, payload).subscribe({
+      next: () => {
+        this.toasty.success('Password updated successfully.');
+        this.isUpdatingPassword = false;
+        this.showUpdatePasswordModal = false;
+      },
+      error: (err) => {
+        this.isUpdatingPassword = false;
+        this.toasty.error(err?.error?.message || 'Failed to update password.');
+      },
+    });
+  }
+
   fetchUserDetails(id: number): void {
     this.http.get<any>(`${this.baseUrl}/api/users/details/${id}`).subscribe({
       next: (response) => {
@@ -87,6 +186,17 @@ export class UserDetailsComponent implements OnChanges {
         this.user = user;
 
         this.roleName = user.roles[0]?.name ?? '';
+        
+        try {
+          if (user.metadata) {
+            const meta = typeof user.metadata === 'string' ? JSON.parse(user.metadata) : user.metadata;
+            this.phoneNumber = meta.phone_number || '';
+          } else {
+            this.phoneNumber = '';
+          }
+        } catch(e) {
+          this.phoneNumber = '';
+        }
       },
       error: (error) => {
         console.error(error);
@@ -128,12 +238,23 @@ export class UserDetailsComponent implements OnChanges {
 
     this.isSaving = true;
 
+    // Preserve other metadata if any
+    let updatedMetadata: any = {};
+    try {
+      if (this.user.metadata) {
+        updatedMetadata = typeof this.user.metadata === 'string' ? JSON.parse(this.user.metadata) : this.user.metadata;
+      }
+    } catch(e) {}
+    
+    updatedMetadata.phone_number = this.phoneNumber;
+
     const payload = {
       email: this.user.email,
       employee_code: this.user.employee_code,
       first_name: this.user.first_name,
       last_name: this.user.last_name,
       is_active: this.user.is_active,
+      metadata: updatedMetadata
     };
 
     this.http

@@ -70,7 +70,7 @@
 </div>
 
       <!-- Add User Button -->
-      <div class="px-3 text-lg text-white">
+      <div class="px-3 text-lg text-white" *ngIf="hasManagePermission">
         <div class="flex justify-end">
           <button (click)="navigateToAddUser()" class="btn-submit" role="tab">
             <i class="fa fa-circle-plus plus-icon"></i>
@@ -109,7 +109,7 @@
                 <td class="rounded-e-lg">
                   <label class="relative inline-flex cursor-pointer items-center">
                     <input type="checkbox" class="peer sr-only" [checked]="user.is_active"
-    (change)="toggleUserStatus(user)"  />
+    (change)="toggleUserStatus(user)" [disabled]="!hasUpdatePermission" />
                     <div class="peer h-6 w-11 rounded-full bg-gray-300
                              peer-checked:bg-selectedobj
                              after:absolute after:left-[2px] after:top-[2px]
