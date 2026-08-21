@@ -65,6 +65,9 @@ export class UserListComponent implements OnInit {
   public showMoreMenu = false;
   private readonly maxVisibleTabs = 4;
 
+  public hasManagePermission = false;
+  public hasUpdatePermission = false;
+
   // private roleFormTabsMap: { [key: string]: string[] } = {
   //   ALL: this.allFormTabs,
   //   Cashiers: ["User Details", "Shifts", "Cash Counters"],
@@ -91,9 +94,60 @@ export class UserListComponent implements OnInit {
   };
 
   ngOnInit(): void {
+    this.checkPermissions();
     this.setVisibleFormTabs();
     this.fetchRoles();
     this.fetchUsers();
+  }
+
+  checkPermissions(): void {
+    try {
+      const navStr = sessionStorage.getItem('UI-navigations');
+      if (!navStr) {
+        return;
+      }
+      const navData = JSON.parse(navStr);
+      if (!navData || !navData.data) {
+        return;
+      }
+
+      const usersModule = navData.data.find((m: any) => m.module_code === 'users');
+      if (!usersModule || !usersModule.menus) {
+        return;
+      }
+
+      const usersMenu = usersModule.menus.find((menu: any) => menu.menu_code === 'users');
+      if (!usersMenu || !usersMenu.submenus) {
+        return;
+      }
+
+      // Check if they have access to Add User
+      const addUserSubmenu = usersMenu.submenus.find((s: any) => s.submenu_code === 'add_user');
+      if (addUserSubmenu && addUserSubmenu.has_access === false) {
+         this.hasManagePermission = false;
+      } else if (!addUserSubmenu) {
+         this.hasManagePermission = false;
+      }
+      
+      // We can also check required_permissions if needed
+      if (addUserSubmenu && addUserSubmenu.required_permissions) {
+        const reqPerms = addUserSubmenu.required_permissions;
+        this.hasManagePermission = reqPerms.includes('users:manage');
+      }
+
+      // Check user_list submenu permissions for update access
+      const userListSubmenu = usersMenu.submenus.find((s: any) => s.submenu_code === 'user_list');
+      if (userListSubmenu && userListSubmenu.required_permissions) {
+        this.hasUpdatePermission = userListSubmenu.required_permissions.includes('users:update');
+      } else {
+        this.hasUpdatePermission = false;
+      }
+
+    } catch (e) {
+      console.error('Error checking permissions:', e);
+      this.hasManagePermission = false;
+      this.hasUpdatePermission = false;
+    }
   }
 
   setActiveTab(tab: string): void {
