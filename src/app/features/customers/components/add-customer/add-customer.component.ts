@@ -46,6 +46,7 @@ const DEFAULT_FORM_STATE = {
   outstanding_balance: '0.00',
   phone:              '',
   price_list_id:      null as number | null,
+  tax_id:             '',
 };
 
 @Component({
@@ -72,6 +73,7 @@ export class AddCustomerComponent implements OnInit {
   outstanding_balance = DEFAULT_FORM_STATE.outstanding_balance;
   phone              = DEFAULT_FORM_STATE.phone;
   price_list_id      = DEFAULT_FORM_STATE.price_list_id;
+  tax_id            = DEFAULT_FORM_STATE.tax_id;
 
   selectedDialCode = '+1';
 
@@ -194,7 +196,7 @@ export class AddCustomerComponent implements OnInit {
       customer_type:    this.customer_type,
       email:            this.email,
       is_active:        this.is_active,
-      metadata:         {},
+      metadata:         { tax_id: this.tax_id },
       name:             this.name,
       organization_id:  storeData.organization_id,
       outstanding_balance: this.outstanding_balance,
