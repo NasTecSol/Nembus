@@ -73,6 +73,10 @@ export class CustomerListComponent implements OnInit {
   showDeleteModal   = false;
   customerToDelete!: Customer;
 
+  hasAddPermission = false;
+  hasDeletePermission = false;
+  hasUpdatePermission = false;
+
   private readonly apiUrl = environment.baseUrl;
 
   constructor(
@@ -83,9 +87,44 @@ export class CustomerListComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.checkPermissions();
     this.initForm();
     this.getCustomers();
     this.getPriceLists();
+  }
+
+  checkPermissions(): void {
+    try {
+      const navStr = sessionStorage.getItem('UI-navigations');
+      if (!navStr) return;
+      const navData = JSON.parse(navStr);
+      if (!navData || !navData.data) return;
+
+      const customersModule = navData.data.find((m: any) => m.module_code === 'customers');
+      if (!customersModule || !customersModule.menus) return;
+
+      const customersMenu = customersModule.menus.find((menu: any) => menu.menu_code === 'customers');
+      if (!customersMenu || !customersMenu.submenus) return;
+
+      // Check Add Customer submenu for add permission
+      const addCustomerSubmenu = customersMenu.submenus.find((s: any) => s.submenu_code === 'add_customer');
+      if (addCustomerSubmenu && addCustomerSubmenu.required_permissions) {
+        this.hasAddPermission = addCustomerSubmenu.required_permissions.includes('customers:add');
+      }
+
+      // Check Customer List submenu for update, delete, view
+      const customerListSubmenu = customersMenu.submenus.find((s: any) => s.submenu_code === 'customer_list');
+      const listPerms = customerListSubmenu?.required_permissions || [];
+      
+      this.hasDeletePermission = listPerms.includes('customers:delete');
+      this.hasUpdatePermission = listPerms.includes('customers:update');
+
+    } catch (e) {
+      console.error('Error checking permissions:', e);
+      this.hasAddPermission = false;
+      this.hasDeletePermission = false;
+      this.hasUpdatePermission = false;
+    }
   }
 
 
