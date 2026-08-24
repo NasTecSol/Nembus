@@ -143,7 +143,7 @@ export class MenuCategoriesComponent implements OnInit {
       is_active: this.formIsActive,
       metadata: "{}",
       name: this.formName,
-      parent_category_id: 0,
+      parent_category_id: null,
       store_id: Number(this.storeId)
     };
 

@@ -167,6 +167,11 @@ export class RestaurantApiService {
     { id: 8, store_id: 1, table_number: 'O-01', table_name: 'Patio Table 1', section: 'Outdoor Terrace', capacity: 4, is_active: true, status: 'available' }
   ];
 
+  private mockModifierGroups: any[] = [
+    { id: 1, store_id: 1, name: "Extra Sauce", code: "EXTRA_SAUCE", selection_type: "optional", min_selections: 0, max_selections: 3, display_order: 1, is_active: true },
+    { id: 2, store_id: 1, name: "Choose Crust", code: "CHOOSE_CRUST", selection_type: "required", min_selections: 1, max_selections: 1, display_order: 2, is_active: true }
+  ];
+
   /** GET MENU CATEGORIES FOR STORE */
   getMenuCategories(storeId: number): Observable<MenuCategory[]> {
     return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/menu-categories`).pipe(
@@ -216,6 +221,22 @@ export class RestaurantApiService {
   /** CREATE MENU MODIFIER */
   createModifier(modifier: any): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/modifiers`, modifier);
+  }
+
+  /** GET MODIFIER GROUPS FOR STORE */
+  getModifierGroupsByStore(storeId: number): Observable<any[]> {
+    return this.http.get<any>(`${this.apiUrl}/menu-modifier-groups/${storeId}`).pipe(
+      map(res => {
+        const data = res?.data !== undefined ? res.data : res;
+        return Array.isArray(data) ? data : (data ? [data] : []);
+      }),
+      catchError(() => of(this.mockModifierGroups))
+    );
+  }
+
+  /** CREATE MODIFIER GROUP */
+  createModifierGroup(group: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/menu-modifier-groups`, group);
   }
 
   /** GET FULL STORE MENU */
