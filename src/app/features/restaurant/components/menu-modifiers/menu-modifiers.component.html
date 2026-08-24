@@ -238,9 +238,24 @@
                   class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
               </div>
 
+              <!-- Link Modifier Group -->
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Modifier Group</label>
+                <div class="relative flex items-center">
+                  <select [(ngModel)]="formModifierGroupId" (change)="onModifierGroupChange()"
+                    class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                    <option [ngValue]="0">None (General Option)</option>
+                    @for (group of modifierGroups; track group.id) {
+                      <option [ngValue]="group.id">{{ group.name }}</option>
+                    }
+                  </select>
+                  <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">layers</span>
+                </div>
+              </div>
+
               <!-- Modifier Group / Type -->
               <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Modifier Group / Type</label>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Modifier Type / Tag</label>
                 <input type="text" [(ngModel)]="formModifierType" placeholder="e.g. Add-on, Bun, Size"
                   class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
               </div>
@@ -325,20 +340,62 @@
             <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-50 pb-2">Group Details</h3>
             
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <!-- Group/Type Name -->
+              <!-- Group Name -->
               <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Group Name (Modifier Type)</label>
-                <input type="text" [(ngModel)]="groupName" placeholder="e.g. Choose Size, Extra Sauces"
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Group Name</label>
+                <input type="text" [(ngModel)]="groupName" (ngModelChange)="onGroupNameChange()" placeholder="e.g. Choose Size, Extra Sauces"
+                  class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+              </div>
+
+              <!-- Group Code -->
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Group Code</label>
+                <input type="text" [(ngModel)]="groupCode" placeholder="e.g. CHOOSE_SIZE, EXTRA_SAUCES"
+                  class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+              </div>
+
+              <!-- Selection Type -->
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Selection Type</label>
+                <div class="relative flex items-center">
+                  <select [(ngModel)]="groupSelectionType"
+                    class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                    <option value="optional">Optional (0 or more)</option>
+                    <option value="required">Required (Exactly 1)</option>
+                    <option value="multiple">Multiple (Select up to limit)</option>
+                  </select>
+                  <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">list</span>
+                </div>
+              </div>
+
+              <!-- Display Order -->
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Display Order</label>
+                <input type="number" [(ngModel)]="groupDisplayOrder" placeholder="1"
+                  class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+              </div>
+
+              <!-- Min Selections -->
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Min Selections</label>
+                <input type="number" [(ngModel)]="groupMinSelections" placeholder="0"
+                  class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+              </div>
+
+              <!-- Max Selections -->
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Max Selections</label>
+                <input type="number" [(ngModel)]="groupMaxSelections" placeholder="3"
                   class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
               </div>
 
               <!-- Menu Item Targets -->
-              <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Link Menu Item</label>
+              <div class="md:col-span-2">
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Link Menu Item (For Options Below)</label>
                 <div class="relative flex items-center">
                   <select [(ngModel)]="groupMenuItemId"
                     class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
-                    <option [value]="0" disabled>Select menu_item</option>
+                    <option [value]="0">Select menu_item</option>
                     @for (item of menuItems; track item.id) {
                       <option [value]="item.id">{{ item.name }}</option>
                     }
@@ -398,6 +455,18 @@
                 <span class="font-bold text-slate-900">{{ groupName || 'None' }}</span>
               </div>
               <div class="flex justify-between">
+                <span class="text-slate-400 font-semibold">Group Code:</span>
+                <span class="font-bold text-slate-900">{{ groupCode || 'None' }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400 font-semibold">Selection Type:</span>
+                <span class="font-bold text-slate-900 capitalize">{{ groupSelectionType }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400 font-semibold">Selections Range:</span>
+                <span class="font-bold text-slate-900">{{ groupMinSelections }} to {{ groupMaxSelections }}</span>
+              </div>
+              <div class="flex justify-between">
                 <span class="text-slate-400 font-semibold">Attached Menu Item:</span>
                 <span class="font-bold text-slate-950">{{ getMenuItemName(groupMenuItemId) }}</span>
               </div>
@@ -405,6 +474,23 @@
                 <span class="text-slate-400 font-semibold">Defined Options count:</span>
                 <span class="font-bold text-indigo-600">{{ groupOptions.length }} options</span>
               </div>
+            </div>
+          </div>
+
+          <!-- Status Switch Card -->
+          <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
+            <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-50 pb-2">Visibility</h3>
+            
+            <div class="flex items-center justify-between">
+              <div class="flex flex-col">
+                <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Active Status</span>
+                <span class="text-[10px] text-slate-400 mt-0.5">Toggle modifier group visibility.</span>
+              </div>
+              
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" [(ngModel)]="groupIsActive" class="sr-only peer" />
+                <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+              </label>
             </div>
           </div>
         </div>

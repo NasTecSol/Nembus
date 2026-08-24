@@ -247,6 +247,48 @@ export class RestaurantApiService {
    *  ======================================================== */
 
   /** GET /api/restaurant/stores/{store_id}/menu-categories */
+  private mockModifiers: Record<number, MenuItemModifier[]> = {
+    101: [
+      { id: 1, menu_item_id: 101, modifier_name: 'Extra Cheddar Cheese', modifier_type: 'Add-on', price_adjustment: '3.00', is_active: true },
+      { id: 2, menu_item_id: 101, modifier_name: 'Double Patty', modifier_type: 'Add-on', price_adjustment: '10.00', is_active: true },
+      { id: 3, menu_item_id: 101, modifier_name: 'Gluten-Free Bun', modifier_type: 'Bun', price_adjustment: '4.00', is_active: true }
+    ],
+    102: [
+      { id: 4, menu_item_id: 102, modifier_name: 'Extra Truffle Sauce', modifier_type: 'Add-on', price_adjustment: '4.00', is_active: true },
+      { id: 5, menu_item_id: 102, modifier_name: 'Extra Mushrooms', modifier_type: 'Add-on', price_adjustment: '3.50', is_active: true }
+    ],
+    104: [
+      { id: 6, menu_item_id: 104, modifier_name: 'Large Size (14")', modifier_type: 'Size', price_adjustment: '12.00', is_active: true },
+      { id: 7, menu_item_id: 104, modifier_name: 'Cheese Stuffed Crust', modifier_type: 'Crust', price_adjustment: '6.00', is_active: true }
+    ],
+    105: [
+      { id: 8, menu_item_id: 105, modifier_name: 'Large Size (14")', modifier_type: 'Size', price_adjustment: '14.00', is_active: true },
+      { id: 9, menu_item_id: 105, modifier_name: 'Extra Pepperoni', modifier_type: 'Add-on', price_adjustment: '5.00', is_active: true }
+    ],
+    109: [
+      { id: 10, menu_item_id: 109, modifier_name: 'Oat Milk Substitute', modifier_type: 'Milk', price_adjustment: '3.00', is_active: true },
+      { id: 11, menu_item_id: 109, modifier_name: 'Extra Espresso Shot', modifier_type: 'Add-on', price_adjustment: '4.00', is_active: true },
+      { id: 12, menu_item_id: 109, modifier_name: 'Iced', modifier_type: 'Temperature', price_adjustment: '0.00', is_active: true }
+    ]
+  };
+
+  private mockTables: RestaurantTable[] = [
+    { id: 1, store_id: 1, table_number: 'T-01', table_name: 'Table 1', section: 'Main Floor', capacity: 2, is_active: true, status: 'available' },
+    { id: 2, store_id: 1, table_number: 'T-02', table_name: 'Table 2', section: 'Main Floor', capacity: 4, is_active: true, status: 'available' },
+    { id: 3, store_id: 1, table_number: 'T-03', table_name: 'Table 3', section: 'Main Floor', capacity: 4, is_active: true, status: 'occupied', current_order_id: 991 },
+    { id: 4, store_id: 1, table_number: 'T-04', table_name: 'Table 4', section: 'Main Floor', capacity: 6, is_active: true, status: 'available' },
+    { id: 5, store_id: 1, table_number: 'W-01', table_name: 'Window Booth 1', section: 'Window View', capacity: 4, is_active: true, status: 'available' },
+    { id: 6, store_id: 1, table_number: 'W-02', table_name: 'Window Booth 2', section: 'Window View', capacity: 4, is_active: true, status: 'reserved' },
+    { id: 7, store_id: 1, table_number: 'V-01', table_name: 'VIP Suite 1', section: 'VIP Lounge', capacity: 8, is_active: true, status: 'available' },
+    { id: 8, store_id: 1, table_number: 'O-01', table_name: 'Patio Table 1', section: 'Outdoor Terrace', capacity: 4, is_active: true, status: 'available' }
+  ];
+
+  private mockModifierGroups: any[] = [
+    { id: 1, store_id: 1, name: "Extra Sauce", code: "EXTRA_SAUCE", selection_type: "optional", min_selections: 0, max_selections: 3, display_order: 1, is_active: true },
+    { id: 2, store_id: 1, name: "Choose Crust", code: "CHOOSE_CRUST", selection_type: "required", min_selections: 1, max_selections: 1, display_order: 2, is_active: true }
+  ];
+
+  /** GET MENU CATEGORIES FOR STORE */
   getMenuCategories(storeId: number): Observable<MenuCategory[]> {
     return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/menu-categories`).pipe(
       map(res => {
@@ -303,8 +345,24 @@ export class RestaurantApiService {
    *  2. MENU ITEMS & FULL DETAILS ENDPOINTS
    *  ======================================================== */
 
-  /** GET /api/restaurant/stores/{store_id}/menu */
-  getStoreMenu(storeId: number, categoryId?: number, includeUnavailable: boolean = false): Observable<MenuItem[]> {
+  /** GET MODIFIER GROUPS FOR STORE */
+  getModifierGroupsByStore(storeId: number): Observable<any[]> {
+    return this.http.get<any>(`${this.apiUrl}/menu-modifier-groups/${storeId}`).pipe(
+      map(res => {
+        const data = res?.data !== undefined ? res.data : res;
+        return Array.isArray(data) ? data : (data ? [data] : []);
+      }),
+      catchError(() => of(this.mockModifierGroups))
+    );
+  }
+
+  /** CREATE MODIFIER GROUP */
+  createModifierGroup(group: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/menu-modifier-groups`, group);
+  }
+
+  /** GET FULL STORE MENU */
+  getStoreMenu(storeId: number, categoryId?: number): Observable<MenuItem[]> {
     let url = `${this.apiUrl}/stores/${storeId}/menu`;
     const params: string[] = [];
     if (categoryId) params.push(`category_id=${categoryId}`);
@@ -647,9 +705,9 @@ export class RestaurantApiService {
   }
 
   /** POST /api/restaurant/menu-modifier-groups */
-  createModifierGroup(group: any): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/menu-modifier-groups`, group);
-  }
+  // createModifierGroup(group: any): Observable<any> {
+  //   return this.http.post<any>(`${this.apiUrl}/menu-modifier-groups`, group);
+  // }
 
   /** PUT /api/restaurant/menu-modifier-groups/{id} */
   updateModifierGroup(groupId: number, group: any): Observable<any> {

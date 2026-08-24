@@ -31,9 +31,13 @@ export class MenuModifiersComponent implements OnInit {
   // Local Storage Store ID
   public storeId: number = 8;
 
+  // Modifier Groups List
+  public modifierGroups: any[] = [];
+
   // Single Modifier Form fields
   public formName: string = "";
   public formModifierType: string = "Add-on";
+  public formModifierGroupId: number = 0;
   public formMenuItemId: number = 0;
   public formPriceAdjustment: string = "0.00";
   public formDisplayOrder: number = 1;
@@ -41,6 +45,12 @@ export class MenuModifiersComponent implements OnInit {
 
   // Modifier Group Form fields
   public groupName: string = "";
+  public groupCode: string = "";
+  public groupDisplayOrder: number = 1;
+  public groupIsActive: boolean = true;
+  public groupMinSelections: number = 0;
+  public groupMaxSelections: number = 3;
+  public groupSelectionType: string = "optional";
   public groupMenuItemId: number = 0;
   public groupOptions: GroupOption[] = [
     { name: "", price: "0.00" }
@@ -81,6 +91,8 @@ export class MenuModifiersComponent implements OnInit {
         this.filterModifiers();
       }
     });
+
+
   }
 
   getMockModifiers(): MenuItemModifier[] {
@@ -150,12 +162,26 @@ export class MenuModifiersComponent implements OnInit {
     this.formType = "item";
     this.resetForm();
     this.showForm = true;
+    this.loadModifierGroups();
   }
 
   openAddModifierGroup(): void {
     this.formType = "group";
     this.resetGroupForm();
     this.showForm = true;
+    this.loadModifierGroups();
+  }
+
+  loadModifierGroups(): void {
+    this.restaurantService.getModifierGroupsByStore(this.storeId).subscribe({
+      next: (groups) => {
+        console.log("Loaded modifier groups:", groups);
+        this.modifierGroups = groups;
+      },
+      error: (err) => {
+        console.error("Error loading modifier groups", err);
+      }
+    });
   }
 
   closeForm(): void {
@@ -175,10 +201,31 @@ export class MenuModifiersComponent implements OnInit {
     }
   }
 
+  onGroupNameChange(): void {
+    if (this.groupName) {
+      this.groupCode = this.groupName
+        .toUpperCase()
+        .trim()
+        .replace(/[^A-Z0-9]/g, '_')
+        .replace(/_+/g, '_');
+    } else {
+      this.groupCode = "";
+    }
+  }
+
+  onModifierGroupChange(): void {
+    if (this.formModifierGroupId !== 0) {
+      const selectedGroup = this.modifierGroups.find(g => g.id === Number(this.formModifierGroupId));
+      if (selectedGroup) {
+        this.formModifierType = selectedGroup.name;
+      }
+    }
+  }
+
   saveModifier(): void {
     if (!this.formName || !this.formMenuItemId) return;
 
-    const payload = {
+    const payload: any = {
       display_order: Number(this.formDisplayOrder),
       is_active: this.formIsActive,
       menu_item_id: Number(this.formMenuItemId),
@@ -187,6 +234,11 @@ export class MenuModifiersComponent implements OnInit {
       modifier_type: this.formModifierType,
       price_adjustment: Number(this.formPriceAdjustment).toFixed(2)
     };
+
+    if (this.formModifierGroupId !== 0) {
+      payload.menu_modifier_group_id = Number(this.formModifierGroupId);
+      payload.modifier_group_id = Number(this.formModifierGroupId);
+    }
 
     this.restaurantService.createModifier(payload).subscribe({
       next: (res) => {
@@ -204,7 +256,11 @@ export class MenuModifiersComponent implements OnInit {
           price_adjustment: Number(this.formPriceAdjustment).toFixed(2),
           is_active: this.formIsActive,
           display_order: Number(this.formDisplayOrder),
-          menu_item_name: this.getMenuItemName(Number(this.formMenuItemId))
+          menu_item_name: this.getMenuItemName(Number(this.formMenuItemId)),
+          ...(this.formModifierGroupId !== 0 ? {
+            menu_modifier_group_id: Number(this.formModifierGroupId),
+            modifier_group_id: Number(this.formModifierGroupId)
+          } : {})
         });
         this.filterModifiers();
         this.closeForm();
@@ -213,11 +269,49 @@ export class MenuModifiersComponent implements OnInit {
   }
 
   saveModifierGroup(): void {
-    if (!this.groupName || !this.groupMenuItemId) return;
+    if (!this.groupName) return;
 
+    const groupPayload = {
+      name: this.groupName,
+      code: this.groupCode,
+      display_order: Number(this.groupDisplayOrder),
+      is_active: this.groupIsActive,
+      min_selections: Number(this.groupMinSelections),
+      max_selections: Number(this.groupMaxSelections),
+      selection_type: this.groupSelectionType,
+      store_id: this.storeId,
+      metadata: {}
+    };
+
+    this.restaurantService.createModifierGroup(groupPayload).subscribe({
+      next: (groupRes) => {
+        const createdGroupId = groupRes?.id || groupRes?.data?.id || Math.floor(Math.random() * 1000) + 200;
+        this.saveModifierGroupOptions(createdGroupId);
+      },
+      error: (err) => {
+        console.error("Error creating modifier group, proceeding to save options locally", err);
+        const mockGroupId = Math.floor(Math.random() * 1000) + 200;
+        
+        // Add to local list of groups
+        const newGroup = {
+          id: mockGroupId,
+          ...groupPayload
+        };
+        this.modifierGroups.push(newGroup);
+
+        this.saveModifierGroupOptions(mockGroupId);
+      }
+    });
+  }
+
+  saveModifierGroupOptions(groupId: number): void {
     // Filter out options with blank names
     const validOptions = this.groupOptions.filter(opt => opt.name.trim() !== "");
-    if (validOptions.length === 0) return;
+    if (validOptions.length === 0) {
+      this.loadData();
+      this.closeForm();
+      return;
+    }
 
     const groupPayload = {
       menu_item_id: Number(this.groupMenuItemId),
@@ -304,6 +398,7 @@ export class MenuModifiersComponent implements OnInit {
   private resetForm(): void {
     this.formName = "";
     this.formModifierType = "Add-on";
+    this.formModifierGroupId = 0;
     this.formMenuItemId = this.menuItems.length > 0 ? this.menuItems[0].id : 0;
     this.formPriceAdjustment = "0.00";
     this.formDisplayOrder = this.modifiers.length + 1;
@@ -312,6 +407,12 @@ export class MenuModifiersComponent implements OnInit {
 
   private resetGroupForm(): void {
     this.groupName = "";
+    this.groupCode = "";
+    this.groupDisplayOrder = 1;
+    this.groupIsActive = true;
+    this.groupMinSelections = 0;
+    this.groupMaxSelections = 3;
+    this.groupSelectionType = "optional";
     this.groupMenuItemId = this.menuItems.length > 0 ? this.menuItems[0].id : 0;
     this.groupOptions = [
       { name: "", price: "0.00" }
