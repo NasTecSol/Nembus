@@ -70,17 +70,22 @@ export class CartState {
         );
 
         // Apply discount and service charge
-        let totalAmount = subTotal;
+        let taxableAmount = subTotal;
         if (state.discount) {
-            totalAmount -= (totalAmount * state.discount) / 100;
+            taxableAmount -= (taxableAmount * state.discount) / 100;
         }
         if (state.serviceCharge) {
-            totalAmount += state.serviceCharge;
+            taxableAmount += state.serviceCharge;
         }
+
+        // Calculate optimistic taxAmount (15% exclusive VAT)
+        const taxAmount = Number((taxableAmount * 0.15).toFixed(2));
+        const totalAmount = Number((taxableAmount + taxAmount).toFixed(2));
 
         stateContext.patchState({
             items,
             subTotal,
+            taxAmount,
             totalAmount,
             totalQuantity,
         });
@@ -222,12 +227,15 @@ updateItem(ctx: StateContext<CartStateModel>, action: UpdateItem) {
         const discountPercent = state.discount ?? 0;
         const totalBeforeDiscount = action.subTotal + serviceCharge;
         const discountAmount = (totalBeforeDiscount * discountPercent) / 100;
-        const totalAmount = Number(
-            (totalBeforeDiscount - discountAmount).toFixed(2)
-        );
+        const taxableAmount = totalBeforeDiscount - discountAmount;
+
+        // Calculate optimistic taxAmount (15% exclusive VAT)
+        const taxAmount = Number((taxableAmount * 0.15).toFixed(2));
+        const totalAmount = Number((taxableAmount + taxAmount).toFixed(2));
 
         ctx.patchState({
             subTotal: action.subTotal,
+            taxAmount,
             totalAmount,
         });
     }

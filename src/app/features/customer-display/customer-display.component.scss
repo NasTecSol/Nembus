@@ -1,0 +1,324 @@
+/* Customer Facing Display Custom Styles */
+:host {
+  display: block;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+/* Custom scrollbar styling for the cart list */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(30, 41, 59, 0.5); /* slate-800 */
+  border-radius: 999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(59, 130, 246, 0.3); /* blue-500 */
+  border-radius: 999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(59, 130, 246, 0.5);
+}
+
+.custom-scrollbar {
+  scroll-behavior: smooth;
+}
+
+/* Transitions & Micro-Animations */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes scaleUp {
+  from { transform: scale(0.92); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-scale-up {
+  animation: scaleUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+/* --- Conveyor Belt Styling & Animations --- */
+
+/* Belt track moving background pattern */
+.belt-track-bg {
+  background-color: #1a2333; /* Solid background prevents chromium chromatic aberration lines */
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.035) 0px,
+    rgba(255, 255, 255, 0.035) 8px,
+    transparent 8px,
+    transparent 16px
+  );
+  background-size: 32px 100%;
+}
+
+/* LTR and RTL movement selectors */
+:host-context([dir="rtl"]) {
+  .belt-moving {
+    animation: beltSlideRTL 1.2s linear infinite;
+  }
+  
+  .roller-spinning {
+    animation: spinRollersRTL 1.2s linear infinite;
+  }
+
+  .conveyor-package {
+    animation: packageFlowRTL 2.8s cubic-bezier(0.25, 1, 0.5, 1) both;
+  }
+
+  .price-popup-float {
+    animation: priceFloatUpRTL 2.5s cubic-bezier(0.25, 1, 0.5, 1) both;
+  }
+}
+
+:host-context([dir="ltr"]) {
+  .belt-moving {
+    animation: beltSlideLTR 1.2s linear infinite;
+  }
+  
+  .roller-spinning {
+    animation: spinRollersLTR 1.2s linear infinite;
+  }
+
+  .conveyor-package {
+    animation: packageFlowLTR 2.8s cubic-bezier(0.25, 1, 0.5, 1) both;
+  }
+
+  .price-popup-float {
+    animation: priceFloatUpLTR 2.5s cubic-bezier(0.25, 1, 0.5, 1) both;
+  }
+}
+
+/* Fallback default if context isn't matched */
+.belt-moving {
+  animation: beltSlideLTR 1.2s linear infinite;
+}
+.roller-spinning {
+  animation: spinRollersLTR 1.2s linear infinite;
+}
+.conveyor-package {
+  animation: packageFlowLTR 2.8s cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+.price-popup-float {
+  animation: priceFloatUpLTR 2.5s cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+/* Keyframes: Belt sliding */
+@keyframes beltSlideLTR {
+  from { background-position-x: 0px; }
+  to { background-position-x: 32px; }
+}
+
+@keyframes beltSlideRTL {
+  from { background-position-x: 0px; }
+  to { background-position-x: -32px; }
+}
+
+/* Keyframes: Rollers spinning */
+@keyframes spinRollersLTR {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes spinRollersRTL {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+
+/* Keyframes: Package Path (LTR: Left to Right)
+   - 0% to 10%: drop down onto the top surface of the belt
+   - 10% to 85%: slide smoothly to the right along the top surface
+   - 85% to 100%: fall off the belt casing downwards
+*/
+@keyframes packageFlowLTR {
+  0% {
+    left: 4%;
+    top: -90px;
+    opacity: 0;
+    transform: scale(0.6) rotate(-15deg);
+  }
+  10% {
+    left: 4%;
+    top: -44px; /* Sits ON TOP of the belt */
+    opacity: 1;
+    transform: scale(1.05) rotate(0deg);
+  }
+  12% {
+    left: 4%;
+    top: -44px;
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  85% {
+    left: 82%;
+    top: -44px;
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  100% {
+    left: 86%;
+    top: 60px; /* Falls OUT and DOWN from the belt casing */
+    opacity: 0;
+    transform: scale(0.7) rotate(35deg);
+  }
+}
+
+/* Keyframes: Package Path (RTL: Right to Left) */
+@keyframes packageFlowRTL {
+  0% {
+    right: 4%;
+    top: -90px;
+    opacity: 0;
+    transform: scale(0.6) rotate(15deg);
+  }
+  10% {
+    right: 4%;
+    top: -44px; /* Sits ON TOP of the belt */
+    opacity: 1;
+    transform: scale(1.05) rotate(0deg);
+  }
+  12% {
+    right: 4%;
+    top: -44px;
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  85% {
+    right: 82%;
+    top: -44px;
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  100% {
+    right: 86%;
+    top: 60px; /* Falls OUT and DOWN from the belt casing */
+    opacity: 0;
+    transform: scale(0.7) rotate(-35deg);
+  }
+}
+
+/* Keyframes: Price Floating Popups in Payment Summary (LTR) */
+@keyframes priceFloatUpLTR {
+  0% {
+    right: 32px;
+    bottom: 60px;
+    opacity: 0;
+    transform: scale(0.8) translateY(0);
+  }
+  15% {
+    right: 32px;
+    bottom: 60px;
+    opacity: 1;
+    transform: scale(1.15) translateY(-10px);
+  }
+  100% {
+    right: 32px;
+    bottom: 60px;
+    opacity: 0;
+    transform: scale(0.9) translateY(-160px); /* Rise up over invoice rows */
+  }
+}
+
+/* Keyframes: Price Floating Popups in Payment Summary (RTL) */
+@keyframes priceFloatUpRTL {
+  0% {
+    left: 32px;
+    bottom: 60px;
+    opacity: 0;
+    transform: scale(0.8) translateY(0);
+  }
+  15% {
+    left: 32px;
+    bottom: 60px;
+    opacity: 1;
+    transform: scale(1.15) translateY(-10px);
+  }
+  100% {
+    left: 32px;
+    bottom: 60px;
+    opacity: 0;
+    transform: scale(0.9) translateY(-160px); /* Rise up over invoice rows */
+  }
+}
+
+/* --- Height-Responsive Welcome Screen Adjustments (Prevent Clipping) --- */
+
+@media (max-height: 820px) {
+  .welcome-graphic {
+    margin-bottom: 1rem !important;
+    padding: 1rem !important;
+    svg {
+      width: 3.5rem !important;
+      height: 3.5rem !important;
+    }
+  }
+  .welcome-card {
+    padding: 1.5rem !important;
+  }
+  .welcome-title {
+    font-size: 1.875rem !important; /* text-3xl */
+    line-height: 2.25rem !important;
+  }
+  .welcome-subtext {
+    margin-bottom: 1.5rem !important;
+  }
+  .steps-grid {
+    padding-top: 1.5rem !important;
+  }
+  .step-card {
+    padding: 0.6rem !important;
+  }
+  .step-icon-container {
+    margin-bottom: 0.5rem !important;
+  }
+}
+
+@media (max-height: 700px) {
+  .welcome-graphic {
+    display: none !important; /* Hide giant shopping bag icon completely on very short screens */
+  }
+  .welcome-card {
+    padding: 1.25rem 2rem !important;
+  }
+  .welcome-title {
+    font-size: 1.6rem !important;
+    line-height: 2rem !important;
+    margin-bottom: 0.5rem !important;
+  }
+  .welcome-subtext {
+    margin-bottom: 1rem !important;
+    font-size: 0.85rem !important;
+  }
+  .steps-grid {
+    padding-top: 1.25rem !important;
+  }
+}
+
+@media (max-height: 600px) {
+  .welcome-card {
+    padding: 1rem 1.5rem !important;
+    border-radius: 1.5rem !important;
+  }
+  .welcome-title {
+    font-size: 1.4rem !important;
+    line-height: 1.75rem !important;
+  }
+  .welcome-subtext {
+    display: none !important; /* Hide subtext to give maximum room to step cards */
+  }
+  .steps-grid {
+    padding-top: 1rem !important;
+    margin-top: 0.5rem !important;
+  }
+}
