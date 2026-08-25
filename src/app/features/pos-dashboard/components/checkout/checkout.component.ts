@@ -16,6 +16,7 @@ import { CashierSessionService } from '../../../../core/services/cashier-session
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { ReceiptPrinterService } from '../../../../core/services/receipt-printer.service';
+import { CustomerDisplayService } from '../../../../core/services/customer-display.service';
 
 @Component({
   selector: 'app-checkout',
@@ -66,7 +67,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     private sessionService: CashierSessionService,
     private http: HttpClient,
     private translate: TranslateService,
-    private printerService: ReceiptPrinterService
+    private printerService: ReceiptPrinterService,
+    private customerDisplayService: CustomerDisplayService
   ) {}
 
   ngOnInit(): void {
@@ -433,6 +435,11 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     if (!orderId) {
       console.warn('⚠️ No order ID found in cart state — skipping status updates');
       this.toasty.success(this.translate.instant('POS.TOAST.ORDER_SUCCESS'));
+      
+      if (this.cart) {
+        this.customerDisplayService.broadcastOrderCompleted({ ...this.cart });
+      }
+
       this.store.dispatch(new ClearCart());
       this.navigateAfterCheckout();
       return;
@@ -467,6 +474,9 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
       // Capture cart snapshot before clearing
       const cartSnapshot = { ...this.cart! };
+
+      // Notify customer display of completed order
+      this.customerDisplayService.broadcastOrderCompleted(cartSnapshot);
 
       // Clear cart state
       this.store.dispatch(new ClearCart());

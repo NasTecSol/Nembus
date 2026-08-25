@@ -502,6 +502,10 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         }
     }
 
+    trackByItemId(index: number, item: any): any {
+        return item ? item.id : index;
+    }
+
     private getErrorMessage(err: any, fallbackKey: string): string {
         const serverMsg = err?.error?.message;
         if (serverMsg) {

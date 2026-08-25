@@ -17,6 +17,13 @@ const PUBLIC_ROUTES: Routes = [
         "./features/purchase-orders/components/public-quotation/public-quotation.component"
       ).then((m) => m.PublicQuotationComponent),
   },
+  {
+    path: "customer-display",
+    loadComponent: () =>
+      import(
+        "./features/customer-display/customer-display.component"
+      ).then((m) => m.CustomerDisplayComponent),
+  },
 ];
 
 export const routes: Routes = environment.pos
