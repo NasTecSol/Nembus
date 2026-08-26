@@ -42,6 +42,15 @@ export class AppComponent implements OnInit {
   async ngOnInit() {
     console.log('AppComponent initialized');
 
+    // Check if we need to redirect to a specific sub-route (e.g. for desktop popup 404 bypass)
+    const urlParams = new URLSearchParams(window.location.search);
+    const targetRoute = urlParams.get('route');
+    if (targetRoute) {
+      console.log(`AppComponent: Redirecting to target route: /${targetRoute}`);
+      await this.router.navigate([`/${targetRoute}`]);
+      return; // Stop execution here so we bypass setup & auth checks for secondary windows
+    }
+
     try {
       // Restore device config from disk (or localStorage) first
       await this.deviceConfig.restore();
