@@ -33,18 +33,43 @@ export class CustomerDisplayService {
 
   /**
    * Opens the customer-facing display in a new window/tab.
+   * If a secondary monitor is detected, automatically places it on that screen.
    */
-  openCustomerDisplay(): void {
+  async openCustomerDisplay(): Promise<void> {
     if (this.displayWindow && !this.displayWindow.closed) {
       this.displayWindow.focus();
       return;
     }
 
-    // Opens a clean window designed to be moved to a secondary monitor
+    let left = 100;
+    let top = 100;
+    let width = 1024;
+    let height = 768;
+
+    try {
+      // Check if Window Management API is supported and permission is granted
+      if ('getScreenDetails' in window) {
+        // @ts-ignore
+        const screenDetails = await window.getScreenDetails();
+        const secondary = screenDetails.screens.find((s: any) => !s.isPrimary);
+        if (secondary) {
+          left = secondary.availLeft;
+          top = secondary.availTop;
+          width = secondary.availWidth;
+          height = secondary.availHeight;
+          console.log(`🖥️ CustomerDisplay: Secondary screen detected! Opening at left=${left}, top=${top}`);
+        }
+      }
+    } catch (err) {
+      console.warn('⚠️ CustomerDisplay: Failed to query multi-screen details, using default bounds:', err);
+    }
+
+    // Opens the entrypoint index.html with a query parameter route indicating the target subroute.
+    // This allows Wails to load the file successfully (no 404) and Angular handles the routing client-side.
     this.displayWindow = window.open(
-      '/customer-display',
+      '/index.html?route=customer-display',
       'NPOS_CustomerDisplay',
-      'width=1024,height=768,menubar=no,toolbar=no,location=no,status=no,resizable=yes'
+      `left=${left},top=${top},width=${width},height=${height},menubar=no,toolbar=no,location=no,status=no,resizable=yes`
     );
 
     if (!this.displayWindow) {
