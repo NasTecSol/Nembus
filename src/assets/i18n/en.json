@@ -1,4 +1,33 @@
 {
+  "BUSINESS_PARTNER_LIST": {
+    "TITLE": "Business Partners",
+    "SUBTITLE": "Manage suppliers, customers, and their financial status.",
+    "EXPORT": "Export",
+    "CREATE_PARTNER": "Create Partner",
+    "TOTAL_ACTIVE": "Total Active Partners",
+    "TOTAL_OUTSTANDING": "Total Outstanding",
+    "NEAR_CREDIT_LIMIT": "Near Credit Limit",
+    "PARTNERS_LABEL": "partners",
+    "SEARCH_PLACEHOLDER": "Search partners by name, code...",
+    "ROLE_ALL": "Role: All",
+    "ROLE_SUPPLIER": "Supplier",
+    "ROLE_CUSTOMER": "Customer",
+    "STATUS_ACTIVE": "Status: Active",
+    "STATUS_HOLD": "Hold",
+    "MORE_FILTERS": "More Filters",
+    "TH_NAME_CODE": "Partner Name & Code",
+    "TH_ROLE": "Role",
+    "TH_TAX_ID": "Tax ID",
+    "TH_CREDIT_LIMIT": "Credit Limit",
+    "TH_OUTSTANDING": "Outstanding Balance",
+    "TH_STATUS": "Status",
+    "TH_ACTIONS": "Actions",
+    "VIEW_DETAILS": "View Details",
+    "SHOWING": "Showing",
+    "TO": "to",
+    "OF": "of"
+  },
+
   "COMMON": {
     "LOADING": "Loading...",
     "CANCEL": "Cancel",

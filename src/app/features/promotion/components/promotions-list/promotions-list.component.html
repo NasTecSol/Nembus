@@ -158,10 +158,18 @@
     </td>
 
     <!-- Actions -->
-    <td class="!py-4 text-right">
+    <td class="!py-4 text-right flex justify-end gap-2">
       <button
-        class="text-gray-light hover:text-primary transition-all px-2">
-        <i class="fa fa-ellipsis-v"></i>
+        (click)="viewPromotion(promotion)"
+        class="text-blue-500 hover:text-blue-700 transition-all px-2"
+        title="View/Edit Promotion">
+        <i class="fa fa-pencil"></i>
+      </button>
+      <button
+        (click)="deletePromotion(promotion.id)"
+        class="text-red-500 hover:text-red-700 transition-all px-2"
+        title="Delete Promotion">
+        <i class="fa fa-trash"></i>
       </button>
     </td>
 
@@ -301,4 +309,92 @@
     </div>
     
   </div>
+
+  <!-- Promotion Details Modal -->
+  <div *ngIf="showPromotionModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-slide-up">
+      <!-- Modal Header -->
+      <div class="flex justify-between items-center p-6 border-b border-gray-light2">
+        <h3 class="text-xl font-bold text-primary">Promotion Details</h3>
+        <button (click)="closePromotionModal()" class="text-gray-border hover:text-red-500 transition-colors">
+          <i class="fa fa-times text-xl"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 overflow-y-auto flex-1 custom-scrollbar">
+        <div *ngIf="selectedPromotion" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          
+          <div class="col-span-full">
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">Promotion Name</label>
+            <input type="text" [(ngModel)]="selectedPromotion.name" class="w-full px-4 py-2 border border-gray-light2 rounded-xl bg-gray-light3/30 focus:border-selectedobj outline-none text-primary font-medium">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">Code</label>
+            <input type="text" [(ngModel)]="selectedPromotion.code" class="w-full px-4 py-2 border border-gray-light2 rounded-xl bg-gray-light3/30 focus:border-selectedobj outline-none text-primary font-medium" disabled>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">Coupon Code</label>
+            <input type="text" [(ngModel)]="selectedPromotion.coupon_code" class="w-full px-4 py-2 border border-gray-light2 rounded-xl bg-gray-light3/30 focus:border-selectedobj outline-none text-primary font-medium">
+          </div>
+
+          <div class="col-span-full">
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">Description</label>
+            <textarea [(ngModel)]="selectedPromotion.description" rows="3" class="w-full px-4 py-2 border border-gray-light2 rounded-xl bg-gray-light3/30 focus:border-selectedobj outline-none text-primary font-medium resize-none"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">Promotion Type</label>
+            <input type="text" [(ngModel)]="selectedPromotion.promotion_type" class="w-full px-4 py-2 border border-gray-light2 rounded-xl bg-gray-light3/30 focus:border-selectedobj outline-none text-primary font-medium" disabled>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">Discount Value</label>
+            <input type="number" [(ngModel)]="selectedPromotion.discount_value" class="w-full px-4 py-2 border border-gray-light2 rounded-xl bg-gray-light3/30 focus:border-selectedobj outline-none text-primary font-medium">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">Min Order Amount</label>
+            <input type="number" [(ngModel)]="selectedPromotion.min_order_amount" class="w-full px-4 py-2 border border-gray-light2 rounded-xl bg-gray-light3/30 focus:border-selectedobj outline-none text-primary font-medium">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">Min Quantity</label>
+            <input type="number" [(ngModel)]="selectedPromotion.min_quantity" class="w-full px-4 py-2 border border-gray-light2 rounded-xl bg-gray-light3/30 focus:border-selectedobj outline-none text-primary font-medium">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">Valid From</label>
+            <input type="datetime-local" [(ngModel)]="selectedPromotion.valid_from" class="w-full px-4 py-2 border border-gray-light2 rounded-xl bg-gray-light3/30 focus:border-selectedobj outline-none text-primary font-medium">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">Valid To</label>
+            <input type="datetime-local" [(ngModel)]="selectedPromotion.valid_to" class="w-full px-4 py-2 border border-gray-light2 rounded-xl bg-gray-light3/30 focus:border-selectedobj outline-none text-primary font-medium">
+          </div>
+
+          <div class="col-span-full flex items-center gap-6 mt-2">
+            <label class="flex items-center gap-3 cursor-pointer group">
+              <div class="relative flex items-center">
+                <input type="checkbox" [(ngModel)]="selectedPromotion.is_active" class="peer sr-only">
+                <div class="w-11 h-6 bg-gray-light2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-light after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-selectedobj"></div>
+              </div>
+              <span class="text-sm font-bold text-primary group-hover:text-selectedobj transition-colors">Active Status</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="p-6 border-t border-gray-light2 bg-gray-light3/30 flex justify-end gap-3">
+        <button (click)="closePromotionModal()" class="px-6 py-2.5 rounded-xl font-bold text-primary bg-white border border-gray-light2 hover:bg-gray-light3 transition-colors">Cancel</button>
+        <button (click)="updatePromotion()" class="px-6 py-2.5 rounded-xl font-bold text-white bg-selectedobj hover:bg-selectedobj/90 shadow-md shadow-selectedobj/20 transition-all flex items-center gap-2">
+          <i class="fa fa-save"></i> Save Changes
+        </button>
+      </div>
+    </div>
+  </div>
+
 </section>

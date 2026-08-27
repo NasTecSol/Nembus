@@ -8,12 +8,14 @@ import { CouponTypesComponent } from "../coupon-types/coupon-types.component";
 import { MembershipComponent } from "../membership/membership.component";
 import { Router } from "@angular/router";
 import { environment } from "../../../../../environments/environment";
+import { FormsModule } from "@angular/forms";
 
 @Component({
   selector: "app-list",
   imports: [
     CommonModule,
     TranslateModule,
+    FormsModule
   ],
   templateUrl: "./promotions-list.component.html",
 })
@@ -95,4 +97,61 @@ export class PromotionsListComponent implements OnInit {
   newPromotion(): void {
   this.router.navigate(['/promotions-discount/promotion/new']);
 }
+
+  public showPromotionModal: boolean = false;
+  public selectedPromotion: any = null;
+
+  deletePromotion(id: number): void {
+    if (confirm('Are you sure you want to delete this promotion?')) {
+      this.http.delete(`${this.baseUrl}/api/promotions/${id}`).subscribe({
+        next: () => {
+          this.getPromotions();
+        },
+        error: (err) => {
+          console.error('Error deleting promotion:', err);
+        }
+      });
+    }
+  }
+
+  viewPromotion(promotion: any): void {
+    this.selectedPromotion = { ...promotion };
+    if (this.selectedPromotion.valid_from) {
+      this.selectedPromotion.valid_from = new Date(this.selectedPromotion.valid_from).toISOString().slice(0, 16);
+    }
+    if (this.selectedPromotion.valid_to) {
+      this.selectedPromotion.valid_to = new Date(this.selectedPromotion.valid_to).toISOString().slice(0, 16);
+    }
+    this.showPromotionModal = true;
+  }
+
+  closePromotionModal(): void {
+    this.showPromotionModal = false;
+    this.selectedPromotion = null;
+  }
+
+  updatePromotion(): void {
+    const storeId = Number(localStorage.getItem('store_id')) || 1;
+    const payload = {
+      ...this.selectedPromotion,
+      store_ids: [storeId],
+      discount_value: this.selectedPromotion.discount_value != null ? String(this.selectedPromotion.discount_value) : null,
+      min_order_amount: this.selectedPromotion.min_order_amount != null ? String(this.selectedPromotion.min_order_amount) : null,
+      min_quantity: this.selectedPromotion.min_quantity != null ? String(this.selectedPromotion.min_quantity) : null,
+      valid_from: this.selectedPromotion.valid_from ? new Date(this.selectedPromotion.valid_from).toISOString() : null,
+      valid_to: this.selectedPromotion.valid_to ? new Date(this.selectedPromotion.valid_to).toISOString() : null
+    };
+
+    this.http.put(`${this.baseUrl}/api/promotions/${this.selectedPromotion.id}`, payload).subscribe({
+      next: () => {
+        alert('Promotion updated successfully!');
+        this.getPromotions();
+        this.closePromotionModal();
+      },
+      error: (err) => {
+        console.error('Error updating promotion:', err);
+        alert('Failed to update promotion. Please check the console for details.');
+      }
+    });
+  }
 }
