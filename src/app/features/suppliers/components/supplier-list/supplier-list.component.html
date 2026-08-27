@@ -1,194 +1,519 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="flex-responsive mb-3">
-      <h2 class="mb-3" translate>SUPPLIERS.TITLE</h2>
-      <div class="text-lg text-white md:px-3">
-        <button (click)="addNewSupplier()" class="btn-add" role="tab">
-          <i class="fa fa-plus-circle plus-icon"></i>
-          <span translate>SUPPLIERS.ADD_NEW_SUPPLIER</span>
+<section class="animate-fade-in space-y-6 px-2 md:px-6 pb-10">
+  <!-- ═══ PAGE HEADER ════════════════════════════════════════════════════ -->
+  <div class="flex flex-wrap items-center mt-1 justify-between gap-3">
+    <div>
+      <h2>{{ "BUSINESS_PARTNER_LIST.TITLE" | translate }}</h2>
+      <p class="mt-0.5 text-sm text-secondary-normal">
+        {{ "BUSINESS_PARTNER_LIST.SUBTITLE" | translate }}
+      </p>
+    </div>
+    <div class="flex items-center gap-3">
+      <button
+        class="inline-flex h-10 items-center gap-2 rounded-lg border border-white-light bg-white px-4 text-sm font-semibold text-dark-bold transition-colors hover:bg-gray-light3"
+      >
+        <i class="fa fa-download"></i>
+        <span>{{ "BUSINESS_PARTNER_LIST.EXPORT" | translate }}</span>
+      </button>
+      <button
+        (click)="createPartner()"
+        class="btn-submit h-10 min-w-[150px] gap-2 rounded-lg shadow-sm hover:-translate-y-0.5 hover:shadow-xl"
+      >
+        <i class="fa fa-plus"></i>
+        <span>{{ "BUSINESS_PARTNER_LIST.CREATE_PARTNER" | translate }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══ SUMMARY CARDS ══════════════════════════════════════════════════ -->
+  <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
+    <!-- Total Active -->
+    <div
+      class="rounded-xl border-t-4 border-t-blue-600 border border-white-light bg-white p-5 custom-shadow flex flex-col justify-between"
+    >
+      <div class="flex justify-between items-start">
+        <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wider">
+          {{ "BUSINESS_PARTNER_LIST.TOTAL_ACTIVE" | translate }}
+        </h4>
+        <i class="fa fa-users text-gray-400"></i>
+      </div>
+      <div class="mt-4 flex items-baseline gap-2">
+        <span class="text-3xl font-bold text-dark-bold">{{
+          summaryStats.totalActive
+        }}</span>
+        <span class="text-sm font-semibold text-green-600">
+          <i class="fa fa-line-chart"></i> {{ summaryStats.activeGrowth }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Total Outstanding -->
+    <div
+      class="rounded-xl border-t-4 border-t-red-600 border border-white-light bg-white p-5 custom-shadow flex flex-col justify-between"
+    >
+      <div class="flex justify-between items-start">
+        <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wider">
+          {{ "BUSINESS_PARTNER_LIST.TOTAL_OUTSTANDING" | translate }}
+        </h4>
+        <i class="fa fa-university text-gray-400"></i>
+      </div>
+      <div class="mt-4">
+        <span class="text-3xl font-bold text-dark-bold">{{
+          summaryStats.totalOutstanding
+        }}</span>
+      </div>
+    </div>
+
+    <!-- Near Credit Limit -->
+    <div
+      class="rounded-xl border-t-4 border-t-yellow-500 border border-white-light bg-white p-5 custom-shadow flex flex-col justify-between"
+    >
+      <div class="flex justify-between items-start">
+        <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wider">
+          {{ "BUSINESS_PARTNER_LIST.NEAR_CREDIT_LIMIT" | translate }}
+        </h4>
+        <i class="fa fa-exclamation-triangle text-gray-400"></i>
+      </div>
+      <div class="mt-4 flex items-baseline gap-2">
+        <span class="text-3xl font-bold text-dark-bold">{{
+          summaryStats.nearCreditLimit
+        }}</span>
+        <span class="text-sm text-gray-500">{{
+          "BUSINESS_PARTNER_LIST.PARTNERS_LABEL" | translate
+        }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ DATA TABLE ═════════════════════════════════════════════════════ -->
+  <div
+    class="overflow-hidden rounded-xl border border-white-light bg-white custom-shadow"
+  >
+    <!-- Filters -->
+    <div
+      class="flex flex-wrap items-center justify-between gap-4 border-b border-white-light p-4 bg-gray-50/50"
+    >
+      <div class="relative w-full md:w-96">
+        <i
+          class="fa fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+        ></i>
+        <input
+          type="text"
+          [(ngModel)]="searchQuery"
+          [placeholder]="'BUSINESS_PARTNER_LIST.SEARCH_PLACEHOLDER' | translate"
+          class="h-10 w-full rounded-lg border border-white-light bg-white pl-10 pr-4 text-sm outline-none transition-colors focus:border-blue-500"
+        />
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <select
+          [(ngModel)]="selectedRole"
+          class="h-10 rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors hover:bg-gray-50"
+        >
+          <option value="All">
+            {{ "BUSINESS_PARTNER_LIST.ROLE_ALL" | translate }}
+          </option>
+          <option value="Supplier">
+            {{ "BUSINESS_PARTNER_LIST.ROLE_SUPPLIER" | translate }}
+          </option>
+          <option value="Customer">
+            {{ "BUSINESS_PARTNER_LIST.ROLE_CUSTOMER" | translate }}
+          </option>
+        </select>
+        <select
+          [(ngModel)]="selectedStatus"
+          class="h-10 rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors hover:bg-gray-50"
+        >
+          <option value="Active">
+            {{ "BUSINESS_PARTNER_LIST.STATUS_ACTIVE" | translate }}
+          </option>
+          <option value="Hold">
+            {{ "BUSINESS_PARTNER_LIST.STATUS_HOLD" | translate }}
+          </option>
+        </select>
+        <button
+          class="inline-flex h-10 items-center gap-2 rounded-lg border border-white-light bg-white px-4 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
+        >
+          <i class="fa fa-filter"></i>
+          <span>{{ "BUSINESS_PARTNER_LIST.MORE_FILTERS" | translate }}</span>
         </button>
       </div>
     </div>
 
-    <div
-      class="custom-shadow border-gray/10 mb-7 grid min-h-screen grid-cols-1 gap-10 rounded-xl border-1 px-6 py-4 md:grid-cols-5"
-    >
-      <!-- Left Table -->
-      <div class="dashboard-card border-0 bg-white shadow-none md:col-span-2">
-        <div class="overflow-x-auto">
-          <table class="data-table">
-            <thead>
-              <tr class="text-dark-bold">
-                <th translate>SUPPLIERS.ID_NUMBER</th>
-                <th translate>SUPPLIERS.NAME</th>
-                <th translate>SUPPLIERS.SURNAME</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                *ngFor="let supplier of suppliers"
-                (click)="selectPurchasing(supplier)"
-                [class.selected-row]="selectedPurchasing === supplier"
-                [class.hoverable-row]="selectedPurchasing !== supplier"
+    <!-- Table -->
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm text-gray-700">
+        <thead
+          class="bg-gray-50 text-xs uppercase text-gray-500 border-b border-white-light"
+        >
+          <tr>
+            <th class="px-6 py-4 font-bold whitespace-nowrap">
+              {{ "BUSINESS_PARTNER_LIST.TH_NAME_CODE" | translate }}
+            </th>
+            <th class="px-6 py-4 font-bold">
+              {{ "BUSINESS_PARTNER_LIST.TH_ROLE" | translate }}
+            </th>
+            <th class="px-6 py-4 font-bold whitespace-nowrap">
+              {{ "BUSINESS_PARTNER_LIST.TH_TAX_ID" | translate }}
+            </th>
+            <th class="px-6 py-4 font-bold whitespace-nowrap">
+              {{ "BUSINESS_PARTNER_LIST.TH_CREDIT_LIMIT" | translate }}
+            </th>
+            <th class="px-6 py-4 font-bold text-right whitespace-nowrap">
+              {{ "BUSINESS_PARTNER_LIST.TH_OUTSTANDING" | translate }}
+            </th>
+            <th class="px-6 py-4 font-bold text-center">
+              {{ "BUSINESS_PARTNER_LIST.TH_STATUS" | translate }}
+            </th>
+            <th class="px-6 py-4 font-bold text-center">
+              {{ "BUSINESS_PARTNER_LIST.TH_ACTIONS" | translate }}
+            </th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white-light bg-white">
+          <ng-container *ngFor="let p of partners">
+            <tr class="hover:bg-gray-50 transition-colors">
+              <!-- Name & Code -->
+              <td class="px-6 py-4">
+                <div class="flex items-center gap-3">
+                  <div
+                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700"
+                  >
+                    {{ p.initials }}
+                  </div>
+                  <div>
+                    <div class="font-bold text-gray-900 whitespace-nowrap">
+                      {{ p.name }}
+                    </div>
+                    <div class="text-xs text-gray-500 whitespace-nowrap">
+                      Code: {{ p.code }}
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <!-- Role -->
+              <td class="px-6 py-4">
+                <span
+                  class="inline-flex items-center rounded px-2.5 py-0.5 text-xs font-medium"
+                  [ngClass]="p.roleClass"
+                >
+                  {{ p.role }}
+                </span>
+              </td>
+              <!-- Tax ID -->
+              <td class="px-6 py-4 text-gray-600 whitespace-nowrap">
+                {{ p.taxId }}
+              </td>
+              <!-- Credit Limit -->
+              <td class="px-6 py-4 text-gray-900 whitespace-nowrap">
+                {{ p.creditLimit }}
+              </td>
+              <!-- Outstanding -->
+              <td
+                class="px-6 py-4 text-right font-medium whitespace-nowrap"
+                [ngClass]="{
+                  'text-red-600': p.isOutstandingHigh,
+                  'text-gray-900': !p.isOutstandingHigh,
+                }"
               >
-                <td class="rounded-l-lg">{{ supplier.id }}</td>
-                <td>{{ supplier.name }}</td>
-                <td class="rounded-r-lg">{{ supplier.surName }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+                {{ p.outstandingBalance }}
+              </td>
+              <!-- Status -->
+              <td class="px-6 py-4 text-center">
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium border"
+                  [ngClass]="
+                    p.statusClass +
+                    ' border-' +
+                    p.statusClass.split(' ')[0].split('-')[1] +
+                    '-200'
+                  "
+                >
+                  <span
+                    class="h-1.5 w-1.5 rounded-full"
+                    [ngClass]="
+                      'bg-' + p.statusClass.split(' ')[0].split('-')[1] + '-500'
+                    "
+                  ></span>
+                  {{ p.status }}
+                </span>
+              </td>
+              <!-- Actions -->
+              <td class="px-6 py-4 text-center">
+                <div class="flex items-center justify-center gap-4">
+                  <button
+                    (click)="viewDetails(p)"
+                    class="inline-flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-blue-600 whitespace-nowrap"
+                  >
+                    <span>{{
+                      "BUSINESS_PARTNER_LIST.VIEW_DETAILS" | translate
+                    }}</span>
+                    <i
+                      class="fa fa-chevron-down text-xs"
+                      *ngIf="selectedPartner?.id === p.id"
+                    ></i>
+                    <i
+                      class="fa fa-chevron-right text-xs"
+                      *ngIf="selectedPartner?.id !== p.id"
+                    ></i>
+                  </button>
+                  <button
+                    (click)="deletePartner(p.id)"
+                    class="text-red-500 hover:text-red-700 transition-colors"
+                    title="Delete"
+                  >
+                    <i class="fa fa-trash"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
 
-      <!-- Right Section with Tabs -->
-      <div
-        class="dashboard-card custom-shadow bg-white-snow relative mx-auto h-auto w-full rounded-xl md:col-span-3"
-      >
-        <div class="tabs-container mt-2" role="tablist">
-          <button
-            *ngFor="let tab of tabs"
-            (click)="setActiveTab(tab)"
-            class="btn-tab"
-            [ngClass]="{
-              'btn-tab-active': tab === activeTab,
-              'btn-tab-not-active': tab !== activeTab,
-            }"
-          >
-            {{ "SUPPLIERS." + tab.toUpperCase() + "_TAB" | translate }}
-          </button>
-        </div>
-
-        <div class="mt-3">
-          <!-- Tab 1: Information -->
-          <div
-            *ngIf="activeTab === 'Information'"
-            class="flex min-h-screen flex-col justify-between"
-          >
-            <form
-              class="supplier-form-wrapper grid grid-cols-1 gap-2 md:grid-cols-4 md:grid-rows-2"
+            <!-- Expanded Edit Row -->
+            <tr
+              *ngIf="selectedPartner?.id === p.id"
+              class="bg-gray-50 border-t border-gray-100"
             >
-              <div class="form-group">
-                <label translate>SUPPLIERS.ID_NUMBER</label>
-                <input
-                  class="input input-plain"
-                  type="number"
-                  value="101"
-                  required
-                />
-              </div>
-              <div class="form-group">
-                <label translate>SUPPLIERS.NAME</label>
-                <input
-                  class="input input-plain"
-                  type="text"
-                  value="TechMart Superstore"
-                  required
-                />
-              </div>
-              <div class="form-group">
-                <label translate>SUPPLIERS.SURNAME</label>
-                <input
-                  class="input input-plain"
-                  type="text"
-                  value="Shaiq"
-                  required
-                />
-              </div>
-              <div class="form-group">
-                <label translate>SUPPLIERS.TELEPHONE</label>
-                <input
-                  class="input input-plain"
-                  type="tel"
-                  value="+92 300 1234567"
-                  required
-                />
-              </div>
-              <div class="form-group">
-                <label translate>SUPPLIERS.EMAIL</label>
-                <input
-                  class="input input-plain"
-                  type="email"
-                  value="techmart@example.com"
-                  required
-                />
-              </div>
-              <div class="form-group md:col-span-2">
-                <label translate>SUPPLIERS.ADDRESS</label>
-                <input
-                  class="input input-plain"
-                  type="text"
-                  value="123 Market Road, Lahore"
-                  required
-                />
-              </div>
-            </form>
+              <td colspan="7" class="p-6">
+                <div
+                  class="rounded-xl border border-gray-200 bg-white p-5 custom-shadow"
+                >
+                  <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Left Column: Edit Core Fields -->
+                    <div>
+                      <h3 class="mb-4 text-lg font-bold text-gray-800">
+                        Edit Business Partner
+                      </h3>
+                      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Name -->
+                        <div>
+                          <label
+                            class="mb-1 block text-sm font-semibold text-gray-700"
+                            >Name</label
+                          >
+                          <input
+                            type="text"
+                            [(ngModel)]="editForm.name"
+                            class="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-blue-500 outline-none"
+                          />
+                        </div>
+                        <!-- Code -->
+                        <div>
+                          <label
+                            class="mb-1 block text-sm font-semibold text-gray-700"
+                            >Code</label
+                          >
+                          <input
+                            type="text"
+                            [(ngModel)]="editForm.code"
+                            class="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-blue-500 outline-none"
+                          />
+                        </div>
+                        <!-- Role -->
+                        <div>
+                          <label
+                            class="mb-1 block text-sm font-semibold text-gray-700"
+                            >Role</label
+                          >
+                          <select
+                            [(ngModel)]="editForm.partner_role"
+                            class="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-blue-500 outline-none"
+                          >
+                            <option value="supplier">Supplier</option>
+                            <option value="customer">Customer</option>
+                            <option value="both">Both</option>
+                          </select>
+                        </div>
+                        <!-- Tax ID -->
+                        <div>
+                          <label
+                            class="mb-1 block text-sm font-semibold text-gray-700"
+                            >Tax ID</label
+                          >
+                          <input
+                            type="text"
+                            [(ngModel)]="editForm.tax_id"
+                            class="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-blue-500 outline-none"
+                          />
+                        </div>
+                        <!-- Credit Limit -->
+                        <div>
+                          <label
+                            class="mb-1 block text-sm font-semibold text-gray-700"
+                            >Credit Limit</label
+                          >
+                          <input
+                            type="number"
+                            [(ngModel)]="editForm.credit_limit"
+                            class="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-blue-500 outline-none"
+                          />
+                        </div>
+                        <!-- Status -->
+                        <div>
+                          <label
+                            class="mb-1 block text-sm font-semibold text-gray-700"
+                            >Status</label
+                          >
+                          <select
+                            [(ngModel)]="editForm.is_active"
+                            class="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-blue-500 outline-none"
+                          >
+                            <option [ngValue]="true">Active</option>
+                            <option [ngValue]="false">Hold</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="mt-6 flex items-center justify-start gap-3">
+                        <button
+                          (click)="cancelEdit()"
+                          class="rounded-lg px-4 py-2 text-sm font-semibold text-gray-600 border border-gray-300 hover:bg-gray-100 transition-colors"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          (click)="saveEdit()"
+                          class="rounded-lg px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+                        >
+                          Save Changes
+                        </button>
+                      </div>
+                    </div>
 
-            <div class="btn-action-wrapper mr-5 mb-10">
-              <button class="btn-base btn-red">
-                <i class="fa fa-trash text-3xl"></i>
-                <span translate>SUPPLIERS.DELETE_USER</span>
-              </button>
-              <button class="btn-base bg-primary">
-                <i class="fa fa-edit text-3xl"></i>
-                <span translate>SUPPLIERS.EDIT_USER_DETAIL</span>
-              </button>
-            </div>
-          </div>
+                    <!-- Right Column: Additional Details -->
+                    <div
+                      class="bg-gray-50 p-4 rounded-lg border border-gray-100"
+                    >
+                      <h3 class="mb-4 text-lg font-bold text-gray-800">
+                        Additional Details
+                      </h3>
+                      <div class="space-y-4 text-sm">
+                        <!-- Contact Info -->
+                        <div>
+                          <h4
+                            class="font-semibold text-gray-500 uppercase text-xs tracking-wider mb-1"
+                          >
+                            Primary Contact
+                          </h4>
+                          <ng-container
+                            *ngIf="p.primaryContact; else noContact"
+                          >
+                            <p class="text-gray-800 font-medium">
+                              {{ p.primaryContact.first_name }}
+                              {{ p.primaryContact.last_name }}
+                            </p>
+                            <p
+                              class="text-gray-600"
+                              *ngIf="p.primaryContact.phone"
+                            >
+                              <i class="fa fa-phone w-4"></i>
+                              {{ p.primaryContact.phone }}
+                            </p>
+                            <p
+                              class="text-gray-600"
+                              *ngIf="p.primaryContact.email"
+                            >
+                              <i class="fa fa-envelope w-4"></i>
+                              {{ p.primaryContact.email }}
+                            </p>
+                          </ng-container>
+                          <ng-template #noContact>
+                            <p class="text-gray-400 italic">
+                              No contact provided
+                            </p>
+                          </ng-template>
+                        </div>
 
-          <!-- Tab 2: Contacts -->
-          <div
-            *ngIf="activeTab === 'Contacts'"
-            class="gird grid-cols-1 overflow-x-auto"
-          >
-            <table class="data-table invoices-table">
-              <thead>
-                <tr>
-                  <th translate>SUPPLIERS.CONTRACT_ID</th>
-                  <th translate>SUPPLIERS.PRODUCT</th>
-                  <th translate>SUPPLIERS.ON_PRODUCT_BOUGHT</th>
-                  <th translate>SUPPLIERS.DISCOUNTED</th>
-                  <th translate>SUPPLIERS.EXPIRY</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let contact of contacts">
-                  <td>{{ contact.contractId }}</td>
-                  <td>{{ contact.product }}</td>
-                  <td>{{ contact.onProductBought }}</td>
-                  <td>{{ contact.discounted }}</td>
-                  <td>{{ contact.expiry }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                        <!-- Address Info -->
+                        <div>
+                          <h4
+                            class="font-semibold text-gray-500 uppercase text-xs tracking-wider mb-1"
+                          >
+                            Default Address
+                          </h4>
+                          <ng-container
+                            *ngIf="p.primaryAddress; else noAddress"
+                          >
+                            <p class="text-gray-800">
+                              {{ p.primaryAddress.street }}
+                            </p>
+                            <p class="text-gray-600">
+                              {{ p.primaryAddress.city
+                              }}{{
+                                p.primaryAddress.state
+                                  ? ", " + p.primaryAddress.state
+                                  : ""
+                              }}
+                            </p>
+                            <p class="text-gray-600">
+                              {{ p.primaryAddress.country_code }}
+                              {{ p.primaryAddress.zip_code }}
+                            </p>
+                          </ng-container>
+                          <ng-template #noAddress>
+                            <p class="text-gray-400 italic">
+                              No address provided
+                            </p>
+                          </ng-template>
+                        </div>
 
-          <!-- Tab 3: History -->
-          <div
-            *ngIf="activeTab === 'History'"
-            class="gird grid-cols-1 overflow-x-auto"
-          >
-            <table class="data-table invoices-table">
-              <thead>
-                <tr>
-                  <th translate>SUPPLIERS.CONTRACT_ID</th>
-                  <th translate>SUPPLIERS.DATE_OF_CONTRACT</th>
-                  <th translate>SUPPLIERS.PRODUCT</th>
-                  <th translate>SUPPLIERS.SALE_PRICE</th>
-                  <th translate>SUPPLIERS.DISCOUNTS</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let item of history">
-                  <td>{{ item.contractId }}</td>
-                  <td>{{ item.dateOfContract }}</td>
-                  <td>{{ item.product }}</td>
-                  <td>{{ item.salePrice }}</td>
-                  <td>{{ item.discounts }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+                        <!-- Meta Info -->
+                        <div class="pt-2 border-t border-gray-200">
+                          <p class="text-gray-500 text-xs">
+                            Created: {{ p.createdAt | date: "medium" }}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          </ng-container>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination Footer -->
+    <div
+      class="flex flex-wrap items-center justify-between gap-4 border-t border-white-light px-6 py-4 bg-white"
+    >
+      <span class="text-sm text-gray-500">
+        {{ "BUSINESS_PARTNER_LIST.SHOWING" | translate }}
+        <span class="font-bold text-gray-900">1</span>
+        {{ "BUSINESS_PARTNER_LIST.TO" | translate }}
+        <span class="font-bold text-gray-900">3</span>
+        {{ "BUSINESS_PARTNER_LIST.OF" | translate }}
+        <span class="font-bold text-gray-900">{{
+          summaryStats.totalActive
+        }}</span>
+        {{ "BUSINESS_PARTNER_LIST.PARTNERS_LABEL" | translate }}
+      </span>
+      <div class="flex items-center gap-1">
+        <button
+          class="flex h-8 w-8 items-center justify-center rounded border border-gray-200 text-gray-400 hover:bg-gray-50"
+        >
+          <i class="fa fa-chevron-left text-xs"></i>
+        </button>
+        <button
+          class="flex h-8 w-8 items-center justify-center rounded border border-blue-600 bg-blue-50 font-medium text-blue-600"
+        >
+          1
+        </button>
+        <button
+          class="flex h-8 w-8 items-center justify-center rounded border border-transparent font-medium text-gray-600 hover:bg-gray-50"
+        >
+          2
+        </button>
+        <button
+          class="flex h-8 w-8 items-center justify-center rounded border border-transparent font-medium text-gray-600 hover:bg-gray-50"
+        >
+          3
+        </button>
+        <span class="flex h-8 w-8 items-center justify-center text-gray-400"
+          >...</span
+        >
+        <button
+          class="flex h-8 w-8 items-center justify-center rounded border border-gray-200 text-gray-600 hover:bg-gray-50"
+        >
+          <i class="fa fa-chevron-right text-xs"></i>
+        </button>
       </div>
     </div>
   </div>

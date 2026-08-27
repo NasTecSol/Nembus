@@ -386,6 +386,7 @@ class="border-2 rounded-xl p-4 flex flex-col items-center justify-center cursor-
             <tr class="bg-gray-light3/50 text-gray-border text-xs uppercase tracking-wider">
               <th class="px-6 py-4 font-bold">Product Name</th>
               <th class="px-6 py-4 font-bold ">UOM</th>
+              <th class="px-6 py-4 font-bold ">Variant</th>
               <th class="px-6 py-4 font-bold ">Base Price</th>
               <th class="px-6 py-4 font-bold ">Promo Price</th>
               <th class="px-6 py-4 font-bold text-right w-24">Action</th>
@@ -400,8 +401,14 @@ class="border-2 rounded-xl p-4 flex flex-col items-center justify-center cursor-
                   <option *ngFor="let uom of product.uoms" [ngValue]="uom.id">{{ uom.name }} ({{ uom.code }})</option>
                 </select>
               </td>
-              <td class="px-6 py-4 text-sm text-primary font-medium"></td>
-              <td class="px-6 py-4 text-sm text-primary font-medium"></td>
+              <td class="px-6 py-4">
+                <select [(ngModel)]="product.selectedVariantId" [disabled]="!product.variants?.length" class="w-full px-4 py-2 border border-gray-light2 rounded-xl bg-gray-light3/30 outline-none focus:border-selectedobj focus:ring-2 focus:ring-selectedobj/10 text-xs text-primary font-medium hover:bg-white transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed">
+                  <option [ngValue]="null">{{ product.variants?.length ? 'Select Variant' : 'No Variants' }}</option>
+                  <option *ngFor="let variant of product.variants" [ngValue]="variant.id">{{ variant.variant_name }}</option>
+                </select>
+              </td>
+              <td class="px-6 py-4 text-sm text-primary font-medium">{{ getBasePrice(product) || '-' }}</td>
+              <td class="px-6 py-4 text-sm text-primary font-medium">{{ getPromoPrice(product) }}</td>
               <td class="px-6 py-4 text-right">
                 <button type="button" class="w-8 h-8 rounded-full bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-500 hover:text-white transition-colors duration-300 ml-auto" (click)="removeOption(product)" title="Remove">
                   <i class="fa-solid fa-trash text-xs"></i>
