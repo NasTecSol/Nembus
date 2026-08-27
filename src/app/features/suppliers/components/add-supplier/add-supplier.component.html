@@ -1,188 +1,668 @@
-<section class="mb-5">
-  <div class="container px-3 py-1">
-    <div class="mb-3 flex items-center gap-3">
-      <div>
-        <button (click)="goBack()">
-          <i class="fa fa-circle-chevron-left btn-back"></i>
-        </button>
+<section class="animate-fade-in space-y-6 px-2 md:px-6 pb-10">
+  <!-- ═══ PAGE HEADER ════════════════════════════════════════════════════ -->
+  <div class="flex flex-col flex-wrap mt-1 justify-between">
+    <h2>
+      {{ "BUSINESS_PARTNER.CREATE_NEW_BUSINESS_PARTNER" | translate }}
+    </h2>
+    <p class="text-sm text-secondary-normal">
+      {{ "BUSINESS_PARTNER.ONBOARD_DESCRIPTION" | translate }}
+    </p>
+  </div>
+
+  <!-- ═══ STEPPER INDICATOR ══════════════════════════════════════════════ -->
+  <div
+    class="overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow"
+  >
+    <div class="flex items-center px-5 py-4">
+      <div class="flex flex-1 items-center justify-center">
+        <!-- Step 1 -->
+        <div class="flex items-center cursor-default">
+          <div
+            class="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold transition-colors"
+            [ngClass]="
+              currentStep > 1
+                ? 'bg-selectedobj text-white'
+                : currentStep === 1
+                  ? 'bg-[var(--app-color-selectedobj)] text-white'
+                  : 'bg-gray-light3 text-gray'
+            "
+          >
+            <i *ngIf="currentStep > 1" class="fa fa-check"></i>
+            <span *ngIf="currentStep <= 1">1</span>
+          </div>
+          <span
+            class="ml-2 text-sm font-semibold transition-colors"
+            [ngClass]="
+              currentStep >= 1
+                ? 'text-[var(--app-color-selectedobj)]'
+                : 'text-gray'
+            "
+            >{{ "BUSINESS_PARTNER.BASIC_INFO_STEP" | translate }}</span
+          >
+        </div>
+        <div
+          class="h-px w-16 mx-4 transition-colors"
+          [ngClass]="
+            currentStep >= 2
+              ? 'bg-[var(--app-color-selectedobj)]'
+              : 'bg-white-light'
+          "
+        ></div>
+
+        <!-- Step 2 -->
+        <div class="flex items-center cursor-default">
+          <div
+            class="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold transition-colors"
+            [ngClass]="
+              currentStep > 2
+                ? 'bg-selectedobj text-white'
+                : currentStep === 2
+                  ? 'bg-[var(--app-color-selectedobj)] text-white'
+                  : 'bg-gray-light3 text-gray'
+            "
+          >
+            <i *ngIf="currentStep > 2" class="fa fa-check"></i>
+            <span *ngIf="currentStep <= 2">2</span>
+          </div>
+          <span
+            class="ml-2 text-sm font-semibold transition-colors"
+            [ngClass]="
+              currentStep >= 2
+                ? 'text-[var(--app-color-selectedobj)]'
+                : 'text-gray'
+            "
+            >{{ "BUSINESS_PARTNER.FINANCIAL_STEP" | translate }}</span
+          >
+        </div>
+        <div
+          class="h-px w-16 mx-4 transition-colors"
+          [ngClass]="
+            currentStep >= 3
+              ? 'bg-[var(--app-color-selectedobj)]'
+              : 'bg-white-light'
+          "
+        ></div>
+
+        <!-- Step 3 -->
+        <div class="flex items-center cursor-default">
+          <div
+            class="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold transition-colors"
+            [ngClass]="
+              currentStep === 3
+                ? 'bg-[var(--app-color-selectedobj)] text-white'
+                : 'bg-gray-light3 text-gray'
+            "
+          >
+            <span>3</span>
+          </div>
+          <span
+            class="ml-2 text-sm font-semibold transition-colors"
+            [ngClass]="
+              currentStep >= 3
+                ? 'text-[var(--app-color-selectedobj)]'
+                : 'text-gray'
+            "
+            >{{ "BUSINESS_PARTNER.CONTACT_ADDRESSES_STEP" | translate }}</span
+          >
+        </div>
       </div>
-      <h2 translate>SUPPLIERS.ADD_NEW_SUPPLIER</h2>
+    </div>
+  </div>
+
+  <!-- ═══ STEP 1: BASIC INFORMATION ════════════════════════════════════════ -->
+  <div
+    *ngIf="currentStep === 1"
+    class="animate-fade-in overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow"
+  >
+    <div class="border-b border-white-light px-5 py-4">
+      <div class="flex items-center gap-2">
+        <div
+          class="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--app-color-selectedobj)]/10 text-[var(--app-color-selectedobj)]"
+        >
+          <i class="fa fa-info-circle text-xs"></i>
+        </div>
+        <h3 class="text-dark-bold-lg">
+          {{ "BUSINESS_PARTNER.BASIC_INFORMATION" | translate }}
+        </h3>
+      </div>
     </div>
 
-    <div
-      class="dashboard-card custom-shadow border-white-light mb-3 flex min-h-screen flex-col justify-between px-5 py-3"
-    >
-      <form>
-        <!-- Row 1 -->
-        <div class="form-row">
-          <div class="form-group">
-            <label translate>SUPPLIERS.FIRST_NAME</label>
+    <div class="p-5">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <!-- Partner Name -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ "BUSINESS_PARTNER.PARTNER_NAME" | translate }}
+            <span class="text-red-crimson">*</span>
+          </label>
+          <input
+            type="text"
+            name="partnerName"
+            [(ngModel)]="partnerName"
+            [placeholder]="
+              'BUSINESS_PARTNER.PARTNER_NAME_PLACEHOLDER' | translate
+            "
+            class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            [ngClass]="{ 'border-red-400': errors.partnerName }"
+          />
+          <p *ngIf="errors.partnerName" class="mt-1 text-xs text-red-crimson">
+            {{ errors.partnerName | translate }}
+          </p>
+        </div>
+
+        <!-- Organization ID -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ "BUSINESS_PARTNER.ORGANIZATION_ID" | translate }}
+          </label>
+          <input
+            type="text"
+            name="orgId"
+            [(ngModel)]="orgId"
+            disabled
+            class="h-10 w-full rounded-lg border border-white-light bg-gray-light3 px-3 text-sm text-dark-bold cursor-not-allowed outline-none"
+          />
+        </div>
+
+        <!-- Partner Role -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ "BUSINESS_PARTNER.PARTNER_ROLE" | translate }}
+            <span class="text-red-crimson">*</span>
+          </label>
+          <select
+            name="partnerRole"
+            [(ngModel)]="partnerRole"
+            class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            [ngClass]="{ 'border-red-400': errors.partnerRole }"
+          >
+            <option value="" disabled>
+              {{ "BUSINESS_PARTNER.SELECT_ROLE" | translate }}
+            </option>
+            <option *ngFor="let role of availableRoles" [value]="role">
+              {{ "BUSINESS_PARTNER." + role | translate }}
+            </option>
+          </select>
+          <p *ngIf="errors.partnerRole" class="mt-1 text-xs text-red-crimson">
+            {{ errors.partnerRole | translate }}
+          </p>
+        </div>
+
+        <!-- Code -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ "BUSINESS_PARTNER.CODE" | translate }}
+            <span class="text-red-crimson">*</span>
+          </label>
+          <input
+            type="text"
+            name="code"
+            [(ngModel)]="code"
+            [placeholder]="'BUSINESS_PARTNER.CODE_PLACEHOLDER' | translate"
+            class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            [ngClass]="{ 'border-red-400': errors.code }"
+          />
+          <p *ngIf="errors.code" class="mt-1 text-xs text-red-crimson">
+            {{ errors.code | translate }}
+          </p>
+        </div>
+
+        <!-- Tax ID -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ "BUSINESS_PARTNER.TAX_ID" | translate }}
+          </label>
+          <div class="relative">
+            <i
+              class="fa fa-id-card pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs"
+            ></i>
             <input
-              class="input border-white-light"
               type="text"
-              placeholder="{{ 'SUPPLIERS.ENTER' | translate }}"
-              required
+              name="taxId"
+              [(ngModel)]="taxId"
+              [placeholder]="'BUSINESS_PARTNER.OPTIONAL' | translate"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] pl-8 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
             />
           </div>
-          <div class="form-group">
-            <label translate>SUPPLIERS.SURNAME</label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ STEP 2: FINANCIAL DETAILS ════════════════════════════════════════ -->
+  <div
+    *ngIf="currentStep === 2"
+    class="animate-fade-in overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow"
+  >
+    <div class="border-b border-white-light px-5 py-4">
+      <div class="flex items-center gap-2">
+        <div
+          class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#fef3f2] text-red-crimson"
+        >
+          <i class="fa fa-money text-xs"></i>
+        </div>
+        <h3 class="text-dark-bold-lg">
+          {{ "BUSINESS_PARTNER.FINANCIAL_DETAILS" | translate }}
+        </h3>
+      </div>
+    </div>
+
+    <div class="p-5">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <!-- Base Currency -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ "BUSINESS_PARTNER.BASE_CURRENCY" | translate }}
+            <span class="text-red-crimson">*</span>
+          </label>
+          <select
+            name="baseCurrency"
+            [(ngModel)]="baseCurrency"
+            class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            [ngClass]="{ 'border-red-400': errors.baseCurrency }"
+          >
+            <option value="SAR - Saudi Riyal">
+              {{ "BUSINESS_PARTNER.SAR_SAUDI_RIYAL" | translate }}
+            </option>
+          </select>
+          <p *ngIf="errors.baseCurrency" class="mt-1 text-xs text-red-crimson">
+            {{ errors.baseCurrency | translate }}
+          </p>
+        </div>
+
+        <!-- Credit Limit -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ "BUSINESS_PARTNER.CREDIT_LIMIT" | translate }}
+          </label>
+          <div
+            class="flex h-10 overflow-hidden rounded-lg border border-white-light bg-[#f9fafb] transition-all focus-within:border-[var(--app-color-selectedobj)] focus-within:bg-white"
+          >
+            <span
+              class="flex items-center border-r border-white-light bg-gray-light3 px-3 text-sm text-slate-gray"
+              >SAR</span
+            >
             <input
-              class="input border-white-light"
-              type="text"
-              placeholder="{{ 'SUPPLIERS.ENTER' | translate }}"
-              required
-            />
-          </div>
-          <div class="form-group">
-            <label translate>SUPPLIERS.EMAIL</label>
-            <input
-              class="input border-white-light"
-              type="email"
-              placeholder="{{ 'SUPPLIERS.EMAIL_PLACEHOLDER' | translate }}"
-              required
+              type="number"
+              name="creditLimit"
+              [(ngModel)]="creditLimit"
+              placeholder="0.00"
+              class="flex-1 bg-transparent px-3 text-sm outline-none"
             />
           </div>
         </div>
 
-        <!-- Row 2 -->
-        <div class="form-row">
-          <div class="form-group">
-            <label translate>SUPPLIERS.PHONE_NUMBER</label>
-            <div
-              class="border-white-light mt-2 flex items-center rounded border"
+        <!-- Initial Balance -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ "BUSINESS_PARTNER.INITIAL_BALANCE" | translate }}
+          </label>
+          <div
+            class="flex h-10 overflow-hidden rounded-lg border border-white-light bg-[#f9fafb] transition-all focus-within:border-[var(--app-color-selectedobj)] focus-within:bg-white"
+          >
+            <span
+              class="flex items-center border-r border-white-light bg-gray-light3 px-3 text-sm text-slate-gray"
+              >SAR</span
             >
-              <select
-                class="border-white-light block bg-white px-2 py-2 outline-none"
+            <input
+              type="number"
+              name="initialBalance"
+              [(ngModel)]="initialBalance"
+              placeholder="0.00"
+              class="flex-1 bg-transparent px-3 text-sm font-semibold outline-none"
+            />
+          </div>
+        </div>
+
+        <!-- Payment Terms -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ "BUSINESS_PARTNER.PAYMENT_TERMS" | translate }}
+          </label>
+          <select
+            name="paymentTermsId"
+            [(ngModel)]="paymentTermsId"
+            class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+          >
+            <option [ngValue]="null">
+              {{ "BUSINESS_PARTNER.SELECT_PAYMENT_TERMS" | translate }}
+            </option>
+            <option *ngFor="let term of paymentTermsList" [ngValue]="term.id">
+              {{ term.name }} ({{ term.code }})
+            </option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ STEP 3: CONTACT & ADDRESSES ══════════════════════════════════════ -->
+  <div
+    *ngIf="currentStep === 3"
+    class="animate-fade-in overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow"
+  >
+    <div class="border-b border-white-light px-5 py-4">
+      <div class="flex items-center gap-2">
+        <div
+          class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-light text-blue"
+        >
+          <i class="fa fa-address-book text-xs"></i>
+        </div>
+        <h3 class="text-dark-bold-lg">
+          3. {{ "BUSINESS_PARTNER.CONTACT_ADDRESSES" | translate }}
+        </h3>
+      </div>
+    </div>
+
+    <div class="p-5 space-y-6">
+      <!-- Primary Contact -->
+      <div>
+        <h4 class="mb-3 text-sm font-bold text-dark-bold">
+          {{ "BUSINESS_PARTNER.PRIMARY_CONTACT" | translate }}
+        </h4>
+        <div class="rounded-xl border border-white-light bg-[#fcfcfd] p-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm"
+                >{{ "BUSINESS_PARTNER.FIRST_NAME" | translate }}
+                <span class="text-red-crimson">*</span></label
               >
-                <option
-                  *ngFor="let country of countries"
-                  [value]="country.dial_code"
+              <input
+                type="text"
+                name="firstName"
+                [(ngModel)]="firstName"
+                placeholder="Jane"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+                [ngClass]="{ 'border-red-400': errors.firstName }"
+              />
+              <p *ngIf="errors.firstName" class="mt-1 text-xs text-red-crimson">
+                {{ errors.firstName | translate }}
+              </p>
+            </div>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm">{{
+                "BUSINESS_PARTNER.LAST_NAME" | translate
+              }}</label>
+              <input
+                type="text"
+                name="lastName"
+                [(ngModel)]="lastName"
+                placeholder="Doe"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+              />
+            </div>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm">{{
+                "BUSINESS_PARTNER.EMAIL" | translate
+              }}</label>
+              <div class="relative">
+                <i
+                  class="fa fa-envelope pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs"
+                ></i>
+                <input
+                  type="email"
+                  name="email"
+                  [(ngModel)]="email"
+                  placeholder="jane.doe@example.com"
+                  class="h-10 w-full rounded-lg border border-white-light bg-white pl-8 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+                />
+              </div>
+            </div>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm"
+                >{{ "BUSINESS_PARTNER.PHONE" | translate }}
+                <span class="text-red-crimson">*</span></label
+              >
+              <div
+                class="flex h-10 overflow-hidden rounded-lg border border-white-light bg-white transition-all focus-within:border-[var(--app-color-selectedobj)]"
+                [ngClass]="{ 'border-red-400': errors.phone }"
+              >
+                <select
+                  name="dialCode"
+                  [(ngModel)]="selectedDialCode"
+                  class="w-24 border-r border-white-light bg-transparent px-3 text-sm outline-none"
                 >
-                  {{ country.flag }} &nbsp; {{ country.code }}
+                  <option
+                    *ngFor="let country of countries"
+                    [value]="country.dial_code"
+                  >
+                    {{ country.flag }} {{ country.code }}
+                  </option>
+                </select>
+                <div class="flex items-center px-3 text-sm text-slate-gray">
+                  {{ selectedDialCode }}
+                </div>
+                <input
+                  type="number"
+                  name="phone"
+                  [(ngModel)]="phone"
+                  placeholder="Phone Number"
+                  class="flex-1 bg-transparent px-3 text-sm outline-none"
+                />
+              </div>
+              <p *ngIf="errors.phone" class="mt-1 text-xs text-red-crimson">
+                {{ errors.phone | translate }}
+              </p>
+            </div>
+            <div class="form-group mt-0 md:col-span-2 lg:col-span-2">
+              <label class="mb-1.5 block text-sm">{{
+                "BUSINESS_PARTNER.POSITION" | translate
+              }}</label>
+              <input
+                type="text"
+                name="position"
+                [(ngModel)]="position"
+                placeholder="Manager"
+                class="h-10 w-full lg:w-1/2 rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Address Details -->
+      <div>
+        <h4 class="mb-3 text-sm font-bold text-dark-bold">
+          {{ "BUSINESS_PARTNER.ADDRESS_DETAILS" | translate }}
+        </h4>
+        <div class="rounded-xl border border-white-light bg-[#fcfcfd] p-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm"
+                >{{ "BUSINESS_PARTNER.ADDRESS_NAME" | translate }}
+                <span class="text-red-crimson">*</span></label
+              >
+              <input
+                type="text"
+                name="addressName"
+                [(ngModel)]="addressName"
+                placeholder="e.g. Headquarters"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+                [ngClass]="{ 'border-red-400': errors.addressName }"
+              />
+              <p
+                *ngIf="errors.addressName"
+                class="mt-1 text-xs text-red-crimson"
+              >
+                {{ errors.addressName | translate }}
+              </p>
+            </div>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm">{{
+                "BUSINESS_PARTNER.ADDRESS_TYPE" | translate
+              }}</label>
+              <select
+                name="addressType"
+                [(ngModel)]="addressType"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+              >
+                <option value="Both (Billing & Shipping)">
+                  {{ "BUSINESS_PARTNER.ADDRESS_TYPE_BOTH" | translate }}
+                </option>
+                <option value="Shipping">
+                  {{ "BUSINESS_PARTNER.ADDRESS_TYPE_SHIPPING" | translate }}
+                </option>
+                <option value="Billing">
+                  {{ "BUSINESS_PARTNER.ADDRESS_TYPE_BILLING" | translate }}
                 </option>
               </select>
-              <span class="text-slate-gray ml-3 flex items-center font-medium">
-                {{ selectedDialCode }}
-              </span>
+            </div>
+            <div class="form-group mt-0 md:col-span-2 lg:col-span-3">
+              <label class="mb-1.5 block text-sm"
+                >{{ "BUSINESS_PARTNER.STREET" | translate }}
+                <span class="text-red-crimson">*</span></label
+              >
               <input
-                class="ml-2 block rounded px-2 py-2 outline-none"
-                type="tel"
-                placeholder="{{ 'SUPPLIERS.ENTER' | translate }}"
+                type="text"
+                name="street"
+                [(ngModel)]="street"
+                placeholder="123 Business Rd"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+                [ngClass]="{ 'border-red-400': errors.street }"
+              />
+              <p *ngIf="errors.street" class="mt-1 text-xs text-red-crimson">
+                {{ errors.street | translate }}
+              </p>
+            </div>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm"
+                >{{ "BUSINESS_PARTNER.CITY" | translate }}
+                <span class="text-red-crimson">*</span></label
+              >
+              <input
+                type="text"
+                name="city"
+                [(ngModel)]="city"
+                placeholder="Riyadh"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+                [ngClass]="{ 'border-red-400': errors.city }"
+              />
+              <p *ngIf="errors.city" class="mt-1 text-xs text-red-crimson">
+                {{ errors.city | translate }}
+              </p>
+            </div>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm">{{
+                "BUSINESS_PARTNER.STATE_REGION" | translate
+              }}</label>
+              <input
+                type="text"
+                name="stateRegion"
+                [(ngModel)]="stateRegion"
+                placeholder="Riyadh Region"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
               />
             </div>
-          </div>
-          <div class="form-group">
-            <label translate>SUPPLIERS.LOGIN_ID</label>
-            <input
-              class="input border-white-light"
-              type="text"
-              placeholder="{{ 'SUPPLIERS.LOGIN_ID_PLACEHOLDER' | translate }}"
-            />
-          </div>
-          <div class="form-group">
-            <label translate>SUPPLIERS.PASSWORD</label>
-            <input
-              class="input border-white-light"
-              type="password"
-              placeholder="{{ 'SUPPLIERS.PASSWORD_PLACEHOLDER' | translate }}"
-              required
-            />
-          </div>
-        </div>
-
-        <!-- Row 3 -->
-        <div class="form-row">
-          <div class="form-group md:col-span-2">
-            <label translate>SUPPLIERS.ADDRESS</label>
-            <input
-              class="input border-white-light"
-              type="text"
-              placeholder="{{ 'SUPPLIERS.ADDRESS_PLACEHOLDER' | translate }}"
-            />
-          </div>
-          <div class="form-group">
-            <label translate>SUPPLIERS.CITY</label>
-            <input
-              class="input border-white-light"
-              type="text"
-              placeholder="{{ 'SUPPLIERS.CITY_PLACEHOLDER' | translate }}"
-            />
-          </div>
-        </div>
-
-        <!-- Row 4 -->
-        <div class="form-row">
-          <div class="form-group md:col-span-2">
-            <label translate>SUPPLIERS.ADDRESS2</label>
-            <input
-              class="input border-white-light"
-              type="text"
-              placeholder="{{ 'SUPPLIERS.ADDRESS2_PLACEHOLDER' | translate }}"
-            />
-          </div>
-          <div class="form-group flex w-full gap-5">
-            <div class="w-1/2">
-              <label translate>SUPPLIERS.STATE</label>
-              <select class="input border-white-light">
-                <option value="" translate>SUPPLIERS.SELECT</option>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm">{{
+                "BUSINESS_PARTNER.ZIP_CODE" | translate
+              }}</label>
+              <input
+                type="text"
+                name="zipCode"
+                [(ngModel)]="zipCode"
+                placeholder="12345"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+              />
+            </div>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm">{{
+                "BUSINESS_PARTNER.COUNTRY" | translate
+              }}</label>
+              <select
+                name="country"
+                [(ngModel)]="country"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+              >
+                <option value="Saudi Arabia">
+                  {{ "BUSINESS_PARTNER.SAUDI_ARABIA" | translate }}
+                </option>
               </select>
             </div>
-            <div class="w-1/2">
-              <label translate>SUPPLIERS.ZIP</label>
-              <input
-                class="input border-white-light"
-                type="number"
-                placeholder="{{ 'SUPPLIERS.ZIP_PLACEHOLDER' | translate }}"
-              />
-            </div>
           </div>
-        </div>
-
-        <!-- Row 5 -->
-        <div class="form-row">
-          <div class="form-group">
-            <label translate>SUPPLIERS.ITEM_CODE</label>
-            <input
-              class="input border-white-light"
-              type="text"
-              placeholder="{{ 'SUPPLIERS.ENTER' | translate }}"
-              required
-            />
-          </div>
-          <div class="form-group">
-            <label translate>SUPPLIERS.ITEMS_FOR_DISCOUNT</label>
-            <input
-              class="input border-white-light"
-              type="number"
-              placeholder="{{ 'SUPPLIERS.ENTER' | translate }}"
-              required
-            />
-          </div>
-          <div class="form-group">
-            <label translate>SUPPLIERS.DISCOUNT_ON_ITEMS</label>
-            <input
-              class="input border-white-light"
-              type="number"
-              min="0"
-              max="100"
-              placeholder="{{ 'SUPPLIERS.ENTER_PERCENT' | translate }}"
-              required
-            />
-          </div>
-          <div class="form-group md:mt-11">
-            <button class="btn-add min-h-11">
-              <i class="fa fa-circle-plus plus-icon"></i>
-              <span translate>SUPPLIERS.ADD</span>
+          <div class="mt-4 flex items-center gap-3">
+            <button
+              type="button"
+              (click)="isDefaultAddress = !isDefaultAddress"
+              class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-200 focus:outline-none"
+              [ngClass]="
+                isDefaultAddress
+                  ? 'bg-[var(--app-color-selectedobj)]'
+                  : 'bg-gray-300'
+              "
+            >
+              <span
+                class="inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200"
+                [ngClass]="
+                  isDefaultAddress ? 'translate-x-4' : 'translate-x-0.5'
+                "
+              ></span>
             </button>
+            <label
+              class="text-sm font-semibold text-dark-bold cursor-pointer"
+              (click)="isDefaultAddress = !isDefaultAddress"
+              >{{ "BUSINESS_PARTNER.SET_AS_DEFAULT" | translate }}</label
+            >
           </div>
         </div>
-      </form>
-
-      <div class="form-group my-5 flex justify-center">
-        <button class="btn-submit h-12 md:w-30" translate>
-          SUPPLIERS.SAVE_SUPPLIER
-        </button>
       </div>
+    </div>
+  </div>
+
+  <!-- ═══ FOOTER ACTIONS ══════════════════════════════════════════════════ -->
+  <div
+    class="flex-box-row-between rounded-2xl border border-white-light bg-white px-5 py-4"
+  >
+    <div>
+      <!-- Back / Previous Step Button -->
+      <button
+        *ngIf="currentStep > 1"
+        type="button"
+        (click)="prevStep()"
+        class="inline-flex h-10 items-center rounded-lg border border-white-light px-4 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3"
+      >
+        {{ "BUSINESS_PARTNER.BACK" | translate }}
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- Cancel -->
+      <button
+        type="button"
+        (click)="cancel()"
+        class="inline-flex h-10 items-center rounded-lg border border-white-light px-4 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3"
+      >
+        {{ "BUSINESS_PARTNER.CANCEL" | translate }}
+      </button>
+
+      <!-- Next Step -->
+      <button
+        *ngIf="currentStep < 3"
+        type="button"
+        (click)="nextStep()"
+        class="btn-submit min-w-[120px] gap-2 rounded-xl shadow-sm hover:-translate-y-0.5 hover:shadow-xl"
+      >
+        <span>{{ "BUSINESS_PARTNER.NEXT" | translate }}</span>
+        <i class="fa fa-arrow-right"></i>
+      </button>
+
+      <!-- Save -->
+      <button
+        *ngIf="currentStep === 3"
+        type="button"
+        (click)="saveSupplier()"
+        [disabled]="isSubmitting"
+        class="btn-submit min-w-[180px] gap-2 rounded-xl shadow-sm hover:-translate-y-0.5 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <i [class]="isSubmitting ? 'fa fa-spinner fa-spin' : 'fa fa-save'"></i>
+        <span>
+          {{
+            isSubmitting
+              ? ("BUSINESS_PARTNER.SAVING" | translate)
+              : ("BUSINESS_PARTNER.SAVE_PARTNER" | translate)
+          }}
+        </span>
+      </button>
     </div>
   </div>
 </section>
