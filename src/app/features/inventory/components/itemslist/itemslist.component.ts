@@ -855,7 +855,9 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     this.barcodePrintIncludePrice = true;
     this.barcodePrintIncludeName = true;
     
-    const barcodes = this.selectedProduct.barcodes || [];
+    const barcodes = this.selectedVariantBarcodes.length > 0
+      ? this.selectedVariantBarcodes
+      : (this.selectedProduct.barcodes || []);
     const primary = barcodes.find((b: any) => b.is_primary) || barcodes[0];
     this.barcodePrintSelectedValue = primary ? primary.barcode : this.selectedProduct.sku;
   }
@@ -872,8 +874,37 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     }
 
     const productName = this.selectedProduct?.name || "";
-    const priceText = this.selectedProduct?.basePrice || "";
     const barcodeVal = this.barcodePrintSelectedValue;
+
+    // Resolve accurate price for the selected barcode/variant
+    let printPriceValue: number | null = null;
+    const matchedBarcode = (this.selectedProduct?.barcodes || []).find(
+      (b: any) => b.barcode === barcodeVal
+    );
+
+    const prices = this.selectedProduct?.prices || [];
+    if (matchedBarcode && matchedBarcode.product_variant_id) {
+      const variantPrice = prices.find(
+        (p: any) => p.is_active && this.toNumber(p.product_variant_id) === this.toNumber(matchedBarcode.product_variant_id)
+      );
+      if (variantPrice && Number.isFinite(Number(variantPrice.price))) {
+        printPriceValue = Number(variantPrice.price);
+      }
+    }
+
+    if (printPriceValue === null && this.selectedVariantPrices?.length > 0) {
+      const activePrice = this.selectedVariantPrices.find((p: any) => p.is_active && Number(p.price) > 0) || this.selectedVariantPrices.find((p: any) => p.is_active);
+      if (activePrice && Number.isFinite(Number(activePrice.price))) {
+        printPriceValue = Number(activePrice.price);
+      }
+    }
+
+    if (printPriceValue === null && this.selectedProduct?.basePriceValue != null) {
+      printPriceValue = this.selectedProduct.basePriceValue;
+    }
+
+    const prodCurrency = this.getProductCurrency(this.selectedProduct);
+    const priceText = printPriceValue !== null ? this.formatCurrency(printPriceValue, prodCurrency) : (this.selectedProduct?.basePrice || "");
 
     let labelHtml = "";
     for (let i = 0; i < this.barcodePrintQty; i++) {
@@ -1300,27 +1331,48 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   private getBasePrice(item: any): number | null {
-    const candidates = [
-      item["base_price"],
-      item["basePrice"],
-      item["price"],
-      item["selling_price"],
-      item["retail_price"],
-      item["effective_price"],
-    ];
+    // 1. Check active prices array first (e.g. Retail, Standard or any active price list entry)
+    if (Array.isArray(item.prices) && item.prices.length > 0) {
+      const activePrices = item.prices.filter((p: any) => p.is_active);
+      const retailPriceObj = activePrices.find(
+        (p: any) => String(p.price_list_code || p.price_list_name || '').toUpperCase().includes('RETAIL')
+      ) || activePrices.find(
+        (p: any) => String(p.price_list_code || p.price_list_name || '').toUpperCase().includes('STANDARD')
+      ) || activePrices.find(
+        (p: any) => Number(p.price) > 0
+      ) || activePrices[0];
 
-    for (const candidate of candidates) {
-      const parsed = Number(candidate);
-      if (Number.isFinite(parsed)) {
-        return parsed;
+      if (retailPriceObj && Number.isFinite(Number(retailPriceObj.price))) {
+        return Number(retailPriceObj.price);
       }
     }
 
-    if (Array.isArray(item.prices)) {
-      const retailPriceObj = item.prices.find((p: any) => p.is_active && String(p.price_list_code || '').toUpperCase().includes('RETAIL'))
-        || item.prices.find((p: any) => p.is_active);
-      if (retailPriceObj && Number.isFinite(Number(retailPriceObj.price))) {
-        return Number(retailPriceObj.price);
+    // 2. Check effective_price, selling_price, retail_price
+    const priceCandidates = [
+      item["effective_price"],
+      item["retail_price"],
+      item["selling_price"],
+      item["price"],
+      item["base_price"],
+      item["basePrice"],
+    ];
+
+    for (const candidate of priceCandidates) {
+      if (candidate !== undefined && candidate !== null && candidate !== "") {
+        const parsed = Number(candidate);
+        if (Number.isFinite(parsed) && parsed > 0) {
+          return parsed;
+        }
+      }
+    }
+
+    // 3. Fallback to any valid numeric value including 0
+    for (const candidate of priceCandidates) {
+      if (candidate !== undefined && candidate !== null && candidate !== "") {
+        const parsed = Number(candidate);
+        if (Number.isFinite(parsed)) {
+          return parsed;
+        }
       }
     }
 
@@ -1911,12 +1963,12 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     if (this.editingPriceValue === null || this.editingPriceValue < 0) return;
 
     const payload = {
-      price: Number(this.editingPriceValue),
+      price: String(this.editingPriceValue),
       price_list_id: priceItem.price_list_id,
       uom_code: priceItem.uom_code,
-      min_quantity: priceItem.min_quantity,
-      valid_from: priceItem.valid_from,
-      valid_to: priceItem.valid_to,
+      min_quantity: priceItem.min_quantity != null ? String(priceItem.min_quantity) : "1",
+      valid_from: priceItem.valid_from ? new Date(priceItem.valid_from).toISOString() : null,
+      valid_to: priceItem.valid_to ? new Date(priceItem.valid_to).toISOString() : null,
       is_active: priceItem.is_active,
       product_id: priceItem.product_id,
       product_variant_id: priceItem.product_variant_id
@@ -1955,9 +2007,9 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       price: Number(this.newPriceValue),
       price_list_id: Number(this.newPriceListId),
       uom_code: this.newPriceUomCode,
-      min_quantity: Number(this.newPriceMinQuantity),
-      valid_from: this.newPriceValidFrom || null,
-      valid_to: this.newPriceValidTo || null,
+      min_quantity: Number(this.newPriceMinQuantity ?? 1),
+      valid_from: this.newPriceValidFrom ? new Date(this.newPriceValidFrom).toISOString() : null,
+      valid_to: this.newPriceValidTo ? new Date(this.newPriceValidTo).toISOString() : null,
       is_active: true,
       product_id: this.selectedProduct.id,
       product_variant_id: this.selectedVariantId
