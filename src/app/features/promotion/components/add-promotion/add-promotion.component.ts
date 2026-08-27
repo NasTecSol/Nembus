@@ -161,38 +161,25 @@ export class AddPromotionComponent implements OnInit {
 }
 
 getProductUoms(product: any): void {
-  this.http
-    .get<any>(
-      `${this.baseUrl}/api/products/${product.id}/uom-conversions`
-    )
-    .subscribe({
-      next: (res) => {
-        const conversions = res.data || [];
+  const uomCodes = new Set<string>();
 
-        const uomIds = new Set<number>();
-
-        conversions.forEach((conversion: any) => {
-          uomIds.add(Number(conversion.from_uom_id));
-          uomIds.add(Number(conversion.to_uom_id));
-        });
-
-        product.uoms = this.uoms.filter((uom: any) =>
-          uomIds.has(Number(uom.id))
-        );
-
-        product.selectedUomId = null;
-
-        console.log('Product:', product.name);
-        console.log('Available UOMs:', product.uoms);
-      },
-
-      error: (err) => {
-        console.error(
-          `Error fetching UOM conversions for product ${product.id}:`,
-          err
-        );
-      },
+  if (Array.isArray(product.prices)) {
+    product.prices.forEach((priceItem: any) => {
+      if (priceItem.uom_code) {
+        uomCodes.add(priceItem.uom_code);
+      }
     });
+  }
+
+  if (product.base_uom_code) {
+    uomCodes.add(product.base_uom_code);
+  }
+
+  product.uoms = this.uoms.filter((uom: any) =>
+    uomCodes.has(uom.code)
+  );
+
+  product.selectedUomId = null;
 }
 
   createPromotion(): void {
