@@ -128,16 +128,22 @@ export class AddPromotionComponent implements OnInit {
   }
 
     this.http
-      .get<any>(`${this.baseUrl}/api/products/catalog?organization_id=${organizationId}`)
+      .get<any>(`${this.baseUrl}/api/products/master-catalog?organization_id=${organizationId}`)
       .subscribe({
         next: (res) => {
-          this.products = res.data;
+          const productList = Array.isArray(res.data) ? res.data : (res.data?.data || []);
+          this.products = productList.map((item: any) => ({
+            ...item,
+            id: item.product_id || item.id,
+            variants: Array.isArray(item.variants ?? item.product_variants) ? (item.variants ?? item.product_variants) : []
+          }));
         },
         error: (err) => {
           console.error(err);
         },
       });
   }
+
 
   getUoms(): void {
   this.http
@@ -230,6 +236,29 @@ getProductUoms(product: any): void {
       metadata: {},
     };
 
+    // Build target_uoms and target_variants
+    const targetUoms: { [key: string]: number[] } = {};
+    const targetVariants: { [key: string]: number[] } = {};
+    
+    if (this.appliesTo === 'product') {
+      this.selectedProducts.forEach(p => {
+        if (p.selectedUomId) {
+          targetUoms[p.id] = [Number(p.selectedUomId)];
+        }
+        if (p.selectedVariantId) {
+          targetVariants[p.id] = [Number(p.selectedVariantId)];
+        }
+      });
+    }
+
+    if (Object.keys(targetUoms).length > 0) {
+      payload.metadata.target_uoms = targetUoms;
+    }
+    
+    if (Object.keys(targetVariants).length > 0) {
+      payload.metadata.target_variants = targetVariants;
+    }
+
     // percentage_discount & fixed_discount
     if (this.selectedType === 'percentage_discount' || this.selectedType === 'fixed_discount') {
       if (this.appliesTo === 'product') {
@@ -316,7 +345,8 @@ getProductUoms(product: any): void {
       const selectedProduct = {
         ...item,
         uoms: [],
-        selectedUomId: null
+        selectedUomId: null,
+        selectedVariantId: null
       };
 
       this.selectedProducts.push(selectedProduct);
@@ -343,11 +373,87 @@ getProductUoms(product: any): void {
       this.selectedProducts = this.selectedProducts.filter(
         (product: any) => product.id !== item.id
       );
-    } else {
+    } else if (this.appliesTo === 'category') {
       this.selectedCategories = this.selectedCategories.filter(
-        (category: any) => category.category_id !== item.category_id
+        (c: any) => c.category_id !== item.category_id
       );
     }
+  }
+
+  getBasePrice(product: any): number {
+    let uomCode: string | null = null;
+    if (product.selectedUomId && Array.isArray(product.uoms)) {
+      const selectedUom = product.uoms.find((u: any) => Number(u.id) === Number(product.selectedUomId));
+      if (selectedUom) {
+        uomCode = selectedUom.code;
+      }
+    }
+
+    if (Array.isArray(product.prices) && product.prices.length > 0) {
+      const matchingPrices = product.prices.filter((p: any) => {
+        let match = p.is_active !== false; // If is_active is present, check it
+        
+        if (product.selectedUomId) {
+           // Only match if uom_code matches
+           match = match && p.uom_code === uomCode;
+        }
+        
+        if (product.selectedVariantId) {
+           match = match && Number(p.product_variant_id) === Number(product.selectedVariantId);
+        } else if (p.product_variant_id) {
+           // If variant is not selected, but price has a variant, don't match
+           // (or maybe match if it's the base? Let's just strictly match)
+           match = match && false;
+        }
+
+        return match;
+      });
+
+      let priceObj = matchingPrices.find((p: any) => String(p.price_list_code || '').toUpperCase().includes('RETAIL'));
+      if (!priceObj && matchingPrices.length > 0) {
+        priceObj = matchingPrices[0];
+      }
+
+      if (priceObj && Number.isFinite(Number(priceObj.price))) {
+        return Number(priceObj.price);
+      }
+    }
+
+    const candidates = [
+      product["base_price"],
+      product["basePrice"],
+      product["price"],
+      product["selling_price"],
+      product["retail_price"],
+      product["effective_price"],
+    ];
+
+    for (const candidate of candidates) {
+      const parsed = Number(candidate);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        return parsed;
+      }
+    }
+
+    return 0;
+  }
+
+  getPromoPrice(product: any): string {
+    const basePrice = this.getBasePrice(product);
+    if (!basePrice) return '-';
+
+    const discount = Number(this.discountValue);
+    if (!discount || isNaN(discount)) return basePrice.toFixed(2);
+
+    if (this.selectedType === 'percentage_discount') {
+      const promo = basePrice - (basePrice * discount / 100);
+      return Math.max(0, promo).toFixed(2);
+    } else if (this.selectedType === 'fixed_discount') {
+      const promo = basePrice - discount;
+      return Math.max(0, promo).toFixed(2);
+    }
+    
+    return '-';
   }
 
   changeAppliesTo(): void {

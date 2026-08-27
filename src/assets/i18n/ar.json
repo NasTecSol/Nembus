@@ -1,4 +1,33 @@
 {
+  "BUSINESS_PARTNER_LIST": {
+    "TITLE": "شركاء الأعمال",
+    "SUBTITLE": "إدارة الموردين والعملاء ووضعهم المالي.",
+    "EXPORT": "تصدير",
+    "CREATE_PARTNER": "إنشاء شريك",
+    "TOTAL_ACTIVE": "إجمالي الشركاء النشطين",
+    "TOTAL_OUTSTANDING": "إجمالي المستحقات",
+    "NEAR_CREDIT_LIMIT": "قريب من الحد الائتماني",
+    "PARTNERS_LABEL": "شركاء",
+    "SEARCH_PLACEHOLDER": "ابحث عن الشركاء بالاسم أو الرمز...",
+    "ROLE_ALL": "الدور: الكل",
+    "ROLE_SUPPLIER": "مورد",
+    "ROLE_CUSTOMER": "عميل",
+    "STATUS_ACTIVE": "الحالة: نشط",
+    "STATUS_HOLD": "معلق",
+    "MORE_FILTERS": "المزيد من الفلاتر",
+    "TH_NAME_CODE": "اسم الشريك ورمزه",
+    "TH_ROLE": "الدور",
+    "TH_TAX_ID": "الرقم الضريبي",
+    "TH_CREDIT_LIMIT": "الحد الائتماني",
+    "TH_OUTSTANDING": "الرصيد المستحق",
+    "TH_STATUS": "الحالة",
+    "TH_ACTIONS": "الإجراءات",
+    "VIEW_DETAILS": "عرض التفاصيل",
+    "SHOWING": "عرض",
+    "TO": "إلى",
+    "OF": "من"
+  },
+
   "BUSINESS_PARTNER": {
     "CREATE_NEW_BUSINESS_PARTNER": "إنشاء شريك عمل جديد",
     "ONBOARD_DESCRIPTION": "أكمل الخطوات أدناه لإضافة كيان جديد إلى سجل النظام.",
