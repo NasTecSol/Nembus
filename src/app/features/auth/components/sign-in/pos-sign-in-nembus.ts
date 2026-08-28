@@ -57,7 +57,7 @@ export class PosSignInNembusComponent implements OnInit {
 
   // Hardcoded token fallback
   hardcodedToken =
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODc3NDQyMzYsImlhdCI6MTc4NzY1NzgzNiwidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.8it150NXRs19OoV9MPRwc0DuVc7y0BR1uaRwaC3QNiw";
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODc5MDI2NTYsImlhdCI6MTc4NzgxNjI1NiwidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.ePoA8eoyllsoGv2DUWwM8-UnsnT6KAPNVzGh-YoYZ4A";
   private loginUrl = `${this.apiUrl}/api/auth/login`;
 
   constructor(
@@ -430,13 +430,13 @@ export class PosSignInNembusComponent implements OnInit {
       const navUrl = `${this.apiUrl}/api/navigation/user/${userId}`;
       this.http.get<any>(navUrl).subscribe({
         next: (navRes) => {
-          sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
+          localStorage.setItem("UI-navigations", JSON.stringify(navRes));
           this.toasty.success(`Biometric Sign-In Successful for ${this.selectedCashier.cashier_code}!`);
           this.isLoggingInCashier = false;
           this.navigateToDashboard();
         },
         error: () => {
-          sessionStorage.setItem("UI-navigations", "[]");
+          localStorage.setItem("UI-navigations", "[]");
           this.toasty.success(`Biometric Sign-In Successful for ${this.selectedCashier.cashier_code}!`);
           this.isLoggingInCashier = false;
           this.navigateToDashboard();
@@ -534,13 +534,13 @@ export class PosSignInNembusComponent implements OnInit {
           const navUrl = `${this.apiUrl}/api/navigation/user/${loggedUserId}`;
           this.http.get<any>(navUrl).subscribe({
             next: (navRes) => {
-              sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
+              localStorage.setItem("UI-navigations", JSON.stringify(navRes));
               this.toasty.success("Cashier login successful");
               this.isLoggingInCashier = false;
               this.navigateToDashboard();
             },
             error: () => {
-              sessionStorage.setItem("UI-navigations", "[]");
+              localStorage.setItem("UI-navigations", "[]");
               this.toasty.warning("Failed to load user navigation");
               this.isLoggingInCashier = false;
               this.navigateToDashboard();
@@ -598,12 +598,12 @@ export class PosSignInNembusComponent implements OnInit {
         const navUrl = `${this.apiUrl}/api/navigation/user/${userId}`;
         this.http.get<any>(navUrl).subscribe({
           next: (navRes) => {
-            sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
+            localStorage.setItem("UI-navigations", JSON.stringify(navRes));
             this.toasty.success("Login is successful");
             this.navigateToBackoffice();
           },
           error: () => {
-            sessionStorage.setItem("UI-navigations", "[]");
+            localStorage.setItem("UI-navigations", "[]");
             this.toasty.warning("Failed to load user navigation");
             this.navigateToBackoffice();
           },

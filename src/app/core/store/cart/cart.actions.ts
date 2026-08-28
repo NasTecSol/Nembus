@@ -58,7 +58,7 @@ export class UpdateItem {
  */
 export class RemoveItem {
   static readonly type = '[Cart] Remove Item';
-  constructor(public itemId: number) {}
+  constructor(public itemId: any) {}
 }
 
 /**
@@ -66,7 +66,7 @@ export class RemoveItem {
  */
 export class IncrementItemQuantity {
   static readonly type = '[Cart] Increment Item Quantity';
-  constructor(public itemId: number) {}
+  constructor(public itemId: any) {}
 }
 
 /**
@@ -75,7 +75,7 @@ export class IncrementItemQuantity {
  */
 export class DecrementItemQuantity {
   static readonly type = '[Cart] Decrement Item Quantity';
-  constructor(public itemId: number) {}
+  constructor(public itemId: any) {}
 }
 
 /**

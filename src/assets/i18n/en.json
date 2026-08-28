@@ -1433,6 +1433,12 @@
       "FAIL_SUSPEND": "Failed to suspend order",
       "REMARKS_CLEARED": "Remarks cleared successfully"
     },
+    "DRAFT": {
+      "LIMIT_TITLE": "Draft Order Limit Reached",
+      "LIMIT_MSG": "You already have {{max}} parked orders — the maximum allowed.",
+      "LIMIT_HINT": "Please complete or delete existing draft orders before parking a new sale.",
+      "VIEW_DRAFTS": "View Draft Orders"
+    },
     "CASH_COLLECTION": {
       "SUBMIT_TITLE": "Submit Cash Collection",
       "CASH": "Cash",
@@ -1446,6 +1452,8 @@
     "ITEMS_GRID": {
       "LOADING": "Loading products...",
       "ALL": "All",
+      "LOAD_MORE": "Load More",
+      "SHOWING_COUNT": "Showing {{loaded}} of {{total}} products",
       "SHOWING_PRICES": "Showing prices:",
       "RETAIL_PRICES": "Retail Prices",
       "WHOLESALE_PRICES": "Wholesale Prices",

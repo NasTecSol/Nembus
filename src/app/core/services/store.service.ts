@@ -9,6 +9,7 @@ export interface StoreData {
   name: string;
   code: string;
   store_type: string;
+  timezone?: string;  // IANA timezone, e.g. 'Asia/Riyadh'
   metadata: {
     price_lists?: any[];
     payment_options?: any[];
@@ -207,6 +208,25 @@ export class StoreService {
    */
   getStoreData(): StoreData | null {
     return this.storeDataSubject.value;
+  }
+
+  /**
+   * Get draft order settings from store metadata.
+   * Returns null if draft settings are not configured.
+   */
+  getDraftSettings(): { enabled: boolean; max_limit: number; expiry_hours: number } | null {
+    const store = this.storeDataSubject.value;
+    if (!store?.metadata?.['draft_settings']) return null;
+    return store.metadata['draft_settings'];
+  }
+
+  /**
+   * Get the store's IANA timezone string (e.g. 'Asia/Riyadh').
+   * Falls back to 'UTC' if not configured.
+   * Use this with Angular's date pipe: {{ value | date:'short':'':storeTimezone }}
+   */
+  getStoreTimezone(): string {
+    return this.storeDataSubject.value?.timezone || 'UTC';
   }
 
   /**

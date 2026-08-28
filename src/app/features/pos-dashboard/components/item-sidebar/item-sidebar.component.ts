@@ -26,6 +26,7 @@ import { ToastrService } from 'ngx-toastr';
 import { TranslateService } from '@ngx-translate/core';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
+import { StoreService } from '../../../../core/services/store.service';
 import { TranslateModule } from '@ngx-translate/core'; 
 
 @Component({
@@ -71,6 +72,10 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     };
     public customer?: CustomerInfo;
     public abandonedCartsCount: number = 0;
+    /** Controls the draft-limit-reached blocking modal */
+    public isDraftLimitModalVisible: boolean = false;
+    /** Stores the configured max draft limit for display in the modal */
+    public draftLimitMax: number = 0;
 
     // Keypad overlay
     public keypadItem: CartItem | null = null;
@@ -87,6 +92,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         private toasty: ToastrService,
         private cartApi: CartApiService,
         private navPermission: NavPermissionService,
+        private storeService: StoreService,
         private translate: TranslateService,
         private cartUIService: CartUIService
     ) {}
@@ -145,7 +151,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
 
     async loadAbandonedCartsCount(): Promise<void> {
         try {
-            const response = await this.cartApi.getAbandonedCarts();
+            const response = await this.cartApi.getDraftsByCashier();
             const carts = (Array.isArray(response?.data) ? response.data : response?.data?.carts) || response?.carts || [];
             this.abandonedCartsCount = carts.length;
         } catch (err) {
@@ -388,6 +394,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
 
     /**
      * Park Sale: Marks the current cart as draft/parked.
+     * Enforces the store's draft_settings.max_limit per cashier.
      */
     async parkSale(): Promise<void> {
         if (!this.canDraftOrders) {
@@ -400,6 +407,26 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
             return;
         }
 
+        // ── Draft limit check ──────────────────────────────────────────────────
+        const draftSettings = this.storeService.getDraftSettings();
+        if (draftSettings?.enabled && draftSettings.max_limit > 0) {
+            try {
+                const draftsResponse = await this.cartApi.getDraftsByCashier();
+                const existingDrafts: any[] =
+                    (Array.isArray(draftsResponse?.data) ? draftsResponse.data
+                        : Array.isArray(draftsResponse) ? draftsResponse
+                        : []);
+                if (existingDrafts.length >= draftSettings.max_limit) {
+                    this.draftLimitMax = draftSettings.max_limit;
+                    this.isDraftLimitModalVisible = true;
+                    return; // abort — show blocking modal
+                }
+            } catch (err) {
+                console.warn('⚠️ Could not check draft limit — proceeding without limit check:', err);
+            }
+        }
+        // ── End draft limit check ──────────────────────────────────────────────
+
         try {
             await this.cartApi.markCartAsDraft(cartId);
             this.toasty.success(this.translate.instant('POS.TOAST.SALE_PARKED'));
@@ -410,6 +437,19 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
             this.toasty.error(this.getErrorMessage(err, 'POS.TOAST.FAIL_PARK_SALE'));
         }
     }
+
+    /** Close the draft-limit modal */
+    closeDraftLimitModal(): void {
+        this.isDraftLimitModalVisible = false;
+    }
+
+    /** Close modal and open the abandoned orders tab so the cashier can manage drafts */
+    viewDraftOrders(): void {
+        this.isDraftLimitModalVisible = false;
+        this.activeTab = 'abandoned_orders';
+        this.isCartView = false;
+    }
+
 
     getCartRemarks(cartId: any): string | null {
         if (!cartId) return null;
