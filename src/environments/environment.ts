@@ -1,4 +1,4 @@
-const isLocalDev = true;
+const isLocalDev = false;
 
 export const environment = {
   production: true,
