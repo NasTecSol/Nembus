@@ -62,7 +62,7 @@
         </div>
       </div>
 
-      <!-- Home Button (Icon-only below 979px) -->
+      <!-- Home Button (Icon-only below 981px) -->
       <button
         role="tab"
         type="button"
@@ -75,7 +75,7 @@
         title="Home"
       >
         <i class="fa fa-home text-sm"></i>
-        <span class="hidden min-[979px]:inline">{{ 'POS.HEADER.HOME' | translate }}</span>
+        <span class="hidden min-[981px]:inline">{{ 'POS.HEADER.HOME' | translate }}</span>
       </button>
 
       <!-- Search Input (Auto-adjusts to grant space to buttons) -->
@@ -95,6 +95,17 @@
           autocomplete="off"
         />
       </div>
+
+      <!-- Check Pricing Button -->
+      <button
+        type="button"
+        class="h-9 sm:h-9.5 px-2.5 shrink-0 flex items-center justify-center gap-1.5 rounded-lg border text-xs sm:text-sm font-medium transition-colors shadow-sm bg-secondary text-slate-gray border-primary/20 hover:bg-secondary/80"
+        (click)="openCheckPricingModal()"
+        [title]="'POS.HEADER.CHECK_PRICING' | translate"
+      >
+        <i class="fas fa-tag text-sm text-primary"></i>
+        <span class="hidden min-[981px]:inline">{{ 'POS.HEADER.CHECK_PRICING' | translate }}</span>
+      </button>
 
       <!-- Item View Switcher (only when user can access items and not in restaurant mode) -->
       <div
@@ -169,7 +180,7 @@
 
 
 
-      <!-- Scan Tab (Icon-only below 979px) -->
+      <!-- Scan Tab (Icon-only below 981px) -->
       <div role="tablist" class="flex items-center h-9 sm:h-9.5 rounded-lg border border-primary/30 overflow-hidden bg-white text-xs sm:text-sm font-medium shrink-0">
         <a
           routerLink="/dashboard/fingerprint"
@@ -183,7 +194,7 @@
           title="Scan"
         >
           <i class="fa fa-qrcode text-sm"></i>
-          <span class="hidden min-[979px]:inline">{{ 'POS.HEADER.SCAN' | translate }}</span>
+          <span class="hidden min-[981px]:inline">{{ 'POS.HEADER.SCAN' | translate }}</span>
         </a>
       </div>
 
@@ -192,13 +203,13 @@
 
     <!-- Right Status & Profile Group -->
     <div class="flex items-center gap-2 shrink-0 ms-auto">
-      <!-- Drawer Amount Badge (Icon + Amount only below 979px) -->
+      <!-- Drawer Amount Badge (Icon + Amount only below 981px) -->
       <div
         *ngIf="isCashierMode && hasActiveSession"
         class="h-9 sm:h-9.5 flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-xs shrink-0"
       >
         <i class="fas fa-wallet text-emerald-600 text-xs sm:text-sm"></i>
-        <span class="font-semibold uppercase tracking-wide text-emerald-700 hidden min-[979px]:inline">{{ 'POS.HEADER.DRAWER' | translate }}</span>
+        <span class="font-semibold uppercase tracking-wide text-emerald-700 hidden min-[981px]:inline">{{ 'POS.HEADER.DRAWER' | translate }}</span>
         <span class="font-bold text-emerald-700">SAR {{ drawerAmount | number:'1.2-2' }}</span>
       </div>
 
@@ -234,10 +245,10 @@
         </div>
       </div>
 
-      <!-- User Profile (Avatar only below 979px) -->
+      <!-- User Profile (Avatar only below 981px) -->
       <div class="flex items-center gap-1.5 shrink-0 min-w-0 max-w-[120px] sm:max-w-[160px]">
         <img src="https://i.pravatar.cc/300" alt="Avatar" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover shrink-0 ring-2 ring-gray-100" />
-        <div class="hidden min-[979px]:flex flex-col min-w-0 truncate">
+        <div class="hidden min-[981px]:flex flex-col min-w-0 truncate">
           <p class="text-xs font-bold text-gray-900 truncate leading-tight">{{ displayUserName }}</p>
           <p class="text-[10px] text-gray-500 truncate leading-tight">{{ displayUserRole }}</p>
         </div>

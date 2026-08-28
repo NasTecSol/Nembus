@@ -325,6 +325,10 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.isDropdownOpen = false;
   }
 
+  openCheckPricingModal(): void {
+    this.headerService.requestOpenCheckPricingModal();
+  }
+
   onSessionStarted(session: any): void {
     this.showSessionModal = false;
     this.hasActiveSession = true;

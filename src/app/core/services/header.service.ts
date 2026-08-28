@@ -24,7 +24,14 @@ export class HeaderService {
   private openSessionModalRequest = new Subject<void>();
   public openSessionModalRequest$ = this.openSessionModalRequest.asObservable();
 
+  private openCheckPricingModalRequest = new Subject<void>();
+  public openCheckPricingModalRequest$ = this.openCheckPricingModalRequest.asObservable();
+
   constructor() {}
+
+  requestOpenCheckPricingModal() {
+    this.openCheckPricingModalRequest.next();
+  }
 
   private getInitialTab(): string {
     const path = window.location.pathname;
