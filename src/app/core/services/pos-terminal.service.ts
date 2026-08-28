@@ -115,4 +115,29 @@ export class PosTerminalService {
     await firstValueFrom(this.http.delete<any>(url));
     return true;
   }
+
+  /**
+   * POST /api/pos/terminals/{id}/assign-cashiers
+   * Assign cashiers to POS terminal
+   */
+  async assignCashiers(id: number, cashierIds: number[]): Promise<any> {
+    const url = `${this.apiUrl}/api/pos/terminals/${id}/assign-cashiers`;
+    console.log(`🔵 Assigning cashiers to terminal ${id}:`, cashierIds);
+    const payload = { cashier_ids: cashierIds };
+    const response = await firstValueFrom(this.http.post<any>(url, payload));
+    console.log('✅ Cashiers assigned successfully:', response);
+    return response;
+  }
+
+  /**
+   * DELETE /api/pos/terminals/{id}/cashiers/{cashier_id}
+   * Unassign a cashier from POS terminal
+   */
+  async unassignCashier(id: number, cashierId: number): Promise<any> {
+    const url = `${this.apiUrl}/api/pos/terminals/${id}/cashiers/${cashierId}`;
+    console.log(`🔵 Unassigning cashier ${cashierId} from terminal ${id}`);
+    const response = await firstValueFrom(this.http.delete<any>(url));
+    console.log('✅ Cashier unassigned successfully:', response);
+    return response;
+  }
 }
