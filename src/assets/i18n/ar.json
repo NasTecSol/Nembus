@@ -27,7 +27,6 @@
     "TO": "إلى",
     "OF": "من"
   },
-
   "BUSINESS_PARTNER": {
     "CREATE_NEW_BUSINESS_PARTNER": "إنشاء شريك عمل جديد",
     "ONBOARD_DESCRIPTION": "أكمل الخطوات أدناه لإضافة كيان جديد إلى سجل النظام.",
@@ -2730,5 +2729,32 @@
       "VALIDITY_ALERT": "حالة الصلاحية",
       "VALIDITY_ALERT_DESC": "هياكل التسعير النشطة قيد الاستخدام."
     }
+  },
+  "PAYMENT_TERMS_PAGE": {
+    "TITLE": "شروط الدفع",
+    "SUBTITLE": "إدارة قواعد الفوترة، خصومات الدفع المبكر، وغرامات التأخير.",
+    "CREATE_BTN": "إنشاء شرط دفع",
+    "SEARCH_PLACEHOLDER": "البحث بالاسم أو الرمز",
+    "STATUS": "الحالة:",
+    "ALL_STATUSES": "كل الحالات",
+    "ACTIVE": "نشط",
+    "INACTIVE": "غير نشط",
+    "CODE": "الرمز",
+    "NAME": "اسم شرط الدفع",
+    "DUE_DAYS": "أيام الاستحقاق",
+    "DISCOUNT": "الخصم (أيام/%)",
+    "LATE_FEE": "غرامة التأخير (%)",
+    "ACTIONS": "إجراءات",
+    "DAYS": "أيام",
+    "NO_TERMS": "لا توجد شروط دفع.",
+    "EDIT_TITLE": "تعديل شرط الدفع",
+    "CANCEL": "إلغاء",
+    "SAVE": "حفظ التغييرات",
+    "ACTIVE_STATUS": "حالة النشاط",
+    "DELETE_TITLE": "حذف شرط الدفع",
+    "DELETE_CONFIRM": "هل أنت متأكد أنك تريد حذف شرط الدفع هذا:",
+    "DELETE_WARNING": "هذا الإجراء لا يمكن التراجع عنه.",
+    "DELETE": "حذف",
+    "DELETING": "جاري الحذف..."
   }
 }

@@ -1,13 +1,8 @@
 <section class="animate-fade-in space-y-6 px-2 md:px-6 pb-10">
   <!-- PAGE HEADER -->
   <div class="flex flex-col flex-wrap mt-1 justify-between">
-    <div class="mb-2">
-      <a href="javascript:void(0)" class="text-gray flex items-center text-sm font-medium transition-colors hover:text-dark-bold">
-        <i class="fas fa-arrow-left mr-2"></i> Back to Payment Terms
-      </a>
-    </div>
-    <h2 class="text-2xl font-bold text-dark-bold">Create Payment Term</h2>
-    <p class="text-sm text-secondary-normal mt-1">Define new billing rules and discount parameters for AR/AP processing.</p>
+    <h2>{{ "PAYMENT_TERMS_PAGE.CREATE_BTN" | translate }}</h2>
+    <p class="text-sm text-secondary-normal">{{ "PAYMENT_TERMS_PAGE.SUBTITLE" | translate }}</p>
   </div>
 
   <div class="flex flex-col lg:flex-row gap-6">
@@ -27,25 +22,30 @@
         <div class="p-5">
            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <div class="form-group mt-0 lg:col-span-2">
-                 <label class="mb-1.5 block text-sm text-dark-bold">Payment Term Name <span class="text-red-crimson">*</span></label>
-                 <input type="text" placeholder="e.g., Net 30 Days" class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white" />
+                 <label class="mb-1.5 block text-sm">
+                   {{ "PAYMENT_TERMS_PAGE.NAME" | translate }} <span class="text-red-crimson">*</span>
+                 </label>
+                 <input type="text" [(ngModel)]="termName" placeholder="e.g., Net 30 Days" class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white" />
               </div>
               
               <div class="form-group mt-0">
-                 <label class="mb-1.5 block text-sm text-dark-bold">Code <span class="text-red-crimson">*</span></label>
-                 <input type="text" placeholder="E.G., NET30" class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white uppercase" />
+                 <label class="mb-1.5 block text-sm">
+                   {{ "PAYMENT_TERMS_PAGE.CODE" | translate }} <span class="text-red-crimson">*</span>
+                 </label>
+                 <input type="text" [(ngModel)]="code" placeholder="E.G., NET30" class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white uppercase" />
               </div>
 
               <!-- Status Toggle -->
               <div class="form-group mt-0">
-                <label class="mb-1.5 block text-sm text-dark-bold">Status</label>
+                <label class="mb-1.5 block text-sm">{{ "PAYMENT_TERMS_PAGE.ACTIVE_STATUS" | translate }}</label>
                 <div class="flex items-center h-10">
-                  <button type="button" class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-200 focus:outline-none bg-[var(--app-color-selectedobj)]">
-                    <span class="h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 translate-x-4 flex items-center justify-center">
-                       <i class="fas fa-check text-[8px] text-[var(--app-color-selectedobj)]"></i>
-                    </span>
-                  </button>
-                  <span class="ml-3 text-sm font-semibold text-dark-bold cursor-default">Active</span>
+                  <label class="flex items-center gap-3 cursor-pointer group">
+                    <div class="relative flex items-center">
+                      <input type="checkbox" [(ngModel)]="isActive" class="peer sr-only">
+                      <div class="w-11 h-6 bg-gray-light3 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-white-light after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-selectedobj"></div>
+                    </div>
+                    <span class="text-sm font-semibold text-dark-bold">{{ isActive ? ('PAYMENT_TERMS_PAGE.ACTIVE' | translate) : ('PAYMENT_TERMS_PAGE.INACTIVE' | translate) }}</span>
+                  </label>
                 </div>
               </div>
            </div>
@@ -56,7 +56,7 @@
       <div class="overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow">
         <div class="border-b border-white-light px-5 py-4">
           <div class="flex items-center gap-2">
-             <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--app-color-selectedobj)]/10 text-[var(--app-color-selectedobj)]">
+             <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#fef3f2] text-red-crimson">
                <i class="far fa-calendar-alt text-xs"></i>
              </div>
              <h3 class="text-dark-bold-lg">Financial Rules</h3>
@@ -65,17 +65,19 @@
         <div class="p-5 space-y-6">
            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <div class="form-group mt-0">
-                <label class="mb-1.5 block text-sm text-dark-bold">Due Days <span class="text-red-crimson">*</span></label>
+                <label class="mb-1.5 block text-sm">
+                  {{ "PAYMENT_TERMS_PAGE.DUE_DAYS" | translate }} <span class="text-red-crimson">*</span>
+                </label>
                 <div class="flex h-10 overflow-hidden rounded-lg border border-white-light bg-[#f9fafb] transition-all focus-within:border-[var(--app-color-selectedobj)] focus-within:bg-white">
-                  <input type="number" value="30" class="flex-1 bg-transparent px-3 text-sm outline-none" />
-                  <span class="flex items-center border-l border-white-light bg-gray-light3 px-3 text-sm text-slate-gray">days</span>
+                  <input type="number" [(ngModel)]="dueDays" class="flex-1 bg-transparent px-3 text-sm outline-none" />
+                  <span class="flex items-center border-l border-white-light bg-gray-light3 px-3 text-sm text-slate-gray">{{ "PAYMENT_TERMS_PAGE.DAYS" | translate | lowercase }}</span>
                 </div>
               </div>
 
               <div class="form-group mt-0">
-                <label class="mb-1.5 block text-sm text-dark-bold">Late Fee Penalty</label>
+                <label class="mb-1.5 block text-sm">{{ "PAYMENT_TERMS_PAGE.LATE_FEE" | translate }}</label>
                 <div class="flex h-10 overflow-hidden rounded-lg border border-white-light bg-[#f9fafb] transition-all focus-within:border-[var(--app-color-selectedobj)] focus-within:bg-white">
-                  <input type="text" value="0.00" class="flex-1 bg-transparent px-3 text-sm outline-none text-right" />
+                  <input type="number" [(ngModel)]="lateFeePercentage" class="flex-1 bg-transparent px-3 text-sm outline-none" />
                   <span class="flex items-center border-l border-white-light bg-gray-light3 px-3 text-sm text-slate-gray">%</span>
                 </div>
               </div>
@@ -86,17 +88,17 @@
              <h4 class="mb-4 text-sm font-bold text-dark-bold">% Early Payment Discount</h4>
              <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div class="form-group mt-0">
-                   <label class="mb-1.5 flex items-center text-sm text-dark-bold">Discount Days <i class="fa fa-info-circle ml-1.5 text-gray-light text-xs cursor-help"></i></label>
+                   <label class="mb-1.5 flex items-center text-sm">Discount Days <i class="fa fa-info-circle ml-1.5 text-gray-light text-xs cursor-help"></i></label>
                    <div class="flex h-10 overflow-hidden rounded-lg border border-white-light bg-white transition-all focus-within:border-[var(--app-color-selectedobj)]">
-                     <input type="number" value="10" class="flex-1 bg-transparent px-3 text-sm outline-none" />
-                     <span class="flex items-center border-l border-white-light bg-gray-light3 px-3 text-sm text-slate-gray">days</span>
+                     <input type="number" [(ngModel)]="discountDays" class="flex-1 bg-transparent px-3 text-sm outline-none" />
+                     <span class="flex items-center border-l border-white-light bg-gray-light3 px-3 text-sm text-slate-gray">{{ "PAYMENT_TERMS_PAGE.DAYS" | translate | lowercase }}</span>
                    </div>
                 </div>
 
                 <div class="form-group mt-0">
-                   <label class="mb-1.5 block text-sm text-dark-bold">Discount Percentage</label>
+                   <label class="mb-1.5 block text-sm">Discount Percentage</label>
                    <div class="flex h-10 overflow-hidden rounded-lg border border-white-light bg-white transition-all focus-within:border-[var(--app-color-selectedobj)]">
-                     <input type="text" value="2.00" class="flex-1 bg-transparent px-3 text-sm outline-none text-right" />
+                     <input type="number" [(ngModel)]="discountPercentage" class="flex-1 bg-transparent px-3 text-sm outline-none" />
                      <span class="flex items-center border-l border-white-light bg-gray-light3 px-3 text-sm text-slate-gray">%</span>
                    </div>
                 </div>
@@ -125,27 +127,26 @@
           <div class="rounded-xl border border-white-light bg-white p-5 custom-shadow flex flex-col gap-5">
              
              <!-- Early Payment Section -->
-             <div>
+             <div *ngIf="discountDays && discountPercentage">
                <div class="flex justify-between items-center mb-1">
                  <span class="text-sm font-medium text-gray">If paid by</span>
-                 <span class="text-sm font-bold text-dark-bold">Jan 11th</span>
+                 <span class="text-sm font-bold text-dark-bold">Jan {{ discountDays + 1 }}</span>
                </div>
                <div class="flex justify-between items-center mb-1.5">
                  <span class="text-sm font-medium text-gray">Amount Due</span>
-                 <span class="text-sm font-bold text-[var(--app-color-selectedobj)]">$9,800.00</span>
+                 <span class="text-sm font-bold text-[var(--app-color-selectedobj)]">${{ logicPreviewExampleAmountDue | number:'1.2-2' }}</span>
                </div>
-               <div class="text-[11px] font-bold text-gray-light tracking-wider">
-                 (2% DISCOUNT APPLIED)
+               <div class="text-[11px] font-bold text-gray-light tracking-wider uppercase">
+                 ({{ discountPercentage }}% DISCOUNT APPLIED)
                </div>
+               <div class="h-px w-full bg-white-light mt-4"></div>
              </div>
-
-             <div class="h-px w-full bg-gray-light3"></div>
 
              <!-- Net Due Section -->
              <div>
                <div class="flex justify-between items-center mb-1">
                  <span class="text-sm font-medium text-gray">Net Due Date</span>
-                 <span class="text-sm font-bold text-dark-bold">Jan 31st</span>
+                 <span class="text-sm font-bold text-dark-bold">Jan {{ (dueDays || 0) + 1 }}</span>
                </div>
                <div class="flex justify-between items-center">
                  <span class="text-sm font-medium text-gray">Amount Due</span>
@@ -153,20 +154,19 @@
                </div>
              </div>
 
-             <div class="h-px w-full bg-red-100"></div>
-
              <!-- Penalty Section -->
-             <div>
+             <div *ngIf="lateFeePercentage">
+               <div class="h-px w-full bg-red-100 mb-4 mt-2"></div>
                <div class="flex justify-between items-center mb-1">
                  <span class="text-sm font-medium text-red-crimson">If paid after</span>
-                 <span class="text-sm font-bold text-dark-bold">Jan 31st</span>
+                 <span class="text-sm font-bold text-dark-bold">Jan {{ (dueDays || 0) + 1 }}</span>
                </div>
                <div class="flex justify-between items-center mb-1.5">
                  <span class="text-sm font-medium text-red-crimson">Amount Due</span>
-                 <span class="text-sm font-bold text-dark-bold">$10,150.00+</span>
+                 <span class="text-sm font-bold text-dark-bold">${{ logicPreviewExamplePenalty | number:'1.2-2' }}+</span>
                </div>
-               <div class="text-[11px] font-bold text-red-crimson tracking-wider">
-                 (1.5% PENALTY STARTS)
+               <div class="text-[11px] font-bold text-red-crimson tracking-wider uppercase">
+                 ({{ lateFeePercentage }}% PENALTY STARTS)
                </div>
              </div>
              
@@ -177,15 +177,15 @@
   </div>
 
   <!-- ═══ FOOTER ACTIONS ══════════════════════════════════════════════════ -->
-  <div class="flex-box-row-between rounded-2xl border border-white-light bg-white px-5 py-4 custom-shadow mt-6">
-    <div></div> <!-- Empty div for flex-between alignment -->
-    <div class="flex items-center gap-2">
-      <button type="button" class="inline-flex h-10 items-center rounded-lg border border-white-light px-4 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3">
-        Cancel
+  <div class="flex justify-end items-center rounded-2xl border border-white-light bg-white px-5 py-4 custom-shadow mt-6">
+    <div class="flex items-center gap-3">
+      <button type="button" (click)="cancel()" class="inline-flex h-10 items-center rounded-lg border border-white-light px-4 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3">
+        {{ "PAYMENT_TERMS_PAGE.CANCEL" | translate }}
       </button>
-      <button type="button" class="btn-submit min-w-[180px] gap-2 rounded-xl shadow-sm hover:-translate-y-0.5 hover:shadow-xl h-10 flex justify-center items-center">
-        <i class="fa fa-save"></i>
-        <span>Save Payment Term</span>
+      <button type="button" (click)="savePaymentTerm()" [disabled]="isSaving" class="btn-submit min-w-[180px] gap-2 rounded-xl shadow-sm hover:-translate-y-0.5 hover:shadow-xl h-10 flex justify-center items-center">
+        <i *ngIf="isSaving" class="fa fa-spinner fa-spin"></i>
+        <i *ngIf="!isSaving" class="fa fa-save"></i>
+        <span>{{ "PAYMENT_TERMS_PAGE.CREATE_BTN" | translate }}</span>
       </button>
     </div>
   </div>
