@@ -43,10 +43,10 @@ export class NavPermissionService {
     }
   }
 
-  /** Parse sessionStorage every call — cheap and always fresh */
+  /** Parse localStorage every call — cheap and always fresh */
   private parse(): any[] {
     try {
-      const raw = sessionStorage.getItem('UI-navigations');
+      const raw = localStorage.getItem('UI-navigations');
       if (!raw) return [];
       const json = JSON.parse(raw);
       return Array.isArray(json) ? json : (Array.isArray(json?.data) ? json.data : []);

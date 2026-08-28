@@ -312,8 +312,9 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
+    const targetId = `${productId}_${priceListId ?? 0}_${uomId ?? 0}_0`;
     const cartItem: CartItem = {
-      id: productId,
+      id: targetId,
       name: name,
       quantity: 1,
       price: price,
@@ -330,7 +331,7 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
     // 2. Sync to backend cart API
     try {
       const currentCart = this.store.selectSnapshot(CartState.selectCart);
-      const existingItem = currentCart.items.find((i: any) => i.id === productId);
+      const existingItem = currentCart.items.find((i: any) => i.id === targetId);
 
       if (existingItem && existingItem.cartItemId) {
         // PATCH /api/cart-items/{id}/quantity expects a delta quantity (+1), NOT accumulated existingItem.quantity
@@ -346,7 +347,7 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
 
         if (backendItemId) {
           const updatedCart = this.store.selectSnapshot(CartState.selectCart);
-          const existing = updatedCart.items.find((i: any) => i.id === productId);
+          const existing = updatedCart.items.find((i: any) => i.id === targetId);
           const finalQty = existing ? existing.quantity : 1;
           this.store.dispatch(new UpdateItem({
             ...cartItem,
@@ -405,14 +406,14 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  async removeCartItem(productId: number) {
+  async removeCartItem(itemId: any) {
     if (!this.canDeleteItemsFromCart) {
       this.toasty.warning('You do not have permission to delete items from the cart.');
       return;
     }
-    const removedItem = this.cartItems.find((i) => i.id === productId);
+    const removedItem = this.cartItems.find((i) => i.id === itemId);
     if (removedItem) {
-      this.store.dispatch(new RemoveItem(productId));
+      this.store.dispatch(new RemoveItem(itemId));
       if (removedItem.cartItemId) {
         try {
           await this.cartApi.deleteCartItem(removedItem.cartItemId);

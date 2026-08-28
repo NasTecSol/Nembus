@@ -229,7 +229,7 @@
           [ngClass]="isCartVisible ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'">
 
           <div
-            *ngFor="let product of filteredProducts"
+            *ngFor="let product of displayedProducts"
             class="relative bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col">
 
             <!-- Top-end badge strip (RTL-safe: end-2 instead of right-2) -->
@@ -325,6 +325,20 @@
                 {{ 'POS.ITEMS_GRID.ADD_TO_CART' | translate }}
               </button>
             </div>
+          </div>
+
+          <!-- Infinite Scroll Sentinel & Load More Trigger -->
+          <div #sentinel class="col-span-full py-6 flex flex-col items-center justify-center gap-2">
+            <button
+              *ngIf="displayedProducts.length < filteredProducts.length"
+              (click)="loadMore()"
+              class="px-6 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-all shadow-sm flex items-center gap-2">
+              <i class="fas fa-plus text-xs"></i>
+              {{ 'POS.ITEMS_GRID.LOAD_MORE' | translate }}
+            </button>
+            <p class="text-xs text-gray-400 font-medium">
+              {{ 'POS.ITEMS_GRID.SHOWING_COUNT' | translate: { loaded: displayedProducts.length, total: filteredProducts.length } }}
+            </p>
           </div>
         </div>
 

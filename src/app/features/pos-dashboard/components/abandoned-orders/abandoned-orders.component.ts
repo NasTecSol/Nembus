@@ -35,7 +35,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
             <span class="bg-yellow-100 text-yellow-800 text-xs font-semibold px-2 py-1 rounded-md">{{ 'DRAFT' | translate }}</span>
           </div>
           <div class="flex justify-between items-end mt-3">
-            <p class="text-xs text-gray-400"><i class="far fa-clock mr-1"></i> {{ cart.created_at | date:'short' }}</p>
+            <p class="text-xs text-gray-400"><i class="far fa-clock mr-1"></i> {{ parseUtcDate(cart.created_at) | date:'dd/MM/yyyy h:mm a' }}</p>
             <p class="font-bold text-primary">SAR {{ cart.total_amount | number:'1.2-2' }}</p>
           </div>
           <!-- Remarks display -->
@@ -78,6 +78,19 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
     );
   }
 
+  /**
+   * Normalise a backend UTC timestamp to a proper Date object.
+   * The backend returns naive ISO strings without 'Z' (e.g. "2026-08-27T09:58:00").
+   * Without the Z, JS/Angular treats the value as LOCAL time — no conversion happens.
+   * Appending 'Z' tells JS it's UTC, so DatePipe will convert to browser-local correctly.
+   */
+  parseUtcDate(dateStr: string): Date | null {
+    if (!dateStr) return null;
+    // Already has a timezone designator — leave as-is
+    const hasOffset = /[Zz]|[+-]\d{2}:\d{2}$/.test(dateStr);
+    return new Date(hasOffset ? dateStr : dateStr + 'Z');
+  }
+
   ngOnInit(): void {
     this.fetchAbandonedCarts();
   }
@@ -90,10 +103,10 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
   async fetchAbandonedCarts(): Promise<void> {
     this.isLoading = true;
     try {
-      const response = await this.cartApi.getAbandonedCarts();
+      const response = await this.cartApi.getDraftsByCashier();
       this.abandonedCarts = (Array.isArray(response?.data) ? response.data : response?.data?.carts) || response?.carts || response || [];
     } catch (err: any) {
-      console.error('Failed to fetch abandoned carts:', err);
+      console.error('Failed to fetch cashier draft carts:', err);
       this.toasty.error(err?.error?.message ?? this.translate.instant('POS.TOAST.FAIL_LOAD_ABANDONED'));
     } finally {
       this.isLoading = false;
@@ -108,17 +121,26 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
 
       if (cart && cart.id) {
         // Map backend items to frontend CartItem model
-        const mappedItems: any[] = (cart.items || []).map((item: any) => ({
-          id: item.product?.id || item.product_id,
-          name: item.product?.name || 'Unknown Item',
-          price: parseFloat(item.price) || 0,
-          quantity: item.quantity,
-          cartItemId: item.id, // THE UUID to use for quantity updates later
-          barcode: item.product?.sku || item.product?.barcode,
-          itemNo: item.product?.item_code || '',
-          category: item.product?.category?.name || '',
-          image: item.product?.image_url || undefined,
-        }));
+        const mappedItems: any[] = (cart.items || []).map((item: any) => {
+          const prodId = item.product?.id || item.product_id;
+          const priceListId = item.price_list_id || item.price_list?.id || 0;
+          const uomId = item.uom_id || item.product_package?.uom_id || item.product_package?.id || 0;
+          const variantId = item.product_variant_id || item.product_variant?.id || 0;
+          const uniqueId = `${prodId}_${priceListId}_${uomId}_${variantId}`;
+
+          return {
+            id: uniqueId,
+            name: item.product?.name || 'Unknown Item',
+            price: parseFloat(item.price) || 0,
+            quantity: item.quantity,
+            cartItemId: item.id, // THE UUID to use for quantity updates later
+            barcode: item.product?.sku || item.product?.barcode,
+            itemNo: item.product?.item_code || '',
+            category: item.product?.category?.name || '',
+            image: item.product?.image_url || undefined,
+            size: item.product_package ? `${item.product_package.uom_name} (${item.product_package.uom_code})` : (item.uom_name || ''),
+          };
+        });
 
         // Extract customer info from cart (check metadata first, then customer/guest fields)
         const customerName = this.getCartCustomerName(cart);

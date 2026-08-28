@@ -332,8 +332,18 @@ export class ProductService {
               .filter(p => p.is_in_stock)
               .map((product, index) => this.transformProduct(product, index));
 
-            console.log(`✅ Transformed ${transformed.length} in-stock products`);
-            return transformed;
+            const uniqueMap = new Map<number, Product>();
+            for (const prod of transformed) {
+              const existing = uniqueMap.get(prod.id);
+              if (!existing) {
+                uniqueMap.set(prod.id, prod);
+              } else if (prod.price < existing.price) {
+                uniqueMap.set(prod.id, prod);
+              }
+            }
+            const deduplicated = Array.from(uniqueMap.values());
+            console.log(`✅ Transformed and deduplicated: ${deduplicated.length} products`);
+            return deduplicated;
           }),
           catchError((error) => {
             console.error(`❌ API error fetching products for category ${categoryId} in store ${targetStoreId}:`, error);
@@ -384,8 +394,18 @@ export class ProductService {
               .filter(p => p.is_in_stock)
               .map((product, index) => this.transformProduct(product, index));
 
-            console.log(`✅ Transformed ${transformed.length} in-stock products`);
-            return transformed;
+            const uniqueMap = new Map<number, Product>();
+            for (const prod of transformed) {
+              const existing = uniqueMap.get(prod.id);
+              if (!existing) {
+                uniqueMap.set(prod.id, prod);
+              } else if (prod.price < existing.price) {
+                uniqueMap.set(prod.id, prod);
+              }
+            }
+            const deduplicated = Array.from(uniqueMap.values());
+            console.log(`✅ Transformed and deduplicated: ${deduplicated.length} products`);
+            return deduplicated;
           }),
           catchError((error) => {
             console.error(`❌ API error fetching products for store ${targetStoreId}:`, error);

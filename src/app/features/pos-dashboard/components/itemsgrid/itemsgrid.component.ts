@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, OnDestroy, AfterViewInit, ViewChild, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, AfterViewInit, ViewChild, ElementRef, ChangeDetectorRef } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ItemSidebarComponent } from '../item-sidebar/item-sidebar.component';
@@ -41,6 +41,11 @@ interface UOMConversion {
 export class ItemsgridComponent implements OnInit, OnDestroy, AfterViewInit {
     public products: Product[] = [];
     public filteredProducts: Product[] = [];
+    public displayedProducts: Product[] = [];
+    public itemsPerPage = 40;
+    public currentPage = 1;
+    private observer?: IntersectionObserver;
+    @ViewChild('sentinel') sentinel?: ElementRef;
     public searchQuery: string = '';
     public isLoading: boolean = false;
     public isCategoriesLoading: boolean = false;
@@ -109,7 +114,8 @@ public selectedSubcategory: any = null;
         private headerService: HeaderService,
         private sessionService: CashierSessionService,
         private translate: TranslateService,
-        private navPermission: NavPermissionService
+        private navPermission: NavPermissionService,
+        private cdr: ChangeDetectorRef
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -185,10 +191,46 @@ public selectedSubcategory: any = null;
 
     ngAfterViewInit(): void {
         this.headerService.requestSearchFocus();
+        this.setupIntersectionObserver();
     }
 
     ngOnDestroy(): void {
         this.subscriptions.forEach(s => s.unsubscribe());
+        if (this.observer) {
+            this.observer.disconnect();
+        }
+    }
+
+    public updateDisplayedProducts(reset = false): void {
+        if (reset) {
+            this.currentPage = 1;
+        }
+        const endIndex = this.currentPage * this.itemsPerPage;
+        this.displayedProducts = this.filteredProducts.slice(0, endIndex);
+        this.cdr.markForCheck();
+    }
+
+    public loadMore(): void {
+        this.currentPage++;
+        this.updateDisplayedProducts();
+    }
+
+    private setupIntersectionObserver(): void {
+        this.observer = new IntersectionObserver((entries) => {
+            if (entries[0].isIntersecting) {
+                if (this.displayedProducts.length < this.filteredProducts.length) {
+                    this.loadMore();
+                }
+            }
+        }, {
+            root: null,
+            rootMargin: '200px',
+            threshold: 0.1
+        });
+
+        if (this.sentinel?.nativeElement) {
+            this.observer.observe(this.sentinel.nativeElement);
+        }
     }
 
     /**
@@ -429,6 +471,7 @@ getCategoryEmoji(code: string): string {
 
         if (!query) {
             this.filteredProducts = this.products;
+            this.updateDisplayedProducts(true);
             return;
         }
 
@@ -445,6 +488,7 @@ getCategoryEmoji(code: string): string {
                 packageBarcodes.some((barcode) => barcode.includes(query))
             );
         });
+        this.updateDisplayedProducts(true);
     }
 
     /**
@@ -640,8 +684,9 @@ async addFromDetail(): Promise<void> {
             itemName = variant.variant_name || itemName;
         }
         
+        const targetId = `${product.id}_${pkg.price_list_id ?? 0}_${pkg.uom_id ?? 0}_${variant?.id || 0}`;
         const cartItem: CartItem = {
-            id: product.id,
+            id: targetId,
             name: itemName,
             quantity: quantity,
             price: variant?.price || pkg.price, // Use variant price if available
@@ -662,7 +707,7 @@ async addFromDetail(): Promise<void> {
         // 2. Persist to backend
         try {
             const currentCart = this.store.selectSnapshot(CartState.selectCart);
-            const existingItem = currentCart.items.find((i: any) => i.id === product.id);
+            const existingItem = currentCart.items.find((i: any) => i.id === targetId);
 
             if (existingItem && existingItem.cartItemId) {
                 // If the item already has a backend ID, update its quantity instead of adding a new line
@@ -679,7 +724,7 @@ async addFromDetail(): Promise<void> {
                 // 3. Store the backend cart item UUID
                 if (backendItemId) {
                     const updatedCart = this.store.selectSnapshot(CartState.selectCart);
-                    const existing = updatedCart.items.find((i: any) => i.id === product.id);
+                    const existing = updatedCart.items.find((i: any) => i.id === targetId);
                     const finalQty = existing ? existing.quantity : quantity;
                     this.store.dispatch(new UpdateItem({ 
                         ...cartItem, 
@@ -694,7 +739,7 @@ async addFromDetail(): Promise<void> {
         } catch (err: any) {
             console.error('❌ Failed to add item to cart API:', err);
             this.toasty.error(this.translate.instant('POS.TOAST.FAIL_SYNC'));
-            this.store.dispatch(new RemoveItem(product.id));
+            this.store.dispatch(new RemoveItem(targetId));
         }
     } else {
         this.toasty.warning(this.translate.instant('POS.TOAST.OUT_OF_STOCK'));
@@ -916,8 +961,9 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
                     return;
                 }
 
+                const targetId = `${matchedProduct.id}_${priceListId}_1_0`;
                 const cartItem: CartItem = {
-                    id: matchedProduct.id,
+                    id: targetId,
                     name: matchedProduct.name,
                     quantity: 1,
                     price: matchedProduct.price,
@@ -935,7 +981,7 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
                 // 2. Persist to backend
                 try {
                     const currentCart = this.store.selectSnapshot(CartState.selectCart);
-                    const existingItem = currentCart.items.find((i: any) => i.id === matchedProduct.id);
+                    const existingItem = currentCart.items.find((i: any) => i.id === targetId);
 
                     if (existingItem && existingItem.cartItemId) {
                         // If the item already has a backend ID, update its quantity instead of adding a new line
@@ -951,7 +997,7 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
                         // 3. Store the backend cart item UUID on the local CartItem
                         if (backendItemId) {
                             const updatedCart = this.store.selectSnapshot(CartState.selectCart);
-                            const existing = updatedCart.items.find((i: any) => i.id === matchedProduct.id);
+                            const existing = updatedCart.items.find((i: any) => i.id === targetId);
                             const finalQty = existing ? existing.quantity : 1;
                             this.store.dispatch(new UpdateItem({ ...cartItem, quantity: finalQty, cartItemId: backendItemId }));
                         }
@@ -961,7 +1007,7 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
                 } catch (err: any) {
                     console.error('❌ Failed to add item to cart API:', err);
                     this.toasty.error(this.translate.instant('POS.TOAST.FAIL_SYNC'));
-                    this.store.dispatch(new RemoveItem(matchedProduct.id));
+                    this.store.dispatch(new RemoveItem(targetId));
                 }
             }
         } else {

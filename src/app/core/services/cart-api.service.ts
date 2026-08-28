@@ -165,15 +165,23 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
         if (Array.isArray(itemsList)) {
           const currentCart = store.selectSnapshot<CartStateModel>(CartState.selectCart);
           const existingItems = currentCart?.items || [];
-          const mappedItems = itemsList.map((item: any) => {
+           const mappedItems = itemsList.map((item: any) => {
             const prodId = item.product_id || item.product?.id;
-            const existing = existingItems.find((e: any) => String(e.id) === String(prodId) || (e.cartItemId && String(e.cartItemId) === String(item.id)));
+            const priceListId = item.price_list_id || item.price_list?.id || 0;
+            const uomId = item.uom_id || item.product_package?.uom_id || item.product_package?.id || 0;
+            const variantId = item.product_variant_id || item.product_variant?.id || 0;
+            const uniqueId = `${prodId}_${priceListId}_${uomId}_${variantId}`;
+
+            const existing = existingItems.find((e: any) => 
+              (e.cartItemId && String(e.cartItemId) === String(item.id)) || 
+              String(e.id) === uniqueId
+            );
             const packageSize = item.product_package
               ? `${item.product_package.uom_name} (${item.product_package.uom_code})`
               : (item.uom_name || existing?.size);
 
             return {
-              id: prodId || existing?.id,
+              id: existing?.id || uniqueId,
               name: item.product_name || item.product?.name || existing?.name || 'Unknown Item',
               price: parseFloat(item.unit_price) || parseFloat(item.price) || existing?.price || 0,
               quantity: Number(item.quantity),
@@ -298,16 +306,15 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
 
   /**
    * PUT /api/carts/{id}/status
-   * Parks a sale by marking it as active/draft.
+   * Parks a sale by marking it as draft.
    */
   async markCartAsDraft(cartId: string | number): Promise<any> {
     const url = `${this.apiUrl}/api/carts/${cartId}/status`;
     const payload = {
-      cart_status: 'active',
-      converted_at: new Date().toISOString(),
-      // converted_to_order_id can be passed if converting to an order
+      cart_status: 'draft',
+      converted_at: new Date().toISOString(), // Always UTC (ISO 8601 with Z)
     };
-    console.log(`⏸️ Parking cart #${cartId} as draft`);
+    console.log(`⏸️ Parking cart #${cartId} as draft`, payload);
     const response = await firstValueFrom(this.http.put<any>(url, payload));
     console.log('✅ Cart parked:', response);
     return response;
@@ -323,6 +330,20 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
     console.log('🔍 Fetching abandoned carts for store', storeId, '...');
     const response = await firstValueFrom(this.http.get<any>(url));
     console.log('✅ Abandoned carts fetched:', response);
+    return response;
+  }
+
+  /**
+   * GET /api/carts/drafts/by-cashier/{cashier_id}
+   * Retrieves draft carts belonging to the currently logged-in cashier.
+   * Used for the draft limit check and the abandoned-orders list panel.
+   */
+  async getDraftsByCashier(cashierId?: number): Promise<any> {
+    const id = cashierId ?? this.getCashierId();
+    const url = `${this.apiUrl}/api/carts/drafts/by-cashier/${id}`;
+    console.log(`🔍 Fetching draft carts for cashier ${id}...`);
+    const response = await firstValueFrom(this.http.get<any>(url));
+    console.log('✅ Cashier draft carts fetched:', response);
     return response;
   }
 
