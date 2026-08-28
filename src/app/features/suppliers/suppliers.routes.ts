@@ -17,7 +17,7 @@ export const SUPPLIERS_ROUTES: Routes = [
       component: AddSupplierComponent,
     },
     {
-      path: "payment-terms",
+      path: "paymentTermList",
       loadComponent: () =>
         import("./components/payment-term-list/payment-term-list.component").then(
           (m) => m.PaymentTermListComponent

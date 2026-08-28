@@ -322,6 +322,7 @@
           <select
             name="paymentTermsId"
             [(ngModel)]="paymentTermsId"
+            (ngModelChange)="onPaymentTermChange($event)"
             class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
           >
             <option [ngValue]="null">
@@ -329,6 +330,10 @@
             </option>
             <option *ngFor="let term of paymentTermsList" [ngValue]="term.id">
               {{ term.name }} ({{ term.code }})
+            </option>
+            <option disabled>────────────────────</option>
+            <option [ngValue]="'add_new'">
+              + Add Payment Term
             </option>
           </select>
         </div>
