@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { Router } from '@angular/router';
 import { countries } from '../../../../utils/country-codes';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -67,6 +68,7 @@ export class AddSupplierComponent {
     private location: Location,
     private http: HttpClient,
     private toasty: ToastyService,
+    private router: Router
   ) {}
 
   ngOnInit() {
@@ -89,14 +91,21 @@ export class AddSupplierComponent {
   }
 
   loadPaymentTerms() {
-    this.http.get<any[]>(`${this.baseUrl}/api/payment-terms?organization_id=${this.orgId}`).subscribe({
-      next: (data) => {
-        this.paymentTermsList = data || [];
+    this.http.get<any>(`${this.baseUrl}/api/payment-terms?organization_id=${this.orgId}`).subscribe({
+      next: (res) => {
+        this.paymentTermsList = res?.data?.items || [];
       },
       error: (err) => {
         console.error('Failed to load payment terms:', err);
       }
     });
+  }
+
+  onPaymentTermChange(value: any) {
+    if (value === 'add_new') {
+      this.paymentTermsId = null; // reset the selection
+      this.router.navigate(['/suppliers/newPaymentTerm']);
+    }
   }
 
   goBack() {
