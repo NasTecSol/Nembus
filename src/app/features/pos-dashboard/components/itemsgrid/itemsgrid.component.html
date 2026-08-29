@@ -305,17 +305,18 @@
             </div>
 
             <!-- Action buttons -->
-            <div class="flex border-t border-gray-100">
-              <!-- View button -->
+            <div class="flex border-t border-gray-100 bg-gray-50/50 rounded-b-2xl">
               <button
                 (click)="openProductDetail(product, $event)"
-                class="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold text-gray-600
-                       hover:bg-gray-50 hover:text-primary transition-colors border-e border-gray-100">
+                [ngClass]="isBarcodeOnlyMode ? 'w-full rounded-b-2xl' : 'flex-1 border-e border-gray-100'"
+                class="flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold text-gray-600
+                       hover:bg-gray-50 hover:text-primary transition-colors">
                 <i class="fas fa-eye text-[11px]"></i>
                 {{ 'POS.ITEMS_GRID.VIEW' | translate }}
               </button>
               <!-- Add to cart button -->
               <button
+                *ngIf="!isBarcodeOnlyMode"
                 (click)="onProductClick(product)"
                 [disabled]="product.stockQuantity <= 0"
                 [class.opacity-50]="product.stockQuantity <= 0 || !canAddItemsToCart"
@@ -697,6 +698,7 @@
 
         <!-- Add to cart button -->
         <button
+          *ngIf="!isBarcodeOnlyMode"
           (click)="addFromDetail()"
           [disabled]="!canAddToCart()"
           [class.opacity-50]="!canAddToCart() || !canAddItemsToCart"
@@ -908,6 +910,7 @@
         {{ 'POS.ITEMS_GRID.CANCEL' | translate }}
       </button>
       <button (click)="addSelectedPackageToCart()"
+        *ngIf="!isBarcodeOnlyMode"
         [disabled]="!selectedPackage"
         [class.opacity-50]="!selectedPackage || !canAddItemsToCart"
         [class.cursor-not-allowed]="!selectedPackage || !canAddItemsToCart"

@@ -42,7 +42,7 @@ export class ItemsgridComponent implements OnInit, OnDestroy, AfterViewInit {
     public products: Product[] = [];
     public filteredProducts: Product[] = [];
     public displayedProducts: Product[] = [];
-    public itemsPerPage = 40;
+    public itemsPerPage = 100;
     public currentPage = 1;
     private observer?: IntersectionObserver;
     @ViewChild('sentinel') sentinel?: ElementRef;
@@ -90,6 +90,7 @@ public selectedSubcategory: any = null;
     public isCartVisible: boolean = false;
     public canAccessItems: boolean = false;
     public canAddItemsToCart: boolean = false;
+    public isBarcodeOnlyMode: boolean = false;
     public cartItemCount: number = 0;
     public selectedDetailVariant: any = null
 
@@ -121,6 +122,13 @@ public selectedSubcategory: any = null;
     async ngOnInit(): Promise<void> {
         this.canAccessItems = this.navPermission.canAccessItems();
         this.canAddItemsToCart = this.navPermission.canAddItemsToCart();
+
+        // Subscribe to store data to check barcode_only_mode
+        this.subscriptions.push(
+            this.storeService.storeData$.subscribe(store => {
+                this.isBarcodeOnlyMode = store?.metadata?.cart_settings?.barcode_only_mode === true;
+            })
+        );
 
         // Ensure ProductService has the latest store_id
         const storeId = this.productService.getStoreId();
@@ -653,6 +661,10 @@ async addFromDetail(): Promise<void> {
         quantity: number,
         variant: any = null
     ): Promise<void> {
+        if (this.isBarcodeOnlyMode) {
+            this.toasty.warning('Adding items manually is disabled in barcode only mode.');
+            return;
+        }
         if (!this.navPermission.canAddItemsToCart()) {
             this.toasty.warning('You do not have permission to add items to the cart.');
             return;
@@ -757,6 +769,10 @@ async addFromDetail(): Promise<void> {
 
     // Handle product click - open modal if multiple packages, otherwise add directly
     onProductClick(product: Product): void {
+        if (this.isBarcodeOnlyMode) {
+            this.toasty.warning('Adding items manually is disabled in barcode only mode.');
+            return;
+        }
         if (this.hasMultiplePackages(product)) {
             this.openProductModal(product);
         } else {
@@ -928,6 +944,10 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
 }
     // Original add to cart method (for products without multiple packages)
     async addToCart(product: Product): Promise<void> {
+        if (this.isBarcodeOnlyMode) {
+            this.toasty.warning('Adding items manually is disabled in barcode only mode.');
+            return;
+        }
         if (!this.navPermission.canAddItemsToCart()) {
             this.toasty.warning('You do not have permission to add items to the cart.');
             return;

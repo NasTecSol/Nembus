@@ -468,13 +468,13 @@ export class PosSignInComponent implements OnInit {
       const navUrl = `${this.apiUrl}/api/navigation/user/${userId}`;
       this.http.get<any>(navUrl).subscribe({
         next: (navRes) => {
-          localStorage.setItem("UI-navigations", JSON.stringify(navRes));
+          sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
           this.toasty.success(`Biometric Sign-In Successful for ${this.selectedCashier.cashier_code}!`);
           this.isLoggingInCashier = false;
           this.navigateToDashboard();
         },
         error: () => {
-          localStorage.setItem("UI-navigations", "[]");
+          sessionStorage.setItem("UI-navigations", "[]");
           this.toasty.success(`Biometric Sign-In Successful for ${this.selectedCashier.cashier_code}!`);
           this.isLoggingInCashier = false;
           this.navigateToDashboard();
@@ -573,13 +573,13 @@ export class PosSignInComponent implements OnInit {
           const navUrl = `${this.apiUrl}/api/navigation/user/${loggedUserId}`;
           this.http.get<any>(navUrl).subscribe({
             next: (navRes) => {
-              localStorage.setItem("UI-navigations", JSON.stringify(navRes));
+              sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
               this.toasty.success("Cashier login successful");
               this.isLoggingInCashier = false;
               this.navigateToDashboard();
             },
             error: () => {
-              localStorage.setItem("UI-navigations", "[]");
+              sessionStorage.setItem("UI-navigations", "[]");
               this.toasty.warning("Failed to load user navigation");
               this.isLoggingInCashier = false;
               this.navigateToDashboard();
@@ -637,12 +637,12 @@ export class PosSignInComponent implements OnInit {
         const navUrl = `${this.apiUrl}/api/navigation/user/${userId}`;
         this.http.get<any>(navUrl).subscribe({
           next: (navRes) => {
-            localStorage.setItem("UI-navigations", JSON.stringify(navRes));
+            sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
             this.toasty.success("Login is successful");
             this.navigateToBackoffice();
           },
           error: () => {
-            localStorage.setItem("UI-navigations", "[]");
+            sessionStorage.setItem("UI-navigations", "[]");
             this.toasty.warning("Failed to load user navigation");
             this.navigateToBackoffice();
           },

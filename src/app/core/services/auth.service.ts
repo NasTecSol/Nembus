@@ -72,7 +72,7 @@ export class AuthService {
     localStorage.removeItem('currency_code');
 
     // Permissions & navigation
-    localStorage.removeItem('UI-navigations');
+    sessionStorage.removeItem('UI-navigations');
 
     // NGXS persisted state (cart, restaurant_order, cart_visible)
     sessionStorage.removeItem('cart');
@@ -87,7 +87,7 @@ export class AuthService {
 
   isLoggedIn(): boolean {
     const hasToken = !!localStorage.getItem('token');
-    const hasPermissions = !!localStorage.getItem('UI-navigations'); // localStorage survives refresh
+    const hasPermissions = !!sessionStorage.getItem('UI-navigations');
 
     if (hasToken && !hasPermissions) {
       this.logout();
@@ -107,7 +107,7 @@ export class AuthService {
   }
 
   getUserPermissions(): any {
-    const permissions = localStorage.getItem('UI-navigations');
+    const permissions = sessionStorage.getItem('UI-navigations');
     return permissions ? JSON.parse(permissions) : null;
   }
 

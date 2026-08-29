@@ -64,7 +64,7 @@ export class LoginComponent implements OnInit {
         this.http.get<any>(navUrl).subscribe({
           next: (navRes) => {
             console.log('Navigation response:', navRes);
-            localStorage.setItem('UI-navigations', JSON.stringify(navRes));
+            sessionStorage.setItem('UI-navigations', JSON.stringify(navRes));
             this.toasty.success('Login is successful');
             const backofficeUrl = environment.pos ? '/backoffice/dashboard' : '/dashboard';
             this.router.navigateByUrl(backofficeUrl);
