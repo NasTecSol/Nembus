@@ -29,13 +29,16 @@ export class CustomerDisplayComponent implements OnInit, OnDestroy {
     price: number;
     quantity: number;
     delayMs: number;
+    durationMs: number;
   }> = [];
   public activePricePops: Array<{
     id: string;
     formattedPrice: string;
     delayMs: number;
+    durationMs: number;
   }> = [];
   public isBeltMoving = false;
+  public beltDurationMs = 1200;
   private beltTimeout: any = null;
   private isInitialLoad = true;
   private lastTriggerTime = 0;
@@ -200,8 +203,7 @@ export class CustomerDisplayComponent implements OnInit, OnDestroy {
    * Safely calculates discount amount to display in UI.
    */
   get discountAmount(): number {
-    if (!this.cart || !this.cart.subTotal || !this.cart.discount) return 0;
-    return (this.cart.subTotal * this.cart.discount) / 100;
+    return this.cart?.discountAmount ?? 0;
   }
 
   /**
@@ -234,6 +236,23 @@ export class CustomerDisplayComponent implements OnInit, OnDestroy {
     const animId = Math.random().toString(36).substring(2, 9);
     const now = Date.now();
 
+    // Calculate dynamic duration based on item price (items <= 1 SAR run at 7.5s, items >= 50 SAR run at 2.8s)
+    const price = item.price * qty;
+    let durationMs = 2800;
+    if (price < 50) {
+      const minPrice = 1;
+      const maxPrice = 50;
+      const minDuration = 7500;
+      const maxDuration = 2800;
+      
+      const clampedPrice = Math.max(minPrice, price);
+      const ratio = (clampedPrice - minPrice) / (maxPrice - minPrice);
+      durationMs = minDuration - (ratio * (minDuration - maxDuration));
+    }
+    durationMs = Math.round(durationMs);
+    const popDurationMs = Math.round(durationMs * 0.9);
+    this.beltDurationMs = Math.round(durationMs * 0.428);
+
     // Calculate if we need to stagger this animation to prevent overlaps
     let delayMs = 0;
     const minStaggerGap = 900; // minimum 900ms visual gap between items
@@ -255,7 +274,7 @@ export class CustomerDisplayComponent implements OnInit, OnDestroy {
     }
     this.beltTimeout = setTimeout(() => {
       this.isBeltMoving = false;
-    }, 2800 + delayMs);
+    }, durationMs + delayMs);
 
     // 2. Add package animation
     this.activePackageAnimations.push({
@@ -263,7 +282,8 @@ export class CustomerDisplayComponent implements OnInit, OnDestroy {
       name: item.name,
       price: item.price,
       quantity: qty,
-      delayMs: delayMs
+      delayMs: delayMs,
+      durationMs: durationMs
     });
 
     // 3. Add price floating popup
@@ -272,13 +292,14 @@ export class CustomerDisplayComponent implements OnInit, OnDestroy {
     this.activePricePops.push({
       id: animId,
       formattedPrice: formattedPrice,
-      delayMs: delayMs
+      delayMs: delayMs,
+      durationMs: popDurationMs
     });
 
-    // 4. Automatically garbage collect elements after their timeline ends (2.8s + delayMs)
+    // 4. Automatically garbage collect elements after their timeline ends (durationMs + delayMs)
     setTimeout(() => {
       this.activePackageAnimations = this.activePackageAnimations.filter(p => p.id !== animId);
       this.activePricePops = this.activePricePops.filter(p => p.id !== animId);
-    }, 2800 + delayMs);
+    }, durationMs + delayMs);
   }
 }

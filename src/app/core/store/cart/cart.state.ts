@@ -32,6 +32,7 @@ import {
         totalAmount: 0,
         totalQuantity: 0,
         discount: 0,
+        discountAmount: 0,
         couponCode: null,
         serviceCharge: 0,
         isDraft: false,
@@ -58,7 +59,7 @@ export class CartState {
         items: CartItem[]
     ): void {
         const state = stateContext.getState();
-
+ 
         // Subtotal before discount and service charges
         const subTotal = items.reduce(
             (sum, item) => sum + item.price * item.quantity,
@@ -68,26 +69,29 @@ export class CartState {
             (sum, item) => sum + item.quantity,
             0
         );
-
+ 
         // Apply discount and service charge
         let taxableAmount = subTotal;
+        let discountAmount = 0;
         if (state.discount) {
-            taxableAmount -= (taxableAmount * state.discount) / 100;
+            discountAmount = (taxableAmount * state.discount) / 100;
+            taxableAmount -= discountAmount;
         }
         if (state.serviceCharge) {
             taxableAmount += state.serviceCharge;
         }
-
+ 
         // Calculate optimistic taxAmount (15% exclusive VAT)
         const taxAmount = Number((taxableAmount * 0.15).toFixed(2));
         const totalAmount = Number((taxableAmount + taxAmount).toFixed(2));
-
+ 
         stateContext.patchState({
             items,
             subTotal,
             taxAmount,
             totalAmount,
             totalQuantity,
+            discountAmount,
         });
     }
 @Action(UpdateItem)
@@ -237,6 +241,7 @@ updateItem(ctx: StateContext<CartStateModel>, action: UpdateItem) {
             subTotal: action.subTotal,
             taxAmount,
             totalAmount,
+            discountAmount,
         });
     }
 
@@ -249,6 +254,7 @@ updateItem(ctx: StateContext<CartStateModel>, action: UpdateItem) {
             subTotal: action.serverSubtotal,
             taxAmount: action.serverTaxAmount,
             totalAmount: action.serverTotal,
+            discountAmount: action.serverDiscountAmount,
             couponCode: action.serverCouponCode !== undefined ? action.serverCouponCode : ctx.getState().couponCode
         });
     }

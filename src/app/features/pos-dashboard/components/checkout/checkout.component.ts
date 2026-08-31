@@ -129,11 +129,19 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   }
 
   hasDiscount(): boolean {
-    return !!(this.cart && this.cart.discount && this.cart.discount > 0);
+    return !!(
+      this.cart &&
+      ((this.cart.discount && this.cart.discount > 0) ||
+        (this.cart.discountAmount && this.cart.discountAmount > 0))
+    );
   }
 
   calculateDiscount(): number {
-    if (!this.cart || !this.cart.discount) return 0;
+    if (!this.cart) return 0;
+    if (this.cart.discountAmount && this.cart.discountAmount > 0) {
+      return this.cart.discountAmount;
+    }
+    if (!this.cart.discount) return 0;
     return (this.cart.subTotal * this.cart.discount) / 100;
   }
 
@@ -541,7 +549,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     const taxAmount = cart.taxAmount ?? 0;
     const subtotal = cart.subTotal ?? 0;
     const taxRate = subtotal > 0 ? taxAmount / subtotal : 0;
-    const discountAmount = cart.discount ? (subtotal * cart.discount) / 100 : 0;
+    const discountAmount = cart.discountAmount ?? (cart.discount ? (subtotal * cart.discount) / 100 : 0);
 
     const formattedPaymentMethod = splitPayments.length > 0
       ? `PARTIAL (${splitPayments.map(s => `${s.name}: ${s.amount.toFixed(2)}`).join(', ')})`

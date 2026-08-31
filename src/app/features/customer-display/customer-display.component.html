@@ -1,7 +1,7 @@
 <div class="h-screen w-screen bg-pos-gradient text-slate-100 flex flex-col justify-between p-6 sm:p-8 font-sans overflow-hidden select-none">
   <!-- Top Header Banner -->
   <header class="flex items-center justify-between border-b border-white/10 pb-5">
-    <div class="flex items-center gap-4">
+    <div class="flex items-center gap-4" dir="ltr">
       <!-- Curved Logo -->
       <img src="images/logo-curved.svg" alt="POS Logo" class="h-14 sm:h-16 w-auto opacity-95" onerror="this.src='images/logo.svg'" />
       <div class="flex flex-col">
@@ -118,14 +118,14 @@
             <div class="relative w-full h-full bg-slate-950 rounded-[10px] overflow-hidden flex flex-col justify-between">
               <!-- Moving Belt Track (Top 60%) -->
               <div class="w-full h-9 bg-slate-900/95 relative border-b-2 border-slate-950 shadow-inner overflow-hidden">
-                <div class="absolute inset-0 belt-track-bg" [class.belt-moving]="isBeltMoving"></div>
+                <div class="absolute inset-0 belt-track-bg" [class.belt-moving]="isBeltMoving" [style.animation-duration.ms]="beltDurationMs"></div>
               </div>
               <!-- Rollers Compartment (Bottom 40%) -->
               <div class="w-full h-5 bg-gradient-to-b from-slate-800 to-slate-900 px-6 flex justify-between items-center relative">
                 <!-- Mechanical Spinning Rollers (Metallic Silver for visibility) -->
-                <div *ngFor="let i of [1,2,3,4,5,6,7,8]" class="w-4 h-4 rounded-full bg-slate-350 border border-slate-450/70 flex items-center justify-center shadow-md">
+                <div *ngFor="let i of [1,2,3,4,5,6,7,8]" class="w-4 h-4 rounded-full bg-slate-350 border border-slate-455 flex items-center justify-center shadow-md">
                   <!-- Dashed spinning circle inside (Dark contrast) -->
-                  <div class="w-2.5 h-2.5 rounded-full border border-dashed border-slate-800" [class.roller-spinning]="isBeltMoving"></div>
+                  <div class="w-2.5 h-2.5 rounded-full border border-dashed border-slate-800" [class.roller-spinning]="isBeltMoving" [style.animation-duration.ms]="beltDurationMs"></div>
                 </div>
               </div>
             </div>
@@ -134,7 +134,8 @@
           <!-- Moving Package Boxes (Outside casing, absolute positioned to allow overflow) -->
           <div *ngFor="let pkg of activePackageAnimations" 
                class="absolute conveyor-package flex flex-col items-center overflow-visible select-none z-20 pointer-events-none" 
-               [style.animation-delay.ms]="pkg.delayMs">
+               [style.animation-delay.ms]="pkg.delayMs"
+               [style.animation-duration.ms]="pkg.durationMs">
             
             <!-- Hovering Label Tag (With downward pointer arrow) -->
             <div class="bg-teal-700/95 text-white text-[10px] font-bold px-2 py-1 rounded-md border border-teal-500/30 shadow-lg flex items-center justify-center max-w-[120px] leading-tight mb-1 relative">
@@ -192,7 +193,7 @@
       <!-- Right Pane: Payment Summary -->
       <div class="col-span-4 flex flex-col h-full min-h-0 bg-slate-950/40 backdrop-blur-md rounded-2xl border border-white/10 p-6 sm:p-8 justify-between text-left relative overflow-visible">
         <!-- Floating Price Popup (Floats up high on the right side over Payment Summary) -->
-        <div *ngFor="let pop of activePricePops" class="absolute price-popup-float text-teal-400 font-black text-lg tracking-wide z-30" [style.animation-delay.ms]="pop.delayMs">
+        <div *ngFor="let pop of activePricePops" class="absolute price-popup-float text-teal-400 font-black text-lg tracking-wide z-30" [style.animation-delay.ms]="pop.delayMs" [style.animation-duration.ms]="pop.durationMs">
           +{{ pop.formattedPrice }}
         </div>
         <div>
@@ -215,10 +216,15 @@
             </div>
 
             <!-- Discount Row -->
-            <div class="flex justify-between text-slate-400 text-sm sm:text-base" *ngIf="cart?.discount">
+            <div class="flex justify-between text-slate-400 text-sm sm:text-base" *ngIf="cart?.discount || cart?.discountAmount">
               <span class="flex items-center gap-1.5 text-teal-400">
                 <i class="fas fa-tag"></i>
-                {{ 'POS.CUSTOMER_DISPLAY.DISCOUNT' | translate:{percent: cart?.discount} }}
+                <ng-container *ngIf="cart?.discount; else genericDiscountLabel">
+                  {{ 'POS.CUSTOMER_DISPLAY.DISCOUNT' | translate:{percent: cart?.discount} }}
+                </ng-container>
+                <ng-template #genericDiscountLabel>
+                  {{ 'POS.CART.DISCOUNT' | translate }}
+                </ng-template>
               </span>
               <span class="font-semibold text-teal-400">-{{ discountAmount | currency:'SAR ':'symbol':'1.2-2' }}</span>
             </div>

@@ -40,12 +40,13 @@ export const appConfig: ApplicationConfig = {
           {
             // Bump this version number whenever CartStateModel gains new required fields.
             // Any persisted state without a matching version gets migrated (defaults merged in).
-            version: 2,
+            version: 3,
             versionKey: '__cartSchemaVersion',
             migrate: (state: any) => ({
-              taxAmount: 0,      // new required field in v2
+              taxAmount: 0,
+              discountAmount: 0,
               ...state,
-              __cartSchemaVersion: 2,
+              __cartSchemaVersion: 3,
             }),
           },
         ],

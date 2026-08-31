@@ -171,11 +171,9 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     /** Tax from state (″ set by server on RefreshCartTotals, 0 until first refresh) */
     get displayTax(): number { return this.cart?.taxAmount ?? 0; }
 
-    /** Discount amount (local, percent-based) */
+    /** Discount amount (local or server-provided) */
     get displayDiscount(): number {
-        const sub = this.cart?.subTotal ?? 0;
-        const pct = this.cart?.discount ?? 0;
-        return (sub * pct) / 100;
+        return this.cart?.discountAmount ?? 0;
     }
 
     /** Grand total from state (server-accurate after refresh, optimistic before) */

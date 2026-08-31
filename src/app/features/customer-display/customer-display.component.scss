@@ -74,7 +74,7 @@
   }
 
   .conveyor-package {
-    animation: packageFlowRTL 2.8s cubic-bezier(0.25, 1, 0.5, 1) both;
+    animation: packageFlowRTL 2.8s linear both;
   }
 
   .price-popup-float {
@@ -92,7 +92,7 @@
   }
 
   .conveyor-package {
-    animation: packageFlowLTR 2.8s cubic-bezier(0.25, 1, 0.5, 1) both;
+    animation: packageFlowLTR 2.8s linear both;
   }
 
   .price-popup-float {
@@ -108,7 +108,7 @@
   animation: spinRollersLTR 1.2s linear infinite;
 }
 .conveyor-package {
-  animation: packageFlowLTR 2.8s cubic-bezier(0.25, 1, 0.5, 1) both;
+  animation: packageFlowLTR 2.8s linear both;
 }
 .price-popup-float {
   animation: priceFloatUpLTR 2.5s cubic-bezier(0.25, 1, 0.5, 1) both;
