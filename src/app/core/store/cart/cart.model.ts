@@ -42,6 +42,7 @@ export interface CartStateModel {
     totalQuantity: number;
 
     discount?: number;
+    discountAmount?: number;
     couponCode?: string | null;
     serviceCharge?: number;
     customer?: CustomerInfo;

@@ -38,7 +38,14 @@
             <span class="font-semibold">SAR {{ calculateTax() | number:'1.2-2' }}</span>
           </div>
           <div *ngIf="hasDiscount()" class="flex justify-between text-xs lg:text-sm text-green-600">
-            <span>{{ 'POS.CHECKOUT.DISCOUNT' | translate }} ({{ cart?.discount }}%)</span>
+            <span>
+              <ng-container *ngIf="cart?.couponCode; else standardDiscountLabel">
+                {{ 'POS.CART.DISCOUNTS_OFFERS' | translate }}: {{ cart?.couponCode }}
+              </ng-container>
+              <ng-template #standardDiscountLabel>
+                {{ 'POS.CHECKOUT.DISCOUNT' | translate }}<ng-container *ngIf="cart?.discount"> ({{ cart?.discount }}%)</ng-container>
+              </ng-template>
+            </span>
             <span class="font-semibold">-SAR {{ calculateDiscount() | number:'1.2-2' }}</span>
           </div>
           <div class="flex justify-between text-sm sm:text-base lg:text-lg font-bold text-gray-900 pt-2 border-t border-gray-200">
