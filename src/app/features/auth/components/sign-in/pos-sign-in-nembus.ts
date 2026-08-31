@@ -57,7 +57,7 @@ export class PosSignInNembusComponent implements OnInit {
 
   // Hardcoded token fallback
   hardcodedToken =
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODgyMzcxMDMsImlhdCI6MTc4ODE1MDcwMywidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ._-SzOcPKEnj2pas-ixkkqBRcgDcV-TqPMhQcEMy1npw";
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ1OTQ0ODg3LCJpYXQiOjE3ODgxNzg0ODcsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZiJ9.qrb6RfvT7fepf6i1wNf0Sv-9Oydsjs7DYfATVujiJGo";
   private loginUrl = `${this.apiUrl}/api/auth/login`;
 
   constructor(
@@ -175,11 +175,42 @@ export class PosSignInNembusComponent implements OnInit {
     this.sessionService.clearSession();
   }
 
+  async getDeviceHardwareInfo(): Promise<{ deviceId: string; macAddress: string }> {
+    try {
+      const wailsApp = (window as any)?.go?.main?.App;
+      if (wailsApp?.GetDeviceHardwareInfo) {
+        const info = await wailsApp.GetDeviceHardwareInfo();
+        if (info && (info.mac_address || info.device_id)) {
+          return {
+            deviceId: info.device_id || 'UNKNOWN-DEV-ID',
+            macAddress: info.mac_address || 'UNKNOWN-MAC'
+          };
+        }
+      }
+    } catch (err) {
+      console.warn("Wails GetDeviceHardwareInfo unavailable:", err);
+    }
+
+    let devId = localStorage.getItem('local_device_id');
+    if (!devId) {
+      devId = 'DEV-' + Math.random().toString(36).substring(2, 10).toUpperCase();
+      localStorage.setItem('local_device_id', devId);
+    }
+    let mac = localStorage.getItem('local_mac_address');
+    if (!mac) {
+      mac = '00:1A:2B:3C:4D:5E';
+      localStorage.setItem('local_mac_address', mac);
+    }
+    return { deviceId: devId, macAddress: mac };
+  }
+
   fetchStores() {
     this.loadingStores = true;
-    const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
+    const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ1OTQ0ODg3LCJpYXQiOjE3ODgxNzg0ODcsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZiJ9.qrb6RfvT7fepf6i1wNf0Sv-9Oydsjs7DYfATVujiJGo";
+    const headers = { Authorization: `Bearer ${token}` };
+    const prodUrl = "https://nembus.nashrms.com";
 
-    this.http.get<any>(`${this.apiUrl}/api/stores`, { headers }).subscribe({
+    this.http.get<any>(`${prodUrl}/api/stores`, { headers }).subscribe({
       next: (response) => {
         if (Array.isArray(response)) {
           this.stores = response.filter((s) => s.is_active);
@@ -211,10 +242,12 @@ export class PosSignInNembusComponent implements OnInit {
     if (!this.selectedStore?.id) return;
 
     this.loadingTerminals = true;
-    const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
+    const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ1OTQ0ODg3LCJpYXQiOjE3ODgxNzg0ODcsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZiJ9.qrb6RfvT7fepf6i1wNf0Sv-9Oydsjs7DYfATVujiJGo";
+    const headers = { Authorization: `Bearer ${token}` };
+    const prodUrl = "https://nembus.nashrms.com";
 
     this.http
-      .get<any>(`${this.apiUrl}/api/pos/stores/${this.selectedStore.id}/terminals/active`, {
+      .get<any>(`${prodUrl}/api/pos/stores/${this.selectedStore.id}/terminals/active`, {
         headers,
       })
       .subscribe({
@@ -235,8 +268,35 @@ export class PosSignInNembusComponent implements OnInit {
       });
   }
 
-  selectTerminal(terminal: any) {
+  async selectTerminal(terminal: any) {
     this.selectedTerminal = terminal;
+    this.errorMsg = "";
+    this.loadingCashiers = true;
+
+    try {
+      const hwInfo = await this.getDeviceHardwareInfo();
+      const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ1OTQ0ODg3LCJpYXQiOjE3ODgxNzg0ODcsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZiJ9.qrb6RfvT7fepf6i1wNf0Sv-9Oydsjs7DYfATVujiJGo";
+      const headers = { Authorization: `Bearer ${token}` };
+      const prodUrl = "https://nembus.nashrms.com";
+
+      const updatePayload = {
+        terminal_name: terminal.terminal_name || terminal.name || '',
+        is_active: terminal.is_active !== undefined ? terminal.is_active : true,
+        device_id: hwInfo.deviceId,
+        metadata: {
+          device_id: hwInfo.deviceId,
+          mac_address: hwInfo.macAddress
+        }
+      };
+
+      await firstValueFrom(
+        this.http.put<any>(`${prodUrl}/api/pos/terminals/${terminal.id}`, updatePayload, { headers })
+      );
+      console.log('Successfully registered terminal on production:', hwInfo);
+    } catch (err) {
+      console.error('Failed to update terminal association on production:', err);
+    }
+
     localStorage.setItem(
       "terminal_id",
       terminal.id?.toString?.() ?? String(terminal.id)
@@ -245,7 +305,8 @@ export class PosSignInNembusComponent implements OnInit {
       "terminal_name",
       terminal.terminal_name ?? terminal.name ?? ''
     );
-    this.errorMsg = "";
+
+    this.loadingCashiers = false;
     this.cashierStep = "cashier";
     this.fetchCashiers();
   }
