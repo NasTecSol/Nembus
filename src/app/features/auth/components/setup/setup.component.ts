@@ -61,7 +61,18 @@ export class SetupComponent implements OnInit {
             const isSetup = await window.go.main.App.IsAppSetup();
             if (isSetup) {
                 this.navigateToLogin();
+                return;
             }
+        }
+
+        // Fresh setup / wizard start - clear old configurations to prevent contamination
+        this.storeService.clearStoreData();
+        localStorage.removeItem('terminal_id');
+        localStorage.removeItem('terminal_name');
+        try {
+            await this.deviceConfig.save();
+        } catch (err) {
+            console.warn('Failed to clear device config on setup start:', err);
         }
     }
 
@@ -210,13 +221,45 @@ export class SetupComponent implements OnInit {
         return "";
     }
 
+    async getDeviceHardwareInfo(): Promise<{ deviceId: string; macAddress: string }> {
+        try {
+            // @ts-ignore
+            const wailsApp = window.go?.main?.App;
+            if (wailsApp?.GetDeviceHardwareInfo) {
+                const info = await wailsApp.GetDeviceHardwareInfo();
+                if (info && (info.mac_address || info.device_id)) {
+                    return {
+                        deviceId: info.device_id || 'UNKNOWN-DEV-ID',
+                        macAddress: info.mac_address || 'UNKNOWN-MAC'
+                    };
+                }
+            }
+        } catch (err) {
+            console.warn("Wails GetDeviceHardwareInfo unavailable:", err);
+        }
+
+        // Fallback for browser dev testing
+        let devId = localStorage.getItem('local_device_id');
+        if (!devId) {
+            devId = 'DEV-' + Math.random().toString(36).substring(2, 10).toUpperCase();
+            localStorage.setItem('local_device_id', devId);
+        }
+        let mac = localStorage.getItem('local_mac_address');
+        if (!mac) {
+            mac = '00:1A:2B:3C:4D:5E';
+            localStorage.setItem('local_mac_address', mac);
+        }
+        return { deviceId: devId, macAddress: mac };
+    }
+
     async fetchStores() {
         this.loadingStores = true;
         try {
-            const token = await this.getDevToken();
+            const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ1OTQ0ODg3LCJpYXQiOjE3ODgxNzg0ODcsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZiJ9.qrb6RfvT7fepf6i1wNf0Sv-9Oydsjs7DYfATVujiJGo";
             const headers = { Authorization: `Bearer ${token}` };
+            const prodUrl = "https://nembus.nashrms.com";
             const response: any = await firstValueFrom(
-                this.http.get<any>(`${this.apiUrl}/api/stores`, { headers })
+                this.http.get<any>(`${prodUrl}/api/stores`, { headers })
             );
             if (Array.isArray(response)) {
                 this.stores = response.filter((s) => s.is_active);
@@ -244,10 +287,11 @@ export class SetupComponent implements OnInit {
         if (!this.selectedStore?.id) return;
         this.loadingTerminals = true;
         try {
-            const token = await this.getDevToken();
+            const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ1OTQ0ODg3LCJpYXQiOjE3ODgxNzg0ODcsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZiJ9.qrb6RfvT7fepf6i1wNf0Sv-9Oydsjs7DYfATVujiJGo";
             const headers = { Authorization: `Bearer ${token}` };
+            const prodUrl = "https://nembus.nashrms.com";
             const response: any = await firstValueFrom(
-                this.http.get<any>(`${this.apiUrl}/api/pos/stores/${this.selectedStore.id}/terminals/active`, { headers })
+                this.http.get<any>(`${prodUrl}/api/pos/stores/${this.selectedStore.id}/terminals/active`, { headers })
             );
             if (Array.isArray(response)) {
                 this.terminals = response;
@@ -270,6 +314,31 @@ export class SetupComponent implements OnInit {
 
     async saveDeviceSetup() {
         if (!this.selectedStore || !this.selectedTerminal) return;
+
+        this.statusMessage = 'Registering device with terminal...';
+        try {
+            const hwInfo = await this.getDeviceHardwareInfo();
+            const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ1OTQ0ODg3LCJpYXQiOjE3ODgxNzg0ODcsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZiJ9.qrb6RfvT7fepf6i1wNf0Sv-9Oydsjs7DYfATVujiJGo";
+            const headers = { Authorization: `Bearer ${token}` };
+            const prodUrl = "https://nembus.nashrms.com";
+
+            const updatePayload = {
+                terminal_name: this.selectedTerminal.terminal_name || this.selectedTerminal.name || '',
+                is_active: this.selectedTerminal.is_active !== undefined ? this.selectedTerminal.is_active : true,
+                device_id: hwInfo.deviceId,
+                metadata: {
+                    device_id: hwInfo.deviceId,
+                    mac_address: hwInfo.macAddress
+                }
+            };
+
+            await firstValueFrom(
+                this.http.put<any>(`${prodUrl}/api/pos/terminals/${this.selectedTerminal.id}`, updatePayload, { headers })
+            );
+            console.log('Successfully registered terminal on production:', hwInfo);
+        } catch (err) {
+            console.error('Failed to update terminal association on production:', err);
+        }
 
         localStorage.setItem("store_id", this.selectedStore.id?.toString() ?? String(this.selectedStore.id));
         localStorage.setItem("store_data", JSON.stringify(this.selectedStore));
