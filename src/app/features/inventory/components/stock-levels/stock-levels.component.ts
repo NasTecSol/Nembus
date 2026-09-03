@@ -1,8 +1,8 @@
 import { CommonModule } from "@angular/common";
-import { HttpClient } from "@angular/common/http";
+import { HttpClient, HttpParams } from "@angular/common/http";
 import { Component, OnInit } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { catchError, forkJoin, map, of } from "rxjs";
 import { environment } from "../../../../../environments/environment";
 import { TranslateModule } from "@ngx-translate/core";
@@ -36,6 +36,8 @@ interface StockLevelRow {
   productVariantId: number | null;
   uomId: number | null;
   storageLocationId: number | null;
+  reorderLevel?: number;
+  minStockLevel?: number;
   batchNumber?: string;
   serialNumber?: string;
 }
@@ -81,6 +83,12 @@ interface PosStoreProduct {
   effective_price?: number;
   is_in_stock?: boolean;
   is_low_stock?: boolean;
+  reorder_level?: number;
+  reorder_point?: number;
+  reorderLevel?: number;
+  min_stock_level?: number;
+  min_stock?: number;
+  minStockLevel?: number;
   location?: string;
   storage_location_name?: string;
   quantity_on_hand?: number;
@@ -202,7 +210,11 @@ export class StockLevelsComponent implements OnInit {
   public selectedStatus: StockStatus | "All Statuses" = "All Statuses";
   public stockRows: StockLevelRow[] = [];
   public currentPage = 1;
-  public pageSize = 10;
+  public pageSize = 100;
+  public readonly pageSizeOptions: number[] = [100, 200, 300, 400, 500];
+  public totalProducts = 0;
+  private totalFromApi: number | null = null;
+  private hasNextPage = false;
   private pendingTransferDefaults = false;
   private pendingAdjustmentDefaults = false;
   private readonly storageLocationsCache = new Map<number, StorageLocation[]>();
@@ -213,6 +225,7 @@ export class StockLevelsComponent implements OnInit {
 
   constructor(
     private readonly route: ActivatedRoute,
+    private readonly router: Router,
     private readonly http: HttpClient,
     private readonly translate: TranslateService,
     private readonly auth: AuthService,
@@ -269,8 +282,6 @@ export class StockLevelsComponent implements OnInit {
     { id: "transfer", title: "STOCK_LEVELS.QUICK_ACTIONS.TRANSFER", iconClass: "fa fa-random" },
     { id: "count", title: "STOCK_LEVELS.QUICK_ACTIONS.COUNT", iconClass: "fa fa-check-square-o" },
   ];
-
-  public readonly pageSizeOptions: number[] = [10, 20, 50];
 
   public readonly statusOptions: Array<StockStatus | "All Statuses"> = [
     "All Statuses",
@@ -386,24 +397,37 @@ export class StockLevelsComponent implements OnInit {
     });
   }
 
+  public get offset(): number {
+    return (this.currentPage - 1) * this.pageSize;
+  }
+
   public get paginatedRows(): StockLevelRow[] {
-    const start = (this.currentPage - 1) * this.pageSize;
-    return this.filteredRows.slice(start, start + this.pageSize);
+    return this.filteredRows;
   }
 
   public get totalPages(): number {
-    return Math.max(1, Math.ceil(this.filteredRows.length / this.pageSize));
+    if (this.totalFromApi !== null) {
+      return Math.max(1, Math.ceil(this.totalFromApi / this.pageSize));
+    }
+    return this.hasNextPage ? this.currentPage + 1 : this.currentPage;
+  }
+
+  public get canGoNext(): boolean {
+    if (this.totalFromApi !== null) {
+      return this.currentPage < this.totalPages;
+    }
+    return this.hasNextPage;
   }
 
   public get showingFrom(): number {
     if (this.filteredRows.length === 0) {
       return 0;
     }
-    return (this.currentPage - 1) * this.pageSize + 1;
+    return this.offset + 1;
   }
 
   public get showingTo(): number {
-    return Math.min(this.currentPage * this.pageSize, this.filteredRows.length);
+    return this.offset + this.filteredRows.length;
   }
 
   public get pageTokens(): Array<number | "..."> {
@@ -487,6 +511,19 @@ export class StockLevelsComponent implements OnInit {
         iconBgClass: "bg-[#fffbeb]",
       },
     ];
+  }
+
+  public onKpiClick(card: KpiCard): void {
+    if (card.label === 'STOCK_LEVELS.KPI.LOW_STOCK') {
+      this.selectedStatus = this.selectedStatus === 'Low Stock' ? 'All Statuses' : 'Low Stock';
+      this.currentPage = 1;
+    } else if (card.label === 'STOCK_LEVELS.KPI.OUT_OF_STOCK') {
+      this.selectedStatus = this.selectedStatus === 'Out of Stock' ? 'All Statuses' : 'Out of Stock';
+      this.currentPage = 1;
+    } else if (card.label === 'STOCK_LEVELS.KPI.TOTAL_STOCK') {
+      this.selectedStatus = 'All Statuses';
+      this.currentPage = 1;
+    }
   }
 
   public get originStoreLabel(): string {
@@ -580,17 +617,20 @@ export class StockLevelsComponent implements OnInit {
 
   public onPageSizeChange(): void {
     this.currentPage = 1;
+    this.fetchProductsForSelectedStore();
   }
 
   public goToPreviousPage(): void {
     if (this.currentPage > 1) {
       this.currentPage -= 1;
+      this.fetchProductsForSelectedStore();
     }
   }
 
   public goToNextPage(): void {
-    if (this.currentPage < this.totalPages) {
+    if (this.canGoNext) {
       this.currentPage += 1;
+      this.fetchProductsForSelectedStore();
     }
   }
 
@@ -599,6 +639,7 @@ export class StockLevelsComponent implements OnInit {
       return;
     }
     this.currentPage = page;
+    this.fetchProductsForSelectedStore();
   }
 
   public clearFilters(): void {
@@ -623,20 +664,26 @@ export class StockLevelsComponent implements OnInit {
         if (this.stores.length === 0) {
           this.overviewErrorMessage = "No active stores found.";
           this.stockRows = [];
+          this.totalProducts = 0;
+          this.totalFromApi = null;
+          this.hasNextPage = false;
           return;
         }
         this.fetchProductsForSelectedStore();
-      if (this.pendingTransferDefaults) {
-        this.ensureTransferDefaults();
-      }
-      if (this.pendingAdjustmentDefaults) {
-        this.ensureAdjustmentDefaults();
-      }
-    },
+        if (this.pendingTransferDefaults) {
+          this.ensureTransferDefaults();
+        }
+        if (this.pendingAdjustmentDefaults) {
+          this.ensureAdjustmentDefaults();
+        }
+      },
       error: (error) => {
         console.error("Failed to fetch stores:", error);
         this.stores = [];
         this.stockRows = [];
+        this.totalProducts = 0;
+        this.totalFromApi = null;
+        this.hasNextPage = false;
         this.isLoadingStores = false;
         this.overviewErrorMessage = "Unable to load stores right now.";
       },
@@ -660,39 +707,116 @@ export class StockLevelsComponent implements OnInit {
     return found ? found.name : "Units";
   }
 
+  private extractTotal(response: any): number | null {
+    const candidates = [
+      response?.total,
+      response?.total_count,
+      response?.count,
+      response?.meta?.total,
+      response?.pagination?.total,
+      response?.data?.total_count,
+      response?.data?.total,
+      response?.data?.count,
+    ];
+
+    for (const candidate of candidates) {
+      const parsed = Number(candidate);
+      if (Number.isFinite(parsed)) {
+        return parsed;
+      }
+    }
+
+    return null;
+  }
+
+  private extractHasNext(response: any, currentLength: number): boolean {
+    const totalPages = response?.data?.total_pages || response?.total_pages;
+    if (totalPages) {
+      return this.currentPage < totalPages;
+    }
+
+    const explicitCandidates = [
+      response?.has_next,
+      response?.hasNext,
+      response?.meta?.has_next,
+      response?.meta?.hasNext,
+      response?.pagination?.has_next,
+      response?.pagination?.hasNext,
+      response?.data?.has_next,
+      response?.data?.hasNext,
+    ];
+
+    for (const candidate of explicitCandidates) {
+      if (typeof candidate === "boolean") {
+        return candidate;
+      }
+    }
+
+    if (this.totalFromApi !== null) {
+      return this.offset + currentLength < this.totalFromApi;
+    }
+
+    return currentLength >= this.pageSize;
+  }
+
   private fetchProductsForSelectedStore(): void {
     if (this.stores.length === 0) {
       this.stockRows = [];
+      this.totalProducts = 0;
+      this.totalFromApi = null;
+      this.hasNextPage = false;
       return;
     }
 
     this.isLoadingProducts = true;
     this.overviewErrorMessage = "";
 
+    const params = new HttpParams()
+      .set("limit", String(this.pageSize))
+      .set("offset", String(this.offset));
+
     if (this.selectedStoreId === "all") {
       const requests = this.stores.map((store) =>
         this.http
           .get<PosStoreProductsResponse>(
-            `${this.apiUrl}/api/pos/stores/${store.id}/products`
+            `${this.apiUrl}/api/pos/stores/${store.id}/products`,
+            { params }
           )
           .pipe(
-            map((response) => this.mapStoreProducts(response, store)),
+            map((response) => ({
+              rows: this.mapStoreProducts(response, store),
+              total: this.extractTotal(response),
+              hasNext: this.extractHasNext(response, Array.isArray(response?.data) ? response.data.length : 0),
+            })),
             catchError((error) => {
               console.error(`Failed to fetch products for store ${store.id}:`, error);
-              return of([] as StockLevelRow[]);
+              return of({ rows: [] as StockLevelRow[], total: null, hasNext: false });
             })
           )
       );
 
       forkJoin(requests).subscribe({
-        next: (rowsByStore) => {
-          this.stockRows = rowsByStore.flat();
+        next: (responses) => {
+          this.stockRows = responses.map((r) => r.rows).flat();
+          const aggregatedTotal = responses.reduce(
+            (sum, r) => (r.total !== null ? sum + r.total : sum),
+            0
+          );
+          const hasAnyTotal = responses.some((r) => r.total !== null);
+          this.totalFromApi = hasAnyTotal ? aggregatedTotal : null;
+          this.hasNextPage = responses.some((r) => r.hasNext);
+          this.totalProducts =
+            this.totalFromApi ??
+            (this.offset + this.stockRows.length + (this.hasNextPage ? this.pageSize : 0));
+
           this.refreshAdjustmentProductsCache();
-          this.currentPage = 1;
           this.isLoadingProducts = false;
         },
         error: () => {
           this.stockRows = [];
+          this.totalProducts = 0;
+          this.totalFromApi = null;
+          this.hasNextPage = false;
           this.adjustmentProductsByStore.clear();
           this.isLoadingProducts = false;
           this.overviewErrorMessage = "Unable to load products for stores.";
@@ -706,24 +830,36 @@ export class StockLevelsComponent implements OnInit {
     );
     if (!selectedStore) {
       this.stockRows = [];
+      this.totalProducts = 0;
+      this.totalFromApi = null;
+      this.hasNextPage = false;
       this.isLoadingProducts = false;
       return;
     }
 
     this.http
       .get<PosStoreProductsResponse>(
-        `${this.apiUrl}/api/pos/stores/${selectedStore.id}/products`
+        `${this.apiUrl}/api/pos/stores/${selectedStore.id}/products`,
+        { params }
       )
       .subscribe({
         next: (response) => {
           this.stockRows = this.mapStoreProducts(response, selectedStore);
+          this.totalFromApi = this.extractTotal(response);
+          this.hasNextPage = this.extractHasNext(response, this.stockRows.length);
+          this.totalProducts =
+            this.totalFromApi ??
+            (this.offset + this.stockRows.length + (this.hasNextPage ? this.pageSize : 0));
+
           this.refreshAdjustmentProductsCache();
-          this.currentPage = 1;
           this.isLoadingProducts = false;
         },
         error: (error) => {
           console.error("Failed to fetch store products:", error);
           this.stockRows = [];
+          this.totalProducts = 0;
+          this.totalFromApi = null;
+          this.hasNextPage = false;
           this.adjustmentProductsByStore.clear();
           this.isLoadingProducts = false;
           this.overviewErrorMessage = "Unable to load products for selected store.";
@@ -785,6 +921,20 @@ export class StockLevelsComponent implements OnInit {
         product.package_n_price?.[0]?.barcodes?.[0] ||
         `SKU-${store.id}-${index + 1}`;
 
+      const reorderLevel = this.extractNumber([
+        product.reorder_level,
+        product.reorder_point,
+        product.reorderLevel,
+        product.min_stock_level,
+        product.min_stock,
+        product.minStockLevel,
+      ]);
+      const minStockLevel = this.extractNumber([
+        product.min_stock_level,
+        product.min_stock,
+        product.minStockLevel,
+      ]);
+
       return {
         rowId: `${store.id}-${skuCandidate}-${index}`,
         sku: String(skuCandidate),
@@ -795,13 +945,15 @@ export class StockLevelsComponent implements OnInit {
         ),
         inStock,
         unitValue,
-        status: this.resolveStockStatus(product, inStock),
+        status: this.resolveStockStatus(product, inStock, reorderLevel || minStockLevel),
         storeId: store.id,
         storeName: store.name,
         productId,
         productVariantId: variantIdRaw > 0 ? variantIdRaw : null,
         uomId: uomIdRaw > 0 ? uomIdRaw : null,
         storageLocationId: locationIdRaw > 0 ? locationIdRaw : null,
+        reorderLevel: reorderLevel > 0 ? reorderLevel : undefined,
+        minStockLevel: minStockLevel > 0 ? minStockLevel : undefined,
         batchNumber: this.getOptionalString(
           product["batch_number"] || product["batchNumber"]
         ),
@@ -814,14 +966,19 @@ export class StockLevelsComponent implements OnInit {
 
   private resolveStockStatus(
     product: PosStoreProduct,
-    inStock: number
+    inStock: number,
+    reorderLevel: number = 0
   ): StockStatus {
+    if (product.is_in_stock === false || inStock <= 0) {
+      return "Out of Stock";
+    }
+
     if (product.is_low_stock === true) {
       return "Low Stock";
     }
 
-    if (product.is_in_stock === false || inStock <= 0) {
-      return "Out of Stock";
+    if (reorderLevel > 0 && inStock <= reorderLevel) {
+      return "Low Stock";
     }
 
     if (inStock <= 10) {
