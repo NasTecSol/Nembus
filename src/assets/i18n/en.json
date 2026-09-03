@@ -2260,6 +2260,54 @@
       "CONFIRM_INITIATE": "Confirm & Initiate Transfer"
     }
   },
+  "LOW_STOCK_PAGE": {
+    "TITLE": "Low Stock Alerts",
+    "SUBTITLE": "Monitor products approaching or below minimum reorder thresholds across stores.",
+    "REFRESH": "Refresh",
+    "EXPORT_REPORT": "Export Report",
+    "KPI": {
+      "TOTAL_LOW_STOCK": "TOTAL LOW STOCK",
+      "ACTIVE_ALERTS": "Active Alerts",
+      "REPLENISHMENT_SUB": "Items needing replenishment",
+      "OUT_OF_STOCK": "OUT OF STOCK",
+      "ZERO_UNITS": "0 units on hand",
+      "REORDER_REQUIRED_SUB": "Immediate reorder required",
+      "ESTIMATED_RESTOCK_COST": "ESTIMATED RESTOCK COST",
+      "REACH_LEVELS_SUB": "Cost to reach reorder levels",
+      "STORES_AFFECTED": "STORES AFFECTED",
+      "STORE_LOCATIONS": "Store Locations",
+      "ACTIVE_ALERTS_SUB": "With active low-stock alerts"
+    },
+    "FILTERS": {
+      "SEARCH_PLACEHOLDER": "Search by SKU, item name, store, or category...",
+      "ALL_SEVERITIES": "All Severities",
+      "CRITICAL_OUT_OF_STOCK": "Critical / Out of Stock",
+      "LOW_STOCK_ONLY": "Low Stock Only",
+      "CLEAR_FILTERS": "Clear Filters"
+    },
+    "TABLE": {
+      "TITLE": "Low Stock Alert Items",
+      "SHOWING_ITEMS": "Showing {{from}} to {{to}} of {{total}} items",
+      "TH_SKU_NAME": "SKU & Item Name",
+      "TH_CATEGORY": "Category",
+      "TH_STORE_LOCATION": "Store / Location",
+      "TH_IN_STOCK": "In Stock",
+      "TH_REORDER_LEVEL": "Reorder Level",
+      "TH_SHORTAGE": "Shortage",
+      "TH_EST_COST": "Est. Cost",
+      "TH_STATUS": "Status",
+      "TH_QUICK_ACTIONS": "Quick Actions",
+      "LOADING": "Loading low stock products...",
+      "TRANSFER": "Transfer",
+      "ADJUST": "Adjust",
+      "NO_ITEMS": "No low stock alerts found for the current selection. All items are above minimum levels!",
+      "PER_PAGE": "{{size}} per page"
+    },
+    "MESSAGES": {
+      "EXPORT_SUCCESS": "Low stock alerts exported successfully.",
+      "EXPORT_ERROR": "Failed to export low stock alerts."
+    }
+  },
   "ITEMS_LIST": {
     "TITLE": "Products",
     "SUBTITLE": "Manage and monitor your enterprise catalog and stock levels.",
