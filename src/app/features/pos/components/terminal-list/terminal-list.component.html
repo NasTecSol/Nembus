@@ -6,7 +6,7 @@
       <div>
         <h2 translate>POS.TERMINAL_LIST</h2>
         <p class="text-xs text-gray-500 mt-0.5">
-          Manage point of sale registers, device hardware configurations, and store terminal assignments.
+          {{ 'POS.TERMINAL_MANAGEMENT.SUBTITLE' | translate }}
         </p>
       </div>
 
@@ -17,7 +17,7 @@
           [disabled]="isLoading"
         >
           <i class="fas fa-sync-alt" [class.fa-spin]="isLoading"></i>
-          <span>Refresh</span>
+          <span translate>POS.TERMINAL_MANAGEMENT.REFRESH</span>
         </button>
 
         <button 
@@ -32,28 +32,28 @@
 
     <!-- KPI Metric Summary Cards -->
     <div class="mb-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-      <!-- Total Terminals -->
+      <!-- {{ 'POS.TERMINAL_MANAGEMENT.TOTAL_TERMINALS' | translate }} -->
       <div class="dashboard-card bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
         <div class="space-y-1">
-          <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Total Terminals</span>
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ 'POS.TERMINAL_MANAGEMENT.TOTAL_TERMINALS' | translate }}</span>
           <div class="text-xl font-extrabold text-gray-800">
-            {{ totalCount }} <span class="text-xs font-semibold text-gray-500">Devices</span>
+            {{ totalCount }} <span class="text-xs font-semibold text-gray-500" translate>POS.TERMINAL_MANAGEMENT.DEVICES</span>
           </div>
-          <span class="text-xs text-gray-500 font-medium">Configured in store network</span>
+          <span class="text-xs text-gray-500 font-medium">{{ 'POS.TERMINAL_MANAGEMENT.CONFIGURED_IN_NETWORK' | translate }}</span>
         </div>
         <div class="w-10 h-10 rounded-lg bg-slate-100 text-[#3A4D62] flex items-center justify-center text-lg shrink-0">
           <i class="fas fa-cash-register"></i>
         </div>
       </div>
 
-      <!-- Active Terminals -->
+      <!-- {{ 'POS.TERMINAL_MANAGEMENT.ACTIVE_TERMINALS' | translate }} -->
       <div class="dashboard-card bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
         <div class="space-y-1">
-          <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Active Terminals</span>
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ 'POS.TERMINAL_MANAGEMENT.ACTIVE_TERMINALS' | translate }}</span>
           <div class="text-xl font-extrabold text-emerald-600">
-            {{ activeCount }} <span class="text-xs font-semibold text-gray-500">Terminals</span>
+            {{ activeCount }} <span class="text-xs font-semibold text-gray-500" translate>POS.TERMINAL_MANAGEMENT.TERMINALS</span>
           </div>
-          <span class="text-xs text-emerald-600 font-medium">Ready for cashier sessions</span>
+          <span class="text-xs text-emerald-600 font-medium">{{ 'POS.TERMINAL_MANAGEMENT.READY_FOR_SESSIONS' | translate }}</span>
         </div>
         <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
           <i class="fas fa-check-circle"></i>
@@ -63,11 +63,11 @@
       <!-- Inactive Terminals -->
       <div class="dashboard-card bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
         <div class="space-y-1">
-          <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Inactive / Disabled</span>
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ 'POS.TERMINAL_MANAGEMENT.INACTIVE_DISABLED' | translate }}</span>
           <div class="text-xl font-extrabold text-gray-400">
-            {{ inactiveCount }} <span class="text-xs font-semibold text-gray-400">Terminals</span>
+            {{ inactiveCount }} <span class="text-xs font-semibold text-gray-400" translate>POS.TERMINAL_MANAGEMENT.TERMINALS</span>
           </div>
-          <span class="text-xs text-gray-400 font-medium">Disabled or offline</span>
+          <span class="text-xs text-gray-400 font-medium">{{ 'POS.TERMINAL_MANAGEMENT.DISABLED_OFFLINE' | translate }}</span>
         </div>
         <div class="w-10 h-10 rounded-lg bg-gray-100 text-gray-500 flex items-center justify-center text-lg shrink-0">
           <i class="fas fa-power-off"></i>
@@ -86,7 +86,7 @@
             type="text" 
             [(ngModel)]="searchKeyword" 
             (ngModelChange)="applyFilters()"
-            placeholder="Search Terminal Code, Name, Device ID..." 
+            [placeholder]="'POS.TERMINAL_MANAGEMENT.SEARCH_PLACEHOLDER' | translate" 
             class="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary placeholder:text-gray-300"
           />
         </div>
@@ -94,28 +94,28 @@
         <!-- Store Indicator (Driven by top header store selector) -->
         <div class="flex items-center gap-1.5 text-xs font-semibold text-[#3A4D62]">
           <i class="fas fa-store text-emerald-600"></i>
-          <span class="text-gray-500 uppercase">Store:</span>
-          <span class="text-black font-bold">{{ selectedStore?.name || 'All Stores' }}</span>
+          <span class="text-gray-500 uppercase" translate>POS.TERMINAL_MANAGEMENT.STORE</span>
+          <span class="text-black font-bold">{{ selectedStore?.name || 'POS.TERMINAL_MANAGEMENT.ALL_STORES' | translate }}</span>
         </div>
 
         <!-- Status Filter -->
         <div class="flex items-center gap-2">
-          <span class="text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">Status:</span>
+          <span class="text-xs font-semibold text-gray-500 uppercase whitespace-nowrap" translate>POS.TERMINAL_MANAGEMENT.STATUS_FILTER</span>
           <select 
             [(ngModel)]="statusFilter" 
             (change)="applyFilters()"
             class="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-primary"
           >
-            <option value="all">All Statuses</option>
-            <option value="active">Active Only</option>
-            <option value="inactive">Inactive Only</option>
+            <option value="all" translate>POS.TERMINAL_MANAGEMENT.STATUS_ALL</option>
+            <option value="active" translate>POS.TERMINAL_MANAGEMENT.STATUS_ACTIVE</option>
+            <option value="inactive" translate>POS.TERMINAL_MANAGEMENT.STATUS_INACTIVE</option>
           </select>
         </div>
 
       </div>
 
       <div class="text-xs font-semibold text-[#3A4D62] self-end md:self-auto whitespace-nowrap">
-        Showing <span class="text-black font-bold">{{ filteredTerminals.length }}</span> of {{ terminals.length }}
+        {{ 'POS.TERMINAL_MANAGEMENT.SHOWING' | translate }} <span class="text-black font-bold">{{ filteredTerminals.length }}</span> {{ 'POS.TERMINAL_MANAGEMENT.OF' | translate }} {{ terminals.length }}
       </div>
     </div>
 
@@ -130,13 +130,13 @@
       <div class="w-16 h-16 bg-[#87888C1A] text-[#3A4D62] rounded-full flex items-center justify-center mb-4">
         <i class="fas fa-cash-register text-2xl"></i>
       </div>
-      <h3 class="text-lg font-bold text-gray-800 mb-1">No Terminals Found</h3>
+      <h3 class="text-lg font-bold text-gray-800 mb-1" translate>POS.TERMINAL_MANAGEMENT.NO_TERMINALS_FOUND</h3>
       <p class="text-xs text-gray-400 max-w-sm text-center mb-4">
-        No POS terminals found for {{ selectedStore ? selectedStore.name : 'the selected store' }}. Click below to add a new terminal.
+        {{ 'POS.TERMINAL_MANAGEMENT.NO_TERMINALS_DESC' | translate:{ storeName: selectedStore ? selectedStore.name : ('POS.TERMINAL_MANAGEMENT.ALL_STORES' | translate) } }}
       </p>
       <button (click)="addTerminal()" class="btn-submit text-xs font-semibold py-2 px-4 rounded-lg">
         <i class="fas fa-plus-circle mr-1"></i>
-        <span>Add POS Terminal</span>
+        <span translate>POS.ADD_TERMINAL</span>
       </button>
     </div>
 
@@ -145,12 +145,12 @@
       <table class="data-table w-full">
         <thead>
           <tr class="text-dark-bold-lg">
-            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70">Terminal Code</th>
-            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70">Terminal Name</th>
-            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70">Store Assignment</th>
-            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70">Device ID</th>
-            <th class="text-center pb-4 border-b border-gray-200/70">Status</th>
-            <th class="text-center pb-4 border-b border-gray-200/70">Actions</th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70" translate>POS.TERMINAL_MANAGEMENT.TABLE_CODE</th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70" translate>POS.TERMINAL_MANAGEMENT.TABLE_NAME</th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70" translate>POS.TERMINAL_MANAGEMENT.TABLE_ASSIGNMENT</th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70" translate>POS.TERMINAL_MANAGEMENT.TABLE_DEVICE_ID</th>
+            <th class="text-center pb-4 border-b border-gray-200/70" translate>POS.TERMINAL_MANAGEMENT.TABLE_STATUS</th>
+            <th class="text-center pb-4 border-b border-gray-200/70" translate>POS.TERMINAL_MANAGEMENT.TABLE_ACTIONS</th>
           </tr>
         </thead>
         <tbody>
@@ -172,7 +172,7 @@
             <!-- Store Assignment (Resolved by store_id) -->
             <td class="text-left rtl:text-right border-b border-gray-150/70 py-4">
               <span class="block font-semibold text-black">{{ item.store_name }}</span>
-              <span class="block text-xs text-gray-400" *ngIf="item.store_code">Code: {{ item.store_code }}</span>
+              <span class="block text-xs text-gray-400" *ngIf="item.store_code">{{ 'POS.TERMINAL_MANAGEMENT.CODE' | translate }}: {{ item.store_code }}</span>
             </td>
 
             <!-- Device ID -->
@@ -186,7 +186,7 @@
                 class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border"
                 [ngClass]="item.is_active ? 'bg-emerald-50 text-emerald-800 border-emerald-100' : 'bg-gray-50 text-gray-700 border-gray-200'"
               >
-                {{ item.is_active ? 'Active' : 'Inactive' }}
+                {{ item.is_active ? ('POS.TERMINAL_MANAGEMENT.ACTIVE' | translate) : ('POS.TERMINAL_MANAGEMENT.INACTIVE' | translate) }}
               </span>
             </td>
 
@@ -197,7 +197,7 @@
                 <button 
                   (click)="viewDetails(item)"
                   class="p-2 text-gray-400 hover:text-[#3A4D62] hover:bg-gray-50 rounded-lg transition-colors"
-                  title="View Details"
+                  [title]="'POS.TERMINAL_MANAGEMENT.VIEW_DETAILS' | translate"
                 >
                   <i class="fas fa-eye text-sm"></i>
                 </button>
@@ -206,7 +206,7 @@
                 <button 
                   (click)="editTerminal(item, $event)"
                   class="p-2 text-gray-400 hover:text-primary hover:bg-slate-50 rounded-lg transition-colors"
-                  title="Edit Terminal"
+                  [title]="'POS.EDIT_TERMINAL' | translate"
                 >
                   <i class="fas fa-pen text-sm"></i>
                 </button>
@@ -215,7 +215,7 @@
                 <button 
                   (click)="openAssignCashiers(item, $event)"
                   class="p-2 text-gray-400 hover:text-selectedobj hover:bg-indigo-50 rounded-lg transition-colors"
-                  title="Assign Cashiers"
+                  [title]="'POS.TERMINAL_MANAGEMENT.ASSIGN_CASHIERS' | translate"
                 >
                   <i class="fas fa-users text-sm"></i>
                 </button>
@@ -224,7 +224,7 @@
                 <button 
                   (click)="toggleStatus(item, $event)"
                   class="p-2 text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors"
-                  [title]="item.is_active ? 'Deactivate Terminal' : 'Activate Terminal'"
+                  [title]="item.is_active ? ('POS.TERMINAL_MANAGEMENT.DEACTIVATE_TERMINAL' | translate) : ('POS.TERMINAL_MANAGEMENT.ACTIVATE_TERMINAL' | translate)"
                 >
                   <i [class]="'fas ' + (item.is_active ? 'fa-toggle-on text-emerald-600' : 'fa-toggle-off text-gray-400') + ' text-base'"></i>
                 </button>
@@ -233,7 +233,7 @@
                 <button 
                   (click)="confirmDelete(item, $event)"
                   class="p-2 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                  title="Delete Terminal"
+                  [title]="'POS.TERMINAL_MANAGEMENT.DELETE_TERMINAL' | translate"
                 >
                   <i class="fas fa-trash-alt text-sm"></i>
                 </button>
@@ -257,7 +257,7 @@
       <div>
         <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
           <i class="fas fa-pen-to-square text-primary"></i>
-          <span>Edit POS Terminal</span>
+          <span translate>POS.TERMINAL_MANAGEMENT.MODAL_EDIT_TITLE</span>
         </h3>
         <p class="text-xs text-gray-400 font-mono mt-0.5">
           {{ editingTerminal.terminal_code }} &bull; {{ editingTerminal.terminal_name }}
@@ -274,7 +274,7 @@
       
       <!-- Select Store -->
       <div class="flex flex-col gap-1.5">
-        <label class="text-xs font-bold uppercase tracking-wider text-gray-600">Assigned Store <span class="text-rose-500">*</span></label>
+        <label class="text-xs font-bold uppercase tracking-wider text-gray-600">{{ 'POS.TERMINAL_MANAGEMENT.ASSIGNED_STORE' | translate }} <span class="text-rose-500">*</span></label>
         <select
           [(ngModel)]="editStoreId"
           (change)="onEditStoreChange()"
@@ -289,7 +289,7 @@
       <!-- Terminal Code & Name Grid -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="flex flex-col gap-1.5">
-          <label class="text-xs font-bold uppercase tracking-wider text-gray-600">Terminal Code <span class="text-rose-500">*</span></label>
+          <label class="text-xs font-bold uppercase tracking-wider text-gray-600">{{ 'POS.TERMINAL_MANAGEMENT.TABLE_CODE' | translate }} <span class="text-rose-500">*</span></label>
           <input
             type="text"
             [(ngModel)]="editTerminalCode"
@@ -299,7 +299,7 @@
         </div>
 
         <div class="flex flex-col gap-1.5">
-          <label class="text-xs font-bold uppercase tracking-wider text-gray-600">Terminal Name <span class="text-rose-500">*</span></label>
+          <label class="text-xs font-bold uppercase tracking-wider text-gray-600">{{ 'POS.TERMINAL_MANAGEMENT.TABLE_NAME' | translate }} <span class="text-rose-500">*</span></label>
           <input
             type="text"
             [(ngModel)]="editTerminalName"
@@ -311,7 +311,7 @@
 
       <!-- Device ID -->
       <div class="flex flex-col gap-1.5">
-        <label class="text-xs font-bold uppercase tracking-wider text-gray-600">Device ID / Hardware MAC <span class="text-rose-500">*</span></label>
+        <label class="text-xs font-bold uppercase tracking-wider text-gray-600">{{ 'POS.TERMINAL_MANAGEMENT.DEVICE_MAC' | translate }} <span class="text-rose-500">*</span></label>
         <input
           type="text"
           [(ngModel)]="editDeviceId"
@@ -329,13 +329,13 @@
           class="accent-primary h-4 w-4 rounded cursor-pointer"
         />
         <label for="editIsActive" class="text-xs font-semibold text-gray-700 cursor-pointer">
-          Terminal Active & Enabled for Cashier Sessions
+          {{ 'POS.TERMINAL_MANAGEMENT.TERMINAL_ACTIVE_LABEL' | translate }}
         </label>
       </div>
 
       <!-- Store Payment Options -->
       <div class="border-t border-gray-100 pt-4 space-y-2">
-        <label class="text-xs font-bold uppercase tracking-wider text-gray-600 block">Accepted Payment Options (Store Configured)</label>
+        <label class="text-xs font-bold uppercase tracking-wider text-gray-600 block">{{ 'POS.TERMINAL_MANAGEMENT.ACCEPTED_PAYMENTS' | translate }}</label>
 
         <div *ngIf="editPaymentOptions.length > 0" class="grid grid-cols-2 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
           <div *ngFor="let opt of editPaymentOptions; let i = index" class="flex items-center gap-2">
@@ -354,7 +354,7 @@
         </div>
 
         <div *ngIf="editPaymentOptions.length === 0" class="text-xs text-gray-400 p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
-          No payment methods configured for this store.
+          {{ 'POS.TERMINAL_MANAGEMENT.NO_PAYMENT_METHODS' | translate }}
         </div>
       </div>
 
@@ -367,7 +367,7 @@
         class="btn-submit border border-gray-300 text-gray-700 bg-white"
         [disabled]="isUpdating"
       >
-        <span>Cancel</span>
+        <span translate>POS.TERMINAL_MANAGEMENT.CANCEL</span>
       </button>
 
       <button 
@@ -376,7 +376,7 @@
         [disabled]="isUpdating"
       >
         <i class="fas fa-spinner fa-spin mr-1" *ngIf="isUpdating"></i>
-        <span>Save Changes</span>
+        <span translate>POS.TERMINAL_MANAGEMENT.SAVE_CHANGES</span>
       </button>
     </div>
 
@@ -409,7 +409,7 @@
       
       <!-- Status Box -->
       <div class="flex items-center justify-between p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-        <span class="text-xs font-bold text-gray-400 uppercase">Operational Status</span>
+        <span class="text-xs font-bold text-gray-400 uppercase" translate>POS.TERMINAL_MANAGEMENT.OPERATIONAL_STATUS</span>
         <span 
           class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold border"
           [ngClass]="selectedTerminal.is_active ? 'bg-emerald-50 text-emerald-800 border-emerald-100' : 'bg-gray-50 text-gray-700 border-gray-200'"
@@ -421,27 +421,27 @@
       <!-- Details List -->
       <div class="space-y-2 text-xs">
         <div class="flex justify-between py-2 border-b border-gray-100">
-          <span class="text-gray-500">Terminal Code:</span>
+          <span class="text-gray-500" translate>POS.TERMINAL_MANAGEMENT.TABLE_CODE</span>
           <span class="font-mono font-bold text-gray-800">{{ selectedTerminal.terminal_code }}</span>
         </div>
 
         <div class="flex justify-between py-2 border-b border-gray-100">
-          <span class="text-gray-500">Terminal Name:</span>
+          <span class="text-gray-500" translate>POS.TERMINAL_MANAGEMENT.TABLE_NAME</span>
           <span class="font-bold text-gray-800">{{ selectedTerminal.terminal_name }}</span>
         </div>
 
         <div class="flex justify-between py-2 border-b border-gray-100">
-          <span class="text-gray-500">Assigned Store:</span>
+          <span class="text-gray-500" translate>POS.TERMINAL_MANAGEMENT.ASSIGNED_STORE</span>
           <span class="font-bold text-gray-800">{{ selectedTerminal.store_name }}</span>
         </div>
 
         <div class="flex justify-between py-2 border-b border-gray-100">
-          <span class="text-gray-500">Device ID / Hardware MAC:</span>
+          <span class="text-gray-500" translate>POS.TERMINAL_MANAGEMENT.DEVICE_MAC</span>
           <span class="font-mono font-bold text-gray-800">{{ selectedTerminal.device_id }}</span>
         </div>
 
         <div class="flex justify-between py-2" *ngIf="selectedTerminal.created_at">
-          <span class="text-gray-500">Created Date:</span>
+          <span class="text-gray-500" translate>POS.TERMINAL_MANAGEMENT.CREATED_DATE</span>
           <span class="text-gray-700">{{ formatDate(selectedTerminal.created_at) }}</span>
         </div>
       </div>
@@ -451,7 +451,7 @@
     <!-- Modal Footer -->
     <div class="p-6 border-t border-gray-100 bg-slate-50 flex items-center justify-end">
       <button (click)="closeDetails()" class="btn-submit border border-gray-300 text-gray-700 bg-white">
-        <span>Close</span>
+        <span translate>POS.TERMINAL_MANAGEMENT.CLOSE</span>
       </button>
     </div>
 
@@ -465,7 +465,7 @@
     <div class="p-6 border-b border-gray-100 bg-slate-50 flex items-center justify-between">
       <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
         <i class="fas fa-trash-alt text-rose-500"></i>
-        <span>Delete Terminal</span>
+        <span translate>POS.TERMINAL_MANAGEMENT.MODAL_DELETE_TITLE</span>
       </h3>
       <button (click)="closeDeleteModal()" class="text-gray-400 hover:text-gray-600">
         <i class="fas fa-times"></i>
@@ -474,21 +474,21 @@
 
     <div class="p-6 text-xs text-gray-600 space-y-2">
       <p>
-        Are you sure you want to delete POS terminal <strong class="font-mono text-black">{{ deletingTerminal.terminal_code }}</strong> ({{ deletingTerminal.terminal_name }})?
+        {{ 'POS.TERMINAL_MANAGEMENT.DELETE_CONFIRM_1' | translate }} <strong class="font-mono text-black">{{ deletingTerminal.terminal_code }}</strong> ({{ deletingTerminal.terminal_name }})?
       </p>
       <p class="text-rose-600 font-semibold">
-        This will remove the terminal from the store configuration.
+        {{ 'POS.TERMINAL_MANAGEMENT.DELETE_CONFIRM_2' | translate }}
       </p>
     </div>
 
     <div class="p-6 border-t border-gray-100 bg-slate-50 flex items-center justify-end gap-3">
       <button (click)="closeDeleteModal()" class="btn-submit border border-gray-300 text-gray-700 bg-white" [disabled]="isDeleting">
-        <span>Cancel</span>
+        <span translate>POS.TERMINAL_MANAGEMENT.CANCEL</span>
       </button>
 
       <button (click)="executeDelete()" class="btn-submit border border-rose-600 text-white bg-rose-600 hover:bg-rose-700" [disabled]="isDeleting">
         <i class="fas fa-spinner fa-spin mr-1" *ngIf="isDeleting"></i>
-        <span>Confirm Delete</span>
+        <span translate>POS.TERMINAL_MANAGEMENT.CONFIRM_DELETE</span>
       </button>
     </div>
 
@@ -504,7 +504,7 @@
       <div>
         <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
           <i class="fas fa-users text-primary"></i>
-          <span>Assign Cashiers</span>
+          <span translate>POS.TERMINAL_MANAGEMENT.MODAL_ASSIGN_TITLE</span>
         </h3>
         <p class="text-xs text-gray-400 font-mono mt-0.5">
           {{ assigningTerminal.terminal_code }} &bull; {{ assigningTerminal.terminal_name }}
@@ -521,21 +521,21 @@
       
       <div *ngIf="isLoadingCashiers" class="flex flex-col items-center justify-center py-10">
         <i class="fas fa-spinner fa-spin text-3xl text-primary mb-3"></i>
-        <p class="text-gray-500 text-xs font-medium">Loading cashiers...</p>
+        <p class="text-gray-500 text-xs font-medium">{{ 'POS.TERMINAL_MANAGEMENT.LOADING_CASHIERS' | translate }}</p>
       </div>
 
       <div *ngIf="!isLoadingCashiers && storeCashiers.length === 0" class="flex flex-col items-center justify-center py-10">
-        <p class="text-gray-500 text-sm mb-3">No cashiers found for this store.</p>
+        <p class="text-gray-500 text-sm mb-3">{{ 'POS.TERMINAL_MANAGEMENT.NO_CASHIERS' | translate }}</p>
         <button (click)="navigateToCreateCashier()" class="btn-submit border border-primary text-primary bg-primary/5 hover:bg-primary/10 text-xs px-3 py-1.5 rounded-lg">
-          <i class="fas fa-plus mr-1"></i> Create Cashier
+          <i class="fas fa-plus mr-1"></i> {{ 'POS.TERMINAL_MANAGEMENT.CREATE_CASHIER' | translate }}
         </button>
       </div>
 
       <div *ngIf="!isLoadingCashiers && storeCashiers.length > 0" class="space-y-3">
         <div class="flex items-center justify-between">
-          <label class="text-xs font-bold uppercase tracking-wider text-gray-600 block">Select Cashiers for Terminal</label>
+          <label class="text-xs font-bold uppercase tracking-wider text-gray-600 block">{{ 'POS.TERMINAL_MANAGEMENT.SELECT_CASHIERS' | translate }}</label>
           <button (click)="navigateToCreateCashier()" class="text-xs font-bold text-primary hover:text-primary/80 flex items-center gap-1 transition-colors">
-            <i class="fas fa-plus"></i> Create Cashier
+            <i class="fas fa-plus"></i> {{ 'POS.TERMINAL_MANAGEMENT.CREATE_CASHIER' | translate }}
           </button>
         </div>
         
@@ -572,7 +572,7 @@
         class="btn-submit border border-gray-300 text-gray-700 bg-white"
         [disabled]="isAssigning"
       >
-        <span>Cancel</span>
+        <span translate>POS.TERMINAL_MANAGEMENT.CANCEL</span>
       </button>
 
       <button 
@@ -581,7 +581,7 @@
         [disabled]="isAssigning"
       >
         <i class="fas fa-spinner fa-spin mr-1" *ngIf="isAssigning"></i>
-        <span>Save Assignments</span>
+        <span translate>POS.TERMINAL_MANAGEMENT.SAVE_ASSIGNMENTS</span>
       </button>
     </div>
 

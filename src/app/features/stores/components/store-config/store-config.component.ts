@@ -42,6 +42,9 @@ interface Store {
       max_limit: number;
       expiry_hours: number;
     };
+    cart_settings?: {
+      barcode_only_mode: boolean;
+    };
     [key: string]: any;
   };
 }
@@ -283,6 +286,11 @@ export class StoreConfigComponent implements OnInit, OnDestroy {
             enabled: false,
             max_limit: 10,
             expiry_hours: 2
+          };
+        }
+        if (!this.selectedStore.metadata.cart_settings) {
+          this.selectedStore.metadata.cart_settings = {
+            barcode_only_mode: false
           };
         }
       }
