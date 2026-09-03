@@ -5,6 +5,8 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Router } from '@angular/router';
 import { AddModalComponent } from '../add-modal/add-modal.component';
 import { HttpClient } from '@angular/common/http';
+import { ToastyService } from '../../../../core/services/toasty.service';
+
 import { CheckIconComponent } from '../../../../shared/icons/check.component';
 import { environment } from '../../../../../environments/environment';
 import { FormsModule } from '@angular/forms';
@@ -20,8 +22,8 @@ export class AddPromotionComponent implements OnInit {
   public selectedProduct: any = null;
   selectedType = 'percentage_discount';
 
-  public categories = [];
-  public products = [];
+  public categories: any[] = [];
+  public products: any[] = [];
   public uoms: any[] = [];
 
   code: string = '';
@@ -53,11 +55,16 @@ export class AddPromotionComponent implements OnInit {
   scheduleJson: any = null;
   metadata: any = {};
 
-  public appliesTo: 'product' | 'category' | 'all' = 'product';
+  public appliesTo: 'product' | 'category' | 'order' = 'product';
   public selectedProducts: any[] = [];
   public selectedCategories: any[] = [];
   public searchText: string = '';
   public filteredOptions: any[] = [];
+
+  public buySearchText: string = '';
+  public buyFilteredProducts: any[] = [];
+  public getSearchText: string = '';
+  public getFilteredProducts: any[] = [];
 
   happyHourDays: string[] = [
     'Monday',
@@ -78,16 +85,23 @@ export class AddPromotionComponent implements OnInit {
     'Sunday',
   ];
 
+  public storeId: number = 0;
+  public organizationId: number = 0;
+
   constructor(
     private location: Location,
     private router: Router,
     private http: HttpClient,
+    private toasty: ToastyService,
   ) {}
 
   ngOnInit(): void {
+    this.storeId = Number(localStorage.getItem('store_id'));
+    const storeData = JSON.parse(localStorage.getItem('store_data') || '{}');
+    this.organizationId = Number(storeData.organization_id);
+
     this.getCategories();
     this.getProducts();
-    this.getUoms();
   }
 
   toggleHappyHourDay(day: string): void {
@@ -113,22 +127,18 @@ export class AddPromotionComponent implements OnInit {
   }
 
   getProducts(): void {
-    const storeId = localStorage.getItem('store_id');
-    const storeData = JSON.parse(localStorage.getItem('store_data') || '{}');
-    const organizationId = Number(storeData.organization_id);
-
-    if (!storeId) {
+    if (!this.storeId) {
       console.error('Store ID not found');
       return;
     }
 
-    if (!organizationId) {
-    console.error('Organization ID not found');
-    return;
-  }
+    if (!this.organizationId) {
+      console.error('Organization ID not found');
+      return;
+    }
 
     this.http
-      .get<any>(`${this.baseUrl}/api/products/master-catalog?organization_id=${organizationId}`)
+      .get<any>(`${this.baseUrl}/api/products/master-catalog?organization_id=${this.organizationId}`)
       .subscribe({
         next: (res) => {
           const productList = Array.isArray(res.data) ? res.data : (res.data?.data || []);
@@ -144,51 +154,87 @@ export class AddPromotionComponent implements OnInit {
       });
   }
 
-
-  getUoms(): void {
-  this.http
-    .get<any>(`${this.baseUrl}/api/uoms`)
-    .subscribe({
-      next: (res) => {
-        this.uoms = res.data || [];
-
-        console.log('UOMs:', this.uoms);
-      },
-      error: (err) => {
-        console.error('Error fetching UOMs:', err);
-      },
-    });
-}
-
-getProductUoms(product: any): void {
-  const uomCodes = new Set<string>();
+extractProductUoms(product: any): void {
+  const uomsMap = new Map<number, any>();
 
   if (Array.isArray(product.prices)) {
     product.prices.forEach((priceItem: any) => {
-      if (priceItem.uom_code) {
-        uomCodes.add(priceItem.uom_code);
+      // Extract UOM
+      if (priceItem.uom_id && !uomsMap.has(priceItem.uom_id)) {
+        uomsMap.set(priceItem.uom_id, {
+          id: priceItem.uom_id,
+          code: priceItem.uom_code,
+          name: priceItem.uom_name || priceItem.uom_code
+        });
       }
     });
   }
 
-  if (product.base_uom_code) {
-    uomCodes.add(product.base_uom_code);
-  }
-
-  product.uoms = this.uoms.filter((uom: any) =>
-    uomCodes.has(uom.code)
-  );
-
-  product.selectedUomId = null;
+   product.uoms = Array.from(uomsMap.values());
+  product.selectedUomId = product.uoms.length > 0 ? product.uoms[0].id : null;
 }
 
   createPromotion(): void {
-    const storeId = Number(localStorage.getItem('store_id'));
-    const storeData = JSON.parse(localStorage.getItem('store_data') || '{}');
-    const organizationId = Number(storeData.organization_id);
+
+    if (!this.name || this.name.trim() === '') {
+      this.toasty.error('Promotion name is required');
+      return;
+    }
+    if (!this.code || this.code.trim() === '') {
+      this.toasty.error('Promotion code is required');
+      return;
+    }
+    
+    if (this.selectedType === 'percentage_discount' || this.selectedType === 'fixed_discount') {
+      if (this.discountValue === undefined || this.discountValue === null || Number(this.discountValue) <= 0) {
+        this.toasty.error('Please enter a valid discount value');
+        return;
+      }
+    }
+    
+    if (this.selectedType === 'buy_x_get_y') {
+      if (!this.buyProductId) {
+        this.toasty.error('Please select a product for the customer to buy');
+        return;
+      }
+      if (!this.getProductId) {
+        this.toasty.error('Please select a product for the customer to get');
+        return;
+      }
+      if (!this.minQuantity || Number(this.minQuantity) <= 0) {
+        this.toasty.error('Please specify the required quantity to buy');
+        return;
+      }
+      if (!this.getQuantity || Number(this.getQuantity) <= 0) {
+        this.toasty.error('Please specify the quantity given');
+        return;
+      }
+    }
+    
+    if (this.selectedType === 'happy_hour') {
+      if (!this.happyHourDays || this.happyHourDays.length === 0) {
+        this.toasty.error('Please select at least one active day for happy hour');
+        return;
+      }
+      if (!this.happyHourStartTime) {
+        this.toasty.error('Please specify a start time for happy hour');
+        return;
+      }
+      if (!this.happyHourEndTime) {
+        this.toasty.error('Please specify an end time for happy hour');
+        return;
+      }
+    }
+    
+    if (this.validFrom && this.validTo) {
+      if (new Date(this.validFrom) > new Date(this.validTo)) {
+        this.toasty.error('Start date cannot be after end date');
+        return;
+      }
+    }
 
     const payload: any = {
-      organization_id: organizationId,
+      organization_id: this.organizationId,
       code: this.code,
       name: this.name,
       description: this.description,
@@ -197,9 +243,6 @@ getProductUoms(product: any): void {
         this.selectedType === 'buy_x_get_y' ? null : `${this.discountValue}`,
 
       applies_to: this.appliesTo,
-      target_product_ids: [],
-      target_category_ids: [],
-      target_customer_types: [],
 
       valid_from: this.validFrom
         ? new Date(this.validFrom).toISOString()
@@ -217,7 +260,7 @@ getProductUoms(product: any): void {
       is_stackable: this.isStackable,
       is_active: this.isActive,
 
-      store_ids: [storeId],
+      store_ids: [this.storeId],
 
       action_metadata: {},
       metadata: {},
@@ -228,6 +271,7 @@ getProductUoms(product: any): void {
     const targetVariants: { [key: string]: number[] } = {};
     
     if (this.appliesTo === 'product') {
+      payload.target_product_ids = [];
       this.selectedProducts.forEach(p => {
         if (p.selectedUomId) {
           targetUoms[p.id] = [Number(p.selectedUomId)];
@@ -236,6 +280,8 @@ getProductUoms(product: any): void {
           targetVariants[p.id] = [Number(p.selectedVariantId)];
         }
       });
+      } else if (this.appliesTo === 'category') {
+      payload.target_category_ids = [];
     }
 
     if (Object.keys(targetUoms).length > 0) {
@@ -264,11 +310,11 @@ getProductUoms(product: any): void {
       payload.target_product_ids = targetIds;
 
       payload.action_metadata = {
-        buy_id: this.buyProductId,
-        buy_qty: this.minQuantity,
-        get_id: this.getProductId,
-        get_qty: this.getQuantity,
-        discount_percent: this.discountOnY,
+        buy_id: Number(this.buyProductId),
+        buy_qty: Number(this.minQuantity),
+        get_id: Number(this.getProductId),
+        get_qty: Number(this.getQuantity),
+        discount_percent: Number(this.discountOnY),
       };
     }
 
@@ -303,23 +349,39 @@ getProductUoms(product: any): void {
     this.showModal = false;
   }
 
+  private _filterItems(items: any[], searchText: string, key: string = 'name'): any[] {
+    const value = searchText.toLowerCase().trim();
+    if (!value) return [];
+    return items.filter((item: any) => item[key]?.toLowerCase().includes(value));
+  }
+
+    
   filterOptions(): void {
-    const value = this.searchText.toLowerCase().trim();
-
-    if (!value) {
-      this.filteredOptions = [];
-      return;
-    }
-
     if (this.appliesTo === 'product') {
-      this.filteredOptions = this.products.filter((product: any) =>
-        product.name?.toLowerCase().includes(value),
-      );
+      this.filteredOptions = this._filterItems(this.products, this.searchText, 'name');
     } else {
-      this.filteredOptions = this.categories.filter((category: any) =>
-        category.category_name?.toLowerCase().includes(value),
-      );
+      this.filteredOptions = this._filterItems(this.categories, this.searchText, 'category_name');
     }
+  }
+
+  filterBuyProducts(): void {
+    this.buyFilteredProducts = this._filterItems(this.products, this.buySearchText, 'name');
+  }
+
+  filterGetProducts(): void {
+    this.getFilteredProducts = this._filterItems(this.products, this.getSearchText, 'name');
+  }
+
+  selectBuyProduct(product: any): void {
+    this.buyProductId = product.id;
+    this.buySearchText = product.name;
+    this.buyFilteredProducts = [];
+  }
+
+  selectGetProduct(product: any): void {
+    this.getProductId = product.id;
+    this.getSearchText = product.name;
+    this.getFilteredProducts = [];
   }
 
   selectOption(item: any): void {
@@ -338,8 +400,8 @@ getProductUoms(product: any): void {
 
       this.selectedProducts.push(selectedProduct);
 
-      // Fetch UOMs for the selected product
-      this.getProductUoms(selectedProduct);
+      // Fetch UOMs and variants from prices
+      this.extractProductUoms(selectedProduct);
     }
   } else {
     const exists = this.selectedCategories.some(
@@ -368,21 +430,13 @@ getProductUoms(product: any): void {
   }
 
   getBasePrice(product: any): number {
-    let uomCode: string | null = null;
-    if (product.selectedUomId && Array.isArray(product.uoms)) {
-      const selectedUom = product.uoms.find((u: any) => Number(u.id) === Number(product.selectedUomId));
-      if (selectedUom) {
-        uomCode = selectedUom.code;
-      }
-    }
 
     if (Array.isArray(product.prices) && product.prices.length > 0) {
       const matchingPrices = product.prices.filter((p: any) => {
         let match = p.is_active !== false; // If is_active is present, check it
         
         if (product.selectedUomId) {
-           // Only match if uom_code matches
-           match = match && p.uom_code === uomCode;
+           match = match && Number(p.uom_id) === Number(product.selectedUomId);
         }
         
         if (product.selectedVariantId) {
