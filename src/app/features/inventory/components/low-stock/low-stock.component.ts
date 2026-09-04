@@ -13,6 +13,8 @@ export interface StoreApiItem {
   id: number;
   name: string;
   code?: string;
+  currency_code?: string;
+  currency?: string;
   is_active?: boolean;
 }
 
@@ -39,6 +41,7 @@ export interface LowStockProductRow {
   estimatedRestockCost: number;
   status: 'Out of Stock' | 'Critical' | 'Low Stock';
   severity: 'critical' | 'warning';
+  currencyCode?: string;
 }
 
 @Component({
@@ -502,6 +505,16 @@ export class LowStockComponent implements OnInit {
       const shortage = Math.max(0, effectiveReorderThreshold - inStock);
       const estimatedRestockCost = shortage * (unitValue || 0);
 
+      const currencyCandidate =
+        product['currency_code'] ||
+        product['currency'] ||
+        product.package_n_price?.[0]?.['currency_code'] ||
+        product.package_n_price?.[0]?.['currency'] ||
+        product.packages?.[0]?.['currency_code'] ||
+        product.packages?.[0]?.['currency'] ||
+        store.currency_code ||
+        store.currency;
+
       lowStockRows.push({
         rowId: `${store.id}-${skuCandidate}-${index}`,
         productId,
@@ -523,6 +536,7 @@ export class LowStockComponent implements OnInit {
         estimatedRestockCost,
         status,
         severity,
+        currencyCode: currencyCandidate ? String(currencyCandidate) : undefined,
       });
     });
 
@@ -541,6 +555,27 @@ export class LowStockComponent implements OnInit {
     });
   }
 
+  public get defaultCurrencyCode(): string {
+    return localStorage.getItem('currency_code') || 'SAR';
+  }
+
+  public get activeCurrencyCode(): string {
+    if (this.selectedStoreId !== 'all') {
+      const storeRow = this.stockRows.find(
+        (r) => r.storeId === this.selectedStoreId && r.currencyCode
+      );
+      if (storeRow?.currencyCode) {
+        return storeRow.currencyCode;
+      }
+      const store = this.stores.find((s) => s.id === this.selectedStoreId);
+      if (store?.currency_code) {
+        return store.currency_code;
+      }
+    }
+    const anyRow = this.stockRows.find((r) => r.currencyCode);
+    return anyRow?.currencyCode || this.defaultCurrencyCode;
+  }
+
   public exportToExcel(): void {
     try {
       const exportData = this.filteredRows.map((row) => ({
@@ -552,8 +587,8 @@ export class LowStockComponent implements OnInit {
         'In Stock': row.inStock,
         'Reorder Level': row.reorderLevel,
         'Shortage': row.shortage,
-        'Unit Cost': row.unitCost,
-        'Estimated Restock Cost': row.estimatedRestockCost,
+        'Unit Cost': `${row.currencyCode || this.activeCurrencyCode} ${row.unitCost.toFixed(2)}`,
+        'Estimated Restock Cost': `${row.currencyCode || this.activeCurrencyCode} ${row.estimatedRestockCost.toFixed(2)}`,
         'Status': row.status,
       }));
 
@@ -584,12 +619,24 @@ export class LowStockComponent implements OnInit {
     }
   }
 
-  public formatCurrency(val: number): string {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      maximumFractionDigits: 2,
-    }).format(val);
+  public formatCurrency(val: number, currencyCode?: string): string {
+    const currency = (
+      currencyCode ||
+      this.activeCurrencyCode ||
+      this.defaultCurrencyCode
+    )
+      .trim()
+      .toUpperCase();
+    try {
+      return new Intl.NumberFormat(undefined, {
+        style: 'currency',
+        currency: currency,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(val);
+    } catch {
+      return `${currency} ${val.toFixed(2)}`;
+    }
   }
 
   private extractNumber(candidates: any[]): number {

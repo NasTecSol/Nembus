@@ -38,6 +38,7 @@ interface StockLevelRow {
   storageLocationId: number | null;
   reorderLevel?: number;
   minStockLevel?: number;
+  currencyCode?: string;
   batchNumber?: string;
   serialNumber?: string;
 }
@@ -46,6 +47,8 @@ interface StoreApiItem {
   id: number;
   name: string;
   code?: string;
+  currency_code?: string;
+  currency?: string;
   is_active?: boolean;
 }
 
@@ -80,6 +83,8 @@ interface PosStoreProduct {
   barcode?: string;
   name?: string;
   category_name?: string;
+  currency_code?: string;
+  currency?: string;
   effective_price?: number;
   is_in_stock?: boolean;
   is_low_stock?: boolean;
@@ -97,6 +102,8 @@ interface PosStoreProduct {
   current_stock?: number;
   package_n_price?: Array<{
     price?: number;
+    currency_code?: string;
+    currency?: string;
     product_name?: string;
     barcodes?: string[];
     uom?: string;
@@ -106,6 +113,11 @@ interface PosStoreProduct {
     unitId?: number;
     uom_code?: string;
     uom_name?: string;
+  }>;
+  packages?: Array<{
+    price?: number;
+    currency_code?: string;
+    currency?: string;
   }>;
   [key: string]: any;
 }
@@ -150,6 +162,7 @@ interface TransferItem {
   productVariantId: number | null;
   uomId: number | null;
   unitCost: number;
+  currencyCode?: string;
   sourceRowId: string;
   batchNumber?: string;
   serialNumber?: string;
@@ -163,6 +176,7 @@ interface AdjustmentLine {
   newCount: number;
   reasonCode: string;
   unitCost: number;
+  currencyCode?: string;
   productId: number;
   productVariantId: number | null;
   uomId: number | null;
@@ -935,6 +949,16 @@ export class StockLevelsComponent implements OnInit {
         product.minStockLevel,
       ]);
 
+      const currencyCandidate =
+        product.currency_code ||
+        product.currency ||
+        product.package_n_price?.[0]?.currency_code ||
+        product.package_n_price?.[0]?.currency ||
+        product.packages?.[0]?.currency_code ||
+        product.packages?.[0]?.currency ||
+        store.currency_code ||
+        store.currency;
+
       return {
         rowId: `${store.id}-${skuCandidate}-${index}`,
         sku: String(skuCandidate),
@@ -954,6 +978,7 @@ export class StockLevelsComponent implements OnInit {
         storageLocationId: locationIdRaw > 0 ? locationIdRaw : null,
         reorderLevel: reorderLevel > 0 ? reorderLevel : undefined,
         minStockLevel: minStockLevel > 0 ? minStockLevel : undefined,
+        currencyCode: currencyCandidate ? String(currencyCandidate) : undefined,
         batchNumber: this.getOptionalString(
           product["batch_number"] || product["batchNumber"]
         ),
@@ -1063,6 +1088,7 @@ export class StockLevelsComponent implements OnInit {
       productVariantId: row.productVariantId,
       uomId: row.uomId,
       unitCost: row.unitValue,
+      currencyCode: row.currencyCode,
       batchNumber: row.batchNumber,
       serialNumber: row.serialNumber,
     });
@@ -1092,6 +1118,7 @@ export class StockLevelsComponent implements OnInit {
       newCount: row.inStock,
       reasonCode: reason,
       unitCost: row.unitValue,
+      currencyCode: row.currencyCode,
       productId: row.productId,
       productVariantId: row.productVariantId,
       uomId: row.uomId,
@@ -1298,6 +1325,7 @@ export class StockLevelsComponent implements OnInit {
             productVariantId: matchedProduct.productVariantId,
             uomId: matchedProduct.uomId,
             unitCost: matchedProduct.unitValue,
+            currencyCode: matchedProduct.currencyCode,
             batchNumber: matchedProduct.batchNumber,
             serialNumber: matchedProduct.serialNumber,
           });
@@ -1627,8 +1655,8 @@ export class StockLevelsComponent implements OnInit {
     return "bg-[#f2f4f7] text-[#475467]";
   }
 
-  public formatSignedCurrency(value: number): string {
-    const abs = this.formatCurrency(Math.abs(value));
+  public formatSignedCurrency(value: number, currencyCode?: string): string {
+    const abs = this.formatCurrency(Math.abs(value), currencyCode);
     return value >= 0 ? `+${abs}` : `-${abs}`;
   }
 
@@ -2089,12 +2117,90 @@ export class StockLevelsComponent implements OnInit {
     }
   }
 
-  public formatCurrency(value: number): string {
-    return value.toLocaleString(undefined, {
-      style: "currency",
-      currency: "USD",
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
+  public get defaultCurrencyCode(): string {
+    return localStorage.getItem("currency_code") || "SAR";
+  }
+
+  public get activeCurrencyCode(): string {
+    if (this.selectedStoreId !== "all") {
+      const storeRow = this.stockRows.find(
+        (r) => r.storeId === this.selectedStoreId && r.currencyCode
+      );
+      if (storeRow?.currencyCode) {
+        return storeRow.currencyCode;
+      }
+      const store = this.stores.find((s) => s.id === this.selectedStoreId);
+      if (store?.currency_code) {
+        return store.currency_code;
+      }
+    }
+    const anyRow = this.stockRows.find((r) => r.currencyCode);
+    return anyRow?.currencyCode || this.defaultCurrencyCode;
+  }
+
+  public formatCurrency(value: number, currencyCode?: string): string {
+    const currency = (
+      currencyCode ||
+      this.activeCurrencyCode ||
+      this.defaultCurrencyCode
+    )
+      .trim()
+      .toUpperCase();
+    try {
+      return new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency: currency,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(value);
+    } catch {
+      return `${currency} ${value.toFixed(2)}`;
+    }
+  }
+
+  public exportToExcel(): void {
+    if (this.stockRows.length === 0) {
+      this.toasty.warning("No stock items to export.", "Export");
+      return;
+    }
+
+    try {
+      const exportData = this.filteredRows.map((row) => ({
+        SKU: row.sku,
+        "Item Name": row.itemName,
+        Category: row.category,
+        Store: row.storeName,
+        Location: row.location,
+        "In Stock": row.inStock,
+        "Unit Value": `${row.currencyCode || this.activeCurrencyCode} ${row.unitValue.toFixed(2)}`,
+        "Total Value": `${row.currencyCode || this.activeCurrencyCode} ${(row.inStock * row.unitValue).toFixed(2)}`,
+        Status: row.status,
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(exportData);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Stock Levels");
+
+      const excelBuffer: any = XLSX.write(workbook, {
+        bookType: "xlsx",
+        type: "array",
+      });
+      const blob = new Blob([excelBuffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `stock_levels_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+      this.toasty.success(
+        "Stock levels exported successfully.",
+        "Export Complete"
+      );
+    } catch (err) {
+      console.error("Failed to export stock levels:", err);
+      this.toasty.error("Failed to export stock levels.", "Export Error");
+    }
   }
 }
