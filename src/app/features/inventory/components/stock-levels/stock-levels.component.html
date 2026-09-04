@@ -30,7 +30,7 @@
           <i class="fa fa-sliders"></i>
           {{ 'STOCK_LEVELS.OVERVIEW.FILTER' | translate }}
         </button>
-        <button type="button"
+        <button type="button" (click)="exportToExcel()"
           class="inline-flex items-center gap-2 rounded-lg border border-[#e4e7ec] bg-white px-4 py-2 text-sm font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb]">
           <i class="fa fa-download"></i>
           {{ 'STOCK_LEVELS.OVERVIEW.EXPORT' | translate }}
