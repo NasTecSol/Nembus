@@ -225,10 +225,20 @@ export class RestaurantApiService {
 
   /** GET MODIFIER GROUPS FOR STORE */
   getModifierGroupsByStore(storeId: number): Observable<any[]> {
-    return this.http.get<any>(`${this.apiUrl}/menu-modifier-groups/${storeId}`).pipe(
+    return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/menu-modifier-groups`).pipe(
       map(res => {
         const data = res?.data !== undefined ? res.data : res;
-        return Array.isArray(data) ? data : (data ? [data] : []);
+        let items = Array.isArray(data) ? data : (data ? [data] : []);
+        return items.map((g: any) => ({
+          ...g,
+          id: Number(g.id !== undefined ? g.id : (g.menu_modifier_group_id || g.modifier_group_id || 0)),
+          name: g.name || g.group_name || "Untitled Group",
+          code: g.code || g.group_code || "",
+          min_selections: g.min_selections !== undefined ? g.min_selections : 0,
+          max_selections: g.max_selections !== undefined ? g.max_selections : 1,
+          selection_type: g.selection_type || 'optional',
+          is_active: g.is_active !== undefined ? g.is_active : true
+        }));
       }),
       catchError(() => of(this.mockModifierGroups))
     );

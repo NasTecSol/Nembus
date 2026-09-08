@@ -92,7 +92,8 @@ export class MenuModifiersComponent implements OnInit {
       }
     });
 
-
+    // 3. Load Store Modifier Groups
+    this.loadModifierGroups();
   }
 
   getMockModifiers(): MenuItemModifier[] {
