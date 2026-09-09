@@ -70,7 +70,18 @@ export class BillsListComponent implements OnInit {
             case 'completed': return 'status-completed';
             case 'voided': return 'status-voided';
             case 'pending': return 'status-pending';
+            case 'refunded': return 'status-refunded';
+            case 'partially_refunded': return 'status-partially-refunded';
             default: return '';
         }
+    }
+
+    onBillUpdated(updatedTxn: PosTransaction): void {
+        const index = this.transactions.findIndex(t => t.id === updatedTxn.id);
+        if (index > -1) {
+            this.transactions[index] = { ...updatedTxn };
+            this.transactions = [...this.transactions];
+        }
+        this.selectedBill = { ...updatedTxn };
     }
 }

@@ -60,9 +60,9 @@ export class CartState {
     ): void {
         const state = stateContext.getState();
  
-        // Subtotal before discount and service charges
+        // Subtotal before discount and service charges (subtracting return items)
         const subTotal = items.reduce(
-            (sum, item) => sum + item.price * item.quantity,
+            (sum, item) => sum + (item.isReturn ? -Math.abs(item.price * item.quantity) : item.price * item.quantity),
             0
         );
         const totalQuantity = items.reduce(

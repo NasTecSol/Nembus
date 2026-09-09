@@ -19,9 +19,11 @@
       <div class="flex items-center justify-between mb-2.5">
         <h3 class="text-sm font-bold text-slate-800">{{ 'POS.BILLS.BILL_DETAILS' | translate }}</h3>
         <span [ngClass]="{
-                'bg-emerald-50 text-emerald-700 border-emerald-100': transaction.status === 'completed',
-                'bg-rose-50 text-rose-700 border-rose-100': transaction.status === 'voided',
-                'bg-amber-50 text-amber-700 border-amber-100': transaction.status === 'pending'
+                'bg-emerald-50 text-emerald-700 border-emerald-100': transaction.status.toLowerCase() === 'completed',
+                'bg-rose-50 text-rose-700 border-rose-100': transaction.status.toLowerCase() === 'voided',
+                'bg-amber-50 text-amber-700 border-amber-100': transaction.status.toLowerCase() === 'pending',
+                'bg-purple-50 text-purple-700 border-purple-100': transaction.status.toLowerCase() === 'refunded',
+                'bg-indigo-50 text-indigo-700 border-indigo-100': transaction.status.toLowerCase() === 'partially_refunded'
               }"
               class="px-2.5 py-0.5 rounded-md text-[9px] font-bold uppercase border">
           {{ 'POS.BILLS.STATUS_' + transaction.status.toUpperCase() | translate }}
@@ -65,15 +67,32 @@
 
         <!-- Scrollable Items List -->
         <ul *ngIf="lines.length > 0" class="overflow-y-auto flex-1 slim-scroll-light pr-1 space-y-2 mb-3">
-          <li *ngFor="let item of lines" class="p-2.5 bg-slate-50/30 rounded-xl border border-slate-100 flex flex-col gap-1.5">
+          <li *ngFor="let item of lines" 
+              [ngClass]="(transaction.status === 'refunded' || getRemainingQty(item) === 0) ? 'bg-rose-50/20 border-rose-100' : 'bg-slate-50/30 border-slate-100'"
+              class="p-2.5 rounded-xl border flex flex-col gap-1.5 transition-all">
             <div class="flex justify-between items-start gap-3">
-              <p class="font-bold text-xs text-slate-800 leading-snug break-words flex-1">{{ item.product_name }}</p>
-              <p class="font-extrabold text-xs text-slate-900 shrink-0">{{ formatAmount(item.line_total) }}</p>
+              <div class="flex items-center gap-1.5 flex-1 min-w-0 flex-wrap">
+                <p class="font-bold text-xs text-slate-800 leading-snug break-words" [class.line-through]="transaction.status === 'refunded' || getRemainingQty(item) === 0">
+                  {{ item.product_name }}
+                </p>
+                <span *ngIf="transaction.status === 'refunded' || getRemainingQty(item) === 0" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                  Fully Refunded
+                </span>
+                <span *ngIf="transaction.status !== 'refunded' && getReturnedQty(item) > 0 && getRemainingQty(item) > 0" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                  Returned: {{ getReturnedQty(item) }} / {{ item.quantity }}
+                </span>
+              </div>
+              <p class="font-extrabold text-xs text-slate-900 shrink-0" [class.line-through]="transaction.status === 'refunded' || getRemainingQty(item) === 0">
+                {{ formatAmount(item.line_total) }}
+              </p>
             </div>
             <div class="flex items-center justify-between text-[10px]">
               <span class="text-slate-400 font-mono text-[9px]">SKU: {{ item.product_sku }}</span>
               <span class="text-slate-550">
                 <span class="font-bold text-slate-700">{{ item.quantity }}</span> &times; {{ formatAmount(item.unit_price) }}
+                <span *ngIf="transaction.status !== 'refunded' && getReturnedQty(item) > 0" class="text-rose-600 font-semibold ms-1">
+                  ({{ getRemainingQty(item) }} left)
+                </span>
               </span>
             </div>
           </li>
@@ -96,6 +115,10 @@
           <div class="flex justify-between items-center text-sm font-extrabold border-t border-slate-100 pt-2.5 mt-2.5 text-slate-900">
             <span>{{ 'POS.BILLS.TOTAL' | translate }}</span>
             <span class="text-teal-650 text-base font-black">{{ formatAmount(transaction.total_amount) }}</span>
+          </div>
+          <div *ngIf="getTotalRefundedAmount() > 0" class="flex justify-between items-center text-xs font-bold text-rose-600 border-t border-dashed border-rose-200 pt-2 mt-1">
+            <span>{{ 'POS.BILLS.TOTAL_REFUND' | translate }}</span>
+            <span class="font-black">-{{ formatAmount(getTotalRefundedAmount()) }}</span>
           </div>
         </div>
       </ng-container>
@@ -138,6 +161,17 @@
             <span class="font-semibold uppercase text-[9px] tracking-wider">{{ 'POS.BILLS.VOIDED_AT' | translate }}</span>
             <span class="font-bold">{{ formatDate(transaction.voided_at!) }}</span>
           </div>
+          <div *ngIf="transaction.metadata?.return" class="flex flex-col gap-1 border-t border-purple-100 pt-2 text-purple-700 bg-purple-50/40 p-2 rounded-lg">
+            <span class="font-semibold uppercase text-[9px] tracking-wider">{{ 'POS.BILLS.RETURN_REF_NO' | translate }}</span>
+            <span class="font-mono font-bold">{{ transaction.metadata.return.returnReference }}</span>
+            <div class="flex justify-between text-[10px] mt-1 text-slate-600">
+              <span>{{ 'POS.BILLS.REFUND_METHOD' | translate }}: {{ transaction.metadata.return.refundMethod | uppercase }}</span>
+              <span class="font-bold text-rose-600">-{{ formatAmount(transaction.metadata.return.totalRefund) }}</span>
+            </div>
+            <p *ngIf="transaction.metadata.return.notes" class="text-[10px] text-slate-500 italic mt-0.5">
+              Note: {{ transaction.metadata.return.notes }}
+            </p>
+          </div>
         </div>
       </ng-container>
 
@@ -157,12 +191,16 @@
           <span>{{ 'POS.BILLS.LOG_BILL' | translate }}</span>
         </button>
 
-        <!-- Edit Bill (Disabled) -->
+        <!-- Return Bill -->
         <button 
-          disabled
-          class="flex-1 py-3.5 rounded-xl border border-slate-100 bg-slate-50/50 text-slate-350 text-xs font-bold flex items-center justify-center gap-1.5 cursor-not-allowed">
-          <i class="fa fa-edit text-[13px]"></i>
-          <span>{{ 'POS.BILLS.EDIT_BILL' | translate }}</span>
+          (click)="openReturnModal()"
+          [disabled]="transaction.status.toLowerCase() === 'voided' || transaction.status.toLowerCase() === 'refunded'"
+          [ngClass]="transaction.status.toLowerCase() === 'voided' || transaction.status.toLowerCase() === 'refunded'
+            ? 'border-slate-100 bg-slate-50/50 text-slate-350 cursor-not-allowed' 
+            : 'border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-800'"
+          class="flex-1 py-3.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-2xs disabled:opacity-40">
+          <i class="fa fa-undo text-[13px]"></i>
+          <span>{{ transaction.status.toLowerCase() === 'refunded' ? ('POS.BILLS.ALREADY_REFUNDED' | translate) : ('POS.BILLS.RETURN_BILL' | translate) }}</span>
         </button>
 
         <!-- Print -->
@@ -178,4 +216,13 @@
     </div>
 
   </div>
+
+  <!-- Return / Refund Modal -->
+  <app-return-modal
+    [isVisible]="showReturnModal"
+    [transaction]="transaction"
+    (closed)="showReturnModal = false"
+    (returnProcessed)="onReturnCompleted($event)"
+    (exchangeInCart)="onExchangeInCart($event)"
+  ></app-return-modal>
 </div>

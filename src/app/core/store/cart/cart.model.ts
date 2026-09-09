@@ -18,6 +18,11 @@ export interface CartItem {
     notes?: string;
     menuItemId?: number;
     preparationTimeMin?: number;
+
+    // Optional return/refund metadata
+    isReturn?: boolean;
+    returnReason?: string;
+    originalBillNumber?: string;
 }
 
 // Optional: customer info structure
