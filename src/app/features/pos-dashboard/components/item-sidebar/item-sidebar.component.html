@@ -196,9 +196,15 @@
                  class="w-full h-full object-cover" />
           </div>
           <div class="flex-1 min-w-0">
-            <p class="font-bold text-xs leading-tight truncate" style="color:#0F172B;">{{ item.name }}</p>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <p class="font-bold text-xs leading-tight truncate" style="color:#0F172B;">{{ item.name }}</p>
+              <span *ngIf="item.isReturn" class="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
+                RETURN
+              </span>
+            </div>
             <p class="text-[10px] leading-tight mt-0.5 truncate" style="color:#94a3b8;">{{ item.barcode || item.itemNo }}</p>
             <p *ngIf="item.size" class="text-[10px] truncate" style="color:#94a3b8;">{{ item.size }}</p>
+            <p *ngIf="item.returnReason" class="text-[9px] text-rose-600 truncate italic">Reason: {{ item.returnReason }}</p>
             <div class="flex items-center gap-1.5 mt-1.5">
               <button (click)="decreaseItemQuantity(item)"
                       [class.opacity-40]="!canDeleteItemsFromCart"
@@ -230,7 +236,9 @@
                     title="Remove">
               <i class="fas fa-trash-alt text-[10px]"></i>
             </button>
-            <p class="font-black text-xs" style="color:#0F172B;">SAR {{ (item.price * item.quantity).toFixed(2) }}</p>
+            <p class="font-black text-xs" [ngClass]="item.isReturn ? 'text-rose-600' : 'text-slate-900'">
+              {{ item.isReturn ? '-SAR ' + (item.price * item.quantity).toFixed(2) : 'SAR ' + (item.price * item.quantity).toFixed(2) }}
+            </p>
           </div>
         </div>
       </div>
@@ -277,8 +285,8 @@
           <span>-SAR {{ displayDiscount | number:'1.2-2' }}</span>
         </div>
         <div class="flex justify-between font-black text-sm pt-1.5" style="border-top:1px solid #f0f4f8;">
-          <span style="color:#0F172B;">{{ 'POS.CART.TOTAL' | translate }}</span>
-          <span style="color:#009689;">SAR {{ displayTotal | number:'1.2-2' }}</span>
+          <span [style.color]="displayTotal < 0 ? '#e11d48' : '#0F172B'">{{ displayTotal < 0 ? 'REFUND DUE' : ('POS.CART.TOTAL' | translate) }}</span>
+          <span [style.color]="displayTotal < 0 ? '#e11d48' : '#009689'">SAR {{ (displayTotal < 0 ? -displayTotal : displayTotal) | number:'1.2-2' }}</span>
         </div>
       </div>
 

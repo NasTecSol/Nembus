@@ -1,0 +1,371 @@
+<style>
+  input[type="checkbox"] {
+    accent-color: #009689 !important;
+  }
+</style>
+
+<!-- Return / Refund Bill Modal -->
+<div *ngIf="isVisible" class="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs transition-opacity duration-200" (click)="closeModal()">
+  
+  <div class="w-full max-w-3xl bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] animate-in fade-in zoom-in-95 duration-150" (click)="$event.stopPropagation()">
+    
+    <!-- ════════════════════════════════════════════ -->
+    <!-- MODAL HEADER                                 -->
+    <!-- ════════════════════════════════════════════ -->
+    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-700 flex items-center justify-center shrink-0 border border-teal-200" style="color: #009689; background-color: rgba(0, 150, 137, 0.1); border-color: rgba(0, 150, 137, 0.25);">
+          <i class="fa fa-undo text-base" style="color: #009689;"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h2 class="text-base font-bold text-slate-800 leading-tight">
+              {{ 'POS.BILLS.RETURN_MODAL_TITLE' | translate }}
+            </h2>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-100">
+              {{ 'POS.BILLS.RETURN_ITEMS' | translate }}
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5 truncate">
+            {{ transaction?.transaction_number }} · {{ formatDate(transaction?.transaction_date) }} · {{ transaction?.customer_name || 'Walk-in' }}
+          </p>
+        </div>
+      </div>
+
+      <button (click)="closeModal()" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 transition-colors">
+        <i class="fa fa-times text-sm"></i>
+      </button>
+    </div>
+
+    <!-- ════════════════════════════════════════════ -->
+    <!-- STEP 1: SELECT ITEMS & SETTINGS              -->
+    <!-- ════════════════════════════════════════════ -->
+    <ng-container *ngIf="currentStep === 'select'">
+      
+      <!-- Scrollable Body -->
+      <div class="flex-1 overflow-y-auto p-5 space-y-5 slim-scroll-light">
+
+        <!-- Top Meta & Select All Bar -->
+        <div class="flex items-center justify-between bg-slate-50 rounded-xl px-4 py-2.5 border border-slate-100 text-xs">
+          <label class="flex items-center gap-2.5 cursor-pointer select-none font-semibold text-slate-700">
+            <input 
+              type="checkbox" 
+              [checked]="allSelected" 
+              (change)="toggleSelectAll()"
+              class="w-4 h-4 rounded border-slate-300 transition cursor-pointer"
+              style="accent-color: #009689;"
+            />
+            <span>{{ allSelected ? ('POS.BILLS.DESELECT_ALL' | translate) : ('POS.BILLS.SELECT_ALL' | translate) }}</span>
+          </label>
+          <span class="text-slate-500 font-medium">
+            <span class="font-bold text-slate-800">{{ selectedCount }}</span> / {{ items.length }} {{ 'POS.BILLS.ITEMS' | translate }}
+          </span>
+        </div>
+
+        <!-- Line Items List -->
+        <div class="space-y-3">
+          <div *ngFor="let item of items" 
+               [ngClass]="item.already_returned ? 'border-slate-100 bg-slate-50/70 opacity-55' : (item.selected ? 'border-teal-500/40 bg-teal-50/10 shadow-2xs' : 'border-slate-100 bg-white opacity-60')"
+               class="p-3.5 rounded-xl border transition-all flex flex-col gap-3">
+            
+            <div class="flex items-start gap-3">
+              <!-- Item Checkbox -->
+              <input 
+                type="checkbox" 
+                [checked]="item.selected" 
+                [disabled]="item.already_returned"
+                (change)="onItemToggle(item)"
+                class="mt-1 w-4 h-4 rounded border-slate-300 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                style="accent-color: #009689;"
+              />
+
+              <!-- Product Info -->
+              <div class="flex-1 min-w-0">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <h4 class="text-xs font-bold text-slate-800 leading-snug break-words" [class.line-through]="item.already_returned">{{ item.product_name }}</h4>
+                      <span *ngIf="item.already_returned" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                        Fully Refunded
+                      </span>
+                      <span *ngIf="!item.already_returned && (item.returned_quantity || 0) > 0" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                        Returned: {{ item.returned_quantity }} / {{ item.original_quantity }}
+                      </span>
+                    </div>
+                    <p class="text-[10px] text-slate-400 font-mono mt-0.5">SKU: {{ item.product_sku || 'N/A' }}</p>
+                  </div>
+                  <!-- Line Refund Preview -->
+                  <div class="text-end shrink-0">
+                    <p class="text-xs font-extrabold text-slate-900" [class.line-through]="item.already_returned">{{ formatAmount(item.unit_price * (item.selected ? item.return_quantity : 0)) }}</p>
+                    <p class="text-[10px] text-slate-400">{{ formatAmount(item.unit_price) }} / unit</p>
+                  </div>
+                </div>
+
+                <!-- Quantity controls, Condition, and Restock / Waste segmented switch -->
+                <div *ngIf="!item.already_returned" class="mt-3 flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100/80">
+                  
+                  <!-- Quantity Stepper -->
+                  <div class="flex items-center gap-2">
+                    <span class="text-[11px] text-slate-500 font-medium">{{ 'POS.BILLS.RETURN_QTY' | translate }}:</span>
+                    <div class="flex items-center border border-slate-200 rounded-lg overflow-hidden bg-white">
+                      <button 
+                        type="button"
+                        (click)="decrementQty(item, $event)"
+                        [disabled]="item.return_quantity <= 0"
+                        class="w-7 h-7 flex items-center justify-center text-slate-500 hover:bg-slate-100 disabled:opacity-40 transition-colors">
+                        <i class="fa fa-minus text-[9px]"></i>
+                      </button>
+                      <input 
+                        type="number" 
+                        [value]="item.return_quantity"
+                        (input)="onQtyInput(item, $any($event.target).value)"
+                        min="0" 
+                        [max]="item.remaining_quantity || item.original_quantity"
+                        class="w-10 text-center text-xs font-bold text-slate-800 outline-none border-x border-slate-100 py-1"
+                      />
+                      <button 
+                        type="button"
+                        (click)="incrementQty(item, $event)"
+                        [disabled]="item.return_quantity >= (item.remaining_quantity || item.original_quantity)"
+                        class="w-7 h-7 flex items-center justify-center text-slate-500 hover:bg-slate-100 disabled:opacity-40 transition-colors">
+                        <i class="fa fa-plus text-[9px]"></i>
+                      </button>
+                    </div>
+                    <span class="text-[10px] text-slate-400">
+                      (Returnable: {{ item.remaining_quantity || item.original_quantity }} / Purchased: {{ item.original_quantity }})
+                    </span>
+                  </div>
+
+                  <!-- Condition & Restock / Waste Destination Controls -->
+                  <div class="flex flex-wrap items-center gap-2.5 justify-end">
+                    <!-- Condition Dropdown -->
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[11px] text-slate-500 font-medium">Condition:</span>
+                      <select 
+                        [(ngModel)]="item.condition"
+                        (ngModelChange)="onConditionChange(item)"
+                        [disabled]="!item.selected"
+                        class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-slate-700 font-medium outline-none focus:border-teal-500 cursor-pointer disabled:opacity-50">
+                        <option *ngFor="let opt of conditionOptions" [value]="opt.value">{{ opt.label }}</option>
+                      </select>
+                    </div>
+
+                    <!-- Explicit Segmented Switch for Restock vs Waste Write-Off -->
+                    <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100/90 p-0.5 text-[10px] font-bold">
+                      <button 
+                        type="button"
+                        (click)="item.restock = true"
+                        [disabled]="!item.selected"
+                        [ngClass]="item.restock ? 'bg-teal-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
+                        class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1 cursor-pointer disabled:opacity-40">
+                        <i class="fa fa-boxes text-[9px]"></i>
+                        <span>Restock</span>
+                      </button>
+                      <button 
+                        type="button"
+                        (click)="item.restock = false"
+                        [disabled]="!item.selected"
+                        [ngClass]="!item.restock ? 'bg-amber-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
+                        class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1 cursor-pointer disabled:opacity-40">
+                        <i class="fa fa-trash-alt text-[9px]"></i>
+                        <span>Waste Write-Off</span>
+                      </button>
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Refund Method & Financials Summary Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 pt-2">
+          
+          <!-- Refund Method & Notes (7 cols) -->
+          <div class="md:col-span-7 space-y-3.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">
+                {{ 'POS.BILLS.REFUND_METHOD' | translate }}
+              </label>
+              <div class="grid grid-cols-3 gap-2">
+                <!-- Cash -->
+                <button 
+                  type="button"
+                  (click)="selectedRefundMethod = 'cash'"
+                  [ngClass]="selectedRefundMethod === 'cash' ? 'border-teal-600 bg-teal-50 text-teal-800 ring-1 ring-teal-600' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
+                  class="p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center justify-center gap-1 transition-all">
+                  <i class="fa fa-money-bill-wave text-sm"></i>
+                  <span>{{ 'POS.BILLS.REFUND_CASH' | translate }}</span>
+                </button>
+                <!-- Card -->
+                <button 
+                  type="button"
+                  (click)="selectedRefundMethod = 'card'"
+                  [ngClass]="selectedRefundMethod === 'card' ? 'border-teal-600 bg-teal-50 text-teal-800 ring-1 ring-teal-600' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
+                  class="p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center justify-center gap-1 transition-all">
+                  <i class="fa fa-credit-card text-sm"></i>
+                  <span>{{ 'POS.BILLS.REFUND_CARD' | translate }}</span>
+                </button>
+                <!-- Store Credit -->
+                <button 
+                  type="button"
+                  (click)="selectedRefundMethod = 'store_credit'"
+                  [ngClass]="selectedRefundMethod === 'store_credit' ? 'border-teal-600 bg-teal-50 text-teal-800 ring-1 ring-teal-600' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
+                  class="p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center justify-center gap-1 transition-all">
+                  <i class="fa fa-ticket-alt text-sm"></i>
+                  <span>{{ 'POS.BILLS.REFUND_CREDIT' | translate }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Return Notes -->
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">
+                {{ 'POS.BILLS.RETURN_NOTES' | translate }}
+              </label>
+              <input 
+                type="text"
+                [(ngModel)]="returnNotes"
+                [placeholder]="'POS.BILLS.RETURN_NOTES_PLACEHOLDER' | translate"
+                class="w-full text-xs px-3 py-2 border border-slate-200 rounded-xl bg-slate-50/50 text-slate-800 placeholder-slate-400 outline-none focus:border-teal-500 focus:bg-white transition"
+              />
+            </div>
+          </div>
+
+          <!-- Refund Totals Box (5 cols) -->
+          <div class="md:col-span-5 bg-slate-50/80 rounded-xl p-3.5 border border-slate-200/80 flex flex-col justify-between">
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between text-slate-600">
+                <span>{{ 'POS.BILLS.REFUND_SUBTOTAL' | translate }}</span>
+                <span class="font-semibold text-slate-800">{{ formatAmount(refundSubtotal) }}</span>
+              </div>
+              <div class="flex justify-between text-slate-600">
+                <span>{{ 'POS.BILLS.REFUND_TAX' | translate }}</span>
+                <span class="font-semibold text-slate-800">{{ formatAmount(refundTax) }}</span>
+              </div>
+              <div class="border-t border-slate-200 pt-2 flex justify-between items-center text-sm font-extrabold text-slate-900">
+                <span>{{ 'POS.BILLS.TOTAL_REFUND' | translate }}</span>
+                <span class="text-rose-600 text-base font-black">{{ formatAmount(totalRefund) }}</span>
+              </div>
+            </div>
+
+            <div class="mt-3 p-2 bg-amber-50/80 border border-amber-200 rounded-lg text-[10px] text-amber-800 flex items-center gap-1.5">
+              <i class="fa fa-info-circle text-amber-600 shrink-0"></i>
+              <span>Cash refunds automatically adjust the active cashier drawer balance.</span>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Modal Actions Footer -->
+      <div class="px-5 py-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-white">
+        <button 
+          (click)="closeModal()"
+          class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold transition">
+          {{ 'COMMON.CANCEL' | translate }}
+        </button>
+
+        <div class="flex items-center gap-2.5 ms-auto">
+          <!-- Return & Exchange in POS -->
+          <button 
+            (click)="sendToCart()"
+            [disabled]="selectedCount === 0"
+            class="px-4 py-2.5 rounded-xl border border-teal-600 text-teal-700 bg-teal-50 hover:bg-teal-100 text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+            [title]="'Load selected items as returns into POS cart for exchange'">
+            <i class="fa fa-exchange-alt text-xs"></i>
+            <span>{{ 'POS.BILLS.EXCHANGE_IN_CART' | translate }}</span>
+          </button>
+
+          <!-- Complete Refund -->
+          <button 
+            (click)="processRefund()"
+            [disabled]="selectedCount === 0 || isProcessing"
+            class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs">
+            <i class="fa text-xs" [class.fa-check-circle]="!isProcessing" [class.fa-spinner]="isProcessing" [class.animate-spin]="isProcessing"></i>
+            <span>{{ 'POS.BILLS.PROCESS_REFUND' | translate }}</span>
+          </button>
+        </div>
+      </div>
+
+    </ng-container>
+
+    <!-- ════════════════════════════════════════════ -->
+    <!-- STEP 2: RETURN CONFIRMATION & RECEIPT        -->
+    <!-- ════════════════════════════════════════════ -->
+    <ng-container *ngIf="currentStep === 'receipt' && completedResult">
+      
+      <div class="p-6 overflow-y-auto space-y-6 flex flex-col items-center text-center">
+        
+        <!-- Success Icon & Badge -->
+        <div class="w-16 h-16 rounded-full flex items-center justify-center text-2xl shadow-xs" style="color: #009689; background-color: rgba(0, 150, 137, 0.1); border: 1px solid rgba(0, 150, 137, 0.25);">
+          <i class="fa fa-check" style="color: #009689;"></i>
+        </div>
+
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">{{ 'POS.BILLS.RETURN_CONFIRM_TITLE' | translate }}</h3>
+          <p class="text-xs text-slate-500 mt-1">{{ 'POS.BILLS.RETURN_CONFIRM_MSG' | translate }}</p>
+        </div>
+
+        <!-- Receipt Card -->
+        <div class="w-full max-w-md bg-slate-50 rounded-2xl border border-slate-200 p-4 text-xs text-start space-y-3">
+          
+          <div class="flex justify-between items-center pb-2.5 border-b border-slate-200">
+            <span class="text-slate-500">{{ 'POS.BILLS.RETURN_REF_NO' | translate }}</span>
+            <span class="font-mono font-bold text-slate-800 text-[11px]">{{ completedResult.returnReference }}</span>
+          </div>
+
+          <div class="flex justify-between items-center pb-2.5 border-b border-slate-200">
+            <span class="text-slate-500">{{ 'POS.BILLS.BILL_NO_DOT' | translate }}</span>
+            <span class="font-mono text-slate-700 text-[11px]">{{ transaction?.transaction_number }}</span>
+          </div>
+
+          <div class="flex justify-between items-center pb-2.5 border-b border-slate-200">
+            <span class="text-slate-500">{{ 'POS.BILLS.REFUND_METHOD' | translate }}</span>
+            <span class="font-bold text-slate-800 uppercase">{{ completedResult.refundMethod === 'store_credit' ? 'STORE CREDIT' : completedResult.refundMethod }}</span>
+          </div>
+
+          <!-- Returned Items preview -->
+          <div class="space-y-1.5 pt-1">
+            <span class="text-slate-400 uppercase text-[9px] font-bold tracking-wider">{{ 'POS.BILLS.ITEMS_TO_RETURN' | translate }} ({{ completedResult.items.length }})</span>
+            <div *ngFor="let item of completedResult.items" class="flex justify-between text-[11px] py-1">
+              <span class="text-slate-700 truncate max-w-[240px]">{{ item.return_quantity }}x {{ item.product_name }}</span>
+              <span class="font-bold text-slate-900 shrink-0">{{ formatAmount(item.unit_price * item.return_quantity) }}</span>
+            </div>
+          </div>
+
+          <div class="border-t border-slate-200 pt-3 flex justify-between items-center text-sm font-black text-slate-900">
+            <span>{{ 'POS.BILLS.REFUND_AMOUNT_LABEL' | translate }}</span>
+            <span class="text-rose-600 text-lg font-black">{{ formatAmount(completedResult.totalRefund) }}</span>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Receipt Footer Actions -->
+      <div class="px-5 py-4 border-t border-slate-100 flex items-center justify-between gap-3 bg-white">
+        <button 
+          (click)="printReturnReceipt()"
+          [disabled]="isPrintingReceipt"
+          class="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
+          <i class="fa text-xs" [class.fa-print]="!isPrintingReceipt" [class.fa-spinner]="isPrintingReceipt" [class.animate-spin]="isPrintingReceipt"></i>
+          <span>{{ 'POS.BILLS.PRINT_RETURN_RECEIPT' | translate }}</span>
+        </button>
+
+        <button 
+          (click)="finishRefund()"
+          class="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shadow-xs">
+          <span>{{ 'POS.BILLS.DONE' | translate }}</span>
+        </button>
+      </div>
+
+    </ng-container>
+
+  </div>
+
+</div>
