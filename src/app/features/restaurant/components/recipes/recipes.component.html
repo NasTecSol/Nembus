@@ -67,7 +67,7 @@
       <div class="bg-white border border-slate-100 rounded-xl p-5 flex flex-col justify-between shadow-sm">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Avg. Cost / Unit</span>
-          <span class="material-icons text-indigo-500 text-lg">payments</span>
+          <span class="material-icons text-[var(--color-selectedobj)] text-lg">payments</span>
         </div>
         <h3 class="text-2xl font-extrabold text-slate-900 mt-3">${{ averageCost.toFixed(2) }}</h3>
       </div>
@@ -102,7 +102,7 @@
           @for (tab of tabs; track tab) {
             <button (click)="setTab(tab)"
               [class]="activeTab === tab
-                ? 'bg-indigo-50 text-indigo-600 font-bold border-indigo-100'
+                ? 'bg-emerald-50 text-emerald-700 font-bold border-emerald-200'
                 : 'text-slate-600 hover:text-slate-800 hover:bg-slate-50 border-transparent'"
               class="px-3.5 py-1.5 text-xs font-semibold rounded-lg border transition-all whitespace-nowrap">
               {{ tab }}
@@ -160,7 +160,7 @@
                 <!-- Actions -->
                 <td class="px-6 py-4">
                   <div class="flex items-center justify-center gap-3">
-                    <button (click)="openIngredients(recipe)" class="text-slate-400 hover:text-indigo-600 transition-colors p-1" title="View Ingredients">
+                    <button (click)="openIngredients(recipe)" class="text-slate-400 hover:text-[var(--color-selectedobj)] transition-colors p-1" title="View Ingredients">
                       <span class="material-icons text-lg">visibility</span>
                     </button>
                     <button (click)="toggleRecipeStatus(recipe)" class="text-slate-400 hover:text-[var(--color-selectedobj)] transition-colors p-1" [title]="recipe.isActive ? 'Deactivate' : 'Activate'">
@@ -248,7 +248,7 @@
         <!-- General Information Card -->
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
           <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-50 pb-3">
-            <span class="material-icons text-indigo-500 text-lg">info</span>
+            <span class="material-icons text-[var(--color-selectedobj)] text-lg">info</span>
             General Information
           </h3>
 
@@ -297,16 +297,42 @@
               <div>
                 <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Finished Product (Catalog Link)</label>
                 <div class="relative flex items-center">
-                  <select [(ngModel)]="formFinishedProductId"
+                  <select [(ngModel)]="formFinishedProductId" (ngModelChange)="onFinishedProductChange()"
                     class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                    <option [value]="0">-- Select Finished Product --</option>
                     @for (prod of catalogProducts; track prod.id) {
-                      <option [value]="prod.id">{{ prod.name }} ({{ prod.sku }})</option>
+                      <option [value]="prod.id">{{ prod.name }}{{ prod.sku ? ' (' + prod.sku + ')' : '' }}</option>
                     }
                   </select>
                   <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">expand_more</span>
                 </div>
               </div>
             </div>
+
+            <!-- Finished Product Variant (Conditional if product has variants) -->
+            @if (finishedProductVariants && finishedProductVariants.length > 0) {
+              <div class="p-4 bg-slate-50 border border-slate-200/80 rounded-xl space-y-1.5 animate-in fade-in duration-150">
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
+                  <span class="flex items-center gap-1.5">
+                    <span class="material-icons text-sm text-[var(--color-selectedobj)]">tune</span>
+                    Finished Product Variant
+                  </span>
+                  <span class="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                    {{ finishedProductVariants.length }} Variants Available
+                  </span>
+                </label>
+                <div class="relative flex items-center">
+                  <select [(ngModel)]="formFinishedProductVariantId"
+                    class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm font-semibold text-slate-800 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                    @for (v of finishedProductVariants; track v.id) {
+                      <option [value]="v.id">{{ v.variant_name }}{{ v.variant_sku ? ' (' + v.variant_sku + ')' : '' }}</option>
+                    }
+                  </select>
+                  <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">expand_more</span>
+                </div>
+                <p class="text-[11px] text-slate-500">Maps recipe production directly to the selected finished product variant.</p>
+              </div>
+            }
 
             <!-- Short Description -->
             <div>
@@ -321,11 +347,11 @@
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-4">
           <div class="flex items-center justify-between border-b border-slate-50 pb-3">
             <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <span class="material-icons text-indigo-500 text-lg">receipt_long</span>
+              <span class="material-icons text-[var(--color-selectedobj)] text-lg">receipt_long</span>
               Ingredient List (BOM)
             </h3>
             <button (click)="addIngredient()"
-              class="flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors">
+              class="flex items-center gap-1 text-xs font-bold text-slate-700 hover:text-[var(--color-selectedobj)] bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors">
               <span class="material-icons text-sm">add_circle</span>
               Add Ingredient
             </button>
@@ -350,21 +376,34 @@
                   <tr>
                     <!-- Product Selector -->
                     <td class="p-2">
-                      <select [(ngModel)]="ing.productId" (change)="onIngredientProductChange(ing)"
+                      <select [(ngModel)]="ing.productId" (ngModelChange)="onIngredientProductChange(ing)"
                         class="w-full rounded-lg border border-slate-200 px-2 py-1.5 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] bg-white appearance-none cursor-pointer">
+                        <option [value]="0">-- Select Product --</option>
                         @for (prod of catalogProducts; track prod.id) {
-                          <option [value]="prod.id">{{ prod.name }}</option>
+                          <option [value]="prod.id">{{ prod.name }}{{ prod.sku ? ' (' + prod.sku + ')' : '' }}</option>
                         }
                       </select>
                     </td>
-                    <!-- Variant Input -->
+                    <!-- Variant Selector -->
                     <td class="p-2">
-                      <input type="text" [(ngModel)]="ing.variant" placeholder="e.g. Fresh"
-                        class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+                      @if (ing.availableVariants && ing.availableVariants.length > 0) {
+                        <div class="relative flex items-center">
+                          <select [(ngModel)]="ing.variantId" (ngModelChange)="onIngredientVariantChange(ing)"
+                            class="w-full rounded-lg border border-slate-200 px-2 py-1.5 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] bg-white appearance-none cursor-pointer text-xs font-semibold text-slate-800">
+                            @for (v of ing.availableVariants; track v.id) {
+                              <option [value]="v.id">{{ v.variant_name }}</option>
+                            }
+                          </select>
+                          <span class="material-icons absolute right-2 text-slate-400 text-sm pointer-events-none">expand_more</span>
+                        </div>
+                      } @else {
+                        <input type="text" value="Base / No Variant" readonly
+                          class="w-full rounded-lg border border-slate-100 px-2.5 py-1.5 bg-slate-50 text-slate-400 text-xs italic cursor-default" />
+                      }
                     </td>
                     <!-- Qty Input -->
                     <td class="p-2">
-                      <input type="number" [(ngModel)]="ing.qty"
+                      <input type="number" [(ngModel)]="ing.qty" min="0" step="any"
                         class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] text-center font-bold text-slate-800" />
                     </td>
                     <!-- UOM (read-only) -->
@@ -376,7 +415,7 @@
                     <td class="p-2">
                       <div class="relative flex items-center">
                         <span class="absolute left-2.5 text-[10px] text-slate-400">$</span>
-                        <input type="number" step="0.001" [(ngModel)]="ing.unitCost"
+                        <input type="number" step="0.001" min="0" [(ngModel)]="ing.unitCost"
                           class="w-full rounded-lg border border-slate-200 pl-5 pr-2 py-1.5 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] font-semibold text-slate-800" />
                       </div>
                     </td>
@@ -386,7 +425,7 @@
                     </td>
                     <!-- Action Delete -->
                     <td class="p-2 text-center">
-                      <button (click)="removeIngredient(idx)" class="text-slate-400 hover:text-rose-600 transition-colors">
+                      <button (click)="removeIngredient(idx)" class="text-slate-400 hover:text-rose-600 transition-colors" title="Remove Ingredient">
                         <span class="material-icons text-base">delete</span>
                       </button>
                     </td>
@@ -407,11 +446,11 @@
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-4">
           <div class="flex items-center justify-between border-b border-slate-50 pb-3">
             <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <span class="material-icons text-indigo-500 text-lg">format_list_numbered</span>
+              <span class="material-icons text-[var(--color-selectedobj)] text-lg">format_list_numbered</span>
               Preparation Steps
             </h3>
             <button (click)="addStep()"
-              class="flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors">
+              class="flex items-center gap-1 text-xs font-bold text-slate-700 hover:text-[var(--color-selectedobj)] bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors">
               <span class="material-icons text-sm">add_circle</span>
               Add Step
             </button>
@@ -574,8 +613,8 @@
         <!-- Body -->
         <div class="px-6 py-5 space-y-3 max-h-96 overflow-y-auto">
           @for (ing of recipeIngredientsList; track ing; let idx = $index) {
-            <div class="flex items-center gap-3 p-3 bg-slate-50 border border-slate-100 rounded-xl hover:bg-indigo-50/10 transition-colors">
-              <span class="h-6 w-6 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold flex items-center justify-center border border-indigo-100">
+            <div class="flex items-center gap-3 p-3 bg-slate-50 border border-slate-100 rounded-xl hover:bg-slate-100/50 transition-colors">
+              <span class="h-6 w-6 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center border border-slate-300">
                 {{ idx + 1 }}
               </span>
               <span class="text-xs font-bold text-slate-700">{{ ing }}</span>

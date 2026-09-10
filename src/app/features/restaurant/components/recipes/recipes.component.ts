@@ -4,15 +4,34 @@ import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
 import { RestaurantApiService } from "../../../../core/services/restaurant-api.service";
 
-interface RecipeIngredient {
+export interface ProductVariant {
+  id: number;
+  variant_name: string;
+  variant_sku?: string;
+  price?: number;
+  uom?: string;
+}
+
+export interface ProductReference {
+  id: number;
+  name: string;
+  sku: string;
+  price?: number;
+  uom?: string;
+  variants: ProductVariant[];
+}
+
+export interface RecipeIngredient {
   productId: number;
+  variantId?: number | null;
   variant: string;
   qty: number;
   uom: string;
   unitCost: number;
+  availableVariants?: ProductVariant[];
 }
 
-interface LocalRecipe {
+export interface LocalRecipe {
   id: number;
   name: string;
   code: string;
@@ -24,14 +43,6 @@ interface LocalRecipe {
   price: number;
   isActive: boolean;
   isDraft?: boolean;
-}
-
-interface ProductReference {
-  id: number;
-  name: string;
-  sku: string;
-  price?: number;
-  uom?: string;
 }
 
 @Component({
@@ -66,7 +77,11 @@ export class RecipesComponent implements OnInit {
   public formCategory: string = "Main Course";
   public formYieldQuantity: string = "4";
   public formDescription: string = "";
+  
+  // Finished Product and its variant
   public formFinishedProductId: number = 0;
+  public formFinishedProductVariantId: number | null = null;
+  public finishedProductVariants: ProductVariant[] = [];
   
   public formPrepTimeMin: number = 15;
   public formCookingTimeMin: number = 10;
@@ -81,14 +96,26 @@ export class RecipesComponent implements OnInit {
   public showIngredientsModal: boolean = false;
   public recipeIngredientsList: string[] = [];
 
-  // Store ID from localStorage
+  // Store & Organization ID from localStorage
   public storeId: number = 8;
+  public organizationId: number = 1;
 
   constructor(private restaurantService: RestaurantApiService) {}
 
   ngOnInit(): void {
     const storedStoreId = localStorage.getItem("store_id");
     this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 8;
+
+    try {
+      const storeDataStr = localStorage.getItem("store_data");
+      if (storeDataStr) {
+        const storeData = JSON.parse(storeDataStr);
+        this.organizationId = storeData.organization_id || 1;
+      }
+    } catch (e) {
+      this.organizationId = 1;
+    }
+
     this.loadData();
   }
 
@@ -119,18 +146,35 @@ export class RecipesComponent implements OnInit {
       }
     });
 
-    // 2. Load Catalog Products
-    this.restaurantService.getProductCatalog(1).subscribe({
+    // 2. Load Product Master Catalog with Variants
+    this.restaurantService.getProductMasterCatalog(this.organizationId).subscribe({
       next: (products) => {
-        this.catalogProducts = products.map(p => ({
-          id: p.id,
-          name: p.name,
-          sku: p.sku,
-          price: p.inventory?.[0]?.quantity_on_hand ? 1.20 : 0.85, // mock or price helper
-          uom: p.inventory?.[0]?.uom || "unit"
-        })) || [];
-        if (products.length > 0) {
-          this.formFinishedProductId = products[0].id;
+        if (products && products.length > 0) {
+          this.catalogProducts = products.map((p: any) => {
+            const rawId = p.id ?? p.product_id ?? p.productId;
+            const rawVariants = Array.isArray(p.variants) ? p.variants : (p.product_variants || []);
+            const variants: ProductVariant[] = rawVariants.map((v: any) => ({
+              id: Number(v.id ?? v.variant_id ?? v.product_variant_id),
+              variant_name: v.variant_name || v.name || v.sku || `Variant #${v.id || v.variant_id}`,
+              variant_sku: v.variant_sku || v.sku || '',
+              price: parseFloat(v.effective_price || v.price || v.cost_price || p.effective_price || p.price || 0) || 1.00,
+              uom: v.uom_code || v.uom_name || v.uom || p.uom_code || p.uom || 'unit'
+            }));
+
+            return {
+              id: Number(rawId),
+              name: (p.name || p.product_name || `Product #${rawId}`).trim(),
+              sku: (p.sku || p.product_sku || '').trim(),
+              price: parseFloat(p.effective_price || p.price || 0) || 1.00,
+              uom: p.uom_code || p.uom_name || p.uom || 'unit',
+              variants
+            };
+          });
+
+          if (this.catalogProducts.length > 0 && !this.formFinishedProductId) {
+            this.formFinishedProductId = this.catalogProducts[0].id;
+            this.onFinishedProductChange();
+          }
         }
       },
       error: (err) => {
@@ -216,16 +260,35 @@ export class RecipesComponent implements OnInit {
     return this.recipes.filter(r => r.isDraft).length;
   }
 
+  // Finished Product selection handler
+  onFinishedProductChange(): void {
+    const prod = this.catalogProducts.find(p => p.id === Number(this.formFinishedProductId));
+    if (prod && prod.variants && prod.variants.length > 0) {
+      this.finishedProductVariants = prod.variants;
+      this.formFinishedProductVariantId = prod.variants[0].id;
+    } else {
+      this.finishedProductVariants = [];
+      this.formFinishedProductVariantId = null;
+    }
+  }
+
   // BOM Actions
   addIngredient(): void {
     const defaultProduct = this.catalogProducts[0];
-    this.formIngredients.push({
+    const rawVariants = defaultProduct?.variants || [];
+    const firstVariant = rawVariants.length > 0 ? rawVariants[0] : null;
+
+    const ing: RecipeIngredient = {
       productId: defaultProduct ? defaultProduct.id : 0,
-      variant: "",
+      variantId: firstVariant ? firstVariant.id : null,
+      variant: firstVariant ? firstVariant.variant_name : "",
       qty: 1,
-      uom: defaultProduct?.uom || "unit",
-      unitCost: 1.00
-    });
+      uom: firstVariant?.uom || defaultProduct?.uom || "unit",
+      unitCost: firstVariant?.price || defaultProduct?.price || 1.00,
+      availableVariants: rawVariants
+    };
+
+    this.formIngredients.push(ing);
   }
 
   removeIngredient(idx: number): void {
@@ -235,8 +298,36 @@ export class RecipesComponent implements OnInit {
   onIngredientProductChange(ing: RecipeIngredient): void {
     const prod = this.catalogProducts.find(p => p.id === Number(ing.productId));
     if (prod) {
-      ing.uom = prod.uom || "unit";
-      ing.unitCost = prod.price || 1.00;
+      ing.availableVariants = prod.variants || [];
+      if (ing.availableVariants.length > 0) {
+        ing.variantId = ing.availableVariants[0].id;
+        ing.variant = ing.availableVariants[0].variant_name;
+        ing.uom = ing.availableVariants[0].uom || prod.uom || "unit";
+        ing.unitCost = ing.availableVariants[0].price || prod.price || 1.00;
+      } else {
+        ing.variantId = null;
+        ing.variant = "";
+        ing.uom = prod.uom || "unit";
+        ing.unitCost = prod.price || 1.00;
+      }
+    } else {
+      ing.availableVariants = [];
+      ing.variantId = null;
+      ing.variant = "";
+      ing.uom = "unit";
+      ing.unitCost = 0;
+    }
+  }
+
+  onIngredientVariantChange(ing: RecipeIngredient): void {
+    if (!ing.availableVariants || ing.availableVariants.length === 0) return;
+    const selectedVariant = ing.availableVariants.find(v => v.id === Number(ing.variantId));
+    if (selectedVariant) {
+      ing.variant = selectedVariant.variant_name;
+      if (selectedVariant.uom) ing.uom = selectedVariant.uom;
+      if (selectedVariant.price !== undefined) ing.unitCost = selectedVariant.price;
+    } else {
+      ing.variant = "";
     }
   }
 
@@ -283,9 +374,21 @@ export class RecipesComponent implements OnInit {
       cooking_time_min: Number(this.formCookingTimeMin),
       description: this.formDescription || this.formRecipeName,
       finished_product_id: Number(this.formFinishedProductId),
+      finished_product_variant_id: this.formFinishedProductVariantId ? Number(this.formFinishedProductVariantId) : null,
       is_active: this.formIsActive,
-      metadata: JSON.stringify(this.formIngredients),
-      organization_id: 1,
+      metadata: JSON.stringify({
+        ingredients: this.formIngredients.map(ing => ({
+          product_id: ing.productId,
+          variant_id: ing.variantId,
+          variant_name: ing.variant,
+          quantity: ing.qty,
+          uom: ing.uom,
+          unit_cost: ing.unitCost,
+          line_total: ing.qty * ing.unitCost
+        })),
+        finished_product_variant_id: this.formFinishedProductVariantId
+      }),
+      organization_id: this.organizationId || 1,
       preparation_steps: stepsStr,
       preparation_time_min: Number(this.formPrepTimeMin),
       recipe_code: this.formRecipeCode,
@@ -334,7 +437,7 @@ export class RecipesComponent implements OnInit {
     this.formIngredients = [];
     this.formSteps = [""];
     
-    // Add default ingredient
+    this.onFinishedProductChange();
     this.addIngredient();
   }
 
