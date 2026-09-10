@@ -1,0 +1,352 @@
+<section class="animate-fade-in space-y-6 px-2 md:px-6 pb-10">
+  <!-- PAGE HEADER -->
+  <div class="flex flex-col flex-wrap mt-1 justify-between">
+    <h2>
+      {{ isEditMode ? 'Update Price Contracts' : 'Create Price Contracts' }}
+    </h2>
+    <p class="text-sm text-secondary-normal">
+      {{ isEditMode ? 'Modify existing pricing agreements for this partner' : 'Add multiple products and set pricing rules for a business partner' }}
+    </p>
+  </div>
+
+  <div class="overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow">
+    <!-- Section Title: Partner -->
+    <div class="border-b border-white-light px-5 py-4 bg-gray-light3/30">
+      <div class="flex items-center gap-2">
+        <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#eef4ff] text-[var(--app-color-primary)]">
+          <i class="fa fa-building-o text-xs"></i>
+        </div>
+        <h3 class="text-dark-bold-lg">
+          Business Partner
+        </h3>
+      </div>
+    </div>
+    <div class="p-5 border-b border-white-light">
+      <div class="w-full md:w-1/2">
+        <label class="mb-1.5 block text-sm">
+          Select Business Partner <span *ngIf="!isEditMode" class="text-red-crimson">*</span>
+        </label>
+        <select
+          *ngIf="!isEditMode"
+          [(ngModel)]="partnerId"
+          (ngModelChange)="onPartnerSelect($event)"
+          class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white text-dark-bold"
+        >
+          <option [ngValue]="undefined" disabled>Select Business Partner</option>
+          <option *ngFor="let partner of partnersList" [ngValue]="partner.id">
+            {{ partner.name }} ({{ partner.code }})
+          </option>
+        </select>
+        <div *ngIf="isEditMode" class="flex h-10 w-full items-center rounded-lg border border-white-light bg-gray-light3/50 px-3 text-sm text-dark-bold">
+          {{ partnerName }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Section Title: Form -->
+    <div class="border-b border-white-light px-5 py-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#eef4ff] text-[var(--app-color-primary)]">
+            <i class="fa fa-plus text-xs"></i>
+          </div>
+          <h3 class="text-dark-bold-lg">
+            {{ editingIndex >= 0 ? 'Edit Contract Details' : 'Add Product to Contract' }}
+          </h3>
+        </div>
+        <button *ngIf="editingIndex >= 0" type="button" (click)="resetForm()" class="text-sm font-semibold text-[var(--app-color-selectedobj)] hover:underline">
+          Cancel Edit
+        </button>
+      </div>
+    </div>
+
+    <!-- Form Body -->
+    <div class="p-5 bg-gray-light3/10">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        
+        <!-- Product Selection -->
+        <div class="relative md:col-span-2">
+          <label class="mb-1.5 block text-sm">
+            Product <span class="text-red-crimson">*</span>
+          </label>
+          <div class="relative group">
+            <i class="fa fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs"></i>
+            <input
+              type="text"
+              [(ngModel)]="productSearchTerm"
+              (focus)="showProductDropdown = true"
+              (blur)="hideProductDropdown()"
+              (click)="$any($event.target).select()"
+              placeholder="Search by name or SKU..."
+              class="h-10 w-full rounded-lg border border-white-light bg-white pl-8 pr-8 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:ring-1 focus:ring-[var(--app-color-selectedobj)] text-dark-bold"
+              [ngClass]="{'border-[var(--app-color-selectedobj)] bg-[#eef4ff]': formModel.productId}"
+            />
+            <button
+              *ngIf="productSearchTerm"
+              (click)="clearProductSelection()"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-gray hover:text-red-crimson transition-colors h-6 w-6 flex items-center justify-center rounded-full hover:bg-gray-light3"
+              title="Clear selection"
+            >
+              <i class="fa fa-times text-xs"></i>
+            </button>
+          </div>
+          
+          <div *ngIf="showProductDropdown" class="absolute z-10 w-full mt-1.5 bg-white border border-white-light rounded-xl shadow-xl max-h-64 overflow-y-auto custom-scrollbar overflow-hidden">
+            <div 
+              *ngFor="let prod of filteredProductsList" 
+              (mousedown)="selectProduct(prod)"
+              class="px-4 py-2.5 cursor-pointer hover:bg-[#eef4ff] transition-colors border-b border-white-light last:border-b-0 flex justify-between items-center group"
+              [class.bg-[#f9fafb]]="formModel.productId === (prod.id || prod.product_id)"
+            >
+              <div>
+                <div class="text-sm font-bold text-dark-bold group-hover:text-[var(--app-color-primary)] transition-colors">{{ prod.name || prod.product_name }}</div>
+                <div class="text-xs text-secondary-normal mt-0.5"><i class="fa fa-barcode mr-1 opacity-50"></i>{{ prod.sku || prod.itemNo || ('ID:' + (prod.id || prod.product_id)) }}</div>
+              </div>
+              <div *ngIf="formModel.productId === (prod.id || prod.product_id)" class="h-6 w-6 rounded-full bg-[var(--app-color-selectedobj)] text-white flex items-center justify-center">
+                <i class="fa fa-check text-[10px]"></i>
+              </div>
+            </div>
+            <div *ngIf="filteredProductsList.length === 0" class="px-4 py-8 text-sm text-center text-gray-border flex flex-col items-center">
+              <i class="fa fa-search text-2xl mb-2 opacity-50"></i>
+              No products found matching "{{ productSearchTerm }}"
+            </div>
+          </div>
+        </div>
+
+        <!-- Product Variant ID -->
+        <div>
+          <label class="mb-1.5 block text-sm">
+            Product Variant
+          </label>
+          <ng-container *ngIf="availableVariants.length > 0; else manualVariantInput">
+            <select
+              [(ngModel)]="formModel.variantId"
+              (ngModelChange)="onVariantSelect($event)"
+              class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+            >
+              <option [ngValue]="undefined">Base / All</option>
+              <option *ngFor="let variants of availableVariants" [ngValue]="variants.id || variants.variant_id">
+                {{ variants.name || variants.variant_name }}
+              </option>
+            </select>
+          </ng-container>
+          <ng-template #manualVariantInput>
+            <input
+              type="number"
+              [(ngModel)]="formModel.variantId"
+              placeholder="ID (e.g. 5)"
+              class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+            />
+          </ng-template>
+        </div>
+        
+        <!-- Contract Price -->
+        <div>
+          <label class="mb-1.5 block text-sm">
+            Contract Price <span class="text-red-crimson">*</span>
+          </label>
+          <div class="relative">
+            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-sm">$</span>
+            <input
+              type="number"
+              step="0.01"
+              [(ngModel)]="formModel.contractPrice"
+              placeholder="0.00"
+              class="h-10 w-full rounded-lg border border-white-light bg-white pl-7 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+            />
+          </div>
+        </div>
+
+        <!-- Minimum Quantity -->
+        <div>
+          <label class="mb-1.5 block text-sm">
+            Min Quantity
+          </label>
+          <input
+            type="number"
+            step="1"
+            [(ngModel)]="formModel.minQty"
+            placeholder="e.g. 10"
+            class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+          />
+        </div>
+
+        <!-- Discount Percentage -->
+        <div>
+          <label class="mb-1.5 block text-sm">
+            Discount (%)
+          </label>
+          <div class="relative">
+            <input
+              type="number"
+              step="0.01"
+              [(ngModel)]="formModel.discountPct"
+              placeholder="e.g. 5"
+              class="h-10 w-full rounded-lg border border-white-light bg-white pl-3 pr-7 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+            />
+            <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-border text-sm">%</span>
+          </div>
+        </div>
+
+        <!-- Valid From -->
+        <div>
+          <label class="mb-1.5 block text-sm">
+            Valid From <span class="text-red-crimson">*</span>
+          </label>
+          <input
+            type="date"
+            [(ngModel)]="formModel.validFrom"
+            class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+          />
+        </div>
+
+        <!-- Valid To -->
+        <div>
+          <label class="mb-1.5 block text-sm">
+            Valid To <span class="text-red-crimson">*</span>
+          </label>
+          <input
+            type="date"
+            [(ngModel)]="formModel.validTo"
+            class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+          />
+        </div>
+
+        <!-- Active Status -->
+        <div>
+          <label class="mb-1.5 block text-sm">
+            Active Status
+          </label>
+          <select
+            [(ngModel)]="formModel.status"
+            class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+          >
+            <option value="ACTIVE">True (Active)</option>
+            <option value="INACTIVE">False (Inactive)</option>
+          </select>
+        </div>
+
+        <!-- Notes -->
+        <div class="md:col-span-2">
+          <label class="mb-1.5 block text-sm">
+            Notes
+          </label>
+          <input
+            type="text"
+            [(ngModel)]="formModel.validityNote"
+            placeholder="e.g. Special bulk purchasing agreement"
+            class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+          />
+        </div>
+        
+        <!-- Add Button -->
+        <div class="flex items-end">
+          <button
+            type="button"
+            (click)="addToList()"
+            class="h-10 w-full rounded-lg font-semibold text-[var(--app-color-selectedobj)] border border-[var(--app-color-selectedobj)] hover:bg-[#eef4ff] transition-colors flex items-center justify-center gap-2"
+          >
+            <i [class]="editingIndex >= 0 ? 'fa fa-check' : 'fa fa-plus'"></i>
+            <span>{{ editingIndex >= 0 ? 'Update Item' : 'Add to List' }}</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Section Title: Table -->
+    <div class="border-y border-white-light px-5 py-4 bg-gray-light3/30" *ngIf="pendingContracts.length > 0">
+      <div class="flex items-center gap-2">
+        <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#eef4ff] text-[var(--app-color-primary)]">
+          <i class="fa fa-list text-xs"></i>
+        </div>
+        <h3 class="text-dark-bold-lg">
+          Pending Contracts ({{ pendingContracts.length }})
+        </h3>
+      </div>
+    </div>
+
+    <!-- Table Body -->
+    <div *ngIf="pendingContracts.length > 0" class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-white border-b border-white-light text-gray-border uppercase text-[11px] font-bold tracking-wider">
+          <tr>
+            <th class="px-5 py-3 text-left">Product</th>
+            <th class="px-5 py-3 text-left">Price</th>
+            <th class="px-5 py-3 text-left">Validity</th>
+            <th class="px-5 py-3 text-center">Status</th>
+            <th class="px-5 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white-light">
+          <tr *ngFor="let item of pendingContracts; let i = index" class="hover:bg-gray-light3/20 transition-colors" [class.bg-[#eef4ff]]="editingIndex === i">
+            <td class="px-5 py-3">
+              <div class="font-bold text-dark-bold">{{ item.productName }}</div>
+              <div class="text-[11px] text-secondary-normal mt-0.5">
+                {{ item.sku }} <span *ngIf="item.variantId" class="ml-1 text-[var(--app-color-selectedobj)]">({{ item.variant }})</span>
+                <span *ngIf="item.id" class="ml-1 rounded bg-gray-light3 px-1 text-[9px]">EXISTING</span>
+              </div>
+            </td>
+            <td class="px-5 py-3">
+              <div class="font-bold text-dark-bold">${{ item.contractPrice | number:'1.2-2' }}</div>
+              <div class="text-[11px] text-secondary-normal mt-0.5">Min: {{ item.minQty }}</div>
+            </td>
+            <td class="px-5 py-3 text-xs">
+              <div class="text-dark-bold">{{ item.validFrom }}</div>
+              <div class="text-secondary-normal">to {{ item.validTo }}</div>
+            </td>
+            <td class="px-5 py-3 text-center">
+              <span
+                class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                [ngClass]="{
+                  'bg-[#dcfae6] text-[#067647]': item.status === 'ACTIVE',
+                  'bg-[#fefce8] text-[#ca8a04]': item.status === 'EXPIRING',
+                  'bg-[#fef2f2] text-[#dc2626]': item.status === 'INACTIVE'
+                }"
+              >
+                {{ item.status }}
+              </span>
+            </td>
+            <td class="px-5 py-3 text-right">
+              <button (click)="editListItem(i)" class="h-8 w-8 rounded text-gray hover:text-[var(--app-color-selectedobj)] hover:bg-gray-light3 transition-colors mx-1" title="Edit">
+                <i class="fa fa-pencil"></i>
+              </button>
+              <button (click)="removeListItem(i)" class="h-8 w-8 rounded text-gray hover:text-red-crimson hover:bg-[#fef2f2] transition-colors" title="Remove">
+                <i class="fa fa-trash"></i>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Empty Table State -->
+    <div *ngIf="pendingContracts.length === 0" class="p-8 text-center border-t border-white-light">
+      <div class="inline-flex h-12 w-12 items-center justify-center rounded-full bg-gray-light3 text-gray-border mb-3">
+        <i class="fa fa-shopping-cart text-xl"></i>
+      </div>
+      <p class="text-dark-bold font-semibold">No contracts added yet</p>
+      <p class="text-sm text-secondary-normal mt-1">Select a product and configure details above, then click 'Add to List'.</p>
+    </div>
+
+    <!-- Footer -->
+    <div class="flex items-center justify-end gap-3 border-t border-white-light bg-gray-light3/50 px-5 py-4">
+      <button
+        type="button"
+        (click)="goBack()"
+        class="inline-flex h-10 items-center rounded-lg border border-white-light px-6 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        (click)="saveAllContracts()"
+        [disabled]="isSubmitting || pendingContracts.length === 0 && deletedContractIds.length === 0"
+        class="btn-submit gap-2 rounded-xl shadow-sm hover:-translate-y-0.5 hover:shadow-xl px-6 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+      >
+        <i [class]="isSubmitting ? 'fa fa-spinner fa-spin' : 'fa fa-save'"></i>
+        <span>{{ isSubmitting ? 'Saving Contracts...' : 'Save All Contracts' }}</span>
+      </button>
+    </div>
+  </div>
+</section>

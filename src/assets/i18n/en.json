@@ -29,6 +29,8 @@
   },
   "BUSINESS_PARTNER": {
     "CREATE_NEW_BUSINESS_PARTNER": "Create New Business Partner",
+    "UPDATE_BUSINESS_PARTNER": "Update Business Partner",
+    "UPDATE_DESCRIPTION": "Update business partner details, financial configuration, contacts, and addresses.",
     "ONBOARD_DESCRIPTION": "Complete the steps below to onboard a new entity into the ERP ledger.",
     "BASIC_INFO_STEP": "Basic Info",
     "FINANCIAL_STEP": "Financial",

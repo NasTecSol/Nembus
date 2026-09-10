@@ -1,3 +1,4 @@
+import { forkJoin, Observable } from 'rxjs';
 import { Component } from '@angular/core';
 import { Router } from '@angular/router';
 import { countries } from '../../../../utils/country-codes';
@@ -13,11 +14,53 @@ import { environment } from '../../../../../environments/environment';
   templateUrl: './add-supplier.component.html',
 })
 export class AddSupplierComponent {
+
+  // Price Contract State
+  public productsList: any[] = [];
+  public availableVariants: any[] = [];
+  public productSearchTerm: string = '';
+  public showProductDropdown: boolean = false;
+  public pendingContracts: any[] = [];
+  public editingIndex: number = -1;
+  public formModel: any = {
+    productId: undefined,
+    productName: '',
+    sku: '',
+    variantId: undefined,
+    variant: '',
+    contractPrice: null,
+    discountPct: 0,
+    minQty: 1,
+    validFrom: '',
+    validTo: '',
+    validityNote: '',
+    status: 'ACTIVE'
+  };
+
+  get filteredProducts() {
+    const term = (this.productSearchTerm || '').toLowerCase().trim();
+    if (!term) return this.productsList.slice(0, 50);
+    return this.productsList.filter((p: any) => 
+      (p.name || p.product_name || '').toLowerCase().includes(term) || 
+      (p.sku || p.itemNo || '').toLowerCase().includes(term)
+    ).slice(0, 50);
+  }
+
+  clearProductSearch(): void {
+    this.productSearchTerm = '';
+    this.formModel.productId = undefined;
+    this.formModel.productName = '';
+    this.formModel.sku = '';
+    this.formModel.variantId = undefined;
+    this.formModel.variant = '';
+    this.availableVariants = [];
+  }
   private readonly baseUrl = environment.baseUrl;
   public countries: any[] = countries;
   public selectedDialCode: string = '+966';
 
   public currentStep: number = 1;
+  public partnerId: number | null = null;
 
   // Basic Info
   public partnerName: string = '';
@@ -35,7 +78,6 @@ export class AddSupplierComponent {
   // Financial
   public baseCurrency: string = 'SAR - Saudi Riyal';
   public creditLimit: number = 0;
-  public initialBalance: number = 0;
   public paymentTermsId: number | null = null;
   public paymentTermsList: any[] = [];
 
@@ -63,6 +105,7 @@ export class AddSupplierComponent {
 
   public isSubmitting: boolean = false;
   public errors: any = {};
+  public validationAttempted: boolean = false;
 
   constructor(
     private location: Location,
@@ -71,7 +114,7 @@ export class AddSupplierComponent {
     private router: Router
   ) {}
 
-  ngOnInit() {
+  ngOnInit(): void {
     this.loadOrganizationId();
   }
 
@@ -113,9 +156,10 @@ export class AddSupplierComponent {
   }
 
   validateStep1(): boolean {
+    this.validationAttempted = true;
     this.errors = {};
 
-    if (!this.partnerName || !this.partnerName.trim()) {
+    if (!this.partnerName?.trim()) {
       this.errors.partnerName = 'BUSINESS_PARTNER.ERRORS.PARTNER_NAME_REQUIRED';
     }
 
@@ -123,7 +167,7 @@ export class AddSupplierComponent {
       this.errors.partnerRole = 'BUSINESS_PARTNER.ERRORS.PARTNER_ROLE_REQUIRED';
     }
 
-    if (!this.code || !this.code.trim()) {
+    if (!this.code?.trim()) {
       this.errors.code = 'BUSINESS_PARTNER.ERRORS.CODE_REQUIRED';
     }
 
@@ -131,97 +175,104 @@ export class AddSupplierComponent {
   }
 
   validateStep2(): boolean {
+    this.validationAttempted = true;
     this.errors = {};
+    return true;
+  }
 
-    if (!this.baseCurrency) {
-      this.errors.baseCurrency =
-        'BUSINESS_PARTNER.ERRORS.BASE_CURRENCY_REQUIRED';
+
+  goToStep(step: number) {
+    if (step === this.currentStep) return;
+
+    if (step === 4) {
+      
+        if (!this.validateStep1()) {
+          this.toasty.error('Please complete Basic Information first');
+          this.currentStep = 1;
+          return;
+        }
+        if (!this.validateStep2()) {
+          this.toasty.error('Please complete Financial Information first');
+          this.currentStep = 2;
+          return;
+        }
+        if (!this.validateStep3()) {
+          this.toasty.error('Please complete Contact & Address first');
+          this.currentStep = 3;
+          return;
+        }
+        // If all valid, create draft and go to 4
+        this.saveSupplierDraft(4);
+        return;
+      }
+    
+    this.currentStep = step;
+    this.clearValidationErrors();
+
+    if (step === 4) {
+      this.loadProductsIfNeeded();
     }
-
-    return Object.keys(this.errors).length === 0;
   }
 
   nextStep() {
     if (this.currentStep === 1) {
       if (!this.validateStep1()) {
-        this.toasty.error('Please fill in all required fields');
+        this.toasty.error('Please fill in all required fields in Basic Info');
         return;
       }
     } else if (this.currentStep === 2) {
       if (!this.validateStep2()) {
-        this.toasty.error('Please fill in all required fields');
+        this.toasty.error('Please fill in all required fields in Financial Info');
         return;
       }
+    } else if (this.currentStep === 3) {
+      if (!this.validateStep3()) {
+        this.toasty.error('Please fill in all required fields in Contact & Address');
+        return;
+      }
+      this.saveSupplierDraft(4);
+      return;
     }
 
-    if (this.currentStep < 3) {
+    if (this.currentStep < 4) {
       this.currentStep++;
+      this.clearValidationErrors();
     }
   }
 
   prevStep() {
     if (this.currentStep > 1) {
       this.currentStep--;
+      this.clearValidationErrors();
     }
   }
 
-  validateStep3(): boolean {
+  private clearValidationErrors(): void {
     this.errors = {};
-
-    if (!this.firstName || !this.firstName.trim()) {
-      this.errors.firstName = 'BUSINESS_PARTNER.ERRORS.FIRST_NAME_REQUIRED';
-    }
-
-    if (!this.phone) {
-      this.errors.phone = 'BUSINESS_PARTNER.ERRORS.PHONE_REQUIRED';
-    }
-
-    if (!this.addressName || !this.addressName.trim()) {
-      this.errors.addressName = 'BUSINESS_PARTNER.ERRORS.ADDRESS_NAME_REQUIRED';
-    }
-
-    if (!this.street || !this.street.trim()) {
-      this.errors.street = 'BUSINESS_PARTNER.ERRORS.STREET_REQUIRED';
-    }
-
-    if (!this.city || !this.city.trim()) {
-      this.errors.city = 'BUSINESS_PARTNER.ERRORS.CITY_REQUIRED';
-    }
-
-    return Object.keys(this.errors).length === 0;
+    this.validationAttempted = false;
   }
 
-  saveSupplier() {
-    if (!this.validateStep3()) {
-      return;
-    }
-
-    this.isSubmitting = true;
-
-    const payload = {
-      addresses: [
-        {
-          address_name: this.addressName || 'Headquarters',
-          address_type: 'both',
-          city: this.city,
-          country_code: 'SA',
-          is_default: this.isDefaultAddress,
-          state: this.stateRegion,
-          street: this.street,
-          zip_code: this.zipCode,
-        },
-      ],
+  private buildBusinessPartnerPayload() {
+    return {
+      addresses: [{
+        address_name: this.addressName || 'Headquarters',
+        address_type: 'both',
+        city: this.city,
+        country_code: 'SA',
+        is_default: this.isDefaultAddress,
+        state: this.stateRegion,
+        street: this.street,
+        zip_code: this.zipCode,
+      }],
       code: this.code,
-      contacts: [
-        {
-          email: this.email,
-          first_name: this.firstName,
-          is_primary: true,
-          last_name: this.lastName,
-          phone: this.phone ? this.selectedDialCode + this.phone : '',
-          position: this.position,
-        },
-      ],
+      contacts: [{
+        email: this.email,
+        first_name: this.firstName,
+        is_primary: true,
+        last_name: this.lastName,
+        phone: this.phone ? this.selectedDialCode + this.phone : '',
+        position: this.position,
+      }],
       credit_limit: this.creditLimit.toString(),
       currency_code: this.baseCurrency.substring(0, 3).trim(),
       is_active: this.isActive,
@@ -233,22 +284,240 @@ export class AddSupplierComponent {
       sales_rep_user_id: 2,
       tax_id: this.taxId,
     };
+  }
 
-    this.http.post(`${this.baseUrl}/api/business-partners`, payload).subscribe({
-      next: () => {
-        this.toasty.success('BUSINESS_PARTNER.CREATED_SUCCESSFULLY');
+  private saveBusinessPartner(): Observable<any> {
+    const payload = this.buildBusinessPartnerPayload();
+
+    if (this.partnerId) {
+      return this.http.put<any>(
+        `${this.baseUrl}/api/business-partners/${this.partnerId}`,
+        payload
+      );
+    }
+
+    return this.http.post<any>(
+      `${this.baseUrl}/api/business-partners`,
+      payload
+    );
+  }
+
+  saveSupplierDraft(targetStep: number): void {
+    this.isSubmitting = true;
+
+    this.saveBusinessPartner().subscribe({
+      next: (res) => {
+        if (!this.partnerId) {
+          this.partnerId = res.data?.id || res.id;
+        }
+
+        this.currentStep = targetStep;
+        this.clearValidationErrors();
+
+        if (targetStep === 4) {
+          this.loadProductsIfNeeded();
+        }
+
         this.isSubmitting = false;
-        this.goBack();
       },
       error: (err) => {
-        console.error('Failed to create business partner:', err);
-        this.toasty.error('BUSINESS_PARTNER.ERRORS.CREATION_FAILED');
+        console.error('Failed to save business partner:', err);
+        this.toasty.error(
+          this.partnerId
+            ? 'Failed to update business partner'
+            : 'BUSINESS_PARTNER.ERRORS.CREATION_FAILED'
+        );
         this.isSubmitting = false;
       },
     });
   }
 
+  validateStep3(): boolean {
+    this.validationAttempted = true;
+    this.errors = {};
+
+    if (!this.firstName?.trim()) {
+      this.errors.firstName = 'BUSINESS_PARTNER.ERRORS.FIRST_NAME_REQUIRED';
+    }
+
+    if (!this.addressName?.trim()) {
+      this.errors.addressName = 'BUSINESS_PARTNER.ERRORS.ADDRESS_NAME_REQUIRED';
+    }
+
+    // Phone, street, and city are optional based on API schema
+    return Object.keys(this.errors).length === 0;
+  }
+
+  saveSupplier(): void {
+    if (!this.partnerId) {
+      this.toasty.error('Business Partner must be saved first.');
+      return;
+    }
+
+    this.isSubmitting = true;
+
+    this.saveBusinessPartner().subscribe({
+      next: () => {
+        if (this.pendingContracts.length === 0) {
+          this.finishSupplierSave();
+          return;
+        }
+
+        const requests = this.pendingContracts.map((contract) =>
+          this.http.post(
+            `${this.baseUrl}/api/bp-price-contracts`,
+            this.buildContractPayload(contract)
+          )
+        );
+
+        forkJoin(requests).subscribe({
+          next: () => {
+            this.toasty.success(
+              'Supplier and Price Contracts saved successfully!'
+            );
+            this.isSubmitting = false;
+            this.goBack();
+          },
+          error: (err) => {
+            console.error('Failed to save price contracts:', err);
+            this.toasty.error('Failed to save price contracts');
+            this.isSubmitting = false;
+          },
+        });
+      },
+      error: (err) => {
+        console.error('Failed to update business partner:', err);
+        this.toasty.error('Failed to update business partner');
+        this.isSubmitting = false;
+      },
+    });
+  }
+
+  private buildContractPayload(item: any) {
+    return {
+      organization_id: parseInt(this.orgId, 10),
+      partner_id: this.partnerId,
+      product_id: item.productId,
+      product_variant_id: item.variantId ? Number(item.variantId) : null,
+      contract_price: Number(item.contractPrice),
+      discount_percentage: Number(item.discountPct) || 0,
+      min_quantity: Number(item.minQty) || 1,
+      valid_from: item.validFrom,
+      valid_to: item.validTo,
+      is_active: item.status === 'ACTIVE' || item.status === 'EXPIRING',
+      notes: item.validityNote || '',
+    };
+  }
+
+  private finishSupplierSave(): void {
+    this.toasty.success('Supplier saved successfully without contracts.');
+    this.isSubmitting = false;
+    this.goBack();
+  }
+
+  finishWithoutContract() {
+    this.saveSupplier();
+  }
+
   cancel() {
     this.goBack();
   }
+  private loadProductsIfNeeded(): void {
+    if (this.productsList.length > 0) {
+      return;
+    }
+
+    this.loadProducts();
+  }
+
+  loadProducts(): void {
+    const orgId = this.orgId || '1';
+    this.http.get<any>(`${this.baseUrl}/api/products/master-catalog`, {
+      params: { organization_id: orgId }
+    }).subscribe({
+      next: (res) => {
+        const list = res.data?.data || res.data || res.products || res.items || res;
+        this.productsList = Array.isArray(list) ? list : [];
+      }
+    });
+  }
+
+  onProductSelect(productIdStr: any): void {
+    const productId = Number(productIdStr);
+    const found = this.productsList.find((p: any) => p.id === productId || p.product_id === productId);
+    if (found) {
+      this.formModel.productId = found.id || found.product_id;
+      this.formModel.productName = found.name || found.product_name;
+      this.formModel.sku = found.sku || found.itemNo || '';
+      this.availableVariants = found.variants || []; 
+      this.formModel.variantId = undefined;
+      this.showProductDropdown = false;
+      this.productSearchTerm = `${this.formModel.productName} (${this.formModel.sku})`;
+    } else { 
+      this.availableVariants = []; 
+      this.formModel.variantId = undefined; 
+      this.showProductDropdown = false;
+    }
+  }
+
+  onVariantSelect(variantIdStr: any): void {
+    if (!variantIdStr) { this.formModel.variant = 'Base'; return; }
+    const variantId = Number(variantIdStr);
+    const found = this.availableVariants.find((v: any) => v.id === variantId || v.variant_id === variantId);
+    if (found) this.formModel.variant = found.name || found.variant_name;
+  }
+
+  addToList(): void {
+    if (!this.formModel.productId || this.formModel.contractPrice === null || !this.formModel.validFrom || !this.formModel.validTo) {
+      this.toasty.error('Please fill required fields (Product, Price, Dates)'); 
+      return;
+    }
+    const itemToSave = { ...this.formModel };
+    if (this.editingIndex >= 0) { 
+      this.pendingContracts[this.editingIndex] = itemToSave; 
+      this.toasty.success('Updated item');
+    } else { 
+      this.pendingContracts.push(itemToSave); 
+    }
+    this.resetContractForm();
+  }
+
+  editListItem(index: number): void {
+    this.editingIndex = index; 
+    this.formModel = { ...this.pendingContracts[index] };
+    this.productSearchTerm = `${this.formModel.productName} (${this.formModel.sku})`;
+    const found = this.productsList.find((p: any) => p.id === this.formModel.productId || p.product_id === this.formModel.productId);
+    if (found) this.availableVariants = found.variants || [];
+  }
+
+  removeListItem(index: number): void {
+    this.pendingContracts.splice(index, 1);
+    if (this.editingIndex === index) this.resetContractForm(); 
+    else if (this.editingIndex > index) this.editingIndex--;
+  }
+
+  private createEmptyContract() {
+    return {
+      productId: undefined,
+      productName: '',
+      sku: '',
+      variantId: undefined,
+      variant: '',
+      contractPrice: null,
+      discountPct: 0,
+      minQty: 1,
+      validFrom: '',
+      validTo: '',
+      validityNote: '',
+      status: 'ACTIVE',
+    };
+  }
+
+  resetContractForm(): void {
+    this.editingIndex = -1;
+    this.formModel = this.createEmptyContract();
+    this.productSearchTerm = '';
+    this.availableVariants = [];
+  }
+
 }
