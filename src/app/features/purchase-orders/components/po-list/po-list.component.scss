@@ -605,8 +605,9 @@
 // RIGHT SIDE DETAIL DRAWER / OVERLAY
 // ═══════════════════════════════════════════════════════════════════
 .po-detail-drawer {
-  width: 540px;
-  max-width: 100%;
+  width: 660px;
+  min-width: 520px;
+  max-width: 58%;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 14px;
@@ -615,7 +616,8 @@
   flex-direction: column;
   position: sticky;
   top: 16px;
-  max-height: calc(100vh - 100px);
+  height: calc(100vh - 40px);
+  max-height: calc(100vh - 40px);
   overflow: hidden;
 }
 
@@ -680,9 +682,28 @@
 .po-drawer-body {
   padding: 18px 20px;
   overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 18px;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 #f8fafc;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: #f8fafc;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+    &:hover {
+      background: #94a3b8;
+    }
+  }
 }
 
 // ZATCA Ready Banner
@@ -833,20 +854,23 @@
   border-radius: 12px;
   overflow: hidden;
   background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
 .po-items-section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: 14px 18px;
   background: #f8fafc;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .po-items-title {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.6px;
   color: #0f172a;
@@ -854,35 +878,62 @@
 
 .po-items-currency-note {
   font-size: 11px;
-  color: #94a3b8;
+  color: #64748b;
   font-weight: 600;
 }
 
 .po-items-table-wrap {
   overflow-x: auto;
+  overflow-y: auto;
+  min-height: 200px;
+  max-height: 460px;
+  width: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #f1f5f9;
+
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  &::-webkit-scrollbar-track {
+    background: #f1f5f9;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+    &:hover {
+      background: #94a3b8;
+    }
+  }
 }
 
 .po-lines-table,
 .po-items-table {
   width: 100%;
+  min-width: 600px;
   border-collapse: collapse;
 
   thead th {
     background: #f8fafc;
-    color: #64748b;
-    font-size: 10px;
+    color: #475569;
+    font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.5px;
-    padding: 10px 12px;
-    border-bottom: 1px solid #e2e8f0;
+    padding: 12px 14px;
+    border-bottom: 2px solid #e2e8f0;
     text-transform: uppercase;
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+    z-index: 5;
   }
 
   tbody td {
-    padding: 10px 12px;
+    padding: 12px 14px;
     border-bottom: 1px solid #f1f5f9;
-    font-size: 12px;
+    font-size: 13px;
     vertical-align: middle;
+    background: #ffffff;
   }
 
   tbody tr:last-child td {
