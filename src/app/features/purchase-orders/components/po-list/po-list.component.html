@@ -325,7 +325,7 @@
           <!-- Order Line Items Table -->
           <div class="po-items-section">
             <div class="po-items-section-header">
-              <h3 class="po-items-title">ORDER LINE ITEMS ({{ selectedOrder.items?.length || 0 }})</h3>
+              <h3 class="po-items-title">ORDER LINE ITEMS ({{ selectedOrder.items.length }})</h3>
               @if (isLoadingLines) {
                 <span class="text-xs text-indigo-600 font-semibold flex items-center gap-1">
                   <i class="fa fa-spinner fa-spin"></i> Fetching lines...
