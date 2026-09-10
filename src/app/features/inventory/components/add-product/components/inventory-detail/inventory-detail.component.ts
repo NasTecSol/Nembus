@@ -31,7 +31,7 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
   errorMessage = "";
   successMessage = "";
   hasVariants = false;
-  defaultVariantImage = "/images/products/image-1.png";
+  defaultVariantImage = "assets/images/products/image-1.png";
   productVariants: ProductVariantOption[] = [];
   selectedVariantCards: ProductVariantOption[] = [];
   private variantsSub?: Subscription;
