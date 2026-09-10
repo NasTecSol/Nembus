@@ -59,7 +59,7 @@ export interface GoodsReceiptRecord {
 @Component({
   selector: 'app-goods-receipts-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule, RouterLink, RouterModule],
+  imports: [CommonModule, FormsModule, TranslateModule, RouterModule],
   templateUrl: './goods-receipts-list.component.html',
   styleUrl: './goods-receipts-list.component.scss'
 })
