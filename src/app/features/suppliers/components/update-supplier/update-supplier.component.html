@@ -1,0 +1,799 @@
+<section class="animate-fade-in space-y-6 px-2 md:px-6 pb-10">
+  <!-- ═══ PAGE HEADER ════════════════════════════════════════════════════ -->
+  <div class="flex flex-col flex-wrap mt-1 justify-between gap-1">
+    <div class="flex items-center gap-3">
+      <button
+        (click)="cancel()"
+        type="button"
+        class="flex h-9 w-9 items-center justify-center rounded-lg border border-white-light bg-white text-gray-500 hover:bg-gray-100 transition-colors shadow-sm"
+        title="Back to Supplier List"
+      >
+        <i class="fa fa-arrow-left text-sm"></i>
+      </button>
+      <div>
+        <h2 class="text-xl md:text-2xl font-bold text-dark-bold flex items-center gap-2">
+          {{ "BUSINESS_PARTNER.UPDATE_BUSINESS_PARTNER" | translate }}
+          <span *ngIf="partnerName" class="text-sm font-normal text-secondary-normal">({{ partnerName }})</span>
+        </h2>
+        <p class="text-sm text-secondary-normal">
+          {{ "BUSINESS_PARTNER.UPDATE_DESCRIPTION" | translate }}
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ LOADING STATE ═══════════════════════════════════════════════════ -->
+  <div *ngIf="isLoading" class="flex flex-col items-center justify-center py-24 space-y-3 bg-white rounded-2xl border border-white-light custom-shadow">
+    <i class="fa fa-circle-notch fa-spin text-4xl text-[var(--app-color-selectedobj)]"></i>
+    <p class="text-sm font-medium text-secondary-normal">Loading business partner details...</p>
+  </div>
+
+  <ng-container *ngIf="!isLoading">
+    <!-- ═══ STEPPER INDICATOR ══════════════════════════════════════════════ -->
+    <div class="overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow">
+      <div class="flex items-center px-5 py-4">
+        <div class="flex flex-1 items-center justify-center">
+          <!-- Step 1 -->
+          <div class="flex items-center cursor-pointer group" (click)="goToStep(1)">
+            <div
+              class="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold transition-colors border-2"
+              [ngClass]="currentStep === 1
+                ? 'border-[var(--app-color-selectedobj)] text-[var(--app-color-selectedobj)] bg-white'
+                : 'bg-[var(--app-color-selectedobj)] border-[var(--app-color-selectedobj)] text-white'"
+            >
+              <i *ngIf="currentStep > 1" class="fa fa-check"></i>
+              <span *ngIf="currentStep === 1">1</span>
+            </div>
+            <span
+              class="ml-2 text-sm font-semibold transition-colors"
+              [ngClass]="currentStep === 1
+                ? 'text-[var(--app-color-selectedobj)]'
+                : 'text-dark-bold'"
+            >
+              Business Partner Info
+            </span>
+          </div>
+
+          <div
+            class="h-px w-16 mx-4 transition-colors"
+            [ngClass]="currentStep > 1 ? 'bg-[var(--app-color-selectedobj)]' : 'bg-white-light'"
+          ></div>
+
+          <!-- Step 2 -->
+          <div class="flex items-center cursor-pointer group" (click)="goToStep(2)">
+            <div
+              class="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold transition-colors border-2"
+              [ngClass]="currentStep === 2
+                ? 'border-[var(--app-color-selectedobj)] text-[var(--app-color-selectedobj)] bg-white'
+                : 'bg-gray-light3 border-gray-light3 text-gray group-hover:border-[var(--app-color-selectedobj)] group-hover:text-[var(--app-color-selectedobj)]'"
+            >
+              <span>2</span>
+            </div>
+            <span
+              class="ml-2 text-sm font-semibold transition-colors"
+              [ngClass]="currentStep === 2
+                ? 'text-[var(--app-color-selectedobj)]'
+                : 'text-gray group-hover:text-dark-bold'"
+            >
+              Contact & Addresses
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ STEP 1: BASIC INFORMATION ════════════════════════════════════════ -->
+    <div *ngIf="currentStep === 1" class="space-y-6">
+    <div
+      class="animate-fade-in overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow"
+    >
+      <div class="border-b border-white-light px-5 py-4">
+        <div class="flex items-center gap-2">
+          <div
+            class="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--app-color-selectedobj)]/10 text-[var(--app-color-selectedobj)]"
+          >
+            <i class="fa fa-info-circle text-xs"></i>
+          </div>
+          <h3 class="text-dark-bold-lg">
+            {{ "BUSINESS_PARTNER.BASIC_INFORMATION" | translate }}
+          </h3>
+        </div>
+      </div>
+
+      <div class="p-5">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <!-- Partner Name -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.PARTNER_NAME" | translate }}
+              <span class="text-red-crimson">*</span>
+            </label>
+            <input
+              type="text"
+              name="partnerName"
+              [(ngModel)]="partnerName"
+              [placeholder]="'BUSINESS_PARTNER.PARTNER_NAME_PLACEHOLDER' | translate"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            />
+          </div>
+
+          <!-- Organization ID -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.ORGANIZATION_ID" | translate }}
+            </label>
+            <input
+              type="text"
+              name="orgId"
+              [(ngModel)]="orgId"
+              disabled
+              class="h-10 w-full rounded-lg border border-white-light bg-gray-light3 px-3 text-sm text-dark-bold cursor-not-allowed outline-none"
+            />
+          </div>
+
+          <!-- Partner Role -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.PARTNER_ROLE" | translate }}
+              <span class="text-red-crimson">*</span>
+            </label>
+            <select
+              name="partnerRole"
+              [(ngModel)]="partnerRole"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            >
+              <option value="" disabled>
+                {{ "BUSINESS_PARTNER.SELECT_ROLE" | translate }}
+              </option>
+              <option *ngFor="let role of availableRoles" [value]="role">
+                {{ "BUSINESS_PARTNER." + role | translate }}
+              </option>
+            </select>
+          </div>
+
+          <!-- Code -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.CODE" | translate }}
+              <span class="text-red-crimson">*</span>
+            </label>
+            <input
+              type="text"
+              name="code"
+              [(ngModel)]="code"
+              [placeholder]="'BUSINESS_PARTNER.CODE_PLACEHOLDER' | translate"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            />
+          </div>
+
+          <!-- Tax ID -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.TAX_ID" | translate }}
+            </label>
+            <div class="relative">
+              <i
+                class="fa fa-id-card pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs"
+              ></i>
+              <input
+                type="text"
+                name="taxId"
+                [(ngModel)]="taxId"
+                [placeholder]="'BUSINESS_PARTNER.OPTIONAL' | translate"
+                class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] pl-8 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+              />
+            </div>
+          </div>
+
+          <!-- Status -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              Status
+            </label>
+            <select
+              name="isActive"
+              [(ngModel)]="isActive"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            >
+              <option [ngValue]="true">Active</option>
+              <option [ngValue]="false">Inactive</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Financial Details -->
+    <div
+      class="animate-fade-in overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow mt-6"
+    >
+      <div class="border-b border-white-light px-5 py-4">
+        <div class="flex items-center gap-2">
+          <div
+            class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#fef3f2] text-red-crimson"
+          >
+            <i class="fa fa-money text-xs"></i>
+          </div>
+          <h3 class="text-dark-bold-lg">
+            {{ "BUSINESS_PARTNER.FINANCIAL_DETAILS" | translate }}
+          </h3>
+        </div>
+      </div>
+
+      <div class="p-5">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <!-- Base Currency -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.BASE_CURRENCY" | translate }}
+            </label>
+            <select
+              name="baseCurrency"
+              [(ngModel)]="baseCurrency"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            >
+              <option value="SAR - Saudi Riyal">
+                {{ "BUSINESS_PARTNER.SAR_SAUDI_RIYAL" | translate }}
+              </option>
+            </select>
+          </div>
+
+          <!-- Credit Limit -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.CREDIT_LIMIT" | translate }}
+            </label>
+            <div
+              class="flex h-10 overflow-hidden rounded-lg border border-white-light bg-[#f9fafb] transition-all focus-within:border-[var(--app-color-selectedobj)] focus-within:bg-white"
+            >
+              <span
+                class="flex items-center border-r border-white-light bg-gray-light3 px-3 text-sm text-slate-gray"
+                >SAR</span
+              >
+              <input
+                type="number"
+                name="creditLimit"
+                [(ngModel)]="creditLimit"
+                placeholder="0.00"
+                class="flex-1 bg-transparent px-3 text-sm outline-none"
+              />
+            </div>
+          </div>
+
+          <!-- Payment Terms -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.PAYMENT_TERMS" | translate }}
+            </label>
+            <select
+              name="paymentTermsId"
+              [(ngModel)]="paymentTermsId"
+              (ngModelChange)="onPaymentTermChange($event)"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            >
+              <option [ngValue]="null">
+                {{ "BUSINESS_PARTNER.SELECT_PAYMENT_TERMS" | translate }}
+              </option>
+              <option *ngFor="let term of paymentTermsList" [ngValue]="term.id">
+                {{ term.name }} ({{ term.code }})
+              </option>
+              <option disabled>────────────────────</option>
+              <option [ngValue]="'add_new'">
+                + Add Payment Term
+              </option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+    <!-- ═══ STEP 2: CONTACT & ADDRESSES ══════════════════════════════════════ -->
+    <div *ngIf="currentStep === 2" class="animate-fade-in space-y-6">
+      <!-- 1. CONTACTS CARD -->
+      <div class="overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow">
+        <div class="border-b border-white-light px-5 py-4 bg-gray-light3/30 flex justify-between items-center">
+          <div class="flex items-center gap-2">
+            <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--app-color-blue-light)] text-[var(--app-color-selectedobj)]">
+              <i class="fa fa-users text-xs"></i>
+            </div>
+            <h3 class="text-dark-bold-lg">Contacts</h3>
+          </div>
+          <button
+            (click)="openAddContact()"
+            type="button"
+            class="btn-submit h-9 px-4 rounded-lg font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-sm hover:-translate-y-0.5 transition-all"
+          >
+            <i class="fa fa-plus"></i> Add Contact
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="data-table w-full">
+            <thead style="background-color: var(--app-color-gray-light3);">
+              <tr class="text-left text-[11px] uppercase tracking-[0.06em] font-bold text-slate-gray">
+                <th class="px-5 py-3 text-left">Contact Info</th>
+                <th class="px-5 py-3 text-left">Details</th>
+                <th class="px-5 py-3 text-center">Primary</th>
+                <th class="px-5 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-white-light">
+              <tr *ngFor="let c of partnerContacts" class="text-sm text-dark-bold hoverable-row transition-colors">
+                <td class="px-5 py-3 text-left">
+                  <div class="font-bold">{{ c.first_name }} {{ c.last_name }}</div>
+                  <div class="text-[11px] text-secondary-normal mt-0.5">{{ c.position || 'No position' }}</div>
+                </td>
+                <td class="px-5 py-3 text-left">
+                  <div class="flex items-center gap-2 text-secondary-normal">
+                    <i class="fa fa-envelope w-3 text-gray-border"></i>
+                    <span>{{ c.email || '-' }}</span>
+                  </div>
+                  <div class="flex items-center gap-2 text-secondary-normal mt-0.5">
+                    <i class="fa fa-phone w-3 text-gray-border"></i>
+                    <span>{{ c.phone || '-' }}</span>
+                  </div>
+                </td>
+                <td class="px-5 py-3 text-center">
+                  <button
+                    *ngIf="c.is_primary"
+                    type="button"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#fefce8] text-[#ca8a04] border border-[#fef08a]"
+                    title="Primary Contact"
+                  >
+                    <i class="fa fa-star text-xs"></i>
+                    <span>Primary</span>
+                  </button>
+                  <button
+                    *ngIf="!c.is_primary"
+                    type="button"
+                    (click)="setPrimaryContact(c.id)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-gray-400 hover:bg-[#fefce8] hover:text-[#ca8a04] hover:border-[#fef08a] border border-transparent transition-colors"
+                    title="Set as Primary Contact"
+                  >
+                    <i class="fa fa-star-o text-xs"></i>
+                    <span>Set Primary</span>
+                  </button>
+                </td>
+                <td class="px-5 py-3 text-right">
+                  <button
+                    (click)="openEditContact(c)"
+                    type="button"
+                    class="h-8 w-8 rounded text-gray hover:text-[var(--app-color-selectedobj)] hover:bg-gray-light3 transition-colors mx-1"
+                    title="Edit Contact"
+                  >
+                    <i class="fa fa-pencil"></i>
+                  </button>
+                  <button
+                    (click)="deleteContact(c.id)"
+                    type="button"
+                    class="h-8 w-8 rounded text-gray hover:text-red-crimson hover:bg-[#fef2f2] transition-colors"
+                    title="Delete Contact"
+                  >
+                    <i class="fa fa-trash"></i>
+                  </button>
+                </td>
+              </tr>
+              <tr *ngIf="!isLoadingContacts && partnerContacts.length === 0">
+                <td colspan="4" class="p-8 text-center text-secondary-normal text-sm">
+                  <i class="fa fa-address-book-o text-2xl text-gray-300 block mb-2"></i>
+                  No contacts found. Click <strong>Add Contact</strong> to create one.
+                </td>
+              </tr>
+              <tr *ngIf="isLoadingContacts">
+                <td colspan="4" class="p-8 text-center text-gray-border">
+                  <i class="fa fa-spinner fa-spin text-xl text-[var(--app-color-selectedobj)]"></i>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 2. ADDRESSES CARD -->
+      <div class="overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow">
+        <div class="border-b border-white-light px-5 py-4 bg-gray-light3/30 flex justify-between items-center">
+          <div class="flex items-center gap-2">
+            <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#fef2f2] text-red-crimson">
+              <i class="fa fa-map-marker-alt text-xs"></i>
+            </div>
+            <h3 class="text-dark-bold-lg">Addresses</h3>
+          </div>
+          <button
+            (click)="openAddAddress()"
+            type="button"
+            class="text-xs bg-[#fef2f2] text-red-crimson hover:bg-red-100 font-bold py-2 px-3.5 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm hover:-translate-y-0.5"
+          >
+            <i class="fa fa-plus"></i> Add Address
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="data-table w-full">
+            <thead style="background-color: var(--app-color-gray-light3);">
+              <tr class="text-left text-[11px] uppercase tracking-[0.06em] font-bold text-slate-gray">
+                <th class="px-5 py-3 text-left">Address Name</th>
+                <th class="px-5 py-3 text-left">Type</th>
+                <th class="px-5 py-3 text-left">Location Details</th>
+                <th class="px-5 py-3 text-center">Default</th>
+                <th class="px-5 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-white-light">
+              <tr *ngFor="let a of partnerAddresses" class="text-sm text-dark-bold hoverable-row transition-colors">
+                <td class="px-5 py-3 font-bold text-left">{{ a.address_name }}</td>
+                <td class="px-5 py-3 text-left">
+                  <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-gray-100 text-gray-700">
+                    {{ a.address_type === 'bill_to' ? 'Billing' : (a.address_type === 'ship_to' ? 'Shipping' : 'Both') }}
+                  </span>
+                </td>
+                <td class="px-5 py-3 text-left">
+                  <div class="text-dark-bold">{{ a.street || '-' }}</div>
+                  <div class="text-[11px] text-secondary-normal mt-0.5">
+                    {{ a.city }}{{ a.state ? ', ' + a.state : '' }} {{ a.zip_code }} {{ a.country_code }}
+                  </div>
+                </td>
+                <td class="px-5 py-3 text-center">
+                  <button
+                    *ngIf="a.is_default"
+                    type="button"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#dcfae6] text-[#067647] border border-[#abefc6]"
+                    title="Default Address"
+                  >
+                    <i class="fa fa-check text-xs"></i>
+                    <span>Default</span>
+                  </button>
+                  <button
+                    *ngIf="!a.is_default"
+                    type="button"
+                    (click)="setDefaultAddress(a.id)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-gray-400 hover:bg-[#dcfae6] hover:text-[#067647] hover:border-[#abefc6] border border-transparent transition-colors"
+                    title="Set as Default Address"
+                  >
+                    <i class="fa fa-circle-o text-xs"></i>
+                    <span>Set Default</span>
+                  </button>
+                </td>
+                <td class="px-5 py-3 text-right">
+                  <button
+                    (click)="openEditAddress(a)"
+                    type="button"
+                    class="h-8 w-8 rounded text-gray hover:text-[var(--app-color-selectedobj)] hover:bg-gray-light3 transition-colors mx-1"
+                    title="Edit Address"
+                  >
+                    <i class="fa fa-pencil"></i>
+                  </button>
+                  <button
+                    (click)="deleteAddress(a.id)"
+                    type="button"
+                    class="h-8 w-8 rounded text-gray hover:text-red-crimson hover:bg-[#fef2f2] transition-colors"
+                    title="Delete Address"
+                  >
+                    <i class="fa fa-trash"></i>
+                  </button>
+                </td>
+              </tr>
+              <tr *ngIf="!isLoadingAddresses && partnerAddresses.length === 0">
+                <td colspan="5" class="p-8 text-center text-secondary-normal text-sm">
+                  <i class="fa fa-map-marker text-2xl text-gray-300 block mb-2"></i>
+                  No addresses found. Click <strong>Add Address</strong> to create one.
+                </td>
+              </tr>
+              <tr *ngIf="isLoadingAddresses">
+                <td colspan="5" class="p-8 text-center text-gray-border">
+                  <i class="fa fa-spinner fa-spin text-xl text-red-crimson"></i>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ FOOTER ACTIONS ══════════════════════════════════════════════════ -->
+    <div class="flex-box-row-between rounded-2xl border border-white-light bg-white px-5 py-4 custom-shadow">
+      <div>
+        <!-- Back Button (Step 2) -->
+        <button
+          *ngIf="currentStep === 2"
+          type="button"
+          (click)="prevStep()"
+          class="inline-flex h-10 items-center rounded-lg border border-white-light px-5 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3"
+        >
+          {{ "BUSINESS_PARTNER.BACK" | translate }}
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Cancel Button (Both Step 1 and Step 2) -->
+        <button
+          type="button"
+          (click)="cancel()"
+          class="inline-flex h-10 items-center rounded-lg border border-white-light px-5 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3"
+        >
+          {{ "BUSINESS_PARTNER.CANCEL" | translate }}
+        </button>
+
+        <!-- Next Button (Step 1) -->
+        <button
+          *ngIf="currentStep === 1"
+          type="button"
+          (click)="nextStep()"
+          class="btn-submit min-w-[120px] gap-2 rounded-xl shadow-sm hover:-translate-y-0.5 hover:shadow-xl flex items-center justify-center"
+        >
+          <span>{{ "BUSINESS_PARTNER.NEXT" | translate }}</span>
+          <i class="fa fa-arrow-right text-xs"></i>
+        </button>
+
+        <!-- Update Supplier Button (Step 2) -->
+        <button
+          *ngIf="currentStep === 2"
+          type="button"
+          (click)="updateSupplier()"
+          [disabled]="isSubmitting"
+          class="btn-submit min-w-[170px] gap-2 rounded-xl shadow-sm hover:-translate-y-0.5 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60 flex items-center justify-center"
+        >
+          <i [class]="isSubmitting ? 'fa fa-spinner fa-spin' : 'fa fa-save'"></i>
+          <span>
+            {{ isSubmitting ? ('BUSINESS_PARTNER.SAVING' | translate) : 'Update Supplier' }}
+          </span>
+        </button>
+      </div>
+    </div>
+    </ng-container>
+
+  <!-- ═══ CONTACT MODAL ════════════════════════════════════════════════════ -->
+  <div *ngIf="showContactForm" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-fade-in-bg">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden animate-slide-up">
+      <div class="p-6 border-b border-white-light flex justify-between items-center bg-gray-light3/50">
+        <div class="flex items-center gap-3">
+          <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--app-color-blue-light)] text-[var(--app-color-selectedobj)]">
+            <i class="fa fa-user text-lg"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-dark-bold text-lg">{{ editingContactId ? 'Edit Contact' : 'Add New Contact' }}</h3>
+            <p class="text-xs text-secondary-normal">Manage contact person details</p>
+          </div>
+        </div>
+        <button
+          (click)="cancelContactForm()"
+          type="button"
+          class="flex h-10 w-10 items-center justify-center rounded-lg border border-white-light bg-white text-gray-500 hover:bg-gray-100 transition-colors custom-shadow"
+        >
+          <i class="fa fa-times text-lg"></i>
+        </button>
+      </div>
+      <div class="p-6">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
+              First Name <span class="text-red-crimson">*</span>
+            </label>
+            <input
+              type="text"
+              [(ngModel)]="contactForm.first_name"
+              placeholder="First name"
+              class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
+            />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
+              Last Name
+            </label>
+            <input
+              type="text"
+              [(ngModel)]="contactForm.last_name"
+              placeholder="Last name"
+              class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
+            />
+          </div>
+          <div class="col-span-2">
+            <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
+              Email
+            </label>
+            <input
+              type="email"
+              [(ngModel)]="contactForm.email"
+              placeholder="email@example.com"
+              class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
+            />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
+              Phone
+            </label>
+            <input
+              type="text"
+              [(ngModel)]="contactForm.phone"
+              placeholder="Phone number"
+              class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
+            />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
+              Position
+            </label>
+            <input
+              type="text"
+              [(ngModel)]="contactForm.position"
+              placeholder="e.g. Sales Manager"
+              class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
+            />
+          </div>
+          <div class="col-span-2 flex items-center gap-2 mt-2">
+            <input
+              type="checkbox"
+              id="is_primary_contact"
+              [(ngModel)]="contactForm.is_primary"
+              class="h-4 w-4 rounded border-gray-300 text-[var(--app-color-selectedobj)] focus:ring-[var(--app-color-selectedobj)] cursor-pointer"
+            />
+            <label for="is_primary_contact" class="text-sm font-semibold text-dark-bold cursor-pointer">
+              Set as Primary Contact
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="px-6 py-4 border-t border-white-light bg-gray-light3/50 flex justify-end gap-3">
+        <button
+          (click)="cancelContactForm()"
+          type="button"
+          class="inline-flex h-10 items-center rounded-lg border border-white-light px-5 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3"
+        >
+          Cancel
+        </button>
+        <button
+          (click)="saveContact()"
+          [disabled]="isSavingContact || !contactForm.first_name"
+          type="button"
+          class="btn-submit h-10 px-6 rounded-lg font-bold text-xs uppercase tracking-wider disabled:opacity-50 flex items-center gap-1.5"
+        >
+          <i *ngIf="isSavingContact" class="fa fa-spinner fa-spin"></i>
+          <span>Save Contact</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ ADDRESS MODAL ════════════════════════════════════════════════════ -->
+  <div *ngIf="showAddressForm" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-fade-in-bg">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-xl overflow-hidden animate-slide-up">
+      <div class="p-6 border-b border-white-light flex justify-between items-center bg-gray-light3/50">
+        <div class="flex items-center gap-3">
+          <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-[#fef2f2] text-red-crimson">
+            <i class="fa fa-map-marker-alt text-lg"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-dark-bold text-lg">{{ editingAddressId ? 'Edit Address' : 'Add New Address' }}</h3>
+            <p class="text-xs text-secondary-normal">Manage business partner address details</p>
+          </div>
+        </div>
+        <button
+          (click)="cancelAddressForm()"
+          type="button"
+          class="flex h-10 w-10 items-center justify-center rounded-lg border border-white-light bg-white text-gray-500 hover:bg-gray-100 transition-colors custom-shadow"
+        >
+          <i class="fa fa-times text-lg"></i>
+        </button>
+      </div>
+      <div class="p-6">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
+              Address Name <span class="text-red-crimson">*</span>
+            </label>
+            <input
+              type="text"
+              [(ngModel)]="addressForm.address_name"
+              placeholder="e.g. Headquarters"
+              class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
+            />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
+              Address Type
+            </label>
+            <select
+              [(ngModel)]="addressForm.address_type"
+              class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
+            >
+              <option value="both">Both (Billing & Shipping)</option>
+              <option value="bill_to">Billing (Bill To)</option>
+              <option value="ship_to">Shipping (Ship To)</option>
+            </select>
+          </div>
+          <div class="col-span-2">
+            <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
+              Street Address
+            </label>
+            <input
+              type="text"
+              [(ngModel)]="addressForm.street"
+              placeholder="e.g. King Fahd Road, Building 12"
+              class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
+            />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
+              City
+            </label>
+            <input
+              type="text"
+              [(ngModel)]="addressForm.city"
+              placeholder="e.g. Riyadh"
+              class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
+            />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
+              State / Region
+            </label>
+            <input
+              type="text"
+              [(ngModel)]="addressForm.state"
+              placeholder="e.g. Riyadh Region"
+              class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
+            />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
+              ZIP Code
+            </label>
+            <input
+              type="text"
+              [(ngModel)]="addressForm.zip_code"
+              placeholder="12345"
+              class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
+            />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
+              Country
+            </label>
+            <select
+              [(ngModel)]="addressForm.country_code"
+              class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
+            >
+              <option value="SA">Saudi Arabia</option>
+              <option value="AE">United Arab Emirates</option>
+              <option value="BH">Bahrain</option>
+              <option value="KW">Kuwait</option>
+              <option value="OM">Oman</option>
+              <option value="QA">Qatar</option>
+              <option value="US">United States</option>
+              <option value="GB">United Kingdom</option>
+            </select>
+          </div>
+          <div class="col-span-2 flex items-center gap-2 mt-2">
+            <input
+              type="checkbox"
+              id="is_default_address"
+              [(ngModel)]="addressForm.is_default"
+              class="h-4 w-4 rounded border-gray-300 text-[var(--app-color-selectedobj)] focus:ring-[var(--app-color-selectedobj)] cursor-pointer"
+            />
+            <label for="is_default_address" class="text-sm font-semibold text-dark-bold cursor-pointer">
+              Set as Default Address
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="px-6 py-4 border-t border-white-light bg-gray-light3/50 flex justify-end gap-3">
+        <button
+          (click)="cancelAddressForm()"
+          type="button"
+          class="inline-flex h-10 items-center rounded-lg border border-white-light px-5 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3"
+        >
+          Cancel
+        </button>
+        <button
+          (click)="saveAddress()"
+          [disabled]="isSavingAddress || !addressForm.address_name"
+          type="button"
+          class="btn-submit h-10 px-6 rounded-lg font-bold text-xs uppercase tracking-wider disabled:opacity-50 flex items-center gap-1.5"
+        >
+          <i *ngIf="isSavingAddress" class="fa fa-spinner fa-spin"></i>
+          <span>Save Address</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
