@@ -369,6 +369,26 @@ export class RestaurantApiService {
     );
   }
 
+  /** GET PRODUCT MASTER CATALOG */
+  getProductMasterCatalog(orgId: number = 1): Observable<any[]> {
+    const base = this.apiUrl.replace('/api/restaurant', '');
+    return this.http.get<any>(`${base}/api/products/master-catalog?organization_id=${orgId}`).pipe(
+      map(res => {
+        let items: any[] = [];
+        if (res?.data) {
+          items = Array.isArray(res.data) ? res.data : (res.data.data || []);
+        } else if (Array.isArray(res)) {
+          items = res;
+        }
+        return items;
+      }),
+      catchError(err => {
+        console.error('Error fetching products master catalog:', err);
+        return of([]);
+      })
+    );
+  }
+
   /** CREATE TABLE */
   createTable(table: any): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/tables`, table);
