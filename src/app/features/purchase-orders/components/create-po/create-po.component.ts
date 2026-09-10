@@ -1,20 +1,30 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { PurchaseOrderService, CreatePurchaseOrderPayload } from '../../../../core/services/purchase-order.service';
+import { ToastyService } from '../../../../core/services/toasty.service';
 
-interface OptionItem {
-  id: string;
+export interface OptionItem {
+  id: number | string;
   name: string;
+  code?: string;
 }
 
-interface PurchaseOrderLine {
+export interface PurchaseOrderLine {
+  productId: number | null;
+  productVariantId: number | null;
   sku: string;
   productName: string;
   qty: number;
-  uom: string;
+  uomId: number;
+  uomCode: string;
   unitPrice: number;
+  discountAmount: number;
   taxPercent: number;
+  taxAmount: number;
+  variants?: any[];
 }
 
 @Component({
@@ -24,84 +34,418 @@ interface PurchaseOrderLine {
   templateUrl: './create-po.component.html',
   styleUrl: './create-po.component.scss'
 })
-export class CreatePoComponent {
+export class CreatePoComponent implements OnInit {
   submenuId = 0;
   submenuName = 'Create Purchase Order';
   submenuCode = 'create_po';
 
-  supplierOptions: OptionItem[] = [
-    { id: '1', name: 'Global Tech Solutions Inc.' },
-    { id: '2', name: 'Prime Logistics Group' },
-    { id: '3', name: 'Office Depot Wholesale' },
-  ];
+  public isSaving = false;
+  public isLoadingData = false;
 
-  warehouseOptions: OptionItem[] = [
-    { id: '1', name: 'Main Distribution Center (East)' },
-    { id: '2', name: 'West Coast Hub' },
-    { id: '3', name: 'Regional Outlet 04' },
-  ];
+  public supplierOptions: OptionItem[] = [];
+  public warehouseOptions: OptionItem[] = [];
+  public priceListOptions: OptionItem[] = [];
+  public uomList: any[] = [];
+  public productList: any[] = [];
 
-  uomOptions: string[] = ['PCS', 'BOX', 'KG'];
+  public todayStr = new Date().toISOString().split('T')[0];
+  public nextWeekStr = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
-  po = {
-    supplierId: '',
-    warehouseId: '',
-    expectedDate: '',
+  public po = {
+    supplierId: null as number | null,
+    storeId: 1,
+    priceListId: 1,
+    poDate: this.todayStr,
+    expectedDate: this.nextWeekStr,
+    poNumber: this.generatePoNumber(),
+    status: 'draft',
     referenceNumber: '',
     internalNotes: '',
-    shippingCost: 45,
+    shippingCost: 0,
+    carrier: '',
+    shippingMethod: '',
+    termsAndConditions: '',
   };
 
-  lines: PurchaseOrderLine[] = [
+  public lines: PurchaseOrderLine[] = [
     {
-      sku: 'PRD-0042',
-      productName: 'High Performance Ethernet Cable 50ft',
-      qty: 50,
-      uom: 'PCS',
-      unitPrice: 12.5,
-      taxPercent: 8,
-    },
-    {
-      sku: 'HW-9912',
-      productName: 'Smart Hub Controller v3.0',
-      qty: 10,
-      uom: 'PCS',
-      unitPrice: 145,
-      taxPercent: 8,
-    },
-  ];
-
-  addLine(): void {
-    this.lines.push({
+      productId: null,
+      productVariantId: null,
       sku: '',
       productName: '',
       qty: 1,
-      uom: 'PCS',
+      uomId: 1,
+      uomCode: 'PCS',
       unitPrice: 0,
-      taxPercent: 0,
+      discountAmount: 0,
+      taxPercent: 15,
+      taxAmount: 0,
+      variants: []
+    }
+  ];
+
+  constructor(
+    private router: Router,
+    private purchaseOrderService: PurchaseOrderService,
+    private toasty: ToastyService
+  ) {}
+
+  ngOnInit(): void {
+    this.po.storeId = this.getStoreId();
+    this.loadDropdownData();
+  }
+
+  /**
+   * Extract user_id from decoded token stored in localStorage
+   */
+  getCreatedByUserId(): number {
+    try {
+      const decodedStr = localStorage.getItem('decoded');
+      if (decodedStr) {
+        const decoded = JSON.parse(decodedStr);
+        if (decoded && (decoded.user_id !== undefined || decoded.id !== undefined)) {
+          const id = Number(decoded.user_id || decoded.id);
+          if (!isNaN(id) && id > 0) return id;
+        }
+      }
+    } catch (e) {
+      console.error('Error reading user_id from decoded token', e);
+    }
+    return 1;
+  }
+
+  /**
+   * Extract organization_id from store_data in localStorage
+   */
+  getOrganizationId(): number {
+    try {
+      const storeDataStr = localStorage.getItem('store_data');
+      if (storeDataStr) {
+        const storeData = JSON.parse(storeDataStr);
+        if (storeData && storeData.organization_id) {
+          return Number(storeData.organization_id);
+        }
+      }
+    } catch (e) {
+      console.error('Error reading organization_id from store_data', e);
+    }
+    return 1;
+  }
+
+  /**
+   * Extract store_id from localStorage
+   */
+  getStoreId(): number {
+    const storeId = localStorage.getItem('store_id');
+    return storeId ? Number(storeId) : 1;
+  }
+
+  /**
+   * Generate auto formatted PO Number: PO-YYYYMMDD-XXXX
+   */
+  generatePoNumber(): string {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const randomSuffix = String(Math.floor(1000 + Math.random() * 9000));
+    return `PO-${yyyy}${mm}${dd}-${randomSuffix}`;
+  }
+
+  /**
+   * Load all dropdown data from backend services
+   */
+  loadDropdownData(): void {
+    this.isLoadingData = true;
+    const orgId = this.getOrganizationId();
+
+    // 1. Fetch Suppliers
+    this.purchaseOrderService.getSuppliers(orgId).subscribe({
+      next: (suppliers) => {
+        if (suppliers && suppliers.length > 0) {
+          this.supplierOptions = suppliers.map(s => {
+            const partnerName = s.name || s.partner_name || s.company_name || s.business_name || s.trade_name || s.contact_name || `Supplier #${s.id}`;
+            const label = s.code ? `${s.code} - ${partnerName}` : partnerName;
+            return {
+              id: Number(s.id),
+              name: label,
+              code: s.code
+            };
+          });
+          if (!this.po.supplierId && this.supplierOptions.length > 0) {
+            this.po.supplierId = Number(this.supplierOptions[0].id);
+          }
+        } else {
+          this.supplierOptions = [
+            { id: 1, name: 'Global Tech Solutions Inc.' },
+            { id: 2, name: 'Prime Logistics Group' },
+            { id: 3, name: 'Office Depot Wholesale' },
+            { id: 5, name: 'MechSystems Inc.' }
+          ];
+          if (!this.po.supplierId) {
+            this.po.supplierId = 1;
+          }
+        }
+      },
+      error: (err) => {
+        console.error('Error loading suppliers', err);
+      }
+    });
+
+    // 2. Fetch Stores / Warehouses
+    this.purchaseOrderService.getStores(orgId).subscribe({
+      next: (stores) => {
+        if (stores && stores.length > 0) {
+          this.warehouseOptions = stores.map(st => ({
+            id: Number(st.id),
+            name: st.name || st.store_name || `Store #${st.id}`
+          }));
+        } else {
+          this.warehouseOptions = [
+            { id: 1, name: 'Main Distribution Center (East)' },
+            { id: 2, name: 'West Coast Hub' },
+            { id: 8, name: 'NasaR Cafe & Restaurant' }
+          ];
+        }
+      },
+      error: (err) => {
+        console.error('Error loading stores', err);
+      }
+    });
+
+    // 3. Fetch Price Lists
+    this.purchaseOrderService.getPriceLists(orgId).subscribe({
+      next: (priceLists) => {
+        if (priceLists && priceLists.length > 0) {
+          this.priceListOptions = priceLists.map(pl => ({
+            id: Number(pl.id),
+            name: pl.name || pl.price_list_name || `Price List #${pl.id}`
+          }));
+          if (this.priceListOptions.length > 0) {
+            this.po.priceListId = Number(this.priceListOptions[0].id);
+          }
+        } else {
+          this.priceListOptions = [
+            { id: 1, name: 'Standard Purchasing Price List' },
+            { id: 2, name: 'Wholesale Purchase List' }
+          ];
+        }
+      },
+      error: (err) => {
+        console.error('Error loading price lists', err);
+      }
+    });
+
+    // 4. Fetch UOMs
+    this.purchaseOrderService.getUoms().subscribe({
+      next: (uoms) => {
+        if (uoms && uoms.length > 0) {
+          this.uomList = uoms.map(u => ({
+            id: Number(u.id),
+            name: u.name || u.uom_name || u.code,
+            code: u.code || u.uom_code || u.name
+          }));
+        } else {
+          this.uomList = [
+            { id: 1, name: 'Piece', code: 'PCS' },
+            { id: 2, name: 'Box', code: 'BOX' },
+            { id: 3, name: 'Kilogram', code: 'KG' },
+            { id: 4, name: 'Carton', code: 'CTN' }
+          ];
+        }
+      },
+      error: (err) => {
+        console.error('Error loading UOMs', err);
+      }
+    });
+
+    // 5. Fetch Products
+    this.purchaseOrderService.getProducts(orgId).subscribe({
+      next: (products) => {
+        this.isLoadingData = false;
+        if (products && products.length > 0) {
+          this.productList = products.map((p: any) => {
+            const rawId = p.id ?? p.product_id ?? p.productId;
+            const rawVariants = Array.isArray(p.variants) ? p.variants : (p.product_variants || []);
+            const variants = rawVariants.map((v: any) => ({
+              ...v,
+              id: Number(v.id ?? v.variant_id ?? v.product_variant_id),
+              variant_name: v.variant_name || v.name || v.sku || `Variant #${v.id || v.variant_id}`,
+              variant_sku: v.variant_sku || v.sku || ''
+            }));
+
+            return {
+              ...p,
+              id: Number(rawId),
+              product_id: Number(rawId),
+              name: (p.name || p.product_name || `Product #${rawId}`).trim(),
+              sku: (p.sku || p.product_sku || '').trim(),
+              variants
+            };
+          });
+        } else {
+          this.productList = [
+            {
+              id: 1,
+              name: 'High Performance Ethernet Cable 50ft',
+              sku: 'PRD-0042',
+              retail_price: 12.5,
+              effective_price: 12.5,
+              tax_rate: 15,
+              base_uom_id: 1,
+              variants: [
+                { id: 1, variant_name: '50ft Blue', variant_sku: 'PRD-0042-BLU' },
+                { id: 2, variant_name: '50ft Black', variant_sku: 'PRD-0042-BLK' }
+              ]
+            },
+            {
+              id: 2,
+              name: 'Smart Hub Controller v3.0',
+              sku: 'HW-9912',
+              retail_price: 145.0,
+              effective_price: 145.0,
+              tax_rate: 15,
+              base_uom_id: 1,
+              variants: []
+            },
+            {
+              id: 3,
+              name: 'Hydraulic Pump L2',
+              sku: 'IND-2239',
+              retail_price: 50.0,
+              effective_price: 50.0,
+              tax_rate: 15,
+              base_uom_id: 1,
+              variants: []
+            }
+          ];
+        }
+      },
+      error: (err) => {
+        this.isLoadingData = false;
+        console.error('Error loading products', err);
+      }
+    });
+  }
+
+  addLine(): void {
+    this.lines.push({
+      productId: null,
+      productVariantId: null,
+      sku: '',
+      productName: '',
+      qty: 1,
+      uomId: this.uomList.length > 0 ? Number(this.uomList[0].id) : 1,
+      uomCode: this.uomList.length > 0 ? (this.uomList[0].code || 'PCS') : 'PCS',
+      unitPrice: 0,
+      discountAmount: 0,
+      taxPercent: 15,
+      taxAmount: 0,
+      variants: []
     });
   }
 
   removeLine(index: number): void {
     if (this.lines.length === 1) {
+      this.lines[0] = {
+        productId: null,
+        productVariantId: null,
+        sku: '',
+        productName: '',
+        qty: 1,
+        uomId: this.uomList.length > 0 ? Number(this.uomList[0].id) : 1,
+        uomCode: this.uomList.length > 0 ? (this.uomList[0].code || 'PCS') : 'PCS',
+        unitPrice: 0,
+        discountAmount: 0,
+        taxPercent: 15,
+        taxAmount: 0,
+        variants: []
+      };
       return;
     }
     this.lines.splice(index, 1);
   }
 
+  onProductChange(line: PurchaseOrderLine): void {
+    if (!line.productId) {
+      line.productName = '';
+      line.sku = '';
+      line.unitPrice = 0;
+      line.productVariantId = null;
+      line.variants = [];
+      this.recalculateLine(line);
+      return;
+    }
+
+    const prod = this.productList.find(p => Number(p.id ?? p.product_id ?? p.productId) === Number(line.productId));
+    if (prod) {
+      line.productId = Number(prod.id ?? prod.product_id ?? prod.productId);
+      line.productName = prod.name || prod.product_name || '';
+      line.sku = prod.sku || prod.product_sku || '';
+      
+      const priceVal = prod.cost_price ?? prod.effective_price ?? prod.retail_price ?? prod.base_price ?? (prod.prices?.[0]?.price) ?? 0;
+      line.unitPrice = Number(priceVal) || 0;
+      line.taxPercent = prod.tax_rate !== undefined ? Number(prod.tax_rate) : 15;
+      line.uomId = Number(prod.base_uom_id || prod.uom_id || (this.uomList[0]?.id || 1));
+
+      const uomObj = this.uomList.find(u => Number(u.id) === Number(line.uomId));
+      line.uomCode = uomObj ? (uomObj.code || uomObj.name) : (prod.base_uom_code || 'PCS');
+
+      const rawVariants = Array.isArray(prod.variants) ? prod.variants : (prod.product_variants || []);
+      line.variants = rawVariants.map((v: any) => ({
+        ...v,
+        id: Number(v.id ?? v.variant_id ?? v.product_variant_id),
+        variant_name: v.variant_name || v.name || v.sku || `Variant #${v.id || v.variant_id}`,
+        variant_sku: v.variant_sku || v.sku || ''
+      }));
+      line.productVariantId = null;
+
+      this.recalculateLine(line);
+    }
+  }
+
+  onVariantChange(line: PurchaseOrderLine): void {
+    if (line.productVariantId && line.variants && line.variants.length > 0) {
+      const variant = line.variants.find(v => Number(v.id ?? v.variant_id ?? v.product_variant_id) === Number(line.productVariantId));
+      if (variant && (variant.variant_sku || variant.sku)) {
+        line.sku = variant.variant_sku || variant.sku;
+      }
+      if (variant && (variant.cost_price || variant.price)) {
+        line.unitPrice = Number(variant.cost_price || variant.price);
+      }
+    } else if (line.productId) {
+      const prod = this.productList.find(p => Number(p.id ?? p.product_id ?? p.productId) === Number(line.productId));
+      if (prod && (prod.sku || prod.product_sku)) {
+        line.sku = prod.sku || prod.product_sku;
+      }
+    }
+    this.recalculateLine(line);
+  }
+
+  recalculateLine(line: PurchaseOrderLine): void {
+    const qty = Number(line.qty) || 0;
+    const unitPrice = Number(line.unitPrice) || 0;
+    const discount = Number(line.discountAmount) || 0;
+    const base = Math.max(0, qty * unitPrice - discount);
+    const taxPercent = Number(line.taxPercent) || 0;
+    line.taxAmount = Number((base * (taxPercent / 100)).toFixed(3));
+  }
+
   lineSubtotal(line: PurchaseOrderLine): number {
     const qty = Number(line.qty) || 0;
     const unitPrice = Number(line.unitPrice) || 0;
-    const taxPercent = Number(line.taxPercent) || 0;
-    const base = qty * unitPrice;
-    return base + base * (taxPercent / 100);
+    const discount = Number(line.discountAmount) || 0;
+    const base = Math.max(0, qty * unitPrice - discount);
+    const taxAmount = Number(line.taxAmount) || (base * (Number(line.taxPercent || 0) / 100));
+    return base + taxAmount;
   }
 
   get subtotal(): number {
     return this.lines.reduce((sum, line) => {
       const qty = Number(line.qty) || 0;
       const unitPrice = Number(line.unitPrice) || 0;
-      return sum + qty * unitPrice;
+      const discount = Number(line.discountAmount) || 0;
+      return sum + Math.max(0, qty * unitPrice - discount);
     }, 0);
   }
 
@@ -109,13 +453,108 @@ export class CreatePoComponent {
     return this.lines.reduce((sum, line) => {
       const qty = Number(line.qty) || 0;
       const unitPrice = Number(line.unitPrice) || 0;
-      const taxPercent = Number(line.taxPercent) || 0;
-      return sum + qty * unitPrice * (taxPercent / 100);
+      const discount = Number(line.discountAmount) || 0;
+      const base = Math.max(0, qty * unitPrice - discount);
+      const tax = Number(line.taxAmount) || (base * (Number(line.taxPercent || 0) / 100));
+      return sum + tax;
     }, 0);
+  }
+
+  get discountTotal(): number {
+    return this.lines.reduce((sum, line) => sum + (Number(line.discountAmount) || 0), 0);
   }
 
   get grandTotal(): number {
     const shipping = Number(this.po.shippingCost) || 0;
     return this.subtotal + this.taxTotal + shipping;
+  }
+
+  cancel(): void {
+    this.router.navigate(['/purchase-orders/list']);
+  }
+
+  saveOrder(): void {
+    if (!this.po.supplierId) {
+      this.toasty.error('Please select a supplier.', 'Validation Error');
+      return;
+    }
+
+    // Filter to lines that have a product selected (ignores completely untouched blank rows)
+    const populatedLines = this.lines.filter(l => l.productId !== null && l.productId !== undefined && String(l.productId).trim() !== '');
+
+    if (populatedLines.length === 0) {
+      this.toasty.error('Please select at least one product in the product lines table.', 'Validation Error');
+      return;
+    }
+
+    for (let i = 0; i < populatedLines.length; i++) {
+      const line = populatedLines[i];
+      const qtyNum = Number(line.qty);
+      if (isNaN(qtyNum) || qtyNum <= 0) {
+        const prodName = line.productName || `Item #${i + 1}`;
+        this.toasty.error(`Quantity for "${prodName}" must be greater than 0.`, 'Validation Error');
+        return;
+      }
+    }
+
+    this.isSaving = true;
+
+    const payload: CreatePurchaseOrderPayload = {
+      created_by: this.getCreatedByUserId(),
+      expected_delivery_date: this.po.expectedDate || this.po.poDate,
+      items: populatedLines.map((line, index) => {
+        const qty = Number(line.qty) || 0;
+        const unitPrice = Number(line.unitPrice) || 0;
+        const discount = Number(line.discountAmount) || 0;
+        const base = Math.max(0, qty * unitPrice - discount);
+        const calculatedTax = Number((base * (Number(line.taxPercent || 0) / 100)).toFixed(3));
+
+        return {
+          discount_amount: discount,
+          line_number: index + 1,
+          metadata: {
+            product_name: line.productName || '',
+            sku: line.sku || ''
+          },
+          product_id: Number(line.productId),
+          product_variant_id: line.productVariantId ? Number(line.productVariantId) : null,
+          quantity: qty,
+          tax_amount: Number(line.taxAmount !== undefined && line.taxAmount !== null && line.taxAmount >= 0 ? line.taxAmount : calculatedTax),
+          unit_price: unitPrice,
+          uom_id: Number(line.uomId) || 1
+        };
+      }),
+      metadata: {
+        reference_number: this.po.referenceNumber || '',
+        internal_notes: this.po.internalNotes || '',
+        shipping_cost: Number(this.po.shippingCost) || 0,
+        carrier: this.po.carrier || '',
+        shipping_method: this.po.shippingMethod || '',
+        terms_and_conditions: this.po.termsAndConditions || ''
+      },
+      organization_id: this.getOrganizationId(),
+      po_date: this.po.poDate,
+      po_number: this.po.poNumber || this.generatePoNumber(),
+      price_list_id: Number(this.po.priceListId) || 1,
+      status: this.po.status || 'draft',
+      store_id: Number(this.po.storeId) || this.getStoreId(),
+      supplier_id: Number(this.po.supplierId)
+    };
+
+    console.log('Creating Purchase Order with payload:', payload);
+
+    this.purchaseOrderService.createPurchaseOrder(payload).subscribe({
+      next: (res) => {
+        this.isSaving = false;
+        this.toasty.success('Purchase Order created successfully!', 'Success');
+        this.router.navigate(['/purchase-orders/list']);
+      },
+      error: (err) => {
+        this.isSaving = false;
+        console.error('Error creating purchase order:', err);
+        const msg = err?.error?.message || err?.message || 'Failed to create purchase order';
+        this.toasty.error(msg, 'Error');
+      }
+    });
   }
 }

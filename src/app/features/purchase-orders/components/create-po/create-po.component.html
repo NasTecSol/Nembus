@@ -10,10 +10,12 @@
       </div>
 
       <div class="po-actions">
-        <button type="button" class="po-btn po-btn-ghost">{{ "USER_ROLES.CANCEL" | translate }}</button>
-        <button type="button" class="po-btn po-btn-primary">
-          <i class="fa fa-check"></i>
-          {{ "PURCHASING.SAVE_ORDER" | translate }}
+        <button type="button" class="po-btn po-btn-ghost" (click)="cancel()">
+          {{ "USER_ROLES.CANCEL" | translate }}
+        </button>
+        <button type="button" class="po-btn po-btn-primary" (click)="saveOrder()" [disabled]="isSaving">
+          <i class="fa" [ngClass]="isSaving ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+          {{ isSaving ? ('PROMOTIONS.SAVING' | translate) : ('PURCHASING.SAVE_ORDER' | translate) }}
         </button>
       </div>
     </header>
@@ -26,33 +28,58 @@
         </h3>
 
         <div class="po-form-grid">
+          <!-- Supplier Selection -->
           <div>
-            <label class="po-label">{{ "PURCHASING.SUPPLIER_NAME" | translate }}</label>
+            <label class="po-label">{{ "PURCHASING.SUPPLIER_NAME" | translate }} *</label>
             <select class="po-input" [(ngModel)]="po.supplierId" name="supplierId">
-              <option value="">{{ "PURCHASING.SELECT_SUPPLIER" | translate }}</option>
-              <option *ngFor="let supplier of supplierOptions" [value]="supplier.id">
-                {{ supplier.name }}
-              </option>
+              <option [ngValue]="null" disabled>{{ "PURCHASING.SELECT_SUPPLIER" | translate }}</option>
+              @for (supplier of supplierOptions; track supplier.id) {
+                <option [ngValue]="supplier.id">{{ supplier.name }}</option>
+              }
             </select>
           </div>
 
+          <!-- Destination Store / Warehouse -->
           <div>
             <label class="po-label">{{ "PURCHASING.DESTINATION_WAREHOUSE" | translate }}</label>
-            <select class="po-input" [(ngModel)]="po.warehouseId" name="warehouseId">
-              <option value="">{{ "PURCHASING.SELECT_WAREHOUSE" | translate }}</option>
-              <option *ngFor="let warehouse of warehouseOptions" [value]="warehouse.id">
-                {{ warehouse.name }}
-              </option>
+            <select class="po-input" [(ngModel)]="po.storeId" name="storeId">
+              @for (warehouse of warehouseOptions; track warehouse.id) {
+                <option [ngValue]="warehouse.id">{{ warehouse.name }}</option>
+              }
             </select>
           </div>
 
+          <!-- PO Number -->
+          <div>
+            <label class="po-label">{{ "PURCHASING.REFERENCE_NO" | translate }} (PO #)</label>
+            <input class="po-input" type="text" [(ngModel)]="po.poNumber" name="poNumber" placeholder="PO-20260908-0001" />
+          </div>
+
+          <!-- Price List -->
+          <div>
+            <label class="po-label">Price List</label>
+            <select class="po-input" [(ngModel)]="po.priceListId" name="priceListId">
+              @for (pl of priceListOptions; track pl.id) {
+                <option [ngValue]="pl.id">{{ pl.name }}</option>
+              }
+            </select>
+          </div>
+
+          <!-- PO Date / Order Date -->
+          <div>
+            <label class="po-label">Order Date (PO Date)</label>
+            <input class="po-input" type="date" [(ngModel)]="po.poDate" name="poDate" />
+          </div>
+
+          <!-- Expected Delivery Date -->
           <div>
             <label class="po-label">{{ "PURCHASING.DELIVERY_DATE" | translate }}</label>
             <input class="po-input" type="date" [(ngModel)]="po.expectedDate" name="expectedDate" />
           </div>
 
+          <!-- Reference Number -->
           <div>
-            <label class="po-label">{{ "PURCHASING.REFERENCE_NO" | translate }}</label>
+            <label class="po-label">External Reference No.</label>
             <input class="po-input" type="text" [placeholder]="'PURCHASING.REFERENCE_EXAMPLE' | translate"
               [(ngModel)]="po.referenceNumber" name="referenceNumber" />
           </div>
@@ -64,7 +91,7 @@
           <h3 class="po-card-title po-card-title-muted">{{ "PURCHASING.ORDER_STATUS" | translate }}</h3>
           <div class="po-status-chip">
             <span></span>
-            {{ "PURCHASING.DRAFT" | translate }}
+            {{ po.status | uppercase }}
           </div>
           <p class="po-note">{{ "PURCHASING.DRAFT_MODE_NOTE" | translate }}</p>
         </div>
@@ -81,7 +108,7 @@
       <div class="po-lines-header">
         <h3 class="po-card-title">
           <i class="fa fa-table-list"></i>
-          {{ "PURCHASING.PRODUCT_LINES" | translate }}
+          {{ "PURCHASING.PRODUCT_LINES" | translate }} ({{ lines.length }})
         </h3>
         <button type="button" class="po-link-btn" (click)="addLine()">
           <i class="fa fa-plus"></i>
@@ -93,43 +120,103 @@
         <table class="po-table">
           <thead>
             <tr>
-              <th>{{ "PURCHASING.SKU_CODE" | translate }}</th>
-              <th>{{ "PURCHASING.PRODUCT_NAME" | translate }}</th>
-              <th>{{ "PURCHASING.QTY" | translate }}</th>
-              <th>{{ "PURCHASING.UOM" | translate }}</th>
-              <th>{{ "PURCHASING.PRICE_PER_UNIT" | translate }}</th>
-              <th>{{ "PURCHASING.TAX_PERCENT" | translate }}</th>
-              <th>{{ "PURCHASING.SUBTOTAL" | translate }}</th>
-              <th></th>
+              <th style="min-width: 220px;">{{ "PURCHASING.PRODUCT_NAME" | translate }} *</th>
+              <th style="min-width: 150px;">Variant</th>
+              <th style="min-width: 110px;">{{ "PURCHASING.SKU_CODE" | translate }}</th>
+              <th style="min-width: 80px;">{{ "PURCHASING.QTY" | translate }}</th>
+              <th style="min-width: 100px;">{{ "PURCHASING.UOM" | translate }}</th>
+              <th style="min-width: 100px;">{{ "PURCHASING.PRICE_PER_UNIT" | translate }}</th>
+              <th style="min-width: 90px;">Discount</th>
+              <th style="min-width: 80px;">{{ "PURCHASING.TAX_PERCENT" | translate }}</th>
+              <th style="min-width: 90px;">Tax Amt</th>
+              <th style="min-width: 110px;">{{ "PURCHASING.SUBTOTAL" | translate }}</th>
+              <th class="po-action-cell"></th>
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let line of lines; let i = index">
-              <td><input class="po-table-input" type="text" [(ngModel)]="line.sku" [name]="'sku' + i" /></td>
-              <td><input class="po-table-input" type="text" [(ngModel)]="line.productName" [name]="'productName' + i" />
-              </td>
-              <td><input class="po-table-input" type="number" min="0" [(ngModel)]="line.qty" [name]="'qty' + i" /></td>
-              <td>
-                <select class="po-table-input" [(ngModel)]="line.uom" [name]="'uom' + i">
-                  <option *ngFor="let uom of uomOptions" [value]="uom">{{ uom }}</option>
-                </select>
-              </td>
-              <td><input class="po-table-input" type="number" min="0" step="0.01" [(ngModel)]="line.unitPrice"
-                  [name]="'unitPrice' + i" /></td>
-              <td><input class="po-table-input" type="number" min="0" step="0.01" [(ngModel)]="line.taxPercent"
-                  [name]="'taxPercent' + i" /></td>
-              <td class="po-subtotal">{{ lineSubtotal(line) | number: "1.2-2" }}</td>
-              <td class="po-action-cell">
-                <button type="button" class="po-delete-btn" (click)="removeLine(i)">
-                  <i class="fa fa-trash"></i>
-                </button>
-              </td>
-            </tr>
+            @for (line of lines; track $index; let i = $index) {
+              <tr>
+                <!-- Product Selection -->
+                <td>
+                  <select class="po-table-input po-table-select" [(ngModel)]="line.productId" (ngModelChange)="onProductChange(line)" [name]="'productId' + i">
+                    <option [ngValue]="null" disabled>Select Product...</option>
+                    @for (p of productList; track p.id) {
+                      <option [ngValue]="p.id">{{ p.name || p.product_name }}</option>
+                    }
+                  </select>
+                </td>
+
+                <!-- Variant Selection -->
+                <td>
+                  @if (line.variants && line.variants.length > 0) {
+                    <select class="po-table-input po-table-select" [(ngModel)]="line.productVariantId" (ngModelChange)="onVariantChange(line)" [name]="'variantId' + i">
+                      <option [ngValue]="null">No Variant (Base)</option>
+                      @for (v of line.variants; track v.id) {
+                        <option [ngValue]="v.id">{{ v.variant_name || v.name }}</option>
+                      }
+                    </select>
+                  } @else {
+                    <span class="text-xs text-slate-400">None</span>
+                  }
+                </td>
+
+                <!-- SKU -->
+                <td>
+                  <input class="po-table-input" type="text" [(ngModel)]="line.sku" [name]="'sku' + i" placeholder="SKU" />
+                </td>
+
+                <!-- Quantity -->
+                <td>
+                  <input class="po-table-input text-right font-bold" type="number" min="0.01" step="0.5" [(ngModel)]="line.qty" (ngModelChange)="recalculateLine(line)" [name]="'qty' + i" />
+                </td>
+
+                <!-- UOM Selection -->
+                <td>
+                  <select class="po-table-input po-table-select" [(ngModel)]="line.uomId" [name]="'uomId' + i">
+                    @for (uom of uomList; track uom.id) {
+                      <option [ngValue]="uom.id">{{ uom.code || uom.name }}</option>
+                    }
+                  </select>
+                </td>
+
+                <!-- Unit Price -->
+                <td>
+                  <input class="po-table-input text-right font-semibold" type="number" min="0" step="0.01" [(ngModel)]="line.unitPrice" (ngModelChange)="recalculateLine(line)" [name]="'unitPrice' + i" />
+                </td>
+
+                <!-- Discount Amount -->
+                <td>
+                  <input class="po-table-input text-right" type="number" min="0" step="0.01" [(ngModel)]="line.discountAmount" (ngModelChange)="recalculateLine(line)" [name]="'discountAmount' + i" placeholder="0.00" />
+                </td>
+
+                <!-- Tax % -->
+                <td>
+                  <input class="po-table-input text-right" type="number" min="0" step="1" [(ngModel)]="line.taxPercent" (ngModelChange)="recalculateLine(line)" [name]="'taxPercent' + i" />
+                </td>
+
+                <!-- Tax Amount -->
+                <td class="text-right text-xs text-slate-500">
+                  {{ line.taxAmount | number: "1.2-3" }}
+                </td>
+
+                <!-- Line Subtotal -->
+                <td class="po-subtotal text-right">
+                  {{ lineSubtotal(line) | number: "1.2-2" }}
+                </td>
+
+                <!-- Delete Action -->
+                <td class="po-action-cell">
+                  <button type="button" class="po-delete-btn" (click)="removeLine(i)" title="Delete Row">
+                    <i class="fa fa-trash"></i>
+                  </button>
+                </td>
+              </tr>
+            }
           </tbody>
         </table>
       </div>
 
-      <button type="button" class="po-search-btn">
+      <button type="button" class="po-search-btn" (click)="addLine()">
         <i class="fa fa-circle-plus"></i>
         {{ "PURCHASING.SEARCH_OR_ADD_ITEM" | translate }}
       </button>
@@ -141,15 +228,15 @@
         <div class="po-form-grid">
           <div>
             <label class="po-label">{{ "PURCHASING.CARRIER" | translate }}</label>
-            <input class="po-input" type="text" [placeholder]="'PURCHASING.CARRIER_PLACEHOLDER' | translate" />
+            <input class="po-input" type="text" [(ngModel)]="po.carrier" name="carrier" [placeholder]="'PURCHASING.CARRIER_PLACEHOLDER' | translate" />
           </div>
           <div>
             <label class="po-label">{{ "PURCHASING.SHIPPING_METHOD" | translate }}</label>
-            <input class="po-input" type="text" [placeholder]="'PURCHASING.SHIPPING_METHOD_PLACEHOLDER' | translate" />
+            <input class="po-input" type="text" [(ngModel)]="po.shippingMethod" name="shippingMethod" [placeholder]="'PURCHASING.SHIPPING_METHOD_PLACEHOLDER' | translate" />
           </div>
           <div class="po-full-span">
             <label class="po-label">{{ "PURCHASING.TERMS_AND_CONDITIONS" | translate }}</label>
-            <textarea class="po-input po-textarea-sm" [placeholder]="'PURCHASING.TERMS_PLACEHOLDER' | translate"></textarea>
+            <textarea class="po-input po-textarea-sm" [(ngModel)]="po.termsAndConditions" name="termsAndConditions" [placeholder]="'PURCHASING.TERMS_PLACEHOLDER' | translate"></textarea>
           </div>
         </div>
       </div>
@@ -160,9 +247,15 @@
           <span>{{ "PURCHASING.SUBTOTAL_ITEMS" | translate:{ count: lines.length } }}</span>
           <strong>{{ subtotal | number: "1.2-2" }}</strong>
         </div>
+        @if (discountTotal > 0) {
+          <div class="po-summary-row text-emerald-400">
+            <span>Total Discount</span>
+            <strong>-{{ discountTotal | number: "1.2-2" }}</strong>
+          </div>
+        }
         <div class="po-summary-row">
-          <span>{{ "PURCHASING.TOTAL_TAX_RATE" | translate:{ rate: 8 } }}</span>
-          <strong>{{ taxTotal | number: "1.2-2" }}</strong>
+          <span>Total Tax Amount</span>
+          <strong>+{{ taxTotal | number: "1.2-2" }}</strong>
         </div>
         <div class="po-summary-row">
           <span>{{ "PURCHASING.SHIPPING_COST" | translate }}</span>

@@ -1,0 +1,29 @@
+// Add Goods Receipt Styles
+
+:host {
+  display: block;
+}
+
+.custom-shadow {
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+}
+
+.btn-submit {
+  background-color: #4f46e5;
+  color: #ffffff;
+  transition: all 0.2s ease;
+
+  &:hover {
+    background-color: #4338ca;
+  }
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+}
