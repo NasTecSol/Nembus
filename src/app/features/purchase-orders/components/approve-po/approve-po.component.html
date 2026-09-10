@@ -285,7 +285,7 @@
             <!-- Line Items Review Table -->
             <div class="po-lines-card">
               <div class="po-lines-card-header">
-                <h3 class="po-lines-card-title">ORDER ITEMS & COST BREAKDOWN ({{ selectedOrder.items?.length || 0 }})</h3>
+                <h3 class="po-lines-card-title">ORDER ITEMS & COST BREAKDOWN ({{ selectedOrder.items.length }})</h3>
                 @if (isLoadingLines) {
                   <span class="text-xs text-indigo-600 font-semibold flex items-center gap-1">
                     <i class="fa fa-spinner fa-spin"></i> Fetching line items...
