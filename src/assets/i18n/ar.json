@@ -29,6 +29,8 @@
   },
   "BUSINESS_PARTNER": {
     "CREATE_NEW_BUSINESS_PARTNER": "إنشاء شريك عمل جديد",
+    "UPDATE_BUSINESS_PARTNER": "تحديث شريك العمل",
+    "UPDATE_DESCRIPTION": "تحديث تفاصيل المورد والإعدادات المالية وجهات الاتصال والعناوين.",
     "ONBOARD_DESCRIPTION": "أكمل الخطوات أدناه لإضافة كيان جديد إلى سجل النظام.",
     "BASIC_INFO_STEP": "المعلومات الأساسية",
     "FINANCIAL_STEP": "المالية",
