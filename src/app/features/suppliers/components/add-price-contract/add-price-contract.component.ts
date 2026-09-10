@@ -113,7 +113,7 @@ export class AddPriceContractComponent implements OnInit {
       productId: undefined,
       productName: '',
       sku: '',
-      variantId: undefined,
+      variantId: null,
       variant: '',
       contractPrice: null,
       discountPct: 0,
@@ -205,7 +205,8 @@ export class AddPriceContractComponent implements OnInit {
     this.formModel.productId = undefined;
     this.formModel.productName = '';
     this.formModel.sku = '';
-    this.formModel.variantId = undefined;
+    this.formModel.variantId = null;
+    this.formModel.variant = '';
     this.availableVariants = [];
     this.productSearchTerm = '';
   }
@@ -228,22 +229,29 @@ export class AddPriceContractComponent implements OnInit {
       this.formModel.productName = found.name || found.product_name;
       this.formModel.sku = found.sku || found.itemNo || '';
       this.availableVariants = found.variants || [];
-      this.formModel.variantId = undefined;
+      this.formModel.variantId = null;
+      this.formModel.variant = '';
     } else {
       this.availableVariants = [];
-      this.formModel.variantId = undefined;
+      this.formModel.variantId = null;
+      this.formModel.variant = '';
     }
   }
 
   onVariantSelect(variantIdStr: any): void {
     if (!variantIdStr) {
-      this.formModel.variant = 'Base';
+      this.formModel.variantId = null;
+      this.formModel.variant = '';
       return;
     }
     const variantId = Number(variantIdStr);
     const found = this.availableVariants.find((v: any) => v.id === variantId || v.variant_id === variantId);
     if (found) {
+      this.formModel.variantId = variantId;
       this.formModel.variant = found.name || found.variant_name;
+    } else {
+      this.formModel.variantId = null;
+      this.formModel.variant = '';
     }
   }
   
@@ -276,13 +284,12 @@ export class AddPriceContractComponent implements OnInit {
   editListItem(index: number): void {
     this.editingIndex = index;
     this.formModel = { ...this.pendingContracts[index] };
+    this.formModel.variantId = this.formModel.variantId ? Number(this.formModel.variantId) : null;
     this.productSearchTerm = `${this.formModel.productName} (${this.formModel.sku})`;
     
     // Attempt to load variants for the selected product so the dropdown works
     const found = this.productsList.find((p: any) => p.id === this.formModel.productId || p.product_id === this.formModel.productId);
-    if (found) {
-      this.availableVariants = found.variants || [];
-    }
+    this.availableVariants = found?.variants || [];
   }
   
   removeListItem(index: number): void {

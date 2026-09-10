@@ -93,6 +93,7 @@
     "ZIP_CODE": "Zip Code",
     "COUNTRY": "Country",
     "SET_AS_DEFAULT": "Set as Default Address",
+    "SET_AS_PRIMARY": "Set as Primary Contact",
     "SETTINGS_METADATA": "Settings & Metadata",
     "ENTITY_IS_ACTIVE": "Entity is Active",
     "INACTIVE_NOTE": "Inactive partners cannot be selected in new sales or purchase orders.",

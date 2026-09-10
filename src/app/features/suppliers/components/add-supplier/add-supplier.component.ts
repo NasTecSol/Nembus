@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { countries } from '../../../../utils/country-codes';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpClient } from '@angular/common/http';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { environment } from '../../../../../environments/environment';
@@ -26,7 +26,7 @@ export class AddSupplierComponent {
     productId: undefined,
     productName: '',
     sku: '',
-    variantId: undefined,
+    variantId: null,
     variant: '',
     contractPrice: null,
     discountPct: 0,
@@ -87,6 +87,7 @@ export class AddSupplierComponent {
   public email: string = '';
   public phone: string = '';
   public position: string = '';
+  public isPrimaryContact: boolean = true;
 
   public addressName: string = '';
   public addressType: string = 'Both (Billing & Shipping)';
@@ -111,7 +112,8 @@ export class AddSupplierComponent {
     private location: Location,
     private http: HttpClient,
     private toasty: ToastyService,
-    private router: Router
+    private router: Router,
+    private translate: TranslateService
   ) {}
 
   ngOnInit(): void {
@@ -177,39 +179,42 @@ export class AddSupplierComponent {
   validateStep2(): boolean {
     this.validationAttempted = true;
     this.errors = {};
-    return true;
+
+    if (!this.firstName?.trim()) {
+      this.errors.firstName = 'BUSINESS_PARTNER.ERRORS.FIRST_NAME_REQUIRED';
+    }
+
+    if (!this.addressName?.trim()) {
+      this.errors.addressName = 'BUSINESS_PARTNER.ERRORS.ADDRESS_NAME_REQUIRED';
+    }
+
+    return Object.keys(this.errors).length === 0;
   }
 
 
   goToStep(step: number) {
     if (step === this.currentStep) return;
 
-    if (step === 4) {
-      
-        if (!this.validateStep1()) {
-          this.toasty.error('Please complete Basic Information first');
-          this.currentStep = 1;
-          return;
-        }
-        if (!this.validateStep2()) {
-          this.toasty.error('Please complete Financial Information first');
-          this.currentStep = 2;
-          return;
-        }
-        if (!this.validateStep3()) {
-          this.toasty.error('Please complete Contact & Address first');
-          this.currentStep = 3;
-          return;
-        }
-        // If all valid, create draft and go to 4
-        this.saveSupplierDraft(4);
+    if (step === 3) {
+      if (!this.validateStep1()) {
+        this.toasty.error('Please complete Basic Information first');
+        this.currentStep = 1;
         return;
       }
+      if (!this.validateStep2()) {
+        this.toasty.error('Please complete Contact & Address first');
+        this.currentStep = 2;
+        return;
+      }
+      // If all valid, create draft and go to step 3
+      this.saveSupplierDraft(3);
+      return;
+    }
     
     this.currentStep = step;
     this.clearValidationErrors();
 
-    if (step === 4) {
+    if (step === 3) {
       this.loadProductsIfNeeded();
     }
   }
@@ -222,19 +227,14 @@ export class AddSupplierComponent {
       }
     } else if (this.currentStep === 2) {
       if (!this.validateStep2()) {
-        this.toasty.error('Please fill in all required fields in Financial Info');
-        return;
-      }
-    } else if (this.currentStep === 3) {
-      if (!this.validateStep3()) {
         this.toasty.error('Please fill in all required fields in Contact & Address');
         return;
       }
-      this.saveSupplierDraft(4);
+      this.saveSupplierDraft(3);
       return;
     }
 
-    if (this.currentStep < 4) {
+    if (this.currentStep < 3) {
       this.currentStep++;
       this.clearValidationErrors();
     }
@@ -268,7 +268,7 @@ export class AddSupplierComponent {
       contacts: [{
         email: this.email,
         first_name: this.firstName,
-        is_primary: true,
+        is_primary: this.isPrimaryContact,
         last_name: this.lastName,
         phone: this.phone ? this.selectedDialCode + this.phone : '',
         position: this.position,
@@ -314,7 +314,7 @@ export class AddSupplierComponent {
         this.currentStep = targetStep;
         this.clearValidationErrors();
 
-        if (targetStep === 4) {
+        if (targetStep === 3) {
           this.loadProductsIfNeeded();
         }
 
@@ -322,30 +322,23 @@ export class AddSupplierComponent {
       },
       error: (err) => {
         console.error('Failed to save business partner:', err);
-        this.toasty.error(
-          this.partnerId
-            ? 'Failed to update business partner'
-            : 'BUSINESS_PARTNER.ERRORS.CREATION_FAILED'
-        );
+        const serverMsg = err?.error?.message || err?.error?.error || err?.message;
+        if (serverMsg && typeof serverMsg === 'string') {
+          this.toasty.error(serverMsg);
+          if (serverMsg.toLowerCase().includes('code')) {
+            this.errors.code = serverMsg;
+            this.currentStep = 1;
+          }
+        } else {
+          this.toasty.error(
+            this.partnerId
+              ? 'Failed to update business partner'
+              : this.translate.instant('BUSINESS_PARTNER.ERRORS.CREATION_FAILED')
+          );
+        }
         this.isSubmitting = false;
       },
     });
-  }
-
-  validateStep3(): boolean {
-    this.validationAttempted = true;
-    this.errors = {};
-
-    if (!this.firstName?.trim()) {
-      this.errors.firstName = 'BUSINESS_PARTNER.ERRORS.FIRST_NAME_REQUIRED';
-    }
-
-    if (!this.addressName?.trim()) {
-      this.errors.addressName = 'BUSINESS_PARTNER.ERRORS.ADDRESS_NAME_REQUIRED';
-    }
-
-    // Phone, street, and city are optional based on API schema
-    return Object.keys(this.errors).length === 0;
   }
 
   saveSupplier(): void {
@@ -376,18 +369,28 @@ export class AddSupplierComponent {
               'Supplier and Price Contracts saved successfully!'
             );
             this.isSubmitting = false;
-            this.goBack();
+            this.router.navigate(['/suppliers/list']);
           },
           error: (err) => {
             console.error('Failed to save price contracts:', err);
-            this.toasty.error('Failed to save price contracts');
+            const serverMsg = err?.error?.message || err?.error?.error;
+            this.toasty.error(serverMsg || 'Failed to save price contracts');
             this.isSubmitting = false;
           },
         });
       },
       error: (err) => {
         console.error('Failed to update business partner:', err);
-        this.toasty.error('Failed to update business partner');
+        const serverMsg = err?.error?.message || err?.error?.error || err?.message;
+        if (serverMsg && typeof serverMsg === 'string') {
+          this.toasty.error(serverMsg);
+          if (serverMsg.toLowerCase().includes('code')) {
+            this.errors.code = serverMsg;
+            this.currentStep = 1;
+          }
+        } else {
+          this.toasty.error('Failed to update business partner');
+        }
         this.isSubmitting = false;
       },
     });
@@ -412,7 +415,7 @@ export class AddSupplierComponent {
   private finishSupplierSave(): void {
     this.toasty.success('Supplier saved successfully without contracts.');
     this.isSubmitting = false;
-    this.goBack();
+    this.router.navigate(['/suppliers/list']);
   }
 
   finishWithoutContract() {
@@ -420,7 +423,7 @@ export class AddSupplierComponent {
   }
 
   cancel() {
-    this.goBack();
+    this.router.navigate(['/suppliers/list']);
   }
   private loadProductsIfNeeded(): void {
     if (this.productsList.length > 0) {
@@ -450,21 +453,33 @@ export class AddSupplierComponent {
       this.formModel.productName = found.name || found.product_name;
       this.formModel.sku = found.sku || found.itemNo || '';
       this.availableVariants = found.variants || []; 
-      this.formModel.variantId = undefined;
+      this.formModel.variantId = null;
+      this.formModel.variant = '';
       this.showProductDropdown = false;
       this.productSearchTerm = `${this.formModel.productName} (${this.formModel.sku})`;
     } else { 
       this.availableVariants = []; 
-      this.formModel.variantId = undefined; 
+      this.formModel.variantId = null; 
+      this.formModel.variant = '';
       this.showProductDropdown = false;
     }
   }
 
   onVariantSelect(variantIdStr: any): void {
-    if (!variantIdStr) { this.formModel.variant = 'Base'; return; }
+    if (!variantIdStr) {
+      this.formModel.variantId = null;
+      this.formModel.variant = '';
+      return;
+    }
     const variantId = Number(variantIdStr);
     const found = this.availableVariants.find((v: any) => v.id === variantId || v.variant_id === variantId);
-    if (found) this.formModel.variant = found.name || found.variant_name;
+    if (found) {
+      this.formModel.variantId = variantId;
+      this.formModel.variant = found.name || found.variant_name;
+    } else {
+      this.formModel.variantId = null;
+      this.formModel.variant = '';
+    }
   }
 
   addToList(): void {
@@ -485,9 +500,10 @@ export class AddSupplierComponent {
   editListItem(index: number): void {
     this.editingIndex = index; 
     this.formModel = { ...this.pendingContracts[index] };
+    this.formModel.variantId = this.formModel.variantId ? Number(this.formModel.variantId) : null;
     this.productSearchTerm = `${this.formModel.productName} (${this.formModel.sku})`;
     const found = this.productsList.find((p: any) => p.id === this.formModel.productId || p.product_id === this.formModel.productId);
-    if (found) this.availableVariants = found.variants || [];
+    this.availableVariants = found?.variants || [];
   }
 
   removeListItem(index: number): void {
@@ -501,7 +517,7 @@ export class AddSupplierComponent {
       productId: undefined,
       productName: '',
       sku: '',
-      variantId: undefined,
+      variantId: null,
       variant: '',
       contractPrice: null,
       discountPct: 0,

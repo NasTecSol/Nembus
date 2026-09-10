@@ -48,7 +48,7 @@ export class AddPaymentTermComponent implements OnInit {
   }
 
   cancel(): void {
-    this.router.navigate(['/suppliers/paymentTerms']);
+    this.router.navigate(['/suppliers/paymentTermList']);
   }
 
   savePaymentTerm(): void {
@@ -74,7 +74,7 @@ export class AddPaymentTermComponent implements OnInit {
       next: () => {
         this.toasty.success('Payment term created successfully!');
         this.isSaving = false;
-        this.router.navigate(['/suppliers/paymentTerms']);
+        this.router.navigate(['/suppliers/paymentTermList']);
       },
       error: (err) => {
         console.error('Error creating payment term:', err);
