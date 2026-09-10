@@ -141,6 +141,28 @@ export class PurchaseOrderService {
   }
 
   /**
+   * Fetch Partner Price Contracts
+   * GET /api/bp-price-contracts/partner/{partner_id}
+   */
+  getPartnerPriceContracts(partnerId: number): Observable<any[]> {
+    return this.http.get<any>(`${this.baseUrl}/api/bp-price-contracts/partner/${partnerId}`).pipe(
+      map(res => {
+        let items: any[] = [];
+        if (res?.data) {
+          items = Array.isArray(res.data) ? res.data : (res.data.data || []);
+        } else if (Array.isArray(res)) {
+          items = res;
+        }
+        return items;
+      }),
+      catchError(err => {
+        console.error(`Error fetching price contracts for partner #${partnerId}:`, err);
+        return of([]);
+      })
+    );
+  }
+
+  /**
    * Fetch Stores / Warehouses
    */
   getStores(organizationId?: number): Observable<any[]> {

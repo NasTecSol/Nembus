@@ -31,7 +31,7 @@
           <!-- Supplier Selection -->
           <div>
             <label class="po-label">{{ "PURCHASING.SUPPLIER_NAME" | translate }} *</label>
-            <select class="po-input" [(ngModel)]="po.supplierId" name="supplierId">
+            <select class="po-input" [(ngModel)]="po.supplierId" (ngModelChange)="onSupplierChange()" name="supplierId">
               <option [ngValue]="null" disabled>{{ "PURCHASING.SELECT_SUPPLIER" | translate }}</option>
               @for (supplier of supplierOptions; track supplier.id) {
                 <option [ngValue]="supplier.id">{{ supplier.name }}</option>
@@ -167,7 +167,7 @@
 
                 <!-- Quantity -->
                 <td>
-                  <input class="po-table-input text-right font-bold" type="number" min="0.01" step="0.5" [(ngModel)]="line.qty" (ngModelChange)="recalculateLine(line)" [name]="'qty' + i" />
+                  <input class="po-table-input text-right font-bold" type="number" min="0.01" step="0.5" [(ngModel)]="line.qty" (ngModelChange)="onQtyOrPriceChange(line)" [name]="'qty' + i" />
                 </td>
 
                 <!-- UOM Selection -->
@@ -181,12 +181,28 @@
 
                 <!-- Unit Price -->
                 <td>
-                  <input class="po-table-input text-right font-semibold" type="number" min="0" step="0.01" [(ngModel)]="line.unitPrice" (ngModelChange)="recalculateLine(line)" [name]="'unitPrice' + i" />
+                  <input class="po-table-input text-right font-semibold" type="number" min="0" step="0.01" [(ngModel)]="line.unitPrice" (ngModelChange)="onQtyOrPriceChange(line)" [name]="'unitPrice' + i" />
                 </td>
 
-                <!-- Discount Amount -->
+                <!-- Discount (% & Amount) -->
                 <td>
-                  <input class="po-table-input text-right" type="number" min="0" step="0.01" [(ngModel)]="line.discountAmount" (ngModelChange)="recalculateLine(line)" [name]="'discountAmount' + i" placeholder="0.00" />
+                  <div class="flex items-center gap-1">
+                    <input class="po-table-input text-right text-xs w-14" type="number" min="0" max="100" step="0.5" 
+                      [(ngModel)]="line.discountPercent" 
+                      (ngModelChange)="onDiscountPercentChange(line)" 
+                      [name]="'discountPercent' + i" 
+                      placeholder="%" title="Discount %" />
+                    <input class="po-table-input text-right text-xs flex-1" type="number" min="0" step="0.01" 
+                      [(ngModel)]="line.discountAmount" 
+                      (ngModelChange)="onDiscountAmountChange(line)" 
+                      [name]="'discountAmount' + i" 
+                      placeholder="SAR" title="Discount Amount" />
+                  </div>
+                  @if (line.contract) {
+                    <div class="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-1 py-0.5 rounded mt-0.5 whitespace-nowrap" title="Price Contract Applied">
+                      <i class="fa fa-file-contract mr-0.5"></i> Contract Price
+                    </div>
+                  }
                 </td>
 
                 <!-- Tax % -->
