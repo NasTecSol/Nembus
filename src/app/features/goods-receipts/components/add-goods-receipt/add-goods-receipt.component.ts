@@ -230,10 +230,11 @@ export class AddGoodsReceiptComponent implements OnInit {
           this.purchaseOrders = [];
         }
 
-        // Check if queryParam poId was passed to auto-select
+        // Check if queryParam poId, purchase_order_id or po_id was passed to auto-select
         this.route.queryParams.subscribe(params => {
-          if (params['poId']) {
-            const poIdNum = Number(params['poId']);
+          const poParam = params['poId'] || params['purchase_order_id'] || params['po_id'] || params['id'];
+          if (poParam) {
+            const poIdNum = Number(poParam);
             if (poIdNum) {
               this.purchaseOrderId = poIdNum;
               this.onPurchaseOrderChange();

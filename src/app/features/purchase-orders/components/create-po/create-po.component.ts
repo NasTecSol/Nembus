@@ -21,10 +21,12 @@ export interface PurchaseOrderLine {
   uomId: number;
   uomCode: string;
   unitPrice: number;
+  discountPercent?: number;
   discountAmount: number;
   taxPercent: number;
   taxAmount: number;
   variants?: any[];
+  contract?: any;
 }
 
 @Component({
@@ -47,6 +49,8 @@ export class CreatePoComponent implements OnInit {
   public priceListOptions: OptionItem[] = [];
   public uomList: any[] = [];
   public productList: any[] = [];
+  public priceContracts: any[] = [];
+  public priceContractsMap: Map<number, any> = new Map();
 
   public todayStr = new Date().toISOString().split('T')[0];
   public nextWeekStr = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
@@ -77,6 +81,7 @@ export class CreatePoComponent implements OnInit {
       uomId: 1,
       uomCode: 'PCS',
       unitPrice: 0,
+      discountPercent: 0,
       discountAmount: 0,
       taxPercent: 15,
       taxAmount: 0,
@@ -175,6 +180,9 @@ export class CreatePoComponent implements OnInit {
           if (!this.po.supplierId && this.supplierOptions.length > 0) {
             this.po.supplierId = Number(this.supplierOptions[0].id);
           }
+          if (this.po.supplierId) {
+            this.onSupplierChange();
+          }
         } else {
           this.supplierOptions = [
             { id: 1, name: 'Global Tech Solutions Inc.' },
@@ -184,6 +192,7 @@ export class CreatePoComponent implements OnInit {
           ];
           if (!this.po.supplierId) {
             this.po.supplierId = 1;
+            this.onSupplierChange();
           }
         }
       },
@@ -297,26 +306,6 @@ export class CreatePoComponent implements OnInit {
                 { id: 1, variant_name: '50ft Blue', variant_sku: 'PRD-0042-BLU' },
                 { id: 2, variant_name: '50ft Black', variant_sku: 'PRD-0042-BLK' }
               ]
-            },
-            {
-              id: 2,
-              name: 'Smart Hub Controller v3.0',
-              sku: 'HW-9912',
-              retail_price: 145.0,
-              effective_price: 145.0,
-              tax_rate: 15,
-              base_uom_id: 1,
-              variants: []
-            },
-            {
-              id: 3,
-              name: 'Hydraulic Pump L2',
-              sku: 'IND-2239',
-              retail_price: 50.0,
-              effective_price: 50.0,
-              tax_rate: 15,
-              base_uom_id: 1,
-              variants: []
             }
           ];
         }
@@ -324,6 +313,44 @@ export class CreatePoComponent implements OnInit {
       error: (err) => {
         this.isLoadingData = false;
         console.error('Error loading products', err);
+      }
+    });
+  }
+
+  /**
+   * Fetch Partner Price Contracts when supplier is selected
+   * GET /api/bp-price-contracts/partner/{partner_id}
+   */
+  onSupplierChange(): void {
+    if (!this.po.supplierId) {
+      this.priceContracts = [];
+      this.priceContractsMap.clear();
+      return;
+    }
+
+    const partnerId = Number(this.po.supplierId);
+    this.purchaseOrderService.getPartnerPriceContracts(partnerId).subscribe({
+      next: (contracts) => {
+        this.priceContracts = Array.isArray(contracts) ? contracts : [];
+        this.priceContractsMap.clear();
+        this.priceContracts.forEach(c => {
+          const prodId = Number(c.product_id);
+          if (prodId) {
+            this.priceContractsMap.set(prodId, c);
+          }
+        });
+
+        // Re-apply contracts to any existing populated lines
+        this.lines.forEach(line => {
+          if (line.productId) {
+            this.applyContractToLine(line);
+          }
+        });
+      },
+      error: (err) => {
+        console.error(`Error fetching price contracts for partner #${partnerId}:`, err);
+        this.priceContracts = [];
+        this.priceContractsMap.clear();
       }
     });
   }
@@ -338,6 +365,7 @@ export class CreatePoComponent implements OnInit {
       uomId: this.uomList.length > 0 ? Number(this.uomList[0].id) : 1,
       uomCode: this.uomList.length > 0 ? (this.uomList[0].code || 'PCS') : 'PCS',
       unitPrice: 0,
+      discountPercent: 0,
       discountAmount: 0,
       taxPercent: 15,
       taxAmount: 0,
@@ -356,6 +384,7 @@ export class CreatePoComponent implements OnInit {
         uomId: this.uomList.length > 0 ? Number(this.uomList[0].id) : 1,
         uomCode: this.uomList.length > 0 ? (this.uomList[0].code || 'PCS') : 'PCS',
         unitPrice: 0,
+        discountPercent: 0,
         discountAmount: 0,
         taxPercent: 15,
         taxAmount: 0,
@@ -371,8 +400,11 @@ export class CreatePoComponent implements OnInit {
       line.productName = '';
       line.sku = '';
       line.unitPrice = 0;
+      line.discountPercent = 0;
+      line.discountAmount = 0;
       line.productVariantId = null;
       line.variants = [];
+      line.contract = null;
       this.recalculateLine(line);
       return;
     }
@@ -400,8 +432,70 @@ export class CreatePoComponent implements OnInit {
       }));
       line.productVariantId = null;
 
+      // Check and apply supplier price contract
+      this.applyContractToLine(line);
       this.recalculateLine(line);
     }
+  }
+
+  /**
+   * Apply price contract defaults to PO line:
+   * contract_price -> unitPrice
+   * min_quantity -> initial qty
+   * discount_percentage -> discountPercent & calculate discountAmount
+   */
+  applyContractToLine(line: PurchaseOrderLine): void {
+    if (!line.productId) return;
+    const contract = this.priceContractsMap.get(Number(line.productId));
+    if (contract) {
+      line.contract = contract;
+      if (contract.contract_price !== undefined && contract.contract_price !== null) {
+        line.unitPrice = Number(contract.contract_price) || 0;
+      }
+      const minQty = Number(contract.min_quantity || 0);
+      if (minQty > 0 && (Number(line.qty) <= 1 || Number(line.qty) < minQty)) {
+        line.qty = minQty;
+      }
+      const discPercent = Number(contract.discount_percentage || 0);
+      line.discountPercent = discPercent;
+
+      const qty = Number(line.qty) || 0;
+      const unitPrice = Number(line.unitPrice) || 0;
+      line.discountAmount = Number(((qty * unitPrice * discPercent) / 100).toFixed(2));
+    } else {
+      line.contract = null;
+    }
+  }
+
+  onDiscountPercentChange(line: PurchaseOrderLine): void {
+    const qty = Number(line.qty) || 0;
+    const unitPrice = Number(line.unitPrice) || 0;
+    const discPercent = Number(line.discountPercent) || 0;
+    const gross = qty * unitPrice;
+    line.discountAmount = Number(((gross * discPercent) / 100).toFixed(2));
+    this.recalculateLine(line);
+  }
+
+  onDiscountAmountChange(line: PurchaseOrderLine): void {
+    const qty = Number(line.qty) || 0;
+    const unitPrice = Number(line.unitPrice) || 0;
+    const gross = qty * unitPrice;
+    if (gross > 0) {
+      line.discountPercent = Number(((Number(line.discountAmount) / gross) * 100).toFixed(2));
+    } else {
+      line.discountPercent = 0;
+    }
+    this.recalculateLine(line);
+  }
+
+  onQtyOrPriceChange(line: PurchaseOrderLine): void {
+    if (line.discountPercent !== undefined && line.discountPercent > 0) {
+      const qty = Number(line.qty) || 0;
+      const unitPrice = Number(line.unitPrice) || 0;
+      const gross = qty * unitPrice;
+      line.discountAmount = Number(((gross * Number(line.discountPercent)) / 100).toFixed(2));
+    }
+    this.recalculateLine(line);
   }
 
   onVariantChange(line: PurchaseOrderLine): void {
@@ -419,7 +513,7 @@ export class CreatePoComponent implements OnInit {
         line.sku = prod.sku || prod.product_sku;
       }
     }
-    this.recalculateLine(line);
+    this.onQtyOrPriceChange(line);
   }
 
   recalculateLine(line: PurchaseOrderLine): void {
@@ -547,7 +641,7 @@ export class CreatePoComponent implements OnInit {
       next: (res) => {
         this.isSaving = false;
         this.toasty.success('Purchase Order created successfully!', 'Success');
-        this.router.navigate(['/purchase-orders/list']);
+        this.router.navigate(['/purchase-orders/approve']);
       },
       error: (err) => {
         this.isSaving = false;

@@ -459,20 +459,8 @@ export class ApprovePoComponent implements OnInit {
         this.toasty.success(`Purchase Order ${order.po_number} has been approved successfully!`, 'PO Approved');
         this.approvedSessionCount++;
 
-        // Update local state
-        order.status = 'approved';
-        order.status_label = 'Approved';
-
-        this.applyFilter();
-
-        // If in pending tab, select next draft PO
-        if (this.activeFilter === 'pending') {
-          if (this.filteredOrders.length > 0) {
-            this.selectOrder(this.filteredOrders[0]);
-          } else {
-            this.selectedOrder = null;
-          }
-        }
+        // Navigate to PO list screen
+        this.router.navigate(['/purchase-orders/list']);
       },
       error: (err) => {
         this.isApproving = false;
