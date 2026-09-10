@@ -2,10 +2,10 @@
   <!-- PAGE HEADER -->
   <div class="flex flex-col flex-wrap mt-1 justify-between">
     <h2>
-      {{ isEditMode ? 'Update Price Contracts' : 'Create Price Contracts' }}
+      {{ isEditMode ? ('PRICE_CONTRACT.UPDATE_TITLE' | translate) : ('PRICE_CONTRACT.CREATE_TITLE' | translate) }}
     </h2>
     <p class="text-sm text-secondary-normal">
-      {{ isEditMode ? 'Modify existing pricing agreements for this partner' : 'Add multiple products and set pricing rules for a business partner' }}
+      {{ isEditMode ? ('PRICE_CONTRACT.UPDATE_SUBTITLE' | translate) : ('PRICE_CONTRACT.CREATE_SUBTITLE' | translate) }}
     </p>
   </div>
 
@@ -17,14 +17,14 @@
           <i class="fa fa-building-o text-xs"></i>
         </div>
         <h3 class="text-dark-bold-lg">
-          Business Partner
+          {{ 'PRICE_CONTRACT.BUSINESS_PARTNER' | translate }}
         </h3>
       </div>
     </div>
     <div class="p-5 border-b border-white-light">
       <div class="w-full md:w-1/2">
         <label class="mb-1.5 block text-sm">
-          Select Business Partner <span *ngIf="!isEditMode" class="text-red-crimson">*</span>
+          {{ 'PRICE_CONTRACT.SELECT_BUSINESS_PARTNER' | translate }} <span *ngIf="!isEditMode" class="text-red-crimson">*</span>
         </label>
         <select
           *ngIf="!isEditMode"
@@ -32,7 +32,7 @@
           (ngModelChange)="onPartnerSelect($event)"
           class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white text-dark-bold"
         >
-          <option [ngValue]="undefined" disabled>Select Business Partner</option>
+          <option [ngValue]="undefined" disabled>{{ 'PRICE_CONTRACT.SELECT_BUSINESS_PARTNER' | translate }}</option>
           <option *ngFor="let partner of partnersList" [ngValue]="partner.id">
             {{ partner.name }} ({{ partner.code }})
           </option>
@@ -51,11 +51,11 @@
             <i class="fa fa-plus text-xs"></i>
           </div>
           <h3 class="text-dark-bold-lg">
-            {{ editingIndex >= 0 ? 'Edit Contract Details' : 'Add Product to Contract' }}
+            {{ editingIndex >= 0 ? ('PRICE_CONTRACT.EDIT_CONTRACT_DETAILS' | translate) : ('PRICE_CONTRACT.ADD_PRODUCT_TO_CONTRACT' | translate) }}
           </h3>
         </div>
         <button *ngIf="editingIndex >= 0" type="button" (click)="resetForm()" class="text-sm font-semibold text-[var(--app-color-selectedobj)] hover:underline">
-          Cancel Edit
+          {{ 'PRICE_CONTRACT.CANCEL_EDIT' | translate }}
         </button>
       </div>
     </div>
@@ -67,7 +67,7 @@
         <!-- Product Selection -->
         <div class="relative md:col-span-2">
           <label class="mb-1.5 block text-sm">
-            Product <span class="text-red-crimson">*</span>
+            {{ 'PRICE_CONTRACT.PRODUCT' | translate }} <span class="text-red-crimson">*</span>
           </label>
           <div class="relative group">
             <i class="fa fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs"></i>
@@ -77,7 +77,7 @@
               (focus)="showProductDropdown = true"
               (blur)="hideProductDropdown()"
               (click)="$any($event.target).select()"
-              placeholder="Search by name or SKU..."
+              [placeholder]="'PRICE_CONTRACT.SEARCH_PRODUCT_PLACEHOLDER' | translate"
               class="h-10 w-full rounded-lg border border-white-light bg-white pl-8 pr-8 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:ring-1 focus:ring-[var(--app-color-selectedobj)] text-dark-bold"
               [ngClass]="{'border-[var(--app-color-selectedobj)] bg-[#eef4ff]': formModel.productId}"
             />
@@ -85,7 +85,7 @@
               *ngIf="productSearchTerm"
               (click)="clearProductSelection()"
               class="absolute right-3 top-1/2 -translate-y-1/2 text-gray hover:text-red-crimson transition-colors h-6 w-6 flex items-center justify-center rounded-full hover:bg-gray-light3"
-              title="Clear selection"
+              [title]="'PRICE_CONTRACT.CLEAR_SELECTION' | translate"
             >
               <i class="fa fa-times text-xs"></i>
             </button>
@@ -108,7 +108,7 @@
             </div>
             <div *ngIf="filteredProductsList.length === 0" class="px-4 py-8 text-sm text-center text-gray-border flex flex-col items-center">
               <i class="fa fa-search text-2xl mb-2 opacity-50"></i>
-              No products found matching "{{ productSearchTerm }}"
+              {{ 'PRICE_CONTRACT.NO_PRODUCTS_MATCHING' | translate }} "{{ productSearchTerm }}"
             </div>
           </div>
         </div>
@@ -116,7 +116,7 @@
         <!-- Product Variant ID -->
         <div>
           <label class="mb-1.5 block text-sm">
-            Product Variant
+            {{ 'PRICE_CONTRACT.PRODUCT_VARIANT' | translate }}
           </label>
           <select
             [(ngModel)]="formModel.variantId"
@@ -124,8 +124,8 @@
             [disabled]="!availableVariants.length"
             class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold disabled:bg-gray-light3/50 disabled:cursor-not-allowed disabled:text-gray-400"
           >
-            <option [ngValue]="null" *ngIf="!availableVariants.length">No variants</option>
-            <option [ngValue]="null" *ngIf="availableVariants.length > 0">Select a variant</option>
+            <option [ngValue]="null" *ngIf="!availableVariants.length">{{ 'PRICE_CONTRACT.NO_VARIANTS' | translate }}</option>
+            <option [ngValue]="null" *ngIf="availableVariants.length > 0">{{ 'PRICE_CONTRACT.SELECT_VARIANT' | translate }}</option>
             <option *ngFor="let variants of availableVariants" [ngValue]="variants.id || variants.variant_id">
               {{ variants.name || variants.variant_name }}
             </option>
@@ -135,16 +135,16 @@
         <!-- Contract Price -->
         <div>
           <label class="mb-1.5 block text-sm">
-            Contract Price <span class="text-red-crimson">*</span>
+            {{ 'PRICE_CONTRACT.CONTRACT_PRICE' | translate }} (SAR) <span class="text-red-crimson">*</span>
           </label>
           <div class="relative">
-            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-sm">$</span>
+            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs">SAR</span>
             <input
               type="number"
               step="0.01"
               [(ngModel)]="formModel.contractPrice"
               placeholder="0.00"
-              class="h-10 w-full rounded-lg border border-white-light bg-white pl-7 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+              class="h-10 w-full rounded-lg border border-white-light bg-white pl-10 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
             />
           </div>
         </div>
@@ -152,7 +152,7 @@
         <!-- Minimum Quantity -->
         <div>
           <label class="mb-1.5 block text-sm">
-            Min Quantity
+            {{ 'PRICE_CONTRACT.MIN_QUANTITY' | translate }}
           </label>
           <input
             type="number"
@@ -166,7 +166,7 @@
         <!-- Discount Percentage -->
         <div>
           <label class="mb-1.5 block text-sm">
-            Discount (%)
+            {{ 'PRICE_CONTRACT.DISCOUNT_PERCENT' | translate }}
           </label>
           <div class="relative">
             <input
@@ -183,7 +183,7 @@
         <!-- Valid From -->
         <div>
           <label class="mb-1.5 block text-sm">
-            Valid From <span class="text-red-crimson">*</span>
+            {{ 'PRICE_CONTRACT.VALID_FROM' | translate }} <span class="text-red-crimson">*</span>
           </label>
           <input
             type="date"
@@ -195,7 +195,7 @@
         <!-- Valid To -->
         <div>
           <label class="mb-1.5 block text-sm">
-            Valid To <span class="text-red-crimson">*</span>
+            {{ 'PRICE_CONTRACT.VALID_TO' | translate }} <span class="text-red-crimson">*</span>
           </label>
           <input
             type="date"
@@ -207,7 +207,7 @@
         <!-- Active Status -->
         <div>
           <label class="mb-1.5 block text-sm">
-            Active Status
+            {{ 'PRICE_CONTRACT.ACTIVE_STATUS' | translate }}
           </label>
           <div class="flex items-center h-10">
             <label class="flex items-center gap-3 cursor-pointer group">
@@ -220,7 +220,7 @@
                 />
                 <div class="w-11 h-6 bg-gray-light3 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-white-light after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-selectedobj"></div>
               </div>
-              <span class="text-sm font-semibold text-dark-bold">{{ formModel.status === 'ACTIVE' ? 'Active' : 'Inactive' }}</span>
+              <span class="text-sm font-semibold text-dark-bold">{{ formModel.status === 'ACTIVE' ? ('PRICE_CONTRACT.ACTIVE' | translate) : ('PRICE_CONTRACT.INACTIVE' | translate) }}</span>
             </label>
           </div>
         </div>
@@ -228,12 +228,12 @@
         <!-- Notes -->
         <div class="md:col-span-2">
           <label class="mb-1.5 block text-sm">
-            Notes
+            {{ 'PRICE_CONTRACT.NOTES' | translate }}
           </label>
           <input
             type="text"
             [(ngModel)]="formModel.validityNote"
-            placeholder="e.g. Special bulk purchasing agreement"
+            [placeholder]="'PRICE_CONTRACT.NOTES_PLACEHOLDER' | translate"
             class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
           />
         </div>
@@ -246,7 +246,7 @@
             class="h-10 w-full rounded-lg font-semibold text-[var(--app-color-selectedobj)] border border-[var(--app-color-selectedobj)] hover:bg-[#eef4ff] transition-colors flex items-center justify-center gap-2"
           >
             <i [class]="editingIndex >= 0 ? 'fa fa-check' : 'fa fa-plus'"></i>
-            <span>{{ editingIndex >= 0 ? 'Update Item' : 'Add to List' }}</span>
+            <span>{{ editingIndex >= 0 ? ('PRICE_CONTRACT.UPDATE_ITEM' | translate) : ('PRICE_CONTRACT.ADD_TO_LIST' | translate) }}</span>
           </button>
         </div>
 
@@ -260,7 +260,7 @@
           <i class="fa fa-list text-xs"></i>
         </div>
         <h3 class="text-dark-bold-lg">
-          Pending Contracts ({{ pendingContracts.length }})
+          {{ 'PRICE_CONTRACT.PENDING_CONTRACTS' | translate }} ({{ pendingContracts.length }})
         </h3>
       </div>
     </div>
@@ -270,11 +270,11 @@
       <table class="w-full text-sm">
         <thead class="bg-white border-b border-white-light text-gray-border uppercase text-[11px] font-bold tracking-wider">
           <tr>
-            <th class="px-5 py-3 text-left">Product</th>
-            <th class="px-5 py-3 text-left">Price</th>
-            <th class="px-5 py-3 text-left">Validity</th>
-            <th class="px-5 py-3 text-center">Status</th>
-            <th class="px-5 py-3 text-right">Actions</th>
+            <th class="px-5 py-3 text-left">{{ 'PRICE_CONTRACT.TH_PRODUCT_NAME' | translate }}</th>
+            <th class="px-5 py-3 text-left">{{ 'PRICE_CONTRACT.TH_CONTRACT_PRICE' | translate }}</th>
+            <th class="px-5 py-3 text-left">{{ 'PRICE_CONTRACT.TH_VALID_UNTIL' | translate }}</th>
+            <th class="px-5 py-3 text-center">{{ 'PRICE_CONTRACT.TH_STATUS' | translate }}</th>
+            <th class="px-5 py-3 text-right">{{ 'PRICE_CONTRACT.TH_ACTIONS' | translate }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-white-light">
@@ -283,12 +283,12 @@
               <div class="font-bold text-dark-bold">{{ item.productName }}</div>
               <div class="text-[11px] text-secondary-normal mt-0.5">
                 {{ item.sku }} <span *ngIf="item.variantId" class="ml-1 text-[var(--app-color-selectedobj)]">({{ item.variant }})</span>
-                <span *ngIf="item.id" class="ml-1 rounded bg-gray-light3 px-1 text-[9px]">EXISTING</span>
+                <span *ngIf="item.id" class="ml-1 rounded bg-gray-light3 px-1 text-[9px]">{{ 'PRICE_CONTRACT.EXISTING' | translate }}</span>
               </div>
             </td>
             <td class="px-5 py-3">
-              <div class="font-bold text-dark-bold">${{ item.contractPrice | number:'1.2-2' }}</div>
-              <div class="text-[11px] text-secondary-normal mt-0.5">Min: {{ item.minQty }}</div>
+              <div class="font-bold text-dark-bold">SAR {{ item.contractPrice | number:'1.2-2' }}</div>
+              <div class="text-[11px] text-secondary-normal mt-0.5">{{ 'PRICE_CONTRACT.MIN_QUANTITY' | translate }}: {{ item.minQty }}</div>
             </td>
             <td class="px-5 py-3 text-xs">
               <div class="text-dark-bold">{{ item.validFrom }}</div>
@@ -303,14 +303,14 @@
                   'bg-[#fef2f2] text-[#dc2626]': item.status === 'INACTIVE'
                 }"
               >
-                {{ item.status }}
+                {{ item.status === 'ACTIVE' ? ('PRICE_CONTRACT.ACTIVE' | translate) : (item.status === 'EXPIRING' ? ('PRICE_CONTRACT.EXPIRING' | translate) : ('PRICE_CONTRACT.INACTIVE' | translate)) }}
               </span>
             </td>
             <td class="px-5 py-3 text-right">
-              <button (click)="editListItem(i)" class="h-8 w-8 rounded text-gray hover:text-[var(--app-color-selectedobj)] hover:bg-gray-light3 transition-colors mx-1" title="Edit">
+              <button (click)="editListItem(i)" class="h-8 w-8 rounded text-gray hover:text-[var(--app-color-selectedobj)] hover:bg-gray-light3 transition-colors mx-1" [title]="'PRICE_CONTRACT.EDIT' | translate">
                 <i class="fa fa-pencil"></i>
               </button>
-              <button (click)="removeListItem(i)" class="h-8 w-8 rounded text-gray hover:text-red-crimson hover:bg-[#fef2f2] transition-colors" title="Remove">
+              <button (click)="removeListItem(i)" class="h-8 w-8 rounded text-gray hover:text-red-crimson hover:bg-[#fef2f2] transition-colors" [title]="'PRICE_CONTRACT.REMOVE' | translate">
                 <i class="fa fa-trash"></i>
               </button>
             </td>
@@ -324,8 +324,8 @@
       <div class="inline-flex h-12 w-12 items-center justify-center rounded-full bg-gray-light3 text-gray-border mb-3">
         <i class="fa fa-shopping-cart text-xl"></i>
       </div>
-      <p class="text-dark-bold font-semibold">No contracts added yet</p>
-      <p class="text-sm text-secondary-normal mt-1">Select a product and configure details above, then click 'Add to List'.</p>
+      <p class="text-dark-bold font-semibold">{{ 'PRICE_CONTRACT.NO_PENDING_CONTRACTS' | translate }}</p>
+      <p class="text-sm text-secondary-normal mt-1">{{ 'PRICE_CONTRACT.NO_PENDING_CONTRACTS_DESC' | translate }}</p>
     </div>
 
     <!-- Footer -->
@@ -335,7 +335,7 @@
         (click)="goBack()"
         class="inline-flex h-10 items-center rounded-lg border border-white-light px-6 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3"
       >
-        Cancel
+        {{ 'PRICE_CONTRACT.CANCEL' | translate }}
       </button>
       <button
         type="button"
@@ -344,7 +344,7 @@
         class="btn-submit gap-2 rounded-xl shadow-sm hover:-translate-y-0.5 hover:shadow-xl px-6 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
       >
         <i [class]="isSubmitting ? 'fa fa-spinner fa-spin' : 'fa fa-save'"></i>
-        <span>{{ isSubmitting ? 'Saving Contracts...' : 'Save All Contracts' }}</span>
+        <span>{{ isSubmitting ? ('PRICE_CONTRACT.SAVING_CONTRACTS' | translate) : ('PRICE_CONTRACT.SAVE_ALL_CONTRACTS' | translate) }}</span>
       </button>
     </div>
   </div>

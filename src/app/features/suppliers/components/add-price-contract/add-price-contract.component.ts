@@ -25,10 +25,12 @@ interface Product {
   is_purchasable: boolean;
 }
 
+import { TranslateModule } from '@ngx-translate/core';
+
 @Component({
   selector: 'app-add-price-contract',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: './add-price-contract.component.html'
 })
 export class AddPriceContractComponent implements OnInit {

@@ -25,7 +25,7 @@
   <!-- ═══ LOADING STATE ═══════════════════════════════════════════════════ -->
   <div *ngIf="isLoading" class="flex flex-col items-center justify-center py-24 space-y-3 bg-white rounded-2xl border border-white-light custom-shadow">
     <i class="fa fa-circle-notch fa-spin text-4xl text-[var(--app-color-selectedobj)]"></i>
-    <p class="text-sm font-medium text-secondary-normal">Loading business partner details...</p>
+    <p class="text-sm font-medium text-secondary-normal">{{ "BUSINESS_PARTNER.LOADING_DETAILS" | translate }}</p>
   </div>
 
   <ng-container *ngIf="!isLoading">
@@ -50,7 +50,7 @@
                 ? 'text-[var(--app-color-selectedobj)]'
                 : 'text-dark-bold'"
             >
-              Business Partner Info
+              {{ "BUSINESS_PARTNER.BUSINESS_PARTNER_INFO" | translate }}
             </span>
           </div>
 
@@ -75,7 +75,7 @@
                 ? 'text-[var(--app-color-selectedobj)]'
                 : 'text-gray group-hover:text-dark-bold'"
             >
-              Contact & Addresses
+              {{ "BUSINESS_PARTNER.CONTACT_ADDRESSES_STEP" | translate }}
             </span>
           </div>
         </div>
@@ -188,15 +188,15 @@
           <!-- Status -->
           <div class="form-group mt-0">
             <label class="mb-1.5 block text-sm">
-              Status
+              {{ "COMMON.STATUS" | translate }}
             </label>
             <select
               name="isActive"
               [(ngModel)]="isActive"
               class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
             >
-              <option [ngValue]="true">Active</option>
-              <option [ngValue]="false">Inactive</option>
+              <option [ngValue]="true">{{ "COMMON.ACTIVE" | translate }}</option>
+              <option [ngValue]="false">{{ "COMMON.INACTIVE" | translate }}</option>
             </select>
           </div>
         </div>
@@ -254,7 +254,7 @@
                 type="number"
                 name="creditLimit"
                 [(ngModel)]="creditLimit"
-                placeholder="0.00"
+                placeholder="50,000.00"
                 class="flex-1 bg-transparent px-3 text-sm outline-none"
               />
             </div>
@@ -268,7 +268,6 @@
             <select
               name="paymentTermsId"
               [(ngModel)]="paymentTermsId"
-              (ngModelChange)="onPaymentTermChange($event)"
               class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
             >
               <option [ngValue]="null">
@@ -276,10 +275,6 @@
               </option>
               <option *ngFor="let term of paymentTermsList" [ngValue]="term.id">
                 {{ term.name }} ({{ term.code }})
-              </option>
-              <option disabled>────────────────────</option>
-              <option [ngValue]="'add_new'">
-                + Add Payment Term
               </option>
             </select>
           </div>
@@ -297,14 +292,14 @@
             <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--app-color-blue-light)] text-[var(--app-color-selectedobj)]">
               <i class="fa fa-users text-xs"></i>
             </div>
-            <h3 class="text-dark-bold-lg">Contacts</h3>
+            <h3 class="text-dark-bold-lg">{{ "BUSINESS_PARTNER.CONTACTS" | translate }}</h3>
           </div>
           <button
             (click)="openAddContact()"
             type="button"
             class="btn-submit h-9 px-4 rounded-lg font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-sm hover:-translate-y-0.5 transition-all"
           >
-            <i class="fa fa-plus"></i> Add Contact
+            <i class="fa fa-plus"></i> {{ "BUSINESS_PARTNER.ADD_CONTACT" | translate }}
           </button>
         </div>
 
@@ -312,17 +307,17 @@
           <table class="data-table w-full">
             <thead style="background-color: var(--app-color-gray-light3);">
               <tr class="text-left text-[11px] uppercase tracking-[0.06em] font-bold text-slate-gray">
-                <th class="px-5 py-3 text-left">Contact Info</th>
-                <th class="px-5 py-3 text-left">Details</th>
-                <th class="px-5 py-3 text-center">Primary</th>
-                <th class="px-5 py-3 text-right">Actions</th>
+                <th class="px-5 py-3 text-left">{{ "BUSINESS_PARTNER.CONTACT_INFO" | translate }}</th>
+                <th class="px-5 py-3 text-left">{{ "BUSINESS_PARTNER.DETAILS" | translate }}</th>
+                <th class="px-5 py-3 text-center">{{ "BUSINESS_PARTNER.PRIMARY" | translate }}</th>
+                <th class="px-5 py-3 text-right">{{ "BUSINESS_PARTNER_LIST.TH_ACTIONS" | translate }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-white-light">
               <tr *ngFor="let c of partnerContacts" class="text-sm text-dark-bold hoverable-row transition-colors">
                 <td class="px-5 py-3 text-left">
                   <div class="font-bold">{{ c.first_name }} {{ c.last_name }}</div>
-                  <div class="text-[11px] text-secondary-normal mt-0.5">{{ c.position || 'No position' }}</div>
+                  <div class="text-[11px] text-secondary-normal mt-0.5">{{ c.position || ('BUSINESS_PARTNER.NO_POSITION' | translate) }}</div>
                 </td>
                 <td class="px-5 py-3 text-left">
                   <div class="flex items-center gap-2 text-secondary-normal">
@@ -339,20 +334,20 @@
                     *ngIf="c.is_primary"
                     type="button"
                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#fefce8] text-[#ca8a04] border border-[#fef08a]"
-                    title="Primary Contact"
+                    [title]="'BUSINESS_PARTNER.PRIMARY' | translate"
                   >
                     <i class="fa fa-star text-xs"></i>
-                    <span>Primary</span>
+                    <span>{{ "BUSINESS_PARTNER.PRIMARY" | translate }}</span>
                   </button>
                   <button
                     *ngIf="!c.is_primary"
                     type="button"
                     (click)="setPrimaryContact(c.id)"
                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-gray-400 hover:bg-[#fefce8] hover:text-[#ca8a04] hover:border-[#fef08a] border border-transparent transition-colors"
-                    title="Set as Primary Contact"
+                    [title]="'BUSINESS_PARTNER.SET_PRIMARY' | translate"
                   >
                     <i class="fa fa-star-o text-xs"></i>
-                    <span>Set Primary</span>
+                    <span>{{ "BUSINESS_PARTNER.SET_PRIMARY" | translate }}</span>
                   </button>
                 </td>
                 <td class="px-5 py-3 text-right">
@@ -360,7 +355,7 @@
                     (click)="openEditContact(c)"
                     type="button"
                     class="h-8 w-8 rounded text-gray hover:text-[var(--app-color-selectedobj)] hover:bg-gray-light3 transition-colors mx-1"
-                    title="Edit Contact"
+                    [title]="'BUSINESS_PARTNER.EDIT_CONTACT' | translate"
                   >
                     <i class="fa fa-pencil"></i>
                   </button>
@@ -368,7 +363,7 @@
                     (click)="deleteContact(c.id)"
                     type="button"
                     class="h-8 w-8 rounded text-gray hover:text-red-crimson hover:bg-[#fef2f2] transition-colors"
-                    title="Delete Contact"
+                    [title]="'COMMON.DELETE' | translate"
                   >
                     <i class="fa fa-trash"></i>
                   </button>
@@ -377,7 +372,7 @@
               <tr *ngIf="!isLoadingContacts && partnerContacts.length === 0">
                 <td colspan="4" class="p-8 text-center text-secondary-normal text-sm">
                   <i class="fa fa-address-book-o text-2xl text-gray-300 block mb-2"></i>
-                  No contacts found. Click <strong>Add Contact</strong> to create one.
+                  {{ "BUSINESS_PARTNER.NO_CONTACTS_FOUND" | translate }}
                 </td>
               </tr>
               <tr *ngIf="isLoadingContacts">
@@ -397,14 +392,14 @@
             <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#fef2f2] text-red-crimson">
               <i class="fa fa-map-marker-alt text-xs"></i>
             </div>
-            <h3 class="text-dark-bold-lg">Addresses</h3>
+            <h3 class="text-dark-bold-lg">{{ "BUSINESS_PARTNER.ADDRESSES" | translate }}</h3>
           </div>
           <button
             (click)="openAddAddress()"
             type="button"
             class="text-xs bg-[#fef2f2] text-red-crimson hover:bg-red-100 font-bold py-2 px-3.5 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm hover:-translate-y-0.5"
           >
-            <i class="fa fa-plus"></i> Add Address
+            <i class="fa fa-plus"></i> {{ "BUSINESS_PARTNER.ADD_ADDRESS" | translate }}
           </button>
         </div>
 
@@ -412,11 +407,11 @@
           <table class="data-table w-full">
             <thead style="background-color: var(--app-color-gray-light3);">
               <tr class="text-left text-[11px] uppercase tracking-[0.06em] font-bold text-slate-gray">
-                <th class="px-5 py-3 text-left">Address Name</th>
-                <th class="px-5 py-3 text-left">Type</th>
-                <th class="px-5 py-3 text-left">Location Details</th>
-                <th class="px-5 py-3 text-center">Default</th>
-                <th class="px-5 py-3 text-right">Actions</th>
+                <th class="px-5 py-3 text-left">{{ "BUSINESS_PARTNER.ADDRESS_NAME" | translate }}</th>
+                <th class="px-5 py-3 text-left">{{ "BUSINESS_PARTNER.ADDRESS_TYPE" | translate }}</th>
+                <th class="px-5 py-3 text-left">{{ "BUSINESS_PARTNER.LOCATION_DETAILS" | translate }}</th>
+                <th class="px-5 py-3 text-center">{{ "BUSINESS_PARTNER.DEFAULT" | translate }}</th>
+                <th class="px-5 py-3 text-right">{{ "BUSINESS_PARTNER_LIST.TH_ACTIONS" | translate }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-white-light">
@@ -424,7 +419,7 @@
                 <td class="px-5 py-3 font-bold text-left">{{ a.address_name }}</td>
                 <td class="px-5 py-3 text-left">
                   <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-gray-100 text-gray-700">
-                    {{ a.address_type === 'bill_to' ? 'Billing' : (a.address_type === 'ship_to' ? 'Shipping' : 'Both') }}
+                    {{ a.address_type === 'bill_to' ? ('BUSINESS_PARTNER.BILLING' | translate) : (a.address_type === 'ship_to' ? ('BUSINESS_PARTNER.SHIPPING' | translate) : ('BUSINESS_PARTNER.BOTH' | translate)) }}
                   </span>
                 </td>
                 <td class="px-5 py-3 text-left">
@@ -438,20 +433,20 @@
                     *ngIf="a.is_default"
                     type="button"
                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#dcfae6] text-[#067647] border border-[#abefc6]"
-                    title="Default Address"
+                    [title]="'BUSINESS_PARTNER.DEFAULT' | translate"
                   >
                     <i class="fa fa-check text-xs"></i>
-                    <span>Default</span>
+                    <span>{{ "BUSINESS_PARTNER.DEFAULT" | translate }}</span>
                   </button>
                   <button
                     *ngIf="!a.is_default"
                     type="button"
                     (click)="setDefaultAddress(a.id)"
                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-gray-400 hover:bg-[#dcfae6] hover:text-[#067647] hover:border-[#abefc6] border border-transparent transition-colors"
-                    title="Set as Default Address"
+                    [title]="'BUSINESS_PARTNER.SET_DEFAULT' | translate"
                   >
                     <i class="fa fa-circle-o text-xs"></i>
-                    <span>Set Default</span>
+                    <span>{{ "BUSINESS_PARTNER.SET_DEFAULT" | translate }}</span>
                   </button>
                 </td>
                 <td class="px-5 py-3 text-right">
@@ -459,7 +454,7 @@
                     (click)="openEditAddress(a)"
                     type="button"
                     class="h-8 w-8 rounded text-gray hover:text-[var(--app-color-selectedobj)] hover:bg-gray-light3 transition-colors mx-1"
-                    title="Edit Address"
+                    [title]="'BUSINESS_PARTNER.EDIT_ADDRESS' | translate"
                   >
                     <i class="fa fa-pencil"></i>
                   </button>
@@ -467,7 +462,7 @@
                     (click)="deleteAddress(a.id)"
                     type="button"
                     class="h-8 w-8 rounded text-gray hover:text-red-crimson hover:bg-[#fef2f2] transition-colors"
-                    title="Delete Address"
+                    [title]="'COMMON.DELETE' | translate"
                   >
                     <i class="fa fa-trash"></i>
                   </button>
@@ -476,7 +471,7 @@
               <tr *ngIf="!isLoadingAddresses && partnerAddresses.length === 0">
                 <td colspan="5" class="p-8 text-center text-secondary-normal text-sm">
                   <i class="fa fa-map-marker text-2xl text-gray-300 block mb-2"></i>
-                  No addresses found. Click <strong>Add Address</strong> to create one.
+                  {{ "BUSINESS_PARTNER.NO_ADDRESSES_FOUND" | translate }}
                 </td>
               </tr>
               <tr *ngIf="isLoadingAddresses">
@@ -535,7 +530,7 @@
         >
           <i [class]="isSubmitting ? 'fa fa-spinner fa-spin' : 'fa fa-save'"></i>
           <span>
-            {{ isSubmitting ? ('BUSINESS_PARTNER.SAVING' | translate) : 'Update Supplier' }}
+            {{ isSubmitting ? ('BUSINESS_PARTNER.SAVING' | translate) : ('BUSINESS_PARTNER.UPDATE_SUPPLIER' | translate) }}
           </span>
         </button>
       </div>
@@ -551,8 +546,8 @@
             <i class="fa fa-user text-lg"></i>
           </div>
           <div>
-            <h3 class="font-bold text-dark-bold text-lg">{{ editingContactId ? 'Edit Contact' : 'Add New Contact' }}</h3>
-            <p class="text-xs text-secondary-normal">Manage contact person details</p>
+            <h3 class="font-bold text-dark-bold text-lg">{{ editingContactId ? ('BUSINESS_PARTNER.EDIT_CONTACT' | translate) : ('BUSINESS_PARTNER.ADD_NEW_CONTACT' | translate) }}</h3>
+            <p class="text-xs text-secondary-normal">{{ "BUSINESS_PARTNER.MANAGE_CONTACT_DETAILS" | translate }}</p>
           </div>
         </div>
         <button
@@ -567,7 +562,7 @@
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
-              First Name <span class="text-red-crimson">*</span>
+              {{ "BUSINESS_PARTNER.FIRST_NAME" | translate }} <span class="text-red-crimson">*</span>
             </label>
             <input
               type="text"
@@ -578,7 +573,7 @@
           </div>
           <div>
             <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
-              Last Name
+              {{ "BUSINESS_PARTNER.LAST_NAME" | translate }}
             </label>
             <input
               type="text"
@@ -589,7 +584,7 @@
           </div>
           <div class="col-span-2">
             <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
-              Email
+              {{ "BUSINESS_PARTNER.EMAIL" | translate }}
             </label>
             <input
               type="email"
@@ -600,7 +595,7 @@
           </div>
           <div>
             <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
-              Phone
+              {{ "BUSINESS_PARTNER.PHONE" | translate }}
             </label>
             <input
               type="text"
@@ -611,7 +606,7 @@
           </div>
           <div>
             <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
-              Position
+              {{ "BUSINESS_PARTNER.POSITION" | translate }}
             </label>
             <input
               type="text"
@@ -628,7 +623,7 @@
               class="h-4 w-4 rounded border-gray-300 text-[var(--app-color-selectedobj)] focus:ring-[var(--app-color-selectedobj)] cursor-pointer"
             />
             <label for="is_primary_contact" class="text-sm font-semibold text-dark-bold cursor-pointer">
-              Set as Primary Contact
+              {{ "BUSINESS_PARTNER.SET_AS_PRIMARY" | translate }}
             </label>
           </div>
         </div>
@@ -639,7 +634,7 @@
           type="button"
           class="inline-flex h-10 items-center rounded-lg border border-white-light px-5 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3"
         >
-          Cancel
+          {{ "COMMON.CANCEL" | translate }}
         </button>
         <button
           (click)="saveContact()"
@@ -648,7 +643,7 @@
           class="btn-submit h-10 px-6 rounded-lg font-bold text-xs uppercase tracking-wider disabled:opacity-50 flex items-center gap-1.5"
         >
           <i *ngIf="isSavingContact" class="fa fa-spinner fa-spin"></i>
-          <span>Save Contact</span>
+          <span>{{ "BUSINESS_PARTNER.SAVE_CONTACT" | translate }}</span>
         </button>
       </div>
     </div>
@@ -663,8 +658,8 @@
             <i class="fa fa-map-marker-alt text-lg"></i>
           </div>
           <div>
-            <h3 class="font-bold text-dark-bold text-lg">{{ editingAddressId ? 'Edit Address' : 'Add New Address' }}</h3>
-            <p class="text-xs text-secondary-normal">Manage business partner address details</p>
+            <h3 class="font-bold text-dark-bold text-lg">{{ editingAddressId ? ('BUSINESS_PARTNER.EDIT_ADDRESS' | translate) : ('BUSINESS_PARTNER.ADD_NEW_ADDRESS' | translate) }}</h3>
+            <p class="text-xs text-secondary-normal">{{ "BUSINESS_PARTNER.MANAGE_ADDRESS_DETAILS" | translate }}</p>
           </div>
         </div>
         <button
@@ -679,7 +674,7 @@
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
-              Address Name <span class="text-red-crimson">*</span>
+              {{ "BUSINESS_PARTNER.ADDRESS_NAME" | translate }} <span class="text-red-crimson">*</span>
             </label>
             <input
               type="text"
@@ -690,20 +685,20 @@
           </div>
           <div>
             <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
-              Address Type
+              {{ "BUSINESS_PARTNER.ADDRESS_TYPE" | translate }}
             </label>
             <select
               [(ngModel)]="addressForm.address_type"
               class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
             >
-              <option value="both">Both (Billing & Shipping)</option>
-              <option value="bill_to">Billing (Bill To)</option>
-              <option value="ship_to">Shipping (Ship To)</option>
+              <option value="both">{{ "BUSINESS_PARTNER.ADDRESS_TYPE_BOTH" | translate }}</option>
+              <option value="bill_to">{{ "BUSINESS_PARTNER.ADDRESS_TYPE_BILLING" | translate }}</option>
+              <option value="ship_to">{{ "BUSINESS_PARTNER.ADDRESS_TYPE_SHIPPING" | translate }}</option>
             </select>
           </div>
           <div class="col-span-2">
             <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
-              Street Address
+              {{ "BUSINESS_PARTNER.STREET" | translate }}
             </label>
             <input
               type="text"
@@ -714,7 +709,7 @@
           </div>
           <div>
             <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
-              City
+              {{ "BUSINESS_PARTNER.CITY" | translate }}
             </label>
             <input
               type="text"
@@ -725,7 +720,7 @@
           </div>
           <div>
             <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
-              State / Region
+              {{ "BUSINESS_PARTNER.STATE_REGION" | translate }}
             </label>
             <input
               type="text"
@@ -736,7 +731,7 @@
           </div>
           <div>
             <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
-              ZIP Code
+              {{ "BUSINESS_PARTNER.ZIP_CODE" | translate }}
             </label>
             <input
               type="text"
@@ -747,20 +742,20 @@
           </div>
           <div>
             <label class="text-[11px] font-bold text-slate-gray uppercase tracking-wider block mb-1.5">
-              Country
+              {{ "BUSINESS_PARTNER.COUNTRY" | translate }}
             </label>
             <select
               [(ngModel)]="addressForm.country_code"
               class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
             >
-              <option value="SA">Saudi Arabia</option>
-              <option value="AE">United Arab Emirates</option>
-              <option value="BH">Bahrain</option>
-              <option value="KW">Kuwait</option>
-              <option value="OM">Oman</option>
-              <option value="QA">Qatar</option>
-              <option value="US">United States</option>
-              <option value="GB">United Kingdom</option>
+              <option value="SA">{{ "BUSINESS_PARTNER.COUNTRIES.SA" | translate }}</option>
+              <option value="AE">{{ "BUSINESS_PARTNER.COUNTRIES.AE" | translate }}</option>
+              <option value="BH">{{ "BUSINESS_PARTNER.COUNTRIES.BH" | translate }}</option>
+              <option value="KW">{{ "BUSINESS_PARTNER.COUNTRIES.KW" | translate }}</option>
+              <option value="OM">{{ "BUSINESS_PARTNER.COUNTRIES.OM" | translate }}</option>
+              <option value="QA">{{ "BUSINESS_PARTNER.COUNTRIES.QA" | translate }}</option>
+              <option value="US">{{ "BUSINESS_PARTNER.COUNTRIES.US" | translate }}</option>
+              <option value="GB">{{ "BUSINESS_PARTNER.COUNTRIES.GB" | translate }}</option>
             </select>
           </div>
           <div class="col-span-2 flex items-center gap-2 mt-2">
@@ -771,7 +766,7 @@
               class="h-4 w-4 rounded border-gray-300 text-[var(--app-color-selectedobj)] focus:ring-[var(--app-color-selectedobj)] cursor-pointer"
             />
             <label for="is_default_address" class="text-sm font-semibold text-dark-bold cursor-pointer">
-              Set as Default Address
+              {{ "BUSINESS_PARTNER.SET_AS_DEFAULT" | translate }}
             </label>
           </div>
         </div>
@@ -782,7 +777,7 @@
           type="button"
           class="inline-flex h-10 items-center rounded-lg border border-white-light px-5 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3"
         >
-          Cancel
+          {{ "COMMON.CANCEL" | translate }}
         </button>
         <button
           (click)="saveAddress()"
@@ -791,7 +786,7 @@
           class="btn-submit h-10 px-6 rounded-lg font-bold text-xs uppercase tracking-wider disabled:opacity-50 flex items-center gap-1.5"
         >
           <i *ngIf="isSavingAddress" class="fa fa-spinner fa-spin"></i>
-          <span>Save Address</span>
+          <span>{{ "BUSINESS_PARTNER.SAVE_ADDRESS" | translate }}</span>
         </button>
       </div>
     </div>
