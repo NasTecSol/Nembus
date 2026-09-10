@@ -315,9 +315,9 @@
                       </tr>
                     </thead>
                     <tbody>
-                      @for (item of selectedOrder.items; track (item.id || item.line_number || $index)) {
+                      @for (item of selectedOrder.items; track $index) {
                         <tr>
-                          <td class="text-slate-400 text-xs font-bold">{{ item.line_number || ($index + 1) }}</td>
+                          <td class="text-slate-400 text-xs font-bold">{{ $index + 1 }}</td>
                           <td>
                             <strong class="po-line-name">{{ item.name }}</strong>
                             @if (item.variant_name) {
