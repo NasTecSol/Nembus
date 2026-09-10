@@ -2,6 +2,8 @@ import { Component, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
+import { forkJoin, of } from "rxjs";
+import { catchError } from "rxjs/operators";
 import { RestaurantApiService, MenuCategory } from "../../../../core/services/restaurant-api.service";
 
 interface MenuItem {
@@ -18,6 +20,8 @@ interface MenuItem {
   isActive: boolean; // Mapped to "Active"
   recipeName: string;
   productName: string;
+  recipeId?: number;
+  productId?: number;
   imageUrl?: string;
 }
 
@@ -29,6 +33,7 @@ interface TaxCategory {
 interface ProductReference {
   id: number;
   name: string;
+  sku?: string;
 }
 
 interface RecipeReference {
@@ -67,13 +72,7 @@ export class MenuItemsComponent implements OnInit {
     { id: 3, name: "Exempt VAT (0%)" }
   ];
 
-  public productsList: ProductReference[] = [
-    { id: 10, name: "Truffle Tagliatelle Pasta" },
-    { id: 11, name: "Caesar Salad Bowl" },
-    { id: 12, name: "Molten Lava Cake Prep" },
-    { id: 13, name: "Uji Matcha Powder" },
-    { id: 14, name: "Fresh Atlantic Salmon Fillet" }
-  ];
+  public productsList: ProductReference[] = [];
 
   public recipesList: RecipeReference[] = [
     { id: 201, name: "Classic Margherita Pizza Recipe" },
@@ -102,31 +101,55 @@ export class MenuItemsComponent implements OnInit {
   public filteredItems: MenuItem[] = [];
   public paginatedItems: MenuItem[] = [];
   
-  // Store ID from localStorage
+  // Store & Organization ID from localStorage
   public storeId: number = 8;
+  public organizationId: number = 1;
 
   constructor(private restaurantService: RestaurantApiService) {}
 
   ngOnInit(): void {
     const storedStoreId = localStorage.getItem("store_id");
     this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 8;
+
+    try {
+      const storeDataStr = localStorage.getItem("store_data");
+      if (storeDataStr) {
+        const storeData = JSON.parse(storeDataStr);
+        this.organizationId = storeData.organization_id || 1;
+      }
+    } catch (e) {
+      this.organizationId = 1;
+    }
+
     this.loadData();
   }
 
   loadData(): void {
-    // 1. Fetch recipes
-    this.restaurantService.getRecipes(this.storeId).subscribe({
-      next: (recipes) => {
+    // 1. Fetch recipes & products catalog in parallel
+    forkJoin({
+      recipes: this.restaurantService.getRecipes(this.storeId).pipe(catchError(() => of([]))),
+      products: this.restaurantService.getProductMasterCatalog(this.organizationId).pipe(catchError(() => of([])))
+    }).subscribe({
+      next: ({ recipes, products }) => {
         if (recipes && recipes.length > 0) {
-          this.recipesList = recipes.map(r => ({
+          this.recipesList = recipes.map((r: any) => ({
             id: r.id,
             name: r.recipe_name || r.name || "Untitled Recipe"
           }));
         }
+
+        if (products && products.length > 0) {
+          this.productsList = products.map((p: any) => ({
+            id: p.product_id !== undefined ? p.product_id : (p.id || 0),
+            name: p.product_name || p.name || `Product #${p.product_id || p.id}`,
+            sku: p.sku || p.product_sku || ""
+          }));
+        }
+
         this.loadCategoriesAndItems();
       },
       error: (err) => {
-        console.error("Error loading recipes", err);
+        console.error("Error loading reference data", err);
         this.loadCategoriesAndItems();
       }
     });
@@ -175,6 +198,8 @@ export class MenuItemsComponent implements OnInit {
             prepTime: item.preparation_time_min || 15,
             inStock: item.is_available !== undefined ? item.is_available : true,
             isActive: item.is_active !== undefined ? item.is_active : true,
+            recipeId: item.recipe_id,
+            productId: item.product_id,
             recipeName: item.recipe_name || this.getRecipeName(item.recipe_id || 0),
             productName: item.product_sku || this.getProductName(item.product_id || 0),
             imageUrl: item.image_url
@@ -201,12 +226,13 @@ export class MenuItemsComponent implements OnInit {
   }
 
   getProductName(id: number): string {
-    const prod = this.productsList.find(p => p.id === id);
-    return prod ? prod.name : "None (Direct)";
+    const prod = this.productsList.find(p => p.id === Number(id));
+    if (!prod) return "None (Direct)";
+    return prod.sku ? `${prod.name} (${prod.sku})` : prod.name;
   }
 
   getRecipeName(id: number): string {
-    const rec = this.recipesList.find(r => r.id === id);
+    const rec = this.recipesList.find(r => r.id === Number(id));
     return rec ? rec.name : "None (Direct)";
   }
 
@@ -305,13 +331,23 @@ export class MenuItemsComponent implements OnInit {
     const taxObj = this.taxCategories.find(t => t.name === item.taxCategory);
     const taxId = taxObj ? taxObj.id : 1;
 
-    // Find product ID matching the name
-    const prodObj = this.productsList.find(p => p.name === item.productName);
-    const prodId = prodObj ? prodObj.id : 0;
+    // Find product ID
+    let prodId = 0;
+    if (item.productId) {
+      prodId = Number(item.productId);
+    } else {
+      const prodObj = this.productsList.find(p => p.name === item.productName || (p.sku && item.productName.includes(p.sku)));
+      prodId = prodObj ? prodObj.id : 0;
+    }
 
-    // Find recipe ID matching the name
-    const recObj = this.recipesList.find(r => r.name === item.recipeName);
-    const recId = recObj ? recObj.id : 0;
+    // Find recipe ID
+    let recId = 0;
+    if (item.recipeId) {
+      recId = Number(item.recipeId);
+    } else {
+      const recObj = this.recipesList.find(r => r.name === item.recipeName);
+      recId = recObj ? recObj.id : 0;
+    }
 
     // Load data to form fields
     this.formName = item.name;

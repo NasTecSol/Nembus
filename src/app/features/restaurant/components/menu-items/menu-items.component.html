@@ -343,7 +343,7 @@
         <!-- ERP Integration Card -->
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
           <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-50 pb-3">
-            <span class="material-icons text-indigo-500 text-lg">link</span>
+            <span class="material-icons text-[var(--color-selectedobj)] text-lg">link</span>
             ERP Integration
           </h3>
 
@@ -354,14 +354,14 @@
               <div class="relative flex items-center">
                 <select [(ngModel)]="formProductId"
                   class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
-                  <option [value]="0">Select product_id</option>
+                  <option [value]="0">-- None / Direct Menu Item --</option>
                   @for (prod of productsList; track prod.id) {
-                    <option [value]="prod.id">{{ prod.name }}</option>
+                    <option [value]="prod.id">{{ prod.name }}{{ prod.sku ? ' (' + prod.sku + ')' : '' }}</option>
                   }
                 </select>
-                <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">search</span>
+                <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">inventory_2</span>
               </div>
-              <p class="text-[10px] text-slate-400 mt-1.5">Maps this menu item to a physical inventory item.</p>
+              <p class="text-[10px] text-slate-400 mt-1.5">Maps this menu item to a physical inventory item from Product Master Catalog.</p>
             </div>
 
             <!-- Linked Recipe -->
@@ -370,7 +370,7 @@
               <div class="relative flex items-center">
                 <select [(ngModel)]="formRecipeId"
                   class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
-                  <option [value]="0">Select recipe_id</option>
+                  <option [value]="0">-- None / Direct Kitchen Prep --</option>
                   @for (rec of recipesList; track rec.id) {
                     <option [value]="rec.id">{{ rec.name }}</option>
                   }
