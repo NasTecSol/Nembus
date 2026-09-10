@@ -15,7 +15,7 @@
         </button>
         <button type="button" class="po-btn po-btn-primary" (click)="saveOrder()" [disabled]="isSaving">
           <i class="fa" [ngClass]="isSaving ? 'fa-spinner fa-spin' : 'fa-check'"></i>
-          {{ isSaving ? ('PROMOTIONS.SAVING' | translate) : ('PURCHASING.SAVE_ORDER' | translate) }}
+          {{ isSaving ? ('COMMON.SAVING' | translate) : ('PURCHASING.SAVE_ORDER' | translate) }}
         </button>
       </div>
     </header>
@@ -57,7 +57,7 @@
 
           <!-- Price List -->
           <div>
-            <label class="po-label">Price List</label>
+            <label class="po-label">{{ "PURCHASE_ORDERS.PRICE_LIST" | translate }}</label>
             <select class="po-input" [(ngModel)]="po.priceListId" name="priceListId">
               @for (pl of priceListOptions; track pl.id) {
                 <option [ngValue]="pl.id">{{ pl.name }}</option>
@@ -67,7 +67,7 @@
 
           <!-- PO Date / Order Date -->
           <div>
-            <label class="po-label">Order Date (PO Date)</label>
+            <label class="po-label">{{ "PURCHASE_ORDERS.ORDER_DATE" | translate }}</label>
             <input class="po-input" type="date" [(ngModel)]="po.poDate" name="poDate" />
           </div>
 
@@ -79,7 +79,7 @@
 
           <!-- Reference Number -->
           <div>
-            <label class="po-label">External Reference No.</label>
+            <label class="po-label">{{ "PURCHASE_ORDERS.EXTERNAL_REF_NO" | translate }}</label>
             <input class="po-input" type="text" [placeholder]="'PURCHASING.REFERENCE_EXAMPLE' | translate"
               [(ngModel)]="po.referenceNumber" name="referenceNumber" />
           </div>
@@ -121,14 +121,14 @@
           <thead>
             <tr>
               <th style="min-width: 220px;">{{ "PURCHASING.PRODUCT_NAME" | translate }} *</th>
-              <th style="min-width: 150px;">Variant</th>
+              <th style="min-width: 150px;">{{ "PURCHASE_ORDERS.TH_ITEM_VARIANT" | translate }}</th>
               <th style="min-width: 110px;">{{ "PURCHASING.SKU_CODE" | translate }}</th>
               <th style="min-width: 80px;">{{ "PURCHASING.QTY" | translate }}</th>
               <th style="min-width: 100px;">{{ "PURCHASING.UOM" | translate }}</th>
               <th style="min-width: 100px;">{{ "PURCHASING.PRICE_PER_UNIT" | translate }}</th>
-              <th style="min-width: 90px;">Discount</th>
+              <th style="min-width: 90px;">{{ "PURCHASE_ORDERS.DISCOUNT" | translate }}</th>
               <th style="min-width: 80px;">{{ "PURCHASING.TAX_PERCENT" | translate }}</th>
-              <th style="min-width: 90px;">Tax Amt</th>
+              <th style="min-width: 90px;">{{ "PURCHASE_ORDERS.TAX_AMT" | translate }}</th>
               <th style="min-width: 110px;">{{ "PURCHASING.SUBTOTAL" | translate }}</th>
               <th class="po-action-cell"></th>
             </tr>
@@ -139,7 +139,7 @@
                 <!-- Product Selection -->
                 <td>
                   <select class="po-table-input po-table-select" [(ngModel)]="line.productId" (ngModelChange)="onProductChange(line)" [name]="'productId' + i">
-                    <option [ngValue]="null" disabled>Select Product...</option>
+                    <option [ngValue]="null" disabled>{{ "PURCHASE_ORDERS.SELECT_PRODUCT_PLACEHOLDER" | translate }}</option>
                     @for (p of productList; track p.id) {
                       <option [ngValue]="p.id">{{ p.name || p.product_name }}</option>
                     }
@@ -150,13 +150,13 @@
                 <td>
                   @if (line.variants && line.variants.length > 0) {
                     <select class="po-table-input po-table-select" [(ngModel)]="line.productVariantId" (ngModelChange)="onVariantChange(line)" [name]="'variantId' + i">
-                      <option [ngValue]="null">No Variant (Base)</option>
+                      <option [ngValue]="null">{{ "PURCHASE_ORDERS.NO_VARIANT_BASE" | translate }}</option>
                       @for (v of line.variants; track v.id) {
                         <option [ngValue]="v.id">{{ v.variant_name || v.name }}</option>
                       }
                     </select>
                   } @else {
-                    <span class="text-xs text-slate-400">None</span>
+                    <span class="text-xs text-slate-400">{{ "PURCHASE_ORDERS.NONE" | translate }}</span>
                   }
                 </td>
 
@@ -191,16 +191,16 @@
                       [(ngModel)]="line.discountPercent" 
                       (ngModelChange)="onDiscountPercentChange(line)" 
                       [name]="'discountPercent' + i" 
-                      placeholder="%" title="Discount %" />
+                      placeholder="%" [title]="'PURCHASE_ORDERS.DISCOUNT_PERCENT_TITLE' | translate" />
                     <input class="po-table-input text-right text-xs flex-1" type="number" min="0" step="0.01" 
                       [(ngModel)]="line.discountAmount" 
                       (ngModelChange)="onDiscountAmountChange(line)" 
                       [name]="'discountAmount' + i" 
-                      placeholder="SAR" title="Discount Amount" />
+                      placeholder="SAR" [title]="'PURCHASE_ORDERS.DISCOUNT_AMOUNT_TITLE' | translate" />
                   </div>
                   @if (line.contract) {
-                    <div class="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-1 py-0.5 rounded mt-0.5 whitespace-nowrap" title="Price Contract Applied">
-                      <i class="fa fa-file-contract mr-0.5"></i> Contract Price
+                    <div class="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-1 py-0.5 rounded mt-0.5 whitespace-nowrap" [title]="'PURCHASE_ORDERS.CONTRACT_PRICE_APPLIED' | translate">
+                      <i class="fa fa-file-contract mr-0.5"></i> {{ "PURCHASE_ORDERS.CONTRACT_PRICE" | translate }}
                     </div>
                   }
                 </td>
@@ -222,7 +222,7 @@
 
                 <!-- Delete Action -->
                 <td class="po-action-cell">
-                  <button type="button" class="po-delete-btn" (click)="removeLine(i)" title="Delete Row">
+                  <button type="button" class="po-delete-btn" (click)="removeLine(i)" [title]="'PURCHASE_ORDERS.DELETE_ROW' | translate">
                     <i class="fa fa-trash"></i>
                   </button>
                 </td>
@@ -265,23 +265,23 @@
         </div>
         @if (discountTotal > 0) {
           <div class="po-summary-row text-emerald-400">
-            <span>Total Discount</span>
+            <span>{{ "PURCHASE_ORDERS.TOTAL_DISCOUNT" | translate }}</span>
             <strong>-{{ discountTotal | number: "1.2-2" }}</strong>
           </div>
         }
         <div class="po-summary-row">
-          <span>Total Tax Amount</span>
+          <span>{{ "PURCHASE_ORDERS.TOTAL_TAX_AMOUNT" | translate }}</span>
           <strong>+{{ taxTotal | number: "1.2-2" }}</strong>
         </div>
         <div class="po-summary-row">
           <span>{{ "PURCHASING.SHIPPING_COST" | translate }}</span>
           <div class="po-summary-input-wrap">
-            <span>$</span>
+            <span class="text-xs">SAR</span>
             <input type="number" min="0" step="0.01" [(ngModel)]="po.shippingCost" name="shippingCost" />
           </div>
         </div>
         <div class="po-total">
-          <span>{{ "PURCHASING.TOTAL_AMOUNT" | translate }}</span>
+          <span>{{ "PURCHASING.TOTAL_AMOUNT" | translate }} (SAR)</span>
           <p>{{ grandTotal | number: "1.2-2" }}</p>
         </div>
       </div>

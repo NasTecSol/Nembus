@@ -80,10 +80,12 @@ interface PriceContractGroup {
   active_count: number;
 }
 
+import { TranslateModule } from '@ngx-translate/core';
+
 @Component({
   selector: 'app-price-contract',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: './price-contract.component.html',
 })
 export class PriceContractComponent implements OnInit {

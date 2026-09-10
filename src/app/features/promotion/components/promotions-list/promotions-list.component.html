@@ -268,7 +268,7 @@
                   <button
                     type="button"
                     (click)="$event.stopPropagation(); viewPromotion(promotion)"
-                    title="Edit"
+                    [title]="'PROMOTIONS_LIST.EDIT' | translate"
                     class="text-gray-light transition-colors hover:text-selectedobj"
                   >
                     <i class="fa fa-edit"></i>
@@ -276,7 +276,7 @@
                   <button
                     type="button"
                     (click)="$event.stopPropagation(); openDeleteModal(promotion)"
-                    title="Delete"
+                    [title]="'PROMOTIONS_LIST.DELETE' | translate"
                     class="text-gray-light transition-colors hover:text-red"
                   >
                     <i class="fa fa-trash"></i>
@@ -365,7 +365,7 @@
               <div class="w-11 h-6 bg-gray-light2 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-light2 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-selectedobj shadow-inner">
               </div>
             </label>
-            <span class="text-[11px] font-semibold text-slate-gray uppercase tracking-[0.06em]">Is Stackable</span>
+            <span class="text-[11px] font-semibold text-slate-gray uppercase tracking-[0.06em]">{{ 'PROMOTIONS_LIST.IS_STACKABLE' | translate }}</span>
           </div>
 </div>
       </div>

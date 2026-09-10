@@ -4,10 +4,10 @@
   <div class="flex flex-col md:flex-row flex-wrap mt-1 justify-between items-start md:items-center gap-4">
       <div>
         <h2>
-          Special Price Contracts
+          {{ "PRICE_CONTRACT.TITLE" | translate }}
         </h2>
         <p class="text-sm text-secondary-normal">
-          Manage contractual pricing tiers, volume rebates, and sku-level customer agreements across active accounts.
+          {{ "PRICE_CONTRACT.SUBTITLE" | translate }}
         </p>
       </div>
 
@@ -20,7 +20,7 @@
           style="border: 1px solid var(--app-color-white-light);"
         >
           <i class="fa fa-arrow-down text-xs" style="color: var(--app-color-gray-border);"></i>
-          <span>EXPORT CSV</span>
+          <span>{{ "PRICE_CONTRACT.EXPORT_CSV" | translate }}</span>
         </button>
 
         <!-- Bulk Import Button -->
@@ -31,7 +31,7 @@
           style="border: 1px solid var(--app-color-white-light);"
         >
           <i class="fa fa-file-text-o text-xs" style="color: var(--app-color-gray-border);"></i>
-          <span>BULK IMPORT</span>
+          <span>{{ "PRICE_CONTRACT.BULK_IMPORT" | translate }}</span>
         </button>
 
         <!-- New Price Contract Button -->
@@ -41,7 +41,7 @@
           class="btn-submit !md:min-w-0 !w-auto flex items-center gap-2 text-xs font-bold uppercase tracking-wider !h-10 px-4"
         >
           <i class="fa fa-plus text-xs"></i>
-          <span>NEW PRICE CONTRACT</span>
+          <span>{{ "PRICE_CONTRACT.NEW_PRICE_CONTRACT" | translate }}</span>
         </button>
       </div>
   </div>
@@ -53,7 +53,7 @@
     <div class="dashboard-card custom-shadow flex flex-col bg-white-snow">
       <div class="flex-box-row-between">
         <span class="text-xs font-bold uppercase tracking-wider text-slate-gray">
-          ACTIVE CONTRACTS
+          {{ "PRICE_CONTRACT.ACTIVE_CONTRACTS" | translate }}
         </span>
         <div class="flex-box-row h-9 w-9 rounded-lg" style="background-color: var(--app-color-blue-light); color: var(--app-color-selectedobj);">
           <i class="fa fa-shield text-sm"></i>
@@ -66,7 +66,7 @@
         <span class="inline-flex items-center gap-1 font-semibold" style="color: var(--app-color-emerald);">
           <i class="fa fa-line-chart"></i> {{ stats.activeGrowth }}
         </span>
-        <span>vs previous quarter</span>
+        <span>{{ "PRICE_CONTRACT.VS_PREVIOUS_QUARTER" | translate }}</span>
       </div>
     </div>
 
@@ -74,7 +74,7 @@
     <div class="dashboard-card custom-shadow flex flex-col bg-white-snow">
       <div class="flex-box-row-between">
         <span class="text-xs font-bold uppercase tracking-wider text-slate-gray">
-          AVG CONTRACT DISCOUNT
+          {{ "PRICE_CONTRACT.AVG_CONTRACT_DISCOUNT" | translate }}
         </span>
         <div class="flex-box-row h-9 w-9 rounded-lg" style="background-color: var(--app-color-blue-light); color: var(--app-color-selectedobj);">
           <i class="fa fa-percent text-sm"></i>
@@ -85,7 +85,7 @@
       </div>
       <div class="mt-1 flex items-center gap-1.5 text-xs text-slate-gray">
         <span class="h-1.5 w-1.5 rounded-full" style="background-color: var(--app-color-selectedobj);"></span>
-        <span>Effective across {{ stats.enterpriseClients }} key enterprise clients</span>
+        <span>{{ "PRICE_CONTRACT.EFFECTIVE_ACROSS" | translate }} {{ stats.enterpriseClients }} {{ "PRICE_CONTRACT.KEY_ENTERPRISE_CLIENTS" | translate }}</span>
       </div>
     </div>
 
@@ -93,7 +93,7 @@
     <div class="dashboard-card custom-shadow flex flex-col bg-white-snow">
       <div class="flex-box-row-between">
         <span class="text-xs font-bold uppercase tracking-wider text-slate-gray">
-          EXPIRING IN 30 DAYS
+          {{ "PRICE_CONTRACT.EXPIRING_IN_30_DAYS" | translate }}
         </span>
         <div class="flex-box-row h-9 w-9 rounded-lg" style="background-color: var(--app-color-blue-light); color: var(--app-color-selectedobj);">
           <i class="fa fa-clock-o text-sm"></i>
@@ -103,7 +103,7 @@
         <span class="text-2xl font-bold" style="color: var(--app-color-primary);">{{ stats.expiringCount }}</span>
       </div>
       <div class="mt-1 flex items-center gap-2 text-xs">
-        <span class="text-slate-gray">{{ stats.renewalPipeline }} renewal pipeline</span>
+        <span class="text-slate-gray">{{ stats.renewalPipeline }} {{ "PRICE_CONTRACT.RENEWAL_PIPELINE" | translate }}</span>
       </div>
     </div>
 
@@ -111,7 +111,7 @@
     <div class="dashboard-card custom-shadow flex flex-col bg-white-snow">
       <div class="flex-box-row-between">
         <span class="text-xs font-bold uppercase tracking-wider text-slate-gray">
-          TOTAL CONTRACT VALUE
+          {{ "PRICE_CONTRACT.TOTAL_CONTRACT_VALUE" | translate }}
         </span>
         <div class="flex-box-row h-9 w-9 rounded-lg" style="background-color: var(--app-color-blue-light); color: var(--app-color-selectedobj);">
           <i class="fa fa-money text-sm"></i>
@@ -121,8 +121,8 @@
         <span class="text-2xl font-bold" style="color: var(--app-color-primary);">{{ stats.totalValue }}</span>
       </div>
       <div class="mt-1 flex items-center justify-between text-xs text-slate-gray">
-        <span>Annual projected volume</span>
-        <span class="font-bold" style="color: var(--app-color-primary);">FY25 Target: {{ stats.targetPct }}</span>
+        <span>{{ "PRICE_CONTRACT.ANNUAL_PROJECTED_VOLUME" | translate }}</span>
+        <span class="font-bold" style="color: var(--app-color-primary);">{{ "PRICE_CONTRACT.FY25_TARGET" | translate }} {{ stats.targetPct }}</span>
       </div>
     </div>
 
@@ -140,7 +140,7 @@
         <input
           type="text"
           [(ngModel)]="searchQuery"
-          placeholder="Search by business partner..."
+          [placeholder]="'PRICE_CONTRACT.SEARCH_BP_PLACEHOLDER' | translate"
           class="h-10 w-full pl-10 pr-4 rounded-lg text-sm outline-none transition-colors text-dark-bold"
           style="border: 1px solid var(--app-color-white-light); background-color: var(--app-color-gray-light3);"
         />
@@ -153,9 +153,9 @@
           class="h-10 w-full appearance-none rounded-lg pl-3.5 pr-8 text-sm font-semibold outline-none transition-colors cursor-pointer text-dark-bold"
           style="border: 1px solid var(--app-color-white-light); background-color: var(--app-color-gray-light3);"
         >
-          <option value="ALL">All Statuses</option>
-          <option value="ACTIVE">Active</option>
-          <option value="INACTIVE">Inactive</option>
+          <option value="ALL">{{ "PRICE_CONTRACT.ALL_STATUSES" | translate }}</option>
+          <option value="ACTIVE">{{ "PRICE_CONTRACT.ACTIVE" | translate }}</option>
+          <option value="INACTIVE">{{ "PRICE_CONTRACT.INACTIVE" | translate }}</option>
         </select>
         <i class="fa fa-chevron-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs" style="color: var(--app-color-gray-border);"></i>
       </div>
@@ -166,7 +166,7 @@
           class="flex h-10 w-full items-center justify-between rounded-lg px-3 text-sm font-semibold cursor-pointer transition-colors text-dark-bold"
           style="border: 1px solid var(--app-color-white-light); background-color: var(--app-color-gray-light3);"
         >
-          <span>Valid Through: {{ validThroughYear }}</span>
+          <span>{{ "PRICE_CONTRACT.VALID_THROUGH" | translate }} {{ validThroughYear }}</span>
           <i class="fa fa-calendar-o" style="color: var(--app-color-gray-border);"></i>
         </div>
       </div>
@@ -176,7 +176,7 @@
         type="button"
         class="flex h-10 w-10 items-center justify-center rounded-lg custom-shadow transition-colors"
         style="border: 1px solid var(--app-color-white-light); background-color: var(--app-color-gray-light3); color: var(--app-color-gray-border);"
-        title="Advanced Filters"
+        [title]="'PRICE_CONTRACT.ADVANCED_FILTERS' | translate"
       >
         <i class="fa fa-sliders text-sm"></i>
       </button>
@@ -191,10 +191,10 @@
       <table class="data-table w-full">
         <thead style="background-color: var(--app-color-gray-light3);">
           <tr class="text-left text-[11px] uppercase tracking-[0.06em] font-bold text-slate-gray">
-            <th class="text-left px-4 py-3">BUSINESS PARTNER</th>
-            <th class="text-center px-4 py-3">ACTIVE CONTRACTS</th>
-            <th class="text-center px-4 py-3">TOTAL PRODUCTS</th>
-            <th class="text-right px-4 py-3">ACTIONS</th>
+            <th class="text-left px-4 py-3">{{ "PRICE_CONTRACT.TH_BUSINESS_PARTNER" | translate }}</th>
+            <th class="text-center px-4 py-3">{{ "PRICE_CONTRACT.TH_ACTIVE_CONTRACTS" | translate }}</th>
+            <th class="text-center px-4 py-3">{{ "PRICE_CONTRACT.TH_TOTAL_PRODUCTS" | translate }}</th>
+            <th class="text-right px-4 py-3">{{ "PRICE_CONTRACT.TH_ACTIONS" | translate }}</th>
           </tr>
         </thead>
         <tbody>
@@ -264,7 +264,7 @@
                   (click)="$event.stopPropagation(); openEditModal(group)" 
                   class="inline-flex items-center gap-2 rounded-lg border border-[var(--app-color-selectedobj)] px-3 py-1.5 text-xs font-bold text-[var(--app-color-selectedobj)] transition-colors hover:bg-[var(--app-color-selectedobj)] hover:text-white"
                 >
-                  <i class="fa fa-pencil"></i> <span>Manage Prices</span>
+                  <i class="fa fa-pencil"></i> <span>{{ "PRICE_CONTRACT.MANAGE_PRICES" | translate }}</span>
                 </button>
               </td>
             </tr>
@@ -274,19 +274,19 @@
               <td colspan="4" class="p-0 border-b border-gray-light3/50 bg-[#f9fafb]">
                 <div class="border-l-4 border-[var(--app-color-selectedobj)] px-6 py-5 shadow-inner">
                   <div class="flex items-center justify-between mb-4">
-                    <h4 class="text-xs font-bold uppercase text-slate-gray tracking-wider">Configured Products</h4>
+                    <h4 class="text-xs font-bold uppercase text-slate-gray tracking-wider">{{ "PRICE_CONTRACT.CONFIGURED_PRODUCTS" | translate }}</h4>
                     
                   </div>
                   <div class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
                     <table class="w-full text-xs text-left">
                        <thead class="bg-gray-50 border-b border-gray-200">
                          <tr class="text-slate-gray uppercase font-bold tracking-wider">
-                           <th class="px-4 py-3 pl-10">Product Name</th>
-                           <th class="px-4 py-3">Variant</th>
-                           <th class="px-4 py-3 text-right">Contract Price</th>
-                           <th class="px-4 py-3 text-center">Valid Until</th>
-                           <th class="px-4 py-3 text-center">Status</th>
-                           <th class="px-4 py-3 text-right">Actions</th>
+                           <th class="px-4 py-3 pl-10">{{ "PRICE_CONTRACT.TH_PRODUCT_NAME" | translate }}</th>
+                           <th class="px-4 py-3">{{ "PRICE_CONTRACT.TH_VARIANT" | translate }}</th>
+                           <th class="px-4 py-3 text-right">{{ "PRICE_CONTRACT.TH_CONTRACT_PRICE" | translate }}</th>
+                           <th class="px-4 py-3 text-center">{{ "PRICE_CONTRACT.TH_VALID_UNTIL" | translate }}</th>
+                           <th class="px-4 py-3 text-center">{{ "PRICE_CONTRACT.TH_STATUS" | translate }}</th>
+                           <th class="px-4 py-3 text-right">{{ "PRICE_CONTRACT.TH_ACTIONS" | translate }}</th>
                          </tr>
                        </thead>
                        <tbody class="divide-y divide-gray-100">
@@ -303,16 +303,16 @@
                            </td>
                            <td class="px-4 py-3 text-center font-semibold text-dark-bold">{{ contract.valid_to }}</td>
                            <td class="px-4 py-3 text-center">
-                              <label class="relative inline-flex items-center justify-center cursor-pointer" title="Toggle Status">
+                              <label class="relative inline-flex items-center justify-center cursor-pointer" [title]="'PRICE_CONTRACT.TOGGLE_STATUS' | translate">
                                 <input type="checkbox" class="sr-only peer" [checked]="contract.is_active" (change)="toggleStatus(contract)">
                                 <div class="w-8 h-4.5 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3.5 after:w-3.5 after:transition-all" [ngStyle]="{'background-color': contract.is_active ? 'var(--app-color-selectedobj)' : ''}"></div>
                               </label>
                            </td>
                            <td class="px-4 py-3 text-right space-x-3">
-                             <button type="button" (click)="openViewModal(contract)" class="transition-colors text-gray-400 hover:text-[var(--app-color-selectedobj)]" title="View Details">
+                             <button type="button" (click)="openViewModal(contract)" class="transition-colors text-gray-400 hover:text-[var(--app-color-selectedobj)]" [title]="'PRICE_CONTRACT.VIEW_DETAILS' | translate">
                                <i class="fa fa-eye text-[14px]"></i>
                              </button>
-                             <button type="button" (click)="openDeleteModal(contract)" class="transition-colors text-gray-400 hover:text-red-500" title="Delete Contract">
+                             <button type="button" (click)="openDeleteModal(contract)" class="transition-colors text-gray-400 hover:text-red-500" [title]="'PRICE_CONTRACT.DELETE_CONTRACT' | translate">
                                <i class="fa fa-trash text-[14px]"></i>
                              </button>
                            </td>
@@ -331,8 +331,8 @@
               <div class="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-gray-50 border border-gray-100">
                 <i class="fa fa-file-text-o text-2xl text-gray-300"></i>
               </div>
-              <p class="font-bold text-dark-bold mb-1">No Price Contracts Found</p>
-              <p class="text-xs">Adjust your search or filters to see results.</p>
+              <p class="font-bold text-dark-bold mb-1">{{ "PRICE_CONTRACT.NO_CONTRACTS_FOUND" | translate }}</p>
+              <p class="text-xs">{{ "PRICE_CONTRACT.ADJUST_SEARCH_FILTERS" | translate }}</p>
             </td>
           </tr>
           </ng-container>
@@ -346,9 +346,9 @@
       style="border-top: 1px solid var(--app-color-white-light); background-color: rgba(243,243,243,0.5);"
     >
       <div class="flex items-center gap-4">
-        <span>Showing 1-5 of 1,428 contracts</span>
+        <span>{{ "PRICE_CONTRACT.SHOWING" | translate }} 1-5 of 1,428 {{ "PRICE_CONTRACT.CONTRACTS" | translate }}</span>
         <div class="flex items-center gap-2">
-          <span>Rows per page:</span>
+          <span>{{ "PRICE_CONTRACT.ROWS_PER_PAGE" | translate }}</span>
           <input
             type="number"
             [(ngModel)]="rowsPerPage"
@@ -364,7 +364,7 @@
           type="button"
           class="flex h-7 w-7 items-center justify-center rounded bg-white transition-colors text-slate-gray"
           style="border: 1px solid var(--app-color-white-light);"
-          title="First Page"
+          [title]="'PRICE_CONTRACT.FIRST_PAGE' | translate"
         >
           <i class="fa fa-angle-double-left"></i>
         </button>
@@ -372,7 +372,7 @@
           type="button"
           class="flex h-7 w-7 items-center justify-center rounded bg-white transition-colors text-slate-gray"
           style="border: 1px solid var(--app-color-white-light);"
-          title="Previous Page"
+          [title]="'PRICE_CONTRACT.PREVIOUS_PAGE' | translate"
         >
           <i class="fa fa-angle-left"></i>
         </button>
@@ -411,7 +411,7 @@
           type="button"
           class="flex h-7 w-7 items-center justify-center rounded bg-white transition-colors text-slate-gray"
           style="border: 1px solid var(--app-color-white-light);"
-          title="Next Page"
+          [title]="'PRICE_CONTRACT.NEXT_PAGE' | translate"
         >
           <i class="fa fa-angle-right"></i>
         </button>
@@ -419,7 +419,7 @@
           type="button"
           class="flex h-7 w-7 items-center justify-center rounded bg-white transition-colors text-slate-gray"
           style="border: 1px solid var(--app-color-white-light);"
-          title="Last Page"
+          [title]="'PRICE_CONTRACT.LAST_PAGE' | translate"
         >
           <i class="fa fa-angle-double-right"></i>
         </button>
@@ -433,7 +433,7 @@
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden animate-slide-up">
       <div class="flex justify-between items-center p-6 border-b border-white-light bg-gray-light3/50">
         <div>
-          <h3 class="text-xl font-bold text-dark-bold">Price Contract Details</h3>
+          <h3 class="text-xl font-bold text-dark-bold">{{ "PRICE_CONTRACT.DETAILS_TITLE" | translate }}</h3>
           <p class="text-xs text-secondary-normal mt-0.5">{{ selectedContract?.product_name }}</p>
         </div>
         <button (click)="closeViewModal()" class="text-gray-border hover:text-red-crimson transition-colors">
@@ -443,54 +443,54 @@
       <div class="p-6">
         <div class="grid grid-cols-2 gap-4 text-sm">
           <div>
-            <span class="block text-xs font-bold text-gray-border uppercase mb-1">Business Partner</span>
+            <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.BUSINESS_PARTNER" | translate }}</span>
             <div class="font-semibold text-dark-bold">{{ selectedContract?.partner_name }}</div>
           </div>
           <div>
-            <span class="block text-xs font-bold text-gray-border uppercase mb-1">Product</span>
+            <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.PRODUCT" | translate }}</span>
             <div class="font-semibold text-dark-bold">{{ selectedContract?.product_name }} ({{ selectedContract?.product_sku }})</div>
           </div>
           <div>
-            <span class="block text-xs font-bold text-gray-border uppercase mb-1">Contract Price</span>
-            <div class="font-semibold text-dark-bold">${{ selectedContract?.contract_price | number:'1.2-2' }}</div>
+            <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.CONTRACT_PRICE" | translate }}</span>
+            <div class="font-semibold text-dark-bold">SAR {{ selectedContract?.contract_price | number:'1.2-2' }}</div>
           </div>
           <div>
-            <span class="block text-xs font-bold text-gray-border uppercase mb-1">Discount</span>
+            <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.DISCOUNT_PERCENT" | translate }}</span>
             <div class="font-semibold text-dark-bold">{{ selectedContract?.discount_percentage }}%</div>
           </div>
           <div>
-            <span class="block text-xs font-bold text-gray-border uppercase mb-1">Min Quantity</span>
+            <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.MIN_QUANTITY" | translate }}</span>
             <div class="font-semibold text-dark-bold">{{ selectedContract?.min_quantity }}</div>
           </div>
           <div>
-            <span class="block text-xs font-bold text-gray-border uppercase mb-1">Status</span>
+            <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.ACTIVE_STATUS" | translate }}</span>
             <div>
               <span class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold"
                 [ngClass]="{
                   'bg-[#dcfae6] text-[#067647]': selectedContract?.is_active,
                   'bg-[#fef2f2] text-[#dc2626]': !selectedContract?.is_active
                 }">
-                {{ selectedContract?.is_active ? 'Active' : 'Inactive' }}
+                {{ selectedContract?.is_active ? ('PRICE_CONTRACT.ACTIVE' | translate) : ('PRICE_CONTRACT.INACTIVE' | translate) }}
               </span>
             </div>
           </div>
           <div>
-            <span class="block text-xs font-bold text-gray-border uppercase mb-1">Valid From</span>
+            <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.VALID_FROM" | translate }}</span>
             <div class="font-semibold text-dark-bold">{{ selectedContract?.valid_from | date:'mediumDate' }}</div>
           </div>
           <div>
-            <span class="block text-xs font-bold text-gray-border uppercase mb-1">Valid To</span>
+            <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.VALID_TO" | translate }}</span>
             <div class="font-semibold text-dark-bold">{{ selectedContract?.valid_to | date:'mediumDate' }}</div>
           </div>
           <div class="col-span-2" *ngIf="selectedContract?.notes">
-            <span class="block text-xs font-bold text-gray-border uppercase mb-1">Notes</span>
+            <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.NOTES" | translate }}</span>
             <div class="text-secondary-normal bg-gray-light3/30 p-3 rounded-lg">{{ selectedContract?.notes }}</div>
           </div>
         </div>
       </div>
       <div class="p-6 border-t border-white-light bg-gray-light3/50 flex justify-end">
         <button type="button" (click)="closeViewModal()" class="px-6 py-2 rounded-lg font-bold text-dark-bold bg-white border border-white-light hover:bg-gray-light3 transition-colors">
-          Close
+          {{ "PRICE_CONTRACT.CLOSE" | translate }}
         </button>
       </div>
     </div>
@@ -503,17 +503,17 @@
         <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-red-500">
           <i class="fa fa-trash text-2xl"></i>
         </div>
-        <h3 class="text-xl font-bold text-dark-bold mb-2">Delete Price Contract?</h3>
+        <h3 class="text-xl font-bold text-dark-bold mb-2">{{ "PRICE_CONTRACT.DELETE_MODAL_TITLE" | translate }}</h3>
         <p class="text-sm text-secondary-normal mb-6">
-          Are you sure you want to delete the price contract for <strong>{{ contractToDelete?.product_name }}</strong>? This action cannot be undone.
+          {{ "PRICE_CONTRACT.DELETE_MODAL_CONFIRM" | translate }} <strong>{{ contractToDelete?.product_name }}</strong>? {{ "PRICE_CONTRACT.DELETE_MODAL_UNDONE" | translate }}
         </p>
         <div class="flex justify-center gap-3">
           <button type="button" (click)="closeDeleteModal()" class="px-5 py-2.5 rounded-lg font-bold text-dark-bold bg-white border border-white-light hover:bg-gray-light3 transition-colors">
-            Cancel
+            {{ "PRICE_CONTRACT.CANCEL" | translate }}
           </button>
           <button type="button" (click)="confirmDelete()" [disabled]="isDeleting" class="px-5 py-2.5 rounded-lg font-bold text-white bg-red-500 hover:bg-red-600 transition-colors disabled:opacity-50 flex items-center gap-2">
             <i [class]="isDeleting ? 'fa fa-spinner fa-spin' : 'fa fa-trash'"></i>
-            <span>{{ isDeleting ? 'Deleting...' : 'Delete' }}</span>
+            <span>{{ isDeleting ? ('PRICE_CONTRACT.DELETING' | translate) : ('PRICE_CONTRACT.DELETE' | translate) }}</span>
           </button>
         </div>
       </div>

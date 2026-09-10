@@ -139,12 +139,12 @@
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">Discount Days</label>
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">{{ "PAYMENT_TERMS_PAGE.DISCOUNT_DAYS" | translate }}</label>
             <input type="number" [(ngModel)]="selectedTerm.discount_days" class="w-full px-4 py-2 border border-white-light rounded-lg bg-[#f9fafb] focus:bg-white focus:border-selectedobj outline-none text-dark-bold font-medium transition-colors">
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">Discount Percentage (%)</label>
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">{{ "PAYMENT_TERMS_PAGE.DISCOUNT_PERCENTAGE_LABEL" | translate }}</label>
             <input type="number" [(ngModel)]="selectedTerm.discount_percentage" step="0.01" class="w-full px-4 py-2 border border-white-light rounded-lg bg-[#f9fafb] focus:bg-white focus:border-selectedobj outline-none text-dark-bold font-medium transition-colors">
           </div>
 

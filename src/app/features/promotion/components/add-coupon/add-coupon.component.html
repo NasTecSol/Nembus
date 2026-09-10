@@ -9,17 +9,17 @@
         <i class="fa-solid fa-chevron-right text-[10px]"></i>
         <span class="text-primary font-bold">GENERATE BATCH</span>
       </div> -->
-      <h2 class="text-3xl font-extrabold text-primary mb-1">Generate Coupon Batch</h2>
-      <p class="text-gray-border text-sm">Create and configure large-scale sets of unique discount codes.</p>
+      <h2 class="text-3xl font-extrabold text-primary mb-1">{{ 'COUPON_LIST.GENERATE_BATCH_TITLE' | translate }}</h2>
+      <p class="text-gray-border text-sm">{{ 'COUPON_LIST.BATCH_CONFIG_DESC' | translate }}</p>
     </div>
     
     <div class="flex gap-3">
-      <button  class="px-5 py-2.5 rounded-lg border border-gray-light2 text-primary font-semibold bg-white hover:bg-gray-light3 transition shadow-sm text-sm">
-        Cancel
+      <button (click)="goBack()" class="px-5 py-2.5 rounded-lg border border-gray-light2 text-primary font-semibold bg-white hover:bg-gray-light3 transition shadow-sm text-sm">
+        {{ 'COUPON_LIST.CANCEL' | translate }}
       </button>
-      <button class="flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-selectedobj text-white font-semibold hover:bg-selectedobj/90 transition shadow-sm text-sm">
+      <button (click)="submit()" class="flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-selectedobj text-white font-semibold hover:bg-selectedobj/90 transition shadow-sm text-sm">
         <i class="fa-solid fa-wand-magic-sparkles"></i>
-        Generate Batch
+        {{ 'COUPON_LIST.GENERATE_BATCH_BTN' | translate }}
       </button>
     </div>
   </div>
@@ -32,25 +32,25 @@
       <div class="bg-white rounded-xl border border-gray-light2 p-6 shadow-sm">
         <div class="flex items-center gap-2 mb-6">
           <i class="fa-solid fa-sliders text-selectedobj text-lg"></i>
-          <h3 class="text-lg font-bold text-primary">Batch Configuration</h3>
+          <h3 class="text-lg font-bold text-primary">{{ 'COUPON_LIST.BATCH_CONFIGURATION' | translate }}</h3>
         </div>
         
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
           <div>
-            <label class="block text-sm font-semibold text-gray-border mb-2">Batch Name</label>
-            <input type="text" placeholder="e.g., Summer Sale 2024 - Newsletter" class="w-full px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm bg-gray-light3">
+            <label class="block text-sm font-semibold text-gray-border mb-2">{{ 'COUPON_LIST.BATCH_NAME' | translate }}</label>
+            <input type="text" [placeholder]="'COUPON_LIST.BATCH_NAME_PLACEHOLDER' | translate" class="w-full px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm bg-gray-light3">
           </div>
           <div>
-            <label class="block text-sm font-semibold text-gray-border mb-2">Quantity</label>
+            <label class="block text-sm font-semibold text-gray-border mb-2">{{ 'COUPON_LIST.QUANTITY' | translate }}</label>
             <input type="number" placeholder="1000" class="w-full px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm bg-gray-light3">
           </div>
         </div>
         
         <div>
-          <label class="block text-sm font-semibold text-gray-border mb-2">Link to Promotion</label>
+          <label class="block text-sm font-semibold text-gray-border mb-2">{{ 'COUPON_LIST.LINK_TO_PROMOTION' | translate }}</label>
           <div class="relative">
             <select class="w-full appearance-none px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm text-primary cursor-pointer bg-gray-light3">
-              <option>Seasonal Clearance - 15% OFF</option>
+              <option>{{ 'COUPON_LIST.SEASONAL_CLEARANCE_SAMPLE' | translate }}</option>
             </select>
             <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-light text-xs pointer-events-none"></i>
           </div>
@@ -61,30 +61,30 @@
       <div class="bg-white rounded-xl border border-gray-light2 p-6 shadow-sm">
         <div class="flex items-center gap-2 mb-6">
           <i class="fa-solid fa-font text-selectedobj text-lg"></i>
-          <h3 class="text-lg font-bold text-primary">Code Format</h3>
+          <h3 class="text-lg font-bold text-primary">{{ 'COUPON_LIST.CODE_FORMAT' | translate }}</h3>
         </div>
         
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
           <div>
-            <label class="block text-sm font-semibold text-gray-border mb-2">Prefix</label>
+            <label class="block text-sm font-semibold text-gray-border mb-2">{{ 'COUPON_LIST.PREFIX' | translate }}</label>
             <input type="text" placeholder="SUM-" class="w-full px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm bg-gray-light3">
           </div>
           <div>
-            <label class="block text-sm font-semibold text-gray-border mb-2">Suffix</label>
+            <label class="block text-sm font-semibold text-gray-border mb-2">{{ 'COUPON_LIST.SUFFIX' | translate }}</label>
             <input type="text" placeholder="-24" class="w-full px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm bg-gray-light3">
           </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
-            <label class="block text-sm font-semibold text-gray-border mb-2">Code Length (Random Part)</label>
+            <label class="block text-sm font-semibold text-gray-border mb-2">{{ 'COUPON_LIST.CODE_LENGTH' | translate }}</label>
             <input type="number" placeholder="8" class="w-full px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm bg-gray-light3">
           </div>
           <div>
-            <label class="block text-sm font-semibold text-gray-border mb-2">Character Set</label>
+            <label class="block text-sm font-semibold text-gray-border mb-2">{{ 'COUPON_LIST.CHARACTER_SET' | translate }}</label>
             <div class="relative">
               <select class="w-full appearance-none px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm text-primary cursor-pointer bg-gray-light3">
-                <option>Alphanumeric (A-Z, 0-9)</option>
+                <option>{{ 'COUPON_LIST.ALPHANUMERIC' | translate }}</option>
               </select>
               <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-light text-xs pointer-events-none"></i>
             </div>
@@ -96,17 +96,17 @@
       <div class="bg-white rounded-xl border border-gray-light2 p-6 shadow-sm">
         <div class="flex items-center gap-2 mb-6">
           <i class="fa-solid fa-stopwatch text-selectedobj text-lg"></i>
-          <h3 class="text-lg font-bold text-primary">Usage & Expiry</h3>
+          <h3 class="text-lg font-bold text-primary">{{ 'COUPON_LIST.USAGE_EXPIRY' | translate }}</h3>
         </div>
         
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-2">
           <div>
-            <label class="block text-sm font-semibold text-gray-border mb-2">Usage Limit per Coupon</label>
+            <label class="block text-sm font-semibold text-gray-border mb-2">{{ 'COUPON_LIST.USAGE_LIMIT_PER_COUPON' | translate }}</label>
             <input type="number" placeholder="1" class="w-full px-4 py-2 border border-gray-light2 rounded-lg outline-none focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm bg-gray-light3">
-            <p class="text-xs text-gray-light mt-2">Times an individual code can be redeemed.</p>
+            <p class="text-xs text-gray-light mt-2">{{ 'COUPON_LIST.USAGE_LIMIT_DESC' | translate }}</p>
           </div>
           <div>
-            <label class="block text-sm font-semibold text-gray-border mb-2">Expiry Date</label>
+            <label class="block text-sm font-semibold text-gray-border mb-2">{{ 'COUPON_LIST.EXPIRY_DATE' | translate }}</label>
             <input type="date" placeholder="mm/dd/yyyy" class="w-full px-4 py-2 border border-gray-light2 rounded-lg outline-none text-gray-border focus:border-selectedobj focus:ring-1 focus:ring-selectedobj transition text-sm bg-gray-light3">
           </div>
         </div>
@@ -121,10 +121,10 @@
       <div class="bg-primary rounded-xl p-6 text-white shadow-lg flex flex-col h-full">
         <div class="flex items-center gap-2 mb-6">
           <i class="fa-regular fa-eye text-selectedobj text-lg"></i>
-          <h3 class="text-lg font-bold text-white">Live Preview</h3>
+          <h3 class="text-lg font-bold text-white">{{ 'COUPON_LIST.LIVE_PREVIEW' | translate }}</h3>
         </div>
         
-        <p class="text-xs font-bold text-gray-light mb-4 tracking-wider">SAMPLE GENERATED CODES</p>
+        <p class="text-xs font-bold text-gray-light mb-4 tracking-wider">{{ 'COUPON_LIST.SAMPLE_GENERATED_CODES' | translate }}</p>
         
         <div class="flex flex-col gap-3 mb-8">
           <div class="flex items-center justify-between bg-white/5 border border-white/10 p-3.5 rounded-lg">
@@ -143,22 +143,22 @@
         
         <div class="border-t border-white/10 pt-6 mt-auto">
           <div class="flex justify-between items-center mb-3">
-            <span class="text-sm text-gray-light">Total Codes</span>
+            <span class="text-sm text-gray-light">{{ 'COUPON_LIST.TOTAL_CODES' | translate }}</span>
             <span class="font-bold">1,000</span>
           </div>
           <div class="flex justify-between items-center mb-3">
-            <span class="text-sm text-gray-light">Estimated Size</span>
+            <span class="text-sm text-gray-light">{{ 'COUPON_LIST.ESTIMATED_SIZE' | translate }}</span>
             <span class="font-bold">24.5 KB</span>
           </div>
           <div class="flex justify-between items-center mb-6">
-            <span class="text-sm text-gray-light">Redemption Potential</span>
-            <span class="font-bold text-emerald">1,000 total uses</span>
+            <span class="text-sm text-gray-light">{{ 'COUPON_LIST.REDEMPTION_POTENTIAL' | translate }}</span>
+            <span class="font-bold text-emerald">1,000 {{ 'COUPON_LIST.TOTAL_USES' | translate }}</span>
           </div>
           
           <div class="bg-selectedobj/10 border border-selectedobj/30 p-4 rounded-lg flex gap-3 items-start">
             <i class="fa-solid fa-circle-info text-selectedobj mt-0.5"></i>
             <p class="text-xs text-white/80 leading-relaxed">
-              Codes are guaranteed unique within this batch. NEMBUS collision-prevention is active.
+              {{ 'COUPON_LIST.COLLISION_PREVENTION_NOTE' | translate }}
             </p>
           </div>
         </div>
@@ -168,13 +168,13 @@
       <div class="bg-selectedobj/10 border border-selectedobj/20 rounded-xl p-5">
         <div class="flex items-center gap-2 mb-4">
           <i class="fa-solid fa-microchip text-primary text-sm"></i>
-          <h4 class="font-bold text-primary">Module Health</h4>
+          <h4 class="font-bold text-primary">{{ 'COUPON_LIST.MODULE_HEALTH' | translate }}</h4>
         </div>
         
         <div class="w-full h-2.5 bg-gray-light2 rounded-full overflow-hidden mb-3">
           <div class="h-full bg-selectedobj w-[85%] rounded-full"></div>
         </div>
-        <p class="text-xs text-gray-border">85% of monthly coupon quota used.</p>
+        <p class="text-xs text-gray-border">{{ 'COUPON_LIST.MONTHLY_QUOTA_USED' | translate }}</p>
       </div>
       
     </div>
