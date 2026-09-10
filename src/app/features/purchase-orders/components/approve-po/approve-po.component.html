@@ -1,10 +1,437 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>PURCHASE_ORDERS.APPROVE_PO</h2>
+<div class="po-approve-wrapper">
+  
+  <!-- Header -->
+  <header class="po-header">
+    <div class="po-header-left">
+      <h1 class="po-title">Purchase Order Approvals</h1>
+      <p class="po-subtitle">Review draft orders, verify line items and tax compliance, and authorize supplier dispatch.</p>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Approve Purchase Order Component - Submenu ID: {{ submenuId }}, Code: {{ submenuCode }}</p>
+
+    <div class="po-header-right">
+
+      <!-- Action Buttons -->
+      <button type="button" class="po-btn-ghost" (click)="navigateToPoList()">
+        <i class="fa fa-list"></i>
+        <span>All Purchase Orders</span>
+      </button>
+
+      <button type="button" class="po-btn-new" (click)="navigateToCreate()">
+        <i class="fa fa-plus"></i>
+        <span>Create PO</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Summary Metric Cards Row -->
+  <div class="po-metrics-grid">
+    <!-- Pending Approval -->
+    <div class="po-metric-card">
+      <div class="po-metric-header">
+        <span class="po-metric-label">PENDING APPROVAL</span>
+        <div class="po-metric-icon-box po-icon-amber">
+          <i class="fa fa-clock"></i>
+        </div>
+      </div>
+      <div class="po-metric-body">
+        <span class="po-metric-num">{{ pendingCount }}</span>
+        <span class="po-metric-sublabel">orders awaiting review</span>
+      </div>
+      <div class="po-metric-footer text-amber-600">
+        <i class="fa fa-circle-exclamation"></i>
+        <span>Requires authorization</span>
+      </div>
+    </div>
+
+    <!-- Total Pending Value -->
+    <div class="po-metric-card">
+      <div class="po-metric-header">
+        <span class="po-metric-label">TOTAL PENDING VALUE</span>
+        <div class="po-metric-icon-box">
+          <i class="fa fa-file-invoice-dollar"></i>
+        </div>
+      </div>
+      <div class="po-metric-body">
+        <span class="po-metric-num text-2xl font-bold">{{ totalPendingValue | number:'1.2-2' }}</span>
+        <span class="po-metric-sublabel font-bold text-slate-700">SAR</span>
+      </div>
+      <div class="po-metric-footer text-slate-500">
+        <i class="fa fa-calculator"></i>
+        <span>Gross commitment</span>
+      </div>
+    </div>
+
+    <!-- Urgent / Priority -->
+    <div class="po-metric-card">
+      <div class="po-metric-header">
+        <span class="po-metric-label">HIGH PRIORITY</span>
+        <div class="po-metric-icon-box po-icon-red">
+          <i class="fa fa-fire"></i>
+        </div>
+      </div>
+      <div class="po-metric-body">
+        <span class="po-metric-num text-red-600">{{ urgentCount }}</span>
+        <span class="po-metric-sublabel">urgent delivery</span>
+      </div>
+      <div class="po-metric-footer text-red-500">
+        <i class="fa fa-bolt"></i>
+        <span>Immediate dispatch</span>
+      </div>
+    </div>
+
+    <!-- Approved Today -->
+    <div class="po-metric-card">
+      <div class="po-metric-header">
+        <span class="po-metric-label">APPROVED THIS SESSION</span>
+        <div class="po-metric-icon-box po-icon-green">
+          <i class="fa fa-check-double"></i>
+        </div>
+      </div>
+      <div class="po-metric-body">
+        <span class="po-metric-num text-emerald-600">{{ approvedSessionCount }}</span>
+        <span class="po-metric-sublabel">orders authorized</span>
+      </div>
+      <div class="po-metric-footer text-emerald-600">
+        <i class="fa fa-circle-check"></i>
+        <span>Sent to suppliers</span>
+      </div>
     </div>
   </div>
-</section>
+
+  <!-- Filter Tabs Bar -->
+  <div class="po-tabs-bar">
+    <button type="button" class="po-tab-btn" [class.active]="activeFilter === 'pending'" (click)="setFilter('pending')">
+      <span class="po-dot po-dot-amber"></span>
+      Pending Review ({{ pendingCount }})
+    </button>
+    <button type="button" class="po-tab-btn" [class.active]="activeFilter === 'approved'" (click)="setFilter('approved')">
+      <span class="po-dot po-dot-emerald"></span>
+      Approved ({{ approvedCount }})
+    </button>
+    <button type="button" class="po-tab-btn" [class.active]="activeFilter === 'all'" (click)="setFilter('all')">
+      All Records ({{ allOrders.length }})
+    </button>
+  </div>
+
+  <!-- Main 2-Column Review Interface -->
+  <div class="po-review-layout">
+    
+    <!-- LEFT COLUMN: Draft PO List -->
+    <div class="po-queue-column">
+      <div class="po-queue-header">
+        <div class="po-search-input-box">
+          <i class="fa fa-search text-slate-400"></i>
+          <input
+            type="text"
+            [(ngModel)]="searchTerm"
+            (ngModelChange)="applyFilter()"
+            placeholder="Search PO#, supplier, doc..."
+            class="po-search-input"
+          />
+          @if (searchTerm) {
+            <button type="button" class="po-clear-search" (click)="searchTerm = ''; applyFilter()">
+              <i class="fa fa-times"></i>
+            </button>
+          }
+        </div>
+        <button type="button" class="po-refresh-btn" (click)="loadPurchaseOrders()" title="Refresh List">
+          <i class="fa fa-rotate-right" [class.fa-spin]="isLoading"></i>
+        </button>
+      </div>
+
+      <!-- Orders List Cards -->
+      <div class="po-queue-list">
+        @for (order of filteredOrders; track order.id) {
+          <div
+            class="po-queue-card"
+            [class.is-selected]="selectedOrder?.id === order.id"
+            [class.is-approved]="order.status === 'approved'"
+            (click)="selectOrder(order)"
+          >
+            <!-- Card Top Row -->
+            <div class="po-card-top">
+              <div class="flex items-center gap-2">
+                <strong class="po-card-num">{{ order.po_number }}</strong>
+                @if (order.is_urgent && order.status === 'draft') {
+                  <span class="po-badge-urgent">URGENT</span>
+                }
+              </div>
+              <span class="po-card-amount">{{ order.grand_total | number:'1.2-2' }} SAR</span>
+            </div>
+
+            <!-- Card Middle Row -->
+            <div class="po-card-mid">
+              <span class="po-card-supplier">{{ order.supplier_name }}</span>
+              <span class="po-card-rfq">{{ order.linked_rfq }}</span>
+            </div>
+
+            <!-- Card Bottom Row -->
+            <div class="po-card-bot">
+              <div class="po-card-dates">
+                <span>Issued: <strong>{{ order.date_issued }}</strong></span>
+                <span>•</span>
+                <span>Delivery: <strong>{{ order.expected_delivery_date }}</strong></span>
+              </div>
+              
+              <div class="po-card-status">
+                @if (order.status === 'draft') {
+                  <button
+                    type="button"
+                    class="po-btn-quick-approve"
+                    (click)="$event.stopPropagation(); approveOrder(order)"
+                    [disabled]="isApproving"
+                    title="Quick Approve"
+                  >
+                    <i class="fa fa-check"></i>
+                    <span>Approve</span>
+                  </button>
+                } @else {
+                  <span class="po-badge-approved">
+                    <i class="fa fa-circle-check"></i> Approved
+                  </span>
+                }
+              </div>
+            </div>
+          </div>
+        } @empty {
+          <div class="po-empty-queue">
+            <i class="fa fa-clipboard-check text-4xl text-emerald-400 mb-3 block"></i>
+            <h3 class="text-base font-bold text-slate-800">All Caught Up!</h3>
+            <p class="text-xs text-slate-500 mt-1">There are no draft purchase orders pending approval for this filter.</p>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: Interactive Inspection & Approval Detail Pane -->
+    <div class="po-detail-column">
+      @if (selectedOrder) {
+        <div class="po-detail-card">
+          
+          <!-- Detail Header & Main Action Bar -->
+          <div class="po-detail-header">
+            <div>
+              <div class="flex items-center gap-3 flex-wrap">
+                <h2 class="po-detail-title">Purchase Order {{ selectedOrder.po_number }}</h2>
+                @if (selectedOrder.status === 'draft') {
+                  <span class="po-badge-draft-pill">
+                    <i class="fa fa-clock"></i> Draft (Pending Approval)
+                  </span>
+                } @else {
+                  <span class="po-badge-approved-pill">
+                    <i class="fa fa-check-circle"></i> Approved
+                  </span>
+                }
+              </div>
+              <p class="po-detail-subtitle">
+                Reference: <strong>{{ selectedOrder.doc_ref }}</strong> • Linked RFQ: <strong>{{ selectedOrder.linked_rfq }}</strong> • Created: {{ selectedOrder.date_issued }}
+              </p>
+            </div>
+
+            <!-- Approval Action Buttons (Top) -->
+            <div class="po-detail-actions">
+              @if (selectedOrder.status === 'draft') {
+                <button type="button" class="po-btn-reject" (click)="rejectOrder(selectedOrder)">
+                  <i class="fa fa-ban"></i>
+                  <span>Reject</span>
+                </button>
+                <button type="button" class="po-btn-approve-primary" (click)="approveOrder(selectedOrder)" [disabled]="isApproving">
+                  <i class="fa" [ngClass]="isApproving ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+                  <span>{{ isApproving ? 'Approving...' : 'Approve Purchase Order' }}</span>
+                </button>
+              } @else {
+                <span class="po-approved-status-banner">
+                  <i class="fa fa-circle-check text-emerald-600"></i>
+                  <span>Purchase Order Authorized & Dispatched</span>
+                </span>
+              }
+            </div>
+          </div>
+
+          <!-- Detail Body Scrollable -->
+          <div class="po-detail-body">
+            
+            <!-- Supplier & Tax Compliance Box -->
+            <div class="po-overview-box">
+              <div class="po-overview-grid">
+                <div>
+                  <span class="po-info-label">Supplier Name & Entity</span>
+                  <strong class="po-info-val">{{ selectedOrder.supplier_legal_entity }}</strong>
+                  <span class="text-xs text-slate-400 block">{{ selectedOrder.supplier_cr }}</span>
+                </div>
+                <div>
+                  <span class="po-info-label">Tax ID / VAT Registration</span>
+                  <strong class="po-info-val text-slate-900">{{ selectedOrder.tax_id }}</strong>
+                  <span class="text-xs text-emerald-600 font-semibold block">ZATCA Compliant</span>
+                </div>
+                <div>
+                  <span class="po-info-label">Destination Branch</span>
+                  <span class="po-info-val text-slate-800">{{ selectedOrder.destination_branch }}</span>
+                </div>
+                <div>
+                  <span class="po-info-label">Expected Delivery</span>
+                  <strong class="po-info-val text-slate-900">{{ selectedOrder.expected_delivery_date }}</strong>
+                </div>
+                <div>
+                  <span class="po-info-label">Payment Terms</span>
+                  <span class="po-info-val text-slate-700">{{ selectedOrder.payment_terms }}</span>
+                </div>
+                <div>
+                  <span class="po-info-label">Created By</span>
+                  <span class="po-info-val text-slate-700">{{ selectedOrder.created_by_name }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Line Items Review Table -->
+            <div class="po-lines-card">
+              <div class="po-lines-card-header">
+                <h3 class="po-lines-card-title">ORDER ITEMS & COST BREAKDOWN ({{ selectedOrder.items?.length || 0 }})</h3>
+                @if (isLoadingLines) {
+                  <span class="text-xs text-indigo-600 font-semibold flex items-center gap-1">
+                    <i class="fa fa-spinner fa-spin"></i> Fetching line items...
+                  </span>
+                } @else {
+                  <span class="text-xs text-slate-400 font-semibold">Values in SAR</span>
+                }
+              </div>
+
+              @if (isLoadingLines) {
+                <div class="py-8 text-center text-slate-400">
+                  <i class="fa fa-spinner fa-spin text-2xl mb-2 text-indigo-500 block"></i>
+                  <span class="text-xs">Loading product line items from API...</span>
+                </div>
+              } @else {
+                <div class="po-table-wrap">
+                  <table class="po-lines-table">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>ITEM & VARIANT</th>
+                        <th>SKU / BARCODE</th>
+                        <th class="text-right">QTY</th>
+                        <th class="text-right">UNIT PRICE</th>
+                        <th class="text-right">VAT (15%)</th>
+                        <th class="text-right">TOTAL</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (item of selectedOrder.items; track (item.id || item.line_number || $index)) {
+                        <tr>
+                          <td class="text-slate-400 text-xs font-bold">{{ item.line_number || ($index + 1) }}</td>
+                          <td>
+                            <strong class="po-line-name">{{ item.name }}</strong>
+                            @if (item.variant_name) {
+                              <span class="text-xs text-indigo-600 font-medium block">
+                                <i class="fa fa-tag text-[10px] mr-1"></i>{{ item.variant_name }}
+                              </span>
+                            }
+                          </td>
+                          <td>
+                            <span class="po-line-sku">{{ item.sku }}</span>
+                            @if (item.barcode) {
+                              <span class="text-[11px] text-slate-400 block font-mono">{{ item.barcode }}</span>
+                            }
+                          </td>
+                          <td class="text-right font-bold text-slate-800">
+                            {{ item.qty | number:'1.0-2' }}
+                            @if (item.uom_name) {
+                              <span class="text-[11px] font-normal text-slate-500 block">{{ item.uom_name }}</span>
+                            }
+                          </td>
+                          <td class="text-right text-slate-700">
+                            {{ (item.unit_price || 0) | number:'1.2-2' }}
+                            @if (item.discount_amount && item.discount_amount > 0) {
+                              <span class="text-[11px] text-emerald-600 block">-{{ item.discount_amount | number:'1.2-2' }}</span>
+                            }
+                          </td>
+                          <td class="text-right text-slate-500">{{ (item.tax_amount || 0) | number:'1.2-2' }}</td>
+                          <td class="text-right font-bold text-slate-900">{{ (item.total_amount || 0) | number:'1.2-2' }} SAR</td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="7" class="text-center py-4 text-xs text-slate-400">
+                            No product line items found for this purchase order.
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+
+              <!-- Cost Summary Box -->
+              <div class="po-summary-footer">
+                <div class="po-summary-lines">
+                  <div class="po-sum-row">
+                    <span class="text-slate-600">Subtotal (Net Excl. VAT):</span>
+                    <strong class="text-slate-900">{{ (selectedOrder.subtotal || 0) | number:'1.2-2' }} SAR</strong>
+                  </div>
+                  <div class="po-sum-row">
+                    <span class="text-slate-600">Total Tax (VAT 15.00%):</span>
+                    <strong class="text-slate-900">{{ (selectedOrder.vat_amount || 0) | number:'1.2-2' }} SAR</strong>
+                  </div>
+                  <div class="po-sum-row">
+                    <span class="text-slate-600">Freight & Shipping:</span>
+                    <strong class="text-slate-900">{{ (selectedOrder.freight_amount || 0) | number:'1.2-2' }} SAR</strong>
+                  </div>
+                  <div class="po-sum-row po-sum-grand">
+                    <span class="text-sm font-extrabold text-slate-900 uppercase">Grand Total (SAR):</span>
+                    <strong class="text-xl font-extrabold text-slate-950">{{ (selectedOrder.grand_total || 0) | number:'1.2-2' }} SAR</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Notes & Justification -->
+            @if (selectedOrder.internal_notes) {
+              <div class="po-notes-card">
+                <span class="po-notes-label"><i class="fa fa-comment-dots text-slate-400 mr-1.5"></i> Order Justification / Notes:</span>
+                <p class="po-notes-text">{{ selectedOrder.internal_notes }}</p>
+              </div>
+            }
+
+            <!-- Approval Notes Form (Approver's input) -->
+            @if (selectedOrder.status === 'draft') {
+              <div class="po-approval-input-card">
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                  <i class="fa fa-pen-to-square mr-1"></i> Approval Remarks / Comments (Optional)
+                </label>
+                <textarea
+                  [(ngModel)]="approvalNotes"
+                  placeholder="e.g. Budget verified under Q1 ops budget. Approved for priority processing..."
+                  class="po-approval-textarea"
+                ></textarea>
+              </div>
+            }
+
+          </div>
+
+          <!-- Bottom Sticky Action Bar -->
+          @if (selectedOrder.status === 'draft') {
+            <div class="po-detail-footer">
+              <button type="button" class="po-btn-reject" (click)="rejectOrder(selectedOrder)">
+                <i class="fa fa-ban"></i>
+                <span>Reject Order</span>
+              </button>
+              <button type="button" class="po-btn-approve-primary" (click)="approveOrder(selectedOrder)" [disabled]="isApproving">
+                <i class="fa" [ngClass]="isApproving ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+                <span>{{ isApproving ? 'Submitting Approval...' : 'Authorize & Approve Purchase Order' }}</span>
+              </button>
+            </div>
+          }
+
+        </div>
+      } @else {
+        <div class="po-no-selection-card">
+          <i class="fa fa-file-circle-check text-5xl text-slate-300 mb-4 block"></i>
+          <h3 class="text-lg font-bold text-slate-800">Select a Purchase Order to Review</h3>
+          <p class="text-sm text-slate-500 mt-1 max-w-sm text-center">
+            Click any draft purchase order from the queue on the left to inspect line items, verify pricing, and authorize.
+          </p>
+        </div>
+      }
+    </div>
+
+  </div>
+
+</div>
