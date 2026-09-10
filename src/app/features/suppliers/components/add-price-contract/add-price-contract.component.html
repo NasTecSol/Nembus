@@ -118,26 +118,18 @@
           <label class="mb-1.5 block text-sm">
             Product Variant
           </label>
-          <ng-container *ngIf="availableVariants.length > 0; else manualVariantInput">
-            <select
-              [(ngModel)]="formModel.variantId"
-              (ngModelChange)="onVariantSelect($event)"
-              class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
-            >
-              <option [ngValue]="undefined">Base / All</option>
-              <option *ngFor="let variants of availableVariants" [ngValue]="variants.id || variants.variant_id">
-                {{ variants.name || variants.variant_name }}
-              </option>
-            </select>
-          </ng-container>
-          <ng-template #manualVariantInput>
-            <input
-              type="number"
-              [(ngModel)]="formModel.variantId"
-              placeholder="ID (e.g. 5)"
-              class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
-            />
-          </ng-template>
+          <select
+            [(ngModel)]="formModel.variantId"
+            (ngModelChange)="onVariantSelect($event)"
+            [disabled]="!availableVariants.length"
+            class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold disabled:bg-gray-light3/50 disabled:cursor-not-allowed disabled:text-gray-400"
+          >
+            <option [ngValue]="null" *ngIf="!availableVariants.length">No variants</option>
+            <option [ngValue]="null" *ngIf="availableVariants.length > 0">Select a variant</option>
+            <option *ngFor="let variants of availableVariants" [ngValue]="variants.id || variants.variant_id">
+              {{ variants.name || variants.variant_name }}
+            </option>
+          </select>
         </div>
         
         <!-- Contract Price -->
@@ -217,13 +209,20 @@
           <label class="mb-1.5 block text-sm">
             Active Status
           </label>
-          <select
-            [(ngModel)]="formModel.status"
-            class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
-          >
-            <option value="ACTIVE">True (Active)</option>
-            <option value="INACTIVE">False (Inactive)</option>
-          </select>
+          <div class="flex items-center h-10">
+            <label class="flex items-center gap-3 cursor-pointer group">
+              <div class="relative flex items-center">
+                <input
+                  type="checkbox"
+                  [checked]="formModel.status === 'ACTIVE'"
+                  (change)="formModel.status = $any($event.target).checked ? 'ACTIVE' : 'INACTIVE'"
+                  class="peer sr-only"
+                />
+                <div class="w-11 h-6 bg-gray-light3 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-white-light after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-selectedobj"></div>
+              </div>
+              <span class="text-sm font-semibold text-dark-bold">{{ formModel.status === 'ACTIVE' ? 'Active' : 'Inactive' }}</span>
+            </label>
+          </div>
         </div>
 
         <!-- Notes -->
