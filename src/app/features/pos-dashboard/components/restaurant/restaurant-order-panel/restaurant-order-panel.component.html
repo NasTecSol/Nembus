@@ -8,7 +8,7 @@
     <div class="p-4 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
       <div class="flex items-center gap-2">
         <i class="fas fa-user-plus text-primary text-sm"></i>
-        <h2 class="font-bold text-base text-gray-800">Select Customer</h2>
+        <h2 class="font-bold text-base text-gray-800">{{ 'POS.RESTAURANT.SELECT_CUSTOMER' | translate }}</h2>
       </div>
       <button (click)="closeCustomerModal()" class="w-7 h-7 rounded-full flex items-center justify-center bg-white border border-gray-200 text-gray-400 hover:text-gray-700 transition-colors">
         <i class="fas fa-times text-xs"></i>
@@ -38,13 +38,13 @@
             {{ orderState?.orderType === 'dine-in' ? '🍽️' : '🥡' }}
           </span>
           <h2 class="font-bold text-base text-gray-800">
-            {{ orderState?.orderType === 'dine-in' ? (orderState?.tableName || 'Dine-In Table') : 'Take-Away Order' }}
+            {{ getOrderTypeTitle() }}
           </h2>
         </div>
         <p class="text-xs text-gray-500 mt-0.5 font-medium">
-          Status: 
+          {{ 'POS.RESTAURANT.STATUS' | translate }}: 
           <span [class]="orderState?.status === 'confirmed' ? 'text-emerald-700 font-bold' : 'text-amber-700 font-semibold'">
-            {{ (orderState?.status || 'Draft') | uppercase }}
+            {{ getOrderStatusLabel() | uppercase }}
           </span>
         </p>
       </div>
@@ -53,7 +53,7 @@
         *ngIf="orderState && orderState.items.length > 0"
         (click)="clearOrder()"
         class="text-xs text-rose-600 hover:text-rose-700 font-semibold px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 transition-colors">
-        Clear
+        {{ 'POS.RESTAURANT.CLEAR' | translate }}
       </button>
     </div>
 
@@ -67,9 +67,9 @@
             <i class="fas fa-user text-xs"></i>
           </div>
           <div class="min-w-0">
-            <p class="text-[10px] text-gray-400 font-semibold uppercase leading-none">Customer</p>
+            <p class="text-[10px] text-gray-400 font-semibold uppercase leading-none">{{ 'POS.RESTAURANT.CUSTOMER' | translate }}</p>
             <p class="font-bold text-xs text-gray-800 truncate leading-tight mt-0.5">
-              {{ orderState?.customer?.name || 'Walk-in Guest' }}
+              {{ orderState?.customer?.name || ('POS.RESTAURANT.WALK_IN_GUEST' | translate) }}
             </p>
           </div>
         </div>
@@ -91,8 +91,8 @@
         <div class="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center text-2xl mb-3 text-gray-400">
           🛒
         </div>
-        <p class="font-bold text-sm text-gray-600">No items in order</p>
-        <p class="text-xs text-gray-400 mt-1">Tap menu items on the left to customize and add them</p>
+        <p class="font-bold text-sm text-gray-600">{{ 'POS.RESTAURANT.NO_ITEMS_IN_ORDER' | translate }}</p>
+        <p class="text-xs text-gray-400 mt-1">{{ 'POS.RESTAURANT.TAP_MENU_ITEMS' | translate }}</p>
       </div>
 
       <div 
@@ -103,10 +103,10 @@
         <div class="flex items-start justify-between gap-2">
           <div>
             <h4 class="text-xs font-bold text-gray-800 leading-tight">{{ item.name }}</h4>
-            <span class="text-[11px] text-gray-500">SAR {{ item.unitPrice.toFixed(2) }} / ea</span>
+            <span class="text-[11px] text-gray-500"><bdi>{{ formatAmount(item.unitPrice) }}</bdi> / ea</span>
           </div>
           <span class="text-xs font-extrabold text-primary">
-            SAR {{ item.subtotal.toFixed(2) }}
+            <bdi>{{ formatAmount(item.subtotal) }}</bdi>
           </span>
         </div>
 
@@ -115,12 +115,12 @@
           <span 
             *ngFor="let mod of item.selectedModifiers"
             class="rounded bg-white px-1.5 py-0.5 text-[10px] text-gray-600 border border-gray-200 font-medium">
-            + {{ mod.name }} (SAR {{ mod.priceAdjustment }})
+            + {{ mod.name }} (<bdi>{{ formatAmount(mod.priceAdjustment) }}</bdi>)
           </span>
         </div>
 
         <p *ngIf="item.notes" class="text-[11px] text-amber-800 italic bg-amber-50 p-1.5 rounded border border-amber-200 font-medium">
-          Note: "{{ item.notes }}"
+          {{ 'POS.RESTAURANT.NOTE' | translate }}: "{{ item.notes }}"
         </p>
 
         <!-- Qty Controls & Remove -->
@@ -128,7 +128,7 @@
           <button 
             (click)="removeItem(item.id)"
             class="text-xs text-gray-400 hover:text-rose-600 transition-colors">
-            <i class="fas fa-trash-alt me-1"></i> Remove
+            <i class="fas fa-trash-alt me-1"></i> {{ 'POS.RESTAURANT.REMOVE' | translate }}
           </button>
 
           <div class="flex items-center gap-1.5 bg-white border border-gray-200 rounded-lg p-0.5">
@@ -153,20 +153,20 @@
       <!-- Totals Breakdown -->
       <div class="space-y-1.5 text-xs text-gray-600">
         <div class="flex justify-between">
-          <span>Subtotal</span>
-          <span class="text-gray-800 font-semibold">SAR {{ (orderState?.subTotal || 0).toFixed(2) }}</span>
+          <span>{{ 'POS.RESTAURANT.SUBTOTAL' | translate }}</span>
+          <span class="text-gray-800 font-semibold"><bdi>{{ formatAmount(orderState?.subTotal || 0) }}</bdi></span>
         </div>
         <div class="flex justify-between">
-          <span>VAT (15%)</span>
-          <span class="text-gray-800 font-semibold">SAR {{ (orderState?.taxAmount || 0).toFixed(2) }}</span>
+          <span>{{ 'POS.RESTAURANT.VAT' | translate }}</span>
+          <span class="text-gray-800 font-semibold"><bdi>{{ formatAmount(orderState?.taxAmount || 0) }}</bdi></span>
         </div>
         <div *ngIf="orderState && orderState.discountPercentage > 0" class="flex justify-between text-emerald-700 font-semibold">
-          <span>Discount ({{ orderState.discountPercentage }}%)</span>
-          <span>- SAR {{ (((orderState.subTotal || 0) * orderState.discountPercentage) / 100).toFixed(2) }}</span>
+          <span>{{ 'POS.RESTAURANT.DISCOUNT' | translate }} ({{ orderState.discountPercentage }}%)</span>
+          <span>- <bdi>{{ formatAmount((((orderState.subTotal || 0) * orderState.discountPercentage) / 100)) }}</bdi></span>
         </div>
         <div class="flex justify-between text-sm font-extrabold text-gray-900 pt-2 border-t border-gray-200">
-          <span>Total Amount</span>
-          <span class="text-primary">SAR {{ (orderState?.totalAmount || 0).toFixed(2) }}</span>
+          <span>{{ 'POS.RESTAURANT.TOTAL_AMOUNT' | translate }}</span>
+          <span class="text-primary"><bdi>{{ formatAmount(orderState?.totalAmount || 0) }}</bdi></span>
         </div>
       </div>
 
@@ -177,7 +177,7 @@
           [disabled]="!orderState || orderState.items.length === 0"
           class="w-full rounded-xl bg-primary py-3 text-xs font-bold text-white hover:bg-primary/90 shadow-sm disabled:opacity-50 transition-all flex items-center justify-center gap-1.5">
           <i class="fas fa-cash-register"></i>
-          <span>Pay & Settle</span>
+          <span>{{ 'POS.RESTAURANT.PAY_SETTLE' | translate }}</span>
         </button>
       </div>
     </div>
@@ -193,21 +193,21 @@
     <!-- Header -->
     <div class="p-6 border-b border-slate-100 flex items-center justify-between" style="background:#0F172B;">
       <div>
-        <h3 class="text-lg font-black text-white">Confirm Order Checkout</h3>
+        <h3 class="text-lg font-black text-white">{{ 'POS.RESTAURANT.CONFIRM_CHECKOUT' | translate }}</h3>
         <p class="text-xs mt-1" style="color:#009689;">
-          {{ orderState?.orderType === 'dine-in' ? '🍽️ Dine-In' : '🥡 Take-Away' }} 
-          <span *ngIf="orderState?.tableName"> • Table: {{ orderState?.tableName }}</span>
-          • Order #: {{ orderState?.orderNumber || 'New Draft' }}
+          {{ orderState?.orderType === 'dine-in' ? ('🍽️ ' + ('POS.RESTAURANT.DINE_IN' | translate)) : ('🥡 ' + ('POS.RESTAURANT.TAKE_AWAY' | translate)) }} 
+          <span *ngIf="orderState?.tableName"> • {{ 'POS.RESTAURANT.TABLE' | translate }}: {{ orderState?.tableName }}</span>
+          • {{ 'POS.RESTAURANT.ORDER' | translate }} #: {{ orderState?.orderNumber || ('POS.RESTAURANT.STATUS_DRAFT' | translate) }}
         </p>
       </div>
       <div class="px-3 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-full text-xs font-bold uppercase tracking-wider animate-pulse">
-        Sent to Kitchen
+        {{ 'POS.RESTAURANT.SENT_TO_KITCHEN' | translate }}
       </div>
     </div>
 
     <!-- Body: Scrollable Order List -->
     <div class="flex-1 overflow-y-auto p-6 space-y-4 bg-slate-50/50">
-      <h4 class="text-xs font-black uppercase text-slate-400 tracking-wider">Ordered Items Ticket</h4>
+      <h4 class="text-xs font-black uppercase text-slate-400 tracking-wider">{{ 'POS.RESTAURANT.ORDERED_ITEMS_TICKET' | translate }}</h4>
       
       <div class="space-y-3 bg-white p-4 rounded-2xl border border-slate-200/60 shadow-xs">
         <div *ngFor="let item of orderState?.items" 
@@ -224,34 +224,34 @@
             <div *ngIf="item.selectedModifiers.length > 0" class="mt-1 ps-7 flex flex-wrap gap-1">
               <span *ngFor="let mod of item.selectedModifiers" 
                     class="text-[9px] bg-slate-50 text-slate-500 px-1.5 py-0.5 rounded border border-slate-100">
-                + {{ mod.name }}
+                + {{ mod.name }} (<bdi>{{ formatAmount(mod.priceAdjustment) }}</bdi>)
               </span>
             </div>
             <p *ngIf="item.notes" class="text-[10px] text-amber-600 italic ps-7 mt-1">
-              Note: "{{ item.notes }}"
+              {{ 'POS.RESTAURANT.NOTE' | translate }}: "{{ item.notes }}"
             </p>
           </div>
-          <span class="text-xs font-bold text-slate-900">SAR {{ item.subtotal.toFixed(2) }}</span>
+          <span class="text-xs font-bold text-slate-900"><bdi>{{ formatAmount(item.subtotal) }}</bdi></span>
         </div>
       </div>
 
       <!-- Ticket Totals -->
       <div class="bg-white p-4 rounded-2xl border border-slate-200/60 shadow-xs space-y-2">
         <div class="flex justify-between text-xs text-slate-500">
-          <span>Subtotal</span>
-          <span class="font-semibold text-slate-700">SAR {{ (orderState?.subTotal || 0).toFixed(2) }}</span>
+          <span>{{ 'POS.RESTAURANT.SUBTOTAL' | translate }}</span>
+          <span class="font-semibold text-slate-700"><bdi>{{ formatAmount(orderState?.subTotal || 0) }}</bdi></span>
         </div>
         <div class="flex justify-between text-xs text-slate-500">
-          <span>VAT (15%)</span>
-          <span class="font-semibold text-slate-700">SAR {{ (orderState?.taxAmount || 0).toFixed(2) }}</span>
+          <span>{{ 'POS.RESTAURANT.VAT' | translate }}</span>
+          <span class="font-semibold text-slate-700"><bdi>{{ formatAmount(orderState?.taxAmount || 0) }}</bdi></span>
         </div>
         <div *ngIf="orderState && orderState.discountPercentage > 0" class="flex justify-between text-xs text-emerald-600 font-semibold">
-          <span>Discount ({{ orderState.discountPercentage }}%)</span>
-          <span>- SAR {{ (((orderState.subTotal || 0) * orderState.discountPercentage) / 100).toFixed(2) }}</span>
+          <span>{{ 'POS.RESTAURANT.DISCOUNT' | translate }} ({{ orderState.discountPercentage }}%)</span>
+          <span>- <bdi>{{ formatAmount((((orderState.subTotal || 0) * orderState.discountPercentage) / 100)) }}</bdi></span>
         </div>
         <div class="flex justify-between text-base font-extrabold pt-2 border-t border-slate-100">
-          <span class="text-slate-900">Total Amount Due</span>
-          <span style="color:#009689;">SAR {{ (orderState?.totalAmount || 0).toFixed(2) }}</span>
+          <span class="text-slate-900">{{ 'POS.RESTAURANT.TOTAL_AMOUNT_DUE' | translate }}</span>
+          <span style="color:#009689;"><bdi>{{ formatAmount(orderState?.totalAmount || 0) }}</bdi></span>
         </div>
       </div>
     </div>
@@ -263,7 +263,7 @@
         [disabled]="isSubmitting"
         class="py-4 rounded-2xl border border-amber-300 bg-amber-50 text-xs font-black text-amber-800 hover:bg-amber-100 active:scale-98 transition-all flex items-center justify-center gap-2 shadow-2xs">
         <i class="fas fa-clock"></i>
-        <span>Pay Later (Void Order)</span>
+        <span>{{ 'POS.RESTAURANT.PAY_LATER' | translate }}</span>
       </button>
 
       <button 
@@ -272,7 +272,7 @@
         class="py-4 rounded-2xl text-xs font-black text-white active:scale-98 transition-all flex items-center justify-center gap-2 shadow-md hover:opacity-95"
         style="background:#0F172B;">
         <i class="fas fa-cash-register"></i>
-        <span>Proceed Now (Checkout)</span>
+        <span>{{ 'POS.RESTAURANT.PROCEED_NOW' | translate }}</span>
       </button>
     </div>
 

@@ -7,8 +7,8 @@
           <i class="fas fa-utensils"></i>
         </span>
         <div>
-          <h1 class="text-xl font-bold text-gray-800 tracking-tight">Table Selection & Floor Plan</h1>
-          <p class="text-xs text-gray-500 mt-0.5">Select an available table for Dine-In or switch to Take-Away mode</p>
+          <h1 class="text-xl font-bold text-gray-800 tracking-tight">{{ 'POS.RESTAURANT.TABLE_SELECTION_TITLE' | translate }}</h1>
+          <p class="text-xs text-gray-500 mt-0.5">{{ 'POS.RESTAURANT.TABLE_SELECTION_SUBTITLE' | translate }}</p>
         </div>
       </div>
     </div>
@@ -18,13 +18,13 @@
       <!-- Status Counters -->
       <div class="hidden lg:flex items-center gap-2 bg-gray-50 p-1.5 rounded-xl border border-gray-200/60 text-xs">
         <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
-          🟢 {{ availableCount }} Available
+          🟢 {{ availableCount }} {{ 'POS.RESTAURANT.STATUS_AVAILABLE' | translate }}
         </span>
         <span class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold border border-rose-200">
-          🔴 {{ occupiedCount }} Occupied
+          🔴 {{ occupiedCount }} {{ 'POS.RESTAURANT.STATUS_OCCUPIED' | translate }}
         </span>
         <span *ngIf="reservedCount > 0" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 font-bold border border-amber-200">
-          🟡 {{ reservedCount }} Reserved
+          🟡 {{ reservedCount }} {{ 'POS.RESTAURANT.STATUS_RESERVED' | translate }}
         </span>
       </div>
 
@@ -33,14 +33,14 @@
         (click)="onSelectTakeaway()"
         class="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-bold text-xs text-white shadow-sm transition-all hover:bg-primary/90 hover:shadow-md">
         <i class="fas fa-box-open text-sm"></i>
-        <span>Take-Away Mode</span>
+        <span>{{ 'POS.RESTAURANT.TAKE_AWAY_MODE' | translate }}</span>
       </button>
 
       <!-- Refresh Button -->
       <button 
         (click)="loadTables()"
         class="w-10 h-10 rounded-xl border border-gray-200 bg-white flex items-center justify-center text-gray-600 transition-colors hover:border-primary hover:text-primary shadow-sm"
-        title="Refresh Floor Plan">
+        [title]="'POS.RESTAURANT.REFRESH_FLOOR' | translate">
         <i class="fas fa-sync-alt text-sm" [class.animate-spin]="isLoading"></i>
       </button>
     </div>
@@ -59,7 +59,7 @@
         [class.text-gray-700]="selectedSection !== sec.name"
         [class.border-gray-200]="selectedSection !== sec.name"
         class="px-4 py-2 rounded-full text-xs font-bold border-2 transition-all hover:shadow-sm whitespace-nowrap flex items-center gap-1.5">
-        <span>{{ sec.name }}</span>
+        <span>{{ getSectionLabel(sec.name) }}</span>
         <span 
           [class.bg-white]="selectedSection === sec.name"
           [class.text-primary]="selectedSection === sec.name"
@@ -91,10 +91,10 @@
         <div class="flex items-center gap-1.5">
           <span [class]="getStatusDotClass(table.status)" class="w-2 h-2 rounded-full"></span>
           <span [class]="getStatusBadgeClass(table.status)" class="rounded-md border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">
-            {{ table.status || 'Available' }}
+            {{ getTableStatusLabel(table.status) }}
           </span>
         </div>
-        <span class="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">{{ table.section || 'Main' }}</span>
+        <span class="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">{{ getSectionLabel(table.section || 'Main Floor') }}</span>
       </div>
 
       <!-- Center Card Body: Visual Seating Graphic + Table Number -->
@@ -116,7 +116,7 @@
         </div>
 
         <div class="text-xs font-bold text-gray-700 truncate max-w-full">
-          {{ table.table_name || ('Table ' + table.table_number) }}
+          {{ table.table_name || (('POS.RESTAURANT.TABLE' | translate) + ' ' + table.table_number) }}
         </div>
       </div>
 
@@ -124,11 +124,11 @@
       <div class="flex items-center justify-between pt-2 border-t border-gray-100 text-xs text-gray-500 mt-1">
         <div class="flex items-center gap-1 font-semibold text-[11px] text-gray-400">
           <i class="fas fa-chair text-gray-400"></i>
-          <span>{{ table.capacity || 4 }} Seats</span>
+          <span><bdi>{{ table.capacity || 4 }} {{ 'POS.RESTAURANT.SEATS' | translate }}</bdi></span>
         </div>
 
         <span class="text-xs font-bold text-primary group-hover:translate-x-0.5 transition-transform">
-          {{ table.status === 'occupied' ? 'View Order →' : 'Select →' }}
+          {{ (table.status === 'occupied' ? 'POS.RESTAURANT.VIEW_ORDER' : 'POS.RESTAURANT.SELECT_TABLE') | translate }}
         </span>
       </div>
     </div>

@@ -9,12 +9,12 @@
         <button 
           (click)="backToTables()"
           class="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:border-primary hover:text-primary transition-colors flex items-center gap-2 shadow-sm">
-          <i class="fas fa-arrow-left text-xs"></i>
-          <span>Tables Floor</span>
+          <i class="fas fa-arrow-left text-xs rtl:rotate-180"></i>
+          <span>{{ 'POS.RESTAURANT.TABLES_FLOOR' | translate }}</span>
         </button>
 
         <h1 class="text-xl font-bold text-gray-800 tracking-tight flex items-center gap-2">
-          <span class="text-primary">🍽️</span> Menu Catalog
+          <span class="text-primary">🍽️</span> {{ 'POS.RESTAURANT.MENU_CATALOG' | translate }}
         </h1>
       </div>
 
@@ -25,7 +25,7 @@
           [ngClass]="isCartVisible ? 'bg-primary text-white border-primary hover:bg-primary/95' : 'bg-white text-gray-700 border-gray-200 hover:border-primary hover:text-primary'"
           class="rounded-xl border px-4 py-2 text-xs font-bold flex items-center gap-2 shadow-sm transition-all active:scale-95 whitespace-nowrap">
           <i class="fas" [ngClass]="isCartVisible ? 'fa-eye-slash' : 'fa-shopping-cart'"></i>
-          <span>{{ isCartVisible ? 'Hide Order' : 'Show Order' }}</span>
+          <span>{{ (isCartVisible ? 'POS.RESTAURANT.HIDE_ORDER' : 'POS.RESTAURANT.SHOW_ORDER') | translate }}</span>
           <span *ngIf="cartQuantity > 0"
                 [ngClass]="isCartVisible ? 'bg-white text-primary' : 'bg-primary text-white'"
                 class="min-w-[18px] h-[18px] rounded-full text-[9px] font-black flex items-center justify-center px-1 shadow-sm">
@@ -46,7 +46,7 @@
         [class.text-gray-700]="selectedCategory !== 0"
         [class.border-gray-200]="selectedCategory !== 0"
         class="flex-shrink-0 px-4 py-2 rounded-full text-xs font-semibold border-2 transition-all hover:shadow-sm whitespace-nowrap">
-        All Categories
+        {{ 'POS.RESTAURANT.ALL_CATEGORIES' | translate }}
       </button>
 
       <button 
@@ -74,8 +74,8 @@
       <!-- No items fallback -->
       <div *ngIf="!isLoading && filteredItems.length === 0" class="h-64 flex flex-col items-center justify-center text-center text-gray-400">
         <i class="fas fa-utensils text-3xl mb-2 text-gray-300"></i>
-        <p class="font-bold text-sm text-gray-600">No items found</p>
-        <p class="text-xs text-gray-400 mt-0.5">Try selecting a different category or clear search</p>
+        <p class="font-bold text-sm text-gray-600">{{ 'POS.RESTAURANT.NO_ITEMS_FOUND' | translate }}</p>
+        <p class="text-xs text-gray-400 mt-0.5">{{ 'POS.RESTAURANT.TRY_DIFFERENT_CAT' | translate }}</p>
       </div>
 
       <!-- Items Grid -->
@@ -89,9 +89,9 @@
           <!-- Prep Time Badge -->
           <div class="flex items-center justify-between text-[10px] text-gray-500 mb-2">
             <span class="bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-semibold">
-              ⏱️ {{ item.preparation_time_min || 15 }} mins
+              ⏱️ <bdi>{{ item.preparation_time_min || 15 }} {{ 'POS.RESTAURANT.MINS' | translate }}</bdi>
             </span>
-            <span *ngIf="!item.is_available" class="text-rose-600 font-bold">Sold Out</span>
+            <span *ngIf="!item.is_available" class="text-rose-600 font-bold">{{ 'POS.RESTAURANT.SOLD_OUT' | translate }}</span>
           </div>
 
           <!-- Item Name & Description -->
@@ -107,7 +107,7 @@
           <!-- Price & Add Button -->
           <div class="flex items-center justify-between pt-3 mt-2 border-t border-gray-100">
             <span class="text-base font-extrabold text-primary">
-              SAR {{ item.base_price }}
+              <bdi>{{ formatAmount(item.base_price) }}</bdi>
             </span>
 
             <div class="w-8 h-8 rounded-xl bg-primary text-white group-hover:bg-primary/90 flex items-center justify-center font-bold text-sm shadow-sm transition-all">

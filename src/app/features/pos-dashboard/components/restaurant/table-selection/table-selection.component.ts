@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { Store } from '@ngxs/store';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { RestaurantApiService, RestaurantTable } from '../../../../../core/services/restaurant-api.service';
 import { StoreService } from '../../../../../core/services/store.service';
 import { SetTable, SetOrderType, SetRestaurantOrderId } from '../../../../../core/store/restaurant/restaurant-order.actions';
@@ -10,7 +11,7 @@ import { SetCartTable, SetCartOrderType } from '../../../../../core/store/cart/c
 @Component({
   selector: 'app-table-selection',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, TranslateModule],
   templateUrl: './table-selection.component.html'
 })
 export class TableSelectionComponent implements OnInit {
@@ -24,7 +25,8 @@ export class TableSelectionComponent implements OnInit {
     private restaurantApi: RestaurantApiService,
     private storeService: StoreService,
     private router: Router,
-    private store: Store
+    private store: Store,
+    public translate: TranslateService
   ) {}
 
   ngOnInit(): void {
@@ -138,5 +140,19 @@ export class TableSelectionComponent implements OnInit {
       default:
         return 'border-gray-200 bg-white hover:border-primary hover:shadow-lg hover:-translate-y-1';
     }
+  }
+
+  getSectionLabel(secName: string): string {
+    if (secName === 'All') return this.translate.instant('POS.RESTAURANT.SECTION_ALL') || 'All';
+    const key = `POS.RESTAURANT.SECTION_${secName.toUpperCase().replace(/\s+/g, '_')}`;
+    const translated = this.translate.instant(key);
+    return translated !== key ? translated : secName;
+  }
+
+  getTableStatusLabel(status?: string): string {
+    const s = (status || 'available').toUpperCase();
+    const key = `POS.RESTAURANT.STATUS_${s}`;
+    const translated = this.translate.instant(key);
+    return translated !== key ? translated : (status || 'Available');
   }
 }
