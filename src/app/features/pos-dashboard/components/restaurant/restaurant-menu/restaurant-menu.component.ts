@@ -282,4 +282,11 @@ export class RestaurantMenuComponent implements OnInit {
   backToTables(): void {
     this.router.navigate(['/dashboard/restaurant-tables']);
   }
+
+  formatAmount(amount: number | string | null | undefined): string {
+    const num = Number(amount) || 0;
+    const isAr = this.translate.currentLang === 'ar';
+    const currency = isAr ? 'ر.س' : 'SAR';
+    return `${num.toFixed(2)} ${currency}`;
+  }
 }

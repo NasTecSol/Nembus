@@ -23,11 +23,12 @@ import { NavPermissionService } from '../../../../../core/services/nav-permissio
 import { CartApiService } from '../../../../../core/services/cart-api.service';
 import { CartState } from '../../../../../core/store/cart/cart.state';
 import { SetOrderId, ClearCart } from '../../../../../core/store/cart/cart.actions';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 @Component({
   selector: 'app-restaurant-order-panel',
   standalone: true,
-  imports: [CommonModule, AddCustomerComponent],
+  imports: [CommonModule, AddCustomerComponent, TranslateModule],
   templateUrl: './restaurant-order-panel.component.html'
 })
 export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
@@ -50,7 +51,8 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
     private navPermission: NavPermissionService,
     private toastr: ToastrService,
     private cdr: ChangeDetectorRef,
-    private cartApi: CartApiService
+    private cartApi: CartApiService,
+    public translate: TranslateService
   ) {}
 
   ngOnInit(): void {
@@ -397,5 +399,25 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
       // Navigate back to restaurant tables
       this.router.navigate(['/dashboard/restaurant-tables']);
     }
+  }
+
+  formatAmount(amount: number | string | null | undefined): string {
+    const num = Number(amount) || 0;
+    const isAr = this.translate.currentLang === 'ar';
+    const currency = isAr ? 'ر.س' : 'SAR';
+    return `${num.toFixed(2)} ${currency}`;
+  }
+
+  getOrderTypeTitle(): string {
+    if (this.orderState?.orderType === 'dine-in') {
+      return this.orderState?.tableName || this.translate.instant('POS.RESTAURANT.DINE_IN_TABLE');
+    }
+    return this.translate.instant('POS.RESTAURANT.TAKE_AWAY_ORDER');
+  }
+
+  getOrderStatusLabel(): string {
+    const s = this.orderState?.status;
+    if (s === 'confirmed') return this.translate.instant('POS.RESTAURANT.STATUS_CONFIRMED');
+    return this.translate.instant('POS.RESTAURANT.STATUS_DRAFT');
   }
 }

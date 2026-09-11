@@ -147,7 +147,7 @@
               class="rounded-lg border border-amber-400/60 bg-amber-500/80 px-4 py-2 text-sm font-bold text-white transition-all hover:bg-amber-500 hover:shadow-md"
             >
               <i class="fas fa-utensils me-2"></i>
-              Dine-In
+              {{ 'POS.RESTAURANT.DINE_IN' | translate }}
             </button>
             <button
               *ngIf="canAccessItems"
@@ -155,7 +155,7 @@
               class="rounded-lg border border-sky-400/60 bg-sky-500/80 px-4 py-2 text-sm font-bold text-white transition-all hover:bg-sky-500 hover:shadow-md"
             >
               <i class="fas fa-shopping-bag me-2"></i>
-              Take-Away
+              {{ 'POS.RESTAURANT.TAKE_AWAY' | translate }}
             </button>
           </ng-container>
           <button
