@@ -184,20 +184,13 @@
                   <input class="po-table-input text-right font-semibold" type="number" min="0" step="0.01" [(ngModel)]="line.unitPrice" (ngModelChange)="onQtyOrPriceChange(line)" [name]="'unitPrice' + i" />
                 </td>
 
-                <!-- Discount (% & Amount) -->
+                <!-- Discount -->
                 <td>
-                  <div class="flex items-center gap-1">
-                    <input class="po-table-input text-right text-xs w-14" type="number" min="0" max="100" step="0.5" 
-                      [(ngModel)]="line.discountPercent" 
-                      (ngModelChange)="onDiscountPercentChange(line)" 
-                      [name]="'discountPercent' + i" 
-                      placeholder="%" [title]="'PURCHASE_ORDERS.DISCOUNT_PERCENT_TITLE' | translate" />
-                    <input class="po-table-input text-right text-xs flex-1" type="number" min="0" step="0.01" 
-                      [(ngModel)]="line.discountAmount" 
-                      (ngModelChange)="onDiscountAmountChange(line)" 
-                      [name]="'discountAmount' + i" 
-                      placeholder="SAR" [title]="'PURCHASE_ORDERS.DISCOUNT_AMOUNT_TITLE' | translate" />
-                  </div>
+                  <input class="po-table-input text-right" type="number" min="0" step="0.01" 
+                    [(ngModel)]="line.discountAmount" 
+                    (ngModelChange)="onDiscountAmountChange(line)" 
+                    [name]="'discountAmount' + i" 
+                    placeholder="0.00" />
                   @if (line.contract) {
                     <div class="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-1 py-0.5 rounded mt-0.5 whitespace-nowrap" [title]="'PURCHASE_ORDERS.CONTRACT_PRICE_APPLIED' | translate">
                       <i class="fa fa-file-contract mr-0.5"></i> {{ "PURCHASE_ORDERS.CONTRACT_PRICE" | translate }}

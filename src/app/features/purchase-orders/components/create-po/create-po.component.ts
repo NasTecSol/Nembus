@@ -467,33 +467,16 @@ export class CreatePoComponent implements OnInit {
     }
   }
 
-  onDiscountPercentChange(line: PurchaseOrderLine): void {
-    const qty = Number(line.qty) || 0;
-    const unitPrice = Number(line.unitPrice) || 0;
-    const discPercent = Number(line.discountPercent) || 0;
-    const gross = qty * unitPrice;
-    line.discountAmount = Number(((gross * discPercent) / 100).toFixed(2));
-    this.recalculateLine(line);
-  }
-
   onDiscountAmountChange(line: PurchaseOrderLine): void {
-    const qty = Number(line.qty) || 0;
-    const unitPrice = Number(line.unitPrice) || 0;
-    const gross = qty * unitPrice;
-    if (gross > 0) {
-      line.discountPercent = Number(((Number(line.discountAmount) / gross) * 100).toFixed(2));
-    } else {
-      line.discountPercent = 0;
-    }
     this.recalculateLine(line);
   }
 
   onQtyOrPriceChange(line: PurchaseOrderLine): void {
-    if (line.discountPercent !== undefined && line.discountPercent > 0) {
+    if (line.contract && line.contract.discount_percentage) {
       const qty = Number(line.qty) || 0;
       const unitPrice = Number(line.unitPrice) || 0;
-      const gross = qty * unitPrice;
-      line.discountAmount = Number(((gross * Number(line.discountPercent)) / 100).toFixed(2));
+      const discPercent = Number(line.contract.discount_percentage || 0);
+      line.discountAmount = Number(((qty * unitPrice * discPercent) / 100).toFixed(2));
     }
     this.recalculateLine(line);
   }

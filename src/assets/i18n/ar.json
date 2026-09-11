@@ -3961,5 +3961,29 @@
     "SAVE_DRAFT": "حفظ كمسودة",
     "SUBMITTING_RECEIPT": "جارٍ إرسال الاستلام...",
     "CONFIRM_POST_GRN": "تأكيد وترحيل إشعار الاستلام"
-  }
+  },
+  "Promotions":"عروض",
+  "Promotions List":"قائمة العروض",
+  "Add Promotion":"إضافة عرض",
+  "Catalog & Recipes":"الكتالوج والوصفات",
+  "Dining Operations":"عمليات الطعام",
+  "Table Management":"إدارة الطاولات",
+  "Active Orders":"الطلبات النشطة",
+  "Recipes":"الوصفات",
+  "Menu Items":"عناصر القائمة",
+  "Menu Categories":"فئات القائمة",
+  "Modifiers & Groups":"المعدلات والمجموعات",
+  "Kitchen & Quality":"المطبخ والجودة",
+  "Waste Logs":"سجلات النفايات",
+  "Coupon":"كوبون",
+  "Coupon List":"قائمة الكوبونات",
+  "Add Coupon":"إضافة كوبون",
+  "Goods Receipt Notes":"إشعارات استلام البضائع",
+  "Goods Receipt Notes List":"قائمة إشعارات استلام البضائع",
+  "Add Goods Receipt Note":"إضافة إشعار استلام بضائع",
+  "Quotation Management":"إدارة عروض الأسعار",
+  "Procurement Dashboard":"لوحة تحكم المشتريات",
+  "POS Dashboard":"لوحة تحكم نقاط البيع",
+  "POS Operations":"عمليات نقاط البيع"
+
 }
