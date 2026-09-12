@@ -54,7 +54,9 @@ export class BillsListComponent implements OnInit {
     }
 
     formatAmount(amount: number): string {
-        return (amount ?? 0).toFixed(2) + ' SAR';
+        const isAr = this.translate.currentLang === 'ar';
+        const currency = isAr ? 'ر.س' : 'SAR';
+        return `${(amount ?? 0).toFixed(2)} ${currency}`;
     }
 
     formatDate(dateStr: string): string {
@@ -83,5 +85,38 @@ export class BillsListComponent implements OnInit {
             this.transactions = [...this.transactions];
         }
         this.selectedBill = { ...updatedTxn };
+    }
+
+    getTotalRefunded(txn: PosTransaction): number {
+        let fromLines = 0;
+        if (txn.lines && txn.lines.length > 0) {
+            const txnSub = parseFloat((txn.subtotal as any) || 0);
+            const txnTax = parseFloat((txn.tax_amount as any) || 0);
+            const taxRate = txnSub > 0 ? (txnTax / txnSub) : 0.15;
+            fromLines = txn.lines.reduce((sum, l) => {
+                const ret = typeof l.returned_quantity === 'number'
+                    ? l.returned_quantity
+                    : parseFloat((l.returned_quantity as any) || 0);
+                const unitPrice = parseFloat((l.unit_price as any) || 0);
+                return sum + (ret * (unitPrice + (unitPrice * taxRate)));
+            }, 0);
+        }
+        let fromStorage = 0;
+        try {
+            const raw = localStorage.getItem(`txn_returns_${txn.id}`);
+            if (raw) {
+                const records = JSON.parse(raw);
+                fromStorage = records.reduce((sum: number, r: any) => sum + (r.totalRefund || 0), 0);
+            }
+        } catch {
+            fromStorage = 0;
+        }
+        return Number((Math.max(fromLines, fromStorage)).toFixed(2));
+    }
+
+    getNetTotal(txn: PosTransaction): number {
+        const total = parseFloat((txn.total_amount as any) || 0);
+        const refunded = this.getTotalRefunded(txn);
+        return Math.max(0, Number((total - refunded).toFixed(2)));
     }
 }

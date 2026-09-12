@@ -162,10 +162,12 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
       this.ngZone.run(() => {
         // Sync items list if it is returned as an array in the response
         const itemsList = res?.data?.items ?? res?.items;
+        const currentCart = store.selectSnapshot<CartStateModel>(CartState.selectCart);
+        const existingItems = currentCart?.items || [];
+        const returnItems = existingItems.filter((e: any) => e.isReturn);
+
         if (Array.isArray(itemsList)) {
-          const currentCart = store.selectSnapshot<CartStateModel>(CartState.selectCart);
-          const existingItems = currentCart?.items || [];
-           const mappedItems = itemsList.map((item: any) => {
+          const mappedItems = itemsList.map((item: any) => {
             const prodId = item.product_id || item.product?.id;
             const priceListId = item.price_list_id || item.price_list?.id || 0;
             const uomId = item.uom_id || item.product_package?.uom_id || item.product_package?.id || 0;
@@ -196,17 +198,34 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
               menuItemId: existing?.menuItemId
             };
           });
-          
-          store.dispatch(new LoadCartItems(mappedItems));
-          console.log(`✅ Cart items synced: ${mappedItems.length} items`);
+
+          // Always preserve local return items that are loaded for an exchange
+          const combinedItems = [...returnItems, ...mappedItems];
+          store.dispatch(new LoadCartItems(combinedItems));
+          console.log(`✅ Cart items synced: ${combinedItems.length} items (${returnItems.length} returns preserved)`);
         }
 
-        // Dispatch server totals
+        let finalSubtotal = serverValues.subtotal;
+        let finalTaxAmount = serverValues.taxAmount;
+        let finalTotal = serverValues.total;
+
+        if (returnItems.length > 0) {
+          const returnSubtotal = returnItems.reduce(
+            (sum: number, it: any) => sum + (Number(it.price || 0) * Number(it.quantity || 0)),
+            0
+          );
+
+          finalSubtotal = Number((serverValues.subtotal - returnSubtotal).toFixed(2));
+          finalTaxAmount = serverValues.taxAmount; // Server tax is only for sales items; no tax returned on returns
+          finalTotal = Number((serverValues.total - returnSubtotal).toFixed(2));
+        }
+
+        // Dispatch server totals (adjusted for return items if present)
         store.dispatch(
           new RefreshCartTotals(
-            serverValues.subtotal,
-            serverValues.taxAmount,
-            serverValues.total,
+            finalSubtotal,
+            finalTaxAmount,
+            finalTotal,
             serverValues.discountAmount,
             serverValues.couponCode
           )

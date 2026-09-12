@@ -33,7 +33,10 @@
       <div class="min-w-0">
         <p class="font-bold text-sm leading-none text-white">{{ 'POS.CART.ACTIVE_CART' | translate }}</p>
         <p class="text-[10px] mt-1.5 leading-none font-medium">
-          <span *ngIf="!customer?.name" class="text-slate-300">{{ 'POS.CART.STEP_SELECT_CUSTOMER' | translate }}</span>
+          <span *ngIf="!customer?.name && cart.items.length === 0" class="text-slate-300">{{ 'POS.CART.STEP_SELECT_CUSTOMER' | translate }}</span>
+          <span *ngIf="!customer?.name && cart.items.length > 0" class="text-amber-300">
+            {{ 'POS.CART.ACTIVE_CART' | translate }} ({{ cart.items.length }})
+          </span>
           <span *ngIf="customer?.name && cart.items.length === 0" style="color:#00cfc8;">
             <i class="fas fa-check-circle text-[8px] me-0.5 animate-pulse"></i>{{ customer?.name }} · {{ 'POS.CART.STEP_ADD_ITEMS' | translate }}
           </span>
@@ -198,13 +201,13 @@
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-1.5 flex-wrap">
               <p class="font-bold text-xs leading-tight truncate" style="color:#0F172B;">{{ item.name }}</p>
-              <span *ngIf="item.isReturn" class="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
+              <span *ngIf="item.isReturn" class="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider bg-red-100 text-red-700 border border-red-200">
                 RETURN
               </span>
             </div>
             <p class="text-[10px] leading-tight mt-0.5 truncate" style="color:#94a3b8;">{{ item.barcode || item.itemNo }}</p>
             <p *ngIf="item.size" class="text-[10px] truncate" style="color:#94a3b8;">{{ item.size }}</p>
-            <p *ngIf="item.returnReason" class="text-[9px] text-rose-600 truncate italic">Reason: {{ item.returnReason }}</p>
+            <p *ngIf="item.returnReason" class="text-[9px] text-red-600 truncate italic">Reason: {{ item.returnReason }}</p>
             <div class="flex items-center gap-1.5 mt-1.5">
               <button (click)="decreaseItemQuantity(item)"
                       [class.opacity-40]="!canDeleteItemsFromCart"
@@ -236,7 +239,7 @@
                     title="Remove">
               <i class="fas fa-trash-alt text-[10px]"></i>
             </button>
-            <p class="font-black text-xs" [ngClass]="item.isReturn ? 'text-rose-600' : 'text-slate-900'">
+            <p class="font-black text-xs" [ngClass]="item.isReturn ? 'text-red-600' : 'text-slate-900'">
               {{ item.isReturn ? '-SAR ' + (item.price * item.quantity).toFixed(2) : 'SAR ' + (item.price * item.quantity).toFixed(2) }}
             </p>
           </div>

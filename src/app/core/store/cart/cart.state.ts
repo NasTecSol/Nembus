@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { State, Action, StateContext, Selector } from '@ngxs/store';
+import { State, Action, StateContext, Selector, NgxsOnInit } from '@ngxs/store';
 import { CartItem, CartStateModel } from './cart.model';
 import {
   AddItem,
@@ -42,7 +42,13 @@ import {
     },
 })
 @Injectable()
-export class CartState {
+export class CartState implements NgxsOnInit {
+    ngxsOnInit(ctx: StateContext<CartStateModel>): void {
+        const state = ctx.getState();
+        if (state.items && state.items.length > 0) {
+            this.recalculateTotals(ctx, state.items);
+        }
+    }
     /* ==============================
      SELECTORS
      ============================== */
@@ -59,19 +65,28 @@ export class CartState {
         items: CartItem[]
     ): void {
         const state = stateContext.getState();
- 
-        // Subtotal before discount and service charges (subtracting return items)
-        const subTotal = items.reduce(
-            (sum, item) => sum + (item.isReturn ? -Math.abs(item.price * item.quantity) : item.price * item.quantity),
+
+        const salesItems = items.filter(item => !item.isReturn);
+        const returnItems = items.filter(item => item.isReturn);
+
+        const salesSubTotal = salesItems.reduce(
+            (sum, item) => sum + (item.price * item.quantity),
             0
         );
+        const returnSubTotal = returnItems.reduce(
+            (sum, item) => sum + (item.price * item.quantity),
+            0
+        );
+
+        // Subtotal shows net items subtotal
+        const subTotal = Number((salesSubTotal - returnSubTotal).toFixed(2));
         const totalQuantity = items.reduce(
             (sum, item) => sum + item.quantity,
             0
         );
- 
-        // Apply discount and service charge
-        let taxableAmount = subTotal;
+
+        // Apply discount and service charge only to sales
+        let taxableAmount = salesSubTotal;
         let discountAmount = 0;
         if (state.discount) {
             discountAmount = (taxableAmount * state.discount) / 100;
@@ -80,11 +95,11 @@ export class CartState {
         if (state.serviceCharge) {
             taxableAmount += state.serviceCharge;
         }
- 
-        // Calculate optimistic taxAmount (15% exclusive VAT)
-        const taxAmount = Number((taxableAmount * 0.15).toFixed(2));
-        const totalAmount = Number((taxableAmount + taxAmount).toFixed(2));
- 
+
+        // Tax is calculated ONLY on forward sales (no tax is returned or refunded on return items)
+        const taxAmount = Number((Math.max(0, taxableAmount) * 0.15).toFixed(2));
+        const totalAmount = Number((taxableAmount + taxAmount - returnSubTotal).toFixed(2));
+
         stateContext.patchState({
             items,
             subTotal,
@@ -252,7 +267,7 @@ updateItem(ctx: StateContext<CartStateModel>, action: UpdateItem) {
         // storage-plugin rehydration when those fields were absent from the persisted object.
         ctx.patchState({
             subTotal: action.serverSubtotal,
-            taxAmount: action.serverTaxAmount,
+            taxAmount: Math.max(0, action.serverTaxAmount),
             totalAmount: action.serverTotal,
             discountAmount: action.serverDiscountAmount,
             couponCode: action.serverCouponCode !== undefined ? action.serverCouponCode : ctx.getState().couponCode

@@ -126,12 +126,12 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
                 }
             });
 
-        // When the cart becomes visible, if no customer is selected yet,
+        // When the cart becomes visible, if no customer is selected yet and cart has no items,
         // automatically open the customer selection panel
         this.cartUIService.cartVisible$
             .pipe(takeUntil(this.destroy$))
             .subscribe(visible => {
-                if (visible && !this.cart?.customer?.name) {
+                if (visible && !this.cart?.customer?.name && (!this.cart?.items || this.cart.items.length === 0)) {
                     this.activeTab = 'customer';
                     this.isCartView = false;
                 }
@@ -166,10 +166,21 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
 
     // ─── Display helpers ─────────────────────────────────────────────
     /** Subtotal from state (server-accurate after refresh, optimistic before) */
-    get displaySubtotal(): number { return this.cart?.subTotal ?? 0; }
+    get displaySubtotal(): number {
+        if (!this.cart) return 0;
+        const returnItems = (this.cart.items || []).filter(i => i.isReturn);
+        const salesItems = (this.cart.items || []).filter(i => !i.isReturn);
+        if (returnItems.length > 0 && salesItems.length === 0) {
+            const returnTotal = returnItems.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+            return -returnTotal;
+        }
+        return this.cart.subTotal ?? 0;
+    }
 
-    /** Tax from state (″ set by server on RefreshCartTotals, 0 until first refresh) */
-    get displayTax(): number { return this.cart?.taxAmount ?? 0; }
+    /** Tax from state — never negative */
+    get displayTax(): number {
+        return Math.max(0, this.cart?.taxAmount ?? 0);
+    }
 
     /** Discount amount (local or server-provided) */
     get displayDiscount(): number {
@@ -177,7 +188,16 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     }
 
     /** Grand total from state (server-accurate after refresh, optimistic before) */
-    get displayTotal(): number { return this.cart?.totalAmount ?? 0; }
+    get displayTotal(): number {
+        if (!this.cart) return 0;
+        const returnItems = (this.cart.items || []).filter(i => i.isReturn);
+        const salesItems = (this.cart.items || []).filter(i => !i.isReturn);
+        if (returnItems.length > 0 && salesItems.length === 0) {
+            const returnTotal = returnItems.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+            return -returnTotal;
+        }
+        return this.cart.totalAmount ?? 0;
+    }
 
     /** Toggle customer view */
     toggleCustomerView(tab: any) {
@@ -201,7 +221,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         this.isCartView = false;
     }    /** Toggle back to cart view */
     toggleCartView() {
-        if (!this.customer?.name) {
+        if (!this.customer?.name && (!this.cart?.items || this.cart.items.length === 0)) {
             this.activeTab = 'customer';
             this.isCartView = false;
         } else {
@@ -212,7 +232,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
 
     /** Clear active tab (called by child components) */
     onClearActiveTab() {
-        if (!this.customer?.name) {
+        if (!this.customer?.name && (!this.cart?.items || this.cart.items.length === 0)) {
             this.activeTab = 'customer';
             this.isCartView = false;
         } else {

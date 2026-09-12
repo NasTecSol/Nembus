@@ -10,7 +10,11 @@ import { PosTransactionService, PosTransaction, PosTransactionLine } from '../..
 import { parseUtcDate } from '../../../../../core/utils/date-time.utils';
 import { ReceiptPrinterService } from '../../../../../core/services/receipt-printer.service';
 import { CashierSessionService } from '../../../../../core/services/cashier-session.service';
-import { AddItem } from '../../../../../core/store/cart/cart.actions';
+import { CartApiService } from '../../../../../core/services/cart-api.service';
+import { CartUIService } from '../../../../../core/services/cart-ui.service';
+import { CustomerInfo } from '../../../../../core/store/cart/cart.model';
+import { AddItem, SetCartId, UpdateCustomerInfo } from '../../../../../core/store/cart/cart.actions';
+import { CartState } from '../../../../../core/store/cart/cart.state';
 import { ReturnItemModel, ReturnModalComponent, ReturnProcessedResult } from '../return-modal/return-modal.component';
 
 @Component({
@@ -37,7 +41,9 @@ export class BillSidebarComponent implements OnChanges {
         private store: Store,
         private router: Router,
         private toasty: ToastrService,
-        private translate: TranslateService
+        private translate: TranslateService,
+        private cartApi: CartApiService,
+        private cartUIService: CartUIService
     ) {}
 
     get lines(): PosTransactionLine[] {
@@ -109,9 +115,15 @@ export class BillSidebarComponent implements OnChanges {
     getTotalRefundedAmount(): number {
         let fromLines = 0;
         if (this.lines && this.lines.length > 0) {
+            const txnSub = parseFloat((this.transaction?.subtotal as any) || 0);
+            const txnTax = parseFloat((this.transaction?.tax_amount as any) || 0);
+            const taxRate = txnSub > 0 ? (txnTax / txnSub) : 0.15;
+
             fromLines = this.lines.reduce((sum, l) => {
                 const ret = this.getReturnedQty(l);
-                return sum + (ret * (l.unit_price || 0));
+                const unitPrice = parseFloat((l.unit_price as any) || 0);
+                const lineTotalRefund = ret * (unitPrice + (unitPrice * taxRate));
+                return sum + lineTotalRefund;
             }, 0);
         }
         let fromStorage = 0;
@@ -126,11 +138,62 @@ export class BillSidebarComponent implements OnChanges {
                 fromStorage = 0;
             }
         }
-        return Math.max(fromLines, fromStorage);
+        return Number((Math.max(fromLines, fromStorage)).toFixed(2));
+    }
+
+    getRefundedSubtotal(): number {
+        let fromLines = 0;
+        if (this.lines && this.lines.length > 0) {
+            fromLines = this.lines.reduce((sum, l) => {
+                const ret = this.getReturnedQty(l);
+                const unitPrice = parseFloat((l.unit_price as any) || 0);
+                return sum + (ret * unitPrice);
+            }, 0);
+        }
+        let fromStorage = 0;
+        if (this.transaction) {
+            try {
+                const raw = localStorage.getItem(`txn_returns_${this.transaction.id}`);
+                if (raw) {
+                    const records: ReturnProcessedResult[] = JSON.parse(raw);
+                    fromStorage = records.reduce((sum, r) => sum + (r.refundSubtotal || 0), 0);
+                }
+            } catch {
+                fromStorage = 0;
+            }
+        }
+        return Number((Math.max(fromLines, fromStorage)).toFixed(2));
+    }
+
+    getRefundedTax(): number {
+        const totalRefund = this.getTotalRefundedAmount();
+        const subRefund = this.getRefundedSubtotal();
+        return Math.max(0, Number((totalRefund - subRefund).toFixed(2)));
+    }
+
+    getNetSubtotal(): number {
+        if (!this.transaction) return 0;
+        const sub = parseFloat((this.transaction.subtotal as any) || 0);
+        return Math.max(0, Number((sub - this.getRefundedSubtotal()).toFixed(2)));
+    }
+
+    getNetTax(): number {
+        if (!this.transaction) return 0;
+        const tax = parseFloat((this.transaction.tax_amount as any) || 0);
+        return Math.max(0, Number((tax - this.getRefundedTax()).toFixed(2)));
+    }
+
+    getNetTotalAmount(): number {
+        if (!this.transaction) return 0;
+        const total = parseFloat((this.transaction.total_amount as any) || 0);
+        const refunded = this.getTotalRefundedAmount();
+        return Math.max(0, Number((total - refunded).toFixed(2)));
     }
 
     formatAmount(amount: number): string {
-        return (amount ?? 0).toFixed(2) + ' SAR';
+        const isAr = this.translate.currentLang === 'ar';
+        const currency = isAr ? 'ر.س' : 'SAR';
+        return `${(amount ?? 0).toFixed(2)} ${currency}`;
     }
 
     formatDate(dateStr: string): string {
@@ -228,41 +291,108 @@ export class BillSidebarComponent implements OnChanges {
     async onReturnCompleted(event: { transaction: PosTransaction; returnResult: ReturnProcessedResult }): Promise<void> {
         if (!this.transaction) return;
 
-        // Try to re-fetch latest full transaction from backend to get updated returned_quantity
+        let full: PosTransaction | null = null;
         try {
-            const full = await this.posTransactionService.getTransactionFull(this.transaction.id);
+            full = await this.posTransactionService.getTransactionFull(this.transaction.id);
             if (full && full.lines && full.lines.length > 0) {
                 this.transaction = {
                     ...this.transaction,
                     ...full,
-                    lines: full.lines
+                    lines: [...full.lines]
                 };
             }
         } catch (e) {
             console.warn('Could not re-fetch full transaction after return:', e);
         }
 
-        // 1. Update local transaction status & metadata
-        this.transaction.status = event.returnResult.updatedStatus;
+        // 1. Update local transaction status & metadata (use backend status if returned, fallback to calculated)
+        this.transaction.status = full?.status || event.returnResult.updatedStatus;
         const currentMeta = this.transaction.metadata || {};
         this.transaction.metadata = {
             ...currentMeta,
             return: event.returnResult
         };
 
-        // 2. Adjust cashier drawer if refund method was cash
-        if (event.returnResult.refundMethod === 'cash') {
+        // 2. Explicitly ensure returned_quantity is updated locally on lines immediately
+        if (this.transaction.lines && event.returnResult.items) {
+            this.transaction.lines.forEach(line => {
+                const returnedItem = event.returnResult.items.find(
+                    it => (line.line_id && it.line_id === line.line_id) ||
+                          (line.id && it.line_id === line.id) ||
+                          it.product_id === line.product_id
+                );
+                if (returnedItem) {
+                    const currentRet = typeof line.returned_quantity === 'number'
+                        ? line.returned_quantity
+                        : parseFloat((line.returned_quantity as any) || 0);
+                    line.returned_quantity = Math.max(currentRet, returnedItem.return_quantity);
+                }
+            });
+            this.transaction.lines = [...this.transaction.lines];
+        }
+
+        // 3. Refresh cashier drawer balance from server-authoritative endpoint
+        const activeSession = this.cashierSessionService.getActiveSession();
+        if (activeSession?.id) {
+            try {
+                await this.cashierSessionService.fetchSessionSummary(activeSession.id);
+            } catch (err) {
+                console.warn('⚠️ Could not refresh session summary after return:', err);
+                if (event.returnResult.refundMethod === 'cash') {
+                    this.cashierSessionService.adjustDrawerAmount(-event.returnResult.totalRefund);
+                }
+            }
+        } else if (event.returnResult.refundMethod === 'cash') {
             this.cashierSessionService.adjustDrawerAmount(-event.returnResult.totalRefund);
         }
 
-        // 3. Emit updated transaction to parent BillsListComponent
+        // 4. Emit updated transaction to parent BillsListComponent
         this.billUpdated.emit(this.transaction);
     }
 
-    onExchangeInCart(event: { transaction: PosTransaction; returnItems: ReturnItemModel[] }): void {
+    async onExchangeInCart(event: { transaction: PosTransaction; returnItems: ReturnItemModel[] }): Promise<void> {
         if (!this.transaction || !event.returnItems.length) return;
 
-        // Load returned items into NGXS CartState
+        const activeCart = this.store.selectSnapshot(CartState.selectCart);
+        if (activeCart?.items && activeCart.items.length > 0) {
+            const existingBill = activeCart.items.find(i => i.isReturn && i.originalBillNumber)?.originalBillNumber;
+            if (existingBill) {
+                this.toasty.warning(this.translate.instant('POS.BILLS.CART_EXCHANGE_EXISTS_WARNING', { bill: existingBill }));
+            } else {
+                this.toasty.warning(this.translate.instant('POS.BILLS.CART_ACTIVE_WARNING'));
+            }
+            return;
+        }
+
+        // 1. Resolve customer from transaction or default to Walk-in
+        const customerName = this.transaction.customer_name || 'Walk-in Customer';
+        const customerPhone = this.transaction.customer_phone || '';
+        const customerId = this.transaction.customer_id || null;
+
+        const customerInfo: CustomerInfo = {
+            id: customerId || Date.now(),
+            name: customerName,
+            mobileNo: customerPhone,
+            avatar: 'https://i.pravatar.cc/300',
+            taxNumber: ''
+        };
+        this.store.dispatch(new UpdateCustomerInfo(customerInfo));
+
+        // 2. Initialize backend cart for the exchange session
+        try {
+            const cartId = await this.cartApi.createCart({
+                name: customerInfo.name,
+                phone: customerInfo.mobileNo,
+                customerId: customerId
+            });
+            if (cartId) {
+                this.store.dispatch(new SetCartId(cartId));
+            }
+        } catch (err) {
+            console.warn('⚠️ Could not initialize backend cart for exchange:', err);
+        }
+
+        // 3. Load returned items into NGXS CartState
         event.returnItems.forEach((item) => {
             this.store.dispatch(
                 new AddItem({
@@ -282,7 +412,8 @@ export class BillSidebarComponent implements OnChanges {
             `${event.returnItems.length} return items loaded into POS cart. Add exchange items or proceed to checkout.`
         );
 
-        // Navigate to POS items view
+        // 4. Reveal cart and navigate to POS items view
+        this.cartUIService.showCart();
         this.router.navigate(['/dashboard/items-grid']);
     }
 }

@@ -22,7 +22,7 @@
             <h2 class="text-base font-bold text-slate-800 leading-tight">
               {{ 'POS.BILLS.RETURN_MODAL_TITLE' | translate }}
             </h2>
-            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-100">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-red-50 text-red-700 border border-red-200">
               {{ 'POS.BILLS.RETURN_ITEMS' | translate }}
             </span>
           </div>
@@ -85,19 +85,19 @@
                   <div>
                     <div class="flex items-center gap-2 flex-wrap">
                       <h4 class="text-xs font-bold text-slate-800 leading-snug break-words" [class.line-through]="item.already_returned">{{ item.product_name }}</h4>
-                      <span *ngIf="item.already_returned" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
-                        Fully Refunded
+                      <span *ngIf="item.already_returned" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-red-50 text-red-700 border border-red-200 shrink-0">
+                        {{ 'POS.BILLS.FULLY_REFUNDED' | translate }}
                       </span>
                       <span *ngIf="!item.already_returned && (item.returned_quantity || 0) > 0" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
-                        Returned: {{ item.returned_quantity }} / {{ item.original_quantity }}
+                        {{ 'POS.BILLS.RETURNED_COUNT' | translate: { returned: item.returned_quantity, total: item.original_quantity } }}
                       </span>
                     </div>
-                    <p class="text-[10px] text-slate-400 font-mono mt-0.5">SKU: {{ item.product_sku || 'N/A' }}</p>
+                    <p class="text-[10px] text-slate-400 font-mono mt-0.5" dir="ltr">SKU: {{ item.product_sku || 'N/A' }}</p>
                   </div>
                   <!-- Line Refund Preview -->
                   <div class="text-end shrink-0">
-                    <p class="text-xs font-extrabold text-slate-900" [class.line-through]="item.already_returned">{{ formatAmount(item.unit_price * (item.selected ? item.return_quantity : 0)) }}</p>
-                    <p class="text-[10px] text-slate-400">{{ formatAmount(item.unit_price) }} / unit</p>
+                    <p class="text-xs font-extrabold text-slate-900" [class.line-through]="item.already_returned"><bdi>{{ formatAmount(getLineRefundTotal(item)) }}</bdi></p>
+                    <p class="text-[10px] text-slate-400"><bdi>{{ formatAmount(item.unit_price) }}</bdi> / {{ 'POS.BILLS.UNIT' | translate }}</p>
                   </div>
                 </div>
 
@@ -132,7 +132,7 @@
                       </button>
                     </div>
                     <span class="text-[10px] text-slate-400">
-                      (Returnable: {{ item.remaining_quantity || item.original_quantity }} / Purchased: {{ item.original_quantity }})
+                      <bdi>({{ 'POS.BILLS.RETURNABLE' | translate }}: {{ item.remaining_quantity || item.original_quantity }} / {{ 'POS.BILLS.ORIGINAL_QTY' | translate }}: {{ item.original_quantity }})</bdi>
                     </span>
                   </div>
 
@@ -140,13 +140,13 @@
                   <div class="flex flex-wrap items-center gap-2.5 justify-end">
                     <!-- Condition Dropdown -->
                     <div class="flex items-center gap-1.5">
-                      <span class="text-[11px] text-slate-500 font-medium">Condition:</span>
+                      <span class="text-[11px] text-slate-500 font-medium">{{ 'POS.BILLS.CONDITION' | translate }}:</span>
                       <select 
                         [(ngModel)]="item.condition"
                         (ngModelChange)="onConditionChange(item)"
                         [disabled]="!item.selected"
                         class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-slate-700 font-medium outline-none focus:border-teal-500 cursor-pointer disabled:opacity-50">
-                        <option *ngFor="let opt of conditionOptions" [value]="opt.value">{{ opt.label }}</option>
+                        <option *ngFor="let opt of conditionOptions" [value]="opt.value">{{ opt.labelKey | translate }}</option>
                       </select>
                     </div>
 
@@ -159,7 +159,7 @@
                         [ngClass]="item.restock ? 'bg-teal-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
                         class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1 cursor-pointer disabled:opacity-40">
                         <i class="fa fa-boxes text-[9px]"></i>
-                        <span>Restock</span>
+                        <span>{{ 'POS.BILLS.RESTOCK_BTN' | translate }}</span>
                       </button>
                       <button 
                         type="button"
@@ -168,7 +168,7 @@
                         [ngClass]="!item.restock ? 'bg-amber-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
                         class="px-2.5 py-1 rounded-md transition-all flex items-center gap-1 cursor-pointer disabled:opacity-40">
                         <i class="fa fa-trash-alt text-[9px]"></i>
-                        <span>Waste Write-Off</span>
+                        <span>{{ 'POS.BILLS.WASTE_BTN' | translate }}</span>
                       </button>
                     </div>
                   </div>
@@ -248,13 +248,13 @@
               </div>
               <div class="border-t border-slate-200 pt-2 flex justify-between items-center text-sm font-extrabold text-slate-900">
                 <span>{{ 'POS.BILLS.TOTAL_REFUND' | translate }}</span>
-                <span class="text-rose-600 text-base font-black">{{ formatAmount(totalRefund) }}</span>
+                <span class="text-red-600 text-base font-black">{{ formatAmount(totalRefund) }}</span>
               </div>
             </div>
 
             <div class="mt-3 p-2 bg-amber-50/80 border border-amber-200 rounded-lg text-[10px] text-amber-800 flex items-center gap-1.5">
               <i class="fa fa-info-circle text-amber-600 shrink-0"></i>
-              <span>Cash refunds automatically adjust the active cashier drawer balance.</span>
+              <span>{{ 'POS.BILLS.DRAWER_ADJUST_NOTICE' | translate }}</span>
             </div>
           </div>
 
@@ -263,32 +263,42 @@
       </div>
 
       <!-- Modal Actions Footer -->
-      <div class="px-5 py-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-white">
-        <button 
-          (click)="closeModal()"
-          class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold transition">
-          {{ 'COMMON.CANCEL' | translate }}
-        </button>
+      <div class="px-5 py-3.5 border-t border-slate-100 flex flex-col gap-2.5 bg-white">
+        <!-- Active cart warning banner if active items exist -->
+        <div *ngIf="hasActiveCart" class="w-full p-2.5 bg-amber-50/90 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-center gap-2">
+          <i class="fa fa-exclamation-triangle text-amber-600 shrink-0"></i>
+          <span>
+            {{ activeExchangeBill ? ('POS.BILLS.CART_EXCHANGE_EXISTS_WARNING' | translate:{ bill: activeExchangeBill }) : ('POS.BILLS.CART_ACTIVE_WARNING' | translate) }}
+          </span>
+        </div>
 
-        <div class="flex items-center gap-2.5 ms-auto">
-          <!-- Return & Exchange in POS -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
           <button 
-            (click)="sendToCart()"
-            [disabled]="selectedCount === 0"
-            class="px-4 py-2.5 rounded-xl border border-teal-600 text-teal-700 bg-teal-50 hover:bg-teal-100 text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
-            [title]="'Load selected items as returns into POS cart for exchange'">
-            <i class="fa fa-exchange-alt text-xs"></i>
-            <span>{{ 'POS.BILLS.EXCHANGE_IN_CART' | translate }}</span>
+            (click)="closeModal()"
+            class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold transition">
+            {{ 'COMMON.CANCEL' | translate }}
           </button>
 
-          <!-- Complete Refund -->
-          <button 
-            (click)="processRefund()"
-            [disabled]="selectedCount === 0 || isProcessing"
-            class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs">
-            <i class="fa text-xs" [class.fa-check-circle]="!isProcessing" [class.fa-spinner]="isProcessing" [class.animate-spin]="isProcessing"></i>
-            <span>{{ 'POS.BILLS.PROCESS_REFUND' | translate }}</span>
-          </button>
+          <div class="flex items-center gap-2.5 ms-auto">
+            <!-- Return & Exchange in POS -->
+            <button 
+              (click)="sendToCart()"
+              [disabled]="selectedCount === 0 || hasActiveCart"
+              class="px-4 py-2.5 rounded-xl border border-teal-600 text-teal-700 bg-teal-50 hover:bg-teal-100 text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+              [title]="hasActiveCart ? ('POS.BILLS.CART_ACTIVE_TOOLTIP' | translate) : 'Load selected items as returns into POS cart for exchange'">
+              <i class="fa fa-exchange-alt text-xs"></i>
+              <span>{{ 'POS.BILLS.EXCHANGE_IN_CART' | translate }}</span>
+            </button>
+
+            <!-- Complete Refund -->
+            <button 
+              (click)="processRefund()"
+              [disabled]="selectedCount === 0 || isProcessing"
+              class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs">
+              <i class="fa text-xs" [class.fa-check-circle]="!isProcessing" [class.fa-spinner]="isProcessing" [class.animate-spin]="isProcessing"></i>
+              <span>{{ 'POS.BILLS.PROCESS_REFUND' | translate }}</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -326,7 +336,7 @@
 
           <div class="flex justify-between items-center pb-2.5 border-b border-slate-200">
             <span class="text-slate-500">{{ 'POS.BILLS.REFUND_METHOD' | translate }}</span>
-            <span class="font-bold text-slate-800 uppercase">{{ completedResult.refundMethod === 'store_credit' ? 'STORE CREDIT' : completedResult.refundMethod }}</span>
+            <span class="font-bold text-slate-800 uppercase">{{ 'POS.BILLS.REFUND_' + completedResult.refundMethod.toUpperCase() | translate }}</span>
           </div>
 
           <!-- Returned Items preview -->
@@ -334,13 +344,13 @@
             <span class="text-slate-400 uppercase text-[9px] font-bold tracking-wider">{{ 'POS.BILLS.ITEMS_TO_RETURN' | translate }} ({{ completedResult.items.length }})</span>
             <div *ngFor="let item of completedResult.items" class="flex justify-between text-[11px] py-1">
               <span class="text-slate-700 truncate max-w-[240px]">{{ item.return_quantity }}x {{ item.product_name }}</span>
-              <span class="font-bold text-slate-900 shrink-0">{{ formatAmount(item.unit_price * item.return_quantity) }}</span>
+              <span class="font-bold text-slate-900 shrink-0">{{ formatAmount(getLineRefundTotal(item)) }}</span>
             </div>
           </div>
 
           <div class="border-t border-slate-200 pt-3 flex justify-between items-center text-sm font-black text-slate-900">
             <span>{{ 'POS.BILLS.REFUND_AMOUNT_LABEL' | translate }}</span>
-            <span class="text-rose-600 text-lg font-black">{{ formatAmount(completedResult.totalRefund) }}</span>
+            <span class="text-red-600 text-lg font-black">{{ formatAmount(completedResult.totalRefund) }}</span>
           </div>
 
         </div>
