@@ -7,6 +7,7 @@ import { environment } from "../../../../../environments/environment";
 import { TranslateModule } from "@ngx-translate/core";
 import { Subscription } from "rxjs";
 import { StoreService, StoreData } from "../../../../core/services/store.service";
+import { ToastyService } from "../../../../core/services/toasty.service";
 
 type ProductStatus = "Active" | "Inactive";
 type ProductType = "Physical" | "Digital";
@@ -215,7 +216,8 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   constructor(
     private readonly router: Router,
     private readonly http: HttpClient,
-    private readonly storeService: StoreService
+    private readonly storeService: StoreService,
+    private readonly toasty: ToastyService
   ) { }
 
   public readonly pageSizeOptions: number[] = [20, 50, 100, 200, 500];
@@ -302,6 +304,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   public newBarcodeValue = "";
   public newBarcodeType = "EAN13";
   public newBarcodeIsPrimary = false;
+  public newBarcodeUomId: number | null = null;
   
   public newPriceValue: number | null = null;
   public newPriceListId: number | null = null;
@@ -312,6 +315,19 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   
   public editingPriceId: number | null = null;
   public editingPriceValue: number | null = null;
+
+  // UOM Conversion state
+  public newConversionFromUomId: number | null = null;
+  public newConversionToUomId: number | null = null;
+  public newConversionFactor: number | null = null;
+  public newConversionIsDefault = false;
+  public isAddingConversion = false;
+  public conversionErrorMessage = "";
+
+  public editingConversionId: number | null = null;
+  public editingConversionFactor: number | null = null;
+  public editingConversionIsDefault = false;
+  public isUpdatingConversion = false;
 
   private _totalProducts = 0;
   public get totalProducts(): number {
@@ -706,6 +722,13 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     this.adjustmentForm.storageLocation = this.storageLocations[0] ?? "";
     this.stockUpdateForm = this.createDefaultStockUpdateForm();
     this.stockUpdateErrorMessage = "";
+    this.newBarcodeUomId = product.baseUomId ?? null;
+    this.newConversionFromUomId = null;
+    this.newConversionToUomId = product.baseUomId ?? null;
+    this.newConversionFactor = null;
+    this.newConversionIsDefault = false;
+    this.conversionErrorMessage = "";
+    this.fetchProductUomConversions(product.id);
     this.isEditMode = true;
   }
 
@@ -1318,7 +1341,11 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       baseUomId: item.base_uom_id,
       baseUomCode: item.base_uom_code,
       baseUomName: item.base_uom_name,
-      uomConversions: Array.isArray(item.uom_conversions) ? item.uom_conversions : [],
+      uomConversions: Array.isArray(item.uom_conversions)
+        ? item.uom_conversions
+        : (Array.isArray(item.product_uom_conversions)
+          ? item.product_uom_conversions
+          : (Array.isArray(item.uomConversions) ? item.uomConversions : [])),
       prices: Array.isArray(item.prices) ? item.prices : [],
       barcodes: Array.isArray(item.barcodes) ? item.barcodes : []
     };
@@ -1913,24 +1940,32 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   public addBarcode(): void {
     if (!this.selectedProduct || !this.newBarcodeValue.trim()) return;
 
-    const payload = {
+    const uomId = this.newBarcodeUomId
+      ? Number(this.newBarcodeUomId)
+      : (this.selectedProduct.baseUomId ? Number(this.selectedProduct.baseUomId) : (this.activeUoms[0]?.id ? Number(this.activeUoms[0].id) : null));
+
+    const payload: any = {
       barcode: this.newBarcodeValue.trim(),
       barcode_type: this.newBarcodeType,
       is_primary: this.newBarcodeIsPrimary,
       metadata: {},
       product_id: this.selectedProduct.id,
-      product_variant_id: this.selectedVariantId
+      product_variant_id: this.selectedVariantId,
+      uom_id: uomId
     };
 
     this.http.post(`${this.apiUrl}/api/product-barcodes`, payload).subscribe({
       next: () => {
         this.newBarcodeValue = "";
         this.newBarcodeIsPrimary = false;
+        this.newBarcodeUomId = this.selectedProduct?.baseUomId ?? null;
+        this.toasty.success("Barcode registered successfully");
         this.fetchProducts();
       },
       error: (err) => {
         console.error("Failed to add barcode:", err);
-        alert("Failed to add barcode. Please try again.");
+        const errMsg = err?.error?.message || err?.error?.detail || "Failed to add barcode. Please try again.";
+        this.toasty.error(errMsg);
       }
     });
   }
@@ -2026,6 +2061,150 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       error: (err) => {
         console.error("Failed to add price:", err);
         alert("Failed to add price. Please try again.");
+      }
+    });
+  }
+
+  public getUomName(uomId?: number | null): string {
+    if (!uomId) return "";
+    const found = this.activeUoms.find((u: any) => Number(u.id) === Number(uomId));
+    return found ? (found.name || found.uom_name || found.code || "") : "";
+  }
+
+  public getUomCode(uomId?: number | null): string {
+    if (!uomId) return "";
+    const found = this.activeUoms.find((u: any) => Number(u.id) === Number(uomId));
+    return found ? (found.code || found.uom_code || "") : "";
+  }
+
+  public fetchProductUomConversions(productId: number): void {
+    this.http.get<any>(`${this.apiUrl}/api/products/${productId}/uom-conversions`).subscribe({
+      next: (res) => {
+        const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
+        if (this.selectedProduct && this.selectedProduct.id === productId) {
+          this.selectedProduct.uomConversions = list;
+        }
+      },
+      error: (err) => {
+        console.warn("Could not fetch standalone product uom-conversions:", err);
+      }
+    });
+  }
+
+  public addUomConversion(): void {
+    if (!this.selectedProduct) return;
+
+    if (!this.newConversionFromUomId || !this.newConversionToUomId) {
+      this.conversionErrorMessage = "Please select both From UOM and To UOM.";
+      return;
+    }
+
+    if (Number(this.newConversionFromUomId) === Number(this.newConversionToUomId)) {
+      this.conversionErrorMessage = "From UOM and To UOM cannot be the same.";
+      return;
+    }
+
+    if (this.newConversionFactor === null || this.newConversionFactor === undefined || Number(this.newConversionFactor) <= 0) {
+      this.conversionErrorMessage = "Please enter a valid conversion factor greater than 0.";
+      return;
+    }
+
+    this.conversionErrorMessage = "";
+    this.isAddingConversion = true;
+
+    const payload = {
+      conversion_factor: Number(this.newConversionFactor).toFixed(4),
+      from_uom_id: Number(this.newConversionFromUomId),
+      is_default: Boolean(this.newConversionIsDefault),
+      metadata: {},
+      to_uom_id: Number(this.newConversionToUomId)
+    };
+
+    const productId = this.selectedProduct.id;
+    this.http.post(`${this.apiUrl}/api/products/${productId}/uom-conversions`, payload).subscribe({
+      next: () => {
+        this.isAddingConversion = false;
+        this.newConversionFromUomId = null;
+        this.newConversionFactor = null;
+        this.newConversionIsDefault = false;
+        this.conversionErrorMessage = "";
+        this.toasty.success("UOM conversion added successfully");
+        this.fetchProducts();
+        this.fetchProductUomConversions(productId);
+      },
+      error: (err) => {
+        this.isAddingConversion = false;
+        console.error("Failed to add UOM conversion:", err);
+        const errMsg = err?.error?.message || err?.error?.detail || "Failed to add UOM conversion. Please try again.";
+        this.conversionErrorMessage = errMsg;
+        this.toasty.error(errMsg);
+      }
+    });
+  }
+
+  public startEditConversion(conv: any): void {
+    this.editingConversionId = conv.id || conv.uom_conversion_id;
+    this.editingConversionFactor = conv.conversion_factor ? Number(conv.conversion_factor) : null;
+    this.editingConversionIsDefault = Boolean(conv.is_default);
+  }
+
+  public cancelEditConversion(): void {
+    this.editingConversionId = null;
+    this.editingConversionFactor = null;
+    this.editingConversionIsDefault = false;
+  }
+
+  public saveEditConversion(conv: any): void {
+    const convId = conv.id || conv.uom_conversion_id;
+    if (!convId || this.editingConversionFactor === null || Number(this.editingConversionFactor) <= 0) {
+      this.toasty.warning("Please enter a valid conversion factor greater than 0.");
+      return;
+    }
+
+    const payload = {
+      conversion_factor: Number(this.editingConversionFactor).toFixed(4),
+      is_default: Boolean(this.editingConversionIsDefault),
+      metadata: conv.metadata && typeof conv.metadata === "object" ? conv.metadata : {}
+    };
+
+    this.isUpdatingConversion = true;
+    this.http.put(`${this.apiUrl}/api/uom-conversions/${convId}`, payload).subscribe({
+      next: () => {
+        this.isUpdatingConversion = false;
+        this.cancelEditConversion();
+        this.toasty.success("UOM conversion updated successfully");
+        this.fetchProducts();
+        if (this.selectedProduct) {
+          this.fetchProductUomConversions(this.selectedProduct.id);
+        }
+      },
+      error: (err) => {
+        this.isUpdatingConversion = false;
+        console.error("Failed to update UOM conversion:", err);
+        const errMsg = err?.error?.message || err?.error?.detail || "Failed to update UOM conversion. Please try again.";
+        this.toasty.error(errMsg);
+      }
+    });
+  }
+
+  public deleteUomConversion(conv: any): void {
+    if (!this.selectedProduct || !conv) return;
+    const convId = conv.id || conv.uom_conversion_id;
+    if (!convId) return;
+
+    if (!confirm("Are you sure you want to delete this UOM conversion?")) return;
+
+    const productId = this.selectedProduct.id;
+    this.http.delete(`${this.apiUrl}/api/uom-conversions/${convId}`).subscribe({
+      next: () => {
+        this.toasty.success("UOM conversion deleted successfully");
+        this.fetchProducts();
+        this.fetchProductUomConversions(productId);
+      },
+      error: (err) => {
+        console.error("Failed to delete UOM conversion:", err);
+        const errMsg = err?.error?.message || err?.error?.detail || "Failed to delete UOM conversion. Please try again.";
+        this.toasty.error(errMsg);
       }
     });
   }
