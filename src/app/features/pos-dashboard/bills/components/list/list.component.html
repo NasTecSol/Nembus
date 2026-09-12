@@ -76,13 +76,18 @@
             <!-- Transaction Rows -->
             <tr *ngFor="let txn of transactions"
               (click)="selectBill(txn)"
-              [ngClass]="selectedBill?.id === txn.id ? 'bg-slate-50 border-l-4 border-l-teal-600 font-semibold' : 'hover:bg-slate-50/50 border-l-4 border-l-transparent'"
+              [ngClass]="selectedBill?.id === txn.id ? 'bg-slate-50 border-s-4 border-s-teal-600 font-semibold' : 'hover:bg-slate-50/50 border-s-4 border-s-transparent'"
               class="cursor-pointer transition-all border-b border-slate-100 last:border-b-0">
                 <td class="px-5 py-3.5 font-mono text-xs text-slate-800 truncate">
                   {{ txn.transaction_number }}
                 </td>
                 <td class="px-4 py-3.5 text-xs font-bold text-slate-900">
-                  {{ formatAmount(txn.total_amount) }}
+                  <div [class.text-teal-700]="getTotalRefunded(txn) > 0">
+                    <bdi>{{ formatAmount(getNetTotal(txn)) }}</bdi>
+                  </div>
+                  <div *ngIf="getTotalRefunded(txn) > 0" class="text-[10px] text-slate-400 font-normal line-through">
+                    <bdi>{{ formatAmount(txn.total_amount) }}</bdi>
+                  </div>
                 </td>
                 <td class="px-4 py-3.5 text-xs text-slate-500">
                   {{ formatDate(txn.transaction_date) }}

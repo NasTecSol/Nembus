@@ -71,6 +71,25 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     private customerDisplayService: CustomerDisplayService
   ) {}
 
+  get isRefundMode(): boolean {
+    return this.getTotal() < 0;
+  }
+
+  get refundDue(): number {
+    return Math.abs(this.getTotal());
+  }
+
+  get displaySubtotal(): number {
+    if (!this.cart) return 0;
+    const returnItems = (this.cart.items || []).filter(i => i.isReturn);
+    const salesItems = (this.cart.items || []).filter(i => !i.isReturn);
+    if (returnItems.length > 0 && salesItems.length === 0) {
+      const returnTotal = returnItems.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+      return returnTotal;
+    }
+    return Math.abs(this.cart.subTotal ?? 0);
+  }
+
   ngOnInit(): void {
     // Subscribe to cart
     this.store
@@ -79,6 +98,10 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       .subscribe((cart) => {
         this.cart = cart;
         this.calculateQuickCashAmounts();
+        if (this.isRefundMode && (!this.amountTendered || parseFloat(this.amountTendered) <= 0)) {
+          this.amountTendered = this.refundDue.toFixed(2);
+        }
+        this.calculateChange();
       });
 
     // Subscribe to payment options
@@ -120,12 +143,19 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   calculateTax(): number {
     if (!this.cart) return 0;
-    return this.cart.taxAmount ?? 0;
+    return Math.max(0, this.cart.taxAmount ?? 0);
   }
 
   /** Returns the grand total (server-accurate after refresh, optimistic before) */
   getTotal(): number {
-    return this.cart?.totalAmount ?? 0;
+    if (!this.cart) return 0;
+    const returnItems = (this.cart.items || []).filter(i => i.isReturn);
+    const salesItems = (this.cart.items || []).filter(i => !i.isReturn);
+    if (returnItems.length > 0 && salesItems.length === 0) {
+      const returnTotal = returnItems.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+      return -returnTotal;
+    }
+    return this.cart.totalAmount ?? 0;
   }
 
   hasDiscount(): boolean {
@@ -147,6 +177,18 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   calculateQuickCashAmounts(): void {
     if (!this.cart) return;
+
+    if (this.isRefundMode) {
+      const refund = this.refundDue;
+      const exact = parseFloat(refund.toFixed(2));
+      const rounded = Math.ceil(refund);
+      const amounts = [exact];
+      if (rounded > exact) {
+        amounts.push(rounded);
+      }
+      this.quickCashAmounts = amounts;
+      return;
+    }
 
     const total = this.getTotal();
     const exactAmount = Math.ceil(total);
@@ -240,7 +282,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   }
 
   getRemainingBalance(): number {
-    const total = this.getTotal();
+    const total = this.isRefundMode ? this.refundDue : this.getTotal();
     const splitPaid = this.getTotalSplitPaid();
     return Math.max(0, total - splitPaid);
   }
@@ -288,7 +330,6 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   addDigit(digit: string): void {
     if (this.isPartialPaymentSelected()) {
       if (digit === '.' && this.splitAmountInput.includes('.')) return;
-      if (this.splitAmountInput === '0' && digit === '0') return;
       if (this.splitAmountInput === '0' && digit !== '.') {
         this.splitAmountInput = digit;
       } else {
@@ -296,7 +337,6 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       }
     } else {
       if (digit === '.' && this.amountTendered.includes('.')) return;
-      if (this.amountTendered === '0' && digit === '0') return;
       if (this.amountTendered === '0' && digit !== '.') {
         this.amountTendered = digit;
       } else {
@@ -329,6 +369,12 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   }
 
   calculateChange(): void {
+    if (this.isRefundMode) {
+      const tendered = parseFloat(this.amountTendered) || 0;
+      this.changeDue = Number((tendered - this.refundDue).toFixed(2));
+      return;
+    }
+
     const total = this.getTotal();
     if (this.isPartialPaymentSelected()) {
       const splitPaid = this.getTotalSplitPaid();
@@ -413,7 +459,17 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     let isCashPayment = false;
     let netDrawerDelta = 0;
 
-    if (isPartial) {
+    if (this.isRefundMode) {
+      const tendered = parseFloat(this.amountTendered) || 0;
+      if (tendered < this.refundDue) {
+        this.toasty.warning(this.translate.instant('POS.CHECKOUT.INSUFFICIENT'));
+        return;
+      }
+      paidAmount = this.refundDue;
+      paymentMethod = (this.selectedPaymentMethod?.name ?? 'cash').toLowerCase();
+      isCashPayment = paymentMethod === 'cash';
+      netDrawerDelta = isCashPayment ? -this.refundDue : 0;
+    } else if (isPartial) {
       paidAmount = this.getTotalSplitPaid();
       if (paidAmount < total) {
         this.toasty.warning(this.translate.instant('POS.TOAST.AMOUNT_LESS_THAN_TOTAL'));
@@ -442,7 +498,10 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     const orderId = this.cart?.orderId;
     if (!orderId) {
       console.warn('⚠️ No order ID found in cart state — skipping status updates');
-      this.toasty.success(this.translate.instant('POS.TOAST.ORDER_SUCCESS'));
+      const msg = this.isRefundMode
+        ? this.translate.instant('POS.TOAST.REFUND_SUCCESS')
+        : this.translate.instant('POS.TOAST.ORDER_SUCCESS');
+      this.toasty.success(msg);
       
       if (this.cart) {
         this.customerDisplayService.broadcastOrderCompleted({ ...this.cart });
@@ -470,15 +529,18 @@ export class CheckoutComponent implements OnInit, OnDestroy {
           await this.sessionService.fetchSessionSummary(activeSession.id);
         } catch (err) {
           console.warn('⚠️ Could not refresh session summary after checkout:', err);
-          if (isCashPayment && netDrawerDelta > 0) {
+          if (isCashPayment && netDrawerDelta !== 0) {
             this.sessionService.adjustDrawerAmount(netDrawerDelta);
           }
         }
-      } else if (isCashPayment && netDrawerDelta > 0) {
+      } else if (isCashPayment && netDrawerDelta !== 0) {
         this.sessionService.adjustDrawerAmount(netDrawerDelta);
       }
 
-      this.toasty.success(this.translate.instant('POS.TOAST.ORDER_SUCCESS'));
+      const successToast = this.isRefundMode
+        ? this.translate.instant('POS.TOAST.REFUND_SUCCESS')
+        : this.translate.instant('POS.TOAST.ORDER_SUCCESS');
+      this.toasty.success(successToast);
 
       // Capture cart snapshot before clearing
       const cartSnapshot = { ...this.cart! };
@@ -539,9 +601,9 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
     // ── Receipt items ────────────────────────────────────────────────────────
     const items = (cart.items ?? []).map(item => ({
-      name: item.name,
+      name: item.isReturn ? `[RETURN] ${item.name}` : item.name,
       qty: item.quantity,
-      price: item.price,
+      price: item.isReturn ? -item.price : item.price,
     }));
 
     // ── Totals ───────────────────────────────────────────────────────────────
