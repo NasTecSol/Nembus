@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { StoreService, StoreData } from '../../../../core/services/store.service';
-import { PosTransactionService, PosTransaction } from '../../../../core/services/pos-transaction.service';
+import { PosTransactionService, PosTransaction, PosTransactionLine } from '../../../../core/services/pos-transaction.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { environment } from '../../../../../environments/environment';
 
@@ -119,11 +119,17 @@ export class TransactionListComponent implements OnInit, OnDestroy {
       const enrichedPromises = data.map(async (t) => {
         try {
           const fullDetails = await this.posTransactionService.getTransactionFull(t.id);
-          if (fullDetails) {
+          if (fullDetails && (fullDetails.id || fullDetails.transaction_number)) {
             return {
               ...t,
               ...fullDetails,
-              customer_name: fullDetails.customer_name || t.customer_name || 'Walk-in Customer'
+              transaction_number: fullDetails.transaction_number || t.transaction_number,
+              transaction_date: fullDetails.transaction_date || t.transaction_date,
+              cashier_name: fullDetails.cashier_name || t.cashier_name,
+              terminal_name: fullDetails.terminal_name || t.terminal_name,
+              customer_name: fullDetails.customer_name || t.customer_name || 'Walk-in Customer',
+              items_count: fullDetails.lines && fullDetails.lines.length > 0 ? fullDetails.lines.length : (t.items_count ?? 0),
+              total_quantity: fullDetails.lines && fullDetails.lines.length > 0 ? fullDetails.lines.reduce((acc, l) => acc + (l.quantity || 0), 0) : (t.total_quantity ?? 0)
             };
           }
         } catch (e) {
@@ -148,7 +154,14 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     let result = [...this.transactions];
 
     if (this.statusFilter !== 'all') {
-      result = result.filter(t => (t.status || 'completed').toLowerCase() === this.statusFilter.toLowerCase());
+      const sf = this.statusFilter.toLowerCase();
+      if (sf === 'refunded') {
+        result = result.filter(t => (t.status || '').toLowerCase() === 'refunded' || this.isRefunded(t));
+      } else if (sf === 'partially_refunded') {
+        result = result.filter(t => (t.status || '').toLowerCase() === 'partially_refunded' || (this.isRefunded(t) && !this.isFullyRefunded(t)));
+      } else {
+        result = result.filter(t => (t.status || 'completed').toLowerCase() === sf);
+      }
     }
 
     if (this.typeFilter !== 'all') {
@@ -198,8 +211,10 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     }
 
     this.filteredTransactions = result.sort((a, b) => {
-      const dA = this.getUtcDate(a.transaction_date || a.created_at).getTime();
-      const dB = this.getUtcDate(b.transaction_date || b.created_at).getTime();
+      const dateA = a.transaction_date || a.created_at;
+      const dateB = b.transaction_date || b.created_at;
+      const dA = dateA ? this.getUtcDate(dateA).getTime() : 0;
+      const dB = dateB ? this.getUtcDate(dateB).getTime() : 0;
       return dB - dA;
     });
   }
@@ -209,7 +224,7 @@ export class TransactionListComponent implements OnInit, OnDestroy {
   get totalRevenue(): number {
     return this.filteredTransactions
       .filter(t => t.status !== 'voided')
-      .reduce((sum, t) => sum + (t.total_amount || 0), 0);
+      .reduce((sum, t) => sum + this.getNetTotal(t), 0);
   }
 
   get completedCount(): number {
@@ -233,6 +248,118 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     return this.filteredTransactions
       .filter(t => t.status === 'voided')
       .reduce((sum, t) => sum + (t.total_amount || 0), 0);
+  }
+
+  get refundedCount(): number {
+    return this.filteredTransactions.filter(t => this.isRefunded(t)).length;
+  }
+
+  get refundedAmount(): number {
+    return this.filteredTransactions
+      .filter(t => t.status !== 'voided')
+      .reduce((sum, t) => sum + this.getTotalRefunded(t), 0);
+  }
+
+  // --- Refund & Return Helpers ---
+
+  isRefunded(trx?: PosTransaction | null): boolean {
+    if (!trx) return false;
+    const s = (trx.status || '').toLowerCase();
+    if (s === 'refunded' || s === 'partially_refunded') return true;
+    if (trx.total_refund_amount && trx.total_refund_amount > 0) return true;
+    if (trx.refund_amount && trx.refund_amount > 0) return true;
+    if (trx.lines && trx.lines.some(l => l.already_returned || (l.returned_quantity && l.returned_quantity > 0))) return true;
+    return false;
+  }
+
+  isFullyRefunded(trx?: PosTransaction | null): boolean {
+    if (!trx) return false;
+    const s = (trx.status || '').toLowerCase();
+    if (s === 'refunded') return true;
+    const total = trx.total_amount || 0;
+    const refunded = this.getTotalRefunded(trx);
+    return total > 0 && refunded >= total;
+  }
+
+  getTotalRefunded(trx?: PosTransaction | null): number {
+    if (!trx) return 0;
+    const s = (trx.status || '').toLowerCase();
+    if (s === 'refunded') {
+      return trx.total_refund_amount || trx.refund_amount || trx.total_amount || 0;
+    }
+    if (trx.total_refund_amount !== undefined && trx.total_refund_amount !== null && trx.total_refund_amount > 0) {
+      return trx.total_refund_amount;
+    }
+    if (trx.refund_amount !== undefined && trx.refund_amount !== null && trx.refund_amount > 0) {
+      return trx.refund_amount;
+    }
+    if (trx.lines && trx.lines.length > 0) {
+      return trx.lines.reduce((acc, l) => {
+        if (l.refund_amount !== undefined && l.refund_amount !== null && l.refund_amount > 0) {
+          return acc + l.refund_amount;
+        }
+        if (l.already_returned) {
+          return acc + l.line_total;
+        }
+        const retQty = l.returned_quantity || 0;
+        if (retQty > 0 && l.quantity > 0) {
+          return acc + (retQty * (l.line_total / l.quantity));
+        }
+        return acc;
+      }, 0);
+    }
+    return 0;
+  }
+
+  getNetTotal(trx?: PosTransaction | null): number {
+    if (!trx) return 0;
+    if (trx.status === 'voided') return 0;
+    if (this.isFullyRefunded(trx)) return 0;
+    const total = trx.total_amount || 0;
+    const refunded = this.getTotalRefunded(trx);
+    return Math.max(0, parseFloat((total - refunded).toFixed(2)));
+  }
+
+  getReturnedQty(line: PosTransactionLine, trx?: PosTransaction | null): number {
+    if (line.returned_quantity !== undefined && line.returned_quantity !== null && line.returned_quantity > 0) {
+      return line.returned_quantity;
+    }
+    if (line.already_returned || trx?.status === 'refunded') {
+      return line.quantity;
+    }
+    return 0;
+  }
+
+  getRemainingQty(line: PosTransactionLine, trx?: PosTransaction | null): number {
+    return Math.max(0, line.quantity - this.getReturnedQty(line, trx));
+  }
+
+  isLineFullyRefunded(line: PosTransactionLine, trx?: PosTransaction | null): boolean {
+    if (line.already_returned) return true;
+    if (trx?.status === 'refunded') return true;
+    const retQty = this.getReturnedQty(line, trx);
+    return retQty >= line.quantity && line.quantity > 0;
+  }
+
+  isLinePartiallyRefunded(line: PosTransactionLine, trx?: PosTransaction | null): boolean {
+    if (this.isLineFullyRefunded(line, trx)) return false;
+    const retQty = this.getReturnedQty(line, trx);
+    return retQty > 0 && retQty < line.quantity;
+  }
+
+  getReturnReference(trx?: PosTransaction | null): string {
+    if (!trx) return '';
+    return trx.metadata?.return_reference || trx.metadata?.return_id || trx.metadata?.return_transaction_number || '';
+  }
+
+  getReturnNotes(trx?: PosTransaction | null): string {
+    if (!trx) return '';
+    return trx.metadata?.return_reason || trx.metadata?.notes || trx.metadata?.refund_reason || '';
+  }
+
+  formatStatus(status?: string): string {
+    if (!status) return 'Completed';
+    return status.replace(/_/g, ' ');
   }
 
   // --- Details Modal ---
@@ -269,6 +396,10 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     }
     if (trx.status === 'voided') {
       this.toastyService.info('This transaction is already voided');
+      return;
+    }
+    if (this.isRefunded(trx)) {
+      this.toastyService.warning('Refunded transactions cannot be voided');
       return;
     }
     this.voidingTransaction = trx;
@@ -339,6 +470,8 @@ export class TransactionListComponent implements OnInit, OnDestroy {
       'Discount (SAR)',
       'Tax (SAR)',
       'Total Amount (SAR)',
+      'Refunded Amount (SAR)',
+      'Net Amount (SAR)',
       'Status'
     ];
 
@@ -354,6 +487,8 @@ export class TransactionListComponent implements OnInit, OnDestroy {
       (t.discount_amount || 0).toFixed(2),
       (t.tax_amount || 0).toFixed(2),
       (t.total_amount || 0).toFixed(2),
+      this.getTotalRefunded(t).toFixed(2),
+      this.getNetTotal(t).toFixed(2),
       `"${t.status || 'completed'}"`
     ]);
 
@@ -382,14 +517,17 @@ export class TransactionListComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const linesHtml = (trx.lines || []).map(line => `
-      <tr>
-        <td style="padding: 4px 0;">${line.product_name}<br><small style="color: #666;">SKU: ${line.product_sku}</small></td>
-        <td style="text-align: center;">${line.quantity}</td>
-        <td style="text-align: right;">SAR ${line.unit_price.toFixed(2)}</td>
-        <td style="text-align: right;">SAR ${line.line_total.toFixed(2)}</td>
-      </tr>
-    `).join('');
+    const linesHtml = (trx.lines || []).map(line => {
+      const isLineRef = this.isLineFullyRefunded(line, trx);
+      return `
+        <tr style="${isLineRef ? 'text-decoration: line-through; color: #888;' : ''}">
+          <td style="padding: 4px 0;">${line.product_name} ${isLineRef ? '<b style="color:red;">[REFUNDED]</b>' : ''}<br><small style="color: #666;">SKU: ${line.product_sku}</small></td>
+          <td style="text-align: center;">${line.quantity}</td>
+          <td style="text-align: right;">SAR ${line.unit_price.toFixed(2)}</td>
+          <td style="text-align: right;">SAR ${line.line_total.toFixed(2)}</td>
+        </tr>
+      `;
+    }).join('');
 
     const htmlContent = `
       <!DOCTYPE html>
@@ -434,10 +572,15 @@ export class TransactionListComponent implements OnInit, OnDestroy {
           <div class="row"><span>Discount:</span><span>SAR ${(trx.discount_amount || 0).toFixed(2)}</span></div>
           <div class="row"><span>Tax (15% VAT):</span><span>SAR ${(trx.tax_amount || 0).toFixed(2)}</span></div>
           <div class="row bold" style="font-size: 14px; margin-top: 4px;"><span>TOTAL:</span><span>SAR ${(trx.total_amount || 0).toFixed(2)}</span></div>
+          ${this.isRefunded(trx) ? `
+            <div class="row" style="color: red;"><span>Refunded:</span><span>-SAR ${this.getTotalRefunded(trx).toFixed(2)}</span></div>
+            <div class="row bold" style="font-size: 14px; margin-top: 4px;"><span>NET TOTAL:</span><span>SAR ${this.getNetTotal(trx).toFixed(2)}</span></div>
+          ` : ''}
           <div class="row"><span>Payment Method:</span><span>${trx.payment_method || 'Cash'}</span></div>
           <div class="row"><span>Paid:</span><span>SAR ${(trx.amount_paid || trx.total_amount).toFixed(2)}</span></div>
           <div class="row"><span>Change:</span><span>SAR ${(trx.change_given || 0).toFixed(2)}</span></div>
         </div>
+        ${this.isFullyRefunded(trx) ? '<div style="text-align:center; color:red; font-size:14px; font-weight:bold; margin-top:10px;">*** FULLY REFUNDED ***</div>' : ''}
         ${trx.status === 'voided' ? '<div style="text-align:center; color:red; font-size:16px; font-weight:bold; margin-top:10px;">*** VOIDED TRANSACTION ***</div>' : ''}
         <div class="footer">
           Thank you for shopping with us!<br>
@@ -536,9 +679,11 @@ export class TransactionListComponent implements OnInit, OnDestroy {
         return 'bg-emerald-50 text-emerald-800 border-emerald-100';
       case 'voided':
       case 'cancelled':
-        return 'bg-rose-50 text-rose-800 border-rose-100';
+        return 'bg-red-50 text-red-700 border-red-200';
       case 'refunded':
-        return 'bg-amber-50 text-amber-800 border-amber-100';
+        return 'bg-amber-50 text-amber-800 border-amber-200';
+      case 'partially_refunded':
+        return 'bg-orange-50 text-orange-800 border-orange-200';
       case 'pending':
         return 'bg-slate-50 text-slate-700 border-slate-200';
       default:
