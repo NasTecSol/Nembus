@@ -13,6 +13,8 @@ export interface PosTransactionLine {
   product_variant_id: number | null;
   quantity: number;
   returned_quantity?: number;
+  already_returned?: boolean;
+  refund_amount?: number;
   unit_price: number;
   subtotal: number;
   discount_amount: number;
@@ -53,6 +55,8 @@ export interface PosTransaction {
   discount_amount: number;
   tax_amount: number;
   total_amount: number;
+  total_refund_amount?: number;
+  refund_amount?: number;
   total_cost: number;
   amount_paid: number;
   change_given: number;
