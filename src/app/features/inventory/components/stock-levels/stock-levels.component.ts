@@ -1,6 +1,6 @@
 import { CommonModule } from "@angular/common";
 import { HttpClient, HttpParams } from "@angular/common/http";
-import { Component, OnInit } from "@angular/core";
+import { Component, HostListener, OnInit } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { catchError, forkJoin, map, of } from "rxjs";
@@ -41,6 +41,26 @@ interface StockLevelRow {
   currencyCode?: string;
   batchNumber?: string;
   serialNumber?: string;
+  barcode?: string;
+  description?: string;
+  brandName?: string;
+  quantityOnHand?: number;
+  quantityAvailable?: number;
+  quantityAllocated?: number;
+  retailPrice?: number;
+  promoPrice?: number;
+  hasPromotion?: boolean;
+  promotionName?: string;
+  discountPercent?: number;
+  taxRate?: number;
+  taxIsInclusive?: boolean;
+  isSerialized?: boolean;
+  isBatchManaged?: boolean;
+  allowDecimalQuantity?: boolean;
+  decimalPlaces?: number;
+  packages?: any[];
+  variants?: any[];
+  rawProduct?: any;
 }
 
 interface StoreApiItem {
@@ -166,6 +186,8 @@ interface TransferItem {
   sourceRowId: string;
   batchNumber?: string;
   serialNumber?: string;
+  variants?: any[];
+  selectedVariantName?: string;
 }
 
 interface AdjustmentLine {
@@ -216,6 +238,11 @@ export class StockLevelsComponent implements OnInit {
   public showApprovePopup = false;
   public isApproveSubmitting = false;
   public createdTransfer: any = null;
+
+  // Product Details Drawer state properties
+  public isDetailDrawerOpen = false;
+  public selectedProductRow: StockLevelRow | null = null;
+  public activeDetailTab: 'overview' | 'pricing' | 'specs' | 'stores' = 'overview';
 
   public stores: StoreApiItem[] = [];
   public selectedStoreId: number | "all" = "all";
@@ -664,6 +691,58 @@ export class StockLevelsComponent implements OnInit {
     this.isHeaderFilterOpen = false;
   }
 
+  @HostListener('document:keydown.escape', ['$event'])
+  public handleEscapeKey(_event: KeyboardEvent): void {
+    if (this.isDetailDrawerOpen) {
+      this.closeProductDetails();
+    }
+  }
+
+  public openProductDetails(row: StockLevelRow): void {
+    this.selectedProductRow = row;
+    this.activeDetailTab = 'overview';
+    this.isDetailDrawerOpen = true;
+  }
+
+  public closeProductDetails(): void {
+    this.isDetailDrawerOpen = false;
+    this.selectedProductRow = null;
+  }
+
+  public getOtherStoresStock(
+    row: StockLevelRow | null
+  ): Array<{ storeName: string; location: string; inStock: number; status: StockStatus }> {
+    if (!row) return [];
+    return this.stockRows
+      .filter((r) => r.sku === row.sku && r.storeId !== row.storeId)
+      .map((r) => ({
+        storeName: r.storeName,
+        location: r.location,
+        inStock: r.inStock,
+        status: r.status,
+      }));
+  }
+
+  public initiateTransferForProduct(
+    row: StockLevelRow,
+    variantId?: number | null
+  ): void {
+    this.closeProductDetails();
+    this.startTransferWizard();
+    this.originStoreId = row.storeId;
+    this.originStorageLocationId = row.storageLocationId || null;
+    this.goToTransferStep(2);
+    this.addTransferItemFromProduct(row, variantId);
+  }
+
+  public initiateAdjustmentForProduct(row: StockLevelRow): void {
+    this.closeProductDetails();
+    this.startAdjustmentScreen();
+    this.adjustmentStoreId = row.storeId;
+    this.adjustmentStorageLocationId = row.storageLocationId || null;
+    this.addAdjustmentLineFromProduct(row);
+  }
+
   private fetchStores(): void {
     this.isLoadingStores = true;
     this.overviewErrorMessage = "";
@@ -888,84 +967,215 @@ export class StockLevelsComponent implements OnInit {
     const products = Array.isArray(response?.data) ? response.data : [];
 
     return products.map((product, index) => {
+      const p: Record<string, any> = product as Record<string, any>;
       const productId = this.extractNumber([
-        product["product_id"],
-        product["productId"],
-        product["id"],
+        p["product_id"],
+        p["productId"],
+        p["id"],
       ]);
       const variantIdRaw = this.extractNumber([
-        product["product_variant_id"],
-        product["productVariantId"],
-        product["variant_id"],
-        product["variantId"],
+        p["product_variant_id"],
+        p["productVariantId"],
+        p["variant_id"],
+        p["variantId"],
       ]);
       const uomIdRaw = this.extractNumber([
-        product["uom_id"],
-        product["uomId"],
-        product["unit_id"],
-        product["unitId"],
-        product.package_n_price?.[0]?.["uom_id"],
-        product.package_n_price?.[0]?.["uomId"],
-        product.package_n_price?.[0]?.["unit_id"],
-        product.package_n_price?.[0]?.["unitId"],
+        p["uom_id"],
+        p["uomId"],
+        p["unit_id"],
+        p["unitId"],
+        p["package_n_price"]?.[0]?.["uom_id"],
+        p["package_n_price"]?.[0]?.["uomId"],
+        p["package_n_price"]?.[0]?.["unit_id"],
+        p["package_n_price"]?.[0]?.["unitId"],
       ]);
       const locationIdRaw = this.extractNumber([
-        product["storage_location_id"],
-        product["storageLocationId"],
-        product["location_id"],
-        product["locationId"],
+        p["storage_location_id"],
+        p["storageLocationId"],
+        p["location_id"],
+        p["locationId"],
       ]);
       const inStock = this.extractNumber([
-        product.quantity_on_hand,
-        product.quantity_available,
-        product.stock,
-        product.current_stock,
+        p["quantity_on_hand"],
+        p["quantity_available"],
+        p["stock"],
+        p["current_stock"],
       ]);
       const unitValue = this.extractNumber([
-        product.effective_price,
-        product.package_n_price?.[0]?.price,
+        p["effective_price"],
+        p["package_n_price"]?.[0]?.["price"],
       ]);
       const nameCandidate =
-        product.name ||
-        product.package_n_price?.[0]?.product_name ||
+        p["name"] ||
+        p["package_n_price"]?.[0]?.["product_name"] ||
         "Unnamed Product";
       const skuCandidate =
-        product.sku ||
-        product.barcode ||
-        product.package_n_price?.[0]?.barcodes?.[0] ||
+        p["sku"] ||
+        p["barcode"] ||
+        p["package_n_price"]?.[0]?.["barcodes"]?.[0] ||
         `SKU-${store.id}-${index + 1}`;
 
       const reorderLevel = this.extractNumber([
-        product.reorder_level,
-        product.reorder_point,
-        product.reorderLevel,
-        product.min_stock_level,
-        product.min_stock,
-        product.minStockLevel,
+        p["reorder_level"],
+        p["reorder_point"],
+        p["reorderLevel"],
+        p["min_stock_level"],
+        p["min_stock"],
+        p["minStockLevel"],
       ]);
       const minStockLevel = this.extractNumber([
-        product.min_stock_level,
-        product.min_stock,
-        product.minStockLevel,
+        p["min_stock_level"],
+        p["min_stock"],
+        p["minStockLevel"],
       ]);
 
       const currencyCandidate =
-        product.currency_code ||
-        product.currency ||
-        product.package_n_price?.[0]?.currency_code ||
-        product.package_n_price?.[0]?.currency ||
-        product.packages?.[0]?.currency_code ||
-        product.packages?.[0]?.currency ||
+        p["currency_code"] ||
+        p["currency"] ||
+        p["package_n_price"]?.[0]?.["currency_code"] ||
+        p["package_n_price"]?.[0]?.["currency"] ||
+        p["packages"]?.[0]?.["currency_code"] ||
+        p["packages"]?.[0]?.["currency"] ||
         store.currency_code ||
         store.currency;
+
+      const barcodeCandidate = this.getOptionalString(
+        p["barcode"] || p["package_n_price"]?.[0]?.["barcodes"]?.[0] || p["sku"]
+      );
+      const descriptionCandidate = this.getOptionalString(
+        p["description"] || p["product_description"]
+      );
+      const brandCandidate = this.getOptionalString(
+        p["brand_name"] || p["brandName"] || p["brand"]
+      );
+      const quantityOnHand = this.extractNumber([
+        p["quantity_on_hand"],
+        p["stockOnHand"],
+        p["stock"],
+      ]);
+      const quantityAvailable = this.extractNumber([
+        p["quantity_available"],
+        p["stockQuantity"],
+        inStock,
+      ]);
+      const quantityAllocated = this.extractNumber([
+        p["quantity_allocated"],
+        p["stockAllocated"],
+      ]);
+      const retailPrice = this.extractNumber([
+        p["retail_price"],
+        p["retailPrice"],
+        p["package_n_price"]?.[0]?.["price"],
+      ]);
+      const promoPrice =
+        p["promo_price"] !== null && p["promo_price"] !== undefined
+          ? Number(p["promo_price"])
+          : undefined;
+      const hasPromotion = Boolean(
+        p["has_promotion"] || (promoPrice !== undefined && promoPrice > 0)
+      );
+      const promotionName = this.getOptionalString(
+        p["promotion_name"] || p["promotionName"]
+      );
+      const discountPercent = this.extractNumber([
+        p["discount_percent"],
+        p["discountPercent"],
+      ]);
+      const taxRate = this.extractNumber([
+        p["tax_rate"],
+        p["taxRate"],
+      ]);
+      const taxIsInclusive = Boolean(
+        p["tax_is_inclusive"] ?? p["taxIsInclusive"] ?? false
+      );
+      const isSerialized = Boolean(
+        p["is_serialized"] ?? p["isSerialized"] ?? false
+      );
+      const isBatchManaged = Boolean(
+        p["is_batch_managed"] ?? p["isBatchManaged"] ?? false
+      );
+      const allowDecimalQuantity = Boolean(
+        p["allow_decimal_quantity"] ?? p["allowDecimalQuantity"] ?? false
+      );
+      const decimalPlaces = this.extractNumber([
+        p["decimal_places"],
+        p["decimalPlaces"],
+      ]);
+      const packages = Array.isArray(p["package_n_price"])
+        ? p["package_n_price"]
+        : Array.isArray(p["packages"])
+        ? p["packages"]
+        : [];
+      const variants = Array.isArray(p["product_variants"])
+        ? p["product_variants"]
+        : Array.isArray(p["variants"])
+        ? p["variants"]
+        : [];
+
+      const normalizedVariants = variants.map((v: any, vIdx: number) => {
+        const vObj: Record<string, any> =
+          typeof v === "object" && v !== null ? (v as Record<string, any>) : {};
+        const vId = this.extractNumber([
+          vObj["id"],
+          vObj["product_variant_id"],
+          vObj["variant_id"],
+          vObj["productVariantId"],
+          vObj["variantId"],
+        ]);
+        const vName =
+          vObj["variant_name"] ||
+          vObj["name"] ||
+          vObj["variant_sku"] ||
+          vObj["sku"] ||
+          `Variant #${vId || vIdx + 1}`;
+        const vSku = vObj["variant_sku"] || vObj["sku"] || "";
+        const vBarcode =
+          vObj["barcode"] ||
+          (Array.isArray(vObj["barcodes"]) ? vObj["barcodes"][0] : "");
+        const vPrice = this.extractNumber([
+          vObj["effective_price"],
+          vObj["price"],
+          vObj["retail_price"],
+          vObj["package_n_price"]?.[0]?.["price"],
+          vObj["packages"]?.[0]?.["price"],
+        ]);
+        const vUomId = this.extractNumber([
+          vObj["uom_id"],
+          vObj["uomId"],
+          vObj["unit_id"],
+          vObj["unitId"],
+          vObj["package_n_price"]?.[0]?.["uom_id"],
+          vObj["package_n_price"]?.[0]?.["uomId"],
+        ]);
+        return {
+          ...vObj,
+          id: vId > 0 ? vId : vIdx + 1,
+          variant_id: vId > 0 ? vId : vIdx + 1,
+          product_variant_id: vId > 0 ? vId : vIdx + 1,
+          variant_name: vName,
+          name: vName,
+          variant_sku: vSku,
+          sku: vSku,
+          barcode: vBarcode,
+          price: vPrice > 0 ? vPrice : unitValue,
+          uom_id: vUomId > 0 ? vUomId : uomIdRaw > 0 ? uomIdRaw : null,
+        };
+      });
+
+      const resolvedVariantId =
+        variantIdRaw > 0
+          ? variantIdRaw
+          : normalizedVariants.length === 1 && normalizedVariants[0]?.id > 0
+          ? normalizedVariants[0].id
+          : null;
 
       return {
         rowId: `${store.id}-${skuCandidate}-${index}`,
         sku: String(skuCandidate),
         itemName: String(nameCandidate),
-        category: String(product.category_name || "Uncategorized"),
+        category: String(p["category_name"] || "Uncategorized"),
         location: String(
-          product.storage_location_name || product.location || store.name
+          p["storage_location_name"] || p["location"] || store.name
         ),
         inStock,
         unitValue,
@@ -973,18 +1183,38 @@ export class StockLevelsComponent implements OnInit {
         storeId: store.id,
         storeName: store.name,
         productId,
-        productVariantId: variantIdRaw > 0 ? variantIdRaw : null,
+        productVariantId: resolvedVariantId,
         uomId: uomIdRaw > 0 ? uomIdRaw : null,
         storageLocationId: locationIdRaw > 0 ? locationIdRaw : null,
         reorderLevel: reorderLevel > 0 ? reorderLevel : undefined,
         minStockLevel: minStockLevel > 0 ? minStockLevel : undefined,
         currencyCode: currencyCandidate ? String(currencyCandidate) : undefined,
         batchNumber: this.getOptionalString(
-          product["batch_number"] || product["batchNumber"]
+          p["batch_number"] || p["batchNumber"]
         ),
         serialNumber: this.getOptionalString(
-          product["serial_number"] || product["serialNumber"]
+          p["serial_number"] || p["serialNumber"]
         ),
+        barcode: barcodeCandidate,
+        description: descriptionCandidate,
+        brandName: brandCandidate,
+        quantityOnHand,
+        quantityAvailable,
+        quantityAllocated,
+        retailPrice: retailPrice > 0 ? retailPrice : undefined,
+        promoPrice,
+        hasPromotion,
+        promotionName,
+        discountPercent: discountPercent > 0 ? discountPercent : undefined,
+        taxRate: taxRate > 0 ? taxRate : undefined,
+        taxIsInclusive,
+        isSerialized,
+        isBatchManaged,
+        allowDecimalQuantity,
+        decimalPlaces: decimalPlaces > 0 ? decimalPlaces : undefined,
+        packages,
+        variants: normalizedVariants,
+        rawProduct: product,
       };
     });
   }
@@ -994,11 +1224,12 @@ export class StockLevelsComponent implements OnInit {
     inStock: number,
     reorderLevel: number = 0
   ): StockStatus {
-    if (product.is_in_stock === false || inStock <= 0) {
+    const p: Record<string, any> = product as Record<string, any>;
+    if (p["is_in_stock"] === false || inStock <= 0) {
       return "Out of Stock";
     }
 
-    if (product.is_low_stock === true) {
+    if (p["is_low_stock"] === true) {
       return "Low Stock";
     }
 
@@ -1063,9 +1294,32 @@ export class StockLevelsComponent implements OnInit {
     this.currentView = "transfer-step-3";
   }
 
-  public addTransferItemFromProduct(row: StockLevelRow): void {
+  public addTransferItemFromProduct(
+    row: StockLevelRow,
+    variantId?: number | null
+  ): void {
+    const variants = row.variants || [];
+    let selectedVarId: number | null = null;
+
+    if (variantId !== undefined && variantId !== null && Number(variantId) > 0) {
+      selectedVarId = Number(variantId);
+    } else if (row.productVariantId && Number(row.productVariantId) > 0) {
+      selectedVarId = Number(row.productVariantId);
+    } else if (variants.length > 0 && variants[0]?.id > 0) {
+      selectedVarId = Number(variants[0].id);
+    }
+
+    const matchedVariant = variants.find((v: any) => v.id === selectedVarId);
+    const itemName = row.itemName;
+    const itemSku = matchedVariant?.variant_sku || matchedVariant?.sku || row.sku;
+    const uomId = matchedVariant?.uom_id || row.uomId;
+    const unitCost = matchedVariant?.price || row.unitValue;
+    const selectedVariantName = matchedVariant?.variant_name || "";
+
     const existing = this.transferItems.find(
-      (item) => item.sourceRowId === row.rowId
+      (item) =>
+        item.productId === row.productId &&
+        (item.productVariantId ?? null) === (selectedVarId ?? null)
     );
     if (existing) {
       existing.transferQty = Math.max(
@@ -1075,24 +1329,70 @@ export class StockLevelsComponent implements OnInit {
       return;
     }
 
+    const uniqueItemId = `transfer-${row.rowId}-${selectedVarId ?? "novar"}-${Date.now()}`;
     this.transferItems.push({
-      id: row.rowId,
+      id: uniqueItemId,
       sourceRowId: row.rowId,
-      name: row.itemName,
+      name: itemName,
       categoryPath: row.category,
-      sku: row.sku,
+      sku: itemSku,
       availableStock: row.inStock,
       transferQty: 1,
       unit: "Units",
       productId: row.productId,
-      productVariantId: row.productVariantId,
-      uomId: row.uomId,
-      unitCost: row.unitValue,
+      productVariantId: selectedVarId ? Number(selectedVarId) : null,
+      uomId: uomId ? Number(uomId) : null,
+      unitCost: unitCost || 0,
       currencyCode: row.currencyCode,
       batchNumber: row.batchNumber,
       serialNumber: row.serialNumber,
+      variants,
+      selectedVariantName,
     });
     this.transferSearchTerm = "";
+  }
+
+  public onTransferItemVariantChange(item: TransferItem): void {
+    const rawVal = item.productVariantId;
+    const varId =
+      rawVal !== null &&
+      rawVal !== undefined &&
+      String(rawVal) !== "null" &&
+      Number(rawVal) > 0
+        ? Number(rawVal)
+        : null;
+    item.productVariantId = varId;
+
+    if (item.variants && item.variants.length > 0 && varId) {
+      const v = item.variants.find((x: any) => x.id === varId);
+      if (v) {
+        item.selectedVariantName = v.variant_name || v.name || "";
+        if (v.variant_sku || v.sku) {
+          item.sku = v.variant_sku || v.sku;
+        }
+        if (v.uom_id) {
+          item.uomId = Number(v.uom_id);
+        }
+        if (v.price) {
+          item.unitCost = Number(v.price);
+        }
+      }
+    } else {
+      item.selectedVariantName = "";
+    }
+  }
+
+  public getTransferItemVariantName(item: TransferItem): string {
+    if (item.selectedVariantName) {
+      return item.selectedVariantName;
+    }
+    if (item.productVariantId && item.variants && item.variants.length > 0) {
+      const v = item.variants.find(
+        (x: any) => x.id === Number(item.productVariantId)
+      );
+      if (v) return v.variant_name || v.name || `Variant #${v.id}`;
+    }
+    return "";
   }
 
   public addAdjustmentLineFromProduct(row: StockLevelRow): void {
@@ -1473,24 +1773,33 @@ export class StockLevelsComponent implements OnInit {
 
     const payload = {
       expected_delivery_date: null,
-      from_store_id: this.originStoreId || 0,
-      items: itemsToSend.map((item) => ({
-        batch_number: item.batchNumber || null,
-        from_location_id: this.originStorageLocationId || 0,
-        notes: null,
-        product_id: item.productId || 0,
-        product_variant_id: item.productVariantId || null,
-        requested_quantity: Number(item.transferQty) || 0,
-        to_location_id: this.destinationStorageLocationId || 0,
-        uom_id: item.uomId || 0
-      })),
+      from_store_id: Number(this.originStoreId) || 0,
+      items: itemsToSend.map((item) => {
+        const pVarId =
+          item.productVariantId !== null &&
+          item.productVariantId !== undefined &&
+          String(item.productVariantId) !== "null" &&
+          Number(item.productVariantId) > 0
+            ? Number(item.productVariantId)
+            : null;
+        return {
+          batch_number: item.batchNumber || null,
+          from_location_id: Number(this.originStorageLocationId) || 0,
+          notes: null,
+          product_id: Number(item.productId) || 0,
+          product_variant_id: pVarId,
+          requested_quantity: Number(item.transferQty) || 0,
+          to_location_id: Number(this.destinationStorageLocationId) || 0,
+          uom_id: item.uomId ? Number(item.uomId) : 0,
+        };
+      }),
       metadata: {},
       notes: this.transferRemarks || "",
       organization_id: organizationId || 1,
       request_date: new Date().toISOString(),
       requested_by: this.getLoggedInUserId(),
-      to_store_id: this.destinationStoreId || 0,
-      transfer_number: this.transferReferenceId || ""
+      to_store_id: Number(this.destinationStoreId) || 0,
+      transfer_number: this.transferReferenceId || "",
     };
 
     this.isSubmittingTransfer = true;
