@@ -406,15 +406,28 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
     paymentStatus: string,
     paidAmount: number,
     paymentMethod: string,
-    paymentGateway: string = 'pos'
+    paymentGateway: string = 'pos',
+    amountTendered?: number,
+    changeGiven?: number
   ): Promise<any> {
     const url = `${this.apiUrl}/api/orders/${orderId}/payment-status`;
-    const payload = {
+    const payload: any = {
       payment_status: paymentStatus,
       paid_amount: paidAmount.toFixed(2),   // API expects string e.g. "95.00"
       payment_method: paymentMethod,
       payment_gateway: paymentGateway,
     };
+
+    if (amountTendered !== undefined && !isNaN(amountTendered)) {
+      payload.amount_tendered = amountTendered.toFixed(2);
+      payload.tendered_amount = amountTendered.toFixed(2);
+    }
+    if (changeGiven !== undefined && !isNaN(changeGiven)) {
+      payload.change_given = changeGiven.toFixed(2);
+      payload.change_amount = changeGiven.toFixed(2);
+      payload.change = changeGiven.toFixed(2);
+    }
+
     console.log(`💳 Step 1 — Updating payment status for order #${orderId}`, payload);
     const response = await firstValueFrom(this.http.put<any>(url, payload));
     console.log('✅ Payment status updated:', response);
@@ -449,7 +462,7 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
 
   /**
    * Runs all 3 steps in sequence to complete an order:
-   * 1. PUT payment-status  { payment_status, paid_amount, payment_method, payment_gateway }
+   * 1. PUT payment-status  { payment_status, paid_amount, payment_method, payment_gateway, amount_tendered, change_given }
    * 2. PUT fulfillment-status  { fulfillment_status: "fulfilled" }
    * 3. PUT status              { order_status: "fulfilled" }
    */
@@ -458,9 +471,11 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
     paymentStatus: string,
     paidAmount: number,
     paymentMethod: string,
-    paymentGateway: string = 'pos'
+    paymentGateway: string = 'pos',
+    amountTendered?: number,
+    changeGiven?: number
   ): Promise<void> {
-    await this.updatePaymentStatus(orderId, paymentStatus, paidAmount, paymentMethod, paymentGateway);
+    await this.updatePaymentStatus(orderId, paymentStatus, paidAmount, paymentMethod, paymentGateway, amountTendered, changeGiven);
     await this.updateFulfillmentStatus(orderId);
     await this.updateOrderStatus(orderId);
     console.log(`🎉 Order #${orderId} fully completed`);

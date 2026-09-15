@@ -1579,7 +1579,38 @@
       "NO_SUMMARY_TO_PRINT": "No active session summary to print.",
       "ORDER_SUSPENDED": "Order suspended and cart unlocked",
       "FAIL_SUSPEND": "Failed to suspend order",
-      "REMARKS_CLEARED": "Remarks cleared successfully"
+      "REMARKS_CLEARED": "Remarks cleared successfully",
+      "VOIDING_EXPIRED_ORDER": "Voiding expired order...",
+      "EXPIRED_ORDER_VOIDED": "Expired order voided successfully with Supervisor Authorization.",
+      "FAIL_VOID_EXPIRED_ORDER": "Failed to void expired order.",
+      "EXPIRED_DRAFT_BLOCK": "Expired draft order found. Please clear expired draft orders with Supervisor Authorization before proceeding."
+    },
+    "SUPERVISOR_AUTH": {
+      "TITLE": "Supervisor Authorization Required",
+      "SUBTITLE": "Approval required to perform this action",
+      "MESSAGE": "Clearing/voiding an expired order requires Supervisor approval. Please enter Supervisor credentials.",
+      "VOID_TITLE": "Supervisor Authorization - Void Order",
+      "VOID_MESSAGE": "Please enter Supervisor credentials to authorize voiding this expired transaction.",
+      "LOGIN_LABEL": "Supervisor Login / Username",
+      "PIN_LABEL": "Supervisor Password / PIN",
+      "ENTER_PIN_ERROR": "Please enter Supervisor Password / PIN",
+      "INVALID_PIN": "Invalid Supervisor credentials or permission denied.",
+      "CLEAR": "Clear",
+      "CANCEL": "Cancel",
+      "AUTHORIZE": "Authorize"
+    },
+    "EXPIRED_ORDER": {
+      "TITLE": "Max Hour Limit Reached",
+      "SUBTITLE": "Draft Order Expired (Action Required)",
+      "LIMIT_REACHED_MSG": "This order has reached the maximum limit of {{hours}} hour(s) set in draft order settings.",
+      "SUPERVISOR_REQUIRED_MSG": "Clearing this order will void the transaction and requires Supervisor Authorization. If the customer returned, click Complete Order to proceed with payment.",
+      "ORDER_NO": "Order Number",
+      "CUSTOMER": "Customer",
+      "TOTAL_AMOUNT": "Total Amount",
+      "CREATED_AT": "Created Time",
+      "CANCEL": "Cancel",
+      "CLEAR_ORDER_BTN": "Clear Order (Void)",
+      "COMPLETE_ORDER_BTN": "Complete Order"
     },
     "DRAFT": {
       "LIMIT_TITLE": "Draft Order Limit Reached",

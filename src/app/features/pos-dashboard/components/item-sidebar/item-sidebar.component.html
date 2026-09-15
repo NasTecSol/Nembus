@@ -133,7 +133,7 @@
       <p class="font-bold text-sm" style="color:#0F172B;">{{ 'POS.CART.ABANDONED_ORDERS' | translate }}</p>
     </div>
     <div class="flex-1 overflow-hidden">
-      <app-abandoned-orders (clearActive)="onClearActiveTab()"></app-abandoned-orders>
+      <app-abandoned-orders (clearActive)="onClearActiveTab()" (countChanged)="onAbandonedOrdersCountChanged($event)"></app-abandoned-orders>
     </div>
   </div>
 

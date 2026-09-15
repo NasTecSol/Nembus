@@ -13,6 +13,7 @@ import { CartState } from '../../../../core/store/cart/cart.state';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { StoreService } from '../../../../core/services/store.service';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { HeaderService } from '../../../../core/services/header.service';
 
@@ -57,8 +58,31 @@ export class AddCustomerComponent implements OnInit {
         private cartApi: CartApiService,
         private sessionService: CashierSessionService,
         private headerService: HeaderService,
-        private translate: TranslateService
+        private translate: TranslateService,
+        private storeService: StoreService
     ) {}
+
+    private async checkExpiredDraftsAndBlock(): Promise<boolean> {
+        const currentCart = this.store.selectSnapshot(CartState.selectCart);
+        if (currentCart?.cartId) {
+            return false;
+        }
+
+        const draftSettings = this.storeService.getDraftSettings();
+        if (!draftSettings?.enabled) return false;
+        try {
+            const response = await this.cartApi.getDraftsByCashier();
+            const carts: any[] = (Array.isArray(response?.data) ? response.data : response?.data?.carts) || response?.carts || [];
+            const expiredCart = carts.find(cart => this.storeService.isCartExpired(cart.created_at || cart.converted_at));
+            if (expiredCart) {
+                this.toasty.warning(this.translate.instant('POS.TOAST.EXPIRED_DRAFT_BLOCK') || 'Expired draft order found. Please clear expired draft orders with Supervisor Authorization before proceeding.');
+                return true;
+            }
+        } catch (e) {
+            // ignore
+        }
+        return false;
+    }
 
     public isGuest(customer: any): boolean {
         if (!customer) return false;
@@ -113,6 +137,8 @@ export class AddCustomerComponent implements OnInit {
             this.headerService.requestOpenSessionModal();
             return;
         }
+
+        if (await this.checkExpiredDraftsAndBlock()) return;
 
         if (!this.guestForm.name.trim()) {
             this.toasty.error(this.translate.instant('POS.TOAST.ENTER_GUEST_NAME'));
@@ -174,6 +200,9 @@ export class AddCustomerComponent implements OnInit {
             this.headerService.requestOpenSessionModal();
             return;
         }
+
+        if (await this.checkExpiredDraftsAndBlock()) return;
+
         const payload = { ...this.customer };
 
         this.isLoading = true;
@@ -226,6 +255,8 @@ export class AddCustomerComponent implements OnInit {
             this.headerService.requestOpenSessionModal();
             return;
         }
+
+        if (await this.checkExpiredDraftsAndBlock()) return;
         this.isLoading = true;
         try {
             // Update customer info in store

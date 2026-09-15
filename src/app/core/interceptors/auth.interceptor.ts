@@ -26,7 +26,8 @@ export class AuthInterceptor implements HttpInterceptor {
 
     return next.handle(authReq).pipe(
       catchError((error: HttpErrorResponse) => {
-        if (error.status === 401) {
+        const isAuthAction = req.url.includes('/authorize-action');
+        if (error.status === 401 && !isAuthAction && !req.url.includes('/auth/login')) {
           this.router.navigate(['/auth/login']);
         }
         return throwError(() => error);

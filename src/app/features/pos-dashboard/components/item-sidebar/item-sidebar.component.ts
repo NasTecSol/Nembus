@@ -127,13 +127,18 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
             });
 
         // When the cart becomes visible, if no customer is selected yet and cart has no items,
-        // automatically open the customer selection panel
+        // automatically open the customer selection panel ONLY if no expired draft orders exist!
         this.cartUIService.cartVisible$
             .pipe(takeUntil(this.destroy$))
-            .subscribe(visible => {
-                if (visible && !this.cart?.customer?.name && (!this.cart?.items || this.cart.items.length === 0)) {
-                    this.activeTab = 'customer';
-                    this.isCartView = false;
+            .subscribe(async visible => {
+                if (visible) {
+                    const isBlocked = await this.checkForExpiredDraftsAndBlock();
+                    if (isBlocked) return;
+
+                    if (!this.cart?.customer?.name && (!this.cart?.items || this.cart.items.length === 0)) {
+                        this.activeTab = 'customer';
+                        this.isCartView = false;
+                    }
                 }
             });
     }
@@ -152,11 +157,48 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     async loadAbandonedCartsCount(): Promise<void> {
         try {
             const response = await this.cartApi.getDraftsByCashier();
-            const carts = (Array.isArray(response?.data) ? response.data : response?.data?.carts) || response?.carts || [];
+            const carts: any[] = (Array.isArray(response?.data) ? response.data : response?.data?.carts) || response?.carts || [];
             this.abandonedCartsCount = carts.length;
+
+            // Automatically check if any draft order is expired on page load ONLY IF no active cart is loaded
+            const currentCartId = this.cart?.cartId || this.store.selectSnapshot(CartState.selectCart)?.cartId;
+            if (!currentCartId) {
+                const expiredCart = carts.find(cart => this.storeService.isCartExpired(cart.created_at || cart.converted_at));
+                if (expiredCart) {
+                    console.log('⚠️ Expired draft order detected on page load. Auto-opening abandoned orders panel:', expiredCart);
+                    this.activeTab = 'abandoned_orders';
+                    this.isCartView = false;
+                    this.cartUIService.openCart();
+                }
+            }
         } catch (err) {
             console.warn('⚠️ Failed to load abandoned carts count:', err);
         }
+    }
+
+    async checkForExpiredDraftsAndBlock(): Promise<boolean> {
+        // If an active cart is already loaded in state (e.g. resumed order), do not block working on or completing this cart!
+        const activeCartId = this.cart?.cartId || this.store.selectSnapshot(CartState.selectCart)?.cartId;
+        if (activeCartId) {
+            return false;
+        }
+
+        const draftSettings = this.storeService.getDraftSettings();
+        if (!draftSettings?.enabled) return false;
+        try {
+            const response = await this.cartApi.getDraftsByCashier();
+            const carts: any[] = (Array.isArray(response?.data) ? response.data : response?.data?.carts) || response?.carts || [];
+            const expiredCart = carts.find(cart => this.storeService.isCartExpired(cart.created_at || cart.converted_at));
+            if (expiredCart) {
+                this.toasty.warning(this.translate.instant('POS.TOAST.EXPIRED_DRAFT_BLOCK') || 'Expired draft order found. Please clear expired draft orders with Supervisor Authorization before proceeding.');
+                this.activeTab = 'abandoned_orders';
+                this.isCartView = false;
+                return true;
+            }
+        } catch (e) {
+            // ignore error
+        }
+        return false;
     }
 
     ngOnDestroy() {
@@ -200,17 +242,19 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     }
 
     /** Toggle customer view */
-    toggleCustomerView(tab: any) {
+    async toggleCustomerView(tab: any) {
+        if (await this.checkForExpiredDraftsAndBlock()) return;
         this.activeTab = 'customer';
         this.isCartView = false;
     }
 
     /** Toggle discount view */
-    toggleDiscountView(tab: any) {
+    async toggleDiscountView(tab: any) {
         if (!this.canApplyDiscounts) {
             this.toasty.warning('You do not have permission to apply discounts.');
             return;
         }
+        if (await this.checkForExpiredDraftsAndBlock()) return;
         this.activeTab = 'discount';
         this.isCartView = false;
     }
@@ -219,8 +263,16 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     toggleAbandonedOrdersView() {
         this.activeTab = 'abandoned_orders';
         this.isCartView = false;
-    }    /** Toggle back to cart view */
-    toggleCartView() {
+    }
+
+    /** Update abandoned orders count when child component fires countChanged */
+    onAbandonedOrdersCountChanged(count: number): void {
+        this.abandonedCartsCount = count;
+    }
+
+    /** Toggle back to cart view */
+    async toggleCartView() {
+        if (await this.checkForExpiredDraftsAndBlock()) return;
         if (!this.customer?.name && (!this.cart?.items || this.cart.items.length === 0)) {
             this.activeTab = 'customer';
             this.isCartView = false;
@@ -231,7 +283,8 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     }
 
     /** Clear active tab (called by child components) */
-    onClearActiveTab() {
+    async onClearActiveTab() {
+        if (await this.checkForExpiredDraftsAndBlock()) return;
         if (!this.customer?.name && (!this.cart?.items || this.cart.items.length === 0)) {
             this.activeTab = 'customer';
             this.isCartView = false;
@@ -425,16 +478,27 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
             return;
         }
 
-        // ── Draft limit check ──────────────────────────────────────────────────
+        // ── Draft limit & Expiry check ─────────────────────────────────────────
         const draftSettings = this.storeService.getDraftSettings();
-        if (draftSettings?.enabled && draftSettings.max_limit > 0) {
+        if (draftSettings?.enabled) {
             try {
                 const draftsResponse = await this.cartApi.getDraftsByCashier();
                 const existingDrafts: any[] =
                     (Array.isArray(draftsResponse?.data) ? draftsResponse.data
                         : Array.isArray(draftsResponse) ? draftsResponse
                         : []);
-                if (existingDrafts.length >= draftSettings.max_limit) {
+
+                // 1. Check for expired draft orders
+                const expiredDraft = existingDrafts.find(cart => this.storeService.isCartExpired(cart.created_at || cart.converted_at));
+                if (expiredDraft) {
+                    this.toasty.warning(this.translate.instant('POS.TOAST.EXPIRED_DRAFT_BLOCK') || 'Expired draft order found. Please clear expired draft orders with Supervisor Authorization before proceeding.');
+                    this.activeTab = 'abandoned_orders';
+                    this.isCartView = false;
+                    return;
+                }
+
+                // 2. Draft limit check
+                if (draftSettings.max_limit > 0 && existingDrafts.length >= draftSettings.max_limit) {
                     this.draftLimitMax = draftSettings.max_limit;
                     this.isDraftLimitModalVisible = true;
                     return; // abort — show blocking modal
@@ -443,12 +507,15 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
                 console.warn('⚠️ Could not check draft limit — proceeding without limit check:', err);
             }
         }
-        // ── End draft limit check ──────────────────────────────────────────────
+        // ── End draft limit & Expiry check ─────────────────────────────────────
 
         try {
             await this.cartApi.markCartAsDraft(cartId);
             this.toasty.success(this.translate.instant('POS.TOAST.SALE_PARKED'));
             this.store.dispatch(new ClearCart());
+            this.customer = undefined;
+            this.activeTab = 'customer';
+            this.isCartView = false;
             this.loadAbandonedCartsCount();
         } catch (err: any) {
             console.error('❌ Failed to park sale:', err);
@@ -486,7 +553,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     /**
      * Shows the checkout confirmation modal.
      */
-    confirmCheckout(): void {
+    async confirmCheckout(): Promise<void> {
         if (!this.canAccessCart) {
             this.toasty.warning('You do not have permission to manage the cart.');
             return;
