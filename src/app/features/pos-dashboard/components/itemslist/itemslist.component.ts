@@ -23,6 +23,7 @@ import { CartApiService } from '../../../../core/services/cart-api.service';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
+import { StoreService } from '../../../../core/services/store.service';
 import { ToastrService } from 'ngx-toastr';
 
 @Component({
@@ -64,7 +65,8 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
     private sessionService: CashierSessionService,
     private toasty: ToastrService,
     private translate: TranslateService,
-    private navPermission: NavPermissionService
+    private navPermission: NavPermissionService,
+    private storeService: StoreService
   ) { }
 
   ngOnInit() {
@@ -300,6 +302,28 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
       this.toasty.warning('You do not have permission to add items to the cart.');
       return;
     }
+
+    // Check for expired draft orders before allowing creating a new cart/adding items
+    const draftSettings = this.storeService.getDraftSettings();
+    if (draftSettings?.enabled) {
+      try {
+        const cartState = this.store.selectSnapshot(CartState.selectCart);
+        const activeCartId = cartState?.cartId;
+        if (!activeCartId) {
+          const draftsResponse = await this.cartApi.getDraftsByCashier();
+          const existingDrafts: any[] = (Array.isArray(draftsResponse?.data) ? draftsResponse.data : Array.isArray(draftsResponse) ? draftsResponse : []);
+          const expiredDraft = existingDrafts.find(cart => this.storeService.isCartExpired(cart.created_at || cart.converted_at));
+          if (expiredDraft) {
+            this.toasty.warning(this.translate.instant('POS.TOAST.EXPIRED_DRAFT_BLOCK') || 'Expired draft order found. Please clear expired draft orders with Supervisor Authorization before proceeding.');
+            this.cartUIService.openCart();
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('⚠️ Error checking draft expiration before item add:', err);
+      }
+    }
+
     if (!priceListId) {
       this.toasty.warning(this.translate.instant('POS.TOAST.NO_PRICE_LIST_ID'));
       return;

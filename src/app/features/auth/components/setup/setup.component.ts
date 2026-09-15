@@ -255,7 +255,7 @@ export class SetupComponent implements OnInit {
     async fetchStores() {
         this.loadingStores = true;
         try {
-            const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODg5NDIyODYsImlhdCI6MTc4ODg1NTg4NiwidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.F7G1TDbqrkVNam9Kww-ndU0bL98UbYD7l6x6fSTk0eE";
+            const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ3MjQyMTI2LCJpYXQiOjE3ODk0NzU3MjYsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZjIifQ.xodYBs5gw-zHQqWGxSfZpJGU9SA_dWXLaS1U1HrCqI0";
             const headers = { Authorization: `Bearer ${token}` };
             const prodUrl = "https://nembus.nashrms.com";
             const response: any = await firstValueFrom(
@@ -287,7 +287,7 @@ export class SetupComponent implements OnInit {
         if (!this.selectedStore?.id) return;
         this.loadingTerminals = true;
         try {
-            const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODg5NDIyODYsImlhdCI6MTc4ODg1NTg4NiwidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.F7G1TDbqrkVNam9Kww-ndU0bL98UbYD7l6x6fSTk0eE";
+            const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ3MjQyMTI2LCJpYXQiOjE3ODk0NzU3MjYsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZjIifQ.xodYBs5gw-zHQqWGxSfZpJGU9SA_dWXLaS1U1HrCqI0";
             const headers = { Authorization: `Bearer ${token}` };
             const prodUrl = "https://nembus.nashrms.com";
             const response: any = await firstValueFrom(
@@ -318,7 +318,7 @@ export class SetupComponent implements OnInit {
         this.statusMessage = 'Registering device with terminal...';
         try {
             const hwInfo = await this.getDeviceHardwareInfo();
-            const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODg5NDIyODYsImlhdCI6MTc4ODg1NTg4NiwidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.F7G1TDbqrkVNam9Kww-ndU0bL98UbYD7l6x6fSTk0eE";
+            const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ3MjQyMTI2LCJpYXQiOjE3ODk0NzU3MjYsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZjIifQ.xodYBs5gw-zHQqWGxSfZpJGU9SA_dWXLaS1U1HrCqI0";
             const headers = { Authorization: `Bearer ${token}` };
             const prodUrl = "https://nembus.nashrms.com";
 

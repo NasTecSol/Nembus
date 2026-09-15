@@ -519,8 +519,12 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       const paymentStatus = 'paid';
       const paymentGateway = 'pos';
 
-      // Steps 1 → 2 → 3
-      await this.cartApi.completeOrder(orderId, paymentStatus, paidAmount, paymentMethod, paymentGateway);
+      // Steps 1 → 2 → 3: Send exact order settled amount, tendered amount, and change given to backend API
+      const settledAmount = this.isRefundMode ? this.refundDue : total;
+      const tenderedVal = this.isRefundMode ? this.refundDue : (isPartial ? this.getTotalSplitPaid() : (parseFloat(this.amountTendered) || 0));
+      const changeVal = Math.max(this.changeDue, 0);
+
+      await this.cartApi.completeOrder(orderId, paymentStatus, settledAmount, paymentMethod, paymentGateway, tenderedVal, changeVal);
 
       // Re-sync session summary from backend to keep drawer in sync
       const activeSession = this.sessionService.getActiveSession();

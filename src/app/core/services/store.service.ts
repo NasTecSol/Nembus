@@ -225,6 +225,25 @@ export class StoreService {
   }
 
   /**
+   * Checks if an order or draft cart has reached/exceeded the maximum hour limit (expiry_hours)
+   * set in store metadata under draft_settings.
+   */
+  isCartExpired(createdAtStr: string | Date | null | undefined): boolean {
+    if (!createdAtStr) return false;
+    const settings = this.getDraftSettings();
+    if (!settings || !settings.enabled || !settings.expiry_hours || settings.expiry_hours <= 0) {
+      return false;
+    }
+    const createdTime = typeof createdAtStr === 'string'
+      ? new Date(/[Zz]|[+-]\d{2}:\d{2}$/.test(createdAtStr) ? createdAtStr : createdAtStr + 'Z').getTime()
+      : new Date(createdAtStr).getTime();
+    if (isNaN(createdTime)) return false;
+    const now = Date.now();
+    const diffHours = (now - createdTime) / (1000 * 60 * 60);
+    return diffHours >= settings.expiry_hours;
+  }
+
+  /**
    * Get the store's IANA timezone string (e.g. 'Asia/Riyadh').
    * Falls back to 'UTC' if not configured.
    * Use this with Angular's date pipe: {{ value | date:'short':'':storeTimezone }}
