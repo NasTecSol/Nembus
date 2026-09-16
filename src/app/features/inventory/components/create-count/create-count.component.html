@@ -1,10 +1,1440 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>INVENTORY.CREATE_COUNT</h2>
+<!-- Main Container -->
+<section class="min-h-screen bg-[#f8fafc] px-4 py-6 font-barlow text-[#0f172b] md:px-8">
+  <div class="mx-auto max-w-[1520px] space-y-6">
+
+    <!-- ==================== TOP HEADER & ACTIONS ==================== -->
+    <header class="flex flex-col justify-between gap-4 border-b border-gray-light2 pb-5 lg:flex-row lg:items-center">
+      <div class="space-y-1">
+        <div class="flex items-center gap-3">
+          <h1 class="text-2xl font-black tracking-tight text-primary md:text-3xl">
+            Initiate <span class="text-selectedobj">Stock Count</span>
+          </h1>
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-selectedobj/10 px-3 py-0.5 text-xs font-bold text-selectedobj border border-selectedobj/20">
+            <span class="h-2 w-2 rounded-full bg-selectedobj animate-pulse"></span>
+            # {{ sessionBadge }}
+          </span>
+        </div>
+        <p class="text-sm font-medium text-gray-500">
+          Configure inventory count parameters, counting methodology, warehouse scope, and scheduling rules.
+        </p>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          (click)="onSaveDraft()"
+          [disabled]="isSavingDraft"
+          class="inline-flex items-center gap-2 rounded-xl border border-gray-light2 bg-white px-4 py-2.5 text-xs font-bold text-primary shadow-sm transition-all hover:bg-gray-50 hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-selectedobj/20 disabled:opacity-60 cursor-pointer">
+          <i class="fas fa-bookmark text-selectedobj"></i>
+          <span>{{ isSavingDraft ? 'Saving...' : 'Save Draft' }}</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="onDiscardDraft()"
+          class="inline-flex items-center gap-2 rounded-xl border border-gray-light2 bg-white px-4 py-2.5 text-xs font-bold text-red-600 shadow-sm transition-all hover:bg-red-50 hover:border-red-200 focus:outline-none focus:ring-2 focus:ring-red-500/20 cursor-pointer">
+          <i class="fas fa-trash-alt text-xs"></i>
+          <span>Discard</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="onInitiateCount()"
+          [disabled]="isSubmitting"
+          class="inline-flex items-center gap-2.5 rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-primary/20 transition-all hover:bg-primary/90 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-selectedobj focus:ring-offset-2 disabled:opacity-60 cursor-pointer">
+          <i *ngIf="!isSubmitting" class="fas fa-play-circle text-selectedobj text-sm"></i>
+          <i *ngIf="isSubmitting" class="fas fa-circle-notch fa-spin text-selectedobj text-sm"></i>
+          <span>{{ isSubmitting ? 'Initiating...' : 'Schedule & Initiate Count' }}</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== MAIN 2-COLUMN GRID ==================== -->
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+
+      <!-- ==================== LEFT COLUMN: CONFIGURATION STEPS ==================== -->
+      <div class="space-y-6 lg:col-span-8">
+
+        <!-- ==================== STEP 01: COUNT METHODOLOGY ==================== -->
+        <section class="rounded-2xl border border-gray-light2 bg-white p-6 shadow-sm transition-all hover:shadow-md">
+          <!-- Step Header -->
+          <div class="flex items-start justify-between gap-4 border-b border-gray-light3 pb-4">
+            <div class="flex items-center gap-3">
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-selectedobj text-xs font-extrabold text-white">
+                01
+              </span>
+              <div>
+                <h2 class="text-base font-bold text-primary">Count Methodology & Execution Mode</h2>
+                <p class="text-xs text-gray-500">Choose how stock units are audited, masked, and synchronized with system ledgers</p>
+              </div>
+            </div>
+            <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary">
+              REQUIRED STEP
+            </span>
+          </div>
+
+          <!-- 4 Interactive Methodology Cards (2x2 Grid) -->
+          <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div
+              *ngFor="let opt of methodologyOptions"
+              (click)="countType = opt.id"
+              [ngClass]="{
+                'border-selectedobj ring-2 ring-selectedobj/25 bg-selectedobj/[0.03] shadow-sm': countType === opt.id,
+                'border-gray-light2 bg-white hover:border-gray-300 hover:bg-gray-50/50': countType !== opt.id
+              }"
+              class="relative flex flex-col justify-between rounded-xl border p-4 transition-all duration-200 cursor-pointer">
+              
+              <!-- Card Top: Badge & Radio Indicator -->
+              <div class="flex items-center justify-between gap-2">
+                <span [class]="opt.badgeClass" class="rounded-md px-2 py-0.5 text-[11px] font-bold">
+                  {{ opt.badge }}
+                </span>
+                
+                <div
+                  [ngClass]="{
+                    'border-selectedobj bg-selectedobj text-white': countType === opt.id,
+                    'border-gray-300 bg-white': countType !== opt.id
+                  }"
+                  class="flex h-5 w-5 items-center justify-center rounded-full border transition-all">
+                  <i *ngIf="countType === opt.id" class="fas fa-check text-[10px]"></i>
+                </div>
+              </div>
+
+              <!-- Card Content -->
+              <div class="mt-3 space-y-1.5">
+                <div class="flex items-center gap-2">
+                  <i [class]="opt.icon" [ngClass]="countType === opt.id ? 'text-selectedobj' : 'text-gray-400'" class="text-sm"></i>
+                  <h3 class="text-sm font-bold text-primary">{{ opt.name }}</h3>
+                </div>
+                <p class="text-xs leading-relaxed text-gray-500">
+                  {{ opt.description }}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== STEP 02: SCOPE & STORAGE PARTITIONING ==================== -->
+        <section class="rounded-2xl border border-gray-light2 bg-white p-6 shadow-sm transition-all hover:shadow-md">
+          <!-- Step Header -->
+          <div class="flex items-start justify-between gap-4 border-b border-gray-light3 pb-4">
+            <div class="flex items-center gap-3">
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-selectedobj text-xs font-extrabold text-white">
+                02
+              </span>
+              <div>
+                <h2 class="text-base font-bold text-primary">Scope & Storage Partitioning</h2>
+                <p class="text-xs text-gray-500">Map target storage locations, bin clusters, and stock exclusion criteria</p>
+              </div>
+            </div>
+            <span class="rounded-full bg-selectedobj/10 px-2.5 py-0.5 text-[11px] font-bold text-selectedobj">
+              {{ boundLocationsCount }} Locations Bound
+            </span>
+          </div>
+
+          <div class="mt-5 space-y-4">
+            <!-- Facility Selector & Partitioning Mode Switcher -->
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-12">
+              
+              <!-- Target Store / Facility Dropdown -->
+              <div class="sm:col-span-5 space-y-1.5">
+                <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                  Target Store / Facility
+                </label>
+                <div class="relative">
+                  <select
+                    [(ngModel)]="selectedStoreId"
+                    (change)="onStoreChange()"
+                    class="w-full appearance-none rounded-xl border border-gray-light2 bg-gray-50/50 py-2.5 pl-3.5 pr-10 text-xs font-semibold text-primary focus:border-selectedobj focus:bg-white focus:outline-none focus:ring-1 focus:ring-selectedobj transition-all cursor-pointer">
+                    <option *ngIf="stores.length === 0" [value]="null">No stores loaded</option>
+                    <option *ngFor="let s of stores" [value]="s.id">{{ s.name }} (ID: {{ s.id }})</option>
+                  </select>
+                  <i class="fas fa-chevron-down absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none"></i>
+                </div>
+              </div>
+
+              <!-- Location Partitioning Mode Tabs -->
+              <div class="sm:col-span-7 space-y-1.5">
+                <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                  Location Partitioning Mode
+                </label>
+                <div class="flex items-center rounded-xl bg-gray-light3/60 p-1">
+                  <button
+                    type="button"
+                    (click)="partitionMode = 'entire'"
+                    [ngClass]="{
+                      'bg-white text-primary font-bold shadow-sm': partitionMode === 'entire',
+                      'text-gray-500 hover:text-primary font-medium': partitionMode !== 'entire'
+                    }"
+                    class="flex-1 rounded-lg py-1.5 text-xs transition-all cursor-pointer">
+                    Entire Facility
+                  </button>
+                  <button
+                    type="button"
+                    (click)="partitionMode = 'aisles'"
+                    [ngClass]="{
+                      'bg-white text-primary font-bold shadow-sm': partitionMode === 'aisles',
+                      'text-gray-500 hover:text-primary font-medium': partitionMode !== 'aisles'
+                    }"
+                    class="flex-1 rounded-lg py-1.5 text-xs transition-all cursor-pointer">
+                    Specific Aisles/Zones
+                  </button>
+                  <button
+                    type="button"
+                    (click)="partitionMode = 'category'"
+                    [ngClass]="{
+                      'bg-white text-primary font-bold shadow-sm': partitionMode === 'category',
+                      'text-gray-500 hover:text-primary font-medium': partitionMode !== 'category'
+                    }"
+                    class="flex-1 rounded-lg py-1.5 text-xs transition-all cursor-pointer">
+                    Category / Brand Scope
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Primary Storage Location Dropdown (Dynamic from /api/stores/{storeId}/storage-locations) -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                  Primary Storage Location
+                </label>
+                <span *ngIf="isLoadingLocations" class="text-[11px] text-selectedobj font-medium flex items-center gap-1">
+                  <i class="fas fa-circle-notch fa-spin text-[10px]"></i> Loading locations...
+                </span>
+              </div>
+              <div class="relative">
+                <select
+                  [(ngModel)]="selectedStorageLocationId"
+                  class="w-full appearance-none rounded-xl border border-gray-light2 bg-white py-2.5 pl-3.5 pr-10 text-xs font-semibold text-primary focus:border-selectedobj focus:outline-none focus:ring-1 focus:ring-selectedobj transition-all cursor-pointer">
+                  <option *ngIf="storageLocations.length === 0" [value]="null">No locations found for this store</option>
+                  <option *ngFor="let loc of storageLocations" [value]="loc.id">
+                    {{ loc.name }} — {{ loc.code }} ({{ loc.location_type || 'Zone' }})
+                  </option>
+                </select>
+                <i class="fas fa-chevron-down absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none"></i>
+              </div>
+            </div>
+
+            <!-- Active Partition Filters (Dynamic Location Chips & Add Zone/Rack Action) -->
+            <div class="rounded-xl border border-gray-light2 bg-gray-50/40 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between relative">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                  Active Partition Filters ({{ boundStorageLocations.length }} Selected from Store)
+                </span>
+                
+                <div class="flex items-center gap-2">
+                  <!-- Add Storage Location Dropdown Toggle -->
+                  <div class="relative">
+                    <button
+                      type="button"
+                      (click)="isLocationPickerDropdownOpen = !isLocationPickerDropdownOpen"
+                      class="text-xs font-bold text-selectedobj hover:underline flex items-center gap-1 cursor-pointer">
+                      <i class="fas fa-plus text-[10px]"></i>
+                      <span>Add Zone or Rack</span>
+                    </button>
+
+                    <!-- Popup Dropdown of Available Storage Locations -->
+                    <div
+                      *ngIf="isLocationPickerDropdownOpen"
+                      class="absolute right-0 top-full mt-1.5 z-40 w-64 rounded-xl border border-gray-light2 bg-white p-2 shadow-xl space-y-1">
+                      <div class="px-2 py-1 text-[11px] font-bold uppercase text-gray-400 border-b border-gray-100">
+                        Available Locations in {{ getSelectedStoreName() }}
+                      </div>
+                      <div class="max-h-48 overflow-y-auto space-y-1">
+                        <button
+                          *ngFor="let loc of availableUnselectedLocations"
+                          type="button"
+                          (click)="addLocationToPartition(loc.id)"
+                          class="w-full text-left rounded-lg p-2 text-xs font-medium text-primary hover:bg-selectedobj/10 hover:text-selectedobj transition-all flex items-center justify-between">
+                          <span>{{ loc.name }}</span>
+                          <span class="text-[10px] font-mono text-gray-400 font-normal">{{ loc.code }}</span>
+                        </button>
+                        <div *ngIf="availableUnselectedLocations.length === 0" class="p-2 text-center text-xs text-gray-400">
+                          All store locations are already added.
+                        </div>
+                      </div>
+                      <div class="border-t border-gray-100 pt-1">
+                        <button
+                          type="button"
+                          (click)="isAddingPartition = true; isLocationPickerDropdownOpen = false"
+                          class="w-full text-left rounded-lg p-1.5 text-[11px] font-bold text-primary hover:bg-gray-50 flex items-center gap-1.5 text-gray-600">
+                          <i class="fas fa-edit text-selectedobj text-[10px]"></i>
+                          <span>Add custom zone name</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tag Chips List (Dynamic Storage Locations + Custom Tags) -->
+              <div class="flex flex-wrap items-center gap-2">
+                <!-- Location based tags -->
+                <div
+                  *ngFor="let loc of boundStorageLocations"
+                  class="inline-flex items-center gap-2 rounded-lg border border-gray-light2 bg-white px-3 py-1.5 text-xs font-medium text-primary shadow-2xs">
+                  <i class="fas fa-layer-group text-[10px] text-selectedobj"></i>
+                  <span>{{ loc.name }} <strong class="text-gray-400 font-semibold font-mono">({{ loc.code || 'ID: ' + loc.id }})</strong></span>
+                  <button
+                    *ngIf="partitionMode !== 'entire'"
+                    type="button"
+                    (click)="removeLocationFromPartition(loc.id)"
+                    class="text-gray-400 hover:text-red transition-colors ml-1 cursor-pointer">
+                    <i class="fas fa-times text-[10px]"></i>
+                  </button>
+                </div>
+
+                <!-- Custom Partition Tags -->
+                <div
+                  *ngFor="let c of customPartitionTags; let cIdx = index"
+                  class="inline-flex items-center gap-2 rounded-lg border border-gray-light2 bg-white px-3 py-1.5 text-xs font-medium text-primary shadow-2xs">
+                  <i class="fas fa-tag text-[10px] text-primary"></i>
+                  <span>{{ c.name }}</span>
+                  <button
+                    type="button"
+                    (click)="removeCustomPartition(cIdx)"
+                    class="text-gray-400 hover:text-red transition-colors ml-1 cursor-pointer">
+                    <i class="fas fa-times text-[10px]"></i>
+                  </button>
+                </div>
+
+                <!-- Add Custom Partition Inline Input -->
+                <div *ngIf="isAddingPartition" class="inline-flex items-center gap-2">
+                  <input
+                    type="text"
+                    [(ngModel)]="newPartitionInput"
+                    (keyup.enter)="addCustomPartition()"
+                    placeholder="e.g. Aisle 04 - Special Cage"
+                    class="rounded-lg border border-selectedobj bg-white px-2.5 py-1 text-xs text-primary focus:outline-none" />
+                  <button
+                    type="button"
+                    (click)="addCustomPartition()"
+                    class="rounded-lg bg-selectedobj px-2.5 py-1 text-xs font-bold text-white hover:bg-selectedobj/90">
+                    Add
+                  </button>
+                  <button
+                    type="button"
+                    (click)="isAddingPartition = false"
+                    class="text-gray-400 hover:text-gray-600 text-xs">
+                    Cancel
+                  </button>
+                </div>
+
+                <div *ngIf="boundStorageLocations.length === 0 && customPartitionTags.length === 0" class="text-xs text-gray-400 py-1 italic">
+                  No storage partitions selected.
+                </div>
+              </div>
+            </div>
+
+            <!-- Policy Checkboxes -->
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-1">
+              <label class="flex items-start gap-3 rounded-xl border border-gray-light2 bg-white p-3 hover:border-gray-300 transition-all cursor-pointer">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="excludeInTransit"
+                  class="mt-0.5 h-4 w-4 rounded border-gray-300 text-selectedobj focus:ring-selectedobj accent-selectedobj cursor-pointer" />
+                <div class="space-y-0.5">
+                  <span class="block text-xs font-bold text-primary">Exclude In-Transit Stock</span>
+                  <span class="block text-[11px] leading-relaxed text-gray-500">
+                    Disregard ASN transfer orders currently in dock-to-shelf loading stage.
+                  </span>
+                </div>
+              </label>
+
+              <label class="flex items-start gap-3 rounded-xl border border-gray-light2 bg-white p-3 hover:border-gray-300 transition-all cursor-pointer">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="autoFreeze"
+                  class="mt-0.5 h-4 w-4 rounded border-gray-300 text-selectedobj focus:ring-selectedobj accent-selectedobj cursor-pointer" />
+                <div class="space-y-0.5">
+                  <span class="block text-xs font-bold text-primary">Auto-freeze Target Partitions</span>
+                  <span class="block text-[11px] leading-relaxed text-gray-500">
+                    Lock pick lists and goods receipts in target aisles during active scanning.
+                  </span>
+                </div>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== STEP 03: SCHEDULE & RECURRENCE CONFIGURATION ==================== -->
+        <section class="rounded-2xl border border-gray-light2 bg-white p-6 shadow-sm transition-all hover:shadow-md">
+          <!-- Step Header -->
+          <div class="flex items-start justify-between gap-4 border-b border-gray-light3 pb-4">
+            <div class="flex items-center gap-3">
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-selectedobj text-xs font-extrabold text-white">
+                03
+              </span>
+              <div>
+                <h2 class="text-base font-bold text-primary">Schedule & Recurrence Configuration</h2>
+                <p class="text-xs text-gray-500">Define count cadence, automated run triggers, and pre-count cutoff buffers</p>
+              </div>
+            </div>
+            <span class="rounded-full bg-selectedobj/10 px-2.5 py-0.5 text-[11px] font-bold text-selectedobj">
+              {{ executionMode === 'immediate' ? 'Immediate Run' : (executionMode === 'scheduled' ? 'Scheduled One-Time' : 'Cadence Engine Active') }}
+            </span>
+          </div>
+
+          <div class="mt-5 space-y-4">
+            <!-- Execution Mode Segmented Control -->
+            <div class="flex items-center rounded-xl bg-gray-light3/60 p-1">
+              <button
+                type="button"
+                (click)="executionMode = 'immediate'"
+                [ngClass]="{
+                  'bg-white text-primary font-bold shadow-sm': executionMode === 'immediate',
+                  'text-gray-500 hover:text-primary font-medium': executionMode !== 'immediate'
+                }"
+                class="flex-1 rounded-lg py-2 text-xs transition-all cursor-pointer">
+                Immediate Execution
+              </button>
+              <button
+                type="button"
+                (click)="executionMode = 'scheduled'"
+                [ngClass]="{
+                  'bg-white text-primary font-bold shadow-sm': executionMode === 'scheduled',
+                  'text-gray-500 hover:text-primary font-medium': executionMode !== 'scheduled'
+                }"
+                class="flex-1 rounded-lg py-2 text-xs transition-all cursor-pointer">
+                Scheduled One-Time
+              </button>
+              <button
+                type="button"
+                (click)="executionMode = 'recurring'"
+                [ngClass]="{
+                  'bg-white text-primary font-bold shadow-sm': executionMode === 'recurring',
+                  'text-gray-500 hover:text-primary font-medium': executionMode !== 'recurring'
+                }"
+                class="flex-1 rounded-lg py-2 text-xs transition-all cursor-pointer">
+                Full Recurring Schedule
+              </button>
+            </div>
+
+            <!-- ==================== CONDITIONAL CONTENT PER EXECUTION MODE ==================== -->
+
+            <!-- 1. IMMEDIATE EXECUTION FLOW -->
+            <div *ngIf="executionMode === 'immediate'" class="rounded-xl border border-selectedobj/20 bg-selectedobj/5 p-4 space-y-3">
+              <div class="flex items-start gap-3">
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-selectedobj text-white">
+                  <i class="fas fa-bolt text-sm"></i>
+                </div>
+                <div class="space-y-1">
+                  <h4 class="text-xs font-bold text-primary">Immediate Count Activation</h4>
+                  <p class="text-[11px] leading-relaxed text-gray-600">
+                    The stock count session will be activated immediately upon creation. System book balances will be snapshotted at this moment, and active counters can begin scanning.
+                  </p>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-1 border-t border-selectedobj/10">
+                <div>
+                  <span class="block text-[11px] font-bold text-gray-500 uppercase">Scheduled Date</span>
+                  <span class="text-xs font-bold text-primary">{{ scheduledDate }} (Today)</span>
+                </div>
+                <div>
+                  <span class="block text-[11px] font-bold text-gray-500 uppercase">Initial Session Status</span>
+                  <span class="inline-flex items-center gap-1 text-xs font-bold text-emerald">
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald"></span>
+                    in_progress
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. SCHEDULED ONE-TIME FLOW -->
+            <div *ngIf="executionMode === 'scheduled'" class="space-y-4">
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <!-- Scheduled Date -->
+                <div class="space-y-1.5">
+                  <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                    Scheduled Audit Date *
+                  </label>
+                  <input
+                    type="date"
+                    [(ngModel)]="scheduledDate"
+                    class="w-full rounded-xl border border-gray-light2 bg-white py-2.5 pl-3.5 pr-4 text-xs font-semibold text-primary focus:border-selectedobj focus:outline-none focus:ring-1 focus:ring-selectedobj transition-all cursor-pointer" />
+                </div>
+
+                <!-- Scheduled Time -->
+                <div class="space-y-1.5">
+                  <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                    Scheduled Start Time *
+                  </label>
+                  <input
+                    type="time"
+                    [(ngModel)]="scheduledTime"
+                    class="w-full rounded-xl border border-gray-light2 bg-white py-2.5 pl-3.5 pr-4 text-xs font-semibold text-primary focus:border-selectedobj focus:outline-none focus:ring-1 focus:ring-selectedobj transition-all cursor-pointer" />
+                </div>
+
+                <!-- Pre-Count Cutoff Window -->
+                <div class="space-y-1.5">
+                  <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                    Dock Cutoff Buffer
+                  </label>
+                  <div class="relative">
+                    <select
+                      [(ngModel)]="preCountCutoffMinutes"
+                      class="w-full appearance-none rounded-xl border border-gray-light2 bg-white py-2.5 pl-3.5 pr-10 text-xs font-semibold text-primary focus:border-selectedobj focus:outline-none focus:ring-1 focus:ring-selectedobj transition-all cursor-pointer">
+                      <option [value]="60">1 Hour Prior (T-minus 60m)</option>
+                      <option [value]="120">2 Hours Prior (T-minus 120m)</option>
+                      <option [value]="240">4 Hours Prior (T-minus 240m)</option>
+                      <option [value]="0">No Inbound Dock Cutoff</option>
+                    </select>
+                    <i class="fas fa-chevron-down absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none"></i>
+                  </div>
+                </div>
+              </div>
+
+              <!-- One-Time Notice -->
+              <div class="rounded-xl border border-gray-light2 bg-gray-50/60 p-3 flex items-center gap-3">
+                <i class="fas fa-calendar-check text-selectedobj text-base"></i>
+                <p class="text-[11px] text-gray-600">
+                  This one-time count will be saved as <strong class="text-primary font-bold">Planned</strong> and will prompt the assigned supervisor at the scheduled time.
+                </p>
+              </div>
+            </div>
+
+            <!-- 3. FULL RECURRING SCHEDULE FLOW -->
+            <div *ngIf="executionMode === 'recurring'" class="space-y-4">
+              
+              <!-- Recurrence Frequency Sub-Selector -->
+              <div class="space-y-1.5">
+                <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                  Recurrence Frequency
+                </label>
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <button
+                    type="button"
+                    (click)="recurrenceFrequency = 'daily'"
+                    [ngClass]="recurrenceFrequency === 'daily' ? 'border-selectedobj bg-selectedobj/10 text-selectedobj font-bold' : 'border-gray-light2 bg-white text-gray-600'"
+                    class="rounded-xl border py-2 px-3 text-xs transition-all cursor-pointer">
+                    Daily
+                  </button>
+                  <button
+                    type="button"
+                    (click)="recurrenceFrequency = 'weekly'"
+                    [ngClass]="recurrenceFrequency === 'weekly' ? 'border-selectedobj bg-selectedobj/10 text-selectedobj font-bold' : 'border-gray-light2 bg-white text-gray-600'"
+                    class="rounded-xl border py-2 px-3 text-xs transition-all cursor-pointer">
+                    Weekly
+                  </button>
+                  <button
+                    type="button"
+                    (click)="recurrenceFrequency = 'biweekly'"
+                    [ngClass]="recurrenceFrequency === 'biweekly' ? 'border-selectedobj bg-selectedobj/10 text-selectedobj font-bold' : 'border-gray-light2 bg-white text-gray-600'"
+                    class="rounded-xl border py-2 px-3 text-xs transition-all cursor-pointer">
+                    Bi-Weekly
+                  </button>
+                  <button
+                    type="button"
+                    (click)="recurrenceFrequency = 'monthly'"
+                    [ngClass]="recurrenceFrequency === 'monthly' ? 'border-selectedobj bg-selectedobj/10 text-selectedobj font-bold' : 'border-gray-light2 bg-white text-gray-600'"
+                    class="rounded-xl border py-2 px-3 text-xs transition-all cursor-pointer">
+                    Monthly
+                  </button>
+                </div>
+              </div>
+
+              <!-- Dynamic Sub-Options based on Frequency -->
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-3 bg-gray-50/50 p-3.5 rounded-xl border border-gray-light2">
+                
+                <!-- If Weekly or Bi-Weekly: Pick Day of Week -->
+                <div *ngIf="recurrenceFrequency === 'weekly' || recurrenceFrequency === 'biweekly'" class="space-y-1.5">
+                  <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                    Day of Week
+                  </label>
+                  <div class="relative">
+                    <select
+                      [(ngModel)]="recurrenceDayOfWeek"
+                      class="w-full appearance-none rounded-xl border border-gray-light2 bg-white py-2 pl-3 pr-8 text-xs font-semibold text-primary focus:border-selectedobj focus:outline-none cursor-pointer">
+                      <option value="monday">Every Monday</option>
+                      <option value="tuesday">Every Tuesday</option>
+                      <option value="wednesday">Every Wednesday</option>
+                      <option value="thursday">Every Thursday</option>
+                      <option value="friday">Every Friday</option>
+                      <option value="saturday">Every Saturday</option>
+                      <option value="sunday">Every Sunday</option>
+                    </select>
+                    <i class="fas fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 pointer-events-none"></i>
+                  </div>
+                </div>
+
+                <!-- If Monthly: Pick Monthly Timing -->
+                <div *ngIf="recurrenceFrequency === 'monthly'" class="space-y-1.5">
+                  <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                    Monthly Timing
+                  </label>
+                  <div class="relative">
+                    <select
+                      [(ngModel)]="monthlyOption"
+                      class="w-full appearance-none rounded-xl border border-gray-light2 bg-white py-2 pl-3 pr-8 text-xs font-semibold text-primary focus:border-selectedobj focus:outline-none cursor-pointer">
+                      <option value="first_day">1st Day of Month</option>
+                      <option value="15th_day">15th Day of Month</option>
+                      <option value="last_day">Last Day of Month</option>
+                      <option value="specific_day">Specific Day of Month</option>
+                    </select>
+                    <i class="fas fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 pointer-events-none"></i>
+                  </div>
+                </div>
+
+                <!-- If Monthly Specific Day input -->
+                <div *ngIf="recurrenceFrequency === 'monthly' && monthlyOption === 'specific_day'" class="space-y-1.5">
+                  <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                    Day Number (1-31)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="31"
+                    [(ngModel)]="monthlySpecificDay"
+                    class="w-full rounded-xl border border-gray-light2 bg-white py-2 px-3 text-xs font-semibold text-primary focus:border-selectedobj focus:outline-none" />
+                </div>
+
+                <!-- Preferred Audit Time -->
+                <div class="space-y-1.5">
+                  <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                    Preferred Execution Time
+                  </label>
+                  <input
+                    type="time"
+                    [(ngModel)]="recurrenceTime"
+                    class="w-full rounded-xl border border-gray-light2 bg-white py-2 px-3 text-xs font-semibold text-primary focus:border-selectedobj focus:outline-none cursor-pointer" />
+                </div>
+
+                <!-- First Run Start Date -->
+                <div class="space-y-1.5">
+                  <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                    First Run Start Date *
+                  </label>
+                  <input
+                    type="date"
+                    [(ngModel)]="scheduledDate"
+                    class="w-full rounded-xl border border-gray-light2 bg-white py-2 px-3 text-xs font-semibold text-primary focus:border-selectedobj focus:outline-none cursor-pointer" />
+                </div>
+              </div>
+
+              <!-- Cadence Termination & End Date Selection -->
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <!-- Cadence Termination Dropdown -->
+                <div class="space-y-1.5">
+                  <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                    Cadence Termination
+                  </label>
+                  <div class="relative">
+                    <select
+                      [(ngModel)]="cadenceTermination"
+                      class="w-full appearance-none rounded-xl border border-gray-light2 bg-white py-2.5 pl-3.5 pr-10 text-xs font-semibold text-primary focus:border-selectedobj focus:outline-none focus:ring-1 focus:ring-selectedobj transition-all cursor-pointer">
+                      <option value="no_end_date">No End Date (Rolling cadence)</option>
+                      <option value="after_occurrences">End after specific number of occurrences</option>
+                      <option value="specific_date">End on a specific date</option>
+                    </select>
+                    <i class="fas fa-chevron-down absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none"></i>
+                  </div>
+                </div>
+
+                <!-- Dynamic Termination Target Field -->
+                <div *ngIf="cadenceTermination === 'after_occurrences'" class="space-y-1.5">
+                  <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                    Number of Occurrences / Cycles
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    [(ngModel)]="terminationOccurrences"
+                    placeholder="e.g. 12"
+                    class="w-full rounded-xl border border-gray-light2 bg-white py-2.5 pl-3.5 pr-4 text-xs font-semibold text-primary focus:border-selectedobj focus:outline-none focus:ring-1 focus:ring-selectedobj transition-all" />
+                </div>
+
+                <div *ngIf="cadenceTermination === 'specific_date'" class="space-y-1.5">
+                  <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                    Cadence End Date *
+                  </label>
+                  <input
+                    type="date"
+                    [(ngModel)]="cadenceEndDate"
+                    class="w-full rounded-xl border border-gray-light2 bg-white py-2.5 pl-3.5 pr-4 text-xs font-semibold text-primary focus:border-selectedobj focus:outline-none focus:ring-1 focus:ring-selectedobj transition-all cursor-pointer" />
+                </div>
+              </div>
+
+              <!-- Callout Alerts Grid -->
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-1">
+                <!-- Peak Season Freeze Box -->
+                <div class="flex items-start gap-3 rounded-xl border border-yellow-200/80 bg-yellow-50/50 p-3.5">
+                  <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-yellow-100 text-yellow-700">
+                    <i class="fas fa-snowflake text-sm"></i>
+                  </div>
+                  <div class="space-y-1">
+                    <h4 class="text-xs font-bold text-yellow-900">Peak Season Operational Freeze</h4>
+                    <p class="text-[11px] leading-relaxed text-yellow-800">
+                      Automatically pause recurring count during Q4 peak surges (Nov 24 – Dec 02).
+                    </p>
+                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald">
+                      <span class="h-1.5 w-1.5 rounded-full bg-emerald"></span>
+                      Auto-defer to subsequent Wednesday
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Pre-Count Cutoff Window Box -->
+                <div class="flex items-start gap-3 rounded-xl border border-selectedobj/20 bg-selectedobj/5 p-3.5">
+                  <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-selectedobj/10 text-selectedobj">
+                    <i class="fas fa-stopwatch text-sm"></i>
+                  </div>
+                  <div class="space-y-1">
+                    <h4 class="text-xs font-bold text-primary">Pre-Count Cutoff Window</h4>
+                    <p class="text-[11px] leading-relaxed text-gray-600">
+                      Halt inward supplier dock processing 2 hours prior to scheduled session time.
+                    </p>
+                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-selectedobj">
+                      <span class="h-1.5 w-1.5 rounded-full bg-selectedobj"></span>
+                      T-minus {{ preCountCutoffMinutes }} minutes enforced
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ==================== STEP 04: TEAM ALLOCATION & VERIFICATION RULES ==================== -->
+        <section class="rounded-2xl border border-gray-light2 bg-white p-6 shadow-sm transition-all hover:shadow-md">
+          <!-- Step Header -->
+          <div class="flex items-start justify-between gap-4 border-b border-gray-light3 pb-4">
+            <div class="flex items-center gap-3">
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-selectedobj text-xs font-extrabold text-white">
+                04
+              </span>
+              <div>
+                <h2 class="text-base font-bold text-primary">Team Allocation & Verification Rules</h2>
+                <p class="text-xs text-gray-500">Assign supervisor, mobile counting squad, and variance escalation protocols</p>
+              </div>
+            </div>
+            <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold text-primary">
+              {{ assignedCounters.length + (countedBy ? 1 : 0) }} STAFF ATTACHED
+            </span>
+          </div>
+
+          <div class="mt-5 space-y-4">
+            <!-- Supervisor & Counter Squad Row -->
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              
+              <!-- Primary Count Supervisor Card -->
+              <div class="space-y-1.5">
+                <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                  Primary Count Supervisor
+                </label>
+                <div class="flex items-center justify-between rounded-xl border border-gray-light2 bg-gray-50/50 p-3 hover:border-gray-300 transition-all">
+                  <div class="flex items-center gap-3">
+                    <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-xs font-black text-white shadow-xs">
+                      {{ supervisorName ? supervisorName.slice(0, 2).toUpperCase() : 'NA' }}
+                    </div>
+                    <div>
+                      <h4 class="text-xs font-bold text-primary">{{ supervisorName || 'No Supervisor Assigned' }}</h4>
+                      <p class="text-[11px] text-gray-500">{{ supervisorRole }} (ID: {{ countedBy || 'N/A' }})</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="isSupervisorModalOpen = true"
+                    class="rounded-lg border border-gray-light2 bg-white px-2.5 py-1 text-xs font-bold text-selectedobj hover:bg-selectedobj/5 hover:border-selectedobj transition-all cursor-pointer">
+                    Change
+                  </button>
+                </div>
+              </div>
+
+              <!-- Assigned Counter Squad Card -->
+              <div class="space-y-1.5">
+                <label class="block text-xs font-bold uppercase tracking-wider text-gray-600">
+                  Assigned Counter Squad (Mobile Terminals)
+                </label>
+                <div class="flex items-center justify-between rounded-xl border border-gray-light2 bg-gray-50/50 p-3 hover:border-gray-300 transition-all">
+                  <div class="flex items-center gap-3">
+                    <!-- Overlapping Counter Avatars -->
+                    <div class="flex -space-x-2 overflow-hidden" *ngIf="assignedCounters.length > 0">
+                      <div
+                        *ngFor="let c of assignedCounters.slice(0, 3)"
+                        [class]="c.color"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-extrabold text-white ring-2 ring-white">
+                        {{ c.initials }}
+                      </div>
+                    </div>
+                    <div>
+                      <h4 class="text-xs font-bold text-primary">{{ assignedCounters.length }} Certified Counters</h4>
+                      <p class="text-[11px] text-gray-500">Zebra TC57 scanners paired</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="isAssignCounterModalOpen = true"
+                    class="rounded-lg border border-gray-light2 bg-white px-2.5 py-1 text-xs font-bold text-selectedobj hover:bg-selectedobj/5 hover:border-selectedobj transition-all cursor-pointer">
+                    + Assign
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Verification Rule Toggles -->
+            <div class="space-y-3 pt-2">
+              <!-- Switch 1: Barcode / RFID Scanner Enforced -->
+              <div class="flex items-center justify-between rounded-xl border border-gray-light2 bg-white p-3.5 hover:border-gray-300 transition-all">
+                <div class="flex items-center gap-3">
+                  <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <i class="fas fa-barcode text-sm"></i>
+                  </div>
+                  <div>
+                    <h4 class="text-xs font-bold text-primary">Barcode / RFID Scanner Enforced</h4>
+                    <p class="text-[11px] text-gray-500">Disables manual keyed quantity entry; requires physical optical barcode sweep.</p>
+                  </div>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="scannerEnforced" class="sr-only peer" />
+                  <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-selectedobj"></div>
+                </label>
+              </div>
+
+              <!-- Switch 2: Dual-Counter Recount Threshold -->
+              <div class="flex items-center justify-between rounded-xl border border-gray-light2 bg-white p-3.5 hover:border-gray-300 transition-all">
+                <div class="flex items-center gap-3">
+                  <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-selectedobj/10 text-selectedobj">
+                    <i class="fas fa-shield-alt text-sm"></i>
+                  </div>
+                  <div>
+                    <h4 class="text-xs font-bold text-primary">Dual-Counter Recount Threshold</h4>
+                    <p class="text-[11px] text-gray-500">Automatically summons 2nd independent counter if valuation discrepancy exceeds $500.</p>
+                  </div>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="dualCounterThreshold" class="sr-only peer" />
+                  <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-selectedobj"></div>
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== INTERACTIVE AUDIT LINE ITEMS / SKU SIMULATOR ==================== -->
+        <section id="audit-lines-section" class="rounded-2xl border border-gray-light2 bg-white p-6 shadow-sm transition-all hover:shadow-md">
+          <div class="flex flex-col gap-4 border-b border-gray-light3 pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-center gap-3">
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-xs font-extrabold text-white">
+                <i class="fas fa-list-check text-xs"></i>
+              </span>
+              <div>
+                <h2 class="text-base font-bold text-primary">Audit Line Items & Discrepancies</h2>
+                <p class="text-xs text-gray-500">Preview and modify count line items that will be sent with this stock count session</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                (click)="populateFromStoreCatalog(true)"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-gray-light2 bg-white px-3 py-1.5 text-xs font-bold text-primary hover:bg-gray-50 hover:border-gray-300 transition-all cursor-pointer">
+                <i class="fas fa-sync-alt text-selectedobj text-[11px]"></i>
+                <span>Populate Catalog</span>
+              </button>
+
+              <button
+                type="button"
+                (click)="openAddLineModal()"
+                class="inline-flex items-center gap-1.5 rounded-lg bg-selectedobj px-3 py-1.5 text-xs font-bold text-white hover:bg-selectedobj/90 transition-all shadow-xs cursor-pointer">
+                <i class="fas fa-plus text-[10px]"></i>
+                <span>Add Item</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Lines Summary Strip & Search -->
+          <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-center gap-2">
+              <span class="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold text-primary">
+                {{ lines.length }} Items Loaded
+              </span>
+              <span *ngIf="totalVariance !== 0" [ngClass]="totalVariance < 0 ? 'bg-red-100 text-red-700' : 'bg-emerald/10 text-emerald'" class="rounded-md px-2.5 py-1 text-xs font-bold">
+                Net Variance: {{ totalVariance > 0 ? '+' : '' }}{{ totalVariance }} units ({{ formatCurrency(totalVarianceValue) }})
+              </span>
+            </div>
+
+            <!-- Search input -->
+            <div class="relative w-full sm:w-64">
+              <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
+              <input
+                type="text"
+                [(ngModel)]="searchLineQuery"
+                placeholder="Search SKU, Product, Location..."
+                class="w-full rounded-lg border border-gray-light2 bg-gray-50/50 py-1.5 pl-8 pr-3 text-xs text-primary focus:border-selectedobj focus:bg-white focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- Line Items Table -->
+          <div class="mt-4 overflow-x-auto rounded-xl border border-gray-light2">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-gray-50 text-gray-600 font-bold uppercase tracking-wider border-b border-gray-light2">
+                <tr>
+                  <th class="py-2.5 px-3">Product / SKU</th>
+                  <th class="py-2.5 px-3">Storage Location</th>
+                  <th class="py-2.5 px-3">Batch & Serial</th>
+                  <th class="py-2.5 px-3 text-center">UOM</th>
+                  <th class="py-2.5 px-3 text-center">Sys Qty</th>
+                  <th class="py-2.5 px-3 text-center">Counted Qty</th>
+                  <th class="py-2.5 px-3 text-center">Variance</th>
+                  <th class="py-2.5 px-3 text-right">Variance Value</th>
+                  <th class="py-2.5 px-2 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-light3 bg-white">
+                <tr *ngFor="let line of filteredLines; let idx = index" class="hover:bg-gray-50/70 transition-colors">
+                  <!-- Product / SKU -->
+                  <td class="py-2.5 px-3">
+                    <div class="font-bold text-primary">{{ line.product_name }}</div>
+                    <div class="text-[11px] font-mono text-gray-400">{{ line.product_sku }}</div>
+                  </td>
+
+                  <!-- Storage Location -->
+                  <td class="py-2.5 px-3">
+                    <span class="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-700">
+                      <i class="fas fa-location-dot text-[9px] text-selectedobj"></i>
+                      {{ line.storage_location_name || getSelectedLocationName() }}
+                    </span>
+                  </td>
+
+                  <!-- Batch & Serial -->
+                  <td class="py-2.5 px-3 font-mono text-[11px] text-gray-600">
+                    <div><span class="text-gray-400">B:</span> {{ line.batch_number || 'N/A' }}</div>
+                    <div><span class="text-gray-400">S:</span> {{ line.serial_number || 'N/A' }}</div>
+                  </td>
+
+                  <!-- UOM -->
+                  <td class="py-2.5 px-3 text-center">
+                    <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-700">
+                      {{ line.uom_name || 'PCS' }}
+                    </span>
+                  </td>
+
+                  <!-- System Quantity -->
+                  <td class="py-2.5 px-3 text-center font-bold text-gray-700">
+                    {{ line.system_quantity }}
+                  </td>
+
+                  <!-- Counted Quantity (Editable) -->
+                  <td class="py-2.5 px-3 text-center">
+                    <input
+                      type="number"
+                      [(ngModel)]="line.counted_quantity"
+                      (ngModelChange)="updateLineVariance(line)"
+                      class="w-16 rounded border border-gray-light2 bg-white px-2 py-1 text-center text-xs font-bold text-primary focus:border-selectedobj focus:outline-none" />
+                  </td>
+
+                  <!-- Variance -->
+                  <td class="py-2.5 px-3 text-center">
+                    <span
+                      [ngClass]="{
+                        'text-emerald font-bold': line.variance > 0,
+                        'text-red font-bold': line.variance < 0,
+                        'text-gray-400': line.variance === 0
+                      }">
+                      {{ line.variance > 0 ? '+' : '' }}{{ line.variance }}
+                    </span>
+                  </td>
+
+                  <!-- Variance Value -->
+                  <td class="py-2.5 px-3 text-right font-mono font-bold"
+                    [ngClass]="line.variance_value < 0 ? 'text-red' : (line.variance_value > 0 ? 'text-emerald' : 'text-gray-400')">
+                    {{ formatCurrency(line.variance_value) }}
+                  </td>
+
+                  <!-- Action -->
+                  <td class="py-2.5 px-2 text-center">
+                    <button
+                      type="button"
+                      (click)="removeLine(idx)"
+                      class="text-gray-400 hover:text-red transition-colors p-1 cursor-pointer">
+                      <i class="fas fa-trash-alt text-xs"></i>
+                    </button>
+                  </td>
+                </tr>
+
+                <!-- Empty state -->
+                <tr *ngIf="filteredLines.length === 0">
+                  <td colspan="9" class="py-8 text-center text-gray-400">
+                    <i class="fas fa-inbox text-2xl mb-1 block"></i>
+                    No audit line items found. Click "Populate Catalog" or "Add Item" to add items.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- ==================== RIGHT COLUMN: LIVE INTELLIGENCE SIDEBAR ==================== -->
+      <aside class="space-y-6 lg:col-span-4">
+
+        <!-- ==================== SESSION IDENTIFIER CARD ==================== -->
+        <div class="rounded-2xl border border-gray-light2 bg-white p-6 shadow-sm transition-all hover:shadow-md space-y-5">
+          <!-- Card Top: Identifier & Status -->
+          <div class="flex items-start justify-between gap-2 border-b border-gray-light3 pb-4">
+            <div>
+              <span class="block text-[11px] font-bold uppercase tracking-wider text-gray-400">SESSION IDENTIFIER</span>
+              <div class="flex items-center gap-2 mt-0.5">
+                <span class="text-lg font-black tracking-tight text-primary">{{ countNumber }}</span>
+                <button
+                  type="button"
+                  (click)="generateNewSessionId()"
+                  title="Regenerate Session ID"
+                  class="text-gray-400 hover:text-selectedobj transition-colors text-xs cursor-pointer">
+                  <i class="fas fa-sync-alt"></i>
+                </button>
+              </div>
+            </div>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald/10 px-2.5 py-0.5 text-xs font-bold text-emerald">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald"></span>
+              {{ executionMode === 'immediate' ? 'Active Immediate' : 'System Ready' }}
+            </span>
+          </div>
+
+          <!-- Metrics 2-Col Grid -->
+          <div class="grid grid-cols-2 gap-4">
+            <!-- Eligible SKUs -->
+            <div class="rounded-xl border border-gray-light2 bg-gray-50/50 p-3 space-y-1">
+              <span class="block text-[11px] font-medium text-gray-500">Eligible SKUs</span>
+              <div class="flex items-baseline justify-between">
+                <span class="text-2xl font-black text-primary">{{ eligibleSkusCount }}</span>
+                <span class="rounded bg-selectedobj/10 px-1.5 py-0.5 text-[10px] font-bold text-selectedobj">100% Barcoded</span>
+              </div>
+            </div>
+
+            <!-- Book Value Audited -->
+            <div class="rounded-xl border border-gray-light2 bg-gray-50/50 p-3 space-y-1">
+              <span class="block text-[11px] font-medium text-gray-500">Book Value Audited</span>
+              <div class="space-y-0.5">
+                <span class="text-xl font-black text-primary">{{ formatCurrency(bookValueAudited) }}</span>
+                <span class="block text-[10px] text-gray-400">{{ boundLocationsCount }} Storage Zones</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Metadata Properties Table -->
+          <div class="space-y-2.5 text-xs divide-y divide-gray-light3">
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-gray-500">Cadence Config</span>
+              <span class="font-bold text-primary truncate max-w-[170px]" [title]="formattedCadenceSummary">{{ formattedCadenceSummary }}</span>
+            </div>
+
+            <div class="flex items-center justify-between pt-2.5">
+              <span class="text-gray-500">Estimated Count Time</span>
+              <span class="font-bold text-primary">{{ estimatedCountTime }}</span>
+            </div>
+
+            <div class="flex items-center justify-between pt-2.5">
+              <span class="text-gray-500">Freeze Boundary</span>
+              <span class="font-bold text-primary">{{ freezeBoundaryText }}</span>
+            </div>
+
+            <div class="flex items-center justify-between pt-2.5">
+              <span class="text-gray-500">Mask Expected Quantities</span>
+              <span class="font-bold text-primary">{{ maskExpectedText }}</span>
+            </div>
+
+            <div class="flex items-center justify-between pt-2.5">
+              <span class="text-gray-500">Auto-recount on Variance</span>
+              <span class="font-bold text-selectedobj">&gt; $500 (Enforced)</span>
+            </div>
+          </div>
+
+          <!-- SKU Velocity Breakdown Progress Bar -->
+          <div class="space-y-2 border-t border-gray-light3 pt-4">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-primary">SKU Velocity Breakdown</span>
+              <span class="text-[11px] font-medium text-gray-500">Class A (48%) • B (38%) • C (14%)</span>
+            </div>
+            <div class="flex h-2.5 w-full overflow-hidden rounded-full bg-gray-200">
+              <div class="bg-selectedobj transition-all" style="width: 48%" title="Class A (High-value): 48%"></div>
+              <div class="bg-primary transition-all" style="width: 38%" title="Class B (Mid): 38%"></div>
+              <div class="bg-gray-400 transition-all" style="width: 14%" title="Class C (Low): 14%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== UPCOMING CYCLIC CADENCE CARD ==================== -->
+        <div class="rounded-2xl border border-gray-light2 bg-white p-6 shadow-sm transition-all hover:shadow-md space-y-4">
+          <div class="flex items-center justify-between border-b border-gray-light3 pb-3">
+            <h3 class="text-sm font-bold text-primary">Upcoming Cyclic Cadence</h3>
+            <span class="text-[11px] font-bold text-selectedobj uppercase">{{ executionMode }}</span>
+          </div>
+
+          <!-- Cadence Timeline Steps -->
+          <div class="space-y-3">
+            <div
+              *ngFor="let run of upcomingRuns"
+              [ngClass]="run.isActive ? 'border-selectedobj/30 bg-selectedobj/[0.04]' : 'border-gray-light2 bg-white hover:bg-gray-50'"
+              class="flex items-start gap-3 rounded-xl border p-3 transition-colors">
+              <div
+                [ngClass]="run.isActive ? 'bg-selectedobj text-white' : 'bg-gray-100 text-gray-500'"
+                class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px]">
+                <i [class]="run.isActive ? 'fas fa-play' : 'fas fa-clock'"></i>
+              </div>
+              <div class="flex-1 space-y-0.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-primary">{{ run.title }}</span>
+                  <span [ngClass]="run.isActive ? 'text-selectedobj font-bold' : 'text-gray-500 font-medium'" class="text-[11px]">
+                    {{ run.dateStr }}
+                  </span>
+                </div>
+                <p class="text-[11px] text-gray-500">{{ run.subtitle }}</p>
+              </div>
+            </div>
+
+            <div *ngIf="upcomingRuns.length === 0" class="text-xs text-gray-400 py-2 text-center">
+              No upcoming scheduled runs.
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between border-t border-gray-light3 pt-3 text-xs">
+            <span class="text-gray-500">Schedule Adherence</span>
+            <span class="font-bold text-emerald">98.4% On-Time</span>
+          </div>
+        </div>
+
+        <!-- ==================== COMPLIANCE REQUIREMENT NOTICE ==================== -->
+        <div class="rounded-2xl border border-selectedobj/20 bg-selectedobj/5 p-4 space-y-2">
+          <div class="flex items-center gap-2 text-primary">
+            <i class="fas fa-shield-check text-selectedobj text-base"></i>
+            <h4 class="text-xs font-bold">GAAP / IFRS Compliance Requirement</h4>
+          </div>
+          <p class="text-[11px] leading-relaxed text-gray-600">
+            Cyclic audits for Class A Inventory require that positive/negative discrepancies exceeding $2,500 aggregate be ledger-adjusted and signed by the Controller within 48 hours of session close.
+          </p>
+        </div>
+
+        <!-- ==================== SIDEBAR ACTIONS ==================== -->
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            (click)="scrollToItems()"
+            class="flex items-center justify-center gap-2 rounded-xl border border-gray-light2 bg-white py-2.5 px-3 text-xs font-bold text-primary shadow-sm hover:bg-gray-50 hover:border-gray-300 transition-all cursor-pointer">
+            <i class="fas fa-table-list text-selectedobj"></i>
+            <span>Simulate Item List</span>
+          </button>
+
+          <button
+            type="button"
+            (click)="openPreCountPreview()"
+            class="flex items-center justify-center gap-2 rounded-xl border border-gray-light2 bg-white py-2.5 px-3 text-xs font-bold text-primary shadow-sm hover:bg-gray-50 hover:border-gray-300 transition-all cursor-pointer">
+            <i class="fas fa-file-pdf text-red-500"></i>
+            <span>Pre-Count PDF</span>
+          </button>
+        </div>
+
+      </aside>
+
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p><span translate>INVENTORY.CREATE_COUNT_SUBMENU_ID</span> {{ submenuId }}, <span translate>INVENTORY.CODE_TEXT</span> {{ submenuCode }}</p>
-    </div>
+
   </div>
 </section>
+
+<!-- ==================== MODAL: CHANGE PRIMARY SUPERVISOR ==================== -->
+<div *ngIf="isSupervisorModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+  <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+    <div class="flex items-center justify-between border-b border-gray-light2 pb-3">
+      <h3 class="text-base font-bold text-primary">Assign Primary Count Supervisor</h3>
+      <button (click)="isSupervisorModalOpen = false" class="text-gray-400 hover:text-gray-600 cursor-pointer">
+        <i class="fas fa-times text-sm"></i>
+      </button>
+    </div>
+
+    <div class="max-h-64 space-y-2 overflow-y-auto pr-1">
+      <div
+        *ngFor="let u of usersList"
+        (click)="selectSupervisor(u)"
+        [ngClass]="countedBy === u.id ? 'border-selectedobj bg-selectedobj/5' : 'border-gray-light2 bg-white hover:bg-gray-50'"
+        class="flex items-center justify-between rounded-xl border p-3 cursor-pointer transition-all">
+        <div class="flex items-center gap-3">
+          <div [class]="u.color" class="flex h-9 w-9 items-center justify-center rounded-xl text-xs font-black text-white">
+            {{ u.initials }}
+          </div>
+          <div>
+            <h4 class="text-xs font-bold text-primary">{{ u.name }}</h4>
+            <p class="text-[11px] text-gray-500">{{ u.role }} (ID: {{ u.id }})</p>
+          </div>
+        </div>
+        <i *ngIf="countedBy === u.id" class="fas fa-check-circle text-selectedobj text-base"></i>
+      </div>
+      <div *ngIf="usersList.length === 0" class="text-center text-xs text-gray-400 py-4">
+        No active staff users found.
+      </div>
+    </div>
+
+    <div class="flex justify-end pt-2">
+      <button
+        type="button"
+        (click)="isSupervisorModalOpen = false"
+        class="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary/90">
+        Done
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: ASSIGN COUNTER SQUAD ==================== -->
+<div *ngIf="isAssignCounterModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+  <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+    <div class="flex items-center justify-between border-b border-gray-light2 pb-3">
+      <div>
+        <h3 class="text-base font-bold text-primary">Assign Counter Squad</h3>
+        <p class="text-xs text-gray-500">Select active mobile terminal operators</p>
+      </div>
+      <button (click)="isAssignCounterModalOpen = false" class="text-gray-400 hover:text-gray-600 cursor-pointer">
+        <i class="fas fa-times text-sm"></i>
+      </button>
+    </div>
+
+    <div class="max-h-64 space-y-2 overflow-y-auto pr-1">
+      <div
+        *ngFor="let u of usersList"
+        (click)="toggleCounterInSquad(u)"
+        [ngClass]="isCounterAssigned(u.id) ? 'border-selectedobj bg-selectedobj/5' : 'border-gray-light2 bg-white hover:bg-gray-50'"
+        class="flex items-center justify-between rounded-xl border p-3 cursor-pointer transition-all">
+        <div class="flex items-center gap-3">
+          <div [class]="u.color" class="flex h-9 w-9 items-center justify-center rounded-xl text-xs font-black text-white">
+            {{ u.initials }}
+          </div>
+          <div>
+            <h4 class="text-xs font-bold text-primary">{{ u.name }}</h4>
+            <p class="text-[11px] text-gray-500">{{ u.role }}</p>
+          </div>
+        </div>
+        <div
+          [ngClass]="isCounterAssigned(u.id) ? 'border-selectedobj bg-selectedobj text-white' : 'border-gray-300 bg-white'"
+          class="flex h-5 w-5 items-center justify-center rounded-md border text-[10px]">
+          <i *ngIf="isCounterAssigned(u.id)" class="fas fa-check"></i>
+        </div>
+      </div>
+      <div *ngIf="usersList.length === 0" class="text-center text-xs text-gray-400 py-4">
+        No active staff users found.
+      </div>
+    </div>
+
+    <div class="flex justify-between items-center pt-2">
+      <span class="text-xs text-gray-500 font-medium">{{ assignedCounters.length }} counters assigned</span>
+      <button
+        type="button"
+        (click)="isAssignCounterModalOpen = false"
+        class="rounded-xl bg-selectedobj px-4 py-2 text-xs font-bold text-white hover:bg-selectedobj/90">
+        Confirm Squad
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: ADD MANUAL LINE ITEM ==================== -->
+<div *ngIf="isManualAddModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+  <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+    <div class="flex items-center justify-between border-b border-gray-light2 pb-3">
+      <h3 class="text-base font-bold text-primary">Add Audit Line Item</h3>
+      <button (click)="isManualAddModalOpen = false" class="text-gray-400 hover:text-gray-600 cursor-pointer">
+        <i class="fas fa-times text-sm"></i>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+      <!-- Product Name -->
+      <div class="sm:col-span-2 space-y-1">
+        <label class="font-bold text-gray-600">Product Name *</label>
+        <input
+          type="text"
+          [(ngModel)]="newLineItem.product_name"
+          placeholder="e.g. Precision Digital Caliper"
+          class="w-full rounded-xl border border-gray-light2 bg-white p-2.5 text-xs text-primary focus:border-selectedobj focus:outline-none" />
+      </div>
+
+      <!-- SKU -->
+      <div class="space-y-1">
+        <label class="font-bold text-gray-600">SKU / Code *</label>
+        <input
+          type="text"
+          [(ngModel)]="newLineItem.product_sku"
+          placeholder="e.g. SKU-CAL-001"
+          class="w-full rounded-xl border border-gray-light2 bg-white p-2.5 text-xs text-primary focus:border-selectedobj focus:outline-none" />
+      </div>
+
+      <!-- UOM -->
+      <div class="space-y-1">
+        <label class="font-bold text-gray-600">Unit of Measure (UOM)</label>
+        <select
+          [(ngModel)]="newLineItem.uom_id"
+          class="w-full rounded-xl border border-gray-light2 bg-white p-2.5 text-xs text-primary focus:border-selectedobj focus:outline-none">
+          <option *ngFor="let u of uomOptions" [value]="u.id">{{ u.name || u.code }}</option>
+        </select>
+      </div>
+
+      <!-- Storage Location (Dynamic from Store) -->
+      <div class="space-y-1">
+        <label class="font-bold text-gray-600">Storage Location (Zone / Rack)</label>
+        <select
+          [(ngModel)]="newLineItem.storage_location_id"
+          class="w-full rounded-xl border border-gray-light2 bg-white p-2.5 text-xs text-primary focus:border-selectedobj focus:outline-none">
+          <option *ngFor="let loc of storageLocations" [value]="loc.id">{{ loc.name }} ({{ loc.code }})</option>
+        </select>
+      </div>
+
+      <!-- Batch Number -->
+      <div class="space-y-1">
+        <label class="font-bold text-gray-600">Batch Number</label>
+        <input
+          type="text"
+          [(ngModel)]="newLineItem.batch_number"
+          placeholder="e.g. BATCH-01"
+          class="w-full rounded-xl border border-gray-light2 bg-white p-2.5 text-xs text-primary focus:border-selectedobj focus:outline-none" />
+      </div>
+
+      <!-- Serial Number -->
+      <div class="space-y-1">
+        <label class="font-bold text-gray-600">Serial Number</label>
+        <input
+          type="text"
+          [(ngModel)]="newLineItem.serial_number"
+          placeholder="e.g. SN-001"
+          class="w-full rounded-xl border border-gray-light2 bg-white p-2.5 text-xs text-primary focus:border-selectedobj focus:outline-none" />
+      </div>
+
+      <!-- System Quantity -->
+      <div class="space-y-1">
+        <label class="font-bold text-gray-600">System Quantity (Book Qty)</label>
+        <input
+          type="number"
+          [(ngModel)]="newLineItem.system_quantity"
+          class="w-full rounded-xl border border-gray-light2 bg-white p-2.5 text-xs text-primary focus:border-selectedobj focus:outline-none" />
+      </div>
+
+      <!-- Counted Quantity -->
+      <div class="space-y-1">
+        <label class="font-bold text-gray-600">Counted Quantity</label>
+        <input
+          type="number"
+          [(ngModel)]="newLineItem.counted_quantity"
+          class="w-full rounded-xl border border-gray-light2 bg-white p-2.5 text-xs text-primary focus:border-selectedobj focus:outline-none" />
+      </div>
+
+      <!-- Unit Cost / Price -->
+      <div class="sm:col-span-2 space-y-1">
+        <label class="font-bold text-gray-600">Unit Cost ($)</label>
+        <input
+          type="number"
+          step="0.1"
+          [(ngModel)]="newLineItem.unit_cost"
+          class="w-full rounded-xl border border-gray-light2 bg-white p-2.5 text-xs text-primary focus:border-selectedobj focus:outline-none" />
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-2 border-t border-gray-light2 pt-3">
+      <button
+        type="button"
+        (click)="isManualAddModalOpen = false"
+        class="rounded-xl border border-gray-light2 px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-50">
+        Cancel
+      </button>
+      <button
+        type="button"
+        (click)="submitAddLine()"
+        class="rounded-xl bg-selectedobj px-5 py-2 text-xs font-bold text-white hover:bg-selectedobj/90">
+        Add Item
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: PRE-COUNT MANIFEST / PRINT PREVIEW ==================== -->
+<div *ngIf="isPreviewPdfOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+  <div class="w-full max-w-3xl rounded-2xl bg-white p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+    <!-- Modal Header -->
+    <div class="flex items-center justify-between border-b border-gray-light2 pb-3">
+      <div class="flex items-center gap-2">
+        <i class="fas fa-file-pdf text-red-500 text-lg"></i>
+        <h3 class="text-base font-bold text-primary">Pre-Count Audit Manifest (Print Preview)</h3>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          (click)="triggerPrint()"
+          class="rounded-xl bg-selectedobj px-4 py-2 text-xs font-bold text-white hover:bg-selectedobj/90 flex items-center gap-1.5 cursor-pointer">
+          <i class="fas fa-print"></i>
+          <span>Print Manifest</span>
+        </button>
+        <button (click)="closePreCountPreview()" class="text-gray-400 hover:text-gray-600 p-1 cursor-pointer">
+          <i class="fas fa-times text-sm"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Manifest Printable Document Area -->
+    <div id="printable-manifest" class="rounded-xl border border-gray-light2 bg-white p-6 space-y-4 text-xs">
+      <!-- Manifest Header -->
+      <div class="flex items-start justify-between border-b border-gray-300 pb-4">
+        <div>
+          <h2 class="text-xl font-black text-primary uppercase">Physical Inventory Stock Count Sheet</h2>
+          <p class="text-gray-500 font-mono mt-0.5">Session: {{ countNumber }} | Mode: {{ countType | uppercase }}</p>
+        </div>
+        <div class="text-right">
+          <p class="font-bold text-primary">{{ getSelectedStoreName() }}</p>
+          <p class="text-gray-500">Date: {{ scheduledDate }}</p>
+        </div>
+      </div>
+
+      <!-- Manifest Meta -->
+      <div class="grid grid-cols-3 gap-4 bg-gray-50 p-3 rounded-lg font-medium">
+        <div><strong class="text-gray-600">Supervisor:</strong> {{ supervisorName || 'None' }}</div>
+        <div><strong class="text-gray-600">Counters:</strong> {{ assignedCounters.length }} Attached</div>
+        <div><strong class="text-gray-600">Primary Location:</strong> {{ getSelectedLocationName() }}</div>
+      </div>
+
+      <!-- Manifest Table -->
+      <table class="w-full border-collapse border border-gray-300 text-left text-xs">
+        <thead class="bg-gray-100 font-bold uppercase">
+          <tr>
+            <th class="border border-gray-300 p-2">SKU / Item</th>
+            <th class="border border-gray-300 p-2">Storage Location</th>
+            <th class="border border-gray-300 p-2">Batch / Serial</th>
+            <th class="border border-gray-300 p-2 text-center">UOM</th>
+            <th class="border border-gray-300 p-2 text-center">Expected Qty</th>
+            <th class="border border-gray-300 p-2 text-center w-24">Physical Tally</th>
+            <th class="border border-gray-300 p-2 text-center w-28">Sign-off</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of lines">
+            <td class="border border-gray-300 p-2">
+              <span class="font-bold">{{ item.product_name }}</span><br/>
+              <span class="font-mono text-[10px] text-gray-500">{{ item.product_sku }}</span>
+            </td>
+            <td class="border border-gray-300 p-2">{{ item.storage_location_name || getSelectedLocationName() }}</td>
+            <td class="border border-gray-300 p-2 font-mono text-[11px]">{{ item.batch_number || '-' }} / {{ item.serial_number || '-' }}</td>
+            <td class="border border-gray-300 p-2 text-center">{{ item.uom_name || 'PCS' }}</td>
+            <td class="border border-gray-300 p-2 text-center font-bold">
+              {{ countType === 'blind' ? '*** [MASKED]' : item.system_quantity }}
+            </td>
+            <td class="border border-gray-300 p-2 text-center bg-gray-50/50"></td>
+            <td class="border border-gray-300 p-2 text-center bg-gray-50/50"></td>
+          </tr>
+          <tr *ngIf="lines.length === 0">
+            <td colspan="7" class="border border-gray-300 p-4 text-center text-gray-400">
+              No audit lines populated.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Signatures Footer -->
+      <div class="grid grid-cols-2 gap-8 pt-8 text-xs">
+        <div class="border-t border-gray-400 pt-1 text-center font-bold text-gray-600">
+          Counter Signature & Date
+        </div>
+        <div class="border-t border-gray-400 pt-1 text-center font-bold text-gray-600">
+          Supervisor Authorization Signature
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
