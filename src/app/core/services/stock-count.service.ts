@@ -27,6 +27,53 @@ export interface StockCountLine {
   velocity_class?: 'A' | 'B' | 'C';
 }
 
+export interface StockCountItem {
+  id: number;
+  count_number: string;
+  store_id: number;
+  store_name?: string;
+  storage_location_id: number;
+  storage_location_name?: string;
+  count_type: string;
+  status: string;
+  scheduled_date: string;
+  started_at?: string | null;
+  completed_at?: string | null;
+  counted_by: number;
+  counted_by_name?: string;
+  approved_by?: number | null;
+  approved_by_name?: string | null;
+  metadata?: {
+    partitions?: string[];
+    auto_freeze?: boolean;
+    execution_mode?: string;
+    partition_mode?: string;
+    scheduled_time?: string | null;
+    recurrence_frequency?: string;
+    recurrence_day_of_week?: string;
+    recurrence_time?: string;
+    cadence_termination?: string;
+    cadence_end_date?: string;
+    termination_occurrences?: number | null;
+    monthly_option?: string | null;
+    monthly_specific_day?: number | null;
+    pre_count_cutoff_minutes?: number;
+    scanner_enforced?: boolean;
+    dual_counter_threshold?: boolean;
+    exclude_in_transit?: boolean;
+    peak_season_freeze?: boolean;
+    storage_location_ids?: number[];
+    counter_squad_ids?: number[];
+    [key: string]: any;
+  };
+  created_at?: string;
+  updated_at?: string;
+  total_lines?: number;
+  lines_with_variance?: number;
+  total_variance_value?: number;
+  lines?: StockCountLine[];
+}
+
 export interface CreateStockCountPayload {
   count_number: string;
   count_type: string;
@@ -51,6 +98,14 @@ export interface CreateStockCountPayload {
   status: string;
   storage_location_id: number;
   store_id: number;
+}
+
+export interface StockCountListResponse {
+  data: StockCountItem[];
+  total_count: number;
+  page: number;
+  limit: number;
+  total_pages: number;
 }
 
 @Injectable({
@@ -78,24 +133,60 @@ export class StockCountService {
     store_id?: number;
     storage_location_id?: number;
     status?: string;
+    count_type?: string;
+    page?: number;
     limit?: number;
-    offset?: number;
     search?: string;
-  }): Observable<any> {
+  }): Observable<{ data: StockCountItem[]; total_count: number; total_pages: number; page: number }> {
     let httpParams = new HttpParams();
     if (params) {
       Object.keys(params).forEach(key => {
         const value = (params as any)[key];
-        if (value !== undefined && value !== null && value !== '') {
+        if (value !== undefined && value !== null && value !== '' && value !== 'all' && value !== 'All') {
           httpParams = httpParams.set(key, String(value));
         }
       });
     }
 
     return this.http.get<any>(this.apiUrl, { params: httpParams }).pipe(
+      map(res => {
+        let items: StockCountItem[] = [];
+        let totalCount = 0;
+        let totalPages = 1;
+        let currentPage = 1;
+
+        if (res) {
+          if (res.data) {
+            if (Array.isArray(res.data.data)) {
+              items = res.data.data;
+              totalCount = res.data.total_count ?? items.length;
+              totalPages = res.data.total_pages ?? 1;
+              currentPage = res.data.page ?? 1;
+            } else if (Array.isArray(res.data)) {
+              items = res.data;
+              totalCount = res.total_count ?? items.length;
+              totalPages = res.total_pages ?? 1;
+              currentPage = res.page ?? 1;
+            } else if (Array.isArray(res.data.items)) {
+              items = res.data.items;
+              totalCount = res.data.total ?? items.length;
+            }
+          } else if (Array.isArray(res)) {
+            items = res;
+            totalCount = res.length;
+          }
+        }
+
+        return {
+          data: items,
+          total_count: totalCount,
+          total_pages: totalPages,
+          page: currentPage
+        };
+      }),
       catchError(err => {
         console.error('Error fetching stock counts:', err);
-        return of({ data: [], count: 0 });
+        return of({ data: [], total_count: 0, total_pages: 1, page: 1 });
       })
     );
   }
@@ -104,7 +195,7 @@ export class StockCountService {
    * Get stock count by ID
    * GET /api/stock-counts/{id}
    */
-  getStockCountById(id: number | string): Observable<any> {
+  getStockCountById(id: number | string): Observable<StockCountItem | null> {
     return this.http.get<any>(`${this.apiUrl}/${id}`).pipe(
       map(res => res?.data || res),
       catchError(err => {
@@ -112,6 +203,32 @@ export class StockCountService {
         return of(null);
       })
     );
+  }
+
+  /**
+   * Start a stock count (moves from planned -> in_progress)
+   * PATCH /api/stock-counts/{id} or POST /api/stock-counts/{id}/start
+   */
+  startStockCount(id: number | string): Observable<any> {
+    return this.http.patch<any>(`${this.apiUrl}/${id}`, { status: 'in_progress', started_at: new Date().toISOString() }).pipe(
+      catchError(() => this.http.post<any>(`${this.apiUrl}/${id}/start`, {}))
+    );
+  }
+
+  /**
+   * Complete a stock count (moves to completed)
+   */
+  completeStockCount(id: number | string): Observable<any> {
+    return this.http.patch<any>(`${this.apiUrl}/${id}`, { status: 'completed', completed_at: new Date().toISOString() }).pipe(
+      catchError(() => this.http.post<any>(`${this.apiUrl}/${id}/complete`, {}))
+    );
+  }
+
+  /**
+   * Delete / Cancel a stock count
+   */
+  deleteStockCount(id: number | string): Observable<any> {
+    return this.http.delete<any>(`${this.apiUrl}/${id}`);
   }
 
   /**
