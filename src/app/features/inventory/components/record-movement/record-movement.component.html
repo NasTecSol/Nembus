@@ -359,11 +359,44 @@
 
           <!-- Card C: Items for Review -->
           <div class="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
-            <div class="flex items-center justify-between border-b border-gray-100 bg-white px-6 py-5">
-              <h3 class="text-base font-bold text-gray-900">{{ 'RECORD_MOVEMENT.ITEMS_FOR_REVIEW' | translate }}</h3>
-              <span class="rounded-full bg-primary/5 px-3 py-1 text-xs font-bold text-primary">
-                {{ selectedTransfer.items.length }} {{ 'RECORD_MOVEMENT.UNIQUE_SKUS' | translate }}
-              </span>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 bg-white px-6 py-5">
+              <div class="flex items-center gap-3">
+                <h3 class="text-base font-bold text-gray-900">{{ 'RECORD_MOVEMENT.ITEMS_FOR_REVIEW' | translate }}</h3>
+                <span class="rounded-full bg-primary/5 px-3 py-1 text-xs font-bold text-primary">
+                  {{ selectedTransfer.items.length }} {{ 'RECORD_MOVEMENT.UNIQUE_SKUS' | translate }}
+                </span>
+              </div>
+
+              <!-- Edit / Save Toggle Buttons if status allows update -->
+              <div *ngIf="canUpdateTransfer()" class="flex items-center gap-2">
+                <button 
+                  *ngIf="!isEditingItems"
+                  type="button" 
+                  (click)="toggleEditMode()"
+                  class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-3.5 py-1.5 text-xs font-bold text-gray-700 shadow-sm transition-colors cursor-pointer">
+                  <i class="fas fa-pencil-alt text-selectedobj"></i>
+                  <span>{{ 'RECORD_MOVEMENT.EDIT_REQUEST' | translate }}</span>
+                </button>
+
+                <ng-container *ngIf="isEditingItems">
+                  <button 
+                    type="button" 
+                    (click)="cancelEdit()"
+                    [disabled]="isUpdatingTransfer"
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-3.5 py-1.5 text-xs font-semibold text-gray-600 transition-colors cursor-pointer disabled:opacity-50">
+                    <i class="fas fa-times"></i>
+                    <span>{{ 'RECORD_MOVEMENT.CANCEL' | translate }}</span>
+                  </button>
+                  <button 
+                    type="button" 
+                    (click)="onUpdateTransfer()"
+                    [disabled]="isUpdatingTransfer"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-selectedobj hover:bg-selectedobj/90 px-4 py-1.5 text-xs font-bold text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50">
+                    <i class="fas" [ngClass]="isUpdatingTransfer ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+                    <span>{{ (isUpdatingTransfer ? 'RECORD_MOVEMENT.SAVING' : 'RECORD_MOVEMENT.SAVE_CHANGES') | translate }}</span>
+                  </button>
+                </ng-container>
+              </div>
             </div>
 
             <!-- Items Table -->
@@ -395,12 +428,34 @@
 
                     <!-- UOM Column -->
                     <td class="px-6 py-4">
-                      <span class="text-sm font-bold text-gray-800">{{ item.uomName }}<span *ngIf="item.uomCode" class="text-xs text-gray-400 font-semibold ml-1">({{ item.uomCode }})</span></span>
+                      <div *ngIf="isEditingItems && canUpdateTransfer(); else staticUomTpl">
+                        <select 
+                          [(ngModel)]="item.uom_id" 
+                          (ngModelChange)="onItemUomChange(item)"
+                          class="rounded-xl border border-gray-200 bg-white py-1.5 px-3 text-xs font-bold text-gray-800 focus:border-selectedobj focus:outline-none focus:ring-1 focus:ring-selectedobj transition-all cursor-pointer">
+                          <option *ngFor="let u of uomOptions" [ngValue]="u.id">
+                            {{ u.name }} {{ u.code ? '(' + u.code + ')' : '' }}
+                          </option>
+                        </select>
+                      </div>
+                      <ng-template #staticUomTpl>
+                        <span class="text-sm font-bold text-gray-800">{{ item.uomName }}<span *ngIf="item.uomCode" class="text-xs text-gray-400 font-semibold ml-1">({{ item.uomCode }})</span></span>
+                      </ng-template>
                     </td>
 
                     <!-- Requested Qty -->
                     <td class="px-6 py-4">
-                      <span class="text-sm font-bold text-gray-800">{{ item.requestedQty }}</span>
+                      <div *ngIf="isEditingItems && canUpdateTransfer(); else staticQtyTpl">
+                        <input 
+                          type="number" 
+                          min="1" 
+                          [(ngModel)]="item.requestedQty" 
+                          (ngModelChange)="onItemQtyChange(item)"
+                          class="w-24 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-gray-900 focus:border-selectedobj focus:outline-none focus:ring-1 focus:ring-selectedobj transition-all" />
+                      </div>
+                      <ng-template #staticQtyTpl>
+                        <span class="text-sm font-bold text-gray-800">{{ item.requestedQty }}</span>
+                      </ng-template>
                     </td>
 
                     <!-- In stock at source -->
@@ -436,8 +491,29 @@
           <!-- Form Actions -->
           <div class="flex flex-col gap-3 sm:flex-row">
             
-            <!-- DRAFT / PENDING APPROVAL STATE ACTIONS -->
-            <ng-container *ngIf="(selectedTransfer.status === 'draft' || selectedTransfer.status === 'pending' || selectedTransfer.status === 'Draft' || selectedTransfer.status === 'Pending') && hasApprovePermission">
+            <!-- EDIT MODE ACTIVE ACTIONS -->
+            <ng-container *ngIf="isEditingItems && canUpdateTransfer()">
+              <button 
+                type="button" 
+                (click)="onUpdateTransfer()"
+                [disabled]="isUpdatingTransfer"
+                class="btn-submit flex-1 gap-2 cursor-pointer font-bold !min-h-12 text-white">
+                <i class="fas" [ngClass]="isUpdatingTransfer ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                <span>{{ (isUpdatingTransfer ? 'RECORD_MOVEMENT.SAVING' : 'RECORD_MOVEMENT.SAVE_CHANGES') | translate }}</span>
+              </button>
+
+              <button 
+                type="button" 
+                (click)="cancelEdit()"
+                [disabled]="isUpdatingTransfer"
+                class="btn-submit flex-1 gap-2 cursor-pointer font-bold !min-h-12 !bg-white hover:!bg-gray-50 !text-gray-700 border border-gray-300">
+                <i class="fas fa-times text-gray-400"></i>
+                <span>{{ 'RECORD_MOVEMENT.CANCEL' | translate }}</span>
+              </button>
+            </ng-container>
+
+            <!-- DRAFT / PENDING APPROVAL STATE ACTIONS (when NOT editing items) -->
+            <ng-container *ngIf="!isEditingItems && (selectedTransfer.status === 'draft' || selectedTransfer.status === 'pending' || selectedTransfer.status === 'Draft' || selectedTransfer.status === 'Pending') && hasApprovePermission">
               <!-- Approve Button (Conforming to Project Theme Class btn-submit) -->
               <button 
                 type="button" 
@@ -466,8 +542,8 @@
               </button>
             </ng-container>
 
-            <!-- APPROVED STATE ACTIONS (Show Ship Request Button based on Permission) -->
-            <ng-container *ngIf="(selectedTransfer.status === 'approved' || selectedTransfer.status === 'Approved') && hasShipPermission">
+            <!-- APPROVED STATE ACTIONS (when NOT editing items) -->
+            <ng-container *ngIf="!isEditingItems && (selectedTransfer.status === 'approved' || selectedTransfer.status === 'Approved') && hasShipPermission">
               <!-- Ship Button -->
               <button 
                 type="button" 
@@ -479,7 +555,7 @@
             </ng-container>
 
             <!-- SHIPPED / IN TRANSIT STATE ACTIONS (Show Receive Request Button based on Permission) -->
-            <ng-container *ngIf="(selectedTransfer.status === 'shipped' || selectedTransfer.status === 'shipped' || selectedTransfer.status === 'in transit' || selectedTransfer.status === 'In Transit') && hasReceivePermission">
+            <ng-container *ngIf="!isEditingItems && (selectedTransfer.status === 'shipped' || selectedTransfer.status === 'Shipped' || selectedTransfer.status === 'in transit' || selectedTransfer.status === 'In Transit') && hasReceivePermission">
               <!-- Receive Button -->
               <button 
                 type="button" 
