@@ -1,1 +1,35 @@
-// Create Count Styles
+:host {
+  display: block;
+  width: 100%;
+}
+
+/* Custom transitions and styling */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/* Print Styles for Pre-Count Sheet */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #printable-manifest,
+  #printable-manifest * {
+    visibility: visible;
+  }
+  #printable-manifest {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 20px;
+    border: none;
+    box-shadow: none;
+  }
+}
