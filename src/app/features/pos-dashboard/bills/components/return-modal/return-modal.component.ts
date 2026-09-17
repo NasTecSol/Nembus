@@ -9,6 +9,7 @@ import { CashierSessionService } from '../../../../../core/services/cashier-sess
 import { ReceiptPrinterService } from '../../../../../core/services/receipt-printer.service';
 import { parseUtcDate } from '../../../../../core/utils/date-time.utils';
 import { CartState } from '../../../../../core/store/cart/cart.state';
+import { SupervisorAuthModalComponent } from '../../../../../shared/supervisor-auth-modal/supervisor-auth-modal.component';
 
 export type ReturnCondition = 'good' | 'damaged' | 'defective' | 'opened';
 
@@ -53,7 +54,7 @@ export interface ReturnProcessedResult {
 @Component({
   selector: 'app-return-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, SupervisorAuthModalComponent],
   templateUrl: './return-modal.component.html'
 })
 export class ReturnModalComponent implements OnChanges {
@@ -69,6 +70,7 @@ export class ReturnModalComponent implements OnChanges {
   public returnNotes: string = '';
   public isProcessing: boolean = false;
   public isPrintingReceipt: boolean = false;
+  public showSupervisorModal: boolean = false;
 
   // Step flow: 'select' -> 'receipt'
   public currentStep: 'select' | 'receipt' = 'select';
@@ -142,6 +144,8 @@ export class ReturnModalComponent implements OnChanges {
       this.returnNotes = '';
       this.selectedRefundMethod = 'cash';
       this.isProcessing = false;
+      this.showSupervisorModal = false;
+      sessionStorage.removeItem('supervisor_authorization_token');
     }
   }
 
@@ -323,10 +327,17 @@ export class ReturnModalComponent implements OnChanges {
     this.closed.emit();
   }
 
-  async processRefund(): Promise<void> {
+  async processRefund(authToken?: string): Promise<void> {
     if (!this.transaction) return;
     if (this.selectedItems.length === 0) {
       this.toasty.warning(this.translate.instant('POS.BILLS.NO_ITEMS_SELECTED'));
+      return;
+    }
+
+    // Require supervisor authorization: first open supervisor overlay, only if authorized proceed with refund call
+    if (!authToken) {
+      console.log('🔒 Requesting supervisor authorization for refund...');
+      this.showSupervisorModal = true;
       return;
     }
 
@@ -352,6 +363,8 @@ export class ReturnModalComponent implements OnChanges {
       tax_amount: this.refundTax.toFixed(2),
       total_refund_amount: this.totalRefund.toFixed(2),
       refund_method: this.selectedRefundMethod,
+      authorization_token: authToken,
+      x_authorization_token: authToken,
       lines: this.selectedItems.map(item => {
         const lineSub = Number(item.unit_price || 0) * Number(item.return_quantity || 0);
         const txnSub = parseFloat((this.transaction?.subtotal as any) || 0);
@@ -374,7 +387,7 @@ export class ReturnModalComponent implements OnChanges {
 
     try {
       // Execute real-time API request to POST /api/pos/returns
-      const response = await this.posTransactionService.returnTransaction(payload);
+      const response = await this.posTransactionService.returnTransaction(payload, authToken);
       const resData = response?.data || response;
 
       const randomSuffix = Math.floor(1000 + Math.random() * 9000);
@@ -418,11 +431,39 @@ export class ReturnModalComponent implements OnChanges {
       this.toasty.success(this.translate.instant('POS.BILLS.RETURN_SUCCESS'));
     } catch (err: any) {
       console.error('❌ Failed to process return:', err);
+
+      const isSupervisorAuthRequired = err?.status === 403 ||
+        (err?.error?.error && String(err.error.error).toLowerCase().includes('supervisor authorization')) ||
+        (err?.message && String(err.message).toLowerCase().includes('supervisor authorization'));
+
+      if (isSupervisorAuthRequired) {
+        console.warn('🔒 Supervisor authorization token rejected or expired. Opening supervisor auth modal.');
+        sessionStorage.removeItem('supervisor_authorization_token');
+        this.showSupervisorModal = true;
+        return;
+      }
+
       const serverMsg = err?.error?.message || err?.error?.error || err?.message;
       this.toasty.error(serverMsg || 'Failed to process return. Please check your network connection.');
     } finally {
       this.isProcessing = false;
     }
+  }
+
+  onSupervisorAuthorized(authData: any): void {
+    this.showSupervisorModal = false;
+    const token = authData?.authorization_token || authData?.data?.authorization_token || sessionStorage.getItem('supervisor_authorization_token');
+    if (token) {
+      sessionStorage.setItem('supervisor_authorization_token', token);
+      this.processRefund(token);
+    } else {
+      this.toasty.error('Supervisor authorization failed: No authorization token received.');
+    }
+  }
+
+  onSupervisorClose(): void {
+    this.showSupervisorModal = false;
+    this.isProcessing = false;
   }
 
   finishRefund(): void {

@@ -78,6 +78,20 @@ export class BillsListComponent implements OnInit {
         }
     }
 
+    getEffectiveStatus(txn: PosTransaction): string {
+        const rawStatus = (txn.status || 'completed').toLowerCase();
+        if (rawStatus === 'voided') return 'voided';
+        const refunded = this.getTotalRefunded(txn);
+        const total = parseFloat((txn.total_amount as any) || 0);
+        if (refunded > 0) {
+            if (total > 0 && (refunded >= total || Math.abs(refunded - total) < 0.05)) {
+                return 'refunded';
+            }
+            return 'partially_refunded';
+        }
+        return rawStatus;
+    }
+
     onBillUpdated(updatedTxn: PosTransaction): void {
         const index = this.transactions.findIndex(t => t.id === updatedTxn.id);
         if (index > -1) {

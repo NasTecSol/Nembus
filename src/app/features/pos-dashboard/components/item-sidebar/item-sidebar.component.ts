@@ -213,8 +213,8 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         const returnItems = (this.cart.items || []).filter(i => i.isReturn);
         const salesItems = (this.cart.items || []).filter(i => !i.isReturn);
         if (returnItems.length > 0 && salesItems.length === 0) {
-            const returnTotal = returnItems.reduce((sum, i) => sum + (i.price * i.quantity), 0);
-            return -returnTotal;
+            const returnSub = returnItems.reduce((sum, i: any) => sum + (i.subtotal !== undefined ? i.subtotal : (i.price * i.quantity)), 0);
+            return -returnSub;
         }
         return this.cart.subTotal ?? 0;
     }
@@ -235,7 +235,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         const returnItems = (this.cart.items || []).filter(i => i.isReturn);
         const salesItems = (this.cart.items || []).filter(i => !i.isReturn);
         if (returnItems.length > 0 && salesItems.length === 0) {
-            const returnTotal = returnItems.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+            const returnTotal = returnItems.reduce((sum, i: any) => sum + (i.totalAmount !== undefined ? i.totalAmount : (i.price * i.quantity)), 0);
             return -returnTotal;
         }
         return this.cart.totalAmount ?? 0;

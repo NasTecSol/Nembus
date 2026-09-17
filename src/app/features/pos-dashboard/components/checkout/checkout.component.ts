@@ -84,8 +84,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     const returnItems = (this.cart.items || []).filter(i => i.isReturn);
     const salesItems = (this.cart.items || []).filter(i => !i.isReturn);
     if (returnItems.length > 0 && salesItems.length === 0) {
-      const returnTotal = returnItems.reduce((sum, i) => sum + (i.price * i.quantity), 0);
-      return returnTotal;
+      const returnSub = returnItems.reduce((sum, i: any) => sum + (i.subtotal !== undefined ? i.subtotal : (i.price * i.quantity)), 0);
+      return returnSub;
     }
     return Math.abs(this.cart.subTotal ?? 0);
   }
@@ -152,7 +152,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     const returnItems = (this.cart.items || []).filter(i => i.isReturn);
     const salesItems = (this.cart.items || []).filter(i => !i.isReturn);
     if (returnItems.length > 0 && salesItems.length === 0) {
-      const returnTotal = returnItems.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+      const returnTotal = returnItems.reduce((sum, i: any) => sum + (i.totalAmount !== undefined ? i.totalAmount : (i.price * i.quantity)), 0);
       return -returnTotal;
     }
     return this.cart.totalAmount ?? 0;
@@ -548,6 +548,69 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
       // Capture cart snapshot before clearing
       const cartSnapshot = { ...this.cart! };
+
+      // Record any exchange return items against their original transaction in localStorage
+      const returnCartItems = (cartSnapshot.items || []).filter(i => i.isReturn);
+      if (returnCartItems.length > 0) {
+        const txMap = new Map<number, typeof returnCartItems>();
+        returnCartItems.forEach(item => {
+          const tid = item.originalTransactionId || item.original_transaction_id;
+          if (tid) {
+            const numTid = Number(tid);
+            if (!txMap.has(numTid)) txMap.set(numTid, []);
+            txMap.get(numTid)!.push(item);
+          }
+        });
+
+        if (txMap.size === 0) {
+          const fallbackId = (this.cart as any)?.metadata?.original_transaction_id;
+          if (fallbackId) {
+            txMap.set(Number(fallbackId), returnCartItems);
+          }
+        }
+
+        txMap.forEach((itemsForTxn, origTxnId) => {
+          const returnSubtotal = itemsForTxn.reduce((acc, i) => acc + (i.subtotal !== undefined ? i.subtotal : (i.price * i.quantity)), 0);
+          const returnTax = itemsForTxn.reduce((acc, i) => acc + (i.taxAmount !== undefined ? i.taxAmount : 0), 0);
+          const returnTotal = itemsForTxn.reduce((acc, i) => acc + (i.totalAmount !== undefined ? i.totalAmount : (i.price * i.quantity)), 0);
+
+          const formattedItems = itemsForTxn.map(item => ({
+            product_id: item.product_id || item.productId,
+            product_name: item.name,
+            line_id: item.line_id,
+            return_quantity: item.quantity,
+            quantity: item.quantity,
+            unit_price: item.price,
+            condition: item.condition || 'good',
+            reason: item.returnReason || 'Exchange',
+            restock: item.restock !== undefined ? item.restock : true,
+            subtotal: Number(returnSubtotal.toFixed(2)),
+            tax_amount: Number(returnTax.toFixed(2)),
+            total: Number(returnTotal.toFixed(2))
+          }));
+
+          const storageKey = `txn_returns_${origTxnId}`;
+          try {
+            const existing = JSON.parse(localStorage.getItem(storageKey) || '[]');
+            const returnRecord = {
+              returnReference: `EXC-${orderId || Date.now()}`,
+              returnedAt: new Date().toISOString(),
+              refundMethod: 'exchange',
+              refundSubtotal: Number(returnSubtotal.toFixed(2)),
+              refundTax: Number(returnTax.toFixed(2)),
+              totalRefund: Number(returnTotal.toFixed(2)),
+              items: formattedItems,
+              notes: `[EXCHANGE] Linked to completed order #${orderId}`,
+              updatedStatus: 'partially_refunded'
+            };
+            existing.push(returnRecord);
+            localStorage.setItem(storageKey, JSON.stringify(existing));
+            console.log(`✅ Persisted exchange return record for Bill #${origTxnId}:`, returnRecord);
+          } catch (storageErr) {
+            console.warn(`Could not save return record for Bill #${origTxnId}:`, storageErr);
+          }
+        });
+      }
 
       // Notify customer display of completed order
       this.customerDisplayService.broadcastOrderCompleted(cartSnapshot);

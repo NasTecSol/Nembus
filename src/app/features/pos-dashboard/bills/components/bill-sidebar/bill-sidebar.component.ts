@@ -171,6 +171,16 @@ export class BillSidebarComponent implements OnChanges {
         return Math.max(0, Number((totalRefund - subRefund).toFixed(2)));
     }
 
+    get localReturnRecords(): ReturnProcessedResult[] {
+        if (!this.transaction) return [];
+        try {
+            const raw = localStorage.getItem(`txn_returns_${this.transaction.id}`);
+            return raw ? JSON.parse(raw) : [];
+        } catch {
+            return [];
+        }
+    }
+
     getNetSubtotal(): number {
         if (!this.transaction) return 0;
         const sub = parseFloat((this.transaction.subtotal as any) || 0);
@@ -202,6 +212,21 @@ export class BillSidebarComponent implements OnChanges {
         if (!d) return dateStr || 'N/A';
         const pad = (n: number) => String(n).padStart(2, '0');
         return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    get effectiveStatus(): string {
+        if (!this.transaction) return 'completed';
+        const rawStatus = (this.transaction.status || 'completed').toLowerCase();
+        if (rawStatus === 'voided') return 'voided';
+        const refunded = this.getTotalRefundedAmount();
+        const total = parseFloat((this.transaction.total_amount as any) || 0);
+        if (refunded > 0) {
+            if (total > 0 && (refunded >= total || Math.abs(refunded - total) < 0.05)) {
+                return 'refunded';
+            }
+            return 'partially_refunded';
+        }
+        return rawStatus;
     }
 
     async printBill(): Promise<void> {
@@ -378,12 +403,56 @@ export class BillSidebarComponent implements OnChanges {
         };
         this.store.dispatch(new UpdateCustomerInfo(customerInfo));
 
-        // 2. Initialize backend cart for the exchange session
+        // Calculate return totals and formatted line items
+        const txnSub = parseFloat((this.transaction?.subtotal as any) || 0);
+        const txnTax = parseFloat((this.transaction?.tax_amount as any) || 0);
+        const taxRate = txnSub > 0 ? (txnTax / txnSub) : 0.15;
+
+        const formattedReturnItems = event.returnItems.map((item) => {
+            const lineSub = Number(item.unit_price || 0) * Number(item.return_quantity || 0);
+            const lineTax = lineSub * taxRate;
+            const lineTotal = lineSub + lineTax;
+            return {
+                line_id: item.line_id,
+                product_id: item.product_id,
+                product_variant_id: item.product_variant_id || null,
+                product_name: item.product_name,
+                product_sku: item.product_sku || '',
+                unit_price: item.unit_price,
+                quantity: item.return_quantity,
+                condition: item.condition,
+                reason: item.reason,
+                restock: item.restock,
+                subtotal: Number(lineSub.toFixed(2)),
+                tax_amount: Number(lineTax.toFixed(2)),
+                total: Number(lineTotal.toFixed(2))
+            };
+        });
+
+        const returnSubtotal = formattedReturnItems.reduce((acc, i) => acc + i.subtotal, 0);
+        const returnTax = formattedReturnItems.reduce((acc, i) => acc + i.tax_amount, 0);
+        const returnTotal = formattedReturnItems.reduce((acc, i) => acc + i.total, 0);
+
+        const exchangeMetadata = {
+            is_exchange: true,
+            original_transaction_id: this.transaction.id,
+            original_bill_number: this.transaction.transaction_number,
+            return_items: formattedReturnItems,
+            return_subtotal: Number(returnSubtotal.toFixed(2)),
+            return_tax: Number(returnTax.toFixed(2)),
+            return_total: Number(returnTotal.toFixed(2))
+        };
+
+        const exchangeNotes = `[EXCHANGE] Returns from Bill #${this.transaction.transaction_number}`;
+
+        // 2. Initialize backend cart for the exchange session with metadata & notes
         try {
             const cartId = await this.cartApi.createCart({
                 name: customerInfo.name,
                 phone: customerInfo.mobileNo,
-                customerId: customerId
+                customerId: customerId,
+                notes: exchangeNotes,
+                metadata: exchangeMetadata
             });
             if (cartId) {
                 this.store.dispatch(new SetCartId(cartId));
@@ -392,19 +461,35 @@ export class BillSidebarComponent implements OnChanges {
             console.warn('⚠️ Could not initialize backend cart for exchange:', err);
         }
 
-        // 3. Load returned items into NGXS CartState
+        // 3. Load returned items into NGXS CartState with complete detail fields
         event.returnItems.forEach((item) => {
+            const lineSub = Number(item.unit_price || 0) * Number(item.return_quantity || 0);
+            const lineTax = lineSub * taxRate;
+            const lineTotal = lineSub + lineTax;
+
             this.store.dispatch(
                 new AddItem({
                     id: `return_${item.product_id}_${Date.now()}_${Math.random()}`,
+                    productId: item.product_id,
+                    product_id: item.product_id,
+                    product_variant_id: item.product_variant_id || null,
+                    line_id: item.line_id,
                     name: item.product_name,
                     price: item.unit_price,
                     quantity: item.return_quantity,
-                    itemNo: item.product_sku,
+                    barcode: item.product_sku || '',
+                    itemNo: item.product_sku || '',
                     isReturn: true,
+                    condition: item.condition,
+                    restock: item.restock,
                     returnReason: this.translate.instant(item.reason) || item.reason,
-                    originalBillNumber: this.transaction?.transaction_number
-                })
+                    originalBillNumber: this.transaction?.transaction_number,
+                    originalTransactionId: this.transaction?.id,
+                    original_transaction_id: this.transaction?.id,
+                    subtotal: Number(lineSub.toFixed(2)),
+                    taxAmount: Number(lineTax.toFixed(2)),
+                    totalAmount: Number(lineTotal.toFixed(2))
+                } as any)
             );
         });
 
