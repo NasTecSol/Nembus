@@ -1,0 +1,562 @@
+<div class="flex-grow space-y-6">
+  <!-- Top Banner / Summary of Target Product -->
+  <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-2xl p-5 text-white shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-slate-700/50">
+    <div class="flex items-center gap-3">
+      <div class="h-12 w-12 rounded-xl bg-teal-500/20 border border-teal-500/30 text-teal-400 flex items-center justify-center shrink-0">
+        <i class="fa fa-utensils text-xl"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h3 class="text-base font-bold text-white tracking-wide">
+            {{ createdProduct?.name || addProductService.getPayload()?.name || 'Recipe Formulation' }}
+          </h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30 uppercase tracking-wider">
+            Finished Good (Recipe Item)
+          </span>
+        </div>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Non-inventory finished dish. Raw materials and ingredients defined below will be deducted per sale.
+        </p>
+      </div>
+    </div>
+
+    <!-- Product Info Tags -->
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <div class="px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 flex items-center gap-1.5 font-medium">
+        <span class="text-slate-400">SKU:</span>
+        <span class="font-bold text-white">{{ createdProduct?.sku || addProductService.getPayload()?.sku || '-' }}</span>
+      </div>
+      <div class="px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 flex items-center gap-1.5 font-medium">
+        <span class="text-slate-400">Yield:</span>
+        <span class="font-bold text-white">{{ yieldQuantity }} {{ yieldUom }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main 2-Column Grid Layout -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+    <!-- Left 2 Columns: Recipe Form, BOM Table, and Steps -->
+    <div class="lg:col-span-2 space-y-6">
+
+      <!-- General Information Card -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa fa-info-circle text-[var(--color-selectedobj)] text-base"></i>
+            Recipe General Information
+          </h3>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Recipe Name -->
+          <div class="form-group md:col-span-2">
+            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+              Recipe Name <span class="text-red-500">*</span>
+            </label>
+            <input type="text" [(ngModel)]="recipeName" placeholder="e.g. Signature Beef Burger Recipe"
+              class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+          </div>
+
+          <!-- Recipe Code -->
+          <div class="form-group">
+            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+              Recipe Code <span class="text-red-500">*</span>
+            </label>
+            <input type="text" [(ngModel)]="recipeCode" placeholder="REC-BURGER-001"
+              class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] font-mono" />
+          </div>
+
+          <!-- Category -->
+          <div class="form-group">
+            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+              Category
+            </label>
+            <select [(ngModel)]="category"
+              class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] cursor-pointer">
+              <option value="Main Course">Main Course</option>
+              <option value="Appetizers">Appetizers</option>
+              <option value="Desserts">Desserts</option>
+              <option value="Beverages">Beverages</option>
+              <option value="Sides & Sauces">Sides & Sauces</option>
+            </select>
+          </div>
+
+          <!-- Yield Output & Yield UOM -->
+          <div class="form-group">
+            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+              Yield Output & Measurement
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="number" [(ngModel)]="yieldQuantity" min="0.1" step="any" placeholder="Qty"
+                class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 font-bold focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] text-center" />
+              <select [(ngModel)]="yieldUom"
+                class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] cursor-pointer font-medium">
+                @for (uom of yieldUomList; track uom) {
+                  <option [value]="uom">{{ uom }}</option>
+                }
+              </select>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">Batch portion count for precise per-unit costing.</p>
+          </div>
+
+          <!-- Finished Product Variant (if variants exist) -->
+          @if (productVariants && productVariants.length > 0) {
+            <div class="form-group">
+              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+                Target Variant Link
+              </label>
+              <select [(ngModel)]="finishedProductVariantId"
+                class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-800 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] cursor-pointer">
+                @for (v of productVariants; track v.id) {
+                  <option [value]="v.id">{{ v.variant_name }}{{ v.variant_sku ? ' (' + v.variant_sku + ')' : '' }}</option>
+                }
+              </select>
+            </div>
+          }
+
+          <!-- Prep Time & Cooking Time -->
+          <div class="form-group" [ngClass]="{'md:col-span-2': !(productVariants && productVariants.length > 0)}">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Prep Time (min)</label>
+                <input type="number" [(ngModel)]="prepTimeMin" min="0" placeholder="15"
+                  class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] text-center font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Cooking Time (min)</label>
+                <input type="number" [(ngModel)]="cookingTimeMin" min="0" placeholder="10"
+                  class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] text-center font-bold" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Description -->
+          <div class="form-group md:col-span-2">
+            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Culinary Description / Formula Notes</label>
+            <textarea [(ngModel)]="description" rows="2" placeholder="Brief formulation notes, preparation guidelines, flavor profile..."
+              class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] resize-none"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ingredient Bill of Materials (BOM) Card -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa fa-layer-group text-[var(--color-selectedobj)] text-base"></i>
+              Ingredient Bill of Materials (BOM)
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">Select raw material items, specify quantities and unit of measure (UOM).</p>
+          </div>
+          <button type="button" (click)="addIngredient()"
+            class="flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-[var(--color-selectedobj)] bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer">
+            <i class="fa fa-plus-circle text-sm text-[var(--color-selectedobj)]"></i>
+            Add Ingredient
+          </button>
+        </div>
+
+        <!-- Live Weight & Yield Balance Tracker Banner -->
+        <div class="p-4 rounded-xl border transition-all duration-200"
+             [ngClass]="{
+               'bg-teal-50/80 border-teal-200': !isYieldExceeded && !isYieldMatched,
+               'bg-emerald-50/80 border-emerald-300': isYieldMatched,
+               'bg-amber-50/80 border-amber-300': isYieldExceeded
+             }">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="h-9 w-9 rounded-lg flex items-center justify-center shrink-0"
+                   [ngClass]="{
+                     'bg-teal-100 text-teal-700': !isYieldExceeded && !isYieldMatched,
+                     'bg-emerald-100 text-emerald-700': isYieldMatched,
+                     'bg-amber-100 text-amber-700': isYieldExceeded
+                   }">
+                <i class="fa text-sm" [ngClass]="isYieldMatched ? 'fa-check-circle' : (isYieldExceeded ? 'fa-balance-scale-right' : 'fa-balance-scale')"></i>
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-bold text-slate-800">
+                    Target Yield: <span class="font-extrabold text-slate-900">{{ yieldQuantity }} {{ yieldUom }}</span>
+                  </span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                        [ngClass]="{
+                          'bg-teal-200/70 text-teal-900': !isYieldExceeded && !isYieldMatched,
+                          'bg-emerald-200 text-emerald-950': isYieldMatched,
+                          'bg-amber-200 text-amber-950': isYieldExceeded
+                        }">
+                    {{ yieldActualPercentage | number:'1.0-1' }}% of target
+                  </span>
+                </div>
+                <p class="text-[11px] text-slate-600 mt-0.5">
+                  Added: <span class="font-bold text-slate-800">{{ totalAddedYieldDisplay }}</span>
+                  <span *ngIf="!isYieldMatched && !isYieldExceeded"> • Remaining: <span class="font-bold text-teal-700">{{ remainingYieldDisplay }}</span> left</span>
+                  <span *ngIf="isYieldMatched" class="text-emerald-700 font-bold"> • Target yield matched!</span>
+                  <span *ngIf="isYieldExceeded" class="text-amber-700 font-bold"> • ({{ remainingYieldDisplay }} over target yield)</span>
+                </p>
+              </div>
+            </div>
+
+            <div class="text-right flex sm:flex-col items-center sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200/60">
+              <span class="text-[10px] uppercase font-bold text-slate-400">Total Batch Weight</span>
+              <span class="text-sm font-black text-slate-800">{{ totalAddedYieldDisplay }}</span>
+            </div>
+          </div>
+
+          <!-- Progress Track -->
+          <div class="w-full bg-slate-200/80 rounded-full h-2 mt-3 overflow-hidden">
+            <div class="h-2 rounded-full transition-all duration-300"
+                 [style.width.%]="yieldProgressPercentage"
+                 [ngClass]="{
+                   'bg-gradient-to-r from-teal-500 to-emerald-500': !isYieldExceeded,
+                   'bg-gradient-to-r from-amber-500 to-amber-600': isYieldExceeded
+                 }"></div>
+          </div>
+        </div>
+
+        <!-- BOM Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr class="border-b border-slate-100 bg-slate-50/70 text-slate-500">
+                <th class="px-3 py-2.5 font-bold uppercase w-1/3">Raw Material / Ingredient</th>
+                <th class="px-3 py-2.5 font-bold uppercase">Variant</th>
+                <th class="px-3 py-2.5 font-bold uppercase w-20 text-center">Qty</th>
+                <th class="px-3 py-2.5 font-bold uppercase w-24 text-center">UOM</th>
+                <th class="px-3 py-2.5 font-bold uppercase w-24 text-right">Unit Cost</th>
+                <th class="px-3 py-2.5 font-bold uppercase w-24 text-right">Line Total</th>
+                <th class="px-2 py-2.5 w-10 text-center"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @for (ing of formIngredients; track $index; let idx = $index) {
+                <tr class="hover:bg-slate-50/50 transition-colors">
+                  <!-- Product Selector -->
+                  <td class="p-2">
+                    <select [(ngModel)]="ing.productId" (ngModelChange)="onIngredientProductChange(ing)"
+                      class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] bg-white cursor-pointer">
+                      <option [value]="0">-- Select Raw Material --</option>
+                      @for (prod of catalogProducts; track prod.id) {
+                        <option [value]="prod.id">{{ prod.name }}{{ prod.sku ? ' (' + prod.sku + ')' : '' }}</option>
+                      }
+                    </select>
+                  </td>
+
+                  <!-- Variant Selector -->
+                  <td class="p-2">
+                    @if (ing.availableVariants && ing.availableVariants.length > 0) {
+                      <select [(ngModel)]="ing.variantId" (ngModelChange)="onIngredientVariantChange(ing)"
+                        class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-semibold text-slate-800 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] cursor-pointer">
+                        @for (v of ing.availableVariants; track v.id) {
+                          <option [value]="v.id">{{ v.variant_name }}</option>
+                        }
+                      </select>
+                    } @else {
+                      <input type="text" value="Standard" readonly
+                        class="w-full rounded-lg border border-slate-100 px-2.5 py-1.5 bg-slate-50 text-slate-400 text-xs italic cursor-default" />
+                    }
+                  </td>
+
+                  <!-- Quantity Input -->
+                  <td class="p-2">
+                    <input type="number" [(ngModel)]="ing.qty" min="0" step="any"
+                      class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs text-center font-bold text-slate-800 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+                  </td>
+
+                  <!-- Ingredient UOM Selection -->
+                  <td class="p-2">
+                    <select [(ngModel)]="ing.uom"
+                      class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs bg-white text-slate-700 text-center font-semibold uppercase focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] cursor-pointer">
+                      @for (u of uomList; track u) {
+                        <option [value]="u">{{ u }}</option>
+                      }
+                    </select>
+                  </td>
+
+                  <!-- Unit Cost -->
+                  <td class="p-2">
+                    <div class="relative flex items-center">
+                      <span class="absolute left-2 text-[10px] font-bold text-slate-400">SAR</span>
+                      <input type="number" step="0.001" min="0" [(ngModel)]="ing.unitCost"
+                        class="w-full rounded-lg border border-slate-200 pl-8 pr-2 py-1.5 text-xs text-right font-semibold text-slate-800 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+                    </div>
+                  </td>
+
+                  <!-- Line Total -->
+                  <td class="p-2 font-bold text-slate-900 text-right pr-2">
+                    SAR {{ ((ing.qty || 0) * (ing.unitCost || 0)) | number:'1.2-2' }}
+                  </td>
+
+                  <!-- Delete Ingredient Action -->
+                  <td class="p-2 text-center">
+                    <button type="button" (click)="removeIngredient(idx)" class="text-slate-400 hover:text-rose-600 transition-colors p-1 rounded" title="Remove Ingredient">
+                      <i class="fa fa-trash-alt text-xs"></i>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- BOM Total Summary Row -->
+        <div class="flex items-center justify-between pt-3 border-t border-slate-100 bg-slate-50/70 p-3.5 rounded-xl">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-slate-700">Total Raw Material Cost:</span>
+            <span class="text-xs text-slate-400">({{ formIngredients.length }} items)</span>
+          </div>
+          <div class="text-right">
+            <span class="text-base font-black text-[var(--color-selectedobj)]">SAR {{ totalIngredientCost | number:'1.2-2' }}</span>
+            <div class="text-[11px] text-slate-400">(SAR {{ costPerPortion | number:'1.2-2' }} / {{ yieldUom.toLowerCase() }})</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Preparation Steps Card -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa fa-list-ol text-[var(--color-selectedobj)] text-base"></i>
+              Preparation & Assembly Steps
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">Define cooking workflow and step-by-step instructions for the kitchen staff.</p>
+          </div>
+          <button type="button" (click)="addStep()"
+            class="flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-[var(--color-selectedobj)] bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer">
+            <i class="fa fa-plus-circle text-sm text-[var(--color-selectedobj)]"></i>
+            Add Step
+          </button>
+        </div>
+
+        <div class="space-y-3">
+          @for (step of formSteps; track $index; let idx = $index) {
+            <div class="flex items-start gap-3">
+              <div class="h-6 w-6 rounded-full bg-slate-100 border border-slate-200 text-slate-600 font-bold flex items-center justify-center text-xs mt-2 shrink-0">
+                {{ idx + 1 }}
+              </div>
+              <div class="flex-1 relative">
+                <textarea [(ngModel)]="formSteps[idx]" rows="2" placeholder="e.g. Grill patty for 3 minutes on high heat, then melt cheese on top..."
+                  class="w-full rounded-lg border border-slate-200 pl-3 pr-8 py-2 text-xs text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] resize-none"></textarea>
+                @if (formSteps.length > 1) {
+                  <button type="button" (click)="removeStep(idx)" class="absolute right-2.5 top-2.5 text-slate-300 hover:text-rose-600 transition-colors">
+                    <i class="fa fa-times text-xs"></i>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right 1 Column: Cost & Margin Analysis Card and Yield Scaler -->
+    <div class="lg:col-span-1 space-y-6">
+
+      <!-- Card Mode Switcher Tabs -->
+      <div class="bg-slate-100 p-1 rounded-xl flex items-center gap-1 border border-slate-200/80">
+        <button type="button" (click)="rightColMode = 'analysis'"
+          [class]="rightColMode === 'analysis' ? 'bg-white text-slate-800 shadow-xs font-bold' : 'text-slate-500 hover:text-slate-700 font-medium'"
+          class="flex-1 py-1.5 px-3 rounded-lg text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+          <i class="fa fa-chart-pie text-teal-600"></i>
+          Cost Analysis
+        </button>
+        <button type="button" (click)="rightColMode = 'yield_calculator'"
+          [class]="rightColMode === 'yield_calculator' ? 'bg-white text-slate-800 shadow-xs font-bold' : 'text-slate-500 hover:text-slate-700 font-medium'"
+          class="flex-1 py-1.5 px-3 rounded-lg text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+          <i class="fa fa-calculator text-[var(--color-selectedobj)]"></i>
+          Yield Scaler
+        </button>
+      </div>
+
+      @if (rightColMode === 'analysis') {
+        <!-- Dynamic Gradient Cost Analysis Card -->
+        <div class="bg-gradient-to-br from-teal-600 via-emerald-600 to-teal-700 text-white rounded-2xl p-6 shadow-lg space-y-5 relative overflow-hidden">
+          <div class="absolute -right-8 -bottom-8 h-32 w-32 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-100 bg-white/10 px-2 py-0.5 rounded">
+              COST ANALYSIS SUMMARY
+            </span>
+            <p class="text-xs text-emerald-100/90 mt-2.5">Total Batch Production Cost</p>
+            <div class="flex items-baseline mt-1">
+              <span class="text-3xl font-black">SAR {{ totalIngredientCost | number:'1.2-2' }}</span>
+            </div>
+            <div class="text-xs text-emerald-100/90 mt-1 font-semibold flex items-center gap-1.5">
+              <span>Cost per {{ yieldUom.toLowerCase() }}:</span>
+              <span class="bg-white/20 px-2 py-0.5 rounded text-white font-bold">SAR {{ costPerPortion | number:'1.2-2' }}</span>
+            </div>
+          </div>
+
+          <!-- Yield & Batch Metrics -->
+          <div class="p-3 bg-white/10 rounded-xl border border-white/10 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-emerald-100">Target Output:</span>
+              <span class="font-bold text-white">{{ yieldQuantity }} {{ yieldUom }}</span>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-emerald-100">Total Added Weight:</span>
+              <span class="font-bold text-white">{{ totalAddedYieldDisplay }}</span>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-emerald-100">Balance:</span>
+              <span class="font-bold text-white" [ngClass]="{'text-amber-200': isYieldExceeded, 'text-emerald-200': isYieldMatched}">
+                {{ isYieldMatched ? '100% Matched' : (isYieldExceeded ? '+' + remainingYieldDisplay : remainingYieldDisplay + ' left') }}
+              </span>
+            </div>
+          </div>
+
+          <div class="space-y-4 pt-4 border-t border-white/20">
+            <!-- Target Selling Price -->
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-emerald-100 mb-1.5">Target Selling Price</label>
+              <div class="relative flex items-center text-slate-800">
+                <span class="absolute left-3 text-xs font-bold text-slate-400">SAR</span>
+                <input type="number" step="0.01" [(ngModel)]="targetPrice"
+                  class="w-full rounded-lg border-0 bg-white pl-10 pr-3.5 py-2 text-sm font-bold focus:ring-2 focus:ring-emerald-300 focus:outline-none" />
+              </div>
+            </div>
+
+            <!-- Margin Metrics -->
+            <div class="grid grid-cols-2 gap-3">
+              <div class="bg-white/10 rounded-xl p-3 border border-white/10">
+                <span class="text-[10px] font-bold text-emerald-100 uppercase tracking-wider">Est. Margin</span>
+                <p class="text-base font-black mt-0.5">SAR {{ estimatedMarginPerPortion | number:'1.2-2' }}</p>
+              </div>
+              <div class="bg-white/10 rounded-xl p-3 border border-white/10">
+                <span class="text-[10px] font-bold text-emerald-100 uppercase tracking-wider">Margin %</span>
+                <p class="text-base font-black mt-0.5">
+                  {{ marginPercentage | number:'1.1-1' }}%
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (rightColMode === 'yield_calculator') {
+        <!-- Batch Yield Production Scaler Card -->
+        <div class="bg-slate-900 text-white rounded-2xl p-6 shadow-xl space-y-5 border border-slate-800 relative overflow-hidden">
+          <div class="absolute -right-8 -bottom-8 h-32 w-32 bg-teal-500/10 rounded-full blur-2xl pointer-events-none"></div>
+
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-widest text-teal-400 bg-teal-500/20 px-2 py-0.5 rounded border border-teal-500/30">
+                BATCH YIELD CALCULATOR
+              </span>
+              <span class="text-[10px] font-bold text-slate-400 bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
+                Base: {{ yieldQuantity }} {{ yieldUom }}
+              </span>
+            </div>
+            <h4 class="text-base font-bold text-white mt-2">Production Scaler</h4>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Scale ingredient quantities for custom target batch sizes (e.g. 100 packets).
+            </p>
+          </div>
+
+          <!-- Target Batch Size Input & Multiplier -->
+          <div class="p-3.5 bg-slate-800/90 rounded-xl border border-slate-700 space-y-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                Target Production Batch ({{ yieldUom }})
+              </label>
+              <div class="flex items-center gap-2">
+                <div class="relative flex-1">
+                  <input type="number" min="0.1" step="any" [(ngModel)]="calculatorTargetBatch"
+                    class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm font-bold text-white focus:border-teal-400 focus:outline-none text-center" />
+                </div>
+                <div class="px-3 py-2 rounded-lg bg-teal-500/20 border border-teal-500/40 text-teal-300 font-extrabold text-xs whitespace-nowrap">
+                  {{ batchMultiplier | number:'1.1-2' }}x Scale
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Preset Buttons -->
+            <div class="flex items-center gap-1.5 flex-wrap pt-1">
+              <span class="text-[10px] text-slate-400 font-semibold uppercase">Presets:</span>
+              <button type="button" (click)="setPresetBatch(10)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-[11px] font-bold text-slate-200 transition-colors cursor-pointer">10 {{ yieldUom }}</button>
+              <button type="button" (click)="setPresetBatch(50)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-[11px] font-bold text-slate-200 transition-colors cursor-pointer">50 {{ yieldUom }}</button>
+              <button type="button" (click)="setPresetBatch(100)" class="px-2 py-1 rounded bg-teal-600 hover:bg-teal-500 text-[11px] font-bold text-white transition-colors cursor-pointer shadow-xs">100 {{ yieldUom }}</button>
+              <button type="button" (click)="setPresetBatch(500)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-[11px] font-bold text-slate-200 transition-colors cursor-pointer">500 {{ yieldUom }}</button>
+              <button type="button" (click)="setPresetBatch(1000)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-[11px] font-bold text-slate-200 transition-colors cursor-pointer">1000 {{ yieldUom }}</button>
+            </div>
+          </div>
+
+          <!-- Scaled Ingredients Requirement Breakdown List -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-300 border-b border-slate-800 pb-1.5">
+              <span>Required Ingredients Breakdown</span>
+              <span class="text-teal-400 font-mono text-[11px]">for {{ calculatorTargetBatch }} {{ yieldUom }}</span>
+            </div>
+
+            <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+              @for (item of scaledIngredients; track $index) {
+                <div class="p-2.5 rounded-lg bg-slate-800/60 border border-slate-700/60 flex items-center justify-between gap-2 text-xs">
+                  <div class="min-w-0 flex-1">
+                    <div class="font-bold text-slate-200 truncate">{{ item.name }}</div>
+                    <div class="text-[10px] text-slate-400">Base: {{ item.baseQty }} {{ item.uom }} / {{ yieldQuantity }} {{ yieldUom }}</div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="font-extrabold text-teal-300 text-xs">{{ item.scaledQtyDisplay }}</div>
+                    <div class="text-[10px] text-slate-400 font-medium">SAR {{ item.scaledLineCost | number:'1.2-2' }}</div>
+                  </div>
+                </div>
+              } @empty {
+                <div class="text-center py-4 text-xs text-slate-500 italic">
+                  Add raw materials to the recipe table to calculate scaled quantities.
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Scaled Batch Financial Summary -->
+          <div class="p-3.5 bg-slate-800/90 rounded-xl border border-slate-700 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-400">Total Scaled Cost:</span>
+              <span class="font-extrabold text-white text-sm">SAR {{ totalScaledBatchCost | number:'1.2-2' }}</span>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-400">Projected Revenue:</span>
+              <span class="font-bold text-emerald-400">SAR {{ totalScaledBatchRevenue | number:'1.2-2' }}</span>
+            </div>
+            <div class="flex items-center justify-between text-xs border-t border-slate-700/80 pt-2 font-bold">
+              <span class="text-slate-300">Est. Batch Gross Profit:</span>
+              <span class="text-teal-300 font-extrabold text-sm">SAR {{ totalScaledBatchProfit | number:'1.2-2' }}</span>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- Quick Recipe Guidelines Card -->
+      <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 space-y-3">
+        <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+          <i class="fa fa-lightbulb text-amber-500"></i>
+          Recipe Automation Notes
+        </h4>
+        <ul class="text-xs text-slate-600 space-y-2 list-disc list-inside">
+          <li>POS sales of this product will automatically deduct the specified raw materials from stock.</li>
+          <li>UOM conversions (e.g. grams to kilograms) are handled during POS ordering.</li>
+          <li>Costs will update automatically based on latest purchase prices of raw ingredients.</li>
+        </ul>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Bottom Navigation Buttons -->
+  <div class="flex justify-center md:justify-end gap-3 pt-4 border-t border-slate-100">
+    <button type="button" class="btn-primary h-12 px-8 flex items-center justify-center gap-2 cursor-pointer font-bold"
+      [disabled]="isSaving || !recipeName || !recipeCode"
+      (click)="onSubmit()">
+      @if (isSaving) {
+        <i class="fa fa-spinner fa-spin text-sm"></i>
+        <span>Saving Recipe...</span>
+      } @else {
+        <span translate>INVENTORY.NEXT</span>
+        <i class="fa fa-arrow-right text-xs"></i>
+      }
+    </button>
+  </div>
+</div>

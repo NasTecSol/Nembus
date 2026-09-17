@@ -117,6 +117,10 @@ export class RecipesComponent implements OnInit, OnDestroy {
   public formIngredients: RecipeIngredient[] = [];
   public formSteps: string[] = [""];
 
+  // Right Column View Mode: 'analysis' | 'yield_calculator'
+  public rightColMode: 'analysis' | 'yield_calculator' = 'analysis';
+  public calculatorTargetBatch: number = 100;
+
   // Selected for View Modal
   public selectedRecipe: LocalRecipe | null = null;
   public showIngredientsModal: boolean = false;
@@ -610,6 +614,212 @@ export class RecipesComponent implements OnInit, OnDestroy {
   get marginPercentage(): number {
     if (this.formTargetPrice <= 0) return 0;
     return ((this.estimatedMarginPerPortion / this.formTargetPrice) * 100);
+  }
+
+  // Weight & Yield Progress Calculations
+  normalizeToGrams(qty: number, uom: string): number | null {
+    const unit = (uom || "").toLowerCase().trim();
+    if (unit === "g" || unit === "gram" || unit === "grams") return qty;
+    if (unit === "kg" || unit === "kilogram" || unit === "kilograms") return qty * 1000;
+    if (unit === "mg" || unit === "milligram" || unit === "milligrams") return qty * 0.001;
+    if (unit === "oz" || unit === "ounce" || unit === "ounces") return qty * 28.3495;
+    if (unit === "lb" || unit === "lbs" || unit === "pound" || unit === "pounds") return qty * 453.592;
+    return null;
+  }
+
+  normalizeToMl(qty: number, uom: string): number | null {
+    const unit = (uom || "").toLowerCase().trim();
+    if (unit === "ml" || unit === "milliliter" || unit === "milliliters") return qty;
+    if (unit === "l" || unit === "liter" || unit === "liters") return qty * 1000;
+    if (unit === "cl" || unit === "centiliter" || unit === "centiliters") return qty * 10;
+    if (unit === "dl" || unit === "deciliter" || unit === "deciliters") return qty * 100;
+    return null;
+  }
+
+  get isWeightBasedYield(): boolean {
+    const uom = (this.formYieldUom || "").toLowerCase().trim();
+    return ["g", "kg", "mg", "oz", "lb", "lbs", "gram", "grams", "kilogram"].includes(uom);
+  }
+
+  get isVolumeBasedYield(): boolean {
+    const uom = (this.formYieldUom || "").toLowerCase().trim();
+    return ["ml", "l", "cl", "dl", "liter", "liters", "milliliter"].includes(uom);
+  }
+
+  get totalIngredientWeightInGrams(): number {
+    return this.formIngredients.reduce((sum, ing) => {
+      const g = this.normalizeToGrams(Number(ing.qty) || 0, ing.uom);
+      return sum + (g !== null ? g : 0);
+    }, 0);
+  }
+
+  get totalIngredientVolumeInMl(): number {
+    return this.formIngredients.reduce((sum, ing) => {
+      const ml = this.normalizeToMl(Number(ing.qty) || 0, ing.uom);
+      return sum + (ml !== null ? ml : 0);
+    }, 0);
+  }
+
+  get targetYieldNormalized(): number {
+    const targetQty = Number(this.formYieldQuantity) || 0;
+    if (this.isWeightBasedYield) {
+      const g = this.normalizeToGrams(targetQty, this.formYieldUom);
+      return g !== null ? g : targetQty;
+    }
+    if (this.isVolumeBasedYield) {
+      const ml = this.normalizeToMl(targetQty, this.formYieldUom);
+      return ml !== null ? ml : targetQty;
+    }
+    return targetQty;
+  }
+
+  get totalAddedYieldNormalized(): number {
+    if (this.isWeightBasedYield) {
+      return this.totalIngredientWeightInGrams;
+    }
+    if (this.isVolumeBasedYield) {
+      return this.totalIngredientVolumeInMl;
+    }
+    const targetUom = (this.formYieldUom || "").toLowerCase().trim();
+    const sameUomSum = this.formIngredients.reduce((sum, ing) => {
+      const ingUom = (ing.uom || "").toLowerCase().trim();
+      if (ingUom === targetUom) {
+        return sum + (Number(ing.qty) || 0);
+      }
+      return sum;
+    }, 0);
+    if (sameUomSum > 0) return sameUomSum;
+    return this.totalIngredientWeightInGrams;
+  }
+
+  get totalAddedYieldDisplay(): string {
+    const targetUom = (this.formYieldUom || "").toLowerCase().trim();
+    if (this.isWeightBasedYield) {
+      const totalG = this.totalIngredientWeightInGrams;
+      if (targetUom === "kg" || targetUom === "kilogram") {
+        return `${(totalG / 1000).toFixed(totalG % 1000 === 0 ? 1 : 3)} kg`;
+      }
+      return `${totalG.toFixed(totalG % 1 === 0 ? 0 : 2)} g`;
+    }
+    if (this.isVolumeBasedYield) {
+      const totalMl = this.totalIngredientVolumeInMl;
+      if (targetUom === "l" || targetUom === "liter" || targetUom === "liters") {
+        return `${(totalMl / 1000).toFixed(totalMl % 1000 === 0 ? 1 : 3)} L`;
+      }
+      return `${totalMl.toFixed(totalMl % 1 === 0 ? 0 : 2)} ml`;
+    }
+    if (this.totalIngredientWeightInGrams > 0) {
+      const totalG = this.totalIngredientWeightInGrams;
+      return totalG >= 1000 ? `${(totalG / 1000).toFixed(2)} kg` : `${totalG.toFixed(0)} g`;
+    }
+    const count = this.formIngredients.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+    return `${count} items`;
+  }
+
+  get remainingYieldDisplay(): string {
+    const target = this.targetYieldNormalized;
+    const added = this.totalAddedYieldNormalized;
+    const diff = target - added;
+    const targetUom = (this.formYieldUom || "").toLowerCase().trim();
+
+    if (this.isWeightBasedYield) {
+      if (targetUom === "kg") {
+        return `${(Math.abs(diff) / 1000).toFixed(2)} kg`;
+      }
+      return `${Math.abs(diff).toFixed(diff % 1 === 0 ? 0 : 1)} g`;
+    }
+    if (this.isVolumeBasedYield) {
+      if (targetUom === "l" || targetUom === "liter") {
+        return `${(Math.abs(diff) / 1000).toFixed(2)} L`;
+      }
+      return `${Math.abs(diff).toFixed(diff % 1 === 0 ? 0 : 1)} ml`;
+    }
+    return `${Math.abs(diff).toFixed(diff % 1 === 0 ? 0 : 1)} ${this.formYieldUom}`;
+  }
+
+  get isYieldExceeded(): boolean {
+    return this.totalAddedYieldNormalized > this.targetYieldNormalized && this.targetYieldNormalized > 0;
+  }
+
+  get isYieldMatched(): boolean {
+    return Math.abs(this.totalAddedYieldNormalized - this.targetYieldNormalized) < 0.001 && this.targetYieldNormalized > 0;
+  }
+
+  get yieldProgressPercentage(): number {
+    const target = this.targetYieldNormalized;
+    if (target <= 0) return 0;
+    const pct = (this.totalAddedYieldNormalized / target) * 100;
+    return Math.min(Math.max(pct, 0), 100);
+  }
+
+  get yieldActualPercentage(): number {
+    const target = this.targetYieldNormalized;
+    if (target <= 0) return 0;
+    return (this.totalAddedYieldNormalized / target) * 100;
+  }
+
+  // Batch Yield Production Calculator
+  get batchMultiplier(): number {
+    const base = Number(this.formYieldQuantity) || 1;
+    const target = Number(this.calculatorTargetBatch) || base;
+    return target > 0 && base > 0 ? target / base : 1;
+  }
+
+  get scaledIngredients(): Array<{
+    name: string;
+    variant: string;
+    baseQty: number;
+    scaledQty: number;
+    uom: string;
+    scaledQtyDisplay: string;
+    unitCost: number;
+    scaledLineCost: number;
+  }> {
+    const mult = this.batchMultiplier;
+    return this.formIngredients
+      .filter(ing => ing.productId > 0 || Number(ing.qty) > 0)
+      .map(ing => {
+        const baseQty = Number(ing.qty) || 0;
+        const scaledQty = baseQty * mult;
+        const unitCost = Number(ing.unitCost) || 0;
+        const scaledLineCost = scaledQty * unitCost;
+
+        let scaledQtyDisplay = `${scaledQty.toFixed(scaledQty % 1 === 0 ? 0 : 2)} ${ing.uom}`;
+        if (ing.uom === 'g' && scaledQty >= 1000) {
+          scaledQtyDisplay = `${(scaledQty / 1000).toFixed(2)} kg (${scaledQty.toFixed(0)} g)`;
+        } else if (ing.uom === 'ml' && scaledQty >= 1000) {
+          scaledQtyDisplay = `${(scaledQty / 1000).toFixed(2)} L (${scaledQty.toFixed(0)} ml)`;
+        }
+
+        return {
+          name: ing.productName || `Product #${ing.productId}`,
+          variant: ing.variant || '',
+          baseQty,
+          scaledQty,
+          uom: ing.uom,
+          scaledQtyDisplay,
+          unitCost,
+          scaledLineCost
+        };
+      });
+  }
+
+  get totalScaledBatchCost(): number {
+    return this.scaledIngredients.reduce((sum, item) => sum + item.scaledLineCost, 0);
+  }
+
+  get totalScaledBatchRevenue(): number {
+    const targetQty = Number(this.calculatorTargetBatch) || 0;
+    const price = Number(this.formTargetPrice) || 0;
+    return targetQty * price;
+  }
+
+  get totalScaledBatchProfit(): number {
+    return this.totalScaledBatchRevenue - this.totalScaledBatchCost;
+  }
+
+  setPresetBatch(count: number): void {
+    this.calculatorTargetBatch = count;
   }
 
   // Steps Actions

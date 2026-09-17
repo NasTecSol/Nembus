@@ -356,6 +356,8 @@
     "LATEST_SALE_PRICE": "أحدث سعر بيع",
     "IS_SALE_ITEM": "هل هو عنصر مبيعات؟",
     "IS_PURCHASE_ITEM": "هل هو عنصر شراء؟",
+    "TRACK_INVENTORY": "تتبع المخزون",
+    "RECIPE": "الوصفة",
     "SALE_PRICE_TYPE": "نوع سعر البيع",
     "PRICING_UNIT": "وحدة التسعير",
     "CHOOSE": "اختر",
