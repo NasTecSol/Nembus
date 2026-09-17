@@ -9,6 +9,7 @@ import { PriceComponent } from "./components/price/price.component";
 import { Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { PackagingComponent } from "./components/packaging/packaging.component";
+import { RecipeDetailComponent } from "./components/recipe-detail/recipe-detail.component";
 import { AddProductService } from "../../../../core/services/add-product.service";
 import { Subscription } from "rxjs";
 
@@ -21,6 +22,7 @@ import { Subscription } from "rxjs";
     TranslateModule,
     ItemDetailComponent,
     InventoryDetailComponent,
+    RecipeDetailComponent,
     TaxInfoComponent,
     PriceComponent,
     PackagingComponent,
@@ -28,28 +30,22 @@ import { Subscription } from "rxjs";
   templateUrl: "./add-product.component.html",
 })
 export class AddProductComponent implements OnInit, OnDestroy {
-  private readonly tabsWithVariants: string[] = [
+  private hasVariantsSub?: Subscription;
+  private trackInventorySub?: Subscription;
+
+  public roleTabs: string[] = [
     "Item Details",
     "Tax Info",
     "Product Variants",
     "Inventory Details",
     "Prices",
   ];
-  private readonly tabsWithoutVariants: string[] = [
-    "Item Details",
-    "Tax Info",
-    "Inventory Details",
-    "Prices",
-  ];
-
-  private hasVariantsSub?: Subscription;
-
-  public roleTabs: string[] = [...this.tabsWithVariants];
   public roleActiveTab: string = "Item Details";
   tabTranslationMap: Record<string, string> = {
     "Item Details": "INVENTORY.ITEM_DETAILS",
     "Dimensions": "INVENTORY.DIMENSIONS",
     "Inventory Details": "INVENTORY.INVENTORY_DETAILS",
+    "Recipe": "INVENTORY.RECIPE",
     "Tax Info": "INVENTORY.TAX_INFO",
     "WholeSale & UoM": "INVENTORY.WHOLESALE_UOM",
     "Product Variants": "INVENTORY.PRODUCT_VARIANTS",
@@ -63,20 +59,39 @@ export class AddProductComponent implements OnInit, OnDestroy {
   ) { }
 
   ngOnInit(): void {
-    this.updateTabs(this.addProductService.getHasVariants());
+    this.updateTabs();
     this.hasVariantsSub = this.addProductService
       .getHasVariants$()
-      .subscribe((hasVariants) => this.updateTabs(hasVariants));
+      .subscribe(() => this.updateTabs());
+    this.trackInventorySub = this.addProductService
+      .getTrackInventory$()
+      .subscribe(() => this.updateTabs());
   }
 
   ngOnDestroy(): void {
     this.hasVariantsSub?.unsubscribe();
+    this.trackInventorySub?.unsubscribe();
   }
 
-  private updateTabs(hasVariants: boolean): void {
-    this.roleTabs = hasVariants
-      ? [...this.tabsWithVariants]
-      : [...this.tabsWithoutVariants];
+  private updateTabs(): void {
+    const hasVariants = this.addProductService.getHasVariants();
+    const trackInventory = this.addProductService.getTrackInventory();
+
+    const tabs: string[] = ["Item Details", "Tax Info"];
+
+    if (hasVariants) {
+      tabs.push("Product Variants");
+    }
+
+    if (trackInventory) {
+      tabs.push("Inventory Details");
+    } else {
+      tabs.push("Recipe");
+    }
+
+    tabs.push("Prices");
+
+    this.roleTabs = tabs;
 
     if (!this.roleTabs.includes(this.roleActiveTab)) {
       this.roleActiveTab = this.roleTabs[0];

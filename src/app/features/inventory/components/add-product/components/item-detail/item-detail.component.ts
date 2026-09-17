@@ -185,6 +185,15 @@ export class ItemDetailComponent implements OnInit {
     return this.addProductService.getPayload().is_purchasable;
   }
 
+  onTrackInventoryChange(event: Event) {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.addProductService.setField('track_inventory', checked);
+  }
+
+  get trackInventory(): boolean {
+    return this.addProductService.getPayload().track_inventory ?? true;
+  }
+
 
   onUomChange(value: string) {
     const uomId = Number(value);

@@ -394,6 +394,8 @@
     "LATEST_SALE_PRICE": "Latest Sale Price",
     "IS_SALE_ITEM": "Is Sale Item?",
     "IS_PURCHASE_ITEM": "Is Purchase Item?",
+    "TRACK_INVENTORY": "Track Inventory",
+    "RECIPE": "Recipe",
     "SALE_PRICE_TYPE": "Sale Price Type",
     "PRICING_UNIT": "Pricing Unit",
     "CHOOSE": "Choose",
