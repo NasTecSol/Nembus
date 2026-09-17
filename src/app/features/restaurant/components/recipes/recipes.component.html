@@ -69,7 +69,7 @@
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Avg. Prod. Cost</span>
           <span class="material-icons text-[var(--color-selectedobj)] text-lg">payments</span>
         </div>
-        <h3 class="text-2xl font-extrabold text-slate-900 mt-3">${{ averageCost.toFixed(2) }}</h3>
+        <h3 class="text-2xl font-extrabold text-slate-900 mt-3">SAR {{ averageCost.toFixed(2) }}</h3>
       </div>
 
       <!-- Pending Drafts -->
@@ -148,9 +148,9 @@
                   </span>
                 </td>
                 <!-- Est. Prod. Cost -->
-                <td class="px-6 py-4 text-slate-900 font-bold">${{ recipe.cost.toFixed(2) }}</td>
+                <td class="px-6 py-4 text-slate-900 font-bold">SAR {{ recipe.cost.toFixed(2) }}</td>
                 <!-- Selling Price -->
-                <td class="px-6 py-4 text-emerald-700 font-bold">${{ recipe.price.toFixed(2) }}</td>
+                <td class="px-6 py-4 text-emerald-700 font-bold">SAR {{ recipe.price.toFixed(2) }}</td>
                 <!-- Status -->
                 <td class="px-6 py-4">
                   <span [class]="recipe.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-slate-100 text-slate-500 border-slate-200'"
@@ -394,6 +394,65 @@
             </button>
           </div>
 
+          <!-- Live Weight & Yield Balance Tracker Banner -->
+          <div class="p-4 rounded-xl border transition-all duration-200"
+               [ngClass]="{
+                 'bg-teal-50/80 border-teal-200': !isYieldExceeded && !isYieldMatched,
+                 'bg-emerald-50/80 border-emerald-300': isYieldMatched,
+                 'bg-amber-50/80 border-amber-300': isYieldExceeded
+               }">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="h-9 w-9 rounded-lg flex items-center justify-center shrink-0"
+                     [ngClass]="{
+                       'bg-teal-100 text-teal-700': !isYieldExceeded && !isYieldMatched,
+                       'bg-emerald-100 text-emerald-700': isYieldMatched,
+                       'bg-amber-100 text-amber-700': isYieldExceeded
+                     }">
+                  <span class="material-icons text-lg">
+                    {{ isYieldMatched ? 'check_circle' : (isYieldExceeded ? 'scale' : 'balance') }}
+                  </span>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-bold text-slate-800">
+                      Target Yield: <span class="font-extrabold text-slate-900">{{ formYieldQuantity }} {{ formYieldUom }}</span>
+                    </span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                          [ngClass]="{
+                            'bg-teal-200/70 text-teal-900': !isYieldExceeded && !isYieldMatched,
+                            'bg-emerald-200 text-emerald-950': isYieldMatched,
+                            'bg-amber-200 text-amber-950': isYieldExceeded
+                          }">
+                      {{ yieldActualPercentage | number:'1.0-1' }}% of target
+                    </span>
+                  </div>
+                  <p class="text-[11px] text-slate-600 mt-0.5">
+                    Added: <span class="font-bold text-slate-800">{{ totalAddedYieldDisplay }}</span>
+                    <span *ngIf="!isYieldMatched && !isYieldExceeded"> • Remaining: <span class="font-bold text-teal-700">{{ remainingYieldDisplay }}</span> left</span>
+                    <span *ngIf="isYieldMatched" class="text-emerald-700 font-bold"> • Target yield matched!</span>
+                    <span *ngIf="isYieldExceeded" class="text-amber-700 font-bold"> • ({{ remainingYieldDisplay }} over target yield)</span>
+                  </p>
+                </div>
+              </div>
+
+              <div class="text-right flex sm:flex-col items-center sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200/60">
+                <span class="text-[10px] uppercase font-bold text-slate-400">Total Batch Weight</span>
+                <span class="text-sm font-black text-slate-800">{{ totalAddedYieldDisplay }}</span>
+              </div>
+            </div>
+
+            <!-- Progress Track -->
+            <div class="w-full bg-slate-200/80 rounded-full h-2 mt-3 overflow-hidden">
+              <div class="h-2 rounded-full transition-all duration-300"
+                   [style.width.%]="yieldProgressPercentage"
+                   [ngClass]="{
+                     'bg-gradient-to-r from-teal-500 to-emerald-500': !isYieldExceeded,
+                     'bg-gradient-to-r from-amber-500 to-amber-600': isYieldExceeded
+                   }"></div>
+            </div>
+          </div>
+
           <!-- BOM Grid Table -->
           <div class="overflow-x-auto">
             <table class="w-full border-collapse text-left text-xs">
@@ -458,14 +517,14 @@
                     <!-- Unit Cost Input -->
                     <td class="p-2">
                       <div class="relative flex items-center">
-                        <span class="absolute left-2 text-[10px] text-slate-400">$</span>
+                        <span class="absolute left-2 text-[10px] font-bold text-slate-400">SAR</span>
                         <input type="number" step="0.001" min="0" [(ngModel)]="ing.unitCost"
-                          class="w-full rounded-lg border border-slate-200 pl-4.5 pr-2 py-1.5 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] font-semibold text-slate-800" />
+                          class="w-full rounded-lg border border-slate-200 pl-8 pr-2 py-1.5 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] font-semibold text-slate-800 text-xs text-right" />
                       </div>
                     </td>
                     <!-- Total Cost calculated -->
                     <td class="p-2 font-bold text-slate-900 text-right pr-3">
-                      ${{ (ing.qty * ing.unitCost).toFixed(2) }}
+                      SAR {{ (ing.qty * ing.unitCost).toFixed(2) }}
                     </td>
                     <!-- Action Delete -->
                     <td class="p-2 text-center">
@@ -486,8 +545,8 @@
               <span class="text-xs text-slate-400">({{ formIngredients.length }} line items)</span>
             </div>
             <div class="text-right">
-              <span class="text-base font-extrabold text-[var(--color-selectedobj)]">${{ totalIngredientCost.toFixed(2) }}</span>
-              <div class="text-[11px] text-slate-400">(${{ costPerPortion.toFixed(2) }} / {{ formYieldUom.toLowerCase() }})</div>
+              <span class="text-base font-extrabold text-[var(--color-selectedobj)]">SAR {{ totalIngredientCost.toFixed(2) }}</span>
+              <div class="text-[11px] text-slate-400">(SAR {{ costPerPortion.toFixed(2) }} / {{ formYieldUom.toLowerCase() }})</div>
             </div>
           </div>
         </div>
@@ -534,64 +593,193 @@
         </div>
       </div>
 
-      <!-- Right Column: Cost Analysis & Stats -->
+      <!-- Right Column: Cost Analysis & Batch Yield Calculator -->
       <div class="lg:col-span-1 space-y-6">
         
-        <!-- Cost Analysis Summary Card (Teal dynamic gradient) -->
-        <div class="bg-gradient-to-br from-teal-500 to-emerald-600 text-white rounded-2xl p-6 shadow-md space-y-6 relative overflow-hidden">
-          <div class="absolute -right-10 -bottom-10 h-32 w-32 bg-white/5 rounded-full blur-2xl"></div>
-          
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-100 bg-white/10 px-2 py-0.5 rounded">COST ANALYSIS SUMMARY</span>
-            <p class="text-xs text-emerald-100/90 mt-2.5">Total Batch Production Cost</p>
-            <div class="flex items-baseline mt-1">
-              <span class="text-3xl font-black">${{ totalIngredientCost.toFixed(2) }}</span>
-            </div>
-            <div class="text-xs text-emerald-100/90 mt-1 font-semibold flex items-center gap-1">
-              <span>Cost per {{ formYieldUom.toLowerCase() }}:</span>
-              <span class="bg-white/20 px-1.5 py-0.5 rounded text-white font-bold">${{ costPerPortion.toFixed(2) }}</span>
-            </div>
-          </div>
-
-          <div class="space-y-4 pt-4 border-t border-white/15">
-            <!-- Target Selling Price -->
-            <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-emerald-100 mb-2">Target Selling Price</label>
-              <div class="relative flex items-center text-slate-800">
-                <span class="absolute left-3.5 text-sm font-semibold text-slate-400">$</span>
-                <input type="number" step="0.01" [(ngModel)]="formTargetPrice"
-                  class="w-full rounded-lg border-0 bg-white pl-8 pr-3.5 py-2.5 text-sm font-bold focus:ring-2 focus:ring-emerald-400 focus:outline-none" />
-              </div>
-            </div>
-
-            <!-- Margin indicators -->
-            <div class="grid grid-cols-2 gap-4">
-              <div class="bg-white/10 rounded-xl p-3">
-                <span class="text-[10px] font-bold text-emerald-100 uppercase tracking-wider">Estimated Margin</span>
-                <p class="text-lg font-black mt-0.5">${{ estimatedMarginPerPortion.toFixed(2) }}</p>
-              </div>
-              <div class="bg-white/10 rounded-xl p-3">
-                <span class="text-[10px] font-bold text-emerald-100 uppercase tracking-wider">Margin %</span>
-                <p class="text-lg font-black mt-0.5">
-                  {{ marginPercentage.toFixed(1) }}%
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Alert Badge -->
-          <div [class]="(formTargetPrice > 0 && marginPercentage >= 55)
-                  ? 'bg-emerald-400/20 border-emerald-300 text-white'
-                  : 'bg-rose-400/20 border-rose-300 text-rose-100'"
-               class="border rounded-lg px-3.5 py-2.5 text-xs font-bold text-center flex items-center justify-center gap-1.5">
-            <span class="material-icons text-sm">
-              {{ (formTargetPrice > 0 && marginPercentage >= 55) ? 'check_circle' : 'warning' }}
-            </span>
-            {{ (formTargetPrice > 0 && marginPercentage >= 55) 
-                ? 'Margin is within healthy range (Target >55%)' 
-                : 'Margin is below target range (Target >55%)' }}
-          </div>
+        <!-- Card Mode Switcher Tabs -->
+        <div class="bg-slate-100 p-1 rounded-xl flex items-center gap-1 border border-slate-200/80">
+          <button type="button" (click)="rightColMode = 'analysis'"
+            [class]="rightColMode === 'analysis' ? 'bg-white text-slate-800 shadow-xs font-bold' : 'text-slate-500 hover:text-slate-700 font-medium'"
+            class="flex-1 py-1.5 px-3 rounded-lg text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+            <span class="material-icons text-sm text-teal-600">insights</span>
+            Cost Analysis
+          </button>
+          <button type="button" (click)="rightColMode = 'yield_calculator'"
+            [class]="rightColMode === 'yield_calculator' ? 'bg-white text-slate-800 shadow-xs font-bold' : 'text-slate-500 hover:text-slate-700 font-medium'"
+            class="flex-1 py-1.5 px-3 rounded-lg text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+            <span class="material-icons text-sm text-[var(--color-selectedobj)]">calculate</span>
+            Yield Scaler
+          </button>
         </div>
+
+        @if (rightColMode === 'analysis') {
+          <!-- Cost Analysis Summary Card (Teal dynamic gradient) -->
+          <div class="bg-gradient-to-br from-teal-500 to-emerald-600 text-white rounded-2xl p-6 shadow-md space-y-6 relative overflow-hidden">
+            <div class="absolute -right-10 -bottom-10 h-32 w-32 bg-white/5 rounded-full blur-2xl"></div>
+            
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-100 bg-white/10 px-2 py-0.5 rounded">COST ANALYSIS SUMMARY</span>
+              <p class="text-xs text-emerald-100/90 mt-2.5">Total Batch Production Cost</p>
+              <div class="flex items-baseline mt-1">
+                <span class="text-3xl font-black">SAR {{ totalIngredientCost.toFixed(2) }}</span>
+              </div>
+              <div class="text-xs text-emerald-100/90 mt-1 font-semibold flex items-center gap-1">
+                <span>Cost per {{ formYieldUom.toLowerCase() }}:</span>
+                <span class="bg-white/20 px-1.5 py-0.5 rounded text-white font-bold">SAR {{ costPerPortion.toFixed(2) }}</span>
+              </div>
+            </div>
+
+            <!-- Yield & Batch Metrics -->
+            <div class="p-3 bg-white/10 rounded-xl border border-white/10 space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-emerald-100">Target Output:</span>
+                <span class="font-bold text-white">{{ formYieldQuantity }} {{ formYieldUom }}</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-emerald-100">Total Added Weight:</span>
+                <span class="font-bold text-white">{{ totalAddedYieldDisplay }}</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-emerald-100">Balance:</span>
+                <span class="font-bold text-white" [ngClass]="{'text-amber-200': isYieldExceeded, 'text-emerald-200': isYieldMatched}">
+                  {{ isYieldMatched ? '100% Matched' : (isYieldExceeded ? '+' + remainingYieldDisplay : remainingYieldDisplay + ' left') }}
+                </span>
+              </div>
+            </div>
+
+            <div class="space-y-4 pt-4 border-t border-white/15">
+              <!-- Target Selling Price -->
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-emerald-100 mb-2">Target Selling Price</label>
+                <div class="relative flex items-center text-slate-800">
+                  <span class="absolute left-3 text-xs font-bold text-slate-400">SAR</span>
+                  <input type="number" step="0.01" [(ngModel)]="formTargetPrice"
+                    class="w-full rounded-lg border-0 bg-white pl-10 pr-3.5 py-2.5 text-sm font-bold focus:ring-2 focus:ring-emerald-400 focus:outline-none" />
+                </div>
+              </div>
+
+              <!-- Margin indicators -->
+              <div class="grid grid-cols-2 gap-4">
+                <div class="bg-white/10 rounded-xl p-3">
+                  <span class="text-[10px] font-bold text-emerald-100 uppercase tracking-wider">Estimated Margin</span>
+                  <p class="text-lg font-black mt-0.5">SAR {{ estimatedMarginPerPortion.toFixed(2) }}</p>
+                </div>
+                <div class="bg-white/10 rounded-xl p-3">
+                  <span class="text-[10px] font-bold text-emerald-100 uppercase tracking-wider">Margin %</span>
+                  <p class="text-lg font-black mt-0.5">
+                    {{ marginPercentage.toFixed(1) }}%
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Alert Badge -->
+            <div [class]="(formTargetPrice > 0 && marginPercentage >= 55)
+                    ? 'bg-emerald-400/20 border-emerald-300 text-white'
+                    : 'bg-rose-400/20 border-rose-300 text-rose-100'"
+                 class="border rounded-lg px-3.5 py-2.5 text-xs font-bold text-center flex items-center justify-center gap-1.5">
+              <span class="material-icons text-sm">
+                {{ (formTargetPrice > 0 && marginPercentage >= 55) ? 'check_circle' : 'warning' }}
+              </span>
+              {{ (formTargetPrice > 0 && marginPercentage >= 55) 
+                  ? 'Margin is within healthy range (Target >55%)' 
+                  : 'Margin is below target range (Target >55%)' }}
+            </div>
+          </div>
+        }
+
+        @if (rightColMode === 'yield_calculator') {
+          <!-- Batch Yield Production Scaler Card -->
+          <div class="bg-slate-900 text-white rounded-2xl p-6 shadow-xl space-y-5 border border-slate-800 relative overflow-hidden">
+            <div class="absolute -right-8 -bottom-8 h-32 w-32 bg-teal-500/10 rounded-full blur-2xl pointer-events-none"></div>
+
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-widest text-teal-400 bg-teal-500/20 px-2 py-0.5 rounded border border-teal-500/30">
+                  BATCH YIELD CALCULATOR
+                </span>
+                <span class="text-[10px] font-bold text-slate-400 bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
+                  Base: {{ formYieldQuantity }} {{ formYieldUom }}
+                </span>
+              </div>
+              <h4 class="text-base font-bold text-white mt-2">Production Scaler</h4>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Scale ingredient quantities for custom target batch sizes (e.g. 100 packets).
+              </p>
+            </div>
+
+            <!-- Target Batch Size Input & Multiplier -->
+            <div class="p-3.5 bg-slate-800/90 rounded-xl border border-slate-700 space-y-3">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                  Target Production Batch ({{ formYieldUom }})
+                </label>
+                <div class="flex items-center gap-2">
+                  <div class="relative flex-1">
+                    <input type="number" min="0.1" step="any" [(ngModel)]="calculatorTargetBatch"
+                      class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm font-bold text-white focus:border-teal-400 focus:outline-none text-center" />
+                  </div>
+                  <div class="px-3 py-2 rounded-lg bg-teal-500/20 border border-teal-500/40 text-teal-300 font-extrabold text-xs whitespace-nowrap">
+                    {{ batchMultiplier | number:'1.1-2' }}x Scale
+                  </div>
+                </div>
+              </div>
+
+              <!-- Quick Preset Buttons -->
+              <div class="flex items-center gap-1.5 flex-wrap pt-1">
+                <span class="text-[10px] text-slate-400 font-semibold uppercase">Presets:</span>
+                <button type="button" (click)="setPresetBatch(10)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-[11px] font-bold text-slate-200 transition-colors cursor-pointer">10 {{ formYieldUom }}</button>
+                <button type="button" (click)="setPresetBatch(50)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-[11px] font-bold text-slate-200 transition-colors cursor-pointer">50 {{ formYieldUom }}</button>
+                <button type="button" (click)="setPresetBatch(100)" class="px-2 py-1 rounded bg-teal-600 hover:bg-teal-500 text-[11px] font-bold text-white transition-colors cursor-pointer shadow-xs">100 {{ formYieldUom }}</button>
+                <button type="button" (click)="setPresetBatch(500)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-[11px] font-bold text-slate-200 transition-colors cursor-pointer">500 {{ formYieldUom }}</button>
+                <button type="button" (click)="setPresetBatch(1000)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-[11px] font-bold text-slate-200 transition-colors cursor-pointer">1000 {{ formYieldUom }}</button>
+              </div>
+            </div>
+
+            <!-- Scaled Ingredients Requirement Breakdown List -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between text-xs font-bold text-slate-300 border-b border-slate-800 pb-1.5">
+                <span>Required Ingredients Breakdown</span>
+                <span class="text-teal-400 font-mono text-[11px]">for {{ calculatorTargetBatch }} {{ formYieldUom }}</span>
+              </div>
+
+              <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                @for (item of scaledIngredients; track $index) {
+                  <div class="p-2.5 rounded-lg bg-slate-800/60 border border-slate-700/60 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0 flex-1">
+                      <div class="font-bold text-slate-200 truncate">{{ item.name }}</div>
+                      <div class="text-[10px] text-slate-400">Base: {{ item.baseQty }} {{ item.uom }} / {{ formYieldQuantity }} {{ formYieldUom }}</div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="font-extrabold text-teal-300 text-xs">{{ item.scaledQtyDisplay }}</div>
+                      <div class="text-[10px] text-slate-400 font-medium">SAR {{ item.scaledLineCost.toFixed(2) }}</div>
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="text-center py-4 text-xs text-slate-500 italic">
+                    Add ingredients to the recipe table to calculate scaled quantities.
+                  </div>
+                }
+              </div>
+            </div>
+
+            <!-- Scaled Batch Financial Summary -->
+            <div class="p-3.5 bg-slate-800/90 rounded-xl border border-slate-700 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-400">Total Scaled Cost:</span>
+                <span class="font-extrabold text-white text-sm">SAR {{ totalScaledBatchCost.toFixed(2) }}</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-400">Projected Revenue:</span>
+                <span class="font-bold text-emerald-400">SAR {{ totalScaledBatchRevenue.toFixed(2) }}</span>
+              </div>
+              <div class="flex items-center justify-between text-xs border-t border-slate-700/80 pt-2 font-bold">
+                <span class="text-slate-300">Est. Batch Gross Profit:</span>
+                <span class="text-teal-300 font-extrabold text-sm">SAR {{ totalScaledBatchProfit.toFixed(2) }}</span>
+              </div>
+            </div>
+          </div>
+        }
 
         <!-- Recipe Stats Card -->
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-4">
@@ -692,11 +880,11 @@
             </div>
             <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
               <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Est. Cost / Unit</span>
-              <span class="text-sm font-bold text-[var(--color-selectedobj)] mt-0.5 block">${{ getRecipeCostPerPortion(selectedRecipe).toFixed(2) }}</span>
+              <span class="text-sm font-bold text-[var(--color-selectedobj)] mt-0.5 block">SAR {{ getRecipeCostPerPortion(selectedRecipe).toFixed(2) }}</span>
             </div>
             <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
               <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Target Selling Price</span>
-              <span class="text-sm font-bold text-emerald-700 mt-0.5 block">${{ selectedRecipe.price.toFixed(2) }}</span>
+              <span class="text-sm font-bold text-emerald-700 mt-0.5 block">SAR {{ selectedRecipe.price.toFixed(2) }}</span>
             </div>
           </div>
 
@@ -736,8 +924,8 @@
                       </td>
                       <td class="px-3 py-2.5 text-center font-bold text-slate-700">{{ ing.qty }}</td>
                       <td class="px-3 py-2.5 text-center font-semibold text-slate-500 uppercase">{{ ing.uom }}</td>
-                      <td class="px-3 py-2.5 text-right font-medium text-slate-600">${{ ing.unitCost.toFixed(2) }}</td>
-                      <td class="px-3 py-2.5 text-right font-bold text-slate-900">${{ (ing.qty * ing.unitCost).toFixed(2) }}</td>
+                      <td class="px-3 py-2.5 text-right font-medium text-slate-600">SAR {{ ing.unitCost.toFixed(2) }}</td>
+                      <td class="px-3 py-2.5 text-right font-bold text-slate-900">SAR {{ (ing.qty * ing.unitCost).toFixed(2) }}</td>
                     </tr>
                   }
                 </tbody>
@@ -745,7 +933,7 @@
                   <tr class="bg-slate-50/80 font-bold text-slate-800 border-t border-slate-100">
                     <td colspan="5" class="px-3 py-2.5 text-right">Total Production Formulation Cost:</td>
                     <td class="px-3 py-2.5 text-right text-[var(--color-selectedobj)] font-extrabold text-sm">
-                      ${{ getRecipeIngredientsCost(selectedRecipe).toFixed(2) }}
+                      SAR {{ getRecipeIngredientsCost(selectedRecipe).toFixed(2) }}
                     </td>
                   </tr>
                 </tfoot>

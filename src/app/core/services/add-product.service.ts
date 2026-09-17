@@ -37,6 +37,7 @@ export class AddProductService {
   private variantAttributes$ = new BehaviorSubject<string[]>([]);
   private productVariants$ = new BehaviorSubject<any[]>([]);
   private hasVariants$ = new BehaviorSubject<boolean>(true);
+  private trackInventory$ = new BehaviorSubject<boolean>(true);
 
   constructor(private http: HttpClient) {}
 
@@ -44,6 +45,9 @@ export class AddProductService {
     this.productPayload[key] = value;
     if (key === "has_variants") {
       this.hasVariants$.next(!!value);
+    }
+    if (key === "track_inventory") {
+      this.trackInventory$.next(!!value);
     }
   }
 
@@ -57,6 +61,14 @@ export class AddProductService {
 
   getHasVariants() {
     return this.hasVariants$.getValue();
+  }
+
+  getTrackInventory$() {
+    return this.trackInventory$.asObservable();
+  }
+
+  getTrackInventory() {
+    return this.trackInventory$.getValue();
   }
 
   submitProduct() {
