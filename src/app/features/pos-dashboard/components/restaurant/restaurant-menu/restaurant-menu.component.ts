@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -6,6 +6,7 @@ import { Store } from '@ngxs/store';
 import { ToastrService } from 'ngx-toastr';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { RestaurantApiService, MenuCategory, MenuItem, MenuItemModifier, MenuModifierGroup, ComboComponent, MenuItemDetails } from '../../../../../core/services/restaurant-api.service';
+import { Subscription } from 'rxjs';
 import { StoreService } from '../../../../../core/services/store.service';
 import { ModifierSheetComponent } from '../modifier-sheet/modifier-sheet.component';
 import { RestaurantOrderPanelComponent } from '../restaurant-order-panel/restaurant-order-panel.component';
@@ -21,7 +22,7 @@ import { RestaurantOrderState } from '../../../../../core/store/restaurant/resta
   imports: [CommonModule, FormsModule, ModifierSheetComponent, RestaurantOrderPanelComponent, TranslateModule],
   templateUrl: './restaurant-menu.component.html'
 })
-export class RestaurantMenuComponent implements OnInit {
+export class RestaurantMenuComponent implements OnInit, OnDestroy {
   public categories: MenuCategory[] = [];
   public selectedCategory: number = 0; // 0 = All
   public menuItems: MenuItem[] = [];
@@ -29,6 +30,7 @@ export class RestaurantMenuComponent implements OnInit {
   public isLoading: boolean = true;
   public storeId: number = 0;
   public isCartVisible: boolean = true;
+  private storeSub?: Subscription;
 
   // Modifier sheet state
   public showModifierSheet: boolean = false;
@@ -61,8 +63,17 @@ export class RestaurantMenuComponent implements OnInit {
       }
     });
 
-    this.loadCategories();
-    this.loadMenuItems();
+    this.storeSub = this.storeService.storeData$.subscribe((storeData) => {
+      if (storeData && storeData.id) {
+        this.storeId = storeData.id;
+      }
+      this.loadCategories();
+      this.loadMenuItems();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.storeSub?.unsubscribe();
   }
 
   loadCategories(): void {

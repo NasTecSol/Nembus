@@ -1,8 +1,10 @@
-import { Component, OnInit } from "@angular/core";
+import { Component, OnInit, OnDestroy } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
+import { Subscription } from "rxjs";
 import { RestaurantApiService } from "../../../../core/services/restaurant-api.service";
+import { StoreService } from "../../../../core/services/store.service";
 
 interface OrderItem {
   name: string;
@@ -43,7 +45,7 @@ interface Store {
   imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: "./table-management.component.html",
 })
-export class TableManagementComponent implements OnInit {
+export class TableManagementComponent implements OnInit, OnDestroy {
   // Navigation & View Toggles
   public activeTab: "list" | "floor" = "list";
   public showForm: boolean = false;
@@ -84,16 +86,30 @@ export class TableManagementComponent implements OnInit {
   public formIsActive: boolean = true;
   public formErrors: { number?: string; name?: string; capacity?: string } = {};
 
-  // Store ID from localStorage
+  // Store ID from localStorage / StoreService
   public storeId: number = 8;
+  private storeSub?: Subscription;
 
-  constructor(private restaurantService: RestaurantApiService) {}
+  constructor(
+    private restaurantService: RestaurantApiService,
+    private storeService: StoreService
+  ) {}
 
   ngOnInit(): void {
-    const storedStoreId = localStorage.getItem("store_id");
-    this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 8;
-    this.selectedStoreId = this.storeId.toString();
-    this.loadTables();
+    this.storeSub = this.storeService.storeData$.subscribe((store) => {
+      if (store && store.id) {
+        this.storeId = Number(store.id);
+      } else {
+        const storedStoreId = localStorage.getItem("store_id");
+        this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 8;
+      }
+      this.selectedStoreId = this.storeId.toString();
+      this.loadTables();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.storeSub?.unsubscribe();
   }
 
   loadTables(): void {
