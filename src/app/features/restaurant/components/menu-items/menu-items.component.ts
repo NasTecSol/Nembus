@@ -1,10 +1,11 @@
-import { Component, OnInit } from "@angular/core";
+import { Component, OnInit, OnDestroy } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
-import { forkJoin, of } from "rxjs";
+import { forkJoin, of, Subscription } from "rxjs";
 import { catchError } from "rxjs/operators";
 import { RestaurantApiService, MenuCategory } from "../../../../core/services/restaurant-api.service";
+import { StoreService } from "../../../../core/services/store.service";
 
 interface MenuItem {
   id: number;
@@ -47,7 +48,7 @@ interface RecipeReference {
   imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: "./menu-items.component.html",
 })
-export class MenuItemsComponent implements OnInit {
+export class MenuItemsComponent implements OnInit, OnDestroy {
   // Navigation & Page State
   public showForm: boolean = false;
   public isEditing: boolean = false;
@@ -101,27 +102,42 @@ export class MenuItemsComponent implements OnInit {
   public filteredItems: MenuItem[] = [];
   public paginatedItems: MenuItem[] = [];
   
-  // Store & Organization ID from localStorage
+  // Store & Organization ID from localStorage / StoreService
   public storeId: number = 8;
   public organizationId: number = 1;
+  private storeSub?: Subscription;
 
-  constructor(private restaurantService: RestaurantApiService) {}
+  constructor(
+    private restaurantService: RestaurantApiService,
+    private storeService: StoreService
+  ) {}
 
   ngOnInit(): void {
-    const storedStoreId = localStorage.getItem("store_id");
-    this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 8;
+    this.storeSub = this.storeService.storeData$.subscribe((store) => {
+      if (store && store.id) {
+        this.storeId = Number(store.id);
+        this.organizationId = (store as any).organization_id || 1;
+      } else {
+        const storedStoreId = localStorage.getItem("store_id");
+        this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 8;
 
-    try {
-      const storeDataStr = localStorage.getItem("store_data");
-      if (storeDataStr) {
-        const storeData = JSON.parse(storeDataStr);
-        this.organizationId = storeData.organization_id || 1;
+        try {
+          const storeDataStr = localStorage.getItem("store_data");
+          if (storeDataStr) {
+            const storeData = JSON.parse(storeDataStr);
+            this.organizationId = storeData.organization_id || 1;
+          }
+        } catch (e) {
+          this.organizationId = 1;
+        }
       }
-    } catch (e) {
-      this.organizationId = 1;
-    }
 
-    this.loadData();
+      this.loadData();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.storeSub?.unsubscribe();
   }
 
   loadData(): void {

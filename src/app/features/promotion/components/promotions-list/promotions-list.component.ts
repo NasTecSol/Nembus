@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { Component, OnInit, HostListener, ElementRef } from "@angular/core";
+import { Component, OnInit, OnDestroy, HostListener, ElementRef } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
 import { HttpClient } from "@angular/common/http";
 import { DiscountOffersComponent } from "../discount-offers/discount-offers.component";
@@ -10,6 +10,8 @@ import { Router } from "@angular/router";
 import { environment } from "../../../../../environments/environment";
 import { FormsModule } from "@angular/forms";
 import { ToastyService } from "../../../../core/services/toasty.service";
+import { StoreService } from "../../../../core/services/store.service";
+import { Subscription } from "rxjs";
 
 @Component({
   selector: "app-list",
@@ -20,9 +22,9 @@ import { ToastyService } from "../../../../core/services/toasty.service";
   ],
   templateUrl: "./promotions-list.component.html",
 })
-export class PromotionsListComponent implements OnInit {
+export class PromotionsListComponent implements OnInit, OnDestroy {
   private baseUrl = environment.baseUrl;
-
+  private storeSub?: Subscription;
 
   public promotions: any[] = [];
   public searchQuery: string = "";
@@ -84,6 +86,7 @@ export class PromotionsListComponent implements OnInit {
   constructor(
     private router: Router,
     private http: HttpClient,
+    private storeService: StoreService,
     private toasty: ToastyService,
     private elementRef: ElementRef
   ) {}
@@ -103,28 +106,38 @@ export class PromotionsListComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.getPromotions();
+    this.storeSub = this.storeService.storeData$.subscribe((store) => {
+      this.getPromotions(store);
+    });
   }
 
-  getPromotions(): void {
-  const storeData = JSON.parse(localStorage.getItem('store_data') || '{}');
+  ngOnDestroy(): void {
+    this.storeSub?.unsubscribe();
+  }
 
-  this.http
-    .get<any>(`${this.baseUrl}/api/promotions`, {
-      params: {
-        organization_id: storeData.organization_id
-      }
-    })
-    .subscribe({
-      next: (res) => {
-        this.promotions = res.data;
-        this.autoDeactivateExpiredPromotions();
-      },
-      error: (err) => {
-        console.error('Error fetching promotions:', err);
-        this.toasty.error("Failed to load promotions.", "Error");
-      }
-    });
+  getPromotions(store?: any): void {
+    let orgId = store?.organization_id;
+    if (!orgId) {
+      const storeData = JSON.parse(localStorage.getItem('store_data') || '{}');
+      orgId = storeData?.organization_id || 1;
+    }
+
+    this.http
+      .get<any>(`${this.baseUrl}/api/promotions`, {
+        params: {
+          organization_id: orgId
+        }
+      })
+      .subscribe({
+        next: (res) => {
+          this.promotions = res.data;
+          this.autoDeactivateExpiredPromotions();
+        },
+        error: (err) => {
+          console.error('Error fetching promotions:', err);
+          this.toasty.error("Failed to load promotions.", "Error");
+        }
+      });
   }
 
   isPromotionExpired(promotion: any): boolean {

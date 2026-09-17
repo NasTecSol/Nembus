@@ -355,9 +355,45 @@ export class RestaurantApiService {
     );
   }
 
+  /** GET RECIPE BY ID */
+  getRecipeById(id: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/recipes/${id}`).pipe(
+      map(res => res?.data || res),
+      catchError(err => {
+        console.error(`Error fetching recipe ${id}:`, err);
+        return of(null);
+      })
+    );
+  }
+
   /** CREATE RECIPE */
   createRecipe(recipe: any): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/recipes`, recipe);
+  }
+
+  /** UPDATE RECIPE */
+  updateRecipe(id: number, recipe: any): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/recipes/${id}`, recipe);
+  }
+
+  /** DELETE RECIPE */
+  deleteRecipe(id: number): Observable<any> {
+    return this.http.delete<any>(`${this.apiUrl}/recipes/${id}`);
+  }
+
+  /** GET UOMS */
+  getUoms(): Observable<any[]> {
+    const base = this.apiUrl.replace('/api/restaurant', '');
+    return this.http.get<any>(`${base}/api/uoms`).pipe(
+      map(res => {
+        const data = res?.data !== undefined ? res.data : res;
+        return Array.isArray(data) ? data : [];
+      }),
+      catchError(err => {
+        console.error('Error fetching UOMs in RestaurantApiService:', err);
+        return of([]);
+      })
+    );
   }
 
   /** GET PRODUCT CATALOG */

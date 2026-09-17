@@ -1,10 +1,12 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 import { PurchaseOrderService } from '../../../../core/services/purchase-order.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { StoreService } from '../../../../core/services/store.service';
 
 export interface PurchaseOrderLineItem {
   id?: number;
@@ -102,16 +104,31 @@ export class PoListComponent implements OnInit {
   public currentPage: number = 1;
   public pageSize: number = 25;
 
+  private storeSub?: Subscription;
+
   constructor(
     private router: Router,
     private poService: PurchaseOrderService,
+    private storeService: StoreService,
     private toasty: ToastyService
   ) {}
 
   ngOnInit(): void {
-    this.initSessionData();
-    this.loadSuppliersAndStores();
-    this.loadPurchaseOrders();
+    this.storeSub = this.storeService.storeData$.subscribe((store) => {
+      if (store && store.id) {
+        this.storeId = Number(store.id);
+        this.organizationId = (store as any).organization_id || this.organizationId;
+        this.storeName = store.name || this.storeName;
+      } else {
+        this.initSessionData();
+      }
+      this.loadSuppliersAndStores();
+      this.loadPurchaseOrders();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.storeSub?.unsubscribe();
   }
 
   private initSessionData(): void {
@@ -203,7 +220,6 @@ export class PoListComponent implements OnInit {
   }
 
   public loadPurchaseOrders(): void {
-    this.initSessionData();
     this.isLoading = true;
     this.poService.getPurchaseOrders(this.organizationId).subscribe({
       next: (data) => {
