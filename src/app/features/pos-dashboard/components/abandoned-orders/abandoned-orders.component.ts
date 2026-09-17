@@ -38,7 +38,10 @@ import { ExpiredOrderModalComponent } from '../expired-order-modal/expired-order
               #{{ cart.cart_number }}
             </span>
             
-            <div class="shrink-0">
+            <div class="shrink-0 flex items-center gap-1">
+              <span *ngIf="isExchangeCart(cart)" class="bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                {{ 'EXCHANGE' | translate }}
+              </span>
               <span *ngIf="isCartExpired(cart)" class="bg-red-50 text-red-600 border border-red-200 text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                 <i class="fas fa-exclamation-circle text-red-500 text-[9px]"></i> EXPIRED
               </span>
@@ -56,9 +59,9 @@ import { ExpiredOrderModalComponent } from '../expired-order-modal/expired-order
             </div>
             
             <div class="shrink-0 text-right">
-              <span class="text-[10px] text-gray-400 font-medium block leading-none mb-0.5">Total</span>
+              <span class="text-[10px] text-gray-400 font-medium block leading-none mb-0.5">{{ isExchangeCart(cart) && (!cart.total_amount || cart.total_amount == 0) ? 'Credit' : 'Total' }}</span>
               <span class="font-bold text-sm" [ngClass]="isCartExpired(cart) ? 'text-red-600' : 'text-primary'">
-                SAR {{ cart.total_amount | number:'1.2-2' }}
+                SAR {{ getCartTotal(cart) | number:'1.2-2' }}
               </span>
             </div>
           </div>
@@ -152,14 +155,47 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
 
   getCartCustomerName(cart: any): string {
     if (!cart) return '';
+    let meta = cart?.metadata;
+    if (typeof meta === 'string') {
+      try { meta = JSON.parse(meta); } catch { meta = {}; }
+    }
     return (
-      cart?.metadata?.customer_name ||
-      cart?.metadata?.name ||
+      meta?.customer_name ||
+      meta?.name ||
       cart?.customer?.name ||
       cart?.customer_name ||
       cart?.guest_name ||
       (cart?.guest_phone ? `Guest (${cart.guest_phone})` : 'Guest')
     );
+  }
+
+  isExchangeCart(cart: any): boolean {
+    if (!cart) return false;
+    let meta = cart?.metadata;
+    if (typeof meta === 'string') {
+      try { meta = JSON.parse(meta); } catch { meta = {}; }
+    }
+    return !!meta?.is_exchange || (typeof cart?.notes === 'string' && cart.notes.includes('[EXCHANGE]'));
+  }
+
+  getCartTotal(cart: any): number {
+    if (!cart) return 0;
+    let meta = cart?.metadata;
+    if (typeof meta === 'string') {
+      try { meta = JSON.parse(meta); } catch { meta = {}; }
+    }
+    const rawTotal = parseFloat(cart?.total_amount || 0);
+    const returnTotal = parseFloat(meta?.return_total || 0);
+
+    if (this.isExchangeCart(cart)) {
+      if (rawTotal > 0 && returnTotal > 0) {
+        return Math.max(0, Number((rawTotal - returnTotal).toFixed(2)));
+      }
+      if (returnTotal > 0) {
+        return returnTotal;
+      }
+    }
+    return rawTotal;
   }
 
   parseUtcDate(dateStr: string): Date | null {
@@ -292,9 +328,40 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
           guestIdentifier: cart.guest_identifier || '',
         };
 
+        let meta = cart?.metadata;
+        if (typeof meta === 'string') {
+          try { meta = JSON.parse(meta); } catch { meta = {}; }
+        }
+
+        let returnItems: any[] = [];
+        if (meta?.return_items && Array.isArray(meta.return_items)) {
+          returnItems = meta.return_items.map((ritem: any) => ({
+            id: `return_${ritem.product_id}_${Date.now()}_${Math.random()}`,
+            productId: ritem.product_id,
+            product_id: ritem.product_id,
+            product_variant_id: ritem.product_variant_id || null,
+            line_id: ritem.line_id,
+            name: ritem.product_name,
+            price: ritem.unit_price,
+            quantity: ritem.quantity,
+            barcode: ritem.product_sku || '',
+            itemNo: ritem.product_sku || '',
+            isReturn: true,
+            condition: ritem.condition,
+            restock: ritem.restock,
+            returnReason: ritem.reason,
+            originalBillNumber: meta.original_bill_number,
+            originalTransactionId: meta.original_transaction_id,
+            original_transaction_id: meta.original_transaction_id,
+            subtotal: ritem.subtotal,
+            taxAmount: ritem.tax_amount,
+            totalAmount: ritem.total
+          }));
+        }
+
         this.store.dispatch(new SetCartId(cart.id));
         this.store.dispatch(new UpdateCustomerInfo(customerInfo));
-        this.store.dispatch(new LoadCartItems(mappedItems));
+        this.store.dispatch(new LoadCartItems([...mappedItems, ...returnItems]));
         this.cartApi.scheduleCartRefresh(cart.id, this.store);
         
         this.toasty.success(this.translate.instant('POS.TOAST.CART_RESUMED'));

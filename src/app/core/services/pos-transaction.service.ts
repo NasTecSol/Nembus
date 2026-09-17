@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
@@ -324,11 +324,34 @@ export class PosTransactionService {
    * POST /api/pos/returns
    * Process a sales return / refund for a POS transaction
    */
-  async returnTransaction(payloadOrId: any, maybePayload?: any): Promise<any> {
-    const payload = maybePayload !== undefined ? maybePayload : payloadOrId;
+  async returnTransaction(payloadOrId: any, maybePayload?: any, authToken?: string): Promise<any> {
+    let payload: any;
+    let token: string | undefined;
+
+    if (typeof maybePayload === 'string') {
+      payload = payloadOrId;
+      token = maybePayload;
+    } else if (maybePayload !== undefined) {
+      payload = maybePayload;
+      token = authToken;
+    } else {
+      payload = payloadOrId;
+      token = authToken;
+    }
+
+    if (!token) {
+      token = sessionStorage.getItem('supervisor_authorization_token') || undefined;
+    }
+
     const url = `${this.apiUrl}/api/pos/returns`;
-    console.log('🔄 Processing POS return:', url, 'Payload:', payload);
-    const response = await firstValueFrom(this.http.post<any>(url, payload));
+    console.log('🔄 Processing POS return:', url, 'Payload:', payload, 'AuthToken:', token ? '[PRESENT]' : '[NONE]');
+
+    let headers = new HttpHeaders();
+    if (token) {
+      headers = headers.set('X-Authorization-Token', token);
+    }
+
+    const response = await firstValueFrom(this.http.post<any>(url, payload, { headers }));
     return response;
   }
 }

@@ -74,7 +74,11 @@ export class CartState implements NgxsOnInit {
             0
         );
         const returnSubTotal = returnItems.reduce(
-            (sum, item) => sum + (item.price * item.quantity),
+            (sum, item: any) => sum + (item.subtotal !== undefined ? item.subtotal : (item.price * item.quantity)),
+            0
+        );
+        const returnTotal = returnItems.reduce(
+            (sum, item: any) => sum + (item.totalAmount !== undefined ? item.totalAmount : (item.price * item.quantity)),
             0
         );
 
@@ -98,7 +102,7 @@ export class CartState implements NgxsOnInit {
 
         // Tax is calculated ONLY on forward sales (no tax is returned or refunded on return items)
         const taxAmount = Number((Math.max(0, taxableAmount) * 0.15).toFixed(2));
-        const totalAmount = Number((taxableAmount + taxAmount - returnSubTotal).toFixed(2));
+        const totalAmount = Number((taxableAmount + taxAmount - returnTotal).toFixed(2));
 
         stateContext.patchState({
             items,

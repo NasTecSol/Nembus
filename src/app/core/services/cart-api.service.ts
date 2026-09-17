@@ -72,6 +72,9 @@ export class CartApiService {
     phone: string;
     email?: string;
     customerId?: number | string | null;
+    cartType?: string;
+    notes?: string;
+    metadata?: any;
   }): Promise<string> {
     const url = `${this.apiUrl}/api/carts`;
 
@@ -79,7 +82,7 @@ export class CartApiService {
       billing_address: {},
       cart_number: this.buildCartNumber(),
       cart_status: 'active',
-      cart_type: 'standard',
+      cart_type: guest.cartType ?? 'standard',
       cashier_id: this.getCashierId(),
       channel: 'pos',
       coupon_code: '',
@@ -93,9 +96,10 @@ export class CartApiService {
       guest_identifier: `guest-${Date.now()}`,
       guest_phone: guest.phone ?? '',
       metadata: {
-        customer_name: guest.name ?? ''
+        customer_name: guest.name ?? '',
+        ...(guest.metadata || {})
       },
-      notes: '',
+      notes: guest.notes ?? '',
       organization_id: this.getOrganizationId(),
       pos_terminal_id: this.getTerminalId(),
       shipping_address: {},
@@ -164,7 +168,34 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
         const itemsList = res?.data?.items ?? res?.items;
         const currentCart = store.selectSnapshot<CartStateModel>(CartState.selectCart);
         const existingItems = currentCart?.items || [];
-        const returnItems = existingItems.filter((e: any) => e.isReturn);
+        let returnItems = existingItems.filter((e: any) => e.isReturn);
+
+        // If NGXS state lacks return items (e.g. resuming draft/abandoned exchange cart), check cart metadata
+        const cartMetadata = cart.metadata || (res?.data?.cart?.metadata) || (res?.data?.metadata);
+        if (returnItems.length === 0 && cartMetadata?.return_items && Array.isArray(cartMetadata.return_items)) {
+          returnItems = cartMetadata.return_items.map((ritem: any) => ({
+            id: `return_${ritem.product_id}_${Date.now()}_${Math.random()}`,
+            productId: ritem.product_id,
+            product_id: ritem.product_id,
+            product_variant_id: ritem.product_variant_id || null,
+            line_id: ritem.line_id,
+            name: ritem.product_name,
+            price: ritem.unit_price,
+            quantity: ritem.quantity,
+            barcode: ritem.product_sku || '',
+            itemNo: ritem.product_sku || '',
+            isReturn: true,
+            condition: ritem.condition,
+            restock: ritem.restock,
+            returnReason: ritem.reason,
+            originalBillNumber: cartMetadata.original_bill_number,
+            originalTransactionId: cartMetadata.original_transaction_id,
+            original_transaction_id: cartMetadata.original_transaction_id,
+            subtotal: ritem.subtotal,
+            taxAmount: ritem.tax_amount,
+            totalAmount: ritem.total
+          }));
+        }
 
         if (Array.isArray(itemsList)) {
           const mappedItems = itemsList.map((item: any) => {

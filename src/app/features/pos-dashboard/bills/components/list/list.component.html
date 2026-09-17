@@ -97,14 +97,14 @@
                 </td>
                 <td class="px-5 py-3.5">
                   <span [ngClass]="{
-                          'bg-emerald-50 text-emerald-700 border-emerald-100': txn.status.toLowerCase() === 'completed',
-                          'bg-rose-50 text-rose-700 border-rose-100': txn.status.toLowerCase() === 'voided',
-                          'bg-amber-50 text-amber-700 border-amber-100': txn.status.toLowerCase() === 'pending',
-                          'bg-purple-50 text-purple-700 border-purple-100': txn.status.toLowerCase() === 'refunded',
-                          'bg-indigo-50 text-indigo-700 border-indigo-100': txn.status.toLowerCase() === 'partially_refunded'
+                          'bg-emerald-50 text-emerald-700 border-emerald-100': getEffectiveStatus(txn) === 'completed',
+                          'bg-rose-50 text-rose-700 border-rose-100': getEffectiveStatus(txn) === 'voided',
+                          'bg-amber-50 text-amber-700 border-amber-100': getEffectiveStatus(txn) === 'pending',
+                          'bg-purple-50 text-purple-700 border-purple-100': getEffectiveStatus(txn) === 'refunded',
+                          'bg-indigo-50 text-indigo-700 border-indigo-100': getEffectiveStatus(txn) === 'partially_refunded'
                         }"
                         class="px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider border">
-                    {{ 'POS.BILLS.STATUS_' + txn.status.toUpperCase() | translate }}
+                    {{ 'POS.BILLS.STATUS_' + getEffectiveStatus(txn).toUpperCase() | translate }}
                   </span>
                 </td>
             </tr>

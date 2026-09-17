@@ -23,6 +23,17 @@ export interface CartItem {
     isReturn?: boolean;
     returnReason?: string;
     originalBillNumber?: string;
+    originalTransactionId?: number;
+    original_transaction_id?: number;
+    productId?: number;
+    product_id?: number;
+    product_variant_id?: number;
+    line_id?: number;
+    condition?: string;
+    restock?: boolean;
+    subtotal?: number;
+    taxAmount?: number;
+    totalAmount?: number;
 }
 
 // Optional: customer info structure
