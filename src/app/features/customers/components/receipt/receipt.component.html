@@ -1,0 +1,151 @@
+<div
+  #receiptContainer
+  style="
+    width: 100%;
+    max-width: 180mm;
+    margin: 0 auto;
+    color: #000;
+    font-family: Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+  "
+>
+  <ng-container *ngIf="transaction">
+    
+    <!-- ── Header ────────────────────────────────────────────── -->
+    <div style="text-align: center; padding-bottom: 8px; border-bottom: 1px dashed #000; margin-bottom: 8px;">
+      <h3 style="font-size: 15px; font-weight: bold; margin: 0 0 2px 0; text-transform: uppercase;">
+        {{ transaction.store_name || ('Store #' + transaction.store_id) }}
+      </h3>
+      <p style="font-size: 11px; margin: 0 0 2px 0; color: #333;">Point of Sale Receipt</p>
+      <p *ngIf="transaction.pos_terminal_name || transaction.pos_terminal_id" style="font-size: 11px; margin: 0; color: #444;">
+        {{ transaction.pos_terminal_name || ('Terminal #' + transaction.pos_terminal_id) }}
+      </p>
+    </div>
+
+    <!-- ── Meta Information ───────────────────────────────────── -->
+    <div style="font-size: 11px; padding-bottom: 8px; margin-bottom: 8px;">
+      <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+        <span style="color: #555;">TXN #:</span>
+        <strong style="font-family: monospace;">{{ transaction.transaction_number }}</strong>
+      </div>
+      <div *ngIf="transaction.sales_order_id" style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+        <span style="color: #555;">Order ID:</span>
+        <span>{{ transaction.sales_order_id }}</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+        <span style="color: #555;">Date:</span>
+        <span>{{ transaction.transaction_date ? (transaction.transaction_date | date:'short') : (transaction.created_at | date:'short') }}</span>
+      </div>
+      <div *ngIf="transaction.cashier_name || transaction.cashier_code || transaction.cashier_id" style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+        <span style="color: #555;">Cashier:</span>
+        <span>{{ transaction.cashier_name || transaction.cashier_code || ('Cashier #' + transaction.cashier_id) }}</span>
+      </div>
+      <div *ngIf="customerName" style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+        <span style="color: #555;">Customer:</span>
+        <strong>{{ customerName }}</strong>
+      </div>
+    </div>
+
+    <!-- ── Items Table ────────────────────────────────────────── -->
+    <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 8px;">
+      <thead>
+        <tr style="border-bottom: 1px solid #000; text-align: left;">
+          <th style="padding: 3px 0; font-weight: bold;">Item</th>
+          <th style="padding: 3px 2px; text-align: center; font-weight: bold;">Qty</th>
+          <th style="padding: 3px 2px; text-align: right; font-weight: bold;">Price</th>
+          <th style="padding: 3px 0; text-align: right; font-weight: bold;">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <ng-container *ngIf="transaction.lines && transaction.lines.length > 0; else singleLineItem">
+          <tr *ngFor="let item of transaction.lines" style="border-bottom: 1px dotted #ccc;">
+            <td style="padding: 4px 0; word-break: break-word;">
+              <div>{{ item.product_name || ('Item #' + (item.product_id || item.id)) }}</div>
+              <div style="font-size: 9px; color: #666;">
+                <span *ngIf="item.product_sku">SKU: {{ item.product_sku }}</span>
+                <span *ngIf="item.product_sku && item.returned_quantity !== undefined && item.returned_quantity !== null"> &bull; </span>
+                <span
+                  *ngIf="item.returned_quantity !== undefined && item.returned_quantity !== null"
+                  [style.color]="item.returned_quantity > 0 ? '#b91c1c' : '#666'"
+                  [style.font-weight]="item.returned_quantity > 0 ? 'bold' : 'normal'"
+                >
+                  Returned: {{ item.returned_quantity }}
+                </span>
+              </div>
+            </td>
+            <td style="padding: 4px 2px; text-align: center; vertical-align: top;">
+              {{ item.quantity || 1 }}
+            </td>
+            <td style="padding: 4px 2px; text-align: right; vertical-align: top; white-space: nowrap;">
+              ${{ (item.unit_price || ((item.line_total || 0) / (item.quantity || 1)) || 0) | number:'1.2-2' }}
+            </td>
+            <td style="padding: 4px 0; text-align: right; vertical-align: top; font-weight: bold; white-space: nowrap;">
+              ${{ (item.line_total || 0) | number:'1.2-2' }}
+            </td>
+          </tr>
+        </ng-container>
+
+        <ng-template #singleLineItem>
+          <tr style="border-bottom: 1px dotted #ccc;">
+            <td style="padding: 4px 0;">Standard Sale</td>
+            <td style="padding: 4px 2px; text-align: center;">1</td>
+            <td style="padding: 4px 2px; text-align: right;">${{ transaction.subtotal | number:'1.2-2' }}</td>
+            <td style="padding: 4px 0; text-align: right; font-weight: bold;">${{ transaction.subtotal | number:'1.2-2' }}</td>
+          </tr>
+        </ng-template>
+      </tbody>
+    </table>
+
+    <!-- ── Totals & Financials ─────────────────────────────────── -->
+    <div style="font-size: 11px; padding-top: 4px;  margin-bottom: 8px;">
+      <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
+        <span>Subtotal:</span>
+        <span>${{ transaction.subtotal | number:'1.2-2' }}</span>
+      </div>
+
+      <div *ngIf="transaction.discount_amount > 0" style="display: flex; justify-content: space-between; margin-bottom: 3px;">
+        <span>Discount:</span>
+        <span>-${{ transaction.discount_amount | number:'1.2-2' }}</span>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
+        <span>Tax:</span>
+        <span>${{ transaction.tax_amount | number:'1.2-2' }}</span>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: bold; padding: 4px 0; border-top: 1px solid #000; border-bottom: 1px solid #000; margin: 4px 0;">
+        <span>TOTAL:</span>
+        <span>${{ transaction.total_amount | number:'1.2-2' }}</span>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; margin-bottom: 3px; padding-top: 2px;">
+        <span>Paid:</span>
+        <span>${{ transaction.amount_paid | number:'1.2-2' }}</span>
+      </div>
+
+      <div *ngIf="transaction.change_given > 0" style="display: flex; justify-content: space-between; margin-bottom: 3px;">
+        <span>Change:</span>
+        <span>${{ transaction.change_given | number:'1.2-2' }}</span>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
+        <span>Status:</span>
+        <strong style="text-transform: uppercase;">{{ transaction.status }}</strong>
+      </div>
+    </div>
+
+    <!-- ── Void Indicator (if applicable) ─────────────────────── -->
+    <div *ngIf="transaction.status === 'voided'" style="text-align: center; color: #000; font-size: 13px; font-weight: bold; border: 1px dashed #000; padding: 4px; margin: 8px 0;">
+      *** VOIDED TRANSACTION ***
+    </div>
+
+    <!-- ── Footer ─────────────────────────────────────────────── -->
+    <div style="text-align: center; margin-top: 12px; padding-top: 8px; border-top: 1px dashed #000; font-size: 11px;">
+      <p style="font-weight: bold; margin: 0 0 2px 0;">Thank you for your business!</p>
+      <p style="font-size: 9px; color: #555; margin: 0;">Please keep this receipt for your records.</p>
+    </div>
+
+  </ng-container>
+</div>
+
