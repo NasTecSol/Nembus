@@ -414,6 +414,20 @@
         <ng-container *ngIf="promotionToView?.promotion_type === 'happy_hour'">
           {{ 'PROMOTIONS_LIST.HAPPY_HOUR' | translate }}
         </ng-container>
+        <ng-container *ngIf="promotionToView?.promotion_type === 'bucket_combo'">
+          <ng-container *ngIf="promotionToView?.action_metadata?.combo_type === 'fixed_price'">
+            {{ promotionToView?.action_metadata?.combo_price }} SAR
+          </ng-container>
+          <ng-container *ngIf="promotionToView?.action_metadata?.combo_type === 'percentage'">
+            {{ promotionToView?.action_metadata?.discount_value }}% {{ 'PROMOTIONS_LIST.OFF' | translate }}
+          </ng-container>
+          <ng-container *ngIf="promotionToView?.action_metadata?.combo_type === 'fixed_discount'">
+            {{ promotionToView?.action_metadata?.discount_value }} SAR {{ 'PROMOTIONS_LIST.OFF' | translate }}
+          </ng-container>
+          <ng-container *ngIf="!promotionToView?.action_metadata?.combo_type">
+            {{ promotionToView?.discount_value ? (promotionToView?.discount_value + ' ' + ('PROMOTIONS_LIST.OFF' | translate)) : 'COMBO' }}
+          </ng-container>
+        </ng-container>
       </h4>
       <p class="text-sm font-semibold opacity-90 capitalize">
         {{ promotionToView?.promotion_type?.replace('_', ' ') || ('PROMOTIONS_LIST.SPECIAL_PROMOTION' | translate) }}
