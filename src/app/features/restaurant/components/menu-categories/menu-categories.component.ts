@@ -1,8 +1,10 @@
-import { Component, OnInit } from "@angular/core";
+import { Component, OnInit, OnDestroy } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
+import { Subscription } from "rxjs";
 import { RestaurantApiService } from "../../../../core/services/restaurant-api.service";
+import { StoreService } from "../../../../core/services/store.service";
 
 interface MenuCategory {
   id: number;
@@ -19,7 +21,7 @@ interface MenuCategory {
   imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: "./menu-categories.component.html",
 })
-export class MenuCategoriesComponent implements OnInit {
+export class MenuCategoriesComponent implements OnInit, OnDestroy {
   public searchTerm: string = "";
   public categories: MenuCategory[] = [];
   public filteredCategories: MenuCategory[] = [];
@@ -28,8 +30,9 @@ export class MenuCategoriesComponent implements OnInit {
   public showForm: boolean = false;
   public isEditing: boolean = false;
 
-  // Store ID from localStorage
+  // Store ID from localStorage / StoreService
   public storeId: number = 8;
+  private storeSub?: Subscription;
 
   // Form properties
   public selectedCategory: MenuCategory | null = null;
@@ -40,12 +43,25 @@ export class MenuCategoriesComponent implements OnInit {
   public formDisplayOrder: number = 1;
   public formIsActive: boolean = true;
 
-  constructor(private restaurantService: RestaurantApiService) {}
+  constructor(
+    private restaurantService: RestaurantApiService,
+    private storeService: StoreService
+  ) {}
 
   ngOnInit(): void {
-    const storedStoreId = localStorage.getItem("store_id");
-    this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 8;
-    this.loadCategories();
+    this.storeSub = this.storeService.storeData$.subscribe((store) => {
+      if (store && store.id) {
+        this.storeId = Number(store.id);
+      } else {
+        const storedStoreId = localStorage.getItem("store_id");
+        this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 8;
+      }
+      this.loadCategories();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.storeSub?.unsubscribe();
   }
 
   loadCategories(): void {

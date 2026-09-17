@@ -26,12 +26,12 @@
           </ol>
         </nav>
         <h2 class="text-2xl font-bold tracking-tight text-slate-900">Recipe Management</h2>
-        <p class="text-slate-500 text-sm mt-0.5">Manage culinary formulations, yield quantities, and production costs.</p>
+        <p class="text-slate-500 text-sm mt-0.5">Manage culinary formulations, yield quantities, ingredient UOMs, and production costs.</p>
       </div>
 
       <!-- Create Button -->
       <button (click)="openAdd()"
-        class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-all shadow-sm">
+        class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-all shadow-sm cursor-pointer">
         <span class="material-icons text-sm">add</span>
         Create New Recipe
       </button>
@@ -47,7 +47,7 @@
         </div>
         <div class="flex items-baseline gap-2 mt-3">
           <h3 class="text-2xl font-extrabold text-slate-900">{{ totalRecipesCount }}</h3>
-          <span class="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-1.5 py-0.5 rounded">+5 this month</span>
+          <span class="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-1.5 py-0.5 rounded">Active & Drafts</span>
         </div>
       </div>
 
@@ -66,7 +66,7 @@
       <!-- Avg Cost / Unit -->
       <div class="bg-white border border-slate-100 rounded-xl p-5 flex flex-col justify-between shadow-sm">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Avg. Cost / Unit</span>
+          <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Avg. Prod. Cost</span>
           <span class="material-icons text-[var(--color-selectedobj)] text-lg">payments</span>
         </div>
         <h3 class="text-2xl font-extrabold text-slate-900 mt-3">${{ averageCost.toFixed(2) }}</h3>
@@ -92,7 +92,7 @@
             type="text"
             [(ngModel)]="searchTerm"
             (ngModelChange)="refreshRecipes()"
-            placeholder="Search by name, code, or ingredient..."
+            placeholder="Search by name, code, or category..."
             class="w-full rounded-lg border border-slate-200 pl-9 pr-3 py-2 text-sm text-slate-800 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] bg-white"
           />
         </div>
@@ -104,18 +104,12 @@
               [class]="activeTab === tab
                 ? 'bg-emerald-50 text-emerald-700 font-bold border-emerald-200'
                 : 'text-slate-600 hover:text-slate-800 hover:bg-slate-50 border-transparent'"
-              class="px-3.5 py-1.5 text-xs font-semibold rounded-lg border transition-all whitespace-nowrap">
+              class="px-3.5 py-1.5 text-xs font-semibold rounded-lg border transition-all whitespace-nowrap cursor-pointer">
               {{ tab }}
             </button>
           }
         </div>
       </div>
-
-      <!-- More Filters Button -->
-      <button class="flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 bg-white transition-colors">
-        <span class="material-icons text-sm">filter_list</span>
-        More Filters
-      </button>
     </div>
 
     <!-- Data Table -->
@@ -126,10 +120,11 @@
             <tr class="border-b border-slate-100 bg-slate-50/50">
               <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Recipe Name & Code</th>
               <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Category</th>
-              <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Yield</th>
+              <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Yield Quantity</th>
               <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Est. Prod. Cost</th>
+              <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Selling Price</th>
               <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Status</th>
-              <th class="w-28 px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-400 text-center">Actions</th>
+              <th class="w-36 px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-400 text-center">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
@@ -142,14 +137,20 @@
                 </td>
                 <!-- Category -->
                 <td class="px-6 py-4">
-                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 text-slate-600 border border-slate-100">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-50 text-slate-600 border border-slate-150">
                     {{ recipe.category }}
                   </span>
                 </td>
                 <!-- Yield -->
-                <td class="px-6 py-4 text-slate-500 font-semibold">{{ recipe.yieldQuantity }}</td>
+                <td class="px-6 py-4">
+                  <span class="font-semibold text-slate-700 bg-slate-100/70 border border-slate-200 px-2 py-0.5 rounded text-xs">
+                    {{ recipe.yieldQuantity }}
+                  </span>
+                </td>
                 <!-- Est. Prod. Cost -->
                 <td class="px-6 py-4 text-slate-900 font-bold">${{ recipe.cost.toFixed(2) }}</td>
+                <!-- Selling Price -->
+                <td class="px-6 py-4 text-emerald-700 font-bold">${{ recipe.price.toFixed(2) }}</td>
                 <!-- Status -->
                 <td class="px-6 py-4">
                   <span [class]="recipe.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-slate-100 text-slate-500 border-slate-200'"
@@ -159,19 +160,29 @@
                 </td>
                 <!-- Actions -->
                 <td class="px-6 py-4">
-                  <div class="flex items-center justify-center gap-3">
-                    <button (click)="openIngredients(recipe)" class="text-slate-400 hover:text-[var(--color-selectedobj)] transition-colors p-1" title="View Ingredients">
+                  <div class="flex items-center justify-center gap-2">
+                    <!-- View Ingredients -->
+                    <button (click)="openIngredients(recipe)" class="text-slate-400 hover:text-[var(--color-selectedobj)] hover:bg-slate-100 p-1.5 rounded-lg transition-colors cursor-pointer" title="View Ingredients Breakdown">
                       <span class="material-icons text-lg">visibility</span>
                     </button>
-                    <button (click)="toggleRecipeStatus(recipe)" class="text-slate-400 hover:text-[var(--color-selectedobj)] transition-colors p-1" [title]="recipe.isActive ? 'Deactivate' : 'Activate'">
+                    <!-- Edit Recipe -->
+                    <button (click)="openEdit(recipe)" class="text-slate-400 hover:text-[var(--color-selectedobj)] hover:bg-slate-100 p-1.5 rounded-lg transition-colors cursor-pointer" title="Edit Recipe">
+                      <span class="material-icons text-lg">edit</span>
+                    </button>
+                    <!-- Toggle Status -->
+                    <button (click)="toggleRecipeStatus(recipe)" class="text-slate-400 hover:text-[var(--color-selectedobj)] hover:bg-slate-100 p-1.5 rounded-lg transition-colors cursor-pointer" [title]="recipe.isActive ? 'Deactivate' : 'Activate'">
                       <span class="material-icons text-lg">{{ recipe.isActive ? 'block' : 'check_circle' }}</span>
+                    </button>
+                    <!-- Delete Recipe -->
+                    <button (click)="confirmDelete(recipe)" class="text-slate-400 hover:text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg transition-colors cursor-pointer" title="Delete Recipe">
+                      <span class="material-icons text-lg">delete_outline</span>
                     </button>
                   </div>
                 </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="6" class="text-center py-12 text-slate-400">
+                <td colspan="7" class="text-center py-12 text-slate-400">
                   <div class="flex flex-col items-center justify-center">
                     <span class="material-icons text-4xl text-slate-300 mb-2">menu_book</span>
                     <p class="text-sm font-semibold">No recipes found matching filters</p>
@@ -190,11 +201,11 @@
         </span>
         <div class="flex gap-2">
           <button (click)="previousPage()" [disabled]="currentPage === 1"
-            class="px-4 py-2 border border-slate-200 rounded-lg text-sm text-slate-600 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-white transition-colors">
+            class="px-4 py-2 border border-slate-200 rounded-lg text-sm text-slate-600 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-white transition-colors cursor-pointer disabled:cursor-not-allowed">
             Previous
           </button>
           <button (click)="nextPage()" [disabled]="currentPage === totalPages"
-            class="px-4 py-2 border border-slate-200 rounded-lg text-sm text-slate-600 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-white transition-colors">
+            class="px-4 py-2 border border-slate-200 rounded-lg text-sm text-slate-600 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-white transition-colors cursor-pointer disabled:cursor-not-allowed">
             Next
           </button>
         </div>
@@ -212,29 +223,38 @@
         <nav class="flex mb-2" aria-label="Breadcrumb">
           <ol class="inline-flex items-center space-x-1 md:space-x-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
             <li class="inline-flex items-center">
-              <a href="#" class="hover:text-[var(--color-selectedobj)] transition-colors">Recipes</a>
+              <a (click)="closeForm()" class="hover:text-[var(--color-selectedobj)] transition-colors cursor-pointer">Recipes</a>
             </li>
             <li>
               <div class="flex items-center">
                 <span class="mx-1 text-slate-400">/</span>
-                <span class="text-slate-400 font-bold">Create New Recipe</span>
+                <span class="text-slate-400 font-bold">{{ isEditing ? 'Edit Recipe' : 'Create New Recipe' }}</span>
               </div>
             </li>
           </ol>
         </nav>
-        <h2 class="text-2xl font-bold tracking-tight text-slate-900">Create New Recipe</h2>
-        <p class="text-slate-500 text-sm mt-0.5">Define ingredients, preparation steps, and analyze production costs.</p>
+        <h2 class="text-2xl font-bold tracking-tight text-slate-900">
+          {{ isEditing ? 'Edit Recipe: ' + (formRecipeName || 'Untitled') : 'Create New Recipe' }}
+        </h2>
+        <p class="text-slate-500 text-sm mt-0.5">
+          {{ isEditing ? 'Modify ingredients, yield quantities, UOM selections, preparation steps, and pricing.' : 'Define ingredients, preparation steps, yield measurements, and analyze production costs.' }}
+        </p>
       </div>
 
       <!-- Action Buttons -->
       <div class="flex gap-3">
         <button (click)="closeForm()"
-          class="px-5 py-2.5 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 transition-colors shadow-sm">
+          class="px-5 py-2.5 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 transition-colors shadow-sm cursor-pointer">
           Cancel
         </button>
-        <button (click)="saveRecipe()" [disabled]="!formRecipeName || !formRecipeCode"
-          class="px-5 py-2.5 rounded-lg bg-[var(--color-selectedobj)] text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 transition-all shadow-sm">
-          Save Recipe
+        <button (click)="saveRecipe()" [disabled]="!formRecipeName || !formRecipeCode || isSaving"
+          class="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--color-selectedobj)] text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 transition-all shadow-sm cursor-pointer disabled:cursor-not-allowed">
+          @if (isSaving) {
+            <span class="material-icons text-sm animate-spin">refresh</span>
+          } @else {
+            <span class="material-icons text-sm">{{ isEditing ? 'save' : 'add_task' }}</span>
+          }
+          {{ isEditing ? 'Update Recipe' : 'Save Recipe' }}
         </button>
       </div>
     </div>
@@ -255,7 +275,7 @@
           <div class="grid grid-cols-1 gap-4">
             <!-- Recipe Name -->
             <div>
-              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Recipe Name</label>
+              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Recipe Name <span class="text-rose-500">*</span></label>
               <input type="text" [(ngModel)]="formRecipeName" placeholder="e.g. Signature Wagyu Burger"
                 class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
             </div>
@@ -263,7 +283,7 @@
             <!-- Recipe Code & Category -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Recipe Code</label>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Recipe Code <span class="text-rose-500">*</span></label>
                 <input type="text" [(ngModel)]="formRecipeCode" placeholder="RG-BK-001"
                   class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
               </div>
@@ -282,15 +302,29 @@
               </div>
             </div>
 
-            <!-- Yield & Finished Product selection -->
+            <!-- Yield Quantity & Yield UOM Selection -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- Yield Quantity & Yield UOM -->
               <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Yield (Portions)</label>
-                <div class="relative flex items-center">
-                  <input type="number" [(ngModel)]="formYieldQuantity"
-                    class="w-full rounded-lg border border-slate-200 pl-3.5 pr-16 py-2 text-sm text-slate-800 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
-                  <span class="absolute right-3.5 text-xs text-slate-400 font-bold">plates</span>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">
+                  Yield Output & Measurement
+                </label>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <input type="number" [(ngModel)]="formYieldQuantity" min="0.1" step="any" placeholder="Qty"
+                      class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 font-bold focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+                  </div>
+                  <div class="relative flex items-center">
+                    <select [(ngModel)]="formYieldUom"
+                      class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer font-medium">
+                      @for (uom of yieldUomList; track uom) {
+                        <option [value]="uom">{{ uom }}</option>
+                      }
+                    </select>
+                    <span class="material-icons absolute right-2.5 text-slate-400 text-lg pointer-events-none">expand_more</span>
+                  </div>
                 </div>
+                <p class="text-[11px] text-slate-400 mt-1">Defines total batch output for accurate per-portion costing.</p>
               </div>
 
               <!-- Finished Product ID Select (Dynamic catalog link) -->
@@ -337,7 +371,7 @@
             <!-- Short Description -->
             <div>
               <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Short Description</label>
-              <textarea [(ngModel)]="formDescription" rows="3" placeholder="A brief overview of the dish, serving suggestions..."
+              <textarea [(ngModel)]="formDescription" rows="3" placeholder="A brief overview of the dish, culinary formulation, serving suggestions..."
                 class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] resize-none"></textarea>
             </div>
           </div>
@@ -346,12 +380,15 @@
         <!-- Ingredient List (BOM) Card -->
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-4">
           <div class="flex items-center justify-between border-b border-slate-50 pb-3">
-            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <span class="material-icons text-[var(--color-selectedobj)] text-lg">receipt_long</span>
-              Ingredient List (BOM)
-            </h3>
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <span class="material-icons text-[var(--color-selectedobj)] text-lg">receipt_long</span>
+                Ingredient List (BOM)
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">Select raw materials, variants, quantities, and specific Units of Measure (UOM).</p>
+            </div>
             <button (click)="addIngredient()"
-              class="flex items-center gap-1 text-xs font-bold text-slate-700 hover:text-[var(--color-selectedobj)] bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors">
+              class="flex items-center gap-1 text-xs font-bold text-slate-700 hover:text-[var(--color-selectedobj)] bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer">
               <span class="material-icons text-sm">add_circle</span>
               Add Ingredient
             </button>
@@ -362,12 +399,12 @@
             <table class="w-full border-collapse text-left text-xs">
               <thead>
                 <tr class="border-b border-slate-100 bg-slate-50/50">
-                  <th class="px-3 py-2.5 font-bold uppercase text-slate-400 w-1/3">Product Search</th>
+                  <th class="px-3 py-2.5 font-bold uppercase text-slate-400 w-1/3">Raw Material / Product</th>
                   <th class="px-3 py-2.5 font-bold uppercase text-slate-400">Variant</th>
                   <th class="px-3 py-2.5 font-bold uppercase text-slate-400 w-20">Qty</th>
-                  <th class="px-3 py-2.5 font-bold uppercase text-slate-400 w-16">UOM</th>
+                  <th class="px-3 py-2.5 font-bold uppercase text-slate-400 w-24">UOM</th>
                   <th class="px-3 py-2.5 font-bold uppercase text-slate-400 w-24">Unit Cost</th>
-                  <th class="px-3 py-2.5 font-bold uppercase text-slate-400 w-24 text-right">Total</th>
+                  <th class="px-3 py-2.5 font-bold uppercase text-slate-400 w-24 text-right">Line Total</th>
                   <th class="px-3 py-2.5 w-10 text-center"></th>
                 </tr>
               </thead>
@@ -377,7 +414,7 @@
                     <!-- Product Selector -->
                     <td class="p-2">
                       <select [(ngModel)]="ing.productId" (ngModelChange)="onIngredientProductChange(ing)"
-                        class="w-full rounded-lg border border-slate-200 px-2 py-1.5 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] bg-white appearance-none cursor-pointer">
+                        class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] bg-white appearance-none cursor-pointer">
                         <option [value]="0">-- Select Product --</option>
                         @for (prod of catalogProducts; track prod.id) {
                           <option [value]="prod.id">{{ prod.name }}{{ prod.sku ? ' (' + prod.sku + ')' : '' }}</option>
@@ -406,17 +443,24 @@
                       <input type="number" [(ngModel)]="ing.qty" min="0" step="any"
                         class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] text-center font-bold text-slate-800" />
                     </td>
-                    <!-- UOM (read-only) -->
+                    <!-- Ingredient UOM Selection (Dropdown) -->
                     <td class="p-2">
-                      <input type="text" [value]="ing.uom" readonly
-                        class="w-full rounded-lg border border-transparent px-2.5 py-1.5 bg-slate-50/50 text-slate-400 text-center font-semibold focus:outline-none" />
+                      <div class="relative flex items-center">
+                        <select [(ngModel)]="ing.uom"
+                          class="w-full rounded-lg border border-slate-200 px-2 py-1.5 bg-white text-slate-700 text-center font-semibold focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer text-xs uppercase">
+                          @for (u of uomList; track u) {
+                            <option [value]="u">{{ u }}</option>
+                          }
+                        </select>
+                        <span class="material-icons absolute right-1.5 text-slate-400 text-xs pointer-events-none">expand_more</span>
+                      </div>
                     </td>
                     <!-- Unit Cost Input -->
                     <td class="p-2">
                       <div class="relative flex items-center">
-                        <span class="absolute left-2.5 text-[10px] text-slate-400">$</span>
+                        <span class="absolute left-2 text-[10px] text-slate-400">$</span>
                         <input type="number" step="0.001" min="0" [(ngModel)]="ing.unitCost"
-                          class="w-full rounded-lg border border-slate-200 pl-5 pr-2 py-1.5 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] font-semibold text-slate-800" />
+                          class="w-full rounded-lg border border-slate-200 pl-4.5 pr-2 py-1.5 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] font-semibold text-slate-800" />
                       </div>
                     </td>
                     <!-- Total Cost calculated -->
@@ -425,7 +469,7 @@
                     </td>
                     <!-- Action Delete -->
                     <td class="p-2 text-center">
-                      <button (click)="removeIngredient(idx)" class="text-slate-400 hover:text-rose-600 transition-colors" title="Remove Ingredient">
+                      <button (click)="removeIngredient(idx)" class="text-slate-400 hover:text-rose-600 transition-colors cursor-pointer p-1 rounded" title="Remove Ingredient">
                         <span class="material-icons text-base">delete</span>
                       </button>
                     </td>
@@ -437,20 +481,29 @@
 
           <!-- Total ingredient summary bottom row -->
           <div class="flex items-center justify-between pt-4 border-t border-slate-50 bg-slate-50/50 p-4 rounded-xl">
-            <span class="text-sm font-bold text-slate-700">Total Ingredient Cost:</span>
-            <span class="text-base font-extrabold text-[var(--color-selectedobj)]">${{ totalIngredientCost.toFixed(2) }}</span>
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold text-slate-700">Total Ingredient Cost:</span>
+              <span class="text-xs text-slate-400">({{ formIngredients.length }} line items)</span>
+            </div>
+            <div class="text-right">
+              <span class="text-base font-extrabold text-[var(--color-selectedobj)]">${{ totalIngredientCost.toFixed(2) }}</span>
+              <div class="text-[11px] text-slate-400">(${{ costPerPortion.toFixed(2) }} / {{ formYieldUom.toLowerCase() }})</div>
+            </div>
           </div>
         </div>
 
         <!-- Preparation Steps Card -->
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-4">
           <div class="flex items-center justify-between border-b border-slate-50 pb-3">
-            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <span class="material-icons text-[var(--color-selectedobj)] text-lg">format_list_numbered</span>
-              Preparation Steps
-            </h3>
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <span class="material-icons text-[var(--color-selectedobj)] text-lg">format_list_numbered</span>
+                Preparation Steps
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">Define sequential cooking & assembly instructions.</p>
+            </div>
             <button (click)="addStep()"
-              class="flex items-center gap-1 text-xs font-bold text-slate-700 hover:text-[var(--color-selectedobj)] bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors">
+              class="flex items-center gap-1 text-xs font-bold text-slate-700 hover:text-[var(--color-selectedobj)] bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer">
               <span class="material-icons text-sm">add_circle</span>
               Add Step
             </button>
@@ -460,17 +513,17 @@
             @for (step of formSteps; track $index; let idx = $index) {
               <div class="flex items-start gap-4">
                 <!-- Step index circle -->
-                <div class="h-6 w-6 rounded-full bg-slate-50 border border-slate-200 text-slate-600 font-bold flex items-center justify-center text-xs mt-2 shrink-0">
+                <div class="h-6 w-6 rounded-full bg-slate-100 border border-slate-200 text-slate-600 font-bold flex items-center justify-center text-xs mt-2 shrink-0">
                   {{ idx + 1 }}
                 </div>
                 <!-- Textarea for step details -->
                 <div class="flex-1 relative">
-                  <textarea [(ngModel)]="formSteps[idx]" rows="2" placeholder="Describe this step detail..."
+                  <textarea [(ngModel)]="formSteps[idx]" rows="2" placeholder="Describe this preparation step in detail..."
                     class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] resize-none"></textarea>
                   
                   <!-- Step Delete option -->
                   @if (formSteps.length > 1) {
-                    <button (click)="removeStep(idx)" class="absolute right-3.5 top-2.5 text-slate-300 hover:text-rose-600 transition-colors">
+                    <button (click)="removeStep(idx)" class="absolute right-3.5 top-2.5 text-slate-300 hover:text-rose-600 transition-colors cursor-pointer">
                       <span class="material-icons text-sm">close</span>
                     </button>
                   }
@@ -490,10 +543,13 @@
           
           <div>
             <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-100 bg-white/10 px-2 py-0.5 rounded">COST ANALYSIS SUMMARY</span>
-            <p class="text-xs text-emerald-100/90 mt-2.5">Total Production Cost</p>
+            <p class="text-xs text-emerald-100/90 mt-2.5">Total Batch Production Cost</p>
             <div class="flex items-baseline mt-1">
               <span class="text-3xl font-black">${{ totalIngredientCost.toFixed(2) }}</span>
-              <span class="text-xs text-emerald-100/80 ml-1.5">per portion</span>
+            </div>
+            <div class="text-xs text-emerald-100/90 mt-1 font-semibold flex items-center gap-1">
+              <span>Cost per {{ formYieldUom.toLowerCase() }}:</span>
+              <span class="bg-white/20 px-1.5 py-0.5 rounded text-white font-bold">${{ costPerPortion.toFixed(2) }}</span>
             </div>
           </div>
 
@@ -512,26 +568,26 @@
             <div class="grid grid-cols-2 gap-4">
               <div class="bg-white/10 rounded-xl p-3">
                 <span class="text-[10px] font-bold text-emerald-100 uppercase tracking-wider">Estimated Margin</span>
-                <p class="text-lg font-black mt-0.5">${{ (formTargetPrice - totalIngredientCost).toFixed(2) }}</p>
+                <p class="text-lg font-black mt-0.5">${{ estimatedMarginPerPortion.toFixed(2) }}</p>
               </div>
               <div class="bg-white/10 rounded-xl p-3">
                 <span class="text-[10px] font-bold text-emerald-100 uppercase tracking-wider">Margin %</span>
                 <p class="text-lg font-black mt-0.5">
-                  {{ formTargetPrice > 0 ? (((formTargetPrice - totalIngredientCost) / formTargetPrice) * 100).toFixed(1) : '0.0' }}%
+                  {{ marginPercentage.toFixed(1) }}%
                 </p>
               </div>
             </div>
           </div>
 
           <!-- Alert Badge -->
-          <div [class]="(formTargetPrice > 0 && (((formTargetPrice - totalIngredientCost) / formTargetPrice) * 100) >= 55)
+          <div [class]="(formTargetPrice > 0 && marginPercentage >= 55)
                   ? 'bg-emerald-400/20 border-emerald-300 text-white'
                   : 'bg-rose-400/20 border-rose-300 text-rose-100'"
                class="border rounded-lg px-3.5 py-2.5 text-xs font-bold text-center flex items-center justify-center gap-1.5">
             <span class="material-icons text-sm">
-              {{ (formTargetPrice > 0 && (((formTargetPrice - totalIngredientCost) / formTargetPrice) * 100) >= 55) ? 'check_circle' : 'warning' }}
+              {{ (formTargetPrice > 0 && marginPercentage >= 55) ? 'check_circle' : 'warning' }}
             </span>
-            {{ (formTargetPrice > 0 && (((formTargetPrice - totalIngredientCost) / formTargetPrice) * 100) >= 55) 
+            {{ (formTargetPrice > 0 && marginPercentage >= 55) 
                 ? 'Margin is within healthy range (Target >55%)' 
                 : 'Margin is below target range (Target >55%)' }}
           </div>
@@ -539,7 +595,7 @@
 
         <!-- Recipe Stats Card -->
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-4">
-          <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-50 pb-2">RECIPE STATS</h3>
+          <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-50 pb-2">RECIPE STATS & TIMING</h3>
           
           <div class="space-y-4.5">
             <!-- Prep Time -->
@@ -549,7 +605,7 @@
                 Prep Time
               </span>
               <div class="flex items-center gap-1">
-                <input type="number" [(ngModel)]="formPrepTimeMin" class="w-12 border border-slate-200 rounded px-1.5 py-0.5 text-center text-slate-800 font-bold" />
+                <input type="number" [(ngModel)]="formPrepTimeMin" class="w-14 border border-slate-200 rounded px-1.5 py-0.5 text-center text-slate-800 font-bold" />
                 <span class="text-slate-400 font-medium">min</span>
               </div>
             </div>
@@ -561,21 +617,26 @@
                 Cook Time
               </span>
               <div class="flex items-center gap-1">
-                <input type="number" [(ngModel)]="formCookingTimeMin" class="w-12 border border-slate-200 rounded px-1.5 py-0.5 text-center text-slate-800 font-bold" />
+                <input type="number" [(ngModel)]="formCookingTimeMin" class="w-14 border border-slate-200 rounded px-1.5 py-0.5 text-center text-slate-800 font-bold" />
                 <span class="text-slate-400 font-medium">min</span>
               </div>
             </div>
 
-            <!-- Calories -->
-            <div class="flex items-center justify-between text-xs">
-              <span class="text-slate-500 font-semibold flex items-center gap-1.5">
-                <span class="material-icons text-slate-400 text-base leading-none">local_fire_department</span>
-                Calories
-              </span>
-              <div class="flex items-center gap-1">
-                <input type="number" value="840" class="w-14 border border-slate-200 rounded px-1.5 py-0.5 text-center text-slate-800 font-bold" />
-                <span class="text-slate-400 font-medium">kcal</span>
-              </div>
+            <!-- Total Timing -->
+            <div class="flex items-center justify-between text-xs border-t border-slate-50 pt-2 font-bold">
+              <span class="text-slate-700">Total Production Time:</span>
+              <span class="text-[var(--color-selectedobj)]">{{ (formPrepTimeMin || 0) + (formCookingTimeMin || 0) }} min</span>
+            </div>
+
+            <!-- Recipe Active Status Toggle -->
+            <div class="flex items-center justify-between text-xs border-t border-slate-50 pt-2">
+              <span class="text-slate-600 font-semibold">Recipe Status:</span>
+              <button type="button" (click)="formIsActive = !formIsActive"
+                [class]="formIsActive ? 'bg-emerald-600' : 'bg-slate-300'"
+                class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none">
+                <span [class]="formIsActive ? 'translate-x-4' : 'translate-x-0'"
+                  class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"></span>
+              </button>
             </div>
           </div>
         </div>
@@ -583,50 +644,187 @@
         <!-- Info Card -->
         <div class="bg-amber-50/50 border border-amber-100 rounded-2xl p-4 flex gap-3 text-xs text-amber-700 font-medium leading-relaxed shadow-xs">
           <span class="material-icons text-base text-amber-600 mt-0.5">info</span>
-          <p>Costs are calculated based on the last purchase price from current inventory. Market price variations may affect margin.</p>
+          <p>Costs are calculated dynamically based on ingredient quantities and UOM rates. Market price variations may affect gross margin.</p>
         </div>
       </div>
     </div>
   }
 
   <!-- ═══════════════════════════════════════════════════════════════════
-       VIEW INGREDIENTS MODAL
+       VIEW INGREDIENTS MODAL (DYNAMIC REAL BREAKDOWN)
   ════════════════════════════════════════════════════════════════════════ -->
   @if (showIngredientsModal && selectedRecipe) {
     <!-- Backdrop -->
-    <div (click)="closeIngredients()" class="fixed inset-0 z-40 bg-black/30 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"></div>
+    <div (click)="closeIngredients()" class="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"></div>
 
     <!-- Dialog -->
     <div class="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
-      <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col">
+      <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col">
         <!-- Header -->
-        <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/30">
+        <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
           <div>
-            <h4 class="text-base font-bold text-slate-900">{{ selectedRecipe.name }}</h4>
-            <p class="text-xs text-slate-500 mt-0.5">Formula & Ingredients Breakdown</p>
+            <div class="flex items-center gap-2">
+              <h4 class="text-lg font-bold text-slate-900">{{ selectedRecipe.name }}</h4>
+              <span [class]="selectedRecipe.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'"
+                    class="px-2 py-0.5 text-[10px] font-bold rounded-full border">
+                {{ selectedRecipe.isActive ? 'Active' : 'Draft' }}
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Code: <span class="font-bold text-slate-700">{{ selectedRecipe.code }}</span> | Category: <span class="font-bold text-slate-700">{{ selectedRecipe.category }}</span></p>
           </div>
-          <button (click)="closeIngredients()" class="text-slate-400 hover:text-slate-600 p-1 hover:bg-slate-150 rounded-lg transition-colors flex">
+          <button (click)="closeIngredients()" class="text-slate-400 hover:text-slate-600 p-1.5 hover:bg-slate-150 rounded-lg transition-colors cursor-pointer flex">
             <span class="material-icons text-lg">close</span>
           </button>
         </div>
 
         <!-- Body -->
-        <div class="px-6 py-5 space-y-3 max-h-96 overflow-y-auto">
-          @for (ing of recipeIngredientsList; track ing; let idx = $index) {
-            <div class="flex items-center gap-3 p-3 bg-slate-50 border border-slate-100 rounded-xl hover:bg-slate-100/50 transition-colors">
-              <span class="h-6 w-6 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center border border-slate-300">
-                {{ idx + 1 }}
-              </span>
-              <span class="text-xs font-bold text-slate-700">{{ ing }}</span>
+        <div class="px-6 py-5 space-y-5 max-h-[70vh] overflow-y-auto">
+          
+          <!-- Summary Chips -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
+              <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Yield Output</span>
+              <span class="text-sm font-bold text-slate-800 mt-0.5 block">{{ selectedRecipe.yieldQuantity }}</span>
+            </div>
+            <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
+              <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Prep/Cook</span>
+              <span class="text-sm font-bold text-slate-800 mt-0.5 block">{{ selectedRecipe.prepTimeMin + selectedRecipe.cookingTimeMin }} min</span>
+            </div>
+            <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
+              <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Est. Cost / Unit</span>
+              <span class="text-sm font-bold text-[var(--color-selectedobj)] mt-0.5 block">${{ getRecipeCostPerPortion(selectedRecipe).toFixed(2) }}</span>
+            </div>
+            <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
+              <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Target Selling Price</span>
+              <span class="text-sm font-bold text-emerald-700 mt-0.5 block">${{ selectedRecipe.price.toFixed(2) }}</span>
+            </div>
+          </div>
+
+          @if (selectedRecipe.description) {
+            <div class="bg-slate-50/70 border border-slate-100 rounded-xl p-3.5 text-xs text-slate-600 italic">
+              {{ selectedRecipe.description }}
+            </div>
+          }
+
+          <!-- Ingredients Table -->
+          <div>
+            <h5 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2 flex items-center gap-1.5">
+              <span class="material-icons text-sm text-[var(--color-selectedobj)]">receipt_long</span>
+              Formulated Ingredients (BOM)
+            </h5>
+            <div class="border border-slate-100 rounded-xl overflow-hidden">
+              <table class="w-full text-xs text-left">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-100 text-slate-500 font-bold uppercase tracking-wider">
+                    <th class="px-3 py-2 w-8 text-center">#</th>
+                    <th class="px-3 py-2">Ingredient Item</th>
+                    <th class="px-3 py-2 text-center">Qty</th>
+                    <th class="px-3 py-2 text-center">UOM</th>
+                    <th class="px-3 py-2 text-right">Unit Cost</th>
+                    <th class="px-3 py-2 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  @for (ing of selectedRecipe.ingredients; track $index; let idx = $index) {
+                    <tr class="hover:bg-slate-50/50">
+                      <td class="px-3 py-2.5 text-center text-slate-400 font-semibold">{{ idx + 1 }}</td>
+                      <td class="px-3 py-2.5">
+                        <div class="font-bold text-slate-800">{{ ing.productName || 'Raw Material' }}</div>
+                        @if (ing.variant) {
+                          <span class="text-[10px] text-slate-400 font-medium">Variant: {{ ing.variant }}</span>
+                        }
+                      </td>
+                      <td class="px-3 py-2.5 text-center font-bold text-slate-700">{{ ing.qty }}</td>
+                      <td class="px-3 py-2.5 text-center font-semibold text-slate-500 uppercase">{{ ing.uom }}</td>
+                      <td class="px-3 py-2.5 text-right font-medium text-slate-600">${{ ing.unitCost.toFixed(2) }}</td>
+                      <td class="px-3 py-2.5 text-right font-bold text-slate-900">${{ (ing.qty * ing.unitCost).toFixed(2) }}</td>
+                    </tr>
+                  }
+                </tbody>
+                <tfoot>
+                  <tr class="bg-slate-50/80 font-bold text-slate-800 border-t border-slate-100">
+                    <td colspan="5" class="px-3 py-2.5 text-right">Total Production Formulation Cost:</td>
+                    <td class="px-3 py-2.5 text-right text-[var(--color-selectedobj)] font-extrabold text-sm">
+                      ${{ getRecipeIngredientsCost(selectedRecipe).toFixed(2) }}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Preparation Steps List -->
+          @if (selectedRecipe.preparationSteps && selectedRecipe.preparationSteps.length > 0) {
+            <div>
+              <h5 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2 flex items-center gap-1.5">
+                <span class="material-icons text-sm text-[var(--color-selectedobj)]">format_list_numbered</span>
+                Preparation Steps
+              </h5>
+              <div class="space-y-2">
+                @for (step of selectedRecipe.preparationSteps; track $index; let idx = $index) {
+                  <div class="flex items-start gap-3 p-3 bg-slate-50 border border-slate-100 rounded-xl">
+                    <span class="h-5 w-5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                      {{ idx + 1 }}
+                    </span>
+                    <p class="text-xs text-slate-700 leading-relaxed">{{ step }}</p>
+                  </div>
+                }
+              </div>
             </div>
           }
         </div>
 
         <!-- Footer -->
-        <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end">
+        <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+          <button (click)="editFromModal(selectedRecipe)"
+            class="flex items-center gap-1.5 px-4 py-2 border border-slate-300 bg-white text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-100 transition-colors cursor-pointer shadow-xs">
+            <span class="material-icons text-base text-[var(--color-selectedobj)]">edit</span>
+            Edit This Recipe
+          </button>
           <button (click)="closeIngredients()"
-            class="px-4 py-2 bg-[var(--color-selectedobj)] text-white rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity">
+            class="px-5 py-2 bg-[var(--color-selectedobj)] text-white rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer">
             Close Panel
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       DELETE CONFIRMATION MODAL
+  ════════════════════════════════════════════════════════════════════════ -->
+  @if (showDeleteModal && recipeToDelete) {
+    <!-- Backdrop -->
+    <div (click)="cancelDelete()" class="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"></div>
+
+    <!-- Dialog -->
+    <div class="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200 p-6 space-y-5">
+        <div class="flex items-start gap-4">
+          <div class="h-11 w-11 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 border border-rose-100">
+            <span class="material-icons text-2xl">delete_forever</span>
+          </div>
+          <div>
+            <h4 class="text-base font-bold text-slate-900">Delete Recipe</h4>
+            <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+              Are you sure you want to delete <strong class="text-slate-800">{{ recipeToDelete.name }}</strong> ({{ recipeToDelete.code }})? This action will remove its Bill of Materials formula and cost tracking.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button (click)="cancelDelete()" [disabled]="isDeleting"
+            class="px-4 py-2 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50">
+            Cancel
+          </button>
+          <button (click)="executeDelete()" [disabled]="isDeleting"
+            class="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rose-600 text-sm font-semibold text-white hover:bg-rose-700 transition-all shadow-sm cursor-pointer disabled:opacity-50">
+            @if (isDeleting) {
+              <span class="material-icons text-sm animate-spin">refresh</span>
+            } @else {
+              <span class="material-icons text-sm">delete</span>
+            }
+            Delete Recipe
           </button>
         </div>
       </div>

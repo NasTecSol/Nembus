@@ -1,11 +1,13 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterModule } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 import { GoodsReceiptService } from '../../../../core/services/goods-receipt.service';
 import { PurchaseOrderService } from '../../../../core/services/purchase-order.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { StoreService } from '../../../../core/services/store.service';
 
 export interface GrnDetailLine {
   id?: number;
@@ -99,18 +101,32 @@ export class GoodsReceiptsListComponent implements OnInit {
   public currentPage: number = 1;
   public pageSize: number = 10;
   public pageSizeOptions: number[] = [10, 25, 50, 100];
+  private storeSub?: Subscription;
 
   constructor(
     private router: Router,
     private goodsReceiptService: GoodsReceiptService,
     private poService: PurchaseOrderService,
+    private storeService: StoreService,
     private toasty: ToastyService
   ) {}
 
   ngOnInit(): void {
-    this.initSessionData();
-    this.loadSuppliersAndStores();
-    this.loadGoodsReceipts();
+    this.storeSub = this.storeService.storeData$.subscribe((store) => {
+      if (store && store.id) {
+        this.storeId = Number(store.id);
+        this.organizationId = (store as any).organization_id || this.organizationId;
+        this.storeName = store.name || this.storeName;
+      } else {
+        this.initSessionData();
+      }
+      this.loadSuppliersAndStores();
+      this.loadGoodsReceipts();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.storeSub?.unsubscribe();
   }
 
   private initSessionData(): void {

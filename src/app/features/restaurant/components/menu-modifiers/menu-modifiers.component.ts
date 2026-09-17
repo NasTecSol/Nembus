@@ -1,10 +1,11 @@
-import { Component, OnInit } from "@angular/core";
+import { Component, OnInit, OnDestroy } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
-import { forkJoin, of } from "rxjs";
+import { forkJoin, of, Subscription } from "rxjs";
 import { catchError } from "rxjs/operators";
 import { RestaurantApiService, MenuItemModifier, MenuItem } from "../../../../core/services/restaurant-api.service";
+import { StoreService } from "../../../../core/services/store.service";
 
 interface GroupOption {
   name: string;
@@ -17,7 +18,7 @@ interface GroupOption {
   imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: "./menu-modifiers.component.html",
 })
-export class MenuModifiersComponent implements OnInit {
+export class MenuModifiersComponent implements OnInit, OnDestroy {
   public parseFloat = parseFloat;
   public searchTerm: string = "";
   public modifiers: any[] = [];
@@ -28,8 +29,9 @@ export class MenuModifiersComponent implements OnInit {
   public showForm: boolean = false;
   public formType: "item" | "group" = "item";
 
-  // Local Storage Store ID
+  // Local Storage / StoreService Store ID
   public storeId: number = 8;
+  private storeSub?: Subscription;
 
   // Modifier Groups List
   public modifierGroups: any[] = [];
@@ -56,12 +58,25 @@ export class MenuModifiersComponent implements OnInit {
     { name: "", price: "0.00" }
   ];
 
-  constructor(private restaurantService: RestaurantApiService) {}
+  constructor(
+    private restaurantService: RestaurantApiService,
+    private storeService: StoreService
+  ) {}
 
   ngOnInit(): void {
-    const storedStoreId = localStorage.getItem("store_id");
-    this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 8;
-    this.loadData();
+    this.storeSub = this.storeService.storeData$.subscribe((store) => {
+      if (store && store.id) {
+        this.storeId = Number(store.id);
+      } else {
+        const storedStoreId = localStorage.getItem("store_id");
+        this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 8;
+      }
+      this.loadData();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.storeSub?.unsubscribe();
   }
 
   loadData(): void {
