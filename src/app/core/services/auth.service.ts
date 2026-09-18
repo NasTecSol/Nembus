@@ -25,7 +25,8 @@ export class AuthService {
       const password = b;
       if (email === this.mockEmail && password === this.mockPassword) {
         localStorage.setItem('token', 'mock-jwt-token');
-        localStorage.setItem('decoded', JSON.stringify({ user_id: 'mock' }));
+        localStorage.setItem('decoded', JSON.stringify({ user_id: 'mock', organization_id: 1 }));
+        localStorage.setItem('organization_id', '1');
         return true;
       }
       return false;
@@ -36,6 +37,10 @@ export class AuthService {
     const decodedToken = b;
     localStorage.setItem('token', token);
     localStorage.setItem('decoded', JSON.stringify(decodedToken));
+    const orgId = decodedToken?.organization_id ?? decodedToken?.organizationId ?? decodedToken?.org_id ?? decodedToken?.orgId;
+    if (orgId !== undefined && orgId !== null) {
+      localStorage.setItem('organization_id', String(orgId));
+    }
   }
 
   /**
@@ -45,6 +50,7 @@ export class AuthService {
     // Auth & JWT
     localStorage.removeItem('token');
     localStorage.removeItem('decoded');
+    localStorage.removeItem('organization_id');
 
     // Cashier session & drawer info
     localStorage.removeItem('cashier_mode');
@@ -100,7 +106,70 @@ export class AuthService {
 
   getDecodedToken(): any {
     const decoded = localStorage.getItem('decoded');
-    return decoded ? JSON.parse(decoded) : null;
+    if (decoded) {
+      try {
+        return JSON.parse(decoded);
+      } catch (e) {}
+    }
+
+    const token = localStorage.getItem('token');
+    if (token && token.includes('.')) {
+      try {
+        const base64Url = token.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = decodeURIComponent(
+          atob(base64)
+            .split('')
+            .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+            .join('')
+        );
+        const decodedObj = JSON.parse(jsonPayload);
+        localStorage.setItem('decoded', JSON.stringify(decodedObj));
+        const orgId = decodedObj?.organization_id ?? decodedObj?.organizationId ?? decodedObj?.org_id ?? decodedObj?.orgId;
+        if (orgId !== undefined && orgId !== null) {
+          localStorage.setItem('organization_id', String(orgId));
+        }
+        return decodedObj;
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  getOrganizationId(): number {
+    // 1. Try decoded token
+    const decoded = this.getDecodedToken();
+    const orgFromDecoded = decoded?.organization_id ?? decoded?.organizationId ?? decoded?.org_id ?? decoded?.orgId;
+    if (orgFromDecoded !== undefined && orgFromDecoded !== null && !isNaN(Number(orgFromDecoded)) && Number(orgFromDecoded) > 0) {
+      return Number(orgFromDecoded);
+    }
+
+    // 2. Try directly stored organization_id in localStorage
+    const directOrg = localStorage.getItem('organization_id');
+    if (directOrg && !isNaN(Number(directOrg)) && Number(directOrg) > 0) {
+      return Number(directOrg);
+    }
+
+    // 3. Try store_data from localStorage
+    const storeDataStr = localStorage.getItem('store_data');
+    if (storeDataStr) {
+      try {
+        const storeData = JSON.parse(storeDataStr);
+        if (storeData?.organization_id && Number(storeData.organization_id) > 0) {
+          return Number(storeData.organization_id);
+        }
+      } catch (e) {}
+    }
+
+    // Default fallback
+    return 1;
+  }
+
+  setOrganizationId(orgId: number | string): void {
+    if (orgId !== undefined && orgId !== null) {
+      localStorage.setItem('organization_id', String(orgId));
+    }
   }
 
   getUserPermissions(): any {

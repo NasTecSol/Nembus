@@ -202,6 +202,8 @@ interface InventoryStockUpsertPayload {
   store_id: number;
 }
 
+import { AuthService } from "../../../../core/services/auth.service";
+
 @Component({
   selector: "app-itemslist",
   standalone: true,
@@ -210,14 +212,18 @@ interface InventoryStockUpsertPayload {
 })
 export class ItemslistComponent implements OnInit, OnDestroy {
   private readonly apiUrl = environment.baseUrl;
-  private readonly organizationId = 1;
   private storeSub?: Subscription;
+
+  get organizationId(): number {
+    return this.authService.getOrganizationId();
+  }
 
   constructor(
     private readonly router: Router,
     private readonly http: HttpClient,
     private readonly storeService: StoreService,
-    private readonly toasty: ToastyService
+    private readonly toasty: ToastyService,
+    private readonly authService: AuthService
   ) { }
 
   public readonly pageSizeOptions: number[] = [20, 50, 100, 200, 500];

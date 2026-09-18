@@ -7,6 +7,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { firstValueFrom } from 'rxjs';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { AuthService } from '../../../../core/services/auth.service';
 
 // ── API shapes ──────────────────────────────────────────────────────────────
 
@@ -94,7 +95,8 @@ export class UomComponent implements OnInit, OnDestroy {
   constructor(
     private readonly http: HttpClient,
     private readonly router: Router,
-    private readonly toasty: ToastyService
+    private readonly toasty: ToastyService,
+    private readonly authService: AuthService
   ) {}
 
   public ngOnInit(): void {
@@ -543,13 +545,6 @@ export class UomComponent implements OnInit, OnDestroy {
   }
 
   private getOrganizationId(): number {
-    const raw = localStorage.getItem('decoded');
-    if (!raw) return 1;
-    try {
-      const decoded = JSON.parse(raw);
-      return parseInt(decoded?.organization_id ?? decoded?.organizationId ?? '1', 10);
-    } catch {
-      return 1;
-    }
+    return this.authService.getOrganizationId();
   }
 }

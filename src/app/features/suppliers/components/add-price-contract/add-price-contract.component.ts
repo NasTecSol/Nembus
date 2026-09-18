@@ -26,6 +26,7 @@ interface Product {
 }
 
 import { TranslateModule } from '@ngx-translate/core';
+import { AuthService } from '../../../../core/services/auth.service';
 
 @Component({
   selector: 'app-add-price-contract',
@@ -68,7 +69,8 @@ export class AddPriceContractComponent implements OnInit {
     private http: HttpClient,
     private toasty: ToastyService,
     private router: Router,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private authService: AuthService
   ) {}
 
   ngOnInit(): void {
@@ -95,16 +97,8 @@ export class AddPriceContractComponent implements OnInit {
   // API Calls & Data Fetching
   // --------------------------------------------------------
   getOrganizationId(): number {
-  const storeData = JSON.parse(
-    localStorage.getItem('store_data') || '{}'
-  );
-
-  if (!storeData.organization_id) {
-    throw new Error('Organization ID not found in store_data');
+    return this.authService.getOrganizationId();
   }
-
-  return parseInt(storeData.organization_id, 10);
-}
 
   // --------------------------------------------------------
   // Form & Interaction Management

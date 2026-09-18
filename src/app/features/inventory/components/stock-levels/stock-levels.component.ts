@@ -1767,9 +1767,7 @@ export class StockLevelsComponent implements OnInit {
       return;
     }
 
-    const decoded = this.auth.getDecodedToken?.();
-    const orgIdRaw = decoded?.['organization_id'] ?? decoded?.['organizationId'] ?? null;
-    const organizationId = orgIdRaw ? parseInt(String(orgIdRaw), 10) : null;
+    const organizationId = this.auth.getOrganizationId();
 
     const payload = {
       expected_delivery_date: null,
@@ -1795,7 +1793,7 @@ export class StockLevelsComponent implements OnInit {
       }),
       metadata: {},
       notes: this.transferRemarks || "",
-      organization_id: organizationId || 1,
+      organization_id: organizationId,
       request_date: new Date().toISOString(),
       requested_by: this.getLoggedInUserId(),
       to_store_id: Number(this.destinationStoreId) || 0,

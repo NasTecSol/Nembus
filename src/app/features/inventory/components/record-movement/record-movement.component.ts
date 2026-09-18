@@ -92,8 +92,7 @@ export class RecordMovementComponent implements OnInit {
 
   // Fetch all transfer requests
   fetchTransferRequests(): void {
-    const decoded = this.authService.getDecodedToken();
-    const orgId = decoded?.organization_id ?? decoded?.organizationId ?? 1;
+    const orgId = this.authService.getOrganizationId();
 
     this.http.get<any>(`${this.apiUrl}/api/transfer-requests?organization_id=${orgId}`).subscribe({
       next: (res) => {
@@ -364,8 +363,7 @@ export class RecordMovementComponent implements OnInit {
       }
     }
 
-    const decoded = this.authService.getDecodedToken();
-    const orgId = this.selectedTransfer.organization_id || decoded?.['organization_id'] || decoded?.['organizationId'] || 1;
+    const orgId = this.selectedTransfer.organization_id || this.authService.getOrganizationId();
 
     const payload = {
       organization_id: Number(orgId),

@@ -212,7 +212,7 @@ export class CreateCountComponent implements OnInit {
   ngOnInit(): void {
     const decoded = this.authService.getDecodedToken();
     this.currentUserId = Number(decoded?.['user_id'] ?? decoded?.['userId'] ?? 1);
-    this.currentOrgId = Number(decoded?.['organization_id'] ?? decoded?.['organizationId'] ?? 1);
+    this.currentOrgId = this.authService.getOrganizationId();
     this.countedBy = this.currentUserId;
 
     // Set default scheduled date to today
