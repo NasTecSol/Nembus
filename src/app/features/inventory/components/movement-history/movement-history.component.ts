@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { AuthService } from '../../../../core/services/auth.service';
 
 interface Store {
   id: number;
@@ -117,7 +118,8 @@ export class MovementHistoryComponent implements OnInit {
 
   constructor(
     private readonly http: HttpClient,
-    private readonly toasty: ToastyService
+    private readonly toasty: ToastyService,
+    private readonly authService: AuthService
   ) {}
 
   ngOnInit(): void {
@@ -146,12 +148,13 @@ export class MovementHistoryComponent implements OnInit {
     });
   }
 
-  // Fetch all transfer requests (hardcoded organization_id=1 as requested)
+  // Fetch all transfer requests
   public fetchTransferRequests(): void {
     this.isLoadingTransfers = true;
     this.transfers = [];
 
-    this.http.get<any>(`${this.apiUrl}/api/transfer-requests?organization_id=1`).subscribe({
+    const orgId = this.authService.getOrganizationId();
+    this.http.get<any>(`${this.apiUrl}/api/transfer-requests?organization_id=${orgId}`).subscribe({
       next: (response) => {
         const data = response?.data || [];
         this.transfers = Array.isArray(data) ? data : [];

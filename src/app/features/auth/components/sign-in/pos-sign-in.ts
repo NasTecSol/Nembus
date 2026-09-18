@@ -747,6 +747,10 @@ export class PosSignInComponent implements OnInit {
 
           localStorage.setItem("token", token);
           localStorage.setItem("decoded", JSON.stringify(decoded));
+          const cashierOrgId = decoded?.organization_id ?? decoded?.organizationId ?? decoded?.org_id ?? decoded?.orgId;
+          if (cashierOrgId !== undefined && cashierOrgId !== null) {
+            localStorage.setItem("organization_id", String(cashierOrgId));
+          }
           localStorage.setItem("cashier_mode", "true");
           localStorage.setItem("cashier_id", String(this.selectedCashier.id));
 
@@ -815,6 +819,10 @@ export class PosSignInComponent implements OnInit {
 
         localStorage.setItem("token", token);
         localStorage.setItem("decoded", JSON.stringify(decoded));
+        const adminOrgId = decoded?.organization_id ?? decoded?.organizationId ?? decoded?.org_id ?? decoded?.orgId;
+        if (adminOrgId !== undefined && adminOrgId !== null) {
+          localStorage.setItem("organization_id", String(adminOrgId));
+        }
         localStorage.removeItem("cashier_mode");
         localStorage.removeItem("cashier_id");
         if (!environment.pos) {

@@ -6,7 +6,7 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from "@angular/forms";
 import { forkJoin } from "rxjs";
 import { AddProductService } from "../../../../../../core/services/add-product.service";
-import { CheckIconComponent } from "../../../../../../shared/icons/check.component";
+import { AuthService } from "../../../../../../core/services/auth.service";
 
 export interface PackagingTemplate {
   id: number;
@@ -18,7 +18,7 @@ export interface PackagingTemplate {
 
 @Component({
   selector: "add-item-detail",
-  imports: [CommonModule, TranslateModule, FormsModule, CheckIconComponent],
+  imports: [CommonModule, TranslateModule, FormsModule],
   templateUrl: "./item-detail.component.html",
 })
 export class ItemDetailComponent implements OnInit {
@@ -47,7 +47,11 @@ export class ItemDetailComponent implements OnInit {
   selectedBrandId: number | null = null;
 
 
-  constructor(private http: HttpClient, public addProductService: AddProductService) { }
+  constructor(
+    private http: HttpClient,
+    public addProductService: AddProductService,
+    private authService: AuthService
+  ) { }
 
   ngOnInit(): void {
     this.addProductService.setField("has_variants", this.hasVariants);
@@ -55,6 +59,12 @@ export class ItemDetailComponent implements OnInit {
     const payload = this.addProductService.getPayload();
     if (payload?.organization_id) {
       this.selectedStoreId = payload.organization_id;
+    } else {
+      const defaultOrgId = this.authService.getOrganizationId();
+      if (defaultOrgId) {
+        this.selectedStoreId = defaultOrgId;
+        this.addProductService.setField('organization_id', this.selectedStoreId);
+      }
     }
     if (payload?.brand_id) {
       this.selectedBrandId = payload.brand_id;

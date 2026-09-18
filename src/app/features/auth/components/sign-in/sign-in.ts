@@ -121,8 +121,11 @@ export class SignInComponent implements OnInit {
           this.isLoggingIn = false;
           return;
         }
-        localStorage.setItem('token', token);
-        localStorage.setItem('decoded', JSON.stringify(decoded));
+        this.authService.login(token, decoded);
+        const orgId = decoded?.organization_id ?? decoded?.organizationId ?? decoded?.org_id ?? decoded?.orgId;
+        if (orgId !== undefined && orgId !== null) {
+          localStorage.setItem('organization_id', String(orgId));
+        }
         const navUrl = `${this.apiUrl}/api/navigation/user/${userId}`;
         this.http.get<any>(navUrl).subscribe({
           next: (navRes) => {

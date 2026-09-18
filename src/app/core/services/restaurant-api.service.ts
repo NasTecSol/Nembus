@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, of, forkJoin } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { AuthService } from './auth.service';
 
 export interface MenuCategory {
   id: number;
@@ -233,7 +234,10 @@ export class RestaurantApiService {
   private apiUrl = `${environment.baseUrl}/api/restaurant`;
   private posApiUrl = `${environment.baseUrl}/api/pos`;
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private authService: AuthService
+  ) {}
 
   private extractData<T>(res: any, fallback: T): T {
     if (res === null || res === undefined) return fallback;
@@ -1001,14 +1005,24 @@ export class RestaurantApiService {
   getWasteLogs(): Observable<any[]> {
     return this.http.get<any>(`${this.apiUrl}/waste-logs`).pipe(
       map(res => this.extractData<any[]>(res, [])),
-      catchError(() => of([]))
+         catchError(() => of([]))
     );
   }
+  /** GET PRODUCT CATALOG */
+  // getProductCatalog(orgId?: number): Observable<any[]> {
+  //   const effectiveOrgId = orgId && orgId > 0 ? orgId : this.authService.getOrganizationId();
+  //   const base = this.apiUrl.replace('/api/restaurant', '');
+  //   return this.http.get<any>(`${base}/api/products/catalog?organization_id=${effectiveOrgId}`).pipe(
+  //     map(res => res?.data || res || []),
+  //     catchError(() => of([]))
+  //   );
+  // }
 
   /** GET PRODUCT MASTER CATALOG */
-  getProductMasterCatalog(orgId: number = 1): Observable<any[]> {
+  getProductMasterCatalog(orgId?: number): Observable<any[]> {
+    const effectiveOrgId = orgId && orgId > 0 ? orgId : this.authService.getOrganizationId();
     const base = this.apiUrl.replace('/api/restaurant', '');
-    return this.http.get<any>(`${base}/api/products/master-catalog?organization_id=${orgId}`).pipe(
+    return this.http.get<any>(`${base}/api/products/master-catalog?organization_id=${effectiveOrgId}`).pipe(
       map(res => {
         let items: any[] = [];
         if (res?.data) {
@@ -1021,6 +1035,32 @@ export class RestaurantApiService {
       catchError(err => {
         console.error('Error fetching products master catalog:', err);
         return of([]);
+      })
+    );
+  }
+
+  /** SEARCH PRODUCT MASTER CATALOG */
+  searchMasterProductCatalog(orgId?: number, query: string = ''): Observable<any[]> {
+    const effectiveOrgId = orgId && orgId > 0 ? orgId : this.authService.getOrganizationId();
+    const base = this.apiUrl.replace('/api/restaurant', '');
+    const trimmed = (query || '').trim();
+    let url = `${base}/api/products/master-catalog/search?organization_id=${effectiveOrgId}`;
+    if (trimmed) {
+      url += `&query=${encodeURIComponent(trimmed)}&q=${encodeURIComponent(trimmed)}&search=${encodeURIComponent(trimmed)}`;
+    }
+    return this.http.get<any>(url).pipe(
+      map(res => {
+        let items: any[] = [];
+        if (res?.data) {
+          items = Array.isArray(res.data) ? res.data : (res.data.data || []);
+        } else if (Array.isArray(res)) {
+          items = res;
+        }
+        return items;
+      }),
+      catchError(err => {
+        console.warn('Error from searchMasterProductCatalog endpoint, falling back to full catalog:', err);
+        return this.getProductMasterCatalog(effectiveOrgId);
       })
     );
   }
