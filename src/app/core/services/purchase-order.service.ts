@@ -4,6 +4,8 @@ import { Observable, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
+import { AuthService } from './auth.service';
+
 export interface PurchaseOrderItemPayload {
   line_number: number;
   product_id: number;
@@ -37,7 +39,10 @@ export class PurchaseOrderService {
   private baseUrl = environment.baseUrl;
   private apiUrl = `${environment.baseUrl}/api/purchase-orders`;
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private authService: AuthService
+  ) {}
 
   /**
    * Create Purchase Order
@@ -90,9 +95,10 @@ export class PurchaseOrderService {
    * GET /api/purchase-orders?organization_id={orgId}
    */
   getPurchaseOrders(organizationId?: number, storeId?: number, otherParams?: any): Observable<any[]> {
+    const effectiveOrgId = (organizationId && organizationId > 0) ? organizationId : this.authService.getOrganizationId();
     let params: any = { ...otherParams };
-    if (organizationId) {
-      params.organization_id = organizationId;
+    if (effectiveOrgId) {
+      params.organization_id = effectiveOrgId;
     }
     if (storeId) {
       params.store_id = storeId;
@@ -119,9 +125,10 @@ export class PurchaseOrderService {
    * GET /api/business-partners?organization_id={orgId}
    */
   getSuppliers(organizationId?: number): Observable<any[]> {
+    const effectiveOrgId = (organizationId && organizationId > 0) ? organizationId : this.authService.getOrganizationId();
     const params: any = {};
-    if (organizationId) {
-      params.organization_id = organizationId;
+    if (effectiveOrgId) {
+      params.organization_id = effectiveOrgId;
     }
     return this.http.get<any>(`${this.baseUrl}/api/business-partners`, { params }).pipe(
       map(res => {
@@ -166,9 +173,10 @@ export class PurchaseOrderService {
    * Fetch Stores / Warehouses
    */
   getStores(organizationId?: number): Observable<any[]> {
+    const effectiveOrgId = (organizationId && organizationId > 0) ? organizationId : this.authService.getOrganizationId();
     const params: any = {};
-    if (organizationId) {
-      params.organization_id = organizationId;
+    if (effectiveOrgId) {
+      params.organization_id = effectiveOrgId;
     }
     return this.http.get<any>(`${this.baseUrl}/api/stores`, { params }).pipe(
       map(res => {
@@ -186,9 +194,10 @@ export class PurchaseOrderService {
    * Fetch Price Lists
    */
   getPriceLists(organizationId?: number): Observable<any[]> {
+    const effectiveOrgId = (organizationId && organizationId > 0) ? organizationId : this.authService.getOrganizationId();
     const params: any = {};
-    if (organizationId) {
-      params.organization_id = organizationId;
+    if (effectiveOrgId) {
+      params.organization_id = effectiveOrgId;
     }
     return this.http.get<any>(`${this.baseUrl}/api/price-lists`, { params }).pipe(
       map(res => {
@@ -222,9 +231,10 @@ export class PurchaseOrderService {
    * Fetch Products Catalog
    */
   getProducts(organizationId?: number): Observable<any[]> {
+    const effectiveOrgId = (organizationId && organizationId > 0) ? organizationId : this.authService.getOrganizationId();
     const params: any = { limit: 200 };
-    if (organizationId) {
-      params.organization_id = organizationId;
+    if (effectiveOrgId) {
+      params.organization_id = effectiveOrgId;
     }
     return this.http.get<any>(`${this.baseUrl}/api/products/master-catalog`, { params }).pipe(
       map(res => {

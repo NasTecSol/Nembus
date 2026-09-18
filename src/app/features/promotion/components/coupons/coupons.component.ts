@@ -4,6 +4,8 @@ import { TranslateModule } from '@ngx-translate/core';
 import { HttpClient } from '@angular/common/http';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { AuthService } from '../../../../core/services/auth.service';
+import { environment } from '../../../../../environments/environment';
 
 @Component({
   selector: 'app-coupons',
@@ -11,6 +13,9 @@ import { FormsModule } from '@angular/forms';
   templateUrl: './coupons.component.html'
 })
 export class CouponsComponent implements OnInit {
+  private http = inject(HttpClient);
+  private authService = inject(AuthService);
+  private baseUrl = environment.baseUrl;
   public printCodes: string[] = [];
   public printDate: string = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   public printPromoValueNum = '0';
@@ -99,9 +104,6 @@ export class CouponsComponent implements OnInit {
     revenueImpact: 0
   };
 
-  private http = inject(HttpClient);
-
-
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent) {
     const target = event.target as HTMLElement;
@@ -137,9 +139,10 @@ export class CouponsComponent implements OnInit {
       this.currentPage = newPage;
     }
   }
-ngOnInit(): void {
+  ngOnInit(): void {
     this.loading = true;
-    this.http.get<any>('https://nembus.nashrms.com/api/promotions?organization_id=1').subscribe({
+    const orgId = this.authService.getOrganizationId();
+    this.http.get<any>(`${this.baseUrl}/api/promotions?organization_id=${orgId}`).subscribe({
       next: (res) => {
         if (res && res.statusCode === 200) {
           this.promotions = res.data;

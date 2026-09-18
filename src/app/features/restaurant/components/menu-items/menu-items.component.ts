@@ -6,6 +6,7 @@ import { forkJoin, of, Subscription } from "rxjs";
 import { catchError } from "rxjs/operators";
 import { RestaurantApiService, MenuCategory } from "../../../../core/services/restaurant-api.service";
 import { StoreService } from "../../../../core/services/store.service";
+import { AuthService } from "../../../../core/services/auth.service";
 
 interface MenuItem {
   id: number;
@@ -102,21 +103,23 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
   public filteredItems: MenuItem[] = [];
   public paginatedItems: MenuItem[] = [];
   
-  // Store & Organization ID from localStorage / StoreService
+  // Store & Organization ID from localStorage / StoreService / AuthService
   public storeId: number = 8;
   public organizationId: number = 1;
   private storeSub?: Subscription;
 
   constructor(
     private restaurantService: RestaurantApiService,
-    private storeService: StoreService
+    private storeService: StoreService,
+    private authService: AuthService
   ) {}
 
   ngOnInit(): void {
+    this.organizationId = this.authService.getOrganizationId();
     this.storeSub = this.storeService.storeData$.subscribe((store) => {
       if (store && store.id) {
         this.storeId = Number(store.id);
-        this.organizationId = (store as any).organization_id || 1;
+        this.organizationId = (store as any).organization_id || this.authService.getOrganizationId();
       } else {
         const storedStoreId = localStorage.getItem("store_id");
         this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 8;
@@ -125,10 +128,12 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
           const storeDataStr = localStorage.getItem("store_data");
           if (storeDataStr) {
             const storeData = JSON.parse(storeDataStr);
-            this.organizationId = storeData.organization_id || 1;
+            this.organizationId = storeData.organization_id || this.authService.getOrganizationId();
+          } else {
+            this.organizationId = this.authService.getOrganizationId();
           }
         } catch (e) {
-          this.organizationId = 1;
+          this.organizationId = this.authService.getOrganizationId();
         }
       }
 

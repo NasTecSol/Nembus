@@ -4,6 +4,8 @@ import { Observable, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
+import { AuthService } from './auth.service';
+
 export interface GoodsReceiptItemPayload {
   batch_number?: string;
   expiry_date?: string | null;
@@ -40,7 +42,10 @@ export class GoodsReceiptService {
   private baseUrl = environment.baseUrl;
   private apiUrl = `${environment.baseUrl}/api/goods-receipt-notes`;
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private authService: AuthService
+  ) {}
 
   /**
    * Create Goods Receipt Note (GRN)
@@ -55,11 +60,12 @@ export class GoodsReceiptService {
    * GET /api/goods-receipt-notes?organization_id=1
    */
   getGoodsReceipts(organizationId?: number, storeId?: number, otherParams?: any): Observable<any[]> {
+    const effectiveOrgId = (organizationId && organizationId > 0) ? organizationId : this.authService.getOrganizationId();
     let params: any = { ...otherParams };
-    if (organizationId) {
-      params.organization_id = organizationId;
+    if (effectiveOrgId) {
+      params.organization_id = effectiveOrgId;
       // also send organziation_id query param to handle any backend spelling variation
-      params.organziation_id = organizationId;
+      params.organziation_id = effectiveOrgId;
     }
     if (storeId) {
       params.store_id = storeId;
@@ -157,10 +163,11 @@ export class GoodsReceiptService {
    * GET /api/storage-locations or /api/stores/{storeId}/storage-locations
    */
   getStorageLocations(storeId?: number, organizationId?: number): Observable<any[]> {
+    const effectiveOrgId = (organizationId && organizationId > 0) ? organizationId : this.authService.getOrganizationId();
     let url = `${this.baseUrl}/api/storage-locations`;
     const params: any = {};
-    if (organizationId) {
-      params.organization_id = organizationId;
+    if (effectiveOrgId) {
+      params.organization_id = effectiveOrgId;
     }
     if (storeId) {
       params.store_id = storeId;
