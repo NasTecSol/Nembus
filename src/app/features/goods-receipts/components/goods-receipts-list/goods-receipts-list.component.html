@@ -202,7 +202,7 @@
       <input
         type="text"
         [(ngModel)]="searchTerm"
-        (ngModelChange)="applyFilters()"
+        (ngModelChange)="applyFilters(true)"
         [placeholder]="'GOODS_RECEIPT.SEARCH_PLACEHOLDER' | translate"
         class="grn-search-input"
       />
@@ -218,7 +218,7 @@
       <i class="fa fa-warehouse grn-filter-icon"></i>
       <select
         [(ngModel)]="selectedStoreFilter"
-        (ngModelChange)="applyFilters()"
+        (ngModelChange)="loadGoodsReceipts(1)"
         class="grn-filter-select">
         <option value="all">Central DC (CDC-01)</option>
         @for (store of storesList; track store.id) {
@@ -233,7 +233,7 @@
       <i class="fa fa-building grn-filter-icon"></i>
       <select
         [(ngModel)]="selectedSupplierFilter"
-        (ngModelChange)="applyFilters()"
+        (ngModelChange)="applyFilters(true)"
         class="grn-filter-select">
         <option value="all">{{ 'GOODS_RECEIPT.ALL_SUPPLIERS' | translate }}</option>
         @for (supp of suppliersList; track supp.id) {
@@ -309,128 +309,137 @@
             </tr>
           </thead>
           <tbody>
-            @for (grn of paginatedReceipts; track grn.id) {
-              <tr
-                [class.row-selected]="isRowSelected(grn.id)"
-                (click)="selectGrn(grn)"
-                class="grn-table-row">
-                
-                <!-- Checkbox -->
-                <td class="td-checkbox" (click)="$event.stopPropagation()">
-                  <input
-                    type="checkbox"
-                    [checked]="isRowSelected(grn.id)"
-                    (change)="toggleSelectRow(grn.id, $event)"
-                    class="grn-checkbox"
-                  />
-                </td>
-
-                <!-- GRN Number -->
-                <td>
-                  <div class="grn-number-cell">
-                    <span class="grn-number-link">
-                      {{ grn.grn_number }}
-                      <i class="fa fa-arrow-up-right-from-square grn-link-icon"></i>
-                    </span>
-                    <span class="grn-location-subtext">{{ grn.location_badge }}</span>
-                  </div>
-                </td>
-
-                <!-- PO Reference -->
-                <td>
-                  @if (grn.is_direct) {
-                    <span class="grn-po-direct-badge">{{ 'GOODS_RECEIPT.DIRECT_NO_PO' | translate }}</span>
-                  } @else {
-                    <span class="grn-po-ref-text">{{ grn.po_number }}</span>
-                  }
-                </td>
-
-                <!-- Supplier -->
-                <td>
-                  <div class="grn-supplier-cell">
-                    <strong class="grn-supplier-name">{{ grn.supplier_name }}</strong>
-                    <span class="grn-supplier-code">{{ grn.supplier_code }}</span>
-                  </div>
-                </td>
-
-                <!-- Delivery Note -->
-                <td>
-                  <span class="grn-dn-text">{{ grn.delivery_note_number }}</span>
-                </td>
-
-                <!-- Items & Units -->
-                <td>
-                  <div class="grn-items-cell">
-                    <strong class="grn-skus-count">{{ grn.sku_count }} {{ 'GOODS_RECEIPT.SKUS' | translate }}</strong>
-                    <span class="grn-units-sub">
-                      {{ grn.total_received_qty | number }} {{ 'GOODS_RECEIPT.RCVD' | translate }}
-                      @if (grn.total_rejected_qty > 0) {
-                        <span class="text-red-600 font-bold">[{{ grn.total_rejected_qty }} {{ 'GOODS_RECEIPT.REJECTED' | translate }}]</span>
-                      }
-                    </span>
-                  </div>
-                </td>
-
-                <!-- Receipt Date / By -->
-                <td>
-                  <div class="grn-receiver-cell">
-                    <span class="grn-date-text">{{ grn.receipt_date }}, {{ grn.receipt_time }}</span>
-                    <div class="grn-avatar-row">
-                      <span class="grn-avatar-circle">{{ grn.received_by_initials }}</span>
-                      <span class="grn-receiver-name">{{ grn.received_by_name }}</span>
-                    </div>
-                  </div>
-                </td>
-
-                <!-- Status Badge -->
-                <td>
-                  @if (grn.status === 'inspection') {
-                    <span class="grn-status-pill pill-amber">
-                      <span class="status-dot dot-amber"></span>
-                      {{ 'GOODS_RECEIPT.PARTIAL_QC_HOLD' | translate }}
-                    </span>
-                  } @else if (grn.status === 'posted') {
-                    <span class="grn-status-pill pill-emerald">
-                      <span class="status-dot dot-emerald"></span>
-                      {{ 'GOODS_RECEIPT.POSTED' | translate }}
-                    </span>
-                  } @else if (grn.status === 'receiving') {
-                    <span class="grn-status-pill pill-purple">
-                      <span class="status-dot dot-purple"></span>
-                      {{ 'GOODS_RECEIPT.IN_RECEIVING' | translate }}
-                    </span>
-                  } @else {
-                    <span class="grn-status-pill pill-slate">
-                      <span class="status-dot dot-slate"></span>
-                      {{ 'GOODS_RECEIPT.DRAFT' | translate }}
-                    </span>
-                  }
-                </td>
-
-                <!-- Actions -->
-                <td class="text-right" (click)="$event.stopPropagation()">
-                  <div class="grn-actions-cell">
-                    <button
-                      type="button"
-                      class="grn-btn-icon-action"
-                      (click)="printPdf(grn)"
-                      [title]="'GOODS_RECEIPT.PRINT_GRN' | translate">
-                      <i class="fa fa-print"></i>
-                    </button>
-                  </div>
-                </td>
-
-              </tr>
-            } @empty {
+            @if (isLoading) {
               <tr>
-                <td colspan="9" class="grn-empty-row">
-                  <div class="grn-empty-state">
-                    <i class="fa fa-box-open text-4xl text-slate-300 mb-2 block"></i>
-                    <p class="font-bold text-slate-700">{{ 'GOODS_RECEIPT.NO_GRN_FOUND' | translate }}</p>
-                    <p class="text-xs text-slate-400 mt-1">{{ 'GOODS_RECEIPT.NO_GRN_FOUND_DESC' | translate }}</p>
-                  </div>
+                <td colspan="9" class="py-16 text-center text-slate-500">
+                  <i class="fa fa-spinner fa-spin text-3xl mb-2 text-primary"></i>
+                  <p class="text-xs font-semibold">{{ 'COMMON.LOADING' | translate }}</p>
                 </td>
               </tr>
+            } @else {
+              @for (grn of paginatedReceipts; track grn.id) {
+                <tr
+                  [class.row-selected]="isRowSelected(grn.id)"
+                  (click)="selectGrn(grn)"
+                  class="grn-table-row">
+                  
+                  <!-- Checkbox -->
+                  <td class="td-checkbox" (click)="$event.stopPropagation()">
+                    <input
+                      type="checkbox"
+                      [checked]="isRowSelected(grn.id)"
+                      (change)="toggleSelectRow(grn.id, $event)"
+                      class="grn-checkbox"
+                    />
+                  </td>
+
+                  <!-- GRN Number -->
+                  <td>
+                    <div class="grn-number-cell">
+                      <span class="grn-number-link">
+                        {{ grn.grn_number }}
+                        <i class="fa fa-arrow-up-right-from-square grn-link-icon"></i>
+                      </span>
+                      <span class="grn-location-subtext">{{ grn.location_badge }}</span>
+                    </div>
+                  </td>
+
+                  <!-- PO Reference -->
+                  <td>
+                    @if (grn.is_direct) {
+                      <span class="grn-po-direct-badge">{{ 'GOODS_RECEIPT.DIRECT_NO_PO' | translate }}</span>
+                    } @else {
+                      <span class="grn-po-ref-text">{{ grn.po_number }}</span>
+                    }
+                  </td>
+
+                  <!-- Supplier -->
+                  <td>
+                    <div class="grn-supplier-cell">
+                      <strong class="grn-supplier-name">{{ grn.supplier_name }}</strong>
+                      <span class="grn-supplier-code">{{ grn.supplier_code }}</span>
+                    </div>
+                  </td>
+
+                  <!-- Delivery Note -->
+                  <td>
+                    <span class="grn-dn-text">{{ grn.delivery_note_number }}</span>
+                  </td>
+
+                  <!-- Items & Units -->
+                  <td>
+                    <div class="grn-items-cell">
+                      <strong class="grn-skus-count">{{ grn.sku_count }} {{ 'GOODS_RECEIPT.SKUS' | translate }}</strong>
+                      <span class="grn-units-sub">
+                        {{ grn.total_received_qty | number }} {{ 'GOODS_RECEIPT.RCVD' | translate }}
+                        @if (grn.total_rejected_qty > 0) {
+                          <span class="text-red-600 font-bold">[{{ grn.total_rejected_qty }} {{ 'GOODS_RECEIPT.REJECTED' | translate }}]</span>
+                        }
+                      </span>
+                    </div>
+                  </td>
+
+                  <!-- Receipt Date / By -->
+                  <td>
+                    <div class="grn-receiver-cell">
+                      <span class="grn-date-text">{{ grn.receipt_date }}, {{ grn.receipt_time }}</span>
+                      <div class="grn-avatar-row">
+                        <span class="grn-avatar-circle">{{ grn.received_by_initials }}</span>
+                        <span class="grn-receiver-name">{{ grn.received_by_name }}</span>
+                      </div>
+                    </div>
+                  </td>
+
+                  <!-- Status Badge -->
+                  <td>
+                    @if (grn.status === 'inspection') {
+                      <span class="grn-status-pill pill-amber">
+                        <span class="status-dot dot-amber"></span>
+                        {{ 'GOODS_RECEIPT.PARTIAL_QC_HOLD' | translate }}
+                      </span>
+                    } @else if (grn.status === 'posted') {
+                      <span class="grn-status-pill pill-emerald">
+                        <span class="status-dot dot-emerald"></span>
+                        {{ 'GOODS_RECEIPT.POSTED' | translate }}
+                      </span>
+                    } @else if (grn.status === 'receiving') {
+                      <span class="grn-status-pill pill-purple">
+                        <span class="status-dot dot-purple"></span>
+                        {{ 'GOODS_RECEIPT.IN_RECEIVING' | translate }}
+                      </span>
+                    } @else {
+                      <span class="grn-status-pill pill-slate">
+                        <span class="status-dot dot-slate"></span>
+                        {{ 'GOODS_RECEIPT.DRAFT' | translate }}
+                      </span>
+                    }
+                  </td>
+
+                  <!-- Actions -->
+                  <td class="text-right" (click)="$event.stopPropagation()">
+                    <div class="grn-actions-cell">
+                      <button
+                        type="button"
+                        class="grn-btn-icon-action"
+                        (click)="printPdf(grn)"
+                        [title]="'GOODS_RECEIPT.PRINT_GRN' | translate">
+                        <i class="fa fa-print"></i>
+                      </button>
+                    </div>
+                  </td>
+
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="9" class="grn-empty-row">
+                    <div class="grn-empty-state">
+                      <i class="fa fa-box-open text-4xl text-slate-300 mb-2 block"></i>
+                      <p class="font-bold text-slate-700">{{ 'GOODS_RECEIPT.NO_GRN_FOUND' | translate }}</p>
+                      <p class="text-xs text-slate-400 mt-1">{{ 'GOODS_RECEIPT.NO_GRN_FOUND_DESC' | translate }}</p>
+                    </div>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>
@@ -439,11 +448,11 @@
       <!-- Pagination Footer -->
       <div class="grn-pagination-bar">
         <div class="grn-pagination-left">
-          <span>{{ 'GOODS_RECEIPT.SHOWING_SUMMARY' | translate:{ start: startIndex, end: endIndex, total: totalItems } }}</span>
+          <span>Showing <strong>{{ showingFrom }}</strong> to <strong>{{ showingTo }}</strong> of <strong>{{ totalCount }}</strong> entries</span>
           
           <div class="grn-page-size-selector">
             <span>{{ 'GOODS_RECEIPT.ROWS_PER_PAGE' | translate }}</span>
-            <select [(ngModel)]="pageSize" (ngModelChange)="onPageSizeChange()" class="grn-page-size-select">
+            <select [(ngModel)]="pageSize" (ngModelChange)="onPageSizeChange($event)" class="grn-page-size-select">
               @for (size of pageSizeOptions; track size) {
                 <option [value]="size">{{ size }}</option>
               }
@@ -455,56 +464,52 @@
           <button
             type="button"
             class="grn-page-btn"
-            [disabled]="currentPage === 1"
-            (click)="setPage(currentPage - 1)">
-            {{ 'GOODS_RECEIPT.PREVIOUS' | translate }}
+            [disabled]="currentPage === 1 || isLoading"
+            (click)="setPage(1)"
+            title="First Page">
+            <i class="fa fa-angles-left"></i>
           </button>
 
           <button
             type="button"
-            class="grn-page-num"
-            [class.active]="currentPage === 1"
-            (click)="setPage(1)">
-            1
+            class="grn-page-btn"
+            [disabled]="currentPage === 1 || isLoading"
+            (click)="setPage(currentPage - 1)">
+            <i class="fa fa-chevron-left mr-1 text-[10px]"></i>
+            {{ 'GOODS_RECEIPT.PREVIOUS' | translate }}
           </button>
 
-          @if (totalPages > 1) {
-            <button
-              type="button"
-              class="grn-page-num"
-              [class.active]="currentPage === 2"
-              (click)="setPage(2)">
-              2
-            </button>
-          }
-
-          @if (totalPages > 2) {
-            <button
-              type="button"
-              class="grn-page-num"
-              [class.active]="currentPage === 3"
-              (click)="setPage(3)">
-              3
-            </button>
-          }
-
-          @if (totalPages > 4) {
-            <span class="grn-page-dots">...</span>
-            <button
-              type="button"
-              class="grn-page-num"
-              [class.active]="currentPage === totalPages"
-              (click)="setPage(totalPages)">
-              {{ totalPages }}
-            </button>
+          @for (token of pageTokens; track $index) {
+            @if (token === '...') {
+              <span class="grn-page-dots">...</span>
+            } @else {
+              <button
+                type="button"
+                class="grn-page-num"
+                [class.active]="currentPage === token"
+                [disabled]="isLoading"
+                (click)="setPage(+token)">
+                {{ token }}
+              </button>
+            }
           }
 
           <button
             type="button"
             class="grn-page-btn"
-            [disabled]="currentPage === totalPages"
+            [disabled]="currentPage === totalPages || isLoading"
             (click)="setPage(currentPage + 1)">
             {{ 'GOODS_RECEIPT.NEXT' | translate }}
+            <i class="fa fa-chevron-right ml-1 text-[10px]"></i>
+          </button>
+
+          <button
+            type="button"
+            class="grn-page-btn"
+            [disabled]="currentPage === totalPages || isLoading"
+            (click)="setPage(totalPages)"
+            title="Last Page">
+            <i class="fa fa-angles-right"></i>
           </button>
         </div>
       </div>

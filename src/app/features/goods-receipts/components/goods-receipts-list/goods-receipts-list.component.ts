@@ -99,7 +99,9 @@ export class GoodsReceiptsListComponent implements OnInit {
 
   // Pagination
   public currentPage: number = 1;
-  public pageSize: number = 10;
+  public pageSize: number = 50;
+  public totalCount: number = 0;
+  public totalPages: number = 1;
   public pageSizeOptions: number[] = [10, 25, 50, 100];
   private storeSub?: Subscription;
 
@@ -121,7 +123,7 @@ export class GoodsReceiptsListComponent implements OnInit {
         this.initSessionData();
       }
       this.loadSuppliersAndStores();
-      this.loadGoodsReceipts();
+      this.loadGoodsReceipts(1);
     });
   }
 
@@ -189,42 +191,64 @@ export class GoodsReceiptsListComponent implements OnInit {
     });
   }
 
-  public loadGoodsReceipts(): void {
+  public loadGoodsReceipts(page: number = this.currentPage): void {
     this.isLoading = true;
-    this.goodsReceiptService.getGoodsReceipts(this.organizationId).subscribe({
-      next: (data) => {
-        this.isLoading = false;
-        if (Array.isArray(data) && data.length > 0) {
-          this.allReceipts = data.map((item, index) => this.mapApiToRecord(item, index));
-        } else {
-          // Fallback to high-fidelity seed data
-          this.allReceipts = this.getMockReceipts();
-        }
+    this.currentPage = page;
+    const storeFilterId = this.selectedStoreFilter !== 'all' ? Number(this.selectedStoreFilter) : undefined;
 
-        this.applyFilters();
+    this.goodsReceiptService
+      .getGoodsReceipts(this.organizationId, storeFilterId, this.currentPage, this.pageSize)
+      .subscribe({
+        next: (res: any) => {
+          this.isLoading = false;
+          let data: any[] = [];
 
-        // Auto select first record
-        if (this.filteredReceipts.length > 0) {
-          if (!this.selectedGrn || !this.filteredReceipts.some(r => r.id === this.selectedGrn?.id)) {
-            this.selectGrn(this.filteredReceipts[0]);
-          } else {
-            const current = this.filteredReceipts.find(r => r.id === this.selectedGrn?.id);
-            if (current) this.selectGrn(current);
+          if (res && res.data && Array.isArray(res.data.data)) {
+            data = res.data.data;
+            this.totalCount = res.data.total_count ?? data.length;
+            this.currentPage = res.data.page ?? page;
+            this.pageSize = res.data.limit ?? this.pageSize;
+            this.totalPages = res.data.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+          } else if (res && Array.isArray(res.data)) {
+            data = res.data;
+            this.totalCount = res.total_count ?? res.total ?? data.length;
+            this.currentPage = res.page ?? page;
+            this.pageSize = res.limit ?? this.pageSize;
+            this.totalPages = res.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+          } else if (Array.isArray(res)) {
+            data = res;
+            this.totalCount = data.length;
+            this.totalPages = Math.ceil(this.totalCount / (this.pageSize || 1)) || 1;
           }
-        } else {
+
+          if (Array.isArray(data) && data.length > 0) {
+            this.allReceipts = data.map((item, index) => this.mapApiToRecord(item, index));
+          } else {
+            this.allReceipts = [];
+          }
+
+          this.applyFilters();
+
+          // Auto select first record
+          if (this.filteredReceipts.length > 0) {
+            if (!this.selectedGrn || !this.filteredReceipts.some(r => r.id === this.selectedGrn?.id)) {
+              this.selectGrn(this.filteredReceipts[0]);
+            } else {
+              const current = this.filteredReceipts.find(r => r.id === this.selectedGrn?.id);
+              if (current) this.selectGrn(current);
+            }
+          } else {
+            this.selectedGrn = null;
+          }
+        },
+        error: (err) => {
+          this.isLoading = false;
+          console.error('Error fetching GRNs from API:', err);
+          this.allReceipts = [];
+          this.applyFilters();
           this.selectedGrn = null;
         }
-      },
-      error: (err) => {
-        this.isLoading = false;
-        console.error('Error fetching GRNs from API, using fallback data:', err);
-        this.allReceipts = this.getMockReceipts();
-        this.applyFilters();
-        if (this.filteredReceipts.length > 0) {
-          this.selectGrn(this.filteredReceipts[0]);
-        }
-      }
-    });
+      });
   }
 
   private mapApiToRecord(apiItem: any, index: number): GoodsReceiptRecord {
@@ -381,10 +405,10 @@ export class GoodsReceiptsListComponent implements OnInit {
   public setTab(tab: 'all' | 'posted' | 'receiving' | 'inspection' | 'draft'): void {
     this.activeTab = tab;
     this.currentPage = 1;
-    this.applyFilters();
+    this.applyFilters(true);
   }
 
-  public applyFilters(): void {
+  public applyFilters(resetPage: boolean = false): void {
     let list = [...this.allReceipts];
 
     // 1. Tab Filter
@@ -417,12 +441,14 @@ export class GoodsReceiptsListComponent implements OnInit {
     }
 
     this.filteredReceipts = list;
-    this.currentPage = 1;
+    if (resetPage) {
+      this.currentPage = 1;
+    }
   }
 
   public clearSearch(): void {
     this.searchTerm = '';
-    this.applyFilters();
+    this.applyFilters(true);
   }
 
   // ═══════════════════════════════════════════════════════════════════
@@ -517,34 +543,60 @@ export class GoodsReceiptsListComponent implements OnInit {
   // PAGINATION COMPUTED
   // ═══════════════════════════════════════════════════════════════════
   get totalItems(): number {
-    return this.filteredReceipts.length;
-  }
-
-  get totalPages(): number {
-    return Math.ceil(this.totalItems / this.pageSize) || 1;
+    return this.totalCount;
   }
 
   get paginatedReceipts(): GoodsReceiptRecord[] {
-    const start = (this.currentPage - 1) * this.pageSize;
-    return this.filteredReceipts.slice(start, start + this.pageSize);
+    return this.filteredReceipts;
+  }
+
+  get showingFrom(): number {
+    if (this.totalCount === 0 || this.filteredReceipts.length === 0) return 0;
+    return (this.currentPage - 1) * this.pageSize + 1;
+  }
+
+  get showingTo(): number {
+    if (this.totalCount === 0) return 0;
+    return Math.min(this.currentPage * this.pageSize, this.totalCount);
   }
 
   get startIndex(): number {
-    return this.totalItems === 0 ? 0 : (this.currentPage - 1) * this.pageSize + 1;
+    return this.showingFrom;
   }
 
   get endIndex(): number {
-    return Math.min(this.currentPage * this.pageSize, this.totalItems);
+    return this.showingTo;
+  }
+
+  get pageTokens(): Array<number | '...'> {
+    const total = this.totalPages;
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    const tokens: Array<number | '...'> = [1];
+    const start = Math.max(2, this.currentPage - 1);
+    const end = Math.min(total - 1, this.currentPage + 1);
+    
+    if (start > 2) tokens.push('...');
+    for (let page = start; page <= end; page++) {
+      tokens.push(page);
+    }
+    if (end < total - 1) tokens.push('...');
+    tokens.push(total);
+    return tokens;
   }
 
   public setPage(page: number): void {
-    if (page >= 1 && page <= this.totalPages) {
-      this.currentPage = page;
-    }
+    if (page < 1 || page > this.totalPages || page === this.currentPage || this.isLoading) return;
+    this.loadGoodsReceipts(page);
   }
 
-  public onPageSizeChange(): void {
+  public onPageSizeChange(newSize?: any): void {
+    if (newSize) {
+      this.pageSize = Number(newSize);
+    }
     this.currentPage = 1;
+    this.loadGoodsReceipts(1);
   }
 
   // ═══════════════════════════════════════════════════════════════════
@@ -644,7 +696,7 @@ export class GoodsReceiptsListComponent implements OnInit {
   // COUNTS & METRICS COMPUTED
   // ═══════════════════════════════════════════════════════════════════
   get allCount(): number {
-    return this.allReceipts.length;
+    return this.totalCount || this.allReceipts.length;
   }
 
   get postedCount(): number {

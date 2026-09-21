@@ -221,9 +221,10 @@ export class AddGoodsReceiptComponent implements OnInit {
     });
 
     // 6. Purchase Orders List
-    this.poService.getPurchaseOrders(this.organizationId).subscribe({
-      next: (pos) => {
+    this.poService.getPurchaseOrders(this.organizationId, undefined, 1, 100).subscribe({
+      next: (res: any) => {
         this.isLoadingData = false;
+        const pos = Array.isArray(res) ? res : (res?.data || []);
         if (Array.isArray(pos) && pos.length > 0) {
           this.purchaseOrders = pos;
         } else {

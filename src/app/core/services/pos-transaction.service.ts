@@ -86,39 +86,76 @@ export interface PosTransaction {
   payment_summary?: any;
 }
 
+export interface PaginatedPosTransactions {
+  data: PosTransaction[];
+  total_count: number;
+  page: number;
+  limit: number;
+  total_pages: number;
+}
+
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root'
 })
 export class PosTransactionService {
-  private apiUrl = environment.baseUrl;
+  private apiUrl = environment.baseUrl;
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient) {}
 
-  /**
-   * GET /api/pos/stores/{store_id}/transactions
-   * List POS transactions for a store (Real API Data only)
-   */
-  async getStoreTransactions(storeId: number): Promise<PosTransaction[]> {
-    const url = `${this.apiUrl}/api/pos/stores/${storeId}/transactions`;
-    console.log(':large_blue_circle: Fetching POS transactions for store:', storeId, 'URL:', url);
+  /**
+   * GET /api/pos/stores/{store_id}/transactions?page=1&limit=50
+   * List POS transactions for a store (Paginated)
+   */
+  async getStoreTransactions(storeId: number, page: number = 1, limit: number = 50): Promise<PaginatedPosTransactions> {
+    const url = `${this.apiUrl}/api/pos/stores/${storeId}/transactions?page=${page}&limit=${limit}`;
+    console.log(':large_blue_circle: Fetching POS transactions for store:', storeId, 'URL:', url);
 
-    try {
-      const response = await firstValueFrom(this.http.get<any>(url));
-      let transactions: PosTransaction[] = [];
+    try {
+      const response = await firstValueFrom(this.http.get<any>(url));
+      let transactions: PosTransaction[] = [];
+      let total_count = 0;
+      let respPage = page;
+      let respLimit = limit;
+      let total_pages = 1;
 
-      if (response && Array.isArray(response.data)) {
-        transactions = response.data;
-      } else if (Array.isArray(response)) {
-        transactions = response;
-      }
+      if (response && response.data && Array.isArray(response.data.data)) {
+        // Expected format: { statusCode: 200, message: "...", data: { data: [...], total_count: 5, page: 1, limit: 50, total_pages: 1 } }
+        transactions = response.data.data;
+        total_count = response.data.total_count ?? transactions.length;
+        respPage = response.data.page ?? page;
+        respLimit = response.data.limit ?? limit;
+        total_pages = response.data.total_pages ?? (Math.ceil(total_count / (respLimit || 1)) || 1);
+      } else if (response && Array.isArray(response.data)) {
+        transactions = response.data;
+        total_count = response.total_count ?? response.total ?? transactions.length;
+        respPage = response.page ?? page;
+        respLimit = response.limit ?? limit;
+        total_pages = response.total_pages ?? (Math.ceil(total_count / (respLimit || 1)) || 1);
+      } else if (Array.isArray(response)) {
+        transactions = response;
+        total_count = transactions.length;
+        total_pages = Math.ceil(total_count / (limit || 1)) || 1;
+      }
 
-      console.log(':white_check_mark: Loaded', transactions.length, 'real transactions for store', storeId);
-      return transactions;
-    } catch (error) {
-      console.error(':x: Error fetching store transactions from API:', error);
-      return [];
-    }
-  }
+      console.log(':white_check_mark: Loaded', transactions.length, 'real transactions for store', storeId, 'Total count:', total_count);
+      return {
+        data: transactions,
+        total_count,
+        page: respPage,
+        limit: respLimit,
+        total_pages
+      };
+    } catch (error) {
+      console.error(':x: Error fetching store transactions from API:', error);
+      return {
+        data: [],
+        total_count: 0,
+        page,
+        limit,
+        total_pages: 1
+      };
+    }
+  }
 
   /**
    * GET /api/pos/transactions/by-cashier-session?cashier_id={id}

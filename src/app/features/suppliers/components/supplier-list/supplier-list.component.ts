@@ -27,6 +27,14 @@ export class SupplierListComponent implements OnInit {
   public selectedRole = 'All';
   public selectedStatus = 'Active';
 
+  // Pagination State
+  public currentPage: number = 1;
+  public pageSize: number = 50;
+  public totalCount: number = 0;
+  public totalPages: number = 1;
+  public readonly pageSizeOptions: number[] = [10, 25, 50, 100];
+  public isLoading: boolean = false;
+
   constructor(
     private router: Router,
     private http: HttpClient,
@@ -34,33 +42,97 @@ export class SupplierListComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.getBusinessPartners();
+    this.getBusinessPartners(1);
   }
 
-  getBusinessPartners(): void {
+  getBusinessPartners(page: number = this.currentPage): void {
     const storeData = JSON.parse(localStorage.getItem('store_data') || '{}');
-    if (!storeData.organization_id) return;
+    const orgId = storeData.organization_id || 1;
+    this.currentPage = page;
+    this.isLoading = true;
 
     this.http
       .get<any>(`${this.baseUrl}/api/business-partners`, {
         params: {
-          organization_id: storeData.organization_id,
+          organization_id: orgId,
+          page: this.currentPage,
+          limit: this.pageSize,
         },
       })
       .subscribe({
         next: (res) => {
-          // Handle standard list wrapping.
-          const dataList = res.data || res;
-          this.partners = Array.isArray(dataList)
-            ? dataList.map((p) => this.mapPartnerToUI(p))
-            : [];
+          this.isLoading = false;
+          let dataList: any[] = [];
+
+          if (res?.data && Array.isArray(res.data.data)) {
+            // Paginated format: { statusCode: 200, data: { data: [...], total_count: 5, page: 1, limit: 50, total_pages: 1 } }
+            dataList = res.data.data;
+            this.totalCount = res.data.total_count ?? dataList.length;
+            this.currentPage = res.data.page ?? page;
+            this.pageSize = res.data.limit ?? this.pageSize;
+            this.totalPages = res.data.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+          } else if (res?.data && Array.isArray(res.data)) {
+            dataList = res.data;
+            this.totalCount = res.total_count ?? res.total ?? dataList.length;
+            this.currentPage = res.page ?? page;
+            this.pageSize = res.limit ?? this.pageSize;
+            this.totalPages = res.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+          } else if (Array.isArray(res)) {
+            dataList = res;
+            this.totalCount = dataList.length;
+            this.totalPages = Math.ceil(this.totalCount / (this.pageSize || 1)) || 1;
+          }
+
+          this.partners = dataList.map((p) => this.mapPartnerToUI(p));
           this.updateSummaryStats();
         },
         error: (err) => {
+          this.isLoading = false;
           console.error('Failed to load partners', err);
           this.toasty.error('Failed to load business partners');
         },
       });
+  }
+
+  public get showingFrom(): number {
+    if (this.totalCount === 0 || this.partners.length === 0) return 0;
+    return (this.currentPage - 1) * this.pageSize + 1;
+  }
+
+  public get showingTo(): number {
+    if (this.totalCount === 0) return 0;
+    return Math.min(this.currentPage * this.pageSize, this.totalCount);
+  }
+
+  public get pageTokens(): Array<number | '...'> {
+    const total = this.totalPages;
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    const tokens: Array<number | '...'> = [1];
+    const start = Math.max(2, this.currentPage - 1);
+    const end = Math.min(total - 1, this.currentPage + 1);
+    
+    if (start > 2) tokens.push('...');
+    for (let page = start; page <= end; page++) {
+      tokens.push(page);
+    }
+    if (end < total - 1) tokens.push('...');
+    tokens.push(total);
+    return tokens;
+  }
+
+  public setPage(page: number): void {
+    if (page < 1 || page > this.totalPages || page === this.currentPage || this.isLoading) return;
+    this.getBusinessPartners(page);
+  }
+
+  public onPageSizeChange(newSize?: any): void {
+    if (newSize) {
+      this.pageSize = Number(newSize);
+    }
+    this.currentPage = 1;
+    this.getBusinessPartners(1);
   }
 
   deletePartner(id: number | string): void {

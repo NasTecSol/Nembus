@@ -36,6 +36,14 @@ export class RecordMovementComponent implements OnInit {
   transfers: any[] = [];
   filteredTransfers: any[] = [];
 
+  // Pagination State
+  currentPage: number = 1;
+  pageSize: number = 10;
+  totalCount: number = 0;
+  totalPages: number = 1;
+  pageSizeOptions: number[] = [10, 25, 50, 100];
+  isLoadingTransfers: boolean = false;
+
   // UOM & Item Edit Management
   uomOptions: any[] = [];
   isEditingItems: boolean = false;
@@ -69,7 +77,7 @@ export class RecordMovementComponent implements OnInit {
     this.userId = Number(decoded?.['user_id'] ?? decoded?.['userId'] ?? 0);
     this.checkPermissions();
     this.fetchUoms();
-    this.fetchTransferRequests();
+    this.fetchTransferRequests(1);
   }
 
   // Fetch active UOMs
@@ -90,14 +98,36 @@ export class RecordMovementComponent implements OnInit {
     });
   }
 
-  // Fetch all transfer requests
-  fetchTransferRequests(): void {
+  // Fetch all transfer requests (paginated)
+  fetchTransferRequests(page: number = this.currentPage): void {
+    this.isLoadingTransfers = true;
+    this.currentPage = page;
     const orgId = this.authService.getOrganizationId();
+    const url = `${this.apiUrl}/api/transfer-requests?organization_id=${orgId}&page=${this.currentPage}&limit=${this.pageSize}`;
 
-    this.http.get<any>(`${this.apiUrl}/api/transfer-requests?organization_id=${orgId}`).subscribe({
+    this.http.get<any>(url).subscribe({
       next: (res) => {
-        if (res && res.statusCode === 200 && res.data) {
-          this.transfers = res.data.map((t: any) => {
+        this.isLoadingTransfers = false;
+        let rawList: any[] = [];
+
+        if (res && (res.statusCode === 200 || res.status === 200 || res.data)) {
+          if (res.data && Array.isArray(res.data.data)) {
+            rawList = res.data.data;
+            this.totalCount = res.data.total_count ?? rawList.length;
+            this.currentPage = res.data.page ?? page;
+            this.pageSize = res.data.limit ?? this.pageSize;
+            this.totalPages = res.data.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+          } else if (res.data && Array.isArray(res.data)) {
+            rawList = res.data;
+            this.totalCount = res.total_count ?? res.total ?? rawList.length;
+            this.totalPages = res.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+          } else if (Array.isArray(res)) {
+            rawList = res;
+            this.totalCount = rawList.length;
+            this.totalPages = Math.ceil(this.totalCount / (this.pageSize || 1)) || 1;
+          }
+
+          this.transfers = rawList.map((t: any) => {
             return {
               id: t.id,
               transfer_number: t.transfer_number,
@@ -113,6 +143,7 @@ export class RecordMovementComponent implements OnInit {
               submissionDate: this.formatDate(t.request_date || t.created_at)
             };
           });
+
           this.calculateStats();
           this.applyFilters();
         } else {
@@ -120,10 +151,52 @@ export class RecordMovementComponent implements OnInit {
         }
       },
       error: (err) => {
+        this.isLoadingTransfers = false;
         console.error('Error fetching transfer requests', err);
         this.toastyService.error('Failed to load transfer requests from server.', 'Network Error');
       }
     });
+  }
+
+  get showingFrom(): number {
+    if (this.totalCount === 0 || this.filteredTransfers.length === 0) return 0;
+    return (this.currentPage - 1) * this.pageSize + 1;
+  }
+
+  get showingTo(): number {
+    if (this.totalCount === 0) return 0;
+    return Math.min(this.currentPage * this.pageSize, this.totalCount);
+  }
+
+  setPage(page: number): void {
+    if (page < 1 || page > this.totalPages || page === this.currentPage || this.isLoadingTransfers) return;
+    this.fetchTransferRequests(page);
+  }
+
+  onPageSizeChange(newSize?: any): void {
+    if (newSize) {
+      this.pageSize = Number(newSize);
+    }
+    this.currentPage = 1;
+    this.fetchTransferRequests(1);
+  }
+
+  get pageTokens(): Array<number | '...'> {
+    const total = this.totalPages;
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    const tokens: Array<number | '...'> = [1];
+    const start = Math.max(2, this.currentPage - 1);
+    const end = Math.min(total - 1, this.currentPage + 1);
+    
+    if (start > 2) tokens.push('...');
+    for (let page = start; page <= end; page++) {
+      tokens.push(page);
+    }
+    if (end < total - 1) tokens.push('...');
+    tokens.push(total);
+    return tokens;
   }
 
   // Fetch request detail and items

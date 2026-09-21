@@ -108,7 +108,9 @@ export class MovementHistoryComponent implements OnInit {
   // Pagination
   public currentPage = 1;
   public pageSize = 10;
-  public readonly pageSizeOptions = [10, 25, 50];
+  public totalCount = 0;
+  public totalPages = 1;
+  public readonly pageSizeOptions = [10, 25, 50, 100];
 
   // Loading indicator states & Modal bindings
   public isLoadingStores = false;
@@ -127,7 +129,7 @@ export class MovementHistoryComponent implements OnInit {
     this.endDate = '';
 
     this.fetchStores();
-    this.fetchTransferRequests();
+    this.fetchTransferRequests(1);
   }
 
   // Fetch all active stores for filters
@@ -148,16 +150,37 @@ export class MovementHistoryComponent implements OnInit {
     });
   }
 
-  // Fetch all transfer requests
-  public fetchTransferRequests(): void {
+  // Fetch all transfer requests (paginated)
+  public fetchTransferRequests(page: number = this.currentPage): void {
     this.isLoadingTransfers = true;
+    this.currentPage = page;
     this.transfers = [];
 
     const orgId = this.authService.getOrganizationId();
-    this.http.get<any>(`${this.apiUrl}/api/transfer-requests?organization_id=${orgId}`).subscribe({
+    const url = `${this.apiUrl}/api/transfer-requests?organization_id=${orgId}&page=${this.currentPage}&limit=${this.pageSize}`;
+
+    this.http.get<any>(url).subscribe({
       next: (response) => {
-        const data = response?.data || [];
-        this.transfers = Array.isArray(data) ? data : [];
+        let list: TransferRequest[] = [];
+
+        if (response?.data && Array.isArray(response.data.data)) {
+          // Expected paginated structure: { statusCode: 200, message: "...", data: { data: [...], total_count: 5, page: 1, limit: 10, total_pages: 1 } }
+          list = response.data.data;
+          this.totalCount = response.data.total_count ?? list.length;
+          this.currentPage = response.data.page ?? page;
+          this.pageSize = response.data.limit ?? this.pageSize;
+          this.totalPages = response.data.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+        } else if (response?.data && Array.isArray(response.data)) {
+          list = response.data;
+          this.totalCount = response.total_count ?? response.total ?? list.length;
+          this.totalPages = response.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+        } else if (Array.isArray(response)) {
+          list = response;
+          this.totalCount = list.length;
+          this.totalPages = Math.ceil(this.totalCount / (this.pageSize || 1)) || 1;
+        }
+
+        this.transfers = list;
         
         // Sort transfers by request date descending
         this.transfers.sort((a, b) => {
@@ -179,7 +202,6 @@ export class MovementHistoryComponent implements OnInit {
 
   // Apply filters on client-side
   public applyFilters(): void {
-    this.currentPage = 1;
     const search = this.searchQuery.trim().toLowerCase();
     
     this.filteredTransfers = this.transfers.filter(transfer => {
@@ -247,21 +269,17 @@ export class MovementHistoryComponent implements OnInit {
 
   // Pagination getters
   public get paginatedTransfers(): TransferRequest[] {
-    const start = (this.currentPage - 1) * this.pageSize;
-    return this.filteredTransfers.slice(start, start + this.pageSize);
-  }
-
-  public get totalPages(): number {
-    return Math.max(1, Math.ceil(this.filteredTransfers.length / this.pageSize));
+    return this.filteredTransfers;
   }
 
   public get showingFrom(): number {
-    if (this.filteredTransfers.length === 0) return 0;
+    if (this.totalCount === 0 || this.filteredTransfers.length === 0) return 0;
     return (this.currentPage - 1) * this.pageSize + 1;
   }
 
   public get showingTo(): number {
-    return Math.min(this.currentPage * this.pageSize, this.filteredTransfers.length);
+    if (this.totalCount === 0) return 0;
+    return Math.min(this.currentPage * this.pageSize, this.totalCount);
   }
 
   public get pageTokens(): Array<number | '...'> {
@@ -283,8 +301,16 @@ export class MovementHistoryComponent implements OnInit {
   }
 
   public setPage(page: number): void {
-    if (page < 1 || page > this.totalPages || page === this.currentPage) return;
-    this.currentPage = page;
+    if (page < 1 || page > this.totalPages || page === this.currentPage || this.isLoadingTransfers) return;
+    this.fetchTransferRequests(page);
+  }
+
+  public onPageSizeChange(newSize?: any): void {
+    if (newSize) {
+      this.pageSize = Number(newSize);
+    }
+    this.currentPage = 1;
+    this.fetchTransferRequests(1);
   }
 
   // KPI Statistics Getters
