@@ -206,15 +206,59 @@
 
         <!-- Table Footer / Pagination -->
         <div class="po-ledger-footer">
-          <span class="po-pagination-info">
-            {{ "PURCHASE_ORDERS.SHOWING_ROWS" | translate:{ count: filteredOrders.length, total: allPosCount, pageSize: pageSize } }}
-          </span>
+          <div class="flex items-center gap-4 flex-wrap">
+            <span class="po-pagination-info">
+              Showing <strong>{{ showingFrom }}</strong> to <strong>{{ showingTo }}</strong> of <strong>{{ totalCount }}</strong> entries
+            </span>
+
+            <div class="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
+              <span>Rows:</span>
+              <select 
+                [(ngModel)]="pageSize" 
+                (ngModelChange)="onPageSizeChange($event)"
+                class="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer"
+              >
+                @for (size of pageSizeOptions; track size) {
+                  <option [value]="size">{{ size }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
           <div class="po-pagination-controls">
-            <button type="button" class="po-page-nav-btn" disabled>
+            <button 
+              type="button" 
+              class="po-page-nav-btn" 
+              (click)="setPage(currentPage - 1)"
+              [disabled]="currentPage === 1 || isLoading"
+              [title]="'COMMON.PREVIOUS' | translate"
+            >
               <i class="fa fa-chevron-left"></i>
             </button>
-            <button type="button" class="po-page-num active">1</button>
-            <button type="button" class="po-page-nav-btn" disabled>
+
+            @for (page of pageTokens; track $index) {
+              @if (page !== '...') {
+                <button 
+                  type="button" 
+                  class="po-page-num" 
+                  [class.active]="currentPage === page"
+                  (click)="setPage(+page)"
+                  [disabled]="isLoading"
+                >
+                  {{ page }}
+                </button>
+              } @else {
+                <span class="px-1 text-slate-400 font-bold select-none">&hellip;</span>
+              }
+            }
+
+            <button 
+              type="button" 
+              class="po-page-nav-btn" 
+              (click)="setPage(currentPage + 1)"
+              [disabled]="currentPage === totalPages || isLoading"
+              [title]="'COMMON.NEXT' | translate"
+            >
               <i class="fa fa-chevron-right"></i>
             </button>
           </div>

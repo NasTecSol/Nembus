@@ -92,6 +92,13 @@ export class ApprovePoComponent implements OnInit {
   public filteredOrders: ApprovalPORecord[] = [];
   public approvedSessionCount: number = 0;
 
+  // Pagination
+  public currentPage: number = 1;
+  public pageSize: number = 20;
+  public totalCount: number = 0;
+  public totalPages: number = 1;
+  public readonly pageSizeOptions: number[] = [10, 20, 25, 50, 100];
+
   constructor(
     private router: Router,
     private poService: PurchaseOrderService,
@@ -101,7 +108,7 @@ export class ApprovePoComponent implements OnInit {
   ngOnInit(): void {
     this.initSessionData();
     this.loadSuppliersAndStores();
-    this.loadPurchaseOrders();
+    this.loadPurchaseOrders(1);
   }
 
   private initSessionData(): void {
@@ -145,6 +152,98 @@ export class ApprovePoComponent implements OnInit {
       console.error('Error reading user_id from decoded token', e);
     }
     return 1;
+  }
+
+  public loadPurchaseOrders(page: number = this.currentPage): void {
+    this.initSessionData();
+    this.isLoading = true;
+    this.currentPage = page;
+    this.poService.getPurchaseOrders(this.organizationId, undefined, this.currentPage, this.pageSize).subscribe({
+      next: (res: any) => {
+        this.isLoading = false;
+        let data: any[] = [];
+
+        if (res && res.data && Array.isArray(res.data.data)) {
+          data = res.data.data;
+          this.totalCount = res.data.total_count ?? data.length;
+          this.currentPage = res.data.page ?? page;
+          this.pageSize = res.data.limit ?? this.pageSize;
+          this.totalPages = res.data.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+        } else if (res && Array.isArray(res.data)) {
+          data = res.data;
+          this.totalCount = res.total_count ?? res.total ?? data.length;
+          this.currentPage = res.page ?? page;
+          this.pageSize = res.limit ?? this.pageSize;
+          this.totalPages = res.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+        } else if (Array.isArray(res)) {
+          data = res;
+          this.totalCount = data.length;
+          this.totalPages = Math.ceil(this.totalCount / (this.pageSize || 1)) || 1;
+        }
+
+        if (Array.isArray(data) && data.length > 0) {
+          this.allOrders = data.map((item, index) => this.mapApiToRecord(item, index));
+        } else {
+          this.allOrders = [];
+        }
+
+        this.applyFilter();
+
+        if (this.filteredOrders.length > 0) {
+          this.selectOrder(this.filteredOrders[0]);
+        } else {
+          this.selectedOrder = null;
+        }
+      },
+      error: (err) => {
+        this.isLoading = false;
+        console.error('Error fetching POs from API:', err);
+        this.allOrders = [];
+        this.applyFilter();
+        this.selectedOrder = null;
+      }
+    });
+  }
+
+  public get showingFrom(): number {
+    if (this.totalCount === 0 || this.filteredOrders.length === 0) return 0;
+    return (this.currentPage - 1) * this.pageSize + 1;
+  }
+
+  public get showingTo(): number {
+    if (this.totalCount === 0) return 0;
+    return Math.min(this.currentPage * this.pageSize, this.totalCount);
+  }
+
+  public get pageTokens(): Array<number | '...'> {
+    const total = this.totalPages;
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    const tokens: Array<number | '...'> = [1];
+    const start = Math.max(2, this.currentPage - 1);
+    const end = Math.min(total - 1, this.currentPage + 1);
+    
+    if (start > 2) tokens.push('...');
+    for (let page = start; page <= end; page++) {
+      tokens.push(page);
+    }
+    if (end < total - 1) tokens.push('...');
+    tokens.push(total);
+    return tokens;
+  }
+
+  public setPage(page: number): void {
+    if (page < 1 || page > this.totalPages || page === this.currentPage || this.isLoading) return;
+    this.loadPurchaseOrders(page);
+  }
+
+  public onPageSizeChange(newSize?: any): void {
+    if (newSize) {
+      this.pageSize = Number(newSize);
+    }
+    this.currentPage = 1;
+    this.loadPurchaseOrders(1);
   }
 
   public loadSuppliersAndStores(): void {
@@ -209,36 +308,6 @@ export class ApprovePoComponent implements OnInit {
         }
       }
     }
-  }
-
-  public loadPurchaseOrders(): void {
-    this.initSessionData();
-    this.isLoading = true;
-    this.poService.getPurchaseOrders(this.organizationId).subscribe({
-      next: (data) => {
-        this.isLoading = false;
-        if (Array.isArray(data) && data.length > 0) {
-          this.allOrders = data.map((item, index) => this.mapApiToRecord(item, index));
-        } else {
-          this.allOrders = [];
-        }
-
-        this.applyFilter();
-
-        if (this.filteredOrders.length > 0) {
-          this.selectOrder(this.filteredOrders[0]);
-        } else {
-          this.selectedOrder = null;
-        }
-      },
-      error: (err) => {
-        this.isLoading = false;
-        console.error('Error fetching POs from API:', err);
-        this.allOrders = [];
-        this.applyFilter();
-        this.selectedOrder = null;
-      }
-    });
   }
 
   private mapApiToRecord(apiItem: any, index: number): ApprovalPORecord {

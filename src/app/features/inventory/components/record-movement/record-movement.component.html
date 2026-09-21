@@ -209,23 +209,56 @@
         </div>
 
         <!-- Table Footer / Pagination -->
-        <div class="flex items-center justify-between border-t border-gray-100 bg-white px-6 py-4 text-xs font-semibold text-gray-500">
+        <div *ngIf="filteredTransfers.length > 0 && !isLoadingTransfers" class="flex flex-col sm:flex-row items-center justify-between border-t border-gray-100 bg-white px-6 py-4 text-xs font-semibold text-gray-500 gap-4">
           <div>
-            {{ 'RECORD_MOVEMENT.SHOWING_TRANSFERS' | translate:{filtered: filteredTransfers.length, total: transfers.length} }}
+            Showing <span class="font-bold text-gray-800">{{ showingFrom }}</span> to <span class="font-bold text-gray-800">{{ showingTo }}</span> of <span class="font-bold text-gray-800">{{ totalCount }}</span> transfers
           </div>
-          <div class="flex items-center gap-2">
-            <button 
-              type="button" 
-              class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-400 disabled:opacity-50 cursor-pointer" 
-              disabled>
-              <i class="fas fa-chevron-left text-[10px]"></i>
-            </button>
-            <button 
-              type="button" 
-              class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-400 disabled:opacity-50 cursor-pointer" 
-              disabled>
-              <i class="fas fa-chevron-right text-[10px]"></i>
-            </button>
+
+          <div class="flex items-center gap-3">
+            <!-- Page size selector -->
+            <div class="flex items-center gap-2 mr-2">
+              <span class="text-xs text-gray-500">Rows:</span>
+              <select 
+                [(ngModel)]="pageSize"
+                (ngModelChange)="onPageSizeChange($event)"
+                class="rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 focus:outline-none cursor-pointer">
+                <option *ngFor="let opt of pageSizeOptions" [value]="opt">{{ opt }}</option>
+              </select>
+            </div>
+
+            <!-- Page Buttons -->
+            <div class="flex items-center rounded-lg border border-gray-200 bg-white">
+              <button 
+                type="button" 
+                (click)="setPage(currentPage - 1)"
+                [disabled]="currentPage === 1 || isLoadingTransfers"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-l-lg hover:bg-gray-50 text-gray-500 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors">
+                <i class="fas fa-chevron-left text-[10px]"></i>
+              </button>
+
+              <ng-container *ngFor="let page of pageTokens">
+                <button 
+                  *ngIf="page !== '...'"
+                  type="button"
+                  (click)="setPage(+page)"
+                  [disabled]="isLoadingTransfers"
+                  [ngClass]="page === currentPage ? 'bg-selectedobj text-white font-bold' : 'text-gray-700 hover:bg-gray-50 font-medium'"
+                  class="inline-flex h-8 w-8 items-center justify-center text-xs transition-colors cursor-pointer">
+                  {{ page }}
+                </button>
+                <span 
+                  *ngIf="page === '...'"
+                  class="inline-flex h-8 w-8 items-center justify-center text-xs text-gray-400 font-bold select-none">&hellip;</span>
+              </ng-container>
+
+              <button 
+                type="button" 
+                (click)="setPage(currentPage + 1)"
+                [disabled]="currentPage === totalPages || isLoadingTransfers"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-r-lg hover:bg-gray-50 text-gray-500 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors">
+                <i class="fas fa-chevron-right text-[10px]"></i>
+              </button>
+            </div>
           </div>
         </div>
       </div>

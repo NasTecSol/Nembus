@@ -33,6 +33,13 @@ export class TransactionListComponent implements OnInit, OnDestroy {
   public filteredTransactions: PosTransaction[] = [];
   public isLoading: boolean = false;
 
+  // Pagination state
+  public currentPage: number = 1;
+  public pageSize: number = 50;
+  public totalCount: number = 0;
+  public totalPages: number = 1;
+  public pageSizeOptions: number[] = [10, 25, 50, 100];
+
   // Filters
   public searchKeyword: string = '';
   public statusFilter: string = 'all'; // all, completed, voided, refunded, pending
@@ -60,11 +67,12 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     // Subscribe to store changes from the header StoreService
     this.storeSub = this.storeService.storeData$.subscribe(store => {
       this.selectedStore = store;
+      this.currentPage = 1;
       if (store && store.id) {
         this.loadStoreCashiers(store.id);
-        this.loadTransactions();
+        this.loadTransactions(1);
       } else {
-        this.loadTransactions();
+        this.loadTransactions(1);
       }
     });
   }
@@ -101,45 +109,26 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     }
   }
 
-  async loadTransactions(): Promise<void> {
+  async loadTransactions(page: number = this.currentPage): Promise<void> {
     this.isLoading = true;
+    this.currentPage = page;
     this.transactions = [];
     this.filteredTransactions = [];
 
     try {
       const storeId = this.selectedStore?.id || 1;
 
-      const data = await this.posTransactionService.getStoreTransactions(storeId);
+      const result = await this.posTransactionService.getStoreTransactions(
+        storeId,
+        this.currentPage,
+        this.pageSize
+      );
       
-      // Render initial transactions list
-      this.transactions = data;
-      this.applyFilters();
+      this.transactions = result.data || [];
+      this.totalCount = result.total_count ?? this.transactions.length;
+      this.totalPages = result.total_pages || Math.max(1, Math.ceil(this.totalCount / (this.pageSize || 1)));
+      this.currentPage = result.page || this.currentPage;
 
-      // Parallel enrichment: Fetch full details for each transaction to populate customer_name & session info
-      const enrichedPromises = data.map(async (t) => {
-        try {
-          const fullDetails = await this.posTransactionService.getTransactionFull(t.id);
-          if (fullDetails && (fullDetails.id || fullDetails.transaction_number)) {
-            return {
-              ...t,
-              ...fullDetails,
-              transaction_number: fullDetails.transaction_number || t.transaction_number,
-              transaction_date: fullDetails.transaction_date || t.transaction_date,
-              cashier_name: fullDetails.cashier_name || t.cashier_name,
-              terminal_name: fullDetails.terminal_name || t.terminal_name,
-              customer_name: fullDetails.customer_name || t.customer_name || 'Walk-in Customer',
-              items_count: fullDetails.lines && fullDetails.lines.length > 0 ? fullDetails.lines.length : (t.items_count ?? 0),
-              total_quantity: fullDetails.lines && fullDetails.lines.length > 0 ? fullDetails.lines.reduce((acc, l) => acc + (l.quantity || 0), 0) : (t.total_quantity ?? 0)
-            };
-          }
-        } catch (e) {
-          console.warn('Could not fetch full details for transaction', t.id, e);
-        }
-        return t;
-      });
-
-      const enrichedTransactions = await Promise.all(enrichedPromises);
-      this.transactions = enrichedTransactions;
       this.applyFilters();
     } catch (error) {
       console.error('Error loading transactions:', error);
@@ -147,6 +136,61 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     } finally {
       this.isLoading = false;
     }
+  }
+
+  onPageChange(page: number): void {
+    if (page < 1 || page > this.totalPages || page === this.currentPage || this.isLoading) {
+      return;
+    }
+    this.loadTransactions(page);
+  }
+
+  onPageSizeChange(newSize?: any): void {
+    if (newSize) {
+      this.pageSize = Number(newSize);
+    }
+    this.currentPage = 1;
+    this.loadTransactions(1);
+  }
+
+  get startIndex(): number {
+    if (this.totalCount === 0 || this.filteredTransactions.length === 0) return 0;
+    return (this.currentPage - 1) * this.pageSize + 1;
+  }
+
+  get endIndex(): number {
+    if (this.totalCount === 0) return 0;
+    return Math.min(this.currentPage * this.pageSize, this.totalCount);
+  }
+
+  get visiblePages(): (number | string)[] {
+    const total = this.totalPages;
+    const current = this.currentPage;
+
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+
+    const pages: (number | string)[] = [];
+    pages.push(1);
+
+    if (current > 3) {
+      pages.push('...');
+    }
+
+    const start = Math.max(2, current - 1);
+    const end = Math.min(total - 1, current + 1);
+
+    for (let i = start; i <= end; i++) {
+      pages.push(i);
+    }
+
+    if (current < total - 2) {
+      pages.push('...');
+    }
+
+    pages.push(total);
+    return pages;
   }
 
   applyFilters(): void {
