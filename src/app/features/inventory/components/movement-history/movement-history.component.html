@@ -262,7 +262,7 @@
         <!-- Pagination Footer -->
         <div *ngIf="filteredTransfers.length > 0 && !isLoadingTransfers" class="border-t border-gray-100 bg-gray-50/50 px-5 py-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="text-xs text-gray-500 text-center sm:text-left">
-            Showing <span>{{ showingFrom }}</span> to <span>{{ showingTo }}</span> of <span>{{ filteredTransfers.length }}</span> entries
+            Showing <span class="font-bold text-gray-800">{{ showingFrom }}</span> to <span class="font-bold text-gray-800">{{ showingTo }}</span> of <span class="font-bold text-gray-800">{{ totalCount }}</span> entries
           </div>
 
           <div class="flex items-center justify-center gap-2">
@@ -271,8 +271,8 @@
               <span class="text-xs text-gray-500">Rows:</span>
               <select 
                 [(ngModel)]="pageSize"
-                (change)="applyFilters()"
-                class="rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 focus:outline-none">
+                (ngModelChange)="onPageSizeChange($event)"
+                class="rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 focus:outline-none cursor-pointer">
                 <option *ngFor="let opt of pageSizeOptions" [value]="opt">{{ opt }}</option>
               </select>
             </div>
@@ -282,26 +282,27 @@
               <button 
                 type="button"
                 (click)="setPage(currentPage - 1)"
-                [disabled]="currentPage === 1"
-                class="flex h-8 w-8 items-center justify-center text-gray-500 hover:text-gray-800 disabled:opacity-40 transition-colors rounded-l-lg">
+                [disabled]="currentPage === 1 || isLoadingTransfers"
+                class="flex h-8 w-8 items-center justify-center text-gray-500 hover:text-gray-800 disabled:opacity-40 transition-colors rounded-l-lg cursor-pointer disabled:cursor-not-allowed">
                 <i class="fas fa-chevron-left text-xs"></i>
               </button>
               <ng-container *ngFor="let page of pageTokens">
                 <button 
                   type="button"
                   *ngIf="page !== '...'"
-                  (click)="setPage(page)"
+                  (click)="setPage(+page)"
+                  [disabled]="isLoadingTransfers"
                   [ngClass]="currentPage === page ? 'bg-primary text-white font-bold' : 'text-gray-700 hover:bg-gray-50'"
-                  class="flex h-8 w-8 items-center justify-center text-xs transition-colors">
+                  class="flex h-8 w-8 items-center justify-center text-xs transition-colors cursor-pointer">
                   {{ page }}
                 </button>
-                <span *ngIf="page === '...'" class="flex h-8 w-8 items-center justify-center text-xs text-gray-400">...</span>
+                <span *ngIf="page === '...'" class="flex h-8 w-8 items-center justify-center text-xs text-gray-400 font-bold select-none">&hellip;</span>
               </ng-container>
               <button 
                 type="button"
                 (click)="setPage(currentPage + 1)"
-                [disabled]="currentPage === totalPages"
-                class="flex h-8 w-8 items-center justify-center text-gray-500 hover:text-gray-800 disabled:opacity-40 transition-colors rounded-r-lg">
+                [disabled]="currentPage === totalPages || isLoadingTransfers"
+                class="flex h-8 w-8 items-center justify-center text-gray-500 hover:text-gray-800 disabled:opacity-40 transition-colors rounded-r-lg cursor-pointer disabled:cursor-not-allowed">
                 <i class="fas fa-chevron-right text-xs"></i>
               </button>
             </div>

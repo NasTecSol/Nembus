@@ -3,6 +3,14 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
+export interface PaginatedBusinessPartnersResponse {
+  data: any[];
+  total_count: number;
+  page: number;
+  limit: number;
+  total_pages: number;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -10,6 +18,19 @@ export class BusinessPartnerService {
   private readonly baseUrl = environment.baseUrl;
 
   constructor(private readonly http: HttpClient) {}
+
+  getBusinessPartners(
+    organizationId?: number,
+    page: number = 1,
+    limit: number = 50,
+    otherParams?: any
+  ): Observable<any> {
+    let params: any = { ...otherParams, page, limit };
+    if (organizationId) {
+      params.organization_id = organizationId;
+    }
+    return this.http.get<any>(`${this.baseUrl}/api/business-partners`, { params });
+  }
 
   getById(id: number): Observable<any> {
     return this.http.get<any>(`${this.baseUrl}/api/business-partners/${id}`);

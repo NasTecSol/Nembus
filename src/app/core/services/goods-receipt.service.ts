@@ -35,6 +35,14 @@ export interface CreateGoodsReceiptPayload {
   supplier_id: number;
 }
 
+export interface PaginatedGoodsReceiptsResponse {
+  data: any[];
+  total_count: number;
+  page: number;
+  limit: number;
+  total_pages: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -57,9 +65,15 @@ export class GoodsReceiptService {
 
   /**
    * Get Goods Receipt Notes List
-   * GET /api/goods-receipt-notes?organization_id=1
+   * GET /api/goods-receipt-notes?organization_id={orgId}&page={page}&limit={limit}
    */
-  getGoodsReceipts(organizationId?: number, storeId?: number, otherParams?: any): Observable<any[]> {
+  getGoodsReceipts(
+    organizationId?: number,
+    storeId?: number,
+    page: number = 1,
+    limit: number = 50,
+    otherParams?: any
+  ): Observable<PaginatedGoodsReceiptsResponse> {
     const effectiveOrgId = (organizationId && organizationId > 0) ? organizationId : this.authService.getOrganizationId();
     let params: any = { ...otherParams };
     if (effectiveOrgId) {
@@ -70,25 +84,57 @@ export class GoodsReceiptService {
     if (storeId) {
       params.store_id = storeId;
     }
+    if (page) {
+      params.page = page;
+    }
+    if (limit) {
+      params.limit = limit;
+    }
     return this.http.get<any>(this.apiUrl, { params }).pipe(
       map(res => {
         let items: any[] = [];
-        if (res?.data) {
-          if (Array.isArray(res.data)) {
-            items = res.data;
-          } else if (res.data.data && Array.isArray(res.data.data)) {
-            items = res.data.data;
-          } else if (res.data.items && Array.isArray(res.data.items)) {
-            items = res.data.items;
-          }
+        let totalCount = 0;
+        let respPage = page;
+        let respLimit = limit;
+        let totalPages = 1;
+
+        if (res?.data && Array.isArray(res.data.data)) {
+          // Expected paginated format:
+          // { statusCode: 200, data: { data: [...], total_count: 0, page: 1, limit: 50, total_pages: 0 } }
+          items = res.data.data;
+          totalCount = res.data.total_count ?? items.length;
+          respPage = res.data.page ?? page;
+          respLimit = res.data.limit ?? limit;
+          totalPages = res.data.total_pages ?? (Math.ceil(totalCount / (respLimit || 1)) || 1);
+        } else if (res?.data && Array.isArray(res.data)) {
+          items = res.data;
+          totalCount = res.total_count ?? res.total ?? items.length;
+          respPage = res.page ?? page;
+          respLimit = res.limit ?? limit;
+          totalPages = res.total_pages ?? (Math.ceil(totalCount / (respLimit || 1)) || 1);
         } else if (Array.isArray(res)) {
           items = res;
+          totalCount = items.length;
+          totalPages = Math.ceil(totalCount / (limit || 1)) || 1;
         }
-        return items;
+
+        return {
+          data: items,
+          total_count: totalCount,
+          page: respPage,
+          limit: respLimit,
+          total_pages: totalPages
+        };
       }),
       catchError(err => {
         console.error('Error fetching goods receipt notes:', err);
-        return of([]);
+        return of({
+          data: [],
+          total_count: 0,
+          page: page,
+          limit: limit,
+          total_pages: 0
+        });
       })
     );
   }

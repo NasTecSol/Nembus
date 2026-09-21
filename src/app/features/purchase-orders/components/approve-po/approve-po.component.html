@@ -200,6 +200,53 @@
           </div>
         }
       </div>
+
+      <!-- Queue Footer / Pagination -->
+      @if (filteredOrders.length > 0 && !isLoading) {
+        <div class="po-queue-footer flex items-center justify-between p-3 border-t border-slate-100 bg-white text-xs text-slate-500">
+          <span class="font-medium">
+            Showing <strong>{{ showingFrom }}</strong>-<strong>{{ showingTo }}</strong> of <strong>{{ totalCount }}</strong>
+          </span>
+
+          <div class="flex items-center gap-1">
+            <button 
+              type="button"
+              class="po-page-nav-btn"
+              (click)="setPage(currentPage - 1)"
+              [disabled]="currentPage === 1 || isLoading"
+              [title]="'COMMON.PREVIOUS' | translate"
+            >
+              <i class="fa fa-chevron-left text-[10px]"></i>
+            </button>
+
+            @for (page of pageTokens; track $index) {
+              @if (page !== '...') {
+                <button 
+                  type="button"
+                  class="po-page-num"
+                  [class.active]="currentPage === page"
+                  (click)="setPage(+page)"
+                  [disabled]="isLoading"
+                >
+                  {{ page }}
+                </button>
+              } @else {
+                <span class="px-1 text-slate-400 font-bold select-none">&hellip;</span>
+              }
+            }
+
+            <button 
+              type="button"
+              class="po-page-nav-btn"
+              (click)="setPage(currentPage + 1)"
+              [disabled]="currentPage === totalPages || isLoading"
+              [title]="'COMMON.NEXT' | translate"
+            >
+              <i class="fa fa-chevron-right text-[10px]"></i>
+            </button>
+          </div>
+        </div>
+      }
     </div>
 
     <!-- RIGHT COLUMN: Interactive Inspection & Approval Detail Pane -->
