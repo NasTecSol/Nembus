@@ -27,7 +27,7 @@
       
       <div class="space-y-4 overflow-y-auto flex-1 pb-4">
         @for (order of getOrdersByStatus('PENDING'); track order.id) {
-          <div class="bg-white border border-slate-100 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
+          <div class="bg-white border border-slate-100 rounded-xl p-4 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-200 cursor-default">
             <div class="flex items-center justify-between border-b border-slate-50 pb-2 mb-2">
               <span class="font-bold text-slate-800 text-sm">{{ order.table }}</span>
               <span class="text-xs text-slate-500 font-semibold">{{ order.id }}</span>
@@ -47,10 +47,10 @@
 
             <!-- Card Actions -->
             <div class="mt-4 flex gap-2 justify-end">
-              <button (click)="cancelOrder(order)" class="px-2.5 py-1 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors">
+              <button (click)="cancelOrder(order)" class="px-2.5 py-1 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 active:scale-95 rounded-lg transition-all">
                 Cancel
               </button>
-              <button (click)="advanceStage(order)" class="px-2.5 py-1 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors">
+              <button (click)="advanceStage(order)" class="px-3 py-1.5 text-xs font-bold text-white bg-[var(--color-selectedobj)] hover:opacity-90 active:scale-95 rounded-lg transition-all shadow-xs">
                 Accept
               </button>
             </div>
@@ -60,20 +60,20 @@
     </div>
 
     <!-- PREPARING COLUMN -->
-    <div class="bg-indigo-50/40 p-4 rounded-2xl flex flex-col min-h-[500px]">
+    <div class="bg-amber-500/10 border border-amber-200/50 p-4 rounded-2xl flex flex-col min-h-[500px]">
       <div class="flex items-center justify-between mb-4 px-2">
-        <h3 class="font-bold text-indigo-800 text-sm uppercase tracking-wider flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-pulse"></span>
+        <h3 class="font-bold text-amber-900 text-sm uppercase tracking-wider flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
           {{ "RESTAURANT.ORDERS.PREPARING" | translate }}
         </h3>
-        <span class="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full text-xs font-bold">
+        <span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full text-xs font-bold">
           {{ getOrdersByStatus('PREPARING').length }}
         </span>
       </div>
 
       <div class="space-y-4 overflow-y-auto flex-1 pb-4">
         @for (order of getOrdersByStatus('PREPARING'); track order.id) {
-          <div class="bg-white border border-indigo-100 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
+          <div class="bg-white border border-amber-200/60 rounded-xl p-4 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-200 cursor-default">
             <div class="flex items-center justify-between border-b border-slate-50 pb-2 mb-2">
               <span class="font-bold text-slate-800 text-sm">{{ order.table }}</span>
               <span class="text-xs text-slate-500 font-semibold">{{ order.id }}</span>
@@ -85,7 +85,7 @@
               <div class="text-[10px] font-bold text-slate-500">
                 Waiter: {{ order.waiter }}
               </div>
-              <span [class]="order.elapsedTime >= 15 ? 'text-amber-600 font-extrabold bg-amber-50 px-1.5 py-0.5 rounded' : 'text-indigo-600 font-semibold'"
+              <span [class]="order.elapsedTime >= 15 ? 'text-rose-600 font-extrabold bg-rose-50 px-1.5 py-0.5 rounded' : 'text-amber-700 font-semibold'"
                     class="inline-flex items-center gap-1 text-xs">
                 <span class="material-icons text-sm">schedule</span>
                 {{ order.elapsedTime }} min
@@ -97,7 +97,7 @@
               <button (click)="printKOT(order)" title="Print Ticket" class="p-1 text-slate-500 hover:text-slate-700">
                 <span class="material-icons text-lg">print</span>
               </button>
-              <button (click)="advanceStage(order)" class="px-2.5 py-1 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors">
+              <button (click)="advanceStage(order)" class="px-3 py-1.5 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-lg transition-all shadow-xs active:scale-95">
                 Ready
               </button>
             </div>
@@ -120,7 +120,7 @@
 
       <div class="space-y-4 overflow-y-auto flex-1 pb-4">
         @for (order of getOrdersByStatus('READY'); track order.id) {
-          <div class="bg-white border border-emerald-100 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
+          <div class="bg-white border border-emerald-100 rounded-xl p-4 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-200 cursor-default">
             <div class="flex items-center justify-between border-b border-slate-50 pb-2 mb-2">
               <span class="font-bold text-slate-800 text-sm">{{ order.table }}</span>
               <span class="text-xs text-slate-500 font-semibold">{{ order.id }}</span>
@@ -140,7 +140,7 @@
 
             <!-- Card Actions -->
             <div class="mt-4 flex gap-2 justify-end">
-              <button (click)="advanceStage(order)" class="w-full px-2.5 py-1 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors">
+              <button (click)="advanceStage(order)" class="w-full px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 hover:shadow-xs active:scale-95 rounded-lg transition-all">
                 Serve
               </button>
             </div>

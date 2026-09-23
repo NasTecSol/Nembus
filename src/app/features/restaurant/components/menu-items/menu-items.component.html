@@ -13,7 +13,7 @@
       <div class="mt-4 flex flex-col sm:flex-row gap-3 sm:mt-0">
         <!-- Add Menu Item Button -->
         <button (click)="openAdd()"
-          class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-all shadow-sm">
+          class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 hover:shadow-md hover:-translate-y-0.5 active:scale-95 transition-all duration-200 shadow-sm">
           <span class="material-icons text-sm">add</span>
           Add Menu Item
         </button>
@@ -83,11 +83,11 @@
           </thead>
           <tbody class="divide-y divide-slate-100">
             @for (item of paginatedItems; track item.id) {
-              <tr class="hover:bg-slate-50/30 transition-colors">
+              <tr class="group hover:bg-slate-50/70 transition-colors duration-150">
                 <!-- Name -->
                 <td class="px-6 py-4">
                   <div class="flex items-center gap-3">
-                    <div class="h-10 w-10 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-500 overflow-hidden">
+                    <div class="h-10 w-10 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600 overflow-hidden shadow-xs group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
                       <span class="material-icons text-xl">
                         @if (item.category === 'Main Course') { restaurant }
                         @else if (item.category === 'Appetizers') { flatware }
@@ -104,7 +104,7 @@
                   <span [class]="item.category === 'Main Course' 
                           ? 'bg-orange-50 text-orange-600 border border-orange-100' 
                           : item.category === 'Appetizers'
-                            ? 'bg-blue-50 text-blue-600 border border-blue-100'
+                            ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
                             : item.category === 'Desserts'
                               ? 'bg-purple-50 text-purple-600 border border-purple-100'
                               : 'bg-emerald-50 text-emerald-600 border border-emerald-100'"
@@ -115,7 +115,7 @@
 
                 <!-- Price -->
                 <td class="px-6 py-4">
-                  <span class="font-bold text-slate-800">${{ item.price.toFixed(2) }}</span>
+                  <span class="font-bold text-slate-800">SAR {{ item.price.toFixed(2) }}</span>
                 </td>
 
                 <!-- Prep Time -->
@@ -138,10 +138,10 @@
                 <!-- Actions -->
                 <td class="px-6 py-4">
                   <div class="flex items-center justify-center gap-3">
-                    <button (click)="openEdit(item)" class="text-slate-400 hover:text-[var(--color-selectedobj)] transition-colors p-1" title="Edit">
+                    <button (click)="openEdit(item)" class="text-slate-400 hover:text-[var(--color-selectedobj)] hover:scale-115 active:scale-95 transition-all p-1" title="Edit">
                       <span class="material-icons text-lg">edit</span>
                     </button>
-                    <button (click)="deleteItem(item)" class="text-slate-400 hover:text-rose-600 transition-colors p-1" title="Delete">
+                    <button (click)="deleteItem(item)" class="text-slate-400 hover:text-rose-600 hover:scale-115 active:scale-95 transition-all p-1" title="Delete">
                       <span class="material-icons text-lg">delete</span>
                     </button>
                     
@@ -255,7 +255,7 @@
         <!-- Basic Information Card -->
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
           <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-50 pb-3">
-            <span class="material-icons text-indigo-500 text-lg">info</span>
+            <span class="material-icons text-[var(--color-selectedobj)] text-lg">info</span>
             Basic Information
           </h3>
 
@@ -300,47 +300,7 @@
           </div>
         </div>
 
-        <!-- Pricing & Logistics Card -->
-        <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
-          <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-50 pb-3">
-            <span class="material-icons text-indigo-500 text-lg">payments</span>
-            Pricing & Logistics
-          </h3>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <!-- Base Price -->
-            <div>
-              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Base Price</label>
-              <div class="relative flex items-center">
-                <span class="absolute left-3.5 text-sm text-slate-400 font-medium">$</span>
-                <input type="number" step="0.01" [(ngModel)]="formPrice"
-                  class="w-full rounded-lg border border-slate-200 pl-8 pr-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
-              </div>
-            </div>
-
-            <!-- Cost Price -->
-            <div>
-              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Cost Price</label>
-              <div class="relative flex items-center">
-                <span class="absolute left-3.5 text-sm text-slate-400 font-medium">$</span>
-                <input type="number" step="0.01" [(ngModel)]="formCostPrice"
-                  class="w-full rounded-lg border border-slate-200 pl-8 pr-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
-              </div>
-            </div>
-
-            <!-- Prep Time -->
-            <div>
-              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Prep Time (min)</label>
-              <div class="relative flex items-center">
-                <input type="number" [(ngModel)]="formPrepTime"
-                  class="w-full rounded-lg border border-slate-200 pl-3.5 pr-12 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
-                <span class="absolute right-3.5 text-xs text-slate-400 font-medium animate-none">min</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ERP Integration Card -->
+        <!-- ERP Integration Card (Moved on Top) -->
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
           <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-50 pb-3">
             <span class="material-icons text-[var(--color-selectedobj)] text-lg">link</span>
@@ -352,7 +312,7 @@
             <div>
               <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Linked Product (Catalog)</label>
               <div class="relative flex items-center">
-                <select [(ngModel)]="formProductId"
+                <select [(ngModel)]="formProductId" (ngModelChange)="onProductSelect($event)"
                   class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
                   <option [value]="0">-- None / Direct Menu Item --</option>
                   @for (prod of productsList; track prod.id) {
@@ -364,11 +324,29 @@
               <p class="text-[10px] text-slate-400 mt-1.5">Maps this menu item to a physical inventory item from Product Master Catalog.</p>
             </div>
 
+            <!-- Product Variant (if product has variants) -->
+            @if (availableProductVariants.length > 0) {
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Product Variant</label>
+                <div class="relative flex items-center">
+                  <select [(ngModel)]="formProductVariantId"
+                    class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                    <option [value]="0">-- Base / All Variants --</option>
+                    @for (v of availableProductVariants; track v.id) {
+                      <option [value]="v.id">{{ v.name }}{{ v.sku ? ' (' + v.sku + ')' : '' }}</option>
+                    }
+                  </select>
+                  <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">style</span>
+                </div>
+                <p class="text-[10px] text-slate-400 mt-1.5">Select the specific variant for this menu item.</p>
+              </div>
+            }
+
             <!-- Linked Recipe -->
-            <div>
+            <div [class.sm:col-span-2]="availableProductVariants.length === 0">
               <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Linked Recipe</label>
               <div class="relative flex items-center">
-                <select [(ngModel)]="formRecipeId"
+                <select [(ngModel)]="formRecipeId" (ngModelChange)="onRecipeSelect($event)"
                   class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
                   <option [value]="0">-- None / Direct Kitchen Prep --</option>
                   @for (rec of recipesList; track rec.id) {
@@ -378,6 +356,46 @@
                 <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">handyman</span>
               </div>
               <p class="text-[10px] text-slate-400 mt-1.5">Connects to kitchen preparation instructions.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pricing & Logistics Card (Moved Below ERP Integration) -->
+        <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-50 pb-3">
+            <span class="material-icons text-amber-500 text-lg">payments</span>
+            Pricing & Logistics
+          </h3>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <!-- Base Price -->
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Base Price</label>
+              <div class="relative flex items-center">
+                <span class="absolute left-3.5 text-xs text-slate-400 font-bold">SAR</span>
+                <input type="number" step="0.01" [(ngModel)]="formPrice"
+                  class="w-full rounded-lg border border-slate-200 pl-12 pr-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+              </div>
+            </div>
+
+            <!-- Cost Price -->
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Cost Price</label>
+              <div class="relative flex items-center">
+                <span class="absolute left-3.5 text-xs text-slate-400 font-bold">SAR</span>
+                <input type="number" step="0.01" [(ngModel)]="formCostPrice"
+                  class="w-full rounded-lg border border-slate-200 pl-12 pr-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+              </div>
+            </div>
+
+            <!-- Prep Time -->
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Prep Time (min)</label>
+              <div class="relative flex items-center">
+                <input type="number" [(ngModel)]="formPrepTime"
+                  class="w-full rounded-lg border border-slate-200 pl-3.5 pr-12 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+                <span class="absolute right-3.5 text-xs text-slate-400 font-medium animate-none">min</span>
+              </div>
             </div>
           </div>
         </div>
