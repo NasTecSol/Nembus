@@ -61,7 +61,7 @@ export class TableManagementComponent implements OnInit, OnDestroy {
 
   // Pagination & Sorting
   public currentPage: number = 1;
-  public pageSize: number = 5;
+  public pageSize: number = 20;
   public sortBy: string = "number";
 
   // Stores List

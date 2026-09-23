@@ -47,7 +47,7 @@
 
         <!-- Add Button -->
         <button (click)="openAddCategory()"
-          class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-all shadow-sm">
+          class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 hover:shadow-md hover:-translate-y-0.5 active:scale-95 transition-all duration-200 shadow-sm">
           <span class="material-icons text-sm">add</span>
           {{ "RESTAURANT.CATEGORIES.ADD" | translate }}
         </button>
@@ -83,10 +83,10 @@
           </thead>
           <tbody class="divide-y divide-slate-100">
             @for (cat of filteredCategories; track cat.id; let idx = $index) {
-              <tr class="hover:bg-slate-50/30 transition-colors">
+              <tr class="group hover:bg-slate-50/70 transition-colors duration-150">
                 <td class="px-6 py-4 font-semibold text-slate-900">#{{ cat.order }}</td>
                 <td class="px-6 py-4 text-center">
-                  <span class="inline-flex items-center justify-center p-2 rounded-xl bg-indigo-50 text-indigo-600">
+                  <span class="inline-flex items-center justify-center p-2 rounded-xl bg-amber-500/10 text-amber-600 border border-amber-500/20 shadow-xs group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300">
                     <span class="material-icons text-xl">{{ cat.icon }}</span>
                   </span>
                 </td>
@@ -113,7 +113,7 @@
                 <td class="px-6 py-4 text-center">
                   <button (click)="toggleActive(cat)" 
                           [title]="cat.isActive ? 'Deactivate' : 'Activate'"
-                          class="text-[var(--color-selectedobj)] hover:opacity-85 p-1 transition-opacity">
+                          class="text-[var(--color-selectedobj)] hover:opacity-85 hover:scale-115 active:scale-95 p-1 transition-all">
                     <span class="material-icons text-lg">{{ cat.isActive ? 'block' : 'check_circle' }}</span>
                   </button>
                 </td>
@@ -240,7 +240,7 @@
         <!-- Icon Preview Card -->
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm flex flex-col items-center justify-center text-center space-y-4">
           <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-50 pb-2 w-full">ICON PREVIEW</h3>
-          <div class="inline-flex items-center justify-center p-6 rounded-2xl bg-indigo-50 text-indigo-600 transition-transform hover:scale-105 duration-300">
+          <div class="inline-flex items-center justify-center p-6 rounded-2xl bg-gradient-to-br from-amber-500/15 to-orange-500/10 border border-amber-200/60 text-amber-600 shadow-sm transition-transform hover:scale-105 duration-300">
             <span class="material-icons text-5xl">{{ formIcon }}</span>
           </div>
           <span class="text-xs font-bold text-slate-700 mt-2 uppercase tracking-wide">Category Icon</span>

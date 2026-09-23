@@ -13,7 +13,7 @@
       <div class="mt-4 flex flex-col sm:flex-row gap-3 sm:mt-0">
         <!-- Add Menu Item Button -->
         <button (click)="openAdd()"
-          class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-all shadow-sm">
+          class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 hover:shadow-md hover:-translate-y-0.5 active:scale-95 transition-all duration-200 shadow-sm">
           <span class="material-icons text-sm">add</span>
           Add Menu Item
         </button>
@@ -86,12 +86,12 @@
           </thead>
           <tbody class="divide-y divide-slate-100">
             @for (item of paginatedItems; track item.id) {
-              <tr class="hover:bg-slate-50/30 transition-colors">
+              <tr class="group hover:bg-slate-50/70 transition-colors duration-150">
                 <!-- Name -->
                 <td class="px-6 py-4">
                   <div class="flex items-center gap-3">
-                    <div [class]="item.item_type === 'combo' ? 'bg-amber-50 border-amber-200 text-amber-600' : 'bg-indigo-50 border-indigo-100 text-indigo-500'"
-                         class="h-10 w-10 rounded-lg border flex items-center justify-center overflow-hidden shrink-0">
+
+                    <div class="h-10 w-10 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600 overflow-hidden shadow-xs group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
                       <span class="material-icons text-xl">
                         @if (item.item_type === 'combo') { fastfood }
                         @else if (item.category === 'Main Course') { restaurant }
@@ -125,7 +125,7 @@
                   <span [class]="item.category === 'Main Course' 
                           ? 'bg-orange-50 text-orange-600 border border-orange-100' 
                           : item.category === 'Appetizers'
-                            ? 'bg-blue-50 text-blue-600 border border-blue-100'
+                            ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
                             : item.category === 'Desserts'
                               ? 'bg-purple-50 text-purple-600 border border-purple-100'
                               : 'bg-emerald-50 text-emerald-600 border border-emerald-100'"
@@ -136,7 +136,7 @@
 
                 <!-- Price -->
                 <td class="px-6 py-4">
-                  <span class="font-bold text-slate-800">${{ item.price.toFixed(2) }}</span>
+                  <span class="font-bold text-slate-800">SAR {{ item.price.toFixed(2) }}</span>
                 </td>
 
                 <!-- Prep Time -->
@@ -159,10 +159,10 @@
                 <!-- Actions -->
                 <td class="px-6 py-4">
                   <div class="flex items-center justify-center gap-3">
-                    <button (click)="openEdit(item)" class="text-slate-400 hover:text-[var(--color-selectedobj)] transition-colors p-1" title="Edit">
+                    <button (click)="openEdit(item)" class="text-slate-400 hover:text-[var(--color-selectedobj)] hover:scale-115 active:scale-95 transition-all p-1" title="Edit">
                       <span class="material-icons text-lg">edit</span>
                     </button>
-                    <button (click)="deleteItem(item)" class="text-slate-400 hover:text-rose-600 transition-colors p-1" title="Delete">
+                    <button (click)="deleteItem(item)" class="text-slate-400 hover:text-rose-600 hover:scale-115 active:scale-95 transition-all p-1" title="Delete">
                       <span class="material-icons text-lg">delete</span>
                     </button>
                     
@@ -375,7 +375,7 @@
         <!-- Basic Information Card -->
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
           <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-50 pb-3">
-            <span class="material-icons text-indigo-500 text-lg">info</span>
+            <span class="material-icons text-[var(--color-selectedobj)] text-lg">info</span>
             Basic Information
           </h3>
 
@@ -420,276 +420,93 @@
           </div>
         </div>
 
-        <!-- ═════════════════════════════════════════════════════════════
-             COMBO CONFIGURATION CARD (When item_type === 'combo')
-        ══════════════════════════════════════════════════════════════════ -->
-        @if (formItemType === 'combo') {
-          <div class="bg-white border border-amber-200/80 rounded-2xl p-6 shadow-sm space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-4 gap-3">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-amber-50 text-amber-600">
-                    <span class="material-icons text-lg">fastfood</span>
-                  </span>
-                  <h3 class="text-base font-bold text-slate-900">
-                    Combo Components & Groups
-                  </h3>
-                </div>
-                <p class="text-xs text-slate-500 mt-1 pl-10">
-                  Configure bundled components, choice categories (e.g. Main Dish, Side, Beverage), selection quantities, and upgrade surcharges.
-                </p>
-              </div>
-              <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200/80 rounded-full text-xs font-semibold self-start sm:self-auto shadow-2xs">
-                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                {{ comboComponents.length }} Component Item{{ comboComponents.length === 1 ? '' : 's' }}
-              </span>
-            </div>
-
-            @if (isLoadingDetails) {
-              <div class="p-3.5 bg-amber-50/80 border border-amber-200/80 rounded-2xl flex items-center gap-3 text-amber-900 text-xs font-semibold">
-                <span class="material-icons text-amber-600 animate-spin text-base">refresh</span>
-                <span>Fetching latest combo deal configuration and components from server...</span>
-              </div>
-            }
-
-            <!-- Add Component Dropdown Section -->
-            <div class="bg-gradient-to-b from-slate-50 to-slate-50/40 border border-slate-200/90 rounded-2xl p-5 space-y-4 shadow-2xs">
-              <div class="flex items-center justify-between border-b border-slate-200/70 pb-3">
-                <div class="flex items-center gap-2">
-                  <span class="flex items-center justify-center w-6 h-6 rounded-lg bg-[var(--color-selectedobj)] text-white">
-                    <span class="material-icons text-sm">add</span>
-                  </span>
-                  <span class="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                    Add Component Items
-                  </span>
-                </div>
-                <span class="text-[11px] text-slate-400 font-medium">Selecting a menu item automatically adds it to the deal</span>
-              </div>
-              
-              <!-- Choice Group & Select Menu Item -->
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <!-- Target Group with Presets -->
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Target Group / Category <span class="text-rose-500">*</span>
-                  </label>
-                  <input type="text" [(ngModel)]="newCompGroupName" placeholder="e.g. Main Dish, Beverage, Side"
-                    class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 bg-white focus:border-[var(--color-selectedobj)] focus:ring-1 focus:ring-[var(--color-selectedobj)] focus:outline-none transition-all shadow-2xs" />
-                  
-                  <!-- Clean Presets Row Under Input -->
-                  <div class="flex flex-wrap items-center gap-1.5 mt-2">
-                    <span class="text-[10px] uppercase font-bold text-slate-400">Presets:</span>
-                    @for (grp of commonGroupNames; track grp) {
-                      <button type="button" (click)="setPresetGroup(grp)"
-                        [class]="newCompGroupName === grp ? 'bg-slate-800 text-white font-semibold shadow-2xs' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'"
-                        class="px-2.5 py-0.5 text-[11px] rounded-lg transition-all cursor-pointer">
-                        {{ grp }}
-                      </button>
-                    }
-                  </div>
-                </div>
-
-                <!-- Select Menu Item (Automatically Adds on Selection) -->
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Select Menu Item to Add <span class="text-rose-500">*</span>
-                  </label>
-                  <div class="relative flex items-center">
-                    <select [(ngModel)]="newCompMenuItemId" (ngModelChange)="onSelectComponentItem($event)"
-                      class="w-full rounded-xl border border-slate-200 pl-3.5 pr-10 py-2.5 text-sm font-semibold text-slate-800 bg-white focus:border-[var(--color-selectedobj)] focus:ring-1 focus:ring-[var(--color-selectedobj)] focus:outline-none appearance-none cursor-pointer transition-all shadow-2xs">
-                      <option [value]="0">-- Select Menu Item to Add --</option>
-                      @for (item of standardMenuItems; track item.id) {
-                        <option [value]="item.id">{{ item.name }} (${{ item.price.toFixed(2) }})</option>
-                      }
-                    </select>
-                    <span class="material-icons absolute right-3 text-slate-400 pointer-events-none text-xl">unfold_more</span>
-                  </div>
-                  <p class="text-[10px] text-slate-400 mt-1.5">Choosing an item immediately adds it to the target group.</p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Configured Groups and Component Items Display -->
-            @if (comboComponents.length === 0) {
-              <div class="text-center py-10 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50/50 flex flex-col items-center justify-center">
-                <div class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
-                  <span class="material-icons text-2xl">layers</span>
-                </div>
-                <p class="text-sm font-semibold text-slate-700">No components added to this combo deal yet</p>
-                <p class="text-xs text-slate-400 mt-1 max-w-sm">Select a menu item and group above to configure components and modifiers.</p>
-              </div>
-            } @else {
-              <div class="space-y-4 pt-1">
-                @for (group of comboGroupNames; track group) {
-                  <div class="border border-slate-200/90 rounded-2xl overflow-hidden bg-white shadow-xs">
-                    <!-- Group Header with Group-Level Configuration -->
-                    <div class="bg-gradient-to-r from-slate-50 via-slate-50/70 to-slate-50/40 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80">
-                      <!-- Group Info -->
-                      <div class="flex items-center gap-2.5">
-                        <span class="flex items-center justify-center w-7 h-7 rounded-lg bg-amber-100/90 text-amber-700 shadow-2xs">
-                          <span class="material-icons text-sm">folder</span>
-                        </span>
-                        <div>
-                          <div class="flex items-center gap-2">
-                            <span class="font-bold text-xs uppercase tracking-wider text-slate-800">{{ group }}</span>
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-slate-200 text-slate-500 shadow-2xs">
-                              {{ groupedComboComponents[group].length }} item{{ groupedComboComponents[group].length === 1 ? '' : 's' }}
-                            </span>
-                          </div>
-                          <span class="text-[10px] text-slate-400 font-medium">Group rules & defaults</span>
-                        </div>
-                      </div>
-
-                      <!-- Group Settings: min_selection, max_selection, price_adjustment, display_order -->
-                      <div class="flex flex-wrap items-center gap-2 text-xs">
-                        <!-- Min Selection -->
-                        <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-2xs" title="Minimum selection required from this group">
-                          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Min:</span>
-                          <input type="number" min="0" [(ngModel)]="getGroupConfig(group).min_selection"
-                            class="w-10 text-center font-bold text-slate-800 bg-transparent focus:outline-none" />
-                        </div>
-
-                        <!-- Max Selection -->
-                        <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-2xs" title="Maximum selection allowed from this group">
-                          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Max:</span>
-                          <input type="number" min="1" [(ngModel)]="getGroupConfig(group).max_selection"
-                            class="w-10 text-center font-bold text-slate-800 bg-transparent focus:outline-none" />
-                        </div>
-
-                        <!-- Group Price Adjustment -->
-                        <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-2xs" title="Price adjustment for this choice group">
-                          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Price Adj:</span>
-                          <span class="text-[10px] font-bold text-slate-400">$</span>
-                          <input type="number" step="0.01" min="0" [(ngModel)]="getGroupConfig(group).price_adjustment" placeholder="0"
-                            class="w-14 text-center font-bold text-slate-800 bg-transparent focus:outline-none" />
-                        </div>
-
-                        <!-- Group Display Order -->
-                        <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-2xs" title="Group display order">
-                          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Group Order:</span>
-                          <input type="number" min="1" [(ngModel)]="getGroupConfig(group).display_order"
-                            class="w-10 text-center font-bold text-slate-800 bg-transparent focus:outline-none" />
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Items inside Group -->
-                    <div class="divide-y divide-slate-100">
-                      @for (comp of groupedComboComponents[group]; track $index) {
-                        <div class="px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors">
-                          <!-- Item Info -->
-                          <div class="flex items-start gap-3.5 min-w-0">
-                            <div class="h-10 w-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0 shadow-2xs mt-0.5">
-                              <span class="material-icons text-lg">restaurant</span>
-                            </div>
-                            <div class="min-w-0 space-y-1">
-                              <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-bold text-sm text-slate-900">{{ getComponentItemName(comp) }}</span>
-                                <span class="text-xs text-slate-400 font-semibold">• Standard: ${{ getComponentBasePrice(comp) }}</span>
-                                @if (getComponentModifiersTotalPrice(comp) > 0) {
-                                  <span class="text-[11px] text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                                    +${{ getComponentModifiersTotalPrice(comp).toFixed(2) }} (Total: ${{ getComponentTotalPrice(comp).toFixed(2) }})
-                                  </span>
-                                }
-                                @if (comp.selected_modifiers && comp.selected_modifiers.length > 0) {
-                                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
-                                    {{ comp.selected_modifiers.length }} Pre-selected Modifier{{ comp.selected_modifiers.length === 1 ? '' : 's' }}
-                                  </span>
-                                }
-                              </div>
-
-                              <!-- Modifiers / Flavor Groups -->
-                              @if (getComponentModifiers(comp).length > 0) {
-                                <div class="pt-2 space-y-2 border-t border-slate-100 mt-1">
-                                  @for (mGroup of getComponentModifiers(comp); track mGroup.name || mGroup.id) {
-                                    @if (mGroup.modifiers && mGroup.modifiers.length > 0) {
-                                      <div class="space-y-1">
-                                        <div class="flex items-center gap-1.5">
-                                          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                                            {{ mGroup.name || 'Modifiers' }}:
-                                          </span>
-                                        </div>
-                                        <div class="flex flex-wrap items-center gap-1.5">
-                                          @for (m of mGroup.modifiers; track m.id) {
-                                            <button type="button" (click)="toggleComponentModifier(comp, m)"
-                                              [class]="isComponentModifierSelected(comp, m.id) 
-                                                ? 'bg-amber-600 text-white border-amber-600 font-bold shadow-2xs' 
-                                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 font-medium'"
-                                              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border text-xs transition-all cursor-pointer"
-                                              title="Click to toggle whether this modifier is pre-selected for this component">
-                                              <span class="material-icons text-xs">{{ isComponentModifierSelected(comp, m.id) ? 'check' : 'add' }}</span>
-                                              <span>{{ m.modifier_name }}</span>
-                                              @if (m.price_adjustment && parsePrice(m.price_adjustment) > 0) {
-                                                <span [class]="isComponentModifierSelected(comp, m.id) ? 'text-amber-100' : 'text-amber-600'" class="font-bold">
-                                                  (+${{ parsePrice(m.price_adjustment).toFixed(2) }})
-                                                </span>
-                                              }
-                                            </button>
-                                          }
-                                        </div>
-                                      </div>
-                                    }
-                                  }
-                                </div>
-                              }
-                            </div>
-                          </div>
-
-                          <!-- Item Display Order & Delete (Item only has display order) -->
-                          <div class="flex items-center gap-2.5 shrink-0 self-end md:self-center">
-                            <!-- Item Display Order -->
-                            <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-2xs" title="Item Display Order">
-                              <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">#</span>
-                              <input type="number" min="1" [(ngModel)]="comp.display_order"
-                                class="w-10 text-center text-xs font-bold text-slate-800 bg-white border border-slate-200 rounded-lg py-0.5 focus:border-[var(--color-selectedobj)] focus:outline-none" />
-                            </div>
-
-                            <!-- Delete Item -->
-                            <button type="button" (click)="removeComponent(comboComponents.indexOf(comp))"
-                              class="text-slate-400 hover:text-rose-600 p-2 rounded-xl hover:bg-rose-50 transition-colors cursor-pointer" title="Remove component item">
-                              <span class="material-icons text-lg">delete_outline</span>
-                            </button>
-                          </div>
-                        </div>
-                      }
-                    </div>
-                  </div>
-                }
-              </div>
-            }
-          </div>
-        }
-
-        <!-- Pricing & Logistics Card -->
+        <!-- ERP Integration Card (Moved on Top) -->
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
           <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-50 pb-3">
-            <span class="material-icons text-indigo-500 text-lg">payments</span>
+            <span class="material-icons text-[var(--color-selectedobj)] text-lg">link</span>
+            ERP Integration
+          </h3>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Linked Product -->
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Display Order</label>
+              <div class="relative flex items-center">
+
+                <select [(ngModel)]="formProductId" (ngModelChange)="onProductSelect($event)"
+                  class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                  <option [value]="0">-- None / Direct Menu Item --</option>
+                  @for (prod of productsList; track prod.id) {
+                    <option [value]="prod.id">{{ prod.name }}{{ prod.sku ? ' (' + prod.sku + ')' : '' }}</option>
+                  }
+                </select>
+                <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">inventory_2</span>
+              </div>
+              <p class="text-[10px] text-slate-400 mt-1.5">Maps this menu item to a physical inventory item from Product Master Catalog.</p>
+            </div>
+
+            <!-- Product Variant (if product has variants) -->
+            @if (availableProductVariants.length > 0) {
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Product Variant</label>
+                <div class="relative flex items-center">
+                  <select [(ngModel)]="formProductVariantId"
+                    class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                    <option [value]="0">-- Base / All Variants --</option>
+                    @for (v of availableProductVariants; track v.id) {
+                      <option [value]="v.id">{{ v.name }}{{ v.sku ? ' (' + v.sku + ')' : '' }}</option>
+                    }
+                  </select>
+                  <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">style</span>
+                </div>
+                <p class="text-[10px] text-slate-400 mt-1.5">Select the specific variant for this menu item.</p>
+              </div>
+            }
+
+            <!-- Linked Recipe -->
+            <div [class.sm:col-span-2]="availableProductVariants.length === 0">
+              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Linked Recipe</label>
+              <div class="relative flex items-center">
+                <select [(ngModel)]="formRecipeId" (ngModelChange)="onRecipeSelect($event)"
+                  class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                  <option [value]="0">-- None / Direct Kitchen Prep --</option>
+                  @for (rec of recipesList; track rec.id) {
+                    <option [value]="rec.id">{{ rec.name }}</option>
+                  }
+                </select>
+                <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">handyman</span>
+              </div>
+              <p class="text-[10px] text-slate-400 mt-1.5">Connects to kitchen preparation instructions.</p>
+            </div>
+          </div>
+        </div>
+
+
+        <!-- Pricing & Logistics Card (Moved Below ERP Integration) -->
+        <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-50 pb-3">
+            <span class="material-icons text-amber-500 text-lg">payments</span>
             Pricing & Logistics
           </h3>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <!-- Base Price -->
             <div>
-              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">
-                {{ formItemType === 'combo' ? 'Combo Base Price' : 'Base Price' }}
-              </label>
+              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Base Price</label>
               <div class="relative flex items-center">
-                <span class="absolute left-3.5 text-sm text-slate-400 font-medium">$</span>
+                <span class="absolute left-3.5 text-xs text-slate-400 font-bold">SAR</span>
                 <input type="number" step="0.01" [(ngModel)]="formPrice"
-                  class="w-full rounded-lg border border-slate-200 pl-8 pr-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+                  class="w-full rounded-lg border border-slate-200 pl-12 pr-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
               </div>
-              @if (formItemType === 'combo') {
-                <p class="text-[10px] text-slate-400 mt-1">Starting package price for the combo deal.</p>
-              }
             </div>
 
             <!-- Cost Price -->
             <div>
               <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Cost Price</label>
               <div class="relative flex items-center">
-                <span class="absolute left-3.5 text-sm text-slate-400 font-medium">$</span>
+                <span class="absolute left-3.5 text-xs text-slate-400 font-bold">SAR</span>
                 <input type="number" step="0.01" [(ngModel)]="formCostPrice"
-                  class="w-full rounded-lg border border-slate-200 pl-8 pr-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+                  class="w-full rounded-lg border border-slate-200 pl-12 pr-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
               </div>
             </div>
 
@@ -702,61 +519,8 @@
                 <span class="absolute right-3.5 text-xs text-slate-400 font-medium animate-none">min</span>
               </div>
             </div>
-
-            <!-- Display Order -->
-            <div>
-              <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Display Order</label>
-              <div class="relative flex items-center">
-                <input type="number" min="0" [(ngModel)]="formDisplayOrder"
-                  class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
-              </div>
-            </div>
           </div>
         </div>
-
-        <!-- ERP Integration Card (Standard items or combo note) -->
-        @if (formItemType === 'standard') {
-          <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
-            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-50 pb-3">
-              <span class="material-icons text-[var(--color-selectedobj)] text-lg">link</span>
-              ERP Integration
-            </h3>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <!-- Linked Product -->
-              <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Linked Product (Catalog)</label>
-                <div class="relative flex items-center">
-                  <select [(ngModel)]="formProductId"
-                    class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
-                    <option [value]="0">-- None / Direct Menu Item --</option>
-                    @for (prod of productsList; track prod.id) {
-                      <option [value]="prod.id">{{ prod.name }}{{ prod.sku ? ' (' + prod.sku + ')' : '' }}</option>
-                    }
-                  </select>
-                  <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">inventory_2</span>
-                </div>
-                <p class="text-[10px] text-slate-400 mt-1.5">Maps this menu item to a physical inventory item from Product Master Catalog.</p>
-              </div>
-
-              <!-- Linked Recipe -->
-              <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Linked Recipe</label>
-                <div class="relative flex items-center">
-                  <select [(ngModel)]="formRecipeId"
-                    class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
-                    <option [value]="0">-- None / Direct Kitchen Prep --</option>
-                    @for (rec of recipesList; track rec.id) {
-                      <option [value]="rec.id">{{ rec.name }}</option>
-                    }
-                  </select>
-                  <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">handyman</span>
-                </div>
-                <p class="text-[10px] text-slate-400 mt-1.5">Connects to kitchen preparation instructions.</p>
-              </div>
-            </div>
-          </div>
-        }
       </div>
 
       <!-- Right Column (Image Upload, Summary & Status Toggles) -->

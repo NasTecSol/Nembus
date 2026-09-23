@@ -40,10 +40,12 @@
     <!-- Summary Metrics Row -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
       <!-- Total Recipes -->
-      <div class="bg-white border border-slate-100 rounded-xl p-5 flex flex-col justify-between shadow-sm">
+      <div class="group bg-white border border-slate-100 rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-default">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Recipes</span>
-          <span class="material-icons text-slate-400 text-lg">restaurant_menu</span>
+          <div class="p-2 rounded-xl bg-slate-100/80 text-slate-500 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300 flex items-center justify-center">
+            <span class="material-icons text-lg">restaurant_menu</span>
+          </div>
         </div>
         <div class="flex items-baseline gap-2 mt-3">
           <h3 class="text-2xl font-extrabold text-slate-900">{{ totalRecipesCount }}</h3>
@@ -52,31 +54,37 @@
       </div>
 
       <!-- Active Items -->
-      <div class="bg-white border border-slate-100 rounded-xl p-5 flex flex-col justify-between shadow-sm">
+      <div class="group bg-white border border-slate-100 rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-default">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Active Items</span>
-          <span class="material-icons text-emerald-500 text-lg">check_circle</span>
+          <div class="p-2 rounded-xl bg-emerald-50 text-emerald-600 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300 flex items-center justify-center">
+            <span class="material-icons text-lg">check_circle</span>
+          </div>
         </div>
         <div class="flex items-baseline gap-2 mt-3">
           <h3 class="text-2xl font-extrabold text-slate-900">{{ activeRecipesCount }}</h3>
-          <span class="text-[10px] text-cyan-600 font-bold bg-cyan-50 px-1.5 py-0.5 rounded uppercase tracking-wider">LIVE</span>
+          <span class="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded uppercase tracking-wider">LIVE</span>
         </div>
       </div>
 
       <!-- Avg Cost / Unit -->
-      <div class="bg-white border border-slate-100 rounded-xl p-5 flex flex-col justify-between shadow-sm">
+      <div class="group bg-white border border-slate-100 rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-default">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Avg. Prod. Cost</span>
-          <span class="material-icons text-[var(--color-selectedobj)] text-lg">payments</span>
+          <div class="p-2 rounded-xl bg-emerald-50 text-[var(--color-selectedobj)] group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300 flex items-center justify-center">
+            <span class="material-icons text-lg">payments</span>
+          </div>
         </div>
         <h3 class="text-2xl font-extrabold text-slate-900 mt-3">SAR {{ averageCost.toFixed(2) }}</h3>
       </div>
 
       <!-- Pending Drafts -->
-      <div class="bg-white border border-slate-100 rounded-xl p-5 flex flex-col justify-between shadow-sm">
+      <div class="group bg-white border border-slate-100 rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-default">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Pending Drafts</span>
-          <span class="material-icons text-amber-500 text-lg">description</span>
+          <div class="p-2 rounded-xl bg-amber-50 text-amber-600 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300 flex items-center justify-center">
+            <span class="material-icons text-lg">description</span>
+          </div>
         </div>
         <h3 class="text-2xl font-extrabold text-slate-900 mt-3">{{ draftRecipesCount }}</h3>
       </div>

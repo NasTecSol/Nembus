@@ -105,6 +105,9 @@ export interface MenuItem {
 export interface MenuItemDetails extends MenuItem {
   modifier_groups?: MenuModifierGroup[];
   combo_components?: ComboComponent[];
+  product_variant_id?: number | null;
+  variant_id?: number | null;
+  cost_price?: number | null;
 }
 
 export interface RestaurantTable {
@@ -348,6 +351,11 @@ export class RestaurantApiService {
   /** ========================================================
    *  2. MENU ITEMS & FULL DETAILS ENDPOINTS
    *  ======================================================== */
+
+  /** DELETE MENU MODIFIER */
+  // deleteModifier(modifierId: number): Observable<any> {
+  //   return this.http.delete<any>(`${this.apiUrl}/modifiers/${modifierId}`);
+  // }
 
   /** GET MODIFIER GROUPS FOR STORE */
   getModifierGroupsByStore(storeId: number): Observable<any[]> {
