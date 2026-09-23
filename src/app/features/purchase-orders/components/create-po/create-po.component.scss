@@ -181,7 +181,7 @@
 
 .po-lines {
     padding: 0;
-    overflow: hidden;
+    overflow: visible;
 }
 
 .po-lines-header {
@@ -206,6 +206,9 @@
 
 .po-table-wrap {
     overflow-x: auto;
+    overflow-y: visible;
+    min-height: 260px;
+    padding-bottom: 70px;
 }
 
 .po-table {
@@ -229,6 +232,28 @@
     border-bottom: 1px solid #edf1f6;
     color: #2f3848;
     font-weight: 600;
+}
+
+.po-product-search-cell {
+    position: relative;
+    min-width: 260px;
+}
+
+.po-search-input {
+    background-color: #f8fafc;
+    border-color: #e2e8f0;
+}
+
+.po-product-dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    width: 340px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.15);
+    z-index: 999;
 }
 
 .po-table-input {

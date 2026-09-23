@@ -136,14 +136,83 @@
           <tbody>
             @for (line of lines; track $index; let i = $index) {
               <tr>
-                <!-- Product Selection -->
-                <td>
-                  <select class="po-table-input po-table-select" [(ngModel)]="line.productId" (ngModelChange)="onProductChange(line)" [name]="'productId' + i">
-                    <option [ngValue]="null" disabled>{{ "PURCHASE_ORDERS.SELECT_PRODUCT_PLACEHOLDER" | translate }}</option>
-                    @for (p of productList; track p.id) {
-                      <option [ngValue]="p.id">{{ p.name || p.product_name }}</option>
+                <!-- Product Master Catalog Search -->
+                <td class="po-product-search-cell relative">
+                  <div class="relative w-full">
+                    <div class="flex items-center relative">
+                      <input
+                        type="text"
+                        class="po-table-input po-search-input pr-7"
+                        [placeholder]="'PURCHASE_ORDERS.SELECT_PRODUCT_PLACEHOLDER' | translate"
+                        [ngModel]="line.searchTerm"
+                        (ngModelChange)="onProductSearchInput(line, $event)"
+                        (focus)="onProductInputFocus(line)"
+                        [name]="'productSearch' + i"
+                        autocomplete="off"
+                      />
+                      @if (line.isSearching) {
+                        <i class="fa fa-spinner fa-spin absolute right-2.5 text-slate-400 text-xs pointer-events-none"></i>
+                      } @else if (line.productId) {
+                        <button type="button" class="absolute right-2 text-slate-400 hover:text-red-500 text-xs p-1" (click)="clearProduct(line)" title="Clear Product">
+                          <i class="fa fa-times"></i>
+                        </button>
+                      } @else {
+                        <i class="fa fa-search absolute right-2.5 text-slate-400 text-xs pointer-events-none"></i>
+                      }
+                    </div>
+
+                    <!-- Search Autocomplete Results Dropdown -->
+                    @if (line.isDropdownOpen) {
+                      <div class="po-product-dropdown divide-y divide-slate-100">
+                        <div class="p-2.5 bg-slate-50 flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+                          <span class="flex items-center gap-1.5">
+                            <i class="fa fa-boxes-stacked text-teal-600"></i>
+                            Master Catalog ({{ (line.searchResults?.length || 0) }})
+                          </span>
+                          <button type="button" (click)="line.isDropdownOpen = false" class="text-slate-400 hover:text-slate-600 text-xs">
+                            <i class="fa fa-times"></i>
+                          </button>
+                        </div>
+
+                        <div class="max-h-60 overflow-y-auto divide-y divide-slate-100">
+                          @for (prod of (line.searchResults || []); track prod.id) {
+                            <div
+                              class="p-2.5 hover:bg-teal-50/70 cursor-pointer flex items-center justify-between gap-3 transition-colors group"
+                              (click)="selectProduct(line, prod)"
+                            >
+                              <div class="min-w-0 flex-1">
+                                <div class="font-bold text-xs text-slate-800 group-hover:text-teal-700 truncate">
+                                  {{ prod.name || prod.product_name }}
+                                </div>
+                                <div class="text-[10px] text-slate-400 flex items-center gap-2 mt-0.5 flex-wrap">
+                                  @if (prod.sku || prod.product_sku) {
+                                    <span class="font-mono bg-slate-100 px-1 py-0.2 rounded font-semibold text-slate-600">
+                                      {{ prod.sku || prod.product_sku }}
+                                    </span>
+                                  }
+                                  @if (prod.variants && prod.variants.length > 0) {
+                                    <span class="text-teal-800 bg-teal-50 border border-teal-200 px-1.5 py-0.2 rounded-full text-[9px] font-bold">
+                                      {{ prod.variants.length }} {{ prod.variants.length === 1 ? 'Variant' : 'Variants' }}
+                                    </span>
+                                  }
+                                </div>
+                              </div>
+                              <div class="text-right shrink-0">
+                                <div class="text-xs font-bold text-slate-800">
+                                  SAR {{ (prod.cost_price ?? prod.effective_price ?? prod.retail_price ?? prod.base_price ?? 0) | number:'1.2-2' }}
+                                </div>
+                              </div>
+                            </div>
+                          } @empty {
+                            <div class="p-5 text-center text-xs text-slate-400">
+                              <i class="fa fa-search text-base text-slate-300 block mb-1"></i>
+                              No products found matching "{{ line.searchTerm }}"
+                            </div>
+                          }
+                        </div>
+                      </div>
                     }
-                  </select>
+                  </div>
                 </td>
 
                 <!-- Variant Selection -->
