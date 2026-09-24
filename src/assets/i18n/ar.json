@@ -2859,7 +2859,12 @@
     "CONTRACT_PRICE_APPLIED": "تم تطبيق سعر العقد",
     "DELETE_ROW": "حذف الصف",
     "TOTAL_DISCOUNT": "إجمالي الخصم",
-    "TOTAL_TAX_AMOUNT": "إجمالي مبلغ الضريبة"
+    "TOTAL_TAX_AMOUNT": "إجمالي مبلغ الضريبة",
+    "AVG_COST": "متوسط التكلفة",
+    "BASE_UNIT": "الوحدة الأساسية",
+    "BASE_UOM": "الوحدة الأساسية",
+    "EXCL_TAX": "بدون الضريبة",
+    "MULTI_UOM": "متعدد الوحدات"
   },
   "STORES_LOCATIONS": {
     "STORES_LOCATION": "المتاجر والمواقع",

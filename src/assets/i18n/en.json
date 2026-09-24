@@ -2844,7 +2844,12 @@
     "CONTRACT_PRICE_APPLIED": "Price Contract Applied",
     "DELETE_ROW": "Delete Row",
     "TOTAL_DISCOUNT": "Total Discount",
-    "TOTAL_TAX_AMOUNT": "Total Tax Amount"
+    "TOTAL_TAX_AMOUNT": "Total Tax Amount",
+    "AVG_COST": "Avg Cost",
+    "BASE_UNIT": "Base Unit",
+    "BASE_UOM": "Base UOM",
+    "EXCL_TAX": "Excl. Tax",
+    "MULTI_UOM": "Multi-UOM"
   },
   "MODULE_LIST": {
     "TITLE": "System Hierarchy",
