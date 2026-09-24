@@ -12,28 +12,6 @@
       </div>
 
       <div class="flex items-center gap-3">
-        <!-- Export CSV Button -->
-        <button
-          type="button"
-          (click)="exportCsv()"
-          class="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-bold uppercase tracking-wider text-dark-bold custom-shadow"
-          style="border: 1px solid var(--app-color-white-light);"
-        >
-          <i class="fa fa-arrow-down text-xs" style="color: var(--app-color-gray-border);"></i>
-          <span>{{ "PRICE_CONTRACT.EXPORT_CSV" | translate }}</span>
-        </button>
-
-        <!-- Bulk Import Button -->
-        <button
-          type="button"
-          (click)="bulkImport()"
-          class="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-bold uppercase tracking-wider text-dark-bold custom-shadow"
-          style="border: 1px solid var(--app-color-white-light);"
-        >
-          <i class="fa fa-file-text-o text-xs" style="color: var(--app-color-gray-border);"></i>
-          <span>{{ "PRICE_CONTRACT.BULK_IMPORT" | translate }}</span>
-        </button>
-
         <!-- New Price Contract Button -->
         <button
           type="button"
@@ -279,25 +257,34 @@
                   </div>
                   <div class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
                     <table class="w-full text-xs text-left">
-                       <thead class="bg-gray-50 border-b border-gray-200">
-                         <tr class="text-slate-gray uppercase font-bold tracking-wider">
-                           <th class="px-4 py-3 pl-10">{{ "PRICE_CONTRACT.TH_PRODUCT_NAME" | translate }}</th>
-                           <th class="px-4 py-3">{{ "PRICE_CONTRACT.TH_VARIANT" | translate }}</th>
-                           <th class="px-4 py-3 text-right">{{ "PRICE_CONTRACT.TH_CONTRACT_PRICE" | translate }}</th>
-                           <th class="px-4 py-3 text-center">{{ "PRICE_CONTRACT.TH_VALID_UNTIL" | translate }}</th>
-                           <th class="px-4 py-3 text-center">{{ "PRICE_CONTRACT.TH_STATUS" | translate }}</th>
-                           <th class="px-4 py-3 text-right">{{ "PRICE_CONTRACT.TH_ACTIONS" | translate }}</th>
-                         </tr>
-                       </thead>
-                       <tbody class="divide-y divide-gray-100">
-                         
-                         <tr *ngFor="let contract of group.contracts" class="hover:bg-gray-50/50 transition-colors">
-                           <td class="px-4 py-3 pl-10">
-                             <div class="font-bold text-dark-bold">{{ contract.product_name }}</div>
-                           </td>
-                           <td class="px-4 py-3 text-slate-gray font-medium">{{ contract.variant_name || '-' }}</td>
-                           <td class="px-4 py-3 text-right">
-                             <div class="font-bold text-[var(--app-color-primary)]">
+                        <thead class="bg-gray-50 border-b border-gray-200">
+                          <tr class="text-slate-gray uppercase font-bold tracking-wider">
+                            <th class="px-4 py-3 pl-10">{{ "PRICE_CONTRACT.TH_PRODUCT_NAME" | translate }}</th>
+                            <th class="px-4 py-3">{{ "PRICE_CONTRACT.TH_VARIANT" | translate }}</th>
+                            <th class="px-4 py-3">{{ "PRICE_CONTRACT.TH_UOM" | translate }}</th>
+                            <th class="px-4 py-3 text-right">{{ "PRICE_CONTRACT.TH_CONTRACT_PRICE" | translate }}</th>
+                            <th class="px-4 py-3 text-center">{{ "PRICE_CONTRACT.TH_VALID_UNTIL" | translate }}</th>
+                            <th class="px-4 py-3 text-center">{{ "PRICE_CONTRACT.TH_STATUS" | translate }}</th>
+                            <th class="px-4 py-3 text-right">{{ "PRICE_CONTRACT.TH_ACTIONS" | translate }}</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                          
+                          <tr *ngFor="let contract of group.contracts" class="hover:bg-gray-50/50 transition-colors">
+                            <td class="px-4 py-3 pl-10">
+                              <div class="font-bold text-dark-bold">{{ contract.product_name }}</div>
+                            </td>
+                            <td class="px-4 py-3 text-slate-gray font-medium">{{ contract.variant_name || '-' }}</td>
+                            <td class="px-4 py-3">
+                              <span *ngIf="contract.uom_name || contract.uom_code" class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+                                {{ contract.uom_name || contract.uom_code }}
+                              </span>
+                              <span *ngIf="!contract.uom_name && !contract.uom_code && !contract.uom_id" class="text-gray-400 italic">
+                                -
+                              </span>
+                            </td>
+                            <td class="px-4 py-3 text-right">
+                              <div class="font-bold text-[var(--app-color-primary)]">
                                <span class="text-[10px] text-gray-400 mr-1">SAR</span>{{ contract.contract_price | number:'1.2-2' }}
                              </div>
                            </td>
@@ -339,93 +326,6 @@
         </tbody>
       </table>
     </div>
-
-    <!-- ── Table Footer & Pagination ──────────────────────────── -->
-    <div
-      class="flex flex-col sm:flex-row items-center justify-between gap-4 px-5 py-3 text-xs text-slate-gray"
-      style="border-top: 1px solid var(--app-color-white-light); background-color: rgba(243,243,243,0.5);"
-    >
-      <div class="flex items-center gap-4">
-        <span>{{ "PRICE_CONTRACT.SHOWING" | translate }} 1-5 of 1,428 {{ "PRICE_CONTRACT.CONTRACTS" | translate }}</span>
-        <div class="flex items-center gap-2">
-          <span>{{ "PRICE_CONTRACT.ROWS_PER_PAGE" | translate }}</span>
-          <input
-            type="number"
-            [(ngModel)]="rowsPerPage"
-            class="h-7 w-12 rounded bg-white text-center text-xs font-semibold outline-none text-dark-bold"
-            style="border: 1px solid var(--app-color-white-light);"
-          />
-        </div>
-      </div>
-
-      <!-- Pagination Controls -->
-      <div class="flex items-center gap-1">
-        <button
-          type="button"
-          class="flex h-7 w-7 items-center justify-center rounded bg-white transition-colors text-slate-gray"
-          style="border: 1px solid var(--app-color-white-light);"
-          [title]="'PRICE_CONTRACT.FIRST_PAGE' | translate"
-        >
-          <i class="fa fa-angle-double-left"></i>
-        </button>
-        <button
-          type="button"
-          class="flex h-7 w-7 items-center justify-center rounded bg-white transition-colors text-slate-gray"
-          style="border: 1px solid var(--app-color-white-light);"
-          [title]="'PRICE_CONTRACT.PREVIOUS_PAGE' | translate"
-        >
-          <i class="fa fa-angle-left"></i>
-        </button>
-
-        <button
-          type="button"
-          class="flex h-7 w-7 items-center justify-center rounded font-bold text-white shadow-xs"
-          style="background-color: var(--app-color-primary);"
-        >
-          1
-        </button>
-        <button
-          type="button"
-          class="flex h-7 w-7 items-center justify-center rounded bg-white transition-colors text-dark-bold"
-          style="border: 1px solid var(--app-color-white-light);"
-        >
-          2
-        </button>
-        <button
-          type="button"
-          class="flex h-7 w-7 items-center justify-center rounded bg-white transition-colors text-dark-bold"
-          style="border: 1px solid var(--app-color-white-light);"
-        >
-          3
-        </button>
-        <span class="px-1" style="color: var(--app-color-gray-light);">...</span>
-        <button
-          type="button"
-          class="flex h-7 px-2 items-center justify-center rounded bg-white transition-colors text-dark-bold"
-          style="border: 1px solid var(--app-color-white-light);"
-        >
-          143
-        </button>
-
-        <button
-          type="button"
-          class="flex h-7 w-7 items-center justify-center rounded bg-white transition-colors text-slate-gray"
-          style="border: 1px solid var(--app-color-white-light);"
-          [title]="'PRICE_CONTRACT.NEXT_PAGE' | translate"
-        >
-          <i class="fa fa-angle-right"></i>
-        </button>
-        <button
-          type="button"
-          class="flex h-7 w-7 items-center justify-center rounded bg-white transition-colors text-slate-gray"
-          style="border: 1px solid var(--app-color-white-light);"
-          [title]="'PRICE_CONTRACT.LAST_PAGE' | translate"
-        >
-          <i class="fa fa-angle-double-right"></i>
-        </button>
-      </div>
-    </div>
-
   </div>
 
   <!-- View Modal -->
@@ -451,12 +351,33 @@
             <div class="font-semibold text-dark-bold">{{ selectedContract?.product_name }} ({{ selectedContract?.product_sku }})</div>
           </div>
           <div>
+            <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.UOM" | translate }}</span>
+            <div class="font-semibold text-dark-bold">
+              <span *ngIf="selectedContract?.uom_name || selectedContract?.uom_code">
+                {{ selectedContract?.uom_name || selectedContract?.uom_code }} <span *ngIf="selectedContract?.uom_code && selectedContract?.uom_code !== selectedContract?.uom_name">({{ selectedContract?.uom_code }})</span>
+              </span>
+              <span *ngIf="!selectedContract?.uom_name && !selectedContract?.uom_code && selectedContract?.uom_id">
+                UOM #{{ selectedContract?.uom_id }}
+              </span>
+              <span *ngIf="!selectedContract?.uom_name && !selectedContract?.uom_code && !selectedContract?.uom_id" class="text-secondary-normal italic">
+                -
+              </span>
+            </div>
+          </div>
+          <div>
             <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.CONTRACT_PRICE" | translate }}</span>
             <div class="font-semibold text-dark-bold">SAR {{ selectedContract?.contract_price | number:'1.2-2' }}</div>
           </div>
           <div>
-            <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.DISCOUNT_PERCENT" | translate }}</span>
-            <div class="font-semibold text-dark-bold">{{ selectedContract?.discount_percentage }}%</div>
+            <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.DISCOUNT" | translate }}</span>
+            <div class="font-semibold text-dark-bold">
+              <ng-container *ngIf="selectedContract?.discount_type === 'percentage'; else fixedView">
+                {{ (selectedContract?.discount_percentage !== null && selectedContract?.discount_percentage !== undefined ? selectedContract?.discount_percentage : 0) | number:'1.2-2' }}%
+              </ng-container>
+              <ng-template #fixedView>
+                SAR {{ (selectedContract?.discount_amount !== null && selectedContract?.discount_amount !== undefined ? selectedContract?.discount_amount : 0) | number:'1.2-2' }}
+              </ng-template>
+            </div>
           </div>
           <div>
             <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.MIN_QUANTITY" | translate }}</span>

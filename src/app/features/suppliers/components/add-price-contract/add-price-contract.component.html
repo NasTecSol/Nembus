@@ -131,7 +131,25 @@
             </option>
           </select>
         </div>
-        
+
+        <!-- UOM Dropdown -->
+        <div>
+          <label class="mb-1.5 block text-sm">
+            {{ 'PRICE_CONTRACT.UOM' | translate }}
+          </label>
+          <select
+            [(ngModel)]="formModel.uomId"
+            (ngModelChange)="onUomSelect($event)"
+            [disabled]="!availableUoms.length"
+            class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold cursor-pointer disabled:bg-gray-light3/50 disabled:cursor-not-allowed disabled:text-gray-400"
+          >
+            <option [ngValue]="null" *ngIf="!availableUoms.length">{{ 'PRICE_CONTRACT.NO_UOMS' | translate }}</option>
+            <option *ngFor="let uom of availableUoms" [ngValue]="uom.id">
+              {{ uom.name || uom.code }} <span *ngIf="uom.code && uom.code !== uom.name">({{ uom.code }})</span>
+            </option>
+          </select>
+        </div>
+
         <!-- Contract Price -->
         <div>
           <label class="mb-1.5 block text-sm">
@@ -163,20 +181,37 @@
           />
         </div>
 
-        <!-- Discount Percentage -->
+        <!-- Discount Type -->
         <div>
           <label class="mb-1.5 block text-sm">
-            {{ 'PRICE_CONTRACT.DISCOUNT_PERCENT' | translate }}
+            {{ 'PRICE_CONTRACT.DISCOUNT_TYPE' | translate }}
+          </label>
+          <select
+            [(ngModel)]="formModel.discountType"
+            class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold cursor-pointer"
+          >
+            <option value="percentage">{{ 'PRICE_CONTRACT.DISCOUNT_PERCENTAGE' | translate }}</option>
+            <option value="fixed">{{ 'PRICE_CONTRACT.DISCOUNT_FIXED' | translate }}</option>
+          </select>
+        </div>
+
+        <!-- Discount -->
+        <div>
+          <label class="mb-1.5 block text-sm">
+            {{ 'PRICE_CONTRACT.DISCOUNT' | translate }}
+            <span class="text-xs text-secondary-normal">({{ formModel.discountType === 'percentage' ? '%' : 'SAR' }})</span>
           </label>
           <div class="relative">
             <input
               type="number"
               step="0.01"
               [(ngModel)]="formModel.discountPct"
-              placeholder="e.g. 5"
-              class="h-10 w-full rounded-lg border border-white-light bg-white pl-3 pr-7 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+              [placeholder]="formModel.discountType === 'percentage' ? 'e.g. 5' : 'e.g. 10.00'"
+              class="h-10 w-full rounded-lg border border-white-light bg-white pl-3 pr-10 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
             />
-            <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-border text-sm">%</span>
+            <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-border text-xs font-semibold">
+              {{ formModel.discountType === 'percentage' ? '%' : 'SAR' }}
+            </span>
           </div>
         </div>
 
@@ -271,6 +306,7 @@
         <thead class="bg-white border-b border-white-light text-gray-border uppercase text-[11px] font-bold tracking-wider">
           <tr>
             <th class="px-5 py-3 text-left">{{ 'PRICE_CONTRACT.TH_PRODUCT_NAME' | translate }}</th>
+            <th class="px-5 py-3 text-left">{{ 'PRICE_CONTRACT.TH_UOM' | translate }}</th>
             <th class="px-5 py-3 text-left">{{ 'PRICE_CONTRACT.TH_CONTRACT_PRICE' | translate }}</th>
             <th class="px-5 py-3 text-left">{{ 'PRICE_CONTRACT.TH_VALID_UNTIL' | translate }}</th>
             <th class="px-5 py-3 text-center">{{ 'PRICE_CONTRACT.TH_STATUS' | translate }}</th>
@@ -287,8 +323,25 @@
               </div>
             </td>
             <td class="px-5 py-3">
+              <span *ngIf="item.uomName || item.uomCode" class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+                {{ item.uomName || item.uomCode }}
+              </span>
+              <span *ngIf="!item.uomName && !item.uomCode && item.uomId" class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+                UOM #{{ item.uomId }}
+              </span>
+              <span *ngIf="!item.uomName && !item.uomCode && !item.uomId" class="text-xs text-gray-400 italic">
+                -
+              </span>
+            </td>
+            <td class="px-5 py-3">
               <div class="font-bold text-dark-bold">SAR {{ item.contractPrice | number:'1.2-2' }}</div>
-              <div class="text-[11px] text-secondary-normal mt-0.5">{{ 'PRICE_CONTRACT.MIN_QUANTITY' | translate }}: {{ item.minQty }}</div>
+              <div class="text-[11px] text-secondary-normal mt-0.5">
+                {{ 'PRICE_CONTRACT.MIN_QUANTITY' | translate }}: {{ item.minQty }}
+                <span *ngIf="item.discountPct" class="ml-1.5 inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <i class="fa fa-tag mr-0.5 text-[8px]"></i>
+                  {{ item.discountPct }}{{ item.discountType === 'fixed' ? ' SAR' : '%' }}
+                </span>
+              </div>
             </td>
             <td class="px-5 py-3 text-xs">
               <div class="text-dark-bold">{{ item.validFrom }}</div>

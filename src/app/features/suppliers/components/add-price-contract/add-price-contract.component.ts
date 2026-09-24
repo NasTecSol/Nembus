@@ -6,6 +6,8 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { forkJoin, Observable, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { environment } from '../../../../../environments/environment';
+import { TranslateModule } from '@ngx-translate/core';
+import { AuthService } from '../../../../core/services/auth.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
 
 interface BusinessPartner {
@@ -25,8 +27,7 @@ interface Product {
   is_purchasable: boolean;
 }
 
-import { TranslateModule } from '@ngx-translate/core';
-import { AuthService } from '../../../../core/services/auth.service';
+
 
 @Component({
   selector: 'app-add-price-contract',
@@ -39,29 +40,30 @@ export class AddPriceContractComponent implements OnInit {
   // State Variables
   // --------------------------------------------------------
   private baseUrl = environment.baseUrl;
-  
+
   isEditMode = false;
   isSubmitting = false;
 
   // Partner State
   partnerId: number | undefined = undefined;
   partnerName: string = '';
-  
+
   // List State
   pendingContracts: any[] = [];
   deletedContractIds: string[] = [];
-  editingIndex: number = -1; 
-  
+  editingIndex: number = -1;
+
   // Current Form State (Product Entry)
   formModel: any = this.getEmptyFormModel();
-  
+
   partnersList: BusinessPartner[] = [];
   productsList: any[] = [];
   availableVariants: any[] = [];
-  
+  availableUoms: any[] = [];
+
   productSearchTerm: string = '';
   showProductDropdown: boolean = false;
-  
+
   // --------------------------------------------------------
   // Lifecycle & Constructor
   // --------------------------------------------------------
@@ -76,18 +78,18 @@ export class AddPriceContractComponent implements OnInit {
   ngOnInit(): void {
     this.loadBusinessPartners();
     this.loadProducts();
-    
+
     this.route.paramMap.subscribe(params => {
       const id = params.get('id'); // Now represents Partner ID
       if (id) {
         this.isEditMode = true;
         this.partnerId = Number(id);
-        
+
         const state = history.state;
         if (state && state.partnerName) {
           this.partnerName = state.partnerName;
         }
-        
+
         this.loadPartnerContracts(this.partnerId);
       }
     });
@@ -111,7 +113,11 @@ export class AddPriceContractComponent implements OnInit {
       sku: '',
       variantId: null,
       variant: '',
+      uomId: null,
+      uomName: '',
+      uomCode: '',
       contractPrice: null,
+      discountType: 'percentage', // 'percentage' | 'fixed'
       discountPct: 0,
       minQty: 1,
       validFrom: '',
@@ -127,11 +133,16 @@ export class AddPriceContractComponent implements OnInit {
       params: { organization_id: orgId }
     }).subscribe({
       next: (res) => {
-        this.partnersList = Array.isArray(res.data) ? res.data : [];
+        const list = res?.data?.data || res?.data || res;
+        this.partnersList = Array.isArray(list) ? list : [];
         if (this.isEditMode && this.partnerId && !this.partnerName) {
           const p = this.partnersList.find(x => x.id === this.partnerId);
           if (p) this.partnerName = p.name;
         }
+      },
+      error: (err) => {
+        console.error('Failed to fetch business partners:', err);
+        this.partnersList = [];
       }
     });
   }
@@ -147,7 +158,7 @@ export class AddPriceContractComponent implements OnInit {
       }
     });
   }
-  
+
   loadPartnerContracts(partnerId: number): void {
     const orgId = this.getOrganizationId();
     this.http.get<any>(`${this.baseUrl}/api/bp-price-contracts`, {
@@ -157,22 +168,32 @@ export class AddPriceContractComponent implements OnInit {
         const all = Array.isArray(res.data) ? res.data : (Array.isArray(res) ? res : []);
         // Filter out contracts for this partner
         const partnerContracts = all.filter((c: any) => c.partner_id === partnerId);
-        
-        this.pendingContracts = partnerContracts.map((c: any) => ({
-          id: c.id,
-          productId: c.product_id,
-          productName: c.product_name,
-          sku: c.product_sku,
-          variantId: c.product_variant_id,
-          variant: c.variant_name || 'Base',
-          contractPrice: c.contract_price,
-          discountPct: c.discount_percentage,
-          minQty: c.min_quantity,
-          validFrom: c.valid_from ? c.valid_from.split('T')[0] : '',
-          validTo: c.valid_to ? c.valid_to.split('T')[0] : '',
-          validityNote: c.notes || '',
-          status: c.is_active ? 'ACTIVE' : 'INACTIVE'
-        }));
+
+        this.pendingContracts = partnerContracts.map((c: any) => {
+          const isFixed = c.discount_type === 'fixed' || (c.discount_amount !== undefined && c.discount_amount !== null && Number(c.discount_amount) > 0);
+          const val = isFixed
+            ? (c.discount_amount ?? 0)
+            : (c.discount_percentage ?? 0);
+          return {
+            id: c.id,
+            productId: c.product_id,
+            productName: c.product_name,
+            sku: c.product_sku,
+            variantId: c.product_variant_id,
+            variant: c.variant_name || 'Base',
+            uomId: c.uom_id ? Number(c.uom_id) : null,
+            uomName: c.uom_name || c.uom_code || '',
+            uomCode: c.uom_code || c.uom_name || '',
+            contractPrice: c.contract_price,
+            discountType: isFixed ? 'fixed' : 'percentage',
+            discountPct: Number(val) || 0,
+            minQty: c.min_quantity,
+            validFrom: c.valid_from ? c.valid_from.split('T')[0] : '',
+            validTo: c.valid_to ? c.valid_to.split('T')[0] : '',
+            validityNote: c.notes || '',
+            status: c.is_active ? 'ACTIVE' : 'INACTIVE'
+          };
+        });
       }
     });
   }
@@ -191,7 +212,7 @@ export class AddPriceContractComponent implements OnInit {
   get filteredProductsList(): any[] {
     const term = this.productSearchTerm.toLowerCase().trim();
     if (!term) return this.productsList.slice(0, 50);
-    return this.productsList.filter((p: any) => 
+    return this.productsList.filter((p: any) =>
       (p.name || p.product_name || '').toLowerCase().includes(term) ||
       (p.sku || p.itemNo || '').toLowerCase().includes(term)
     ).slice(0, 50);
@@ -203,7 +224,12 @@ export class AddPriceContractComponent implements OnInit {
     this.formModel.sku = '';
     this.formModel.variantId = null;
     this.formModel.variant = '';
+    this.formModel.uomId = null;
+    this.formModel.uomName = '';
+    this.formModel.uomCode = '';
+    this.formModel.contractPrice = null;
     this.availableVariants = [];
+    this.availableUoms = [];
     this.productSearchTerm = '';
   }
 
@@ -217,6 +243,46 @@ export class AddPriceContractComponent implements OnInit {
     this.onProductSelect(prod.id || prod.product_id);
   }
 
+  extractUomsForProduct(found: any, variantId: number | null = null): any[] {
+    const uomsMap = new Map<number, any>();
+
+    if (Array.isArray(found?.prices)) {
+      // If variantId is selected, filter prices matching this variant (or fallback to variant-agnostic prices if none specific)
+      let prices = found.prices;
+      if (variantId !== null && variantId !== undefined) {
+        const variantSpecific = prices.filter((p: any) => Number(p.product_variant_id) === Number(variantId));
+        if (variantSpecific.length > 0) {
+          prices = variantSpecific;
+        } else {
+          prices = prices.filter((p: any) => p.product_variant_id === null || p.product_variant_id === undefined);
+        }
+      }
+
+      for (const price of prices) {
+        if (price.uom_id && !uomsMap.has(Number(price.uom_id))) {
+          uomsMap.set(Number(price.uom_id), {
+            id: Number(price.uom_id),
+            code: price.uom_code || '',
+            name: price.uom_name || price.uom_code || `UOM #${price.uom_id}`
+          });
+        }
+      }
+    }
+
+    return Array.from(uomsMap.values());
+  }
+
+  selectFirstAvailableUom(): void {
+    const firstUom = this.availableUoms[0];
+    if (firstUom) {
+      this.onUomSelect(firstUom.id);
+    } else {
+      this.formModel.uomId = null;
+      this.formModel.uomName = '';
+      this.formModel.uomCode = '';
+    }
+  }
+
   onProductSelect(productIdStr: any): void {
     const productId = Number(productIdStr);
     const found = this.productsList.find((p: any) => p.id === productId || p.product_id === productId);
@@ -225,32 +291,79 @@ export class AddPriceContractComponent implements OnInit {
       this.formModel.productName = found.name || found.product_name;
       this.formModel.sku = found.sku || found.itemNo || '';
       this.availableVariants = found.variants || [];
+      this.availableUoms = this.extractUomsForProduct(found, null);
       this.formModel.variantId = null;
       this.formModel.variant = '';
+      this.selectFirstAvailableUom();
+      this.formModel.contractPrice = null;
     } else {
       this.availableVariants = [];
+      this.availableUoms = [];
       this.formModel.variantId = null;
       this.formModel.variant = '';
+      this.formModel.uomId = null;
+      this.formModel.uomName = '';
+      this.formModel.uomCode = '';
+      this.formModel.contractPrice = null;
     }
   }
 
   onVariantSelect(variantIdStr: any): void {
+    const foundProduct = this.productsList.find((p: any) => p.id === this.formModel.productId || p.product_id === this.formModel.productId);
+
     if (!variantIdStr) {
       this.formModel.variantId = null;
       this.formModel.variant = '';
+      if (foundProduct) {
+        this.availableUoms = this.extractUomsForProduct(foundProduct, null);
+        this.selectFirstAvailableUom();
+      }
       return;
     }
+
     const variantId = Number(variantIdStr);
-    const found = this.availableVariants.find((v: any) => v.id === variantId || v.variant_id === variantId);
-    if (found) {
+    const foundVariant = this.availableVariants.find((v: any) => v.id === variantId || v.variant_id === variantId);
+    if (foundVariant) {
       this.formModel.variantId = variantId;
-      this.formModel.variant = found.name || found.variant_name;
+      this.formModel.variant = foundVariant.name || foundVariant.variant_name;
     } else {
       this.formModel.variantId = null;
       this.formModel.variant = '';
     }
+
+    // Refresh UOMs specifically for this variant
+    if (foundProduct) {
+      this.availableUoms = this.extractUomsForProduct(foundProduct, variantId);
+
+      // If current selected UOM is not in the variant's available UOMs, reset
+      if (this.formModel.uomId && !this.availableUoms.some((u: any) => u.id === this.formModel.uomId)) {
+        this.selectFirstAvailableUom();
+      } else if (!this.formModel.uomId) {
+        this.selectFirstAvailableUom();
+      }
+    }
   }
-  
+
+  onUomSelect(uomIdVal: any): void {
+    if (!uomIdVal) {
+      this.formModel.uomId = null;
+      this.formModel.uomName = '';
+      this.formModel.uomCode = '';
+    } else {
+      const uomId = Number(uomIdVal);
+      const found = this.availableUoms.find((u: any) => u.id === uomId);
+      if (found) {
+        this.formModel.uomId = uomId;
+        this.formModel.uomName = found.name || found.code || '';
+        this.formModel.uomCode = found.code || found.name || '';
+      } else {
+        this.formModel.uomId = uomId;
+        this.formModel.uomName = '';
+        this.formModel.uomCode = '';
+      }
+    }
+  }
+
   addToList(): void {
     if (!this.formModel.productId) {
       this.toasty.error('Please select a product');
@@ -266,28 +379,30 @@ export class AddPriceContractComponent implements OnInit {
     }
 
     const itemToSave = { ...this.formModel };
-    
+
     if (this.editingIndex >= 0) {
       this.pendingContracts[this.editingIndex] = itemToSave;
       this.toasty.success('Updated item in list');
     } else {
       this.pendingContracts.push(itemToSave);
     }
-    
+
     this.resetForm();
   }
-  
+
   editListItem(index: number): void {
     this.editingIndex = index;
     this.formModel = { ...this.pendingContracts[index] };
     this.formModel.variantId = this.formModel.variantId ? Number(this.formModel.variantId) : null;
+    this.formModel.uomId = this.formModel.uomId ? Number(this.formModel.uomId) : null;
     this.productSearchTerm = `${this.formModel.productName} (${this.formModel.sku})`;
-    
-    // Attempt to load variants for the selected product so the dropdown works
+
+    // Attempt to load variants and UOMs for the selected product from its prices
     const found = this.productsList.find((p: any) => p.id === this.formModel.productId || p.product_id === this.formModel.productId);
     this.availableVariants = found?.variants || [];
+    this.availableUoms = found ? this.extractUomsForProduct(found, this.formModel.variantId) : [];
   }
-  
+
   removeListItem(index: number): void {
     const item = this.pendingContracts[index];
     if (item.id) {
@@ -295,7 +410,7 @@ export class AddPriceContractComponent implements OnInit {
       this.deletedContractIds.push(item.id);
     }
     this.pendingContracts.splice(index, 1);
-    
+
     // If they were editing this item, reset the form
     if (this.editingIndex === index) {
       this.resetForm();
@@ -303,12 +418,13 @@ export class AddPriceContractComponent implements OnInit {
       this.editingIndex--; // Shift index since array size changed
     }
   }
-  
+
   resetForm(): void {
     this.editingIndex = -1;
     this.formModel = this.getEmptyFormModel();
     this.productSearchTerm = '';
     this.availableVariants = [];
+    this.availableUoms = [];
   }
 
   goBack(): void {
@@ -342,19 +458,29 @@ export class AddPriceContractComponent implements OnInit {
 
     // 2. Process additions & updates
     for (const item of this.pendingContracts) {
-      const payload = {
+      const discountVal = Number(item.discountPct) || 0;
+      const isFixed = item.discountType === 'fixed';
+
+      const payload: any = {
         organization_id: orgId,
         partner_id: this.partnerId,
         product_id: item.productId,
         product_variant_id: item.variantId ? item.variantId : null,
+        uom_id: item.uomId ? Number(item.uomId) : null,
         contract_price: Number(item.contractPrice),
-        discount_percentage: Number(item.discountPct) || 0,
+        discount_type: isFixed ? 'fixed' : 'percentage',
         min_quantity: Number(item.minQty) || 1,
         valid_from: item.validFrom,
         valid_to: item.validTo,
         is_active: item.status === 'ACTIVE' || item.status === 'EXPIRING',
         notes: item.validityNote || ''
       };
+
+      if (isFixed) {
+        payload.discount_amount = discountVal;
+      } else {
+        payload.discount_percentage = discountVal;
+      }
 
       if (item.id) {
         // Update existing

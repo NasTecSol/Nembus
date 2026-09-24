@@ -491,6 +491,7 @@
             type="text"
             [placeholder]="'CUSTOMER_HISTORY.FILTER_TXN_PLACEHOLDER' | translate"
             [(ngModel)]="txnSearchQuery"
+            (ngModelChange)="onTxnFilterChange()"
             class="h-10 w-full rounded-lg border border-white-light bg-gray-light3 pl-9 pr-3 text-sm text-dark-bold outline-none transition-colors placeholder:text-gray-light focus:border-selectedobj"
           />
         </div>
@@ -499,6 +500,7 @@
         <div class="lg:col-span-3">
           <select
             [(ngModel)]="selectedStoreFilter"
+            (ngModelChange)="onTxnFilterChange()"
             class="h-10 w-full rounded-lg border border-white-light bg-white-snow px-3 text-sm font-medium text-dark-bold outline-none focus:border-selectedobj transition-colors cursor-pointer"
           >
             <option value="ALL">{{ 'CUSTOMER_HISTORY.ALL_STORES' | translate }}</option>
@@ -537,7 +539,7 @@
         </thead>
         <tbody>
           <tr
-            *ngFor="let t of filteredTransactions"
+            *ngFor="let t of paginatedTransactions"
             (click)="openViewReceipt(t)"
             class="text-sm text-dark-bold hoverable-row transition-colors cursor-pointer"
             [class.opacity-60]="loadingReceiptTxnId === t.id"
@@ -606,16 +608,6 @@
                 >
                   <i class="fa fa-print text-sm"></i>
                 </button>
-                <button
-                  type="button"
-                  (click)="$event.stopPropagation(); printReceiptThermal(t)"
-                  [title]="'CUSTOMER_HISTORY.THERMAL_PRINT' | translate"
-                  class="text-gray-light hover:text-emerald transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  [disabled]="isPrintingThermal || isLoadingReceiptDetails"
-                >
-                  <i *ngIf="printingThermalTxnId === t.id" class="fa fa-spinner fa-spin text-sm text-emerald"></i>
-                  <i *ngIf="printingThermalTxnId !== t.id" class="fa fa-ticket text-sm"></i>
-                </button>
               </div>
             </td>
           </tr>
@@ -635,6 +627,80 @@
           </tr>
         </tbody>
       </table>
+
+      <!-- ── Transactions Pagination Bar ── -->
+      <div *ngIf="!isLoadingTransactions && filteredTransactions.length > 0" class="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-white-light px-4 py-3 bg-gray-light3/30 text-xs text-slate-gray">
+        
+        <!-- Left: Records Info & Page Size Selector -->
+        <div class="flex items-center gap-3">
+          <span>
+            Showing <strong class="text-dark-bold">{{ paginationStartIndex }}</strong> to <strong class="text-dark-bold">{{ paginationEndIndex }}</strong> of <strong class="text-dark-bold">{{ filteredTransactions.length }}</strong> transactions
+          </span>
+          <div class="flex items-center gap-1.5 ml-2 border-l border-white-light pl-3">
+            <label class="text-[11px] text-slate-gray">Per page:</label>
+            <select
+              [(ngModel)]="pageSize"
+              (ngModelChange)="onPageSizeChange()"
+              class="h-7 rounded border border-white-light bg-white-snow px-2 text-xs font-medium text-dark-bold outline-none focus:border-selectedobj cursor-pointer"
+            >
+              <option *ngFor="let opt of pageSizeOptions" [value]="opt">{{ opt }}</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Right: Pagination Buttons -->
+        <div class="flex items-center gap-1.5">
+          <!-- First Page -->
+          <button
+            type="button"
+            (click)="goToPage(1)"
+            [disabled]="currentPage === 1"
+            class="flex items-center justify-center h-8 w-8 rounded-lg border border-white-light bg-white-snow text-slate-gray hover:text-dark-bold hover:border-selectedobj disabled:opacity-40 disabled:pointer-events-none transition shadow-xs"
+            title="First Page"
+          >
+            <i class="fa fa-angle-double-left text-xs"></i>
+          </button>
+
+          <!-- Previous Page -->
+          <button
+            type="button"
+            (click)="previousPage()"
+            [disabled]="currentPage === 1"
+            class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-white-light bg-white-snow text-xs font-medium text-slate-gray hover:text-dark-bold hover:border-selectedobj disabled:opacity-40 disabled:pointer-events-none transition shadow-xs"
+          >
+            <i class="fa fa-angle-left text-xs"></i>
+            <span>Prev</span>
+          </button>
+
+          <!-- Page Indicator -->
+          <span class="px-3 text-xs font-mono font-bold text-dark-bold">
+            Page {{ currentPage }} of {{ totalPages }}
+          </span>
+
+          <!-- Next Page -->
+          <button
+            type="button"
+            (click)="nextPage()"
+            [disabled]="currentPage === totalPages"
+            class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-white-light bg-white-snow text-xs font-medium text-slate-gray hover:text-dark-bold hover:border-selectedobj disabled:opacity-40 disabled:pointer-events-none transition shadow-xs"
+          >
+            <span>Next</span>
+            <i class="fa fa-angle-right text-xs"></i>
+          </button>
+
+          <!-- Last Page -->
+          <button
+            type="button"
+            (click)="goToPage(totalPages)"
+            [disabled]="currentPage === totalPages"
+            class="flex items-center justify-center h-8 w-8 rounded-lg border border-white-light bg-white-snow text-slate-gray hover:text-dark-bold hover:border-selectedobj disabled:opacity-40 disabled:pointer-events-none transition shadow-xs"
+            title="Last Page"
+          >
+            <i class="fa fa-angle-double-right text-xs"></i>
+          </button>
+        </div>
+
+      </div>
     </div>
 
     <!-- ── TAB 2: Returns & RMA Table ─────────────────────────── -->
@@ -723,9 +789,9 @@
       </div>
 
       <div class="py-4 space-y-2.5 text-xs">
-        <div *ngIf="selectedTransaction.sales_order_id" class="flex justify-between py-1 border-b border-white-light">
-          <span class="text-slate-gray">{{ 'CUSTOMER_HISTORY.SALES_ORDER_ID' | translate }}:</span>
-          <span class="font-mono text-dark-bold">{{ selectedTransaction.sales_order_id }}</span>
+        <div *ngIf="selectedTransaction.sales_order_id" class="flex justify-between py-1 border-b border-white-light gap-2">
+          <span class="text-slate-gray shrink-0">{{ 'CUSTOMER_HISTORY.SALES_ORDER_ID' | translate }}:</span>
+          <span class="font-mono text-dark-bold break-all text-right">{{ selectedTransaction.sales_order_id }}</span>
         </div>
         <div class="flex justify-between py-1 border-b border-white-light">
           <span class="text-slate-gray">{{ 'CUSTOMER_HISTORY.STORE_TERMINAL' | translate }}:</span>
