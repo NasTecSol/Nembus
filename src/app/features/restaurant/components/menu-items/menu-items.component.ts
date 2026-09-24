@@ -1058,9 +1058,9 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
       const prodObj = this.productsList.find(p => p.name === item.productName || (p.sku && item.productName?.includes(p.sku)));
       prodId = prodObj ? prodObj.id : 0;
     }
-    if (item.productVariantId) {
-      varId = Number(item.productVariantId);
-    }
+    // if (item.productVariantId) {
+    //   varId = Number(item.productVariantId);
+    // }
 
     // Find recipe ID
     let recId = 0;
@@ -1082,7 +1082,7 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
     this.formPrepTime = item.prepTime || 15;
     this.formRecipeId = recId;
     this.formProductId = prodId;
-    this.formProductVariantId = varId;
+    // this.formProductVariantId = varId;
     this.formInStock = item.inStock;
     this.formIsActive = item.isActive;
     this.formDisplayOrder = item.display_order || 1;
@@ -1475,7 +1475,7 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
             price: this.formPrice,
             base_price: Number(this.formPrice).toFixed(2),
             costPrice: 0,
-            costPrice: this.formCostPrice,
+            // costPrice: this.formCostPrice,
             prepTime: this.formPrepTime,
             inStock: this.formInStock,
             is_available: this.formInStock,
