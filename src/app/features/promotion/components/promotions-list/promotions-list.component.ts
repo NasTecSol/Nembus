@@ -38,11 +38,13 @@ export class PromotionsListComponent implements OnInit, OnDestroy {
   public availableStatuses = ['Live', 'Inactive', 'Expired'];
 
   get availableTypes(): string[] {
+    if (!Array.isArray(this.promotions)) return [];
     const types = this.promotions.map(p => p.promotion_type).filter(t => !!t);
     return [...new Set(types)];
   }
 
   get filteredPromotions(): any[] {
+    if (!Array.isArray(this.promotions)) return [];
     return this.promotions.filter(p => {
       // 1. Search Query
       const searchLower = (this.searchQuery || '').toLowerCase();
@@ -130,11 +132,20 @@ export class PromotionsListComponent implements OnInit, OnDestroy {
       })
       .subscribe({
         next: (res) => {
-          this.promotions = res.data;
+          if (Array.isArray(res?.data?.data)) {
+            this.promotions = res.data.data;
+          } else if (Array.isArray(res?.data)) {
+            this.promotions = res.data;
+          } else if (Array.isArray(res)) {
+            this.promotions = res;
+          } else {
+            this.promotions = [];
+          }
           this.autoDeactivateExpiredPromotions();
         },
         error: (err) => {
           console.error('Error fetching promotions:', err);
+          this.promotions = [];
           this.toasty.error("Failed to load promotions.", "Error");
         }
       });
@@ -160,6 +171,10 @@ export class PromotionsListComponent implements OnInit, OnDestroy {
   }
 
   autoDeactivateExpiredPromotions(): void {
+    if (!Array.isArray(this.promotions)) {
+      this.promotions = [];
+      return;
+    }
     this.promotions.forEach((promotion: any) => {
       if (!promotion.is_active) return; // Already inactive
       

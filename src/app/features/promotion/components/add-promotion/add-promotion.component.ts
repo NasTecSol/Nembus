@@ -23,6 +23,8 @@ type CustomerType = 'retail' | 'wholesale';
 interface Product {
   id: number;
   name: string;
+  base_uom_name?: string;
+  base_uom_code?: string;
   prices?: any[];
   variants?: any[];
   uoms?: Uom[];
@@ -45,6 +47,7 @@ interface Uom {
 interface BucketItem {
   product_id: number;
   product_name: string;
+  base_uom_name: string;
   product_variant_id: number | null;
   variant_name: string;
   quantity: number;
@@ -852,6 +855,7 @@ export class AddPromotionComponent implements OnInit {
     this.bucketItems.push({
       product_id: product.id,
       product_name: product.name,
+      base_uom_name: product.base_uom_name || product.base_uom_code || '',
       product_variant_id: variantId,
       variant_name: variant?.variant_name || '',
       quantity,

@@ -352,6 +352,7 @@
                   <span class="font-medium text-primary truncate max-w-[200px]">
                     <span class="font-bold text-selectedobj">{{ item.quantity }} ×</span>
                     {{ item.product_name }}
+                    <small *ngIf="item.base_uom_name" class="text-gray-border">({{ item.base_uom_name }})</small>
                     <small *ngIf="item.variant_name" class="text-gray-border">({{ item.variant_name }})</small>
                   </span>
                   <i class="fa-solid fa-check text-emerald text-[11px]"></i>
@@ -887,7 +888,12 @@
               <tbody class="divide-y divide-gray-light2">
                 <tr *ngFor="let item of bucketItems; let idx = index">
                   <td class="px-5 py-3.5 text-xs text-gray-border font-bold">{{ idx + 1 }}</td>
-                  <td class="px-5 py-3.5 text-xs font-bold text-primary">{{ item.product_name }}</td>
+                  <td class="px-5 py-3.5 text-xs font-bold text-primary">
+                    <div>{{ item.product_name }}</div>
+                    <div *ngIf="item.base_uom_name" class="mt-0.5 text-[11px] font-medium text-gray-border">
+                      {{ item.base_uom_name }}
+                    </div>
+                  </td>
                   <td class="px-5 py-3.5 text-xs text-gray-border">
                     <span *ngIf="item.variant_name" class="inline-flex items-center px-2 py-0.5 rounded-md bg-selectedobj/10 text-selectedobj font-semibold text-[11px]">
                       {{ item.variant_name }}

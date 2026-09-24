@@ -26,9 +26,14 @@ interface PriceContract {
   partner_id: number;
   product_id: number;
   product_variant_id: number | null;
+  uom_id?: number | null;
+  uom_name?: string | null;
+  uom_code?: string | null;
 
   contract_price: number;
-  discount_percentage: number;
+  discount_type?: string | null;
+  discount_percentage?: number | null;
+  discount_amount?: number | null;
   min_quantity: number;
 
   valid_from: string;
@@ -94,8 +99,6 @@ export class PriceContractComponent implements OnInit {
   searchQuery = '';
   selectedStatusFilter = 'ALL';
   validThroughYear = '2025';
-  rowsPerPage = 10;
-  currentPage = 1;
 
   stats = {
     activeContracts: 1428,
@@ -130,9 +133,6 @@ export class PriceContractComponent implements OnInit {
 
   // Grouping state
   expandedPartnerId: number | null = null;
-
-  
-
 
   // --------------------------------------------------------
   // Lifecycle & Constructor
@@ -234,10 +234,12 @@ export class PriceContractComponent implements OnInit {
       })
       .subscribe({
         next: (response) => {
-          this.partnersList = response.data;
+          const list = response?.data?.data || response?.data || response;
+          this.partnersList = Array.isArray(list) ? list : [];
         },
         error: (error) => {
           console.error('Failed to fetch business partners:', error);
+          this.partnersList = [];
         },
       });
   }
@@ -269,7 +271,15 @@ export class PriceContractComponent implements OnInit {
       })
       .subscribe({
         next: (response) => {
-          this.priceContracts = response.data;
+          const raw = Array.isArray(response.data) ? response.data : (Array.isArray(response) ? response : []);
+          this.priceContracts = raw.map((c: any) => {
+            return {
+              ...c,
+              uom_id: c.uom_id ? Number(c.uom_id) : null,
+              uom_name: c.uom_name || c.uom_code || null,
+              uom_code: c.uom_code || c.uom_name || null
+            };
+          });
           this.isLoading = false;
         },
         error: (error) => {
@@ -336,18 +346,6 @@ export class PriceContractComponent implements OnInit {
       return true;
     });
   }
-
-
-  exportCsv(): void {
-    console.log('Exporting CSV...');
-  }
-
-  bulkImport(): void {
-    console.log('Opening bulk import modal...');
-  }
-
-
-
 
   // --------------------------------------------------------
   // Computed Properties & Helpers
