@@ -26,6 +26,8 @@ export class AddPaymentTermComponent implements OnInit {
   public isActive: boolean = true;
   
   public isSaving: boolean = false;
+  public readonly logicPreviewExampleAmount = 10000;
+  public readonly logicPreviewInvoiceDate = new Date(new Date().getFullYear(), 0, 1);
 
   constructor(
     private router: Router,
@@ -87,12 +89,26 @@ export class AddPaymentTermComponent implements OnInit {
   get logicPreviewExampleAmountDue() {
     // 10,000 * (1 - discountPercentage/100)
     const discount = this.discountPercentage || 0;
-    return 10000 - (10000 * (discount / 100));
+    return this.logicPreviewExampleAmount - (this.logicPreviewExampleAmount * (discount / 100));
   }
   
   get logicPreviewExamplePenalty() {
     // 10,000 * (1 + lateFeePercentage/100)
     const penalty = this.lateFeePercentage || 0;
-    return 10000 + (10000 * (penalty / 100));
+    return this.logicPreviewExampleAmount + (this.logicPreviewExampleAmount * (penalty / 100));
+  }
+
+  get logicPreviewDiscountDate(): Date {
+    return this.getPreviewDate(this.discountDays);
+  }
+
+  get logicPreviewDueDate(): Date {
+    return this.getPreviewDate(this.dueDays);
+  }
+
+  private getPreviewDate(days: number | null): Date {
+    const date = new Date(this.logicPreviewInvoiceDate);
+    date.setDate(date.getDate() + Math.max(0, Number(days) || 0));
+    return date;
   }
 }

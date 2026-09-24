@@ -26,7 +26,6 @@ export class CouponsComponent implements OnInit {
   public printStoreName = '';
   public printExpiryDate = '';
 
-
   public promotions: any[] = [];
   public activeRow: any = null;
   isPanelOpen = false;
@@ -37,7 +36,6 @@ export class CouponsComponent implements OnInit {
   batchPrefix = '';
   batchSuffix = '';
 
-  
   public _searchQuery: string = '';
   get searchQuery(): string { return this._searchQuery; }
   set searchQuery(val: string) { this._searchQuery = val; this.currentPage = 1; }
@@ -139,13 +137,18 @@ export class CouponsComponent implements OnInit {
       this.currentPage = newPage;
     }
   }
+
   ngOnInit(): void {
+    this.loadPromotions();
+  }
+
+  loadPromotions(): void {
     this.loading = true;
     const orgId = this.authService.getOrganizationId();
     this.http.get<any>(`${this.baseUrl}/api/promotions?organization_id=${orgId}`).subscribe({
       next: (res) => {
         if (res && res.statusCode === 200) {
-          this.promotions = res.data;
+          this.promotions = res.data || [];
           this.calculateStats();
           if (this.promotions.length > 0) {
             this.activeRow = this.promotions[0];
@@ -188,7 +191,7 @@ export class CouponsComponent implements OnInit {
 
   closePanel() {
     this.isPanelOpen = false;
-  this.isPreparingPrint = false;
+    this.isPreparingPrint = false;
   }
 
   generateAndPrintBatch() {
@@ -231,5 +234,4 @@ export class CouponsComponent implements OnInit {
       }, 100);
     }, 400);
   }
-
 }

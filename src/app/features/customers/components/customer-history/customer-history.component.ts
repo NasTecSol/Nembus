@@ -176,6 +176,11 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
   returns: ReturnItem[] = [];
   loyaltyEntries: LoyaltyLedgerEntry[] = [];
 
+  // Pagination for Transactions Table
+  currentPage: number = 1;
+  pageSize: number = 10;
+  pageSizeOptions: number[] = [5, 10, 20, 50];
+
   private readonly apiUrl = environment.baseUrl;
 
   constructor(
@@ -381,24 +386,39 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
   selectCustomer(customer: CustomerHistoryProfile): void {
     this.selectedCustomer = customer;
     this.isCustomerPickerOpen = false;
+    this.currentPage = 1;
     if (!this.customers.some((c) => c.id === customer.id)) {
       this.customers.unshift(customer);
     }
     this.loadTransactionsForSelectedCustomer();
   }
 
-  loadTransactionsForSelectedCustomer(): void {
+  loadTransactionsForSelectedCustomer(): Promise<void> {
     if (!this.selectedCustomer) {
       this.transactions = [];
       this.returns = [];
       this.loyaltyEntries = [];
-      return;
+      return Promise.resolve();
     }
 
     const customerId = this.selectedCustomer.id;
     this.isLoadingTransactions = true;
 
-    this.getCustomerTransactions(customerId)
+    const dateNow = new Date().toISOString().slice(0, 10);
+    this.returns = [];
+    this.loyaltyEntries = [
+      {
+        id: 501,
+        date: dateNow,
+        type: 'EARNED',
+        description: 'Loyalty balance updated',
+        points: this.selectedCustomer.loyalty_points || 0,
+        balance: this.selectedCustomer.loyalty_points || 0,
+        reference: this.selectedCustomer.customer_code || '',
+      },
+    ];
+
+    return this.getCustomerTransactions(customerId)
       .then(async (txns: PosTransaction[]) => {
         if (this.selectedCustomer?.id !== customerId) return;
 
@@ -415,20 +435,6 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
           this.isLoadingTransactions = false;
         }
       });
-
-    const dateNow = new Date().toISOString().slice(0, 10);
-    this.returns = [];
-    this.loyaltyEntries = [
-      {
-        id: 501,
-        date: dateNow,
-        type: 'EARNED',
-        description: 'Loyalty balance updated',
-        points: this.selectedCustomer.loyalty_points,
-        balance: this.selectedCustomer.loyalty_points,
-        reference: this.selectedCustomer.customer_code,
-      },
-    ];
   }
 
   async getCustomerTransactions(customerId: number): Promise<PosTransaction[]> {
@@ -437,9 +443,13 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
 
     try {
       const response = await firstValueFrom(this.http.get<any>(url));
+      const rawPayload = response?.data ?? response;
+
       let transactions: PosTransaction[] = [];
 
-      if (response && Array.isArray(response.data)) {
+      if (response && response.data && Array.isArray(response.data.data)) {
+        transactions = response.data.data;
+      } else if (response && Array.isArray(response.data)) {
         transactions = response.data;
       } else if (Array.isArray(response)) {
         transactions = response;
@@ -657,6 +667,51 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
     });
   }
 
+  get paginatedTransactions(): PosTransactionItem[] {
+    const items = this.filteredTransactions;
+    const startIndex = (this.currentPage - 1) * this.pageSize;
+    return items.slice(startIndex, startIndex + this.pageSize);
+  }
+
+  get totalPages(): number {
+    return Math.ceil(this.filteredTransactions.length / this.pageSize) || 1;
+  }
+
+  get paginationStartIndex(): number {
+    if (this.filteredTransactions.length === 0) return 0;
+    return (this.currentPage - 1) * this.pageSize + 1;
+  }
+
+  get paginationEndIndex(): number {
+    return Math.min(this.currentPage * this.pageSize, this.filteredTransactions.length);
+  }
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages) {
+      this.currentPage = page;
+    }
+  }
+
+  nextPage(): void {
+    if (this.currentPage < this.totalPages) {
+      this.currentPage++;
+    }
+  }
+
+  previousPage(): void {
+    if (this.currentPage > 1) {
+      this.currentPage--;
+    }
+  }
+
+  onPageSizeChange(): void {
+    this.currentPage = 1;
+  }
+
+  onTxnFilterChange(): void {
+    this.currentPage = 1;
+  }
+
   // ══════════════════════════════════════════════════════════════
   // Action Handlers & Modals
   // ══════════════════════════════════════════════════════════════
@@ -665,16 +720,13 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
     this.selectedFilter = filter;
   }
 
-  refreshDashboard(): void {
+  async refreshDashboard(): Promise<void> {
     this.isRefreshing = true;
-    this.fetchCustomers();
     if (this.selectedCustomer) {
-      this.loadTransactionsForSelectedCustomer();
+      await this.loadTransactionsForSelectedCustomer();
     }
-    setTimeout(() => {
-      this.isRefreshing = false;
-      this.toasty.success(this.translate.instant('CUSTOMER_HISTORY.MSG_REFRESHED'));
-    }, 600);
+    this.isRefreshing = false;
+    this.toasty.success(this.translate.instant('CUSTOMER_HISTORY.MSG_REFRESHED'));
   }
 
   goToAddCustomer(): void {

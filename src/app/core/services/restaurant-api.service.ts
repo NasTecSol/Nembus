@@ -355,6 +355,27 @@ export class RestaurantApiService {
     return this.http.post<any>(`${this.apiUrl}/menu-items`, menuItem);
   }
 
+  /** GET MENU ITEM DETAILS */
+  getMenuItemDetails(itemId: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/menu-items/${itemId}/details`).pipe(
+      map(res => res?.data !== undefined ? res.data : res),
+      catchError(err => {
+        console.error(`Error fetching menu item details for item ${itemId}:`, err);
+        return of(null);
+      })
+    );
+  }
+
+  /** UPDATE MENU ITEM */
+  updateMenuItem(itemId: number, menuItem: any): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/menu-items/${itemId}`, menuItem);
+  }
+
+  /** DELETE MENU ITEM */
+  deleteMenuItem(itemId: number): Observable<any> {
+    return this.http.delete<any>(`${this.apiUrl}/menu-items/${itemId}`);
+  }
+
   /** GET RECIPES */
   getRecipes(storeId?: number): Observable<any[]> {
     const url = storeId 

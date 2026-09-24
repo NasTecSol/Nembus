@@ -81,7 +81,7 @@
     </div>
   </div>
 
-  <!-- ── Table Card ────────────────────────────────────────── -->
+  <!-- ── Table  ────────────────────────────────────────── -->
   <div class="rounded-2xl border border-white-light bg-white-snow custom-shadow">
     <!-- Filter Bar -->
     <div class="border-b border-white-light p-3 relative z-40">
@@ -161,9 +161,6 @@
               </div>
               <h3 class="text-lg font-bold text-primary mb-1">{{ 'COUPON_LIST.NO_COUPONS_FOUND' | translate }}</h3>
               <p class="text-sm mb-3">{{ promotions.length === 0 ? ('COUPON_LIST.NO_COUPONS_YET' | translate) : ('COUPON_LIST.NO_COUPONS_MATCH' | translate) }}</p>
-              <button *ngIf="promotions.length === 0" routerLink="/promotions" class="btn-add">
-                <i class="fa fa-plus"></i> {{ 'COUPON_LIST.GENERATE_FIRST' | translate }}
-              </button>
             </td>
           </tr>
           <tr *ngFor="let promo of paginatedPromotions" (click)="setActiveRow(promo)"
