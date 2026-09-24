@@ -120,14 +120,15 @@
         <table class="po-table">
           <thead>
             <tr>
-              <th style="min-width: 220px;">{{ "PURCHASING.PRODUCT_NAME" | translate }} *</th>
-              <th style="min-width: 150px;">{{ "PURCHASE_ORDERS.TH_ITEM_VARIANT" | translate }}</th>
-              <th style="min-width: 110px;">{{ "PURCHASING.SKU_CODE" | translate }}</th>
+              <th style="min-width: 230px;">{{ "PURCHASING.PRODUCT_NAME" | translate }} *</th>
+              <th style="min-width: 140px;">{{ "PURCHASE_ORDERS.TH_ITEM_VARIANT" | translate }}</th>
+              <th style="min-width: 100px;">{{ "PURCHASING.SKU_CODE" | translate }}</th>
               <th style="min-width: 80px;">{{ "PURCHASING.QTY" | translate }}</th>
-              <th style="min-width: 100px;">{{ "PURCHASING.UOM" | translate }}</th>
-              <th style="min-width: 100px;">{{ "PURCHASING.PRICE_PER_UNIT" | translate }}</th>
+              <th style="min-width: 105px;">{{ "PURCHASING.UOM" | translate }}</th>
+              <th style="min-width: 105px;">{{ "PURCHASING.PRICE_PER_UNIT" | translate }}</th>
               <th style="min-width: 90px;">{{ "PURCHASE_ORDERS.DISCOUNT" | translate }}</th>
-              <th style="min-width: 80px;">{{ "PURCHASING.TAX_PERCENT" | translate }}</th>
+              <th style="min-width: 95px;" class="text-right">{{ "PURCHASE_ORDERS.AVG_COST" | translate }}</th>
+              <th style="min-width: 75px;">{{ "PURCHASING.TAX_PERCENT" | translate }}</th>
               <th style="min-width: 90px;">{{ "PURCHASE_ORDERS.TAX_AMT" | translate }}</th>
               <th style="min-width: 110px;">{{ "PURCHASING.SUBTOTAL" | translate }}</th>
               <th class="po-action-cell"></th>
@@ -161,6 +162,17 @@
                       }
                     </div>
 
+                    <!-- Selected Product Base Unit Badge -->
+                    @if (line.productId) {
+                      <div class="flex items-center gap-1.5 mt-1">
+                        <span class="bg-indigo-50 text-indigo-700 border border-indigo-200/80 px-1.5 py-0.5 rounded text-[10px] font-semibold inline-flex items-center gap-1 shadow-xs">
+                          <i class="fa fa-scale-balanced text-[9px] text-indigo-500"></i>
+                          <span>{{ "PURCHASE_ORDERS.BASE_UNIT" | translate }}:</span>
+                          <strong class="font-bold text-indigo-900">{{ line.baseUomCode || 'PCS' }}</strong>
+                        </span>
+                      </div>
+                    }
+
                     <!-- Search Autocomplete Results Dropdown -->
                     @if (line.isDropdownOpen) {
                       <div class="po-product-dropdown divide-y divide-slate-100">
@@ -174,7 +186,7 @@
                           </button>
                         </div>
 
-                        <div class="max-h-60 overflow-y-auto divide-y divide-slate-100">
+                        <div class="max-h-64 overflow-y-auto divide-y divide-slate-100">
                           @for (prod of (line.searchResults || []); track prod.id) {
                             <div
                               class="p-2.5 hover:bg-teal-50/70 cursor-pointer flex items-center justify-between gap-3 transition-colors group"
@@ -184,10 +196,21 @@
                                 <div class="font-bold text-xs text-slate-800 group-hover:text-teal-700 truncate">
                                   {{ prod.name || prod.product_name }}
                                 </div>
-                                <div class="text-[10px] text-slate-400 flex items-center gap-2 mt-0.5 flex-wrap">
+                                <div class="text-[10px] text-slate-400 flex items-center gap-1.5 mt-1 flex-wrap">
                                   @if (prod.sku || prod.product_sku) {
                                     <span class="font-mono bg-slate-100 px-1 py-0.2 rounded font-semibold text-slate-600">
                                       {{ prod.sku || prod.product_sku }}
+                                    </span>
+                                  }
+                                  <!-- Base Unit Pill in Dropdown -->
+                                  <span class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.2 rounded text-[9px] font-semibold inline-flex items-center gap-0.5">
+                                    <i class="fa fa-scale-balanced text-[8px]"></i>
+                                    Base: {{ getBaseUomCode(prod) }}
+                                  </span>
+                                  @if (hasMultipleUomPrices(prod)) {
+                                    <span class="bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.2 rounded text-[9px] font-semibold inline-flex items-center gap-0.5">
+                                      <i class="fa fa-tags text-[8px]"></i>
+                                      {{ "PURCHASE_ORDERS.MULTI_UOM" | translate }}
                                     </span>
                                   }
                                   @if (prod.variants && prod.variants.length > 0) {
@@ -200,6 +223,9 @@
                               <div class="text-right shrink-0">
                                 <div class="text-xs font-bold text-slate-800">
                                   SAR {{ (prod.cost_price ?? prod.effective_price ?? prod.retail_price ?? prod.base_price ?? 0) | number:'1.2-2' }}
+                                </div>
+                                <div class="text-[9px] text-slate-400 font-medium">
+                                  / {{ getBaseUomCode(prod) }}
                                 </div>
                               </div>
                             </div>
@@ -239,16 +265,21 @@
                   <input class="po-table-input text-right font-bold" type="number" min="0.01" step="0.5" [(ngModel)]="line.qty" (ngModelChange)="onQtyOrPriceChange(line)" [name]="'qty' + i" />
                 </td>
 
-                <!-- UOM Selection -->
+                <!-- UOM Selection with automatic price matching -->
                 <td>
-                  <select class="po-table-input po-table-select" [(ngModel)]="line.uomId" [name]="'uomId' + i">
+                  <select class="po-table-input po-table-select" [(ngModel)]="line.uomId" (ngModelChange)="onUomChange(line)" [name]="'uomId' + i">
                     @for (uom of uomList; track uom.id) {
                       <option [ngValue]="uom.id">{{ uom.code || uom.name }}</option>
                     }
                   </select>
+                  @if (line.productId && line.baseUomCode && line.uomCode !== line.baseUomCode) {
+                    <div class="text-[9px] text-slate-400 mt-0.5 whitespace-nowrap">
+                      Base: <span class="font-medium text-slate-600">{{ line.baseUomCode }}</span>
+                    </div>
+                  }
                 </td>
 
-                <!-- Unit Price -->
+                <!-- Unit Price (Customizable for PO) -->
                 <td>
                   <input class="po-table-input text-right font-semibold" type="number" min="0" step="0.01" [(ngModel)]="line.unitPrice" (ngModelChange)="onQtyOrPriceChange(line)" [name]="'unitPrice' + i" />
                 </td>
@@ -265,6 +296,16 @@
                       <i class="fa fa-file-contract mr-0.5"></i> {{ "PURCHASE_ORDERS.CONTRACT_PRICE" | translate }}
                     </div>
                   }
+                </td>
+
+                <!-- Average Cost Column (Calculated according to qty, price, discount without tax) -->
+                <td class="text-right">
+                  <div class="text-xs font-bold text-slate-700">
+                    {{ getAvgCost(line) | number: "1.2-2" }}
+                  </div>
+                  <div class="text-[9px] text-slate-400 font-normal tracking-tight">
+                    {{ "PURCHASE_ORDERS.EXCL_TAX" | translate }}
+                  </div>
                 </td>
 
                 <!-- Tax % -->
