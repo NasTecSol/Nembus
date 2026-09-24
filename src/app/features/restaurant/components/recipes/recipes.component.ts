@@ -146,7 +146,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
 
   // Pagination
   public currentPage: number = 1;
-  public pageSize: number = 5;
+  public pageSize: number = 20;
 
   // Form Fields
   public formRecipeName: string = "";

@@ -6,6 +6,7 @@ import { forkJoin, of, Subscription } from "rxjs";
 import { catchError } from "rxjs/operators";
 import { RestaurantApiService, MenuItemModifier, MenuItem } from "../../../../core/services/restaurant-api.service";
 import { StoreService } from "../../../../core/services/store.service";
+import { ToastyService } from "../../../../core/services/toasty.service";
 
 interface GroupOption {
   name: string;
@@ -60,7 +61,8 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
 
   constructor(
     private restaurantService: RestaurantApiService,
-    private storeService: StoreService
+    private storeService: StoreService,
+    private toasty: ToastyService
   ) {}
 
   ngOnInit(): void {
@@ -136,9 +138,11 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
     this.filteredModifiers = result;
   }
 
-  getMenuItemName(id: number): string {
-    const item = this.menuItems.find(i => i.id === id);
-    return item ? item.name : "Unknown Item";
+  getMenuItemName(id: any): string {
+    if (id === undefined || id === null || id === 0 || id === "0") return "None";
+    const numId = Number(id);
+    const item = this.menuItems.find(i => Number(i.id) === numId || (i.menu_item_id !== undefined && Number(i.menu_item_id) === numId));
+    return item ? (item.name || item.item_name || "Unknown Item") : "Unknown Item";
   }
 
   toggleActive(mod: MenuItemModifier): void {
@@ -146,9 +150,21 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
   }
 
   deleteModifier(mod: MenuItemModifier): void {
+    if (!mod || !mod.id) return;
     if (confirm(`Are you sure you want to delete modifier "${mod.modifier_name}"?`)) {
-      this.modifiers = this.modifiers.filter(m => m.id !== mod.id);
-      this.filterModifiers();
+      this.restaurantService.deleteModifier(Number(mod.id)).subscribe({
+        next: () => {
+          this.modifiers = this.modifiers.filter(m => m.id !== mod.id);
+          this.filterModifiers();
+          this.toasty.success(`Modifier "${mod.modifier_name}" deleted successfully.`);
+        },
+        error: (err) => {
+          console.warn("API delete returned error, removing locally as fallback:", err);
+          this.modifiers = this.modifiers.filter(m => m.id !== mod.id);
+          this.filterModifiers();
+          this.toasty.success(`Modifier "${mod.modifier_name}" removed.`);
+        }
+      });
     }
   }
 

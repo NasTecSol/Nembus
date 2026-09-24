@@ -1,8 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subject, Subscription } from 'rxjs';
+import { debounceTime } from 'rxjs/operators';
 import { PurchaseOrderService, CreatePurchaseOrderPayload } from '../../../../core/services/purchase-order.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
 
@@ -20,6 +22,9 @@ export interface PurchaseOrderLine {
   qty: number;
   uomId: number;
   uomCode: string;
+  baseUomId?: number | null;
+  baseUomCode?: string;
+  baseUomName?: string;
   unitPrice: number;
   discountPercent?: number;
   discountAmount: number;
@@ -27,6 +32,13 @@ export interface PurchaseOrderLine {
   taxAmount: number;
   variants?: any[];
   contract?: any;
+
+  // Search UI state for this line
+  searchTerm?: string;
+  isSearching?: boolean;
+  isDropdownOpen?: boolean;
+  searchResults?: any[];
+  selectedProduct?: any;
 }
 
 @Component({
@@ -36,7 +48,7 @@ export interface PurchaseOrderLine {
   templateUrl: './create-po.component.html',
   styleUrl: './create-po.component.scss'
 })
-export class CreatePoComponent implements OnInit {
+export class CreatePoComponent implements OnInit, OnDestroy {
   submenuId = 0;
   submenuName = 'Create Purchase Order';
   submenuCode = 'create_po';
@@ -51,6 +63,9 @@ export class CreatePoComponent implements OnInit {
   public productList: any[] = [];
   public priceContracts: any[] = [];
   public priceContractsMap: Map<number, any> = new Map();
+
+  private searchSubject = new Subject<{ line: PurchaseOrderLine; query: string }>();
+  private searchSub?: Subscription;
 
   public todayStr = new Date().toISOString().split('T')[0];
   public nextWeekStr = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
@@ -77,15 +92,22 @@ export class CreatePoComponent implements OnInit {
       productVariantId: null,
       sku: '',
       productName: '',
+      searchTerm: '',
       qty: 1,
       uomId: 1,
       uomCode: 'PCS',
+      baseUomId: 1,
+      baseUomCode: 'PCS',
+      baseUomName: 'Piece',
       unitPrice: 0,
       discountPercent: 0,
       discountAmount: 0,
       taxPercent: 15,
       taxAmount: 0,
-      variants: []
+      variants: [],
+      searchResults: [],
+      isDropdownOpen: false,
+      isSearching: false
     }
   ];
 
@@ -97,7 +119,18 @@ export class CreatePoComponent implements OnInit {
 
   ngOnInit(): void {
     this.po.storeId = this.getStoreId();
+    this.searchSub = this.searchSubject
+      .pipe(debounceTime(250))
+      .subscribe(({ line, query }) => {
+        this.executeProductSearch(line, query);
+      });
     this.loadDropdownData();
+  }
+
+  ngOnDestroy(): void {
+    if (this.searchSub) {
+      this.searchSub.unsubscribe();
+    }
   }
 
   /**
@@ -259,7 +292,9 @@ export class CreatePoComponent implements OnInit {
             { id: 1, name: 'Piece', code: 'PCS' },
             { id: 2, name: 'Box', code: 'BOX' },
             { id: 3, name: 'Kilogram', code: 'KG' },
-            { id: 4, name: 'Carton', code: 'CTN' }
+            { id: 4, name: 'Carton', code: 'CTN' },
+            { id: 5, name: 'Meter', code: 'MTR' },
+            { id: 6, name: 'Pack', code: 'PK' }
           ];
         }
       },
@@ -268,53 +303,418 @@ export class CreatePoComponent implements OnInit {
       }
     });
 
-    // 5. Fetch Products
-    this.purchaseOrderService.getProducts(orgId).subscribe({
+    // 5. Fetch Initial Products Catalog (Search endpoint /api/products/master-catalog/search)
+    this.purchaseOrderService.searchProducts('', orgId).subscribe({
       next: (products) => {
         this.isLoadingData = false;
         if (products && products.length > 0) {
-          this.productList = products.map((p: any) => {
-            const rawId = p.id ?? p.product_id ?? p.productId;
-            const rawVariants = Array.isArray(p.variants) ? p.variants : (p.product_variants || []);
-            const variants = rawVariants.map((v: any) => ({
-              ...v,
-              id: Number(v.id ?? v.variant_id ?? v.product_variant_id),
-              variant_name: v.variant_name || v.name || v.sku || `Variant #${v.id || v.variant_id}`,
-              variant_sku: v.variant_sku || v.sku || ''
-            }));
-
-            return {
-              ...p,
-              id: Number(rawId),
-              product_id: Number(rawId),
-              name: (p.name || p.product_name || `Product #${rawId}`).trim(),
-              sku: (p.sku || p.product_sku || '').trim(),
-              variants
-            };
-          });
+          this.productList = products.map((p: any) => this.normalizeProduct(p));
         } else {
-          this.productList = [
-            {
-              id: 1,
-              name: 'High Performance Ethernet Cable 50ft',
-              sku: 'PRD-0042',
-              retail_price: 12.5,
-              effective_price: 12.5,
-              tax_rate: 15,
-              base_uom_id: 1,
-              variants: [
-                { id: 1, variant_name: '50ft Blue', variant_sku: 'PRD-0042-BLU' },
-                { id: 2, variant_name: '50ft Black', variant_sku: 'PRD-0042-BLK' }
-              ]
+          // Fallback to getProducts
+          this.purchaseOrderService.getProducts(orgId).subscribe({
+            next: (prods) => {
+              if (prods && prods.length > 0) {
+                this.productList = prods.map((p: any) => this.normalizeProduct(p));
+              } else {
+                this.productList = [
+                  {
+                    id: 1,
+                    product_id: 1,
+                    name: 'High Performance Ethernet Cable 50ft',
+                    sku: 'PRD-0042',
+                    retail_price: 12.5,
+                    cost_price: 10.0,
+                    effective_price: 12.5,
+                    base_price: 10.0,
+                    tax_rate: 15,
+                    base_uom_id: 1,
+                    base_uom_code: 'PCS',
+                    prices: [
+                      { uom_id: 1, uom_code: 'PCS', price: 10.0, is_active: true },
+                      { uom_id: 2, uom_code: 'BOX', price: 90.0, is_active: true },
+                      { uom_id: 4, uom_code: 'CTN', price: 800.0, is_active: true }
+                    ],
+                    variants: [
+                      { id: 1, variant_name: '50ft Blue', variant_sku: 'PRD-0042-BLU' },
+                      { id: 2, variant_name: '50ft Black', variant_sku: 'PRD-0042-BLK' }
+                    ]
+                  },
+                  {
+                    id: 2,
+                    product_id: 2,
+                    name: 'Organic Whole Milk 1L',
+                    sku: 'PRD-0089',
+                    retail_price: 6.5,
+                    cost_price: 4.5,
+                    effective_price: 6.5,
+                    base_price: 4.5,
+                    tax_rate: 15,
+                    base_uom_id: 1,
+                    base_uom_code: 'PCS',
+                    prices: [
+                      { uom_id: 1, uom_code: 'PCS', price: 4.5, is_active: true },
+                      { uom_id: 2, uom_code: 'BOX', price: 50.0, is_active: true },
+                      { uom_id: 4, uom_code: 'CTN', price: 220.0, is_active: true }
+                    ],
+                    variants: []
+                  },
+                  {
+                    id: 3,
+                    product_id: 3,
+                    name: 'Premium Arabica Coffee Beans 1kg',
+                    sku: 'PRD-0105',
+                    retail_price: 65.0,
+                    cost_price: 45.0,
+                    effective_price: 65.0,
+                    base_price: 45.0,
+                    tax_rate: 15,
+                    base_uom_id: 3,
+                    base_uom_code: 'KG',
+                    prices: [
+                      { uom_id: 3, uom_code: 'KG', price: 45.0, is_active: true },
+                      { uom_id: 2, uom_code: 'BOX', price: 420.0, is_active: true },
+                      { uom_id: 4, uom_code: 'CTN', price: 2000.0, is_active: true }
+                    ],
+                    variants: []
+                  }
+                ];
+              }
+              this.lines.forEach(l => {
+                if (!l.searchResults || l.searchResults.length === 0) {
+                  l.searchResults = [...this.productList];
+                }
+              });
             }
-          ];
+          });
+          return;
         }
+        this.lines.forEach(l => {
+          if (!l.searchResults || l.searchResults.length === 0) {
+            l.searchResults = [...this.productList];
+          }
+        });
       },
       error: (err) => {
         this.isLoadingData = false;
-        console.error('Error loading products', err);
+        console.error('Error loading initial products from master catalog:', err);
       }
     });
+  }
+
+  normalizeProduct(p: any): any {
+    const rawId = p.id ?? p.product_id ?? p.productId;
+    const rawVariants = Array.isArray(p.variants) ? p.variants : (p.product_variants || []);
+    const variants = rawVariants.map((v: any) => ({
+      ...v,
+      id: Number(v.id ?? v.variant_id ?? v.product_variant_id),
+      variant_name: v.variant_name || v.name || v.sku || `Variant #${v.id || v.variant_id}`,
+      variant_sku: v.variant_sku || v.sku || ''
+    }));
+
+    const rawBaseUomId = p.base_uom_id ?? p.baseUomId ?? p.uom_id ?? p.uomId;
+    let baseUomCode = p.base_uom_code ?? p.baseUomCode ?? p.uom_code ?? p.uomCode ?? p.uom_name ?? p.uomName ?? '';
+    if (!baseUomCode && rawBaseUomId && this.uomList.length > 0) {
+      const uomObj = this.uomList.find(u => Number(u.id) === Number(rawBaseUomId));
+      if (uomObj) {
+        baseUomCode = uomObj.code || uomObj.name;
+      }
+    }
+
+    const prices = Array.isArray(p.prices) ? p.prices : (Array.isArray(p.product_prices) ? p.product_prices : []);
+    const packages = Array.isArray(p.package_n_price) ? p.package_n_price : (Array.isArray(p.packages) ? p.packages : []);
+    const conversions = Array.isArray(p.uom_conversions) ? p.uom_conversions : 
+                        (Array.isArray(p.product_uom_conversions) ? p.product_uom_conversions : 
+                        (Array.isArray(p.conversions) ? p.conversions : []));
+
+    return {
+      ...p,
+      id: Number(rawId),
+      product_id: Number(rawId),
+      name: (p.name || p.product_name || `Product #${rawId}`).trim(),
+      sku: (p.sku || p.product_sku || '').trim(),
+      base_uom_id: rawBaseUomId ? Number(rawBaseUomId) : null,
+      base_uom_code: baseUomCode || 'PCS',
+      prices,
+      packages,
+      conversions,
+      variants
+    };
+  }
+
+  mergeProductList(items: any[]): void {
+    items.forEach(item => {
+      if (!this.productList.some(p => Number(p.id) === Number(item.id))) {
+        this.productList.push(item);
+      }
+    });
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    const target = event.target as HTMLElement;
+    if (!target.closest('.po-product-search-cell')) {
+      this.lines.forEach(line => {
+        line.isDropdownOpen = false;
+      });
+    }
+  }
+
+  onProductSearchInput(line: PurchaseOrderLine, query: string): void {
+    line.searchTerm = query;
+    line.isDropdownOpen = true;
+    line.isSearching = true;
+
+    // Filter local list immediately for instant UI responsiveness
+    if (query && query.trim()) {
+      const q = query.toLowerCase().trim();
+      line.searchResults = this.productList.filter(p =>
+        (p.name && p.name.toLowerCase().includes(q)) ||
+        (p.sku && p.sku.toLowerCase().includes(q)) ||
+        (p.barcode && p.barcode.toLowerCase().includes(q))
+      );
+    } else {
+      line.searchResults = [...this.productList];
+    }
+
+    // Trigger backend search for master-catalog on every keystroke (debounced)
+    this.searchSubject.next({ line, query });
+  }
+
+  executeProductSearch(line: PurchaseOrderLine, query: string): void {
+    const orgId = this.getOrganizationId();
+    this.purchaseOrderService.searchProducts(query, orgId).subscribe({
+      next: (products) => {
+        line.isSearching = false;
+        const parsed = (products || []).map((p: any) => this.normalizeProduct(p));
+        line.searchResults = parsed;
+        this.mergeProductList(parsed);
+      },
+      error: (err) => {
+        line.isSearching = false;
+        console.error('Error searching products master catalog:', err);
+      }
+    });
+  }
+
+  onProductInputFocus(line: PurchaseOrderLine): void {
+    this.lines.forEach(l => {
+      if (l !== line) l.isDropdownOpen = false;
+    });
+    line.isDropdownOpen = true;
+    if (!line.searchResults || line.searchResults.length === 0) {
+      line.searchResults = [...this.productList];
+    }
+  }
+
+  /**
+   * Resolve price for a specific UOM from product master data (prices array, packages, conversions, or base price)
+   */
+  getPriceForUom(product: any, uomId: number | string, uomCode?: string, variantId?: number | null): number | null {
+    if (!product) return null;
+
+    const targetUomId = Number(uomId);
+    let targetCode = (uomCode || '').trim().toUpperCase();
+
+    if (!targetCode && targetUomId && this.uomList.length > 0) {
+      const foundUom = this.uomList.find(u => Number(u.id) === targetUomId);
+      if (foundUom) {
+        targetCode = String(foundUom.code || foundUom.name || '').trim().toUpperCase();
+      }
+    }
+
+    // 1. If variant is selected, check variant-specific prices or packages
+    if (variantId) {
+      const rawVariants = Array.isArray(product.variants) ? product.variants : (product.product_variants || []);
+      const variant = rawVariants.find((v: any) => Number(v.id ?? v.variant_id ?? v.product_variant_id) === Number(variantId));
+      if (variant) {
+        if (Array.isArray(variant.prices) && variant.prices.length > 0) {
+          const match = variant.prices.find((p: any) =>
+            (p.uom_id !== undefined && Number(p.uom_id) === targetUomId) ||
+            (targetCode && String(p.uom_code || p.uom || p.uom_name || '').trim().toUpperCase() === targetCode)
+          );
+          if (match) {
+            const val = match.price ?? match.cost_price ?? match.unit_price;
+            if (val !== undefined && val !== null && !isNaN(Number(val))) {
+              return Number(val);
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Check prices / product_prices array
+    const prices = Array.isArray(product.prices) ? product.prices : (Array.isArray(product.product_prices) ? product.product_prices : []);
+    if (prices.length > 0) {
+      const match = prices.find((p: any) =>
+        (p.uom_id !== undefined && Number(p.uom_id) === targetUomId) ||
+        (p.uomId !== undefined && Number(p.uomId) === targetUomId) ||
+        (targetCode && String(p.uom_code || p.uom || p.uom_name || p.uomCode || '').trim().toUpperCase() === targetCode)
+      );
+      if (match) {
+        const val = match.price ?? match.cost_price ?? match.unit_price ?? match.retail_price;
+        if (val !== undefined && val !== null && !isNaN(Number(val))) {
+          return Number(val);
+        }
+      }
+    }
+
+    // 3. Check packages / package_n_price array
+    const packages = Array.isArray(product.package_n_price) ? product.package_n_price : (Array.isArray(product.packages) ? product.packages : []);
+    if (packages.length > 0) {
+      const match = packages.find((pkg: any) =>
+        (pkg.uom_id !== undefined && Number(pkg.uom_id) === targetUomId) ||
+        (pkg.uomId !== undefined && Number(pkg.uomId) === targetUomId) ||
+        (targetCode && String(pkg.uom_code || pkg.uom || pkg.uom_name || '').trim().toUpperCase() === targetCode)
+      );
+      if (match) {
+        const val = match.price ?? match.cost_price ?? match.unit_price;
+        if (val !== undefined && val !== null && !isNaN(Number(val))) {
+          return Number(val);
+        }
+      }
+    }
+
+    // 4. Check uom_conversions / product_uom_conversions
+    const conversions = Array.isArray(product.uom_conversions) ? product.uom_conversions : 
+                        (Array.isArray(product.product_uom_conversions) ? product.product_uom_conversions : 
+                        (Array.isArray(product.conversions) ? product.conversions : []));
+    if (conversions.length > 0) {
+      const match = conversions.find((c: any) =>
+        (c.uom_id !== undefined && Number(c.uom_id) === targetUomId) ||
+        (c.to_uom_id !== undefined && Number(c.to_uom_id) === targetUomId) ||
+        (c.uomId !== undefined && Number(c.uomId) === targetUomId) ||
+        (targetCode && String(c.uom_code || c.to_uom_code || c.uom_name || '').trim().toUpperCase() === targetCode)
+      );
+      if (match) {
+        if (match.price !== undefined && match.price !== null && !isNaN(Number(match.price))) {
+          return Number(match.price);
+        }
+        const factor = Number(match.conversion_factor || match.factor || match.conv_factor);
+        const basePrice = Number(product.cost_price ?? product.effective_price ?? product.retail_price ?? product.base_price ?? 0);
+        if (factor > 0 && basePrice > 0) {
+          return Number((basePrice * factor).toFixed(2));
+        }
+      }
+    }
+
+    // 5. Check if it matches base UOM of the product
+    const baseUomId = product.base_uom_id ?? product.baseUomId ?? product.uom_id ?? product.uomId;
+    const baseUomCode = String(product.base_uom_code ?? product.baseUomCode ?? product.uom_code ?? '').trim().toUpperCase();
+    if ((baseUomId && Number(baseUomId) === targetUomId) || (baseUomCode && targetCode && baseUomCode === targetCode)) {
+      const baseVal = product.cost_price ?? product.effective_price ?? product.retail_price ?? product.base_price ?? (product.prices?.[0]?.price);
+      if (baseVal !== undefined && baseVal !== null && !isNaN(Number(baseVal))) {
+        return Number(baseVal);
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Helper to check if a product has multiple UOM prices
+   */
+  hasMultipleUomPrices(prod: any): boolean {
+    if (!prod) return false;
+    const prices = Array.isArray(prod.prices) ? prod.prices : [];
+    const packages = Array.isArray(prod.package_n_price) ? prod.package_n_price : (Array.isArray(prod.packages) ? prod.packages : []);
+    const conversions = Array.isArray(prod.uom_conversions) ? prod.uom_conversions : 
+                        (Array.isArray(prod.product_uom_conversions) ? prod.product_uom_conversions : []);
+    return (prices.length > 1) || (packages.length > 1) || (conversions.length > 0);
+  }
+
+  /**
+   * Helper to get base UOM code for display
+   */
+  getBaseUomCode(prod: any): string {
+    if (!prod) return 'PCS';
+    if (prod.base_uom_code) return prod.base_uom_code;
+    const baseId = prod.base_uom_id || prod.uom_id;
+    if (baseId && this.uomList?.length) {
+      const found = this.uomList.find(u => Number(u.id) === Number(baseId));
+      if (found) return found.code || found.name;
+    }
+    return prod.uom_code || 'PCS';
+  }
+
+  selectProduct(line: PurchaseOrderLine, prod: any): void {
+    line.selectedProduct = prod;
+    line.productId = Number(prod.id ?? prod.product_id ?? prod.productId);
+    line.productName = prod.name || prod.product_name || '';
+    line.searchTerm = line.productName;
+    line.sku = prod.sku || prod.product_sku || '';
+    
+    // Resolve Base UOM
+    const baseUomId = Number(prod.base_uom_id || prod.uom_id || prod.baseUomId || 1);
+    const baseUomObj = this.uomList.find(u => Number(u.id) === baseUomId);
+    line.baseUomId = baseUomId;
+    line.baseUomCode = baseUomObj ? (baseUomObj.code || baseUomObj.name) : (prod.base_uom_code || 'PCS');
+    line.baseUomName = baseUomObj ? (baseUomObj.name || baseUomObj.code) : line.baseUomCode;
+
+    // Set active line UOM to the product's Base UOM by default
+    line.uomId = baseUomId;
+    line.uomCode = line.baseUomCode || 'PCS';
+
+    // Resolve Unit Price against this UOM
+    const matchedPrice = this.getPriceForUom(prod, line.uomId, line.uomCode, null);
+    const defaultBasePrice = Number(prod.cost_price ?? prod.effective_price ?? prod.retail_price ?? prod.base_price ?? (prod.prices?.[0]?.price) ?? 0);
+    line.unitPrice = matchedPrice !== null ? matchedPrice : defaultBasePrice;
+
+    line.taxPercent = prod.tax_rate !== undefined && prod.tax_rate !== null ? Number(prod.tax_rate) : 15;
+
+    const rawVariants = Array.isArray(prod.variants) ? prod.variants : (prod.product_variants || []);
+    line.variants = rawVariants.map((v: any) => ({
+      ...v,
+      id: Number(v.id ?? v.variant_id ?? v.product_variant_id),
+      variant_name: v.variant_name || v.name || v.sku || `Variant #${v.id || v.variant_id}`,
+      variant_sku: v.variant_sku || v.sku || ''
+    }));
+    line.productVariantId = null;
+
+    line.isDropdownOpen = false;
+    this.applyContractToLine(line);
+    this.recalculateLine(line);
+  }
+
+  /**
+   * Handle when user changes the UOM dropdown for a PO line
+   */
+  onUomChange(line: PurchaseOrderLine): void {
+    const selectedUom = this.uomList.find(u => Number(u.id) === Number(line.uomId));
+    if (selectedUom) {
+      line.uomCode = selectedUom.code || selectedUom.name;
+    }
+
+    if (line.productId) {
+      const prod = line.selectedProduct || this.productList.find(p => Number(p.id ?? p.product_id ?? p.productId) === Number(line.productId));
+      if (prod) {
+        const matchingPrice = this.getPriceForUom(prod, line.uomId, line.uomCode, line.productVariantId);
+        if (matchingPrice !== null && matchingPrice !== undefined) {
+          line.unitPrice = matchingPrice;
+        }
+      }
+    }
+
+    this.onQtyOrPriceChange(line);
+  }
+
+  clearProduct(line: PurchaseOrderLine): void {
+    line.productId = null;
+    line.productName = '';
+    line.searchTerm = '';
+    line.sku = '';
+    line.productVariantId = null;
+    line.variants = [];
+    line.unitPrice = 0;
+    line.discountPercent = 0;
+    line.discountAmount = 0;
+    line.baseUomId = 1;
+    line.baseUomCode = 'PCS';
+    line.baseUomName = 'Piece';
+    line.contract = null;
+    line.selectedProduct = null;
+    line.searchResults = [...this.productList];
+    line.isDropdownOpen = false;
+    this.recalculateLine(line);
   }
 
   /**
@@ -356,86 +756,90 @@ export class CreatePoComponent implements OnInit {
   }
 
   addLine(): void {
+    const defaultUom = this.uomList.length > 0 ? this.uomList[0] : { id: 1, code: 'PCS', name: 'Piece' };
     this.lines.push({
       productId: null,
       productVariantId: null,
       sku: '',
       productName: '',
+      searchTerm: '',
       qty: 1,
-      uomId: this.uomList.length > 0 ? Number(this.uomList[0].id) : 1,
-      uomCode: this.uomList.length > 0 ? (this.uomList[0].code || 'PCS') : 'PCS',
+      uomId: Number(defaultUom.id),
+      uomCode: defaultUom.code || defaultUom.name || 'PCS',
+      baseUomId: Number(defaultUom.id),
+      baseUomCode: defaultUom.code || defaultUom.name || 'PCS',
+      baseUomName: defaultUom.name || defaultUom.code || 'Piece',
       unitPrice: 0,
       discountPercent: 0,
       discountAmount: 0,
       taxPercent: 15,
       taxAmount: 0,
-      variants: []
+      variants: [],
+      searchResults: [...this.productList],
+      isDropdownOpen: false,
+      isSearching: false
     });
   }
 
   removeLine(index: number): void {
     if (this.lines.length === 1) {
+      const defaultUom = this.uomList.length > 0 ? this.uomList[0] : { id: 1, code: 'PCS', name: 'Piece' };
       this.lines[0] = {
         productId: null,
         productVariantId: null,
         sku: '',
         productName: '',
+        searchTerm: '',
         qty: 1,
-        uomId: this.uomList.length > 0 ? Number(this.uomList[0].id) : 1,
-        uomCode: this.uomList.length > 0 ? (this.uomList[0].code || 'PCS') : 'PCS',
+        uomId: Number(defaultUom.id),
+        uomCode: defaultUom.code || defaultUom.name || 'PCS',
+        baseUomId: Number(defaultUom.id),
+        baseUomCode: defaultUom.code || defaultUom.name || 'PCS',
+        baseUomName: defaultUom.name || defaultUom.code || 'Piece',
         unitPrice: 0,
         discountPercent: 0,
         discountAmount: 0,
         taxPercent: 15,
         taxAmount: 0,
-        variants: []
+        variants: [],
+        searchResults: [...this.productList],
+        isDropdownOpen: false,
+        isSearching: false
       };
       return;
     }
     this.lines.splice(index, 1);
   }
 
-  onProductChange(line: PurchaseOrderLine): void {
-    if (!line.productId) {
-      line.productName = '';
-      line.sku = '';
-      line.unitPrice = 0;
-      line.discountPercent = 0;
-      line.discountAmount = 0;
-      line.productVariantId = null;
-      line.variants = [];
-      line.contract = null;
-      this.recalculateLine(line);
-      return;
+  onVariantChange(line: PurchaseOrderLine): void {
+    if (line.productVariantId && line.variants && line.variants.length > 0) {
+      const variant = line.variants.find(v => Number(v.id ?? v.variant_id ?? v.product_variant_id) === Number(line.productVariantId));
+      if (variant) {
+        if (variant.variant_sku || variant.sku) {
+          line.sku = variant.variant_sku || variant.sku;
+        }
+        const prod = line.selectedProduct || this.productList.find(p => Number(p.id ?? p.product_id ?? p.productId) === Number(line.productId));
+        const matchingPrice = prod ? this.getPriceForUom(prod, line.uomId, line.uomCode, line.productVariantId) : null;
+        if (matchingPrice !== null && matchingPrice !== undefined) {
+          line.unitPrice = matchingPrice;
+        } else if (variant.cost_price || variant.price || variant.effective_price || variant.retail_price) {
+          line.unitPrice = Number(variant.cost_price || variant.price || variant.effective_price || variant.retail_price);
+        }
+      }
+    } else if (line.productId) {
+      const prod = line.selectedProduct || this.productList.find(p => Number(p.id ?? p.product_id ?? p.productId) === Number(line.productId));
+      if (prod) {
+        line.sku = prod.sku || prod.product_sku || '';
+        const matchingPrice = this.getPriceForUom(prod, line.uomId, line.uomCode, null);
+        if (matchingPrice !== null && matchingPrice !== undefined) {
+          line.unitPrice = matchingPrice;
+        } else {
+          const priceVal = prod.cost_price ?? prod.effective_price ?? prod.retail_price ?? prod.base_price ?? (prod.prices?.[0]?.price) ?? 0;
+          line.unitPrice = Number(priceVal) || 0;
+        }
+      }
     }
-
-    const prod = this.productList.find(p => Number(p.id ?? p.product_id ?? p.productId) === Number(line.productId));
-    if (prod) {
-      line.productId = Number(prod.id ?? prod.product_id ?? prod.productId);
-      line.productName = prod.name || prod.product_name || '';
-      line.sku = prod.sku || prod.product_sku || '';
-      
-      const priceVal = prod.cost_price ?? prod.effective_price ?? prod.retail_price ?? prod.base_price ?? (prod.prices?.[0]?.price) ?? 0;
-      line.unitPrice = Number(priceVal) || 0;
-      line.taxPercent = prod.tax_rate !== undefined ? Number(prod.tax_rate) : 15;
-      line.uomId = Number(prod.base_uom_id || prod.uom_id || (this.uomList[0]?.id || 1));
-
-      const uomObj = this.uomList.find(u => Number(u.id) === Number(line.uomId));
-      line.uomCode = uomObj ? (uomObj.code || uomObj.name) : (prod.base_uom_code || 'PCS');
-
-      const rawVariants = Array.isArray(prod.variants) ? prod.variants : (prod.product_variants || []);
-      line.variants = rawVariants.map((v: any) => ({
-        ...v,
-        id: Number(v.id ?? v.variant_id ?? v.product_variant_id),
-        variant_name: v.variant_name || v.name || v.sku || `Variant #${v.id || v.variant_id}`,
-        variant_sku: v.variant_sku || v.sku || ''
-      }));
-      line.productVariantId = null;
-
-      // Check and apply supplier price contract
-      this.applyContractToLine(line);
-      this.recalculateLine(line);
-    }
+    this.onQtyOrPriceChange(line);
   }
 
   /**
@@ -481,22 +885,20 @@ export class CreatePoComponent implements OnInit {
     this.recalculateLine(line);
   }
 
-  onVariantChange(line: PurchaseOrderLine): void {
-    if (line.productVariantId && line.variants && line.variants.length > 0) {
-      const variant = line.variants.find(v => Number(v.id ?? v.variant_id ?? v.product_variant_id) === Number(line.productVariantId));
-      if (variant && (variant.variant_sku || variant.sku)) {
-        line.sku = variant.variant_sku || variant.sku;
-      }
-      if (variant && (variant.cost_price || variant.price)) {
-        line.unitPrice = Number(variant.cost_price || variant.price);
-      }
-    } else if (line.productId) {
-      const prod = this.productList.find(p => Number(p.id ?? p.product_id ?? p.productId) === Number(line.productId));
-      if (prod && (prod.sku || prod.product_sku)) {
-        line.sku = prod.sku || prod.product_sku;
-      }
+  /**
+   * Calculate Average Cost per unit for the line (Net total after discount / quantity, without tax)
+   */
+  getAvgCost(line: PurchaseOrderLine): number {
+    const qty = Number(line.qty) || 0;
+    const unitPrice = Number(line.unitPrice) || 0;
+    const discount = Number(line.discountAmount) || 0;
+    
+    if (qty <= 0) {
+      return 0;
     }
-    this.onQtyOrPriceChange(line);
+    
+    const netCost = Math.max(0, (qty * unitPrice) - discount);
+    return Number((netCost / qty).toFixed(2));
   }
 
   recalculateLine(line: PurchaseOrderLine): void {
@@ -591,7 +993,10 @@ export class CreatePoComponent implements OnInit {
           line_number: index + 1,
           metadata: {
             product_name: line.productName || '',
-            sku: line.sku || ''
+            sku: line.sku || '',
+            uom_code: line.uomCode || '',
+            base_uom_code: line.baseUomCode || '',
+            avg_cost: this.getAvgCost(line)
           },
           product_id: Number(line.productId),
           product_variant_id: line.productVariantId ? Number(line.productVariantId) : null,

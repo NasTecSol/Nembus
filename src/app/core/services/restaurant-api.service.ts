@@ -51,6 +51,8 @@ export interface MenuItem {
   category_code?: string;
   recipe_name?: string;
   product_sku?: string;
+  product_variant_id?: number | null;
+  variant_id?: number | null;
   cost_price?: number | null;
 }
 
@@ -225,6 +227,11 @@ export class RestaurantApiService {
   /** CREATE MENU MODIFIER */
   createModifier(modifier: any): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/modifiers`, modifier);
+  }
+
+  /** DELETE MENU MODIFIER */
+  deleteModifier(modifierId: number): Observable<any> {
+    return this.http.delete<any>(`${this.apiUrl}/modifiers/${modifierId}`);
   }
 
   /** GET MODIFIER GROUPS FOR STORE */

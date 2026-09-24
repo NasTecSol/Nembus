@@ -13,7 +13,7 @@
       <div class="mt-4 flex flex-col sm:flex-row gap-3 sm:mt-0">
         <!-- Add Menu Item Button -->
         <button (click)="openAdd()"
-          class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-all shadow-sm">
+          class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 hover:shadow-md hover:-translate-y-0.5 active:scale-95 transition-all duration-200 shadow-sm">
           <span class="material-icons text-sm">add</span>
           Add Menu Item
         </button>
@@ -86,7 +86,7 @@
           </thead>
           <tbody class="divide-y divide-slate-100">
             @for (item of paginatedItems; track item.id) {
-              <tr class="hover:bg-slate-50/30 transition-colors">
+              <tr class="group hover:bg-slate-50/70 transition-colors duration-150">
                 <!-- Name -->
                 <td class="px-6 py-4">
                   <div class="flex items-center gap-3">
@@ -125,7 +125,7 @@
                   <span [class]="item.category === 'Main Course' 
                           ? 'bg-orange-50 text-orange-600 border border-orange-100' 
                           : item.category === 'Appetizers'
-                            ? 'bg-blue-50 text-blue-600 border border-blue-100'
+                            ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
                             : item.category === 'Desserts'
                               ? 'bg-purple-50 text-purple-600 border border-purple-100'
                               : 'bg-emerald-50 text-emerald-600 border border-emerald-100'"
@@ -136,7 +136,7 @@
 
                 <!-- Price -->
                 <td class="px-6 py-4">
-                  <span class="font-bold text-slate-800">${{ item.price.toFixed(2) }}</span>
+                  <span class="font-bold text-slate-800">SAR {{ item.price.toFixed(2) }}</span>
                 </td>
 
                 <!-- Prep Time -->
@@ -159,10 +159,10 @@
                 <!-- Actions -->
                 <td class="px-6 py-4">
                   <div class="flex items-center justify-center gap-3">
-                    <button (click)="openEdit(item)" class="text-slate-400 hover:text-[var(--color-selectedobj)] transition-colors p-1" title="Edit">
+                    <button (click)="openEdit(item)" class="text-slate-400 hover:text-[var(--color-selectedobj)] hover:scale-115 active:scale-95 transition-all p-1" title="Edit">
                       <span class="material-icons text-lg">edit</span>
                     </button>
-                    <button (click)="deleteItem(item)" class="text-slate-400 hover:text-rose-600 transition-colors p-1" title="Delete">
+                    <button (click)="deleteItem(item)" class="text-slate-400 hover:text-rose-600 hover:scale-115 active:scale-95 transition-all p-1" title="Delete">
                       <span class="material-icons text-lg">delete</span>
                     </button>
                     
@@ -375,7 +375,7 @@
         <!-- Basic Information Card -->
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
           <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-50 pb-3">
-            <span class="material-icons text-indigo-500 text-lg">info</span>
+            <span class="material-icons text-[var(--color-selectedobj)] text-lg">info</span>
             Basic Information
           </h3>
 

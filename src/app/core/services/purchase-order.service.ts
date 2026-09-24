@@ -305,4 +305,32 @@ export class PurchaseOrderService {
       })
     );
   }
+
+  /**
+   * Search Master Products Catalog
+   * GET /api/products/master-catalog/search?q={query}&organization_id={orgId}
+   */
+  searchProducts(query: string = '', organizationId?: number): Observable<any[]> {
+    const effectiveOrgId = (organizationId && organizationId > 0) ? organizationId : this.authService.getOrganizationId();
+    const trimmed = (query || '').trim();
+    let url = `${this.baseUrl}/api/products/master-catalog/search?organization_id=${effectiveOrgId}`;
+    if (trimmed) {
+      url += `&q=${encodeURIComponent(trimmed)}&query=${encodeURIComponent(trimmed)}&search=${encodeURIComponent(trimmed)}`;
+    }
+    return this.http.get<any>(url).pipe(
+      map(res => {
+        let items: any[] = [];
+        if (res?.data) {
+          items = Array.isArray(res.data) ? res.data : (res.data.data || []);
+        } else if (Array.isArray(res)) {
+          items = res;
+        }
+        return items;
+      }),
+      catchError(err => {
+        console.error('Error searching products master catalog:', err);
+        return of([]);
+      })
+    );
+  }
 }
