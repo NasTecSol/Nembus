@@ -90,7 +90,7 @@
                 <!-- Name -->
                 <td class="px-6 py-4">
                   <div class="flex items-center gap-3">
-                    <div [class]="item.item_type === 'combo' ? 'bg-amber-50 border-amber-200 text-amber-600' : 'bg-indigo-50 border-indigo-100 text-indigo-500'"
+                    <div [class]="item.item_type === 'combo' ? 'bg-amber-50 border-amber-200 text-amber-600' : 'bg-orange-50 border-orange-200/80 text-orange-600'"
                          class="h-10 w-10 rounded-lg border flex items-center justify-center overflow-hidden shrink-0">
                       <span class="material-icons text-xl">
                         @if (item.item_type === 'combo') { fastfood }
@@ -127,7 +127,7 @@
                           : item.category === 'Appetizers'
                             ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
                             : item.category === 'Desserts'
-                              ? 'bg-purple-50 text-purple-600 border border-purple-100'
+                              ? 'bg-rose-50 text-rose-600 border border-rose-100'
                               : 'bg-emerald-50 text-emerald-600 border border-emerald-100'"
                         class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold tracking-wider uppercase">
                     {{ item.category }}
@@ -316,7 +316,7 @@
             <button type="button" (click)="formItemType = 'standard'"
               [disabled]="isEditing && formItemType === 'combo'"
               [class]="formItemType === 'standard' 
-                ? 'border-2 border-[var(--color-selectedobj)] bg-indigo-50/20 shadow-sm' 
+                ? 'border-2 border-[var(--color-selectedobj)] bg-orange-50/20 shadow-sm' 
                 : 'border border-slate-200 bg-white hover:bg-slate-50/50'"
               [class.opacity-40]="isEditing && formItemType === 'combo'"
               [class.cursor-not-allowed]="isEditing && formItemType === 'combo'"
@@ -579,7 +579,7 @@
                         <div class="px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors">
                           <!-- Item Info -->
                           <div class="flex items-start gap-3.5 min-w-0">
-                            <div class="h-10 w-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0 shadow-2xs mt-0.5">
+                            <div class="h-10 w-10 rounded-xl bg-orange-50 border border-orange-200/80 flex items-center justify-center text-orange-600 shrink-0 shadow-2xs mt-0.5">
                               <span class="material-icons text-lg">restaurant</span>
                             </div>
                             <div class="min-w-0 space-y-1">
@@ -660,10 +660,78 @@
           </div>
         }
 
+        <!-- ERP Integration Card (Standard items) -->
+        @if (formItemType === 'standard') {
+          <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-50 pb-3">
+              <span class="material-icons text-[var(--color-selectedobj)] text-lg">link</span>
+              ERP Integration
+            </h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <!-- Linked Product -->
+              <div [ngClass]="selectedProductVariants.length === 0 ? 'sm:col-span-1 lg:col-span-1' : ''">
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Linked Product (Catalog)</label>
+                <div class="relative flex items-center">
+                  <select [(ngModel)]="formProductId"
+                    (ngModelChange)="onProductSelect($event)"
+                    class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                    <option [value]="0">-- None / Direct Menu Item --</option>
+                    @for (prod of productsList; track prod.id) {
+                      <option [value]="prod.id">{{ prod.name }}{{ prod.sku ? ' (' + prod.sku + ')' : '' }}</option>
+                    }
+                  </select>
+                  <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">inventory_2</span>
+                </div>
+                <p class="text-[10px] text-slate-400 mt-1.5">Maps this menu item to a physical inventory item from Product Master Catalog.</p>
+              </div>
+
+              <!-- Product Variant (Only if selected product has variants) -->
+              @if (selectedProductVariants.length > 0) {
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <span>Product Variant</span>
+                    <span class="text-[10px] bg-amber-50 text-amber-700 border border-amber-200/60 px-1.5 py-0.5 rounded font-semibold">{{ selectedProductVariants.length }} variants</span>
+                  </label>
+                  <div class="relative flex items-center">
+                    <select [(ngModel)]="formProductVariantId"
+                      (ngModelChange)="onVariantSelect($event)"
+                      class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                      <option [value]="0">-- Select Variant --</option>
+                      @for (v of selectedProductVariants; track v.id) {
+                        <option [value]="v.id">{{ v.name }}{{ v.sku ? ' (' + v.sku + ')' : '' }}</option>
+                      }
+                    </select>
+                    <span class="material-icons absolute right-3 text-amber-500 text-lg pointer-events-none">style</span>
+                  </div>
+                  <p class="text-[10px] text-slate-400 mt-1.5">Specific SKU variant mapped for inventory deduction.</p>
+                </div>
+              }
+
+              <!-- Linked Recipe -->
+              <div [ngClass]="selectedProductVariants.length === 0 ? 'sm:col-span-1 lg:col-span-2' : ''">
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Linked Recipe</label>
+                <div class="relative flex items-center">
+                  <select [(ngModel)]="formRecipeId"
+                    (ngModelChange)="onRecipeSelect($event)"
+                    class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                    <option [value]="0">-- None / Direct Kitchen Prep --</option>
+                    @for (rec of recipesList; track rec.id) {
+                      <option [value]="rec.id">{{ rec.name }}</option>
+                    }
+                  </select>
+                  <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">handyman</span>
+                </div>
+                <p class="text-[10px] text-slate-400 mt-1.5">Connects to kitchen recipe & auto-fills base & cost price.</p>
+              </div>
+            </div>
+          </div>
+        }
+
         <!-- Pricing & Logistics Card -->
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
           <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-50 pb-3">
-            <span class="material-icons text-indigo-500 text-lg">payments</span>
+            <span class="material-icons text-emerald-600 text-lg">payments</span>
             Pricing & Logistics
           </h3>
 
@@ -713,50 +781,6 @@
             </div>
           </div>
         </div>
-
-        <!-- ERP Integration Card (Standard items or combo note) -->
-        @if (formItemType === 'standard') {
-          <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
-            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-50 pb-3">
-              <span class="material-icons text-[var(--color-selectedobj)] text-lg">link</span>
-              ERP Integration
-            </h3>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <!-- Linked Product -->
-              <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Linked Product (Catalog)</label>
-                <div class="relative flex items-center">
-                  <select [(ngModel)]="formProductId"
-                    class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
-                    <option [value]="0">-- None / Direct Menu Item --</option>
-                    @for (prod of productsList; track prod.id) {
-                      <option [value]="prod.id">{{ prod.name }}{{ prod.sku ? ' (' + prod.sku + ')' : '' }}</option>
-                    }
-                  </select>
-                  <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">inventory_2</span>
-                </div>
-                <p class="text-[10px] text-slate-400 mt-1.5">Maps this menu item to a physical inventory item from Product Master Catalog.</p>
-              </div>
-
-              <!-- Linked Recipe -->
-              <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Linked Recipe</label>
-                <div class="relative flex items-center">
-                  <select [(ngModel)]="formRecipeId"
-                    class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
-                    <option [value]="0">-- None / Direct Kitchen Prep --</option>
-                    @for (rec of recipesList; track rec.id) {
-                      <option [value]="rec.id">{{ rec.name }}</option>
-                    }
-                  </select>
-                  <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">handyman</span>
-                </div>
-                <p class="text-[10px] text-slate-400 mt-1.5">Connects to kitchen preparation instructions.</p>
-              </div>
-            </div>
-          </div>
-        }
       </div>
 
       <!-- Right Column (Image Upload, Summary & Status Toggles) -->

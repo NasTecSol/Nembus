@@ -134,6 +134,10 @@ export interface MenuItem {
   productId?: number;
   product_sku?: string | null;
   productName?: string;
+  product_variant_id?: number | null;
+  productVariantId?: number;
+  product_variant_name?: string | null;
+  variant_name?: string | null;
   recipe_id?: number | null;
   recipeId?: number;
   recipe_name?: string | null;
@@ -516,6 +520,7 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
             parent_category_name: item.parent_category_name,
             product_id: item.product_id ?? null,
             product_sku: item.product_sku ?? null,
+            product_variant_id: item.product_variant_id ?? null,
             recipe_id: item.recipe_id ?? null,
             recipe_name: item.recipe_name ?? null,
             recipe_yield: item.recipe_yield ?? null,
@@ -545,8 +550,9 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
             category: categoryName,
             recipeId: item.recipe_id ?? undefined,
             productId: item.product_id ?? undefined,
+            productVariantId: item.product_variant_id ?? undefined,
             recipeName: item.recipe_name || this.getRecipeName(item.recipe_id || 0),
-            productName: item.product_sku || this.getProductName(item.product_id || 0),
+            productName: item.product_sku || this.getProductName(item.product_id || 0, item.product_variant_id || 0),
             item_type: itemType,
             active_modifier_count: item.active_modifier_count ?? 0,
             combo_components: item.combo_components ? item.combo_components.map((comp: any, idx: number) => ({
@@ -603,6 +609,30 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
       }
     }
     return label;
+  }
+
+  get selectedProductVariants(): ProductVariant[] {
+    if (!this.formProductId) return [];
+    const prod = this.productsList.find(p => p.id === Number(this.formProductId));
+    return (prod && prod.variants) ? prod.variants : [];
+  }
+
+  onProductSelect(productId: any): void {
+    const pId = Number(productId);
+    this.formProductId = pId;
+    const prod = this.productsList.find(p => p.id === pId);
+    if (prod && prod.variants && prod.variants.length > 0) {
+      const exists = prod.variants.some(v => v.id === this.formProductVariantId);
+      if (!exists) {
+        this.formProductVariantId = 0;
+      }
+    } else {
+      this.formProductVariantId = 0;
+    }
+  }
+
+  onVariantSelect(variantId: any): void {
+    this.formProductVariantId = Number(variantId);
   }
 
   getRecipeName(id: number): string {
@@ -1052,15 +1082,16 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
 
     // Find product ID and variant ID
     let prodId = 0;
+    let varId = 0;
     if (item.productId || item.product_id) {
       prodId = Number(item.productId || item.product_id);
     } else {
       const prodObj = this.productsList.find(p => p.name === item.productName || (p.sku && item.productName?.includes(p.sku)));
       prodId = prodObj ? prodObj.id : 0;
     }
-    // if (item.productVariantId) {
-    //   varId = Number(item.productVariantId);
-    // }
+    if (item.productVariantId || item.product_variant_id) {
+      varId = Number(item.productVariantId || item.product_variant_id);
+    }
 
     // Find recipe ID
     let recId = 0;
@@ -1078,11 +1109,11 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
     this.formMenuCategoryId = categoryId;
     this.formTaxCategoryId = taxId;
     this.formPrice = item.price;
-    this.formCostPrice = item.costPrice || 0;
+    this.formCostPrice = item.costPrice || (typeof item.cost_price === 'number' ? item.cost_price : parseFloat(String(item.cost_price || 0))) || 0;
     this.formPrepTime = item.prepTime || 15;
     this.formRecipeId = recId;
     this.formProductId = prodId;
-    // this.formProductVariantId = varId;
+    this.formProductVariantId = varId;
     this.formInStock = item.inStock;
     this.formIsActive = item.isActive;
     this.formDisplayOrder = item.display_order || 1;
@@ -1152,6 +1183,9 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
     }
     if (details.product_id !== undefined && details.product_id !== null) {
       this.formProductId = Number(details.product_id);
+    }
+    if (details.product_variant_id !== undefined && details.product_variant_id !== null) {
+      this.formProductVariantId = Number(details.product_variant_id);
     }
     if (details.recipe_id !== undefined && details.recipe_id !== null) {
       this.formRecipeId = Number(details.recipe_id);
@@ -1280,9 +1314,17 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
       item.taxCategory = this.getTaxCategoryName(this.formTaxCategoryId);
       item.price = this.formPrice;
       item.base_price = Number(this.formPrice).toFixed(2);
+      item.costPrice = Number(this.formCostPrice) || 0;
+      item.cost_price = Number(this.formCostPrice).toFixed(2);
       item.prepTime = this.formPrepTime;
+      item.recipe_id = this.formRecipeId || null;
+      item.recipeId = this.formRecipeId || undefined;
       item.recipeName = this.getRecipeName(this.formRecipeId);
-      item.productName = this.getProductName(this.formProductId);
+      item.product_id = this.formProductId || null;
+      item.productId = this.formProductId || undefined;
+      item.product_variant_id = this.formProductVariantId || null;
+      item.productVariantId = this.formProductVariantId || undefined;
+      item.productName = this.getProductName(this.formProductId, this.formProductVariantId);
       item.inStock = this.formInStock;
       item.is_available = this.formInStock;
       item.isActive = this.formIsActive;
@@ -1347,6 +1389,18 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
       if (raw.preparation_time_min || selectedRecipe.prepTime) {
         this.formPrepTime = Number(raw.preparation_time_min || selectedRecipe.prepTime);
       }
+
+      // Auto-link finished product / variant from recipe if available and not currently set
+      if (!this.formProductId && (raw.finished_product_id || metaObj?.finished_product_id)) {
+        const finProdId = Number(raw.finished_product_id || metaObj?.finished_product_id);
+        if (this.productsList.some(p => p.id === finProdId)) {
+          this.formProductId = finProdId;
+          const finVarId = Number(raw.finished_product_variant_id || metaObj?.finished_product_variant_id || 0);
+          if (finVarId && this.selectedProductVariants.some(v => v.id === finVarId)) {
+            this.formProductVariantId = finVarId;
+          }
+        }
+      }
     }
   }
 
@@ -1376,7 +1430,9 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
       store_id: Number(this.storeId),
       menu_category_id: Number(this.formMenuCategoryId),
       product_id: this.formItemType === 'combo' ? null : (Number(this.formProductId) || null),
+      product_variant_id: this.formItemType === 'combo' ? null : (Number(this.formProductVariantId) || null),
       recipe_id: this.formItemType === 'combo' ? null : (Number(this.formRecipeId) || null),
+      cost_price: Number(this.formCostPrice) || 0,
       name: this.formName,
       short_name: this.formShortName || this.formName,
       description: this.formDescription || "",
@@ -1474,16 +1530,22 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
             taxCategory: this.getTaxCategoryName(this.formTaxCategoryId),
             price: this.formPrice,
             base_price: Number(this.formPrice).toFixed(2),
-            costPrice: 0,
-            // costPrice: this.formCostPrice,
+            costPrice: Number(this.formCostPrice) || 0,
+            cost_price: Number(this.formCostPrice).toFixed(2),
             prepTime: this.formPrepTime,
             inStock: this.formInStock,
             is_available: this.formInStock,
             isActive: this.formIsActive,
             is_active: this.formIsActive,
             display_order: Number(this.formDisplayOrder) || 0,
+            recipe_id: this.formRecipeId || null,
+            recipeId: this.formRecipeId || undefined,
             recipeName: this.getRecipeName(this.formRecipeId),
-            productName: this.getProductName(this.formProductId),
+            product_id: this.formProductId || null,
+            productId: this.formProductId || undefined,
+            product_variant_id: this.formProductVariantId || null,
+            productVariantId: this.formProductVariantId || undefined,
+            productName: this.getProductName(this.formProductId, this.formProductVariantId),
             item_type: this.formItemType,
             combo_components: this.formItemType === 'combo' ? JSON.parse(JSON.stringify(this.comboComponents)) : [],
             metadata: "{}"
