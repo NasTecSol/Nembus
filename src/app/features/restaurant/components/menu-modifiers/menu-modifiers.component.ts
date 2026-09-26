@@ -2,15 +2,71 @@ import { Component, OnInit, OnDestroy } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
-import { forkJoin, of, Subscription } from "rxjs";
-import { catchError } from "rxjs/operators";
+import { forkJoin, of, Subscription, Subject } from "rxjs";
+import { catchError, debounceTime, distinctUntilChanged } from "rxjs/operators";
 import { RestaurantApiService, MenuItemModifier, MenuItem } from "../../../../core/services/restaurant-api.service";
 import { StoreService } from "../../../../core/services/store.service";
 import { ToastyService } from "../../../../core/services/toasty.service";
+import { AuthService } from "../../../../core/services/auth.service";
 
-interface GroupOption {
+export interface ProductUomOption {
+  uomId?: number;
+  uomCode: string;
+  uomName?: string;
+  conversionFactor?: number;
+  isDefault?: boolean;
+}
+
+export interface ProductPriceItem {
+  id?: number;
+  price: number;
+  priceListId?: number;
+  priceListCode?: string;
+  uomId?: number;
+  uomCode?: string;
+  uomName?: string;
+  productVariantId?: number | null;
+}
+
+export interface ProductVariant {
+  id: number;
+  variant_name: string;
+  variant_sku?: string;
+  price?: number;
+  uom?: string;
+  uomId?: number;
+  prices?: ProductPriceItem[];
+  availableUoms?: ProductUomOption[];
+}
+
+export interface ProductReference {
+  id: number;
+  name: string;
+  sku: string;
+  price?: number;
+  uom?: string;
+  uomId?: number;
+  baseUomCode?: string;
+  baseUomName?: string;
+  prices?: ProductPriceItem[];
+  availableUoms?: ProductUomOption[];
+  variants: ProductVariant[];
+}
+
+export interface GroupOption {
   name: string;
   price: string;
+  productId?: number | null;
+  productName?: string;
+  sku?: string;
+  uomId?: number | null;
+  uomCode?: string;
+  availableUoms?: ProductUomOption[];
+  prices?: ProductPriceItem[];
+  searchTerm?: string;
+  isDropdownOpen?: boolean;
+  searchResults?: ProductReference[];
+  isSearching?: boolean;
 }
 
 @Component({
@@ -30,9 +86,13 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
   public showForm: boolean = false;
   public formType: "item" | "group" = "item";
 
-  // Local Storage / StoreService Store ID
+  // Local Storage / StoreService Store ID & Org ID
   public storeId: number = 8;
+  public organizationId: number = 1;
   private storeSub?: Subscription;
+
+  // Master Products Catalog
+  public catalogProducts: ProductReference[] = [];
 
   // Modifier Groups List
   public modifierGroups: any[] = [];
@@ -45,6 +105,18 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
   public formPriceAdjustment: string = "0.00";
   public formDisplayOrder: number = 1;
   public formIsActive: boolean = true;
+  public formProductId: number | null = null;
+  public formProductName: string = "";
+  public formSku: string = "";
+  public formUomId: number | null = null;
+  public formUomCode: string = "PCS";
+  public formAvailableUoms: ProductUomOption[] = [];
+  public formPrices: ProductPriceItem[] = [];
+  public formProductSearchTerm: string = "";
+  public isFormProductDropdownOpen: boolean = false;
+  public formProductSearchResults: ProductReference[] = [];
+  public isSearchingFormProduct: boolean = false;
+  private formProductSearchSubject: Subject<string> = new Subject<string>();
 
   // Modifier Group Form fields
   public groupName: string = "";
@@ -56,22 +128,46 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
   public groupSelectionType: string = "optional";
   public groupMenuItemId: number = 0;
   public groupOptions: GroupOption[] = [
-    { name: "", price: "0.00" }
+    { name: "", price: "0.00", uomCode: "PCS" }
   ];
+  private optionSearchSubjects: Map<number, Subject<string>> = new Map();
 
   constructor(
     private restaurantService: RestaurantApiService,
     private storeService: StoreService,
+    private authService: AuthService,
     private toasty: ToastyService
   ) {}
 
   ngOnInit(): void {
+    this.organizationId = this.authService.getOrganizationId();
+
+    this.formProductSearchSubject.pipe(
+      debounceTime(300),
+      distinctUntilChanged()
+    ).subscribe((q) => {
+      this.executeFormProductSearch(q);
+    });
+
     this.storeSub = this.storeService.storeData$.subscribe((store) => {
       if (store && store.id) {
         this.storeId = Number(store.id);
+        this.organizationId = (store as any).organization_id || this.authService.getOrganizationId();
       } else {
         const storedStoreId = localStorage.getItem("store_id");
         this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 8;
+
+        try {
+          const storeDataStr = localStorage.getItem("store_data");
+          if (storeDataStr) {
+            const storeData = JSON.parse(storeDataStr);
+            this.organizationId = storeData.organization_id || this.authService.getOrganizationId();
+          } else {
+            this.organizationId = this.authService.getOrganizationId();
+          }
+        } catch (e) {
+          this.organizationId = this.authService.getOrganizationId();
+        }
       }
       this.loadData();
     });
@@ -82,7 +178,17 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
   }
 
   loadData(): void {
-    // 1. Load Menu Items (for dropdown selection)
+    // 1. Load Master Products Catalog in parallel
+    this.restaurantService.searchMasterProductCatalog(this.organizationId, "").subscribe({
+      next: (products) => {
+        this.catalogProducts = this.parseCatalogProducts(products);
+      },
+      error: (err) => {
+        console.warn("Could not preload product catalog:", err);
+      }
+    });
+
+    // 2. Load Menu Items (for dropdown selection)
     this.restaurantService.getStoreMenu(this.storeId).subscribe({
       next: (items) => {
         this.menuItems = items;
@@ -96,7 +202,7 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
       }
     });
 
-    // 2. Load Store Modifiers
+    // 3. Load Store Modifiers
     this.restaurantService.getStoreModifiers(this.storeId).subscribe({
       next: (data) => {
         this.modifiers = data;
@@ -109,8 +215,171 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
       }
     });
 
-    // 3. Load Store Modifier Groups
+    // 4. Load Store Modifier Groups
     this.loadModifierGroups();
+  }
+
+  public parseCatalogProducts(products: any[]): ProductReference[] {
+    if (!products || !Array.isArray(products)) return [];
+    return products.map((p: any) => {
+      const rawId = p.id ?? p.product_id ?? p.productId;
+      const rawVariants = Array.isArray(p.variants) ? p.variants : (p.product_variants || []);
+
+      // 1. Extract prices list
+      const prices: ProductPriceItem[] = (Array.isArray(p.prices) ? p.prices : []).map((pr: any) => ({
+        id: pr.id,
+        price: parseFloat(pr.price ?? pr.cost ?? pr.cost_price ?? 0) || 0,
+        priceListId: pr.price_list_id ? Number(pr.price_list_id) : undefined,
+        priceListCode: pr.price_list_code,
+        priceListName: pr.price_list_name,
+        uomId: pr.uom_id ? Number(pr.uom_id) : undefined,
+        uomCode: (pr.uom_code || pr.uom_name || "").trim(),
+        uomName: (pr.uom_name || pr.uom_code || "").trim(),
+        productVariantId: pr.product_variant_id ? Number(pr.product_variant_id) : null
+      }));
+
+      // 2. Extract UOMs list (base UOM + conversions + prices UOMs)
+      const uomMap = new Map<string, ProductUomOption>();
+      const baseUomId = Number(p.base_uom_id ?? p.uom_id ?? 0);
+      const baseUomCode = (p.base_uom_code ?? p.uom_code ?? p.uom ?? "PCS").trim();
+      const baseUomName = (p.base_uom_name ?? p.uom_name ?? baseUomCode).trim();
+
+      if (baseUomCode) {
+        uomMap.set(baseUomCode.toUpperCase(), {
+          uomId: baseUomId || undefined,
+          uomCode: baseUomCode,
+          uomName: baseUomName,
+          conversionFactor: 1,
+          isDefault: true
+        });
+      }
+
+      // Add from uom_conversions
+      if (Array.isArray(p.uom_conversions)) {
+        for (const c of p.uom_conversions) {
+          if (c.from_uom_code) {
+            const key = c.from_uom_code.toUpperCase().trim();
+            const fromId = c.from_uom_id ? Number(c.from_uom_id) : undefined;
+            const factor = c.conversion_factor ? Number(c.conversion_factor) : undefined;
+            const isDef = Boolean(c.is_default);
+            if (!uomMap.has(key)) {
+              uomMap.set(key, {
+                uomId: fromId,
+                uomCode: c.from_uom_code.trim(),
+                uomName: (c.from_uom_name || c.from_uom_code).trim(),
+                conversionFactor: factor,
+                isDefault: isDef
+              });
+            } else {
+              const existing = uomMap.get(key)!;
+              if (!existing.uomId && fromId) existing.uomId = fromId;
+              if (!existing.conversionFactor && factor) existing.conversionFactor = factor;
+              if (isDef) existing.isDefault = true;
+            }
+          }
+          if (c.to_uom_code) {
+            const key = c.to_uom_code.toUpperCase().trim();
+            const toId = c.to_uom_id ? Number(c.to_uom_id) : undefined;
+            if (!uomMap.has(key)) {
+              uomMap.set(key, {
+                uomId: toId,
+                uomCode: c.to_uom_code.trim(),
+                uomName: (c.to_uom_name || c.to_uom_code).trim()
+              });
+            } else {
+              const existing = uomMap.get(key)!;
+              if (!existing.uomId && toId) existing.uomId = toId;
+            }
+          }
+        }
+      }
+
+      // Add from prices
+      for (const pr of prices) {
+        if (pr.uomCode) {
+          const key = pr.uomCode.toUpperCase().trim();
+          if (!uomMap.has(key)) {
+            uomMap.set(key, {
+              uomId: pr.uomId,
+              uomCode: pr.uomCode,
+              uomName: pr.uomName || pr.uomCode
+            });
+          } else {
+            const existing = uomMap.get(key)!;
+            if (!existing.uomId && pr.uomId) {
+              existing.uomId = pr.uomId;
+            }
+          }
+        }
+      }
+
+      const availableUoms = Array.from(uomMap.values());
+
+      // 3. Determine default product price/cost
+      let defaultProductCost = 0;
+      const basePriceObj = prices.find(pr => (!pr.productVariantId) && ((pr.uomId && pr.uomId === baseUomId) || (pr.uomCode && pr.uomCode.toUpperCase() === baseUomCode.toUpperCase())));
+      if (basePriceObj && basePriceObj.price > 0) {
+        defaultProductCost = basePriceObj.price;
+      } else if (prices.length > 0 && prices[0].price > 0) {
+        defaultProductCost = prices[0].price;
+      } else {
+        defaultProductCost = parseFloat(p.cost_price || p.cost || p.effective_price || p.price || 0) || 0;
+      }
+
+      // 4. Map Variants
+      const variants: ProductVariant[] = rawVariants.map((v: any) => {
+        const vId = Number(v.id ?? v.variant_id ?? v.product_variant_id);
+        const vPrices = prices.filter(pr => Number(pr.productVariantId) === vId);
+        const vUomCode = (v.uom_code || v.base_uom_code || v.uom_name || v.uom || baseUomCode).trim();
+        const vUomId = Number(v.base_uom_id || v.uom_id || baseUomId);
+
+        let vPrice = 0;
+        const matchedVPrice = vPrices.find(pr => (pr.uomId && pr.uomId === vUomId) || (pr.uomCode && pr.uomCode.toUpperCase() === vUomCode.toUpperCase()));
+        if (matchedVPrice && matchedVPrice.price > 0) {
+          vPrice = matchedVPrice.price;
+        } else if (vPrices.length > 0 && vPrices[0].price > 0) {
+          vPrice = vPrices[0].price;
+        } else {
+          vPrice = parseFloat(v.cost_price || v.cost || v.effective_price || v.price || defaultProductCost) || defaultProductCost;
+        }
+
+        return {
+          id: vId,
+          variant_name: v.variant_name || v.name || v.sku || `Variant #${vId}`,
+          variant_sku: v.variant_sku || v.sku || '',
+          price: vPrice,
+          uom: vUomCode,
+          uomId: vUomId,
+          prices: vPrices.length > 0 ? vPrices : prices,
+          availableUoms: availableUoms
+        };
+      });
+
+      return {
+        id: Number(rawId),
+        name: (p.name || p.product_name || `Product #${rawId}`).trim(),
+        sku: (p.sku || p.product_sku || '').trim(),
+        price: defaultProductCost,
+        uom: baseUomCode,
+        uomId: baseUomId || undefined,
+        baseUomCode: baseUomCode,
+        baseUomName: baseUomName,
+        prices: prices,
+        availableUoms: availableUoms,
+        variants: variants
+      };
+    });
+  }
+
+  public mergeCatalogProducts(newProducts: ProductReference[]): void {
+    for (const p of newProducts) {
+      const idx = this.catalogProducts.findIndex(cp => cp.id === p.id);
+      if (idx >= 0) {
+        this.catalogProducts[idx] = p;
+      } else {
+        this.catalogProducts.push(p);
+      }
+    }
   }
 
   getMockModifiers(): MenuItemModifier[] {
@@ -196,7 +465,6 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
   loadModifierGroups(): void {
     this.restaurantService.getModifierGroupsByStore(this.storeId).subscribe({
       next: (groups) => {
-        console.log("Loaded modifier groups:", groups);
         this.modifierGroups = groups;
       },
       error: (err) => {
@@ -209,16 +477,190 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
     this.showForm = false;
   }
 
+  // Single Modifier Product Search & Selection
+  onFormProductSearch(query: string): void {
+    this.formProductSearchTerm = query;
+    this.isFormProductDropdownOpen = true;
+
+    if (!query || !query.trim()) {
+      this.formProductSearchResults = this.catalogProducts.slice(0, 15);
+      return;
+    }
+
+    const q = query.toLowerCase().trim();
+    this.formProductSearchResults = this.catalogProducts.filter(p =>
+      p.name.toLowerCase().includes(q) || (p.sku && p.sku.toLowerCase().includes(q))
+    );
+
+    this.formProductSearchSubject.next(query);
+  }
+
+  executeFormProductSearch(query: string): void {
+    if (!query || !query.trim()) return;
+    this.isSearchingFormProduct = true;
+    this.restaurantService.searchMasterProductCatalog(this.organizationId, query).subscribe({
+      next: (products) => {
+        const parsed = this.parseCatalogProducts(products);
+        this.formProductSearchResults = parsed;
+        this.mergeCatalogProducts(parsed);
+        this.isSearchingFormProduct = false;
+      },
+      error: (err) => {
+        console.error("Error searching products for single modifier:", err);
+        this.isSearchingFormProduct = false;
+      }
+    });
+  }
+
+  selectFormProduct(prod: ProductReference): void {
+    this.formProductId = prod.id;
+    this.formProductName = prod.name;
+    this.formSku = prod.sku || "";
+    this.formName = prod.name;
+    this.formProductSearchTerm = prod.name + (prod.sku ? ` (${prod.sku})` : '');
+    this.isFormProductDropdownOpen = false;
+    this.formAvailableUoms = prod.availableUoms && prod.availableUoms.length > 0
+      ? prod.availableUoms
+      : [{ uomCode: prod.uom || 'PCS', uomName: prod.uom || 'PCS', isDefault: true }];
+    this.formPrices = prod.prices || [];
+
+    const defaultUom = this.formAvailableUoms.find(u => u.isDefault) || this.formAvailableUoms[0];
+    if (defaultUom) {
+      this.formUomCode = defaultUom.uomCode;
+      this.formUomId = defaultUom.uomId || null;
+    }
+
+    if (prod.price !== undefined && prod.price !== null) {
+      this.formPriceAdjustment = Number(prod.price).toFixed(2);
+    }
+  }
+
+  clearFormProduct(): void {
+    this.formProductId = null;
+    this.formProductName = "";
+    this.formSku = "";
+    this.formName = "";
+    this.formProductSearchTerm = "";
+    this.formAvailableUoms = [];
+    this.formPrices = [];
+    this.formUomCode = "PCS";
+    this.formPriceAdjustment = "0.00";
+    this.isFormProductDropdownOpen = false;
+  }
+
+  onFormUomChange(): void {
+    if (!this.formUomCode || !this.formPrices || this.formPrices.length === 0) return;
+    const matchedPrice = this.formPrices.find(pr =>
+      (this.formUomId && pr.uomId === this.formUomId) ||
+      (pr.uomCode && pr.uomCode.toUpperCase() === this.formUomCode.toUpperCase())
+    );
+    if (matchedPrice && matchedPrice.price > 0) {
+      this.formPriceAdjustment = Number(matchedPrice.price).toFixed(2);
+    }
+  }
+
+  // Group Option Product Search & Selection
+  onOptionProductSearch(opt: GroupOption, idx: number, query: string): void {
+    opt.searchTerm = query;
+    opt.isDropdownOpen = true;
+
+    if (!query || !query.trim()) {
+      opt.searchResults = this.catalogProducts.slice(0, 15);
+      return;
+    }
+
+    const q = query.toLowerCase().trim();
+    opt.searchResults = this.catalogProducts.filter(p =>
+      p.name.toLowerCase().includes(q) || (p.sku && p.sku.toLowerCase().includes(q))
+    );
+
+    if (!this.optionSearchSubjects.has(idx)) {
+      const subj = new Subject<string>();
+      subj.pipe(
+        debounceTime(300),
+        distinctUntilChanged()
+      ).subscribe((searchTerm) => {
+        this.executeOptionProductSearch(opt, searchTerm);
+      });
+      this.optionSearchSubjects.set(idx, subj);
+    }
+    this.optionSearchSubjects.get(idx)!.next(query);
+  }
+
+  executeOptionProductSearch(opt: GroupOption, query: string): void {
+    if (!query || !query.trim()) return;
+    opt.isSearching = true;
+    this.restaurantService.searchMasterProductCatalog(this.organizationId, query).subscribe({
+      next: (products) => {
+        const parsed = this.parseCatalogProducts(products);
+        opt.searchResults = parsed;
+        this.mergeCatalogProducts(parsed);
+        opt.isSearching = false;
+      },
+      error: (err) => {
+        console.error("Error searching products for modifier option:", err);
+        opt.isSearching = false;
+      }
+    });
+  }
+
+  selectOptionProduct(opt: GroupOption, prod: ProductReference): void {
+    opt.productId = prod.id;
+    opt.productName = prod.name;
+    opt.sku = prod.sku || "";
+    opt.name = prod.name;
+    opt.searchTerm = prod.name + (prod.sku ? ` (${prod.sku})` : '');
+    opt.isDropdownOpen = false;
+    opt.availableUoms = prod.availableUoms && prod.availableUoms.length > 0
+      ? prod.availableUoms
+      : [{ uomCode: prod.uom || 'PCS', uomName: prod.uom || 'PCS', isDefault: true }];
+    opt.prices = prod.prices || [];
+
+    const defaultUom = opt.availableUoms.find(u => u.isDefault) || opt.availableUoms[0];
+    if (defaultUom) {
+      opt.uomCode = defaultUom.uomCode;
+      opt.uomId = defaultUom.uomId || null;
+    }
+
+    if (prod.price !== undefined && prod.price !== null) {
+      opt.price = Number(prod.price).toFixed(2);
+    }
+  }
+
+  clearOptionProduct(opt: GroupOption): void {
+    opt.productId = null;
+    opt.productName = "";
+    opt.sku = "";
+    opt.name = "";
+    opt.searchTerm = "";
+    opt.availableUoms = [];
+    opt.prices = [];
+    opt.uomCode = "PCS";
+    opt.price = "0.00";
+    opt.isDropdownOpen = false;
+  }
+
+  onOptionUomChange(opt: GroupOption): void {
+    if (!opt.uomCode || !opt.prices || opt.prices.length === 0) return;
+    const matchedPrice = opt.prices.find(pr =>
+      (opt.uomId && pr.uomId === opt.uomId) ||
+      (pr.uomCode && pr.uomCode.toUpperCase() === opt.uomCode!.toUpperCase())
+    );
+    if (matchedPrice && matchedPrice.price > 0) {
+      opt.price = Number(matchedPrice.price).toFixed(2);
+    }
+  }
+
   // Group options management
   addGroupOption(): void {
-    this.groupOptions.push({ name: "", price: "0.00" });
+    this.groupOptions.push({ name: "", price: "0.00", uomCode: "PCS" });
   }
 
   removeGroupOption(idx: number): void {
     if (this.groupOptions.length > 1) {
       this.groupOptions.splice(idx, 1);
     } else {
-      this.groupOptions[0] = { name: "", price: "0.00" };
+      this.groupOptions[0] = { name: "", price: "0.00", uomCode: "PCS" };
     }
   }
 
@@ -246,11 +688,23 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
   saveModifier(): void {
     if (!this.formName || !this.formMenuItemId) return;
 
+    const metadataObj: any = {};
+    if (this.formProductId) {
+      metadataObj.product_id = Number(this.formProductId);
+    }
+    if (this.formUomCode) {
+      metadataObj.uom = this.formUomCode;
+      metadataObj.uom_code = this.formUomCode;
+    }
+    if (this.formUomId) {
+      metadataObj.uom_id = Number(this.formUomId);
+    }
+
     const payload: any = {
       display_order: Number(this.formDisplayOrder),
       is_active: this.formIsActive,
       menu_item_id: Number(this.formMenuItemId),
-      metadata: "{}",
+      metadata: Object.keys(metadataObj).length > 0 ? JSON.stringify(metadataObj) : "{}",
       modifier_name: this.formName,
       modifier_type: this.formModifierType,
       price_adjustment: Number(this.formPriceAdjustment).toFixed(2)
@@ -278,6 +732,7 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
           is_active: this.formIsActive,
           display_order: Number(this.formDisplayOrder),
           menu_item_name: this.getMenuItemName(Number(this.formMenuItemId)),
+          metadata: payload.metadata,
           ...(this.formModifierGroupId !== 0 ? {
             menu_modifier_group_id: Number(this.formModifierGroupId),
             modifier_group_id: Number(this.formModifierGroupId)
@@ -424,6 +879,7 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
     this.formPriceAdjustment = "0.00";
     this.formDisplayOrder = this.modifiers.length + 1;
     this.formIsActive = true;
+    this.clearFormProduct();
   }
 
   private resetGroupForm(): void {
@@ -436,8 +892,9 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
     this.groupSelectionType = "optional";
     this.groupMenuItemId = this.menuItems.length > 0 ? this.menuItems[0].id : 0;
     this.groupOptions = [
-      { name: "", price: "0.00" }
+      { name: "", price: "0.00", uomCode: "PCS" }
     ];
+    this.optionSearchSubjects.clear();
   }
 
   // Summary Metrics calculations
