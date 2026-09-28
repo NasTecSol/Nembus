@@ -20,6 +20,7 @@ export interface Customer {
   credit_limit: number;
   outstanding_balance: number;
   loyalty_points: number;
+  loyalty_tier?: string | null;
   is_active: boolean;
   metadata: Record<string, unknown>;
   created_at: string;
@@ -321,6 +322,56 @@ export class CustomerListComponent implements OnInit {
     this.applyFilter();
   }
 
+  getLoyaltyTier(customer: Customer): string {
+    const tier =
+      customer?.loyalty_tier ||
+      (customer as any)?.loyaltyTier ||
+      (customer?.metadata as any)?.loyalty_tier ||
+      (customer?.metadata as any)?.loyaltyTier ||
+      (customer?.metadata as any)?.tier ||
+      '';
+    return typeof tier === 'string' ? tier.trim() : '';
+  }
+
+  getLoyaltyTierBadge(customer: Customer): { label: string; class: string; icon: string } {
+    const rawTier = this.getLoyaltyTier(customer);
+    const tier = rawTier.toLowerCase();
+    switch (tier) {
+      case 'platinum':
+        return {
+          label: 'Platinum',
+          class: 'bg-indigo-50 text-indigo-700 border border-indigo-200',
+          icon: 'fa fa-diamond',
+        };
+      case 'gold':
+        return {
+          label: 'Gold',
+          class: 'bg-amber-50 text-amber-700 border border-amber-200',
+          icon: 'fa fa-trophy',
+        };
+      case 'silver':
+        return {
+          label: 'Silver',
+          class: 'bg-slate-100 text-slate-700 border border-slate-300',
+          icon: 'fa fa-shield',
+        };
+      case 'bronze':
+        return {
+          label: 'Bronze',
+          class: 'bg-orange-50 text-orange-800 border border-orange-200',
+          icon: 'fa fa-award',
+        };
+      default:
+        if (rawTier) {
+          return {
+            label: rawTier.charAt(0).toUpperCase() + rawTier.slice(1),
+            class: 'bg-gray-light3 text-slate-gray border border-white-light',
+            icon: 'fa fa-tag',
+          };
+        }
+        return { label: '—', class: 'text-slate-400 font-normal', icon: '' };
+    }
+  }
 
   openEditModal(customer: Customer): void {
     this.selectedCustomer = customer;

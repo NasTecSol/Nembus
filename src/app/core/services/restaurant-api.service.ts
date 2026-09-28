@@ -1089,6 +1089,7 @@ export class RestaurantApiService {
     return this.http.post<any>(`${this.apiUrl}/tables`, table);
   }
 
+
   getWasteReport(storeId: number): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/waste-report`).pipe(
       map(res => this.extractData<any>(res, null)),
@@ -1104,4 +1105,19 @@ export class RestaurantApiService {
     );
   }
 
+
+  /** RETRIEVE CASHIER BY ID */
+  getCashier(id: number | string): Observable<any> {
+    const base = this.apiUrl.replace('/api/restaurant', '');
+    return this.http.get<any>(`${base}/api/cashiers/${id}`).pipe(
+      map(res => res?.data || res),
+      catchError(err => {
+        console.error(`Error fetching cashier ${id}:`, err);
+        return of(null);
+      })
+    );
+  }
+
 }
+
+

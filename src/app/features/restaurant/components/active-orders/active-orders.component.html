@@ -101,7 +101,7 @@
             
             <div class="mt-4 pt-3 border-t border-slate-50 flex items-center justify-between">
               <div class="text-[10px] font-bold text-slate-500">
-                Waitress: {{ order.waiter }}
+                Staff: {{ order.waiter }}
               </div>
             </div>
 
@@ -114,6 +114,11 @@
                 Accept
               </button>
             </div>
+          </div>
+        } @empty {
+          <div class="flex flex-col items-center justify-center py-16 text-slate-400 text-xs">
+            <span class="material-icons text-2xl mb-1 opacity-40">inbox</span>
+            No pending orders
           </div>
         }
         @if (getOrdersByStatus('PENDING').length === 0) {
@@ -133,7 +138,7 @@
           {{ "RESTAURANT.ORDERS.PREPARING" | translate }}
         </h3>
         <span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full text-xs font-bold">
-          {{ getOrdersByStatus('PREPARING').length }}
+          {{ getOrdersByStatus('preparing').length }}
         </span>
       </div>
 
@@ -172,14 +177,32 @@
             </div>
 
             <!-- Card Actions -->
-            <div class="mt-4 flex gap-2 justify-end">
-              <button (click)="printKOT(order)" title="Print Ticket" class="p-1 text-slate-500 hover:text-slate-700">
+            <div class="mt-4 flex gap-2 justify-end items-center">
+              <button
+                (click)="revertStage(order)"
+                [disabled]="order.isUpdating"
+                title="Move back to Pending"
+                class="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-amber-100/50 transition-all cursor-pointer disabled:opacity-50">
+                <span class="material-icons text-base">undo</span>
+              </button>
+              <button (click)="printKOT(order)" title="Print Ticket" class="p-1 text-slate-500 hover:text-slate-700 cursor-pointer">
                 <span class="material-icons text-lg">print</span>
               </button>
-              <button (click)="advanceStage(order)" class="px-2.5 py-1 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors">
+              <button
+                (click)="advanceStage(order)"
+                [disabled]="order.isUpdating"
+                class="px-3 py-1.5 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-lg transition-all shadow-xs active:scale-95 cursor-pointer disabled:opacity-50">
+                @if (order.isUpdating) {
+                  <span class="inline-block animate-spin mr-1 text-[10px]">⏳</span>
+                }
                 Ready
               </button>
             </div>
+          </div>
+        } @empty {
+          <div class="flex flex-col items-center justify-center py-16 text-amber-700/50 text-xs">
+            <span class="material-icons text-2xl mb-1 opacity-40">soup_kitchen</span>
+            No orders being prepared
           </div>
         }
         @if (getOrdersByStatus('PREPARING').length === 0) {
@@ -238,9 +261,29 @@
             <!-- Card Actions -->
             <div class="mt-4 flex gap-2 justify-end">
               <button (click)="advanceStage(order)" class="w-full px-2.5 py-1 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors">
+            <div class="mt-4 flex gap-2 justify-end items-center">
+              <button
+                (click)="revertStage(order)"
+                [disabled]="order.isUpdating"
+                title="Send back to Preparing"
+                class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-emerald-100/50 transition-all cursor-pointer disabled:opacity-50">
+                <span class="material-icons text-base">undo</span>
+              </button>
+              <button
+                (click)="advanceStage(order)"
+                [disabled]="order.isUpdating"
+                class="flex-1 px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 hover:shadow-xs active:scale-95 rounded-lg transition-all cursor-pointer disabled:opacity-50">
+                @if (order.isUpdating) {
+                  <span class="inline-block animate-spin mr-1 text-[10px]">⏳</span>
+                }
                 Serve
               </button>
             </div>
+          </div>
+        } @empty {
+          <div class="flex flex-col items-center justify-center py-16 text-emerald-700/50 text-xs">
+            <span class="material-icons text-2xl mb-1 opacity-40">room_service</span>
+            No orders ready to serve
           </div>
         }
         @if (getOrdersByStatus('READY').length === 0) {

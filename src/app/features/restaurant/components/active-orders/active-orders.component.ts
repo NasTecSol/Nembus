@@ -335,6 +335,56 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
         return null;
       }
     }
+
+    if (!nextStatus) return;
+
+    const prevStatus = order.status;
+    order.isUpdating = true;
+    order.status = nextStatus;
+
+    this.restaurantService
+      .updateOrderStatus(order.rawId, nextStatus)
+      .subscribe({
+        next: () => {
+          order.isUpdating = false;
+        },
+        error: (err) => {
+          console.error(`Failed to update status for order ${order.id}:`, err);
+          order.isUpdating = false;
+          order.status = prevStatus;
+        },
+      });
+  }
+
+  revertStage(order: RestaurantOrder): void {
+    let prevStatus: OrderStatus | null = null;
+
+    if (order.status === "served") {
+      prevStatus = "ready";
+    } else if (order.status === "ready") {
+      prevStatus = "preparing";
+    } else if (order.status === "preparing") {
+      prevStatus = "pending";
+    }
+
+    if (!prevStatus) return;
+
+    const currentStatus = order.status;
+    order.isUpdating = true;
+    order.status = prevStatus;
+
+    this.restaurantService
+      .updateOrderStatus(order.rawId, prevStatus)
+      .subscribe({
+        next: () => {
+          order.isUpdating = false;
+        },
+        error: (err) => {
+          console.error(`Failed to revert status for order ${order.id}:`, err);
+          order.isUpdating = false;
+          order.status = currentStatus;
+        },
+      });
   }
 
   private extractModifierNames(raw: any): string[] {
