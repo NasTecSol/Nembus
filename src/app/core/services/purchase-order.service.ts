@@ -307,6 +307,33 @@ export class PurchaseOrderService {
   }
 
   /**
+   * Fetch Products Catalog by Category ID
+   * GET /api/products/master-catalog/category/{categoryId}?organization_id={orgId}&limit={limit}&offset={offset}
+   */
+  getProductsByCategory(categoryId: number, organizationId?: number, limit: number = 200, offset: number = 0): Observable<any[]> {
+    const effectiveOrgId = (organizationId && organizationId > 0) ? organizationId : this.authService.getOrganizationId();
+    const params: any = { limit, offset };
+    if (effectiveOrgId) {
+      params.organization_id = effectiveOrgId;
+    }
+    return this.http.get<any>(`${this.baseUrl}/api/products/master-catalog/category/${categoryId}`, { params }).pipe(
+      map(res => {
+        let items: any[] = [];
+        if (res?.data) {
+          items = Array.isArray(res.data) ? res.data : (res.data.data || []);
+        } else if (Array.isArray(res)) {
+          items = res;
+        }
+        return items;
+      }),
+      catchError(err => {
+        console.error(`Error fetching products for category ${categoryId}:`, err);
+        return of([]);
+      })
+    );
+  }
+
+  /**
    * Search Master Products Catalog
    * GET /api/products/master-catalog/search?q={query}&organization_id={orgId}
    */

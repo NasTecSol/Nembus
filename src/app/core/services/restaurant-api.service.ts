@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of, forkJoin } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
@@ -457,6 +457,17 @@ export class RestaurantApiService {
         return of([]);
       })
     );
+  }
+
+  /** GET PRODUCT MASTER CATALOG BY CATEGORY */
+  getProductMasterCatalogByCategory(categoryId: number, orgId?: number, limit: number = 100, offset: number = 0): Observable<any> {
+    const effectiveOrgId = orgId && orgId > 0 ? orgId : this.authService.getOrganizationId();
+    const base = this.apiUrl.replace('/api/restaurant', '');
+    const params = new HttpParams()
+      .set('organization_id', String(effectiveOrgId))
+      .set('limit', String(limit))
+      .set('offset', String(offset));
+    return this.http.get<any>(`${base}/api/products/master-catalog/category/${categoryId}`, { params });
   }
 
   /** SEARCH PRODUCT MASTER CATALOG */
