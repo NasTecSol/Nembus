@@ -320,6 +320,24 @@ export class RestaurantApiService {
     );
   }
 
+  /** GET RESTAURANT ORDERS */
+  getOrders(storeId: number): Observable<any[]> {
+    return this.http.get<any>(`${this.apiUrl}/orders`, {
+      params: { store_id: storeId }
+    }).pipe(
+      map(res => {
+        if (res && res.data && Array.isArray(res.data)) {
+          return res.data;
+        }
+        return Array.isArray(res) ? res : [];
+      }),
+      catchError(err => {
+        console.error('Error fetching restaurant orders:', err);
+        return of([]);
+      })
+    );
+  }
+
   /** CREATE RESTAURANT ORDER */
   createOrder(order: RestaurantOrder): Observable<{ id: number; data?: any }> {
     return this.http.post<any>(`${this.apiUrl}/orders`, order).pipe(
@@ -489,4 +507,18 @@ export class RestaurantApiService {
   createTable(table: any): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/tables`, table);
   }
+
+  /** RETRIEVE CASHIER BY ID */
+  getCashier(id: number | string): Observable<any> {
+    const base = this.apiUrl.replace('/api/restaurant', '');
+    return this.http.get<any>(`${base}/api/cashiers/${id}`).pipe(
+      map(res => res?.data || res),
+      catchError(err => {
+        console.error(`Error fetching cashier ${id}:`, err);
+        return of(null);
+      })
+    );
+  }
 }
+
+
