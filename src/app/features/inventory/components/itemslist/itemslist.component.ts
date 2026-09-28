@@ -349,6 +349,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   private hasNextPage = false;
   private totalFromApi: number | null = null;
   private readonly categoryIdByName = new Map<string, number>();
+  private readonly categoryNameById = new Map<number, string>();
 
   public adjustmentForm: {
     movementType: string;
@@ -373,6 +374,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   private historyRows: StockMovementHistoryRow[] = [];
 
   ngOnInit(): void {
+    this.fetchCategories();
     this.storeSub = this.storeService.storeData$.subscribe((store) => {
       this.currentPage = 1;
       this.fetchProducts(store);
@@ -401,8 +403,60 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     return storeId ? Number(storeId) : null;
   }
 
+  public getSelectedCategoryId(): number | undefined {
+    if (!this.selectedCategory || this.selectedCategory === "All" || this.selectedCategory === "0") {
+      return undefined;
+    }
+    const asNum = Number(this.selectedCategory);
+    if (Number.isFinite(asNum) && asNum > 0) {
+      return asNum;
+    }
+    return this.categoryIdByName.get(this.selectedCategory);
+  }
+
+  private fetchCategories(): void {
+    this.http.get<any>(`${this.apiUrl}/api/pos/categories`).subscribe({
+      next: (res) => {
+        let list: any[] = [];
+        if (res?.data && Array.isArray(res.data)) {
+          list = res.data;
+        } else if (Array.isArray(res)) {
+          list = res;
+        } else if (res?.categories && Array.isArray(res.categories)) {
+          list = res.categories;
+        }
+
+        list.forEach((cat) => {
+          const name = (cat.category_name || cat.name || "").trim();
+          const id = Number(cat.category_id ?? cat.id);
+          if (name && Number.isFinite(id) && id > 0) {
+            this.categoryIdByName.set(name, id);
+            this.categoryNameById.set(id, name);
+          }
+          if (cat.parent_category_name && cat.parent_category_id) {
+            const parentName = String(cat.parent_category_name).trim();
+            const parentId = Number(cat.parent_category_id);
+            if (parentName && Number.isFinite(parentId) && parentId > 0) {
+              this.categoryIdByName.set(parentName, parentId);
+              this.categoryNameById.set(parentId, parentName);
+            }
+          }
+        });
+
+        const names = Array.from(this.categoryIdByName.keys()).sort();
+        const currentOptionsWithoutAll = this.categoryOptions.filter(c => c !== "All");
+        const combined = new Set([...currentOptionsWithoutAll, ...names]);
+        this.categoryOptions = ["All", ...Array.from(combined).sort()];
+      },
+      error: (err) => {
+        console.warn("Could not prefetch categories:", err);
+      }
+    });
+  }
+
   public get allFilteredProducts(): ProductRow[] {
     const query = this.searchTerm.trim().toLowerCase();
+    const selectedCategoryId = this.getSelectedCategoryId();
 
     return this.products.filter((product) => {
       const matchesSearch =
@@ -413,7 +467,10 @@ export class ItemslistComponent implements OnInit, OnDestroy {
 
       const matchesCategory =
         this.selectedCategory === "All" ||
-        product.category === this.selectedCategory;
+        selectedCategoryId !== undefined ||
+        product.category === this.selectedCategory ||
+        (product.categoryId !== null && product.categoryId === selectedCategoryId);
+
       const matchesStatus =
         this.selectedStatus === "All" || product.status === this.selectedStatus;
       const matchesType =
@@ -1205,22 +1262,20 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     this.isLoading = true;
     this.errorMessage = "";
 
+    const selectedCategoryId = this.getSelectedCategoryId();
+
     let params = new HttpParams()
       .set("organization_id", String(this.organizationId))
       .set("limit", String(this.limit))
-      .set("offset", String(this.offset));
+      .set("offset", String(this.offset))
+      .set("page", String(this.currentPage));
 
-    const selectedCategoryId =
-      this.selectedCategory === "All"
-        ? undefined
-        : this.categoryIdByName.get(this.selectedCategory);
-
-    if (selectedCategoryId !== undefined) {
-      params = params.set("category_id", String(selectedCategoryId));
-    }
+    const url = selectedCategoryId !== undefined
+      ? `${this.apiUrl}/api/products/master-catalog/category/${selectedCategoryId}`
+      : `${this.apiUrl}/api/products/master-catalog`;
 
     this.http
-      .get<CatalogResponse>(`${this.apiUrl}/api/products/master-catalog`, { params })
+      .get<CatalogResponse>(url, { params })
       .subscribe({
         next: (response) => {
           let items: CatalogProductResponseItem[] = [];
@@ -1229,8 +1284,19 @@ export class ItemslistComponent implements OnInit, OnDestroy {
               items = response.data;
             } else if (response.data && Array.isArray((response.data as any).data)) {
               items = (response.data as any).data;
+            } else if (response.data && Array.isArray((response.data as any).products)) {
+              items = (response.data as any).products;
+            } else if (response.data && Array.isArray((response.data as any).items)) {
+              items = (response.data as any).items;
             }
+          } else if (Array.isArray(response)) {
+            items = response;
+          } else if (Array.isArray((response as any).products)) {
+            items = (response as any).products;
+          } else if (Array.isArray((response as any).items)) {
+            items = (response as any).items;
           }
+
           this.products = items.map((item) => this.mapProduct(item));
           this.updateCategoryOptions(this.products);
 
@@ -1288,8 +1354,9 @@ export class ItemslistComponent implements OnInit, OnDestroy {
 
     const category = (item.category_name || item.categoryName || "Uncategorized").trim();
     const categoryId = this.getCategoryId(item);
-    if (categoryId !== null) {
+    if (categoryId !== null && category && category !== "Uncategorized") {
       this.categoryIdByName.set(category, categoryId);
+      this.categoryNameById.set(categoryId, category);
     }
 
     let basePriceValue = this.getBasePrice(item);
@@ -1436,8 +1503,12 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   private updateCategoryOptions(rows: ProductRow[]): void {
     const existing = new Set(this.categoryOptions.filter((name) => name !== "All"));
     rows.forEach((row) => {
-      if (row.category) {
+      if (row.category && row.category !== "Uncategorized") {
         existing.add(row.category);
+        if (row.categoryId !== null && !this.categoryIdByName.has(row.category)) {
+          this.categoryIdByName.set(row.category, row.categoryId);
+          this.categoryNameById.set(row.categoryId, row.category);
+        }
       }
     });
 
@@ -1452,11 +1523,21 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       response.total,
       response.total_count,
       response.count,
+      (response as any)?.total_products,
+      (response as any)?.totalProducts,
       response.meta?.total,
+      (response.meta as any)?.total_count,
+      (response.meta as any)?.count,
       response.pagination?.total,
+      (response.pagination as any)?.total_count,
+      (response.pagination as any)?.count,
       (response.data as any)?.total_count,
       (response.data as any)?.total,
       (response.data as any)?.count,
+      (response.data as any)?.totalProducts,
+      (response.data as any)?.total_products,
+      (response.data as any)?.pagination?.total,
+      (response.data as any)?.meta?.total,
     ];
 
     for (const candidate of candidates) {
@@ -1470,7 +1551,16 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   private extractHasNext(response: CatalogResponse, currentLength: number): boolean {
-    const totalPages = (response.data as any)?.total_pages || (response as any)?.total_pages;
+    const totalPages =
+      (response.data as any)?.total_pages ||
+      (response.data as any)?.totalPages ||
+      (response as any)?.total_pages ||
+      (response as any)?.totalPages ||
+      (response.meta as any)?.total_pages ||
+      (response.pagination as any)?.total_pages ||
+      (response.data as any)?.pagination?.total_pages ||
+      (response.data as any)?.meta?.total_pages;
+
     if (totalPages) {
       return this.currentPage < totalPages;
     }
@@ -1478,12 +1568,22 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     const explicitCandidates = [
       response.has_next,
       response.hasNext,
+      (response as any)?.has_next_page,
+      (response as any)?.hasNextPage,
       response.meta?.has_next,
       response.meta?.hasNext,
+      (response.meta as any)?.has_next_page,
+      (response.meta as any)?.hasNextPage,
       response.pagination?.has_next,
       response.pagination?.hasNext,
+      (response.pagination as any)?.has_next_page,
+      (response.pagination as any)?.hasNextPage,
       (response.data as any)?.has_next,
       (response.data as any)?.hasNext,
+      (response.data as any)?.has_next_page,
+      (response.data as any)?.hasNextPage,
+      (response.data as any)?.pagination?.has_next,
+      (response.data as any)?.meta?.has_next,
     ];
 
     for (const candidate of explicitCandidates) {
