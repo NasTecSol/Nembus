@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of, delay, map, catchError } from 'rxjs';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -244,8 +244,18 @@ export class ProductService {
    * Extract products from various response formats
    */
   private extractProductsFromResponse(response: any): BackendProduct[] {
+    if (!response) return [];
     if (response.data && Array.isArray(response.data)) {
       return response.data;
+    }
+    if (response.data?.data && Array.isArray(response.data.data)) {
+      return response.data.data;
+    }
+    if (response.data?.products && Array.isArray(response.data.products)) {
+      return response.data.products;
+    }
+    if (response.data?.items && Array.isArray(response.data.items)) {
+      return response.data.items;
     }
     if (Array.isArray(response)) {
       return response;
@@ -298,10 +308,10 @@ export class ProductService {
   }
 
   /**
-   * Fetch products by category.
+   * Fetch products by category with pagination (default max 100 products).
    * Returns empty array (never mock/fallback) if API fails.
    */
-  async getProductsByCategory(categoryId: number, storeId?: number): Promise<Product[]> {
+  async getProductsByCategory(categoryId: number, storeId?: number, page: number = 1, limit: number = 100): Promise<Product[]> {
     // Resolve store ID — throws if missing
     let targetStoreId: number;
     try {
@@ -311,19 +321,30 @@ export class ProductService {
       return [];
     }
 
+    const params = new HttpParams()
+      .set('page', page.toString())
+      .set('limit', limit.toString())
+      .set('offset', ((page - 1) * limit).toString());
+
     const productsUrl = `${this.apiUrl}/api/pos/stores/${targetStoreId}/products/category/${categoryId}`;
 
     try {
-      console.log(`🔵 Fetching products for category ${categoryId} from store:`, targetStoreId);
+      console.log(`🔵 Fetching products for category ${categoryId} from store ${targetStoreId} (page: ${page}, limit: ${limit})`);
 
       const response = await firstValueFrom(
-        this.http.get<any>(productsUrl).pipe(
+        this.http.get<any>(productsUrl, { params }).pipe(
           map((apiResponse) => {
-            const backendProducts = this.extractProductsFromResponse(apiResponse);
+            let backendProducts = this.extractProductsFromResponse(apiResponse);
 
             if (backendProducts.length === 0) {
               console.warn(`⚠️ No products found for category ${categoryId} in store ${targetStoreId}`);
               return [];
+            }
+
+            // Safety limit to guarantee maximum products fetched/processed
+            if (backendProducts.length > limit) {
+              const start = Math.max(0, (page - 1) * limit);
+              backendProducts = backendProducts.slice(start, start + limit);
             }
 
             console.log(`✅ Found ${backendProducts.length} products for category ${categoryId}`);
@@ -360,10 +381,10 @@ export class ProductService {
   }
 
   /**
-   * Fetch all products for the selected store.
+   * Fetch all products for the selected store with pagination (default max 100 products).
    * Returns empty array (never mock/fallback) if API fails.
    */
-  async getProducts(storeId?: number): Promise<Product[]> {
+  async getProducts(storeId?: number, page: number = 1, limit: number = 100): Promise<Product[]> {
     // Resolve store ID — throws if missing
     let targetStoreId: number;
     try {
@@ -373,19 +394,30 @@ export class ProductService {
       return [];
     }
 
+    const params = new HttpParams()
+      .set('page', page.toString())
+      .set('limit', limit.toString())
+      .set('offset', ((page - 1) * limit).toString());
+
     const productsUrl = `${this.apiUrl}/api/pos/stores/${targetStoreId}/products`;
 
     try {
-      console.log('🔵 Fetching all products from store:', targetStoreId);
+      console.log(`🔵 Fetching products from store ${targetStoreId} (page: ${page}, limit: ${limit})`);
 
       const response = await firstValueFrom(
-        this.http.get<any>(productsUrl).pipe(
+        this.http.get<any>(productsUrl, { params }).pipe(
           map((apiResponse) => {
-            const backendProducts = this.extractProductsFromResponse(apiResponse);
+            let backendProducts = this.extractProductsFromResponse(apiResponse);
 
             if (backendProducts.length === 0) {
               console.warn(`⚠️ No products found for store ${targetStoreId}`);
               return [];
+            }
+
+            // Safety limit to guarantee maximum products fetched/processed
+            if (backendProducts.length > limit) {
+              const start = Math.max(0, (page - 1) * limit);
+              backendProducts = backendProducts.slice(start, start + limit);
             }
 
             console.log(`✅ Found ${backendProducts.length} products from store ${targetStoreId}`);
