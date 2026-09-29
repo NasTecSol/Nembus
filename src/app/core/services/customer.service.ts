@@ -12,6 +12,8 @@ export interface Customer {
   email?: string;
   priceListId?: number;
   customerType?: string;
+  loyalty_points?: number;
+  loyalty_tier?: string;
 }
 
 @Injectable({
@@ -41,6 +43,7 @@ export class CustomerService {
 
   /** Map the API customer shape → our internal Customer interface */
   private mapApiCustomer(apiCustomer: any): Customer {
+    const tier = apiCustomer.loyalty_tier ?? apiCustomer.loyaltyTier ?? apiCustomer.metadata?.loyalty_tier ?? '';
     return {
       id: apiCustomer.id,
       name: apiCustomer.name,
@@ -50,6 +53,8 @@ export class CustomerService {
       email: apiCustomer.email ?? '',
       priceListId: apiCustomer.price_list_id,
       customerType: apiCustomer.customer_type ?? apiCustomer.customerType ?? '',
+      loyalty_points: Number(apiCustomer.loyalty_points ?? apiCustomer.loyaltyPoints ?? 0),
+      loyalty_tier: tier,
     };
   }
 

@@ -220,6 +220,7 @@
             <th>{{ "CUSTOMERS.CUSTOMER_TYPE"      | translate }}</th>
             <th class="text-right">{{ "CUSTOMERS.CREDIT_OUTSTANDING" | translate }}</th>
             <th class="text-right">{{ "CUSTOMERS.POINTS"  | translate }}</th>
+            <th>{{ "CUSTOMERS.LOYALTY_TIER"       | translate }}</th>
             <th>{{ "CUSTOMERS.STATUS"             | translate }}</th>
             <th>{{ "CUSTOMERS.ACTIONS"            | translate }}</th>
           </tr>
@@ -230,7 +231,7 @@
 
           <!-- Loading State -->
           <tr *ngIf="isLoading">
-            <td colspan="7" class="py-8 text-center text-sm text-slate-gray">
+            <td colspan="8" class="py-8 text-center text-sm text-slate-gray">
               <i class="fa fa-spinner fa-spin mr-2"></i>
               {{ "CUSTOMERS.LOADING" | translate }}
             </td>
@@ -238,7 +239,7 @@
 
           <!-- Empty State -->
           <tr *ngIf="!isLoading && customers.length === 0">
-            <td colspan="7" class="py-8 text-center text-sm text-slate-gray">
+            <td colspan="8" class="py-8 text-center text-sm text-slate-gray">
               {{ "CUSTOMERS.NO_CUSTOMERS" | translate }}
             </td>
           </tr>
@@ -299,6 +300,21 @@
               <!-- Loyalty Points -->
               <td class="text-right font-semibold text-dark-bold">
                 {{ customer.loyalty_points | number:"1.0-0" }}
+              </td>
+
+              <!-- Loyalty Tier -->
+              <td>
+                <span
+                  *ngIf="getLoyaltyTier(customer); else noTier"
+                  class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                  [ngClass]="getLoyaltyTierBadge(customer).class"
+                >
+                  <i *ngIf="getLoyaltyTierBadge(customer).icon" [class]="getLoyaltyTierBadge(customer).icon + ' text-[10px]'"></i>
+                  {{ getLoyaltyTierBadge(customer).label }}
+                </span>
+                <ng-template #noTier>
+                  <span class="text-xs text-slate-400 font-medium">—</span>
+                </ng-template>
               </td>
 
               <!-- Status Badge -->
