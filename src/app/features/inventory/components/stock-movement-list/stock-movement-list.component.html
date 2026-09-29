@@ -142,19 +142,39 @@
 
   <!-- ==================== FILTERS TOOLBAR ==================== -->
   <div class="rounded-xl border border-[#e4e7ec] bg-white p-4 shadow-sm">
-    <div class="grid grid-cols-1 gap-3 md:grid-cols-4 lg:grid-cols-5">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
       <!-- Search Input -->
-      <div class="md:col-span-2">
+      <div class="sm:col-span-2 md:col-span-3 lg:col-span-2">
         <label class="mb-1 block text-xs font-semibold text-[#344054]">Search Records</label>
         <div class="relative">
           <input
             type="text"
             [(ngModel)]="searchQuery"
             (ngModelChange)="applyFilters()"
-            placeholder="Search by SKU, product name, batch, serial, reference..."
+            placeholder="Search by reference, product, location, user..."
             class="h-9 w-full rounded-lg border border-[#e4e7ec] bg-white pl-8 pr-3 text-sm text-[#344054] outline-none placeholder-[#98a2b3] focus:border-[var(--color-selectedobj)]" />
           <i class="fa fa-search absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-[#98a2b3]"></i>
         </div>
+      </div>
+
+      <!-- Start Date (From) -->
+      <div>
+        <label class="mb-1 block text-xs font-semibold text-[#344054]">From Date</label>
+        <input
+          type="date"
+          [(ngModel)]="startDate"
+          (change)="onDateRangeChange()"
+          class="h-9 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-xs text-[#344054] outline-none focus:border-[var(--color-selectedobj)]" />
+      </div>
+
+      <!-- End Date (To) -->
+      <div>
+        <label class="mb-1 block text-xs font-semibold text-[#344054]">To Date</label>
+        <input
+          type="date"
+          [(ngModel)]="endDate"
+          (change)="onDateRangeChange()"
+          class="h-9 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-xs text-[#344054] outline-none focus:border-[var(--color-selectedobj)]" />
       </div>
 
       <!-- Movement Type Select -->
@@ -178,16 +198,20 @@
           <option *ngFor="let st of statusOptions" [value]="st">{{ st }}</option>
         </select>
       </div>
+    </div>
 
-      <!-- Clear Button -->
-      <div class="flex items-end">
-        <button
-          type="button"
-          (click)="clearFilters()"
-          class="h-9 w-full rounded-lg border border-[#e4e7ec] bg-[#f9fafb] px-4 text-xs font-semibold text-[#667085] transition-colors hover:bg-white hover:text-[#101828] cursor-pointer">
-          <i class="fa fa-undo mr-1"></i> Clear Filters
-        </button>
-      </div>
+    <!-- Active date range indicator & clear action bar -->
+    <div class="mt-3 flex items-center justify-between border-t border-[#f2f4f7] pt-2.5 text-xs">
+      <span class="text-[#667085]">
+        <i class="fa fa-calendar text-[var(--color-selectedobj)] mr-1"></i>
+        Filtering range: <strong class="text-[#101828]">{{ startDate }}</strong> to <strong class="text-[#101828]">{{ endDate }}</strong>
+      </span>
+      <button
+        type="button"
+        (click)="clearFilters()"
+        class="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-selectedobj)] hover:underline cursor-pointer">
+        <i class="fa fa-undo text-[10px]"></i> Reset All Filters
+      </button>
     </div>
   </div>
 
@@ -289,24 +313,44 @@
               </span>
             </td>
 
-            <!-- Reference Document -->
+            <!-- Reference Document & Product -->
             <td class="px-4 py-3.5 align-middle">
-              <span *ngIf="row.reference_type" class="inline-flex items-center gap-1 rounded-md bg-[#f2f4f7] px-2.5 py-1 font-mono text-xs font-medium text-[#344054]">
-                {{ row.reference_type }}
-              </span>
-              <span *ngIf="!row.reference_type" class="text-xs text-[#98a2b3] italic">—</span>
+              <div class="flex flex-col">
+                <div class="flex items-center gap-1.5">
+                  <span *ngIf="row.reference_type" class="inline-flex items-center gap-1 rounded-md bg-[#f2f4f7] px-2 py-0.5 font-mono text-[11px] font-medium text-[#344054]">
+                    {{ row.reference_type }}
+                  </span>
+                  <span *ngIf="!row.reference_type" class="text-xs text-[#98a2b3] italic">—</span>
+                </div>
+              </div>
             </td>
 
             <!-- Store (From -> To) -->
             <td class="px-4 py-3.5 align-middle whitespace-nowrap">
-              <div class="inline-flex items-center gap-1.5 text-xs">
-                <span class="text-[#667085] truncate max-w-[120px]" [title]="row.from_store_name || '—'">
-                  {{ row.from_store_name || '—' }}
-                </span>
-                <i class="fa fa-arrow-right text-[8px] text-[var(--color-selectedobj)]"></i>
-                <span class="font-semibold text-[#101828] truncate max-w-[120px]" [title]="row.to_store_name || '—'">
-                  {{ row.to_store_name || '—' }}
-                </span>
+              <div class="flex flex-col">
+                <div class="inline-flex items-center gap-1.5 text-xs">
+                  <span class="text-[#667085] truncate max-w-[120px]" [title]="row.from_store_name || '—'">
+                    {{ row.from_store_name || '—' }}
+                  </span>
+                  <i class="fa fa-arrow-right text-[8px] text-[var(--color-selectedobj)]"></i>
+                  <span class="font-semibold text-[#101828] truncate max-w-[120px]" [title]="row.to_store_name || '—'">
+                    {{ row.to_store_name || '—' }}
+                  </span>
+                </div>
+                <!-- Location details (Name & Code) -->
+                <div *ngIf="row.from_location_id || row.to_location_id" class="flex items-center gap-1 text-[11px] text-[#667085] truncate max-w-[220px] mt-0.5">
+                  <span *ngIf="row.from_location_id" [title]="(getLocationName(row.from_location_id)) + (getLocationCode(row.from_location_id) ? ' (' + getLocationCode(row.from_location_id) + ')' : '')">
+                    {{ getLocationName(row.from_location_id) }}
+                    <span *ngIf="getLocationCode(row.from_location_id)" class="font-mono text-[9px] bg-[#f2f4f7] px-1 py-0.2 rounded text-[#344054]">{{ getLocationCode(row.from_location_id) }}</span>
+                  </span>
+                  <span *ngIf="!row.from_location_id">—</span>
+                  <i class="fa fa-angle-right text-[8px] text-[#98a2b3]"></i>
+                  <span *ngIf="row.to_location_id" [title]="(getLocationName(row.to_location_id)) + (getLocationCode(row.to_location_id) ? ' (' + getLocationCode(row.to_location_id) + ')' : '')">
+                    {{ getLocationName(row.to_location_id) }}
+                    <span *ngIf="getLocationCode(row.to_location_id)" class="font-mono text-[9px] bg-[#f2f4f7] px-1 py-0.2 rounded text-[#344054]">{{ getLocationCode(row.to_location_id) }}</span>
+                  </span>
+                  <span *ngIf="!row.to_location_id">—</span>
+                </div>
               </div>
             </td>
 
@@ -464,7 +508,11 @@
               <i class="fa fa-angle-right text-[9px]"></i>
               <span>#{{ selectedMovement.id }}</span>
             </div>
-            <h3 class="text-xl font-bold text-[#101828] mt-1">Transaction Breakdown</h3>
+            <h3 class="text-xl font-bold text-[#101828] mt-1">{{ getProductName(selectedMovement.product_id) }}</h3>
+            <div *ngIf="selectedMovement.product_variant_id" class="inline-flex items-center gap-1.5 mt-0.5 text-xs text-[var(--color-selectedobj)] font-semibold">
+              <i class="fa fa-tag text-[10px]"></i>
+              <span>{{ getVariantName(selectedMovement.product_id, selectedMovement.product_variant_id) }}</span>
+            </div>
           </div>
           <button
             type="button"
@@ -491,29 +539,122 @@
             </div>
           </div>
 
-          <!-- Product Card -->
-          <div class="rounded-xl border border-[#e4e7ec] p-4 bg-white space-y-2">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">Product Details</span>
-            <div class="font-bold text-sm text-[#101828]">{{ selectedMovement.product_id }}</div>
-            <div class="grid grid-cols-2 gap-2 text-xs">
-                <span class="text-[#98a2b3] block text-[11px]">Variant:</span>
-                <span class="font-semibold text-[var(--color-selectedobj)]">{{ selectedMovement.product_variant_id }}</span>
+          <!-- Product Card (Loaded via GET /api/products/master-catalog/product/{productID}) -->
+          <div class="rounded-xl border border-[#e4e7ec] bg-white p-4 space-y-3 shadow-xs">
+            <!-- Header: Icon, Product Name, Category & Brand -->
+            <div class="flex items-start gap-3">
+              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--color-selectedobj)]/10 text-[var(--color-selectedobj)]">
+                <i class="fa fa-cube text-base"></i>
               </div>
+              <div class="flex-1 min-w-0">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">Product Details</span>
+                <div *ngIf="isProductLoading(selectedMovement.product_id)" class="flex items-center gap-2 text-xs text-[#667085] py-0.5">
+                  <i class="fa fa-circle-o-notch fa-spin text-[var(--color-selectedobj)]"></i>
+                  <span>Fetching product info...</span>
+                </div>
+                <div *ngIf="!isProductLoading(selectedMovement.product_id)" class="text-base font-bold text-[#101828] leading-snug">
+                  {{ getProductName(selectedMovement.product_id) }}
+                </div>
+                <!-- Category & Brand pills -->
+                <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  <span *ngIf="productCache[selectedMovement.product_id]?.category_name" class="inline-flex items-center gap-1 rounded-md bg-[#f2f4f7] px-2 py-0.5 text-[11px] font-medium text-[#475467]">
+                    <i class="fa fa-folder-o text-[9px] text-[#98a2b3]"></i>
+                    {{ productCache[selectedMovement.product_id].category_name }}
+                  </span>
+                  <span *ngIf="productCache[selectedMovement.product_id]?.brand_name" class="inline-flex items-center gap-1 rounded-md bg-[#eff8ff] px-2 py-0.5 text-[11px] font-medium text-[#175cd3]">
+                    <i class="fa fa-bookmark-o text-[9px]"></i>
+                    {{ productCache[selectedMovement.product_id].brand_name }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Master Product SKU -->
+            <div *ngIf="getProductSku(selectedMovement.product_id)" class="flex items-center justify-between rounded-lg bg-[#f9fafb] px-3 py-2 border border-[#eaecf0] text-xs">
+              <span class="text-[#667085] font-medium">Master SKU</span>
+              <span class="font-mono font-semibold text-[#101828] select-all">
+                {{ getProductSku(selectedMovement.product_id) }}
+              </span>
+            </div>
+
+            <!-- Variant Section (When movement has a variant) -->
+            <div *ngIf="selectedMovement.product_variant_id" class="rounded-lg border border-[var(--color-selectedobj)]/25 bg-[var(--color-selectedobj)]/[0.03] p-3 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--color-selectedobj)]">
+                  <i class="fa fa-tag text-[9px]"></i> Selected Variant
+                </span>
+                <span *ngIf="getVariantSku(selectedMovement.product_id, selectedMovement.product_variant_id)" class="font-mono text-[10px] font-semibold bg-white border border-[#eaecf0] text-[#344054] px-1.5 py-0.5 rounded whitespace-nowrap shadow-2xs">
+                  SKU: {{ getVariantSku(selectedMovement.product_id, selectedMovement.product_variant_id) }}
+                </span>
+              </div>
+              <div class="text-sm font-bold text-[#101828]">
+                {{ getVariantName(selectedMovement.product_id, selectedMovement.product_variant_id) }}
+              </div>
+            </div>
+
+            <!-- Standard Product without variants -->
+            <div *ngIf="!selectedMovement.product_variant_id" class="flex items-center justify-between rounded-lg bg-[#f9fafb] px-3 py-2 border border-[#eaecf0] text-xs">
+              <span class="text-[#667085] font-medium">Variant</span>
+              <span class="text-[#475467] font-semibold">Standard (No Variant)</span>
+            </div>
           </div>
 
           <!-- Store Routing -->
-          <div class="rounded-xl border border-[#e4e7ec] p-4 bg-white space-y-2">
+          <div class="rounded-xl border border-[#e4e7ec] p-4 bg-white space-y-3">
             <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">Origin & Destination</span>
             <div class="grid grid-cols-2 gap-3 text-xs">
-              <div class="rounded-lg bg-[#f9fafb] p-2.5 border border-[#eaecf0]">
-                <span class="text-[10px] font-bold uppercase text-[#667085] block">From Store</span>
-                <span class="font-semibold text-[#101828]">{{ selectedMovement.from_store_name || 'N/A' }}</span>
-                <span class="block text-[11px] text-[#98a2b3] mt-1">Bin: {{ selectedMovement.from_location_name || '—' }}</span>
+              <!-- From Store & Location -->
+              <div class="rounded-lg bg-[#f9fafb] p-3 border border-[#eaecf0] space-y-2">
+                <div>
+                  <span class="text-[10px] font-bold uppercase text-[#667085] block">From Store</span>
+                  <span class="font-bold text-[#101828] text-sm">{{ selectedMovement.from_store_name || 'N/A' }}</span>
+                </div>
+                <div class="pt-2 border-t border-[#eaecf0]">
+                  <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">Storage Location</span>
+                  <div *ngIf="selectedMovement.from_location_id">
+                    <div *ngIf="isLocationLoading(selectedMovement.from_location_id)" class="flex items-center gap-1.5 text-[#667085] mt-1">
+                      <i class="fa fa-circle-o-notch fa-spin text-[10px] text-[var(--color-selectedobj)]"></i>
+                      <span class="text-[11px]">Loading location...</span>
+                    </div>
+                    <div *ngIf="!isLocationLoading(selectedMovement.from_location_id)" class="mt-1">
+                      <div class="font-semibold text-sm text-[#101828]">{{ getLocationName(selectedMovement.from_location_id) }}</div>
+                      <div *ngIf="getLocationCode(selectedMovement.from_location_id)" class="mt-1 flex items-center gap-1.5">
+                        <span class="text-[10px] text-[#98a2b3]">Code:</span>
+                        <span class="font-mono text-[11px] font-semibold bg-white border border-[#e4e7ec] text-[#344054] px-1.5 py-0.5 rounded">
+                          {{ getLocationCode(selectedMovement.from_location_id) }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <span *ngIf="!selectedMovement.from_location_id" class="text-[11px] text-[#98a2b3] italic mt-1 block">—</span>
+                </div>
               </div>
-              <div class="rounded-lg bg-[#f9fafb] p-2.5 border border-[#eaecf0]">
-                <span class="text-[10px] font-bold uppercase text-[#667085] block">To Store</span>
-                <span class="font-semibold text-[#101828]">{{ selectedMovement.to_store_name || 'N/A' }}</span>
-                <span class="block text-[11px] text-[#98a2b3] mt-1">Bin: {{ selectedMovement.to_location_name || '—' }}</span>
+
+              <!-- To Store & Location -->
+              <div class="rounded-lg bg-[#f9fafb] p-3 border border-[#eaecf0] space-y-2">
+                <div>
+                  <span class="text-[10px] font-bold uppercase text-[#667085] block">To Store</span>
+                  <span class="font-bold text-[#101828] text-sm">{{ selectedMovement.to_store_name || 'N/A' }}</span>
+                </div>
+                <div class="pt-2 border-t border-[#eaecf0]">
+                  <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">Storage Location</span>
+                  <div *ngIf="selectedMovement.to_location_id">
+                    <div *ngIf="isLocationLoading(selectedMovement.to_location_id)" class="flex items-center gap-1.5 text-[#667085] mt-1">
+                      <i class="fa fa-circle-o-notch fa-spin text-[10px] text-[var(--color-selectedobj)]"></i>
+                      <span class="text-[11px]">Loading location...</span>
+                    </div>
+                    <div *ngIf="!isLocationLoading(selectedMovement.to_location_id)" class="mt-1">
+                      <div class="font-semibold text-sm text-[#101828]">{{ getLocationName(selectedMovement.to_location_id) }}</div>
+                      <div *ngIf="getLocationCode(selectedMovement.to_location_id)" class="mt-1 flex items-center gap-1.5">
+                        <span class="text-[10px] text-[#98a2b3]">Code:</span>
+                        <span class="font-mono text-[11px] font-semibold bg-white border border-[#e4e7ec] text-[#344054] px-1.5 py-0.5 rounded">
+                          {{ getLocationCode(selectedMovement.to_location_id) }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <span *ngIf="!selectedMovement.to_location_id" class="text-[11px] text-[#98a2b3] italic mt-1 block">—</span>
+                </div>
               </div>
             </div>
           </div>
@@ -556,9 +697,20 @@
                 <span class="text-[#667085]">Serial Number:</span>
                 <span class="font-mono text-[#101828]">{{ selectedMovement.serial_number || 'None' }}</span>
               </div>
-              <div class="flex justify-between border-b border-[#eaecf0] pb-1">
+              <div class="flex justify-between border-b border-[#eaecf0] pb-1 items-center">
                 <span class="text-[#667085]">Posted By:</span>
-                <span class="font-semibold text-[#101828]">{{ selectedMovement.posted_by }}</span>
+                <div>
+                  <div *ngIf="selectedMovement.posted_by">
+                    <span *ngIf="isUserLoading(selectedMovement.posted_by)" class="inline-flex items-center gap-1.5 text-xs text-[#667085]">
+                      <i class="fa fa-circle-o-notch fa-spin text-[10px] text-[var(--color-selectedobj)]"></i>
+                      <span>Loading...</span>
+                    </span>
+                    <span *ngIf="!isUserLoading(selectedMovement.posted_by)" class="font-semibold text-[#101828]">
+                      {{ getPostedByName(selectedMovement.posted_by) }}
+                    </span>
+                  </div>
+                  <span *ngIf="!selectedMovement.posted_by" class="font-medium text-[#667085]">System</span>
+                </div>
               </div>
               <div class="flex justify-between pt-0.5">
                 <span class="text-[#667085]">Timestamp:</span>
