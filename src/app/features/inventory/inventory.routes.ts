@@ -47,6 +47,13 @@ export const INVENTORY_ROUTES: Routes = [
             (m) => m.RecordMovementComponent
           ),
       },
+      {
+        path: "stock-movement",
+        loadComponent: () =>
+          import("./components/stock-movement-list/stock-movement-list.component").then(
+            (m) => m.StockMovementListComponent
+          ),
+        },
     ],
   },
   {
