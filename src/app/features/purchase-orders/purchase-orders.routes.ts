@@ -35,10 +35,24 @@ export const PURCHASE_ORDERS_ROUTES: Routes = [
       ),
   },
   {
-    path:"quotation",
+    path: "detail/:id",
+    loadComponent: () =>
+      import("./components/po-detail/po-detail.component").then(
+        (m) => m.PoDetailComponent
+      ),
+  },
+  {
+    path: "quotation",
     loadComponent: () =>
       import("./components/quotations/quotations.component").then(
         (m) => m.QuotationsComponent
+      ),
+  },
+  {
+    path: ":id",
+    loadComponent: () =>
+      import("./components/po-detail/po-detail.component").then(
+        (m) => m.PoDetailComponent
       ),
   },
  

@@ -2783,6 +2783,7 @@
     "STANDARD_VAT": "Standard VAT (15.00%)",
     "FREIGHT_INCLUDED": "Logistics Freight Included",
     "GRAND_TOTAL_SAR": "Grand Total (SAR)",
+    "FINANCIAL_SUMMARY": "Financial Summary",
     "GENERATE_GRN": "Generate GRN",
     "ZATCA_XML": "ZATCA XML",
     "MORE_OPTIONS": "More Options",
