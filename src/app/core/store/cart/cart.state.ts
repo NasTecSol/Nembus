@@ -130,7 +130,12 @@ updateItem(ctx: StateContext<CartStateModel>, action: UpdateItem) {
         const state = ctx.getState();
         const items = [...state.items];
         const existingIndex = items.findIndex(
-            (i) => i.id === action.payload.id
+            (i) => i.id === action.payload.id ||
+            (Boolean(action.payload.menuItemId) &&
+             i.menuItemId === action.payload.menuItemId &&
+             JSON.stringify(i.selectedModifiers || []) === JSON.stringify(action.payload.selectedModifiers || []) &&
+             JSON.stringify(i.selectedComboComponents || []) === JSON.stringify(action.payload.selectedComboComponents || []) &&
+             (i.notes || '').trim() === (action.payload.notes || '').trim())
         );
 
         if (existingIndex > -1) {

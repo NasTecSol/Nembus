@@ -69,7 +69,27 @@ export class RestaurantOrderState {
   @Action(AddRestaurantItem)
   addItem(ctx: StateContext<RestaurantOrderStateModel>, action: AddRestaurantItem) {
     const state = ctx.getState();
-    const items = [...state.items, action.payload];
+    const items = [...state.items];
+    const existingIndex = items.findIndex(i =>
+      i.id === action.payload.id ||
+      (i.menuItemId === action.payload.menuItemId &&
+       JSON.stringify(i.selectedModifiers || []) === JSON.stringify(action.payload.selectedModifiers || []) &&
+       JSON.stringify(i.selectedComboComponents || []) === JSON.stringify(action.payload.selectedComboComponents || []) &&
+       (i.notes || '').trim() === (action.payload.notes || '').trim())
+    );
+
+    if (existingIndex > -1) {
+      const existing = items[existingIndex];
+      const newQty = existing.quantity + action.payload.quantity;
+      items[existingIndex] = {
+        ...existing,
+        quantity: newQty,
+        subtotal: existing.unitPrice * newQty
+      };
+    } else {
+      items.push(action.payload);
+    }
+
     this.recalculateAndPatch(ctx, items, state.discountPercentage);
   }
 

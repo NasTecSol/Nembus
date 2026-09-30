@@ -459,10 +459,71 @@ export class ProductService {
     );
   }
 
+  /**
+   * Lookup product barcode directly via GET /api/product-barcodes/lookup/{barcode}
+   * Returns raw barcode metadata.
+   */
+  async lookupProductByBarcode(barcode: string): Promise<any> {
+    const cleanBarcode = (barcode || '').trim();
+    if (!cleanBarcode) return null;
+
+    try {
+      const url = `${this.apiUrl}/api/product-barcodes/lookup/${encodeURIComponent(cleanBarcode)}`;
+      const res = await firstValueFrom(this.http.get<any>(url));
+      return res?.data ?? res;
+    } catch (e) {
+      console.warn(`Barcode lookup for ${cleanBarcode} returned error:`, e);
+      return null;
+    }
+  }
+
+  /**
+   * Search and return the full product with complete store pricing, packages,
+   * stock, and taxes directly from the backend database across all products.
+   * Single call: GET /api/pos/stores/{store_id}/products/search?q={barcode}&limit=1
+   */
+  async getFullProductByBarcode(barcode: string, storeId?: number): Promise<Product | null> {
+    const cleanBarcode = (barcode || '').trim();
+    if (!cleanBarcode) return null;
+
+    try {
+      let targetStoreId: number;
+      try {
+        targetStoreId = storeId ?? this.getStoreId();
+      } catch {
+        targetStoreId = 1;
+      }
+
+      const url = `${this.apiUrl}/api/pos/stores/${targetStoreId}/products/search?q=${encodeURIComponent(cleanBarcode)}&limit=1`;
+      console.log('🔵 Searching complete product by barcode from backend:', cleanBarcode);
+      const res = await firstValueFrom(this.http.get<any>(url));
+
+      const rawProduct = res?.data?.[0] ?? (Array.isArray(res?.data) ? res.data[0] : res?.data);
+      if (rawProduct && (rawProduct.product_id || rawProduct.id)) {
+        return this.transformProduct(rawProduct, 0);
+      }
+    } catch (e) {
+      console.error('Error searching product by barcode in backend:', e);
+    }
+    return null;
+  }
+
+  /**
+   * Single-call backend search by barcode/SKU across the entire product catalog.
+   */
   async searchProductByBarcode(barcode: string): Promise<any> {
     try {
-      const storeId = this.getStoreId();
-      const url = `${this.apiUrl}/api/pos/stores/${storeId}/products/search?q=${barcode}&limit=1`;
+      const cleanBarcode = (barcode || '').trim();
+      if (!cleanBarcode) return null;
+
+      let storeId: number;
+      try {
+        storeId = this.getStoreId();
+      } catch {
+        storeId = 1;
+      }
+
+      const url = `${this.apiUrl}/api/pos/stores/${storeId}/products/search?q=${encodeURIComponent(cleanBarcode)}&limit=1`;
       const res = await firstValueFrom(this.http.get<any>(url));
       if (res && res.data && res.data.length > 0) {
         return { data: res.data[0] };

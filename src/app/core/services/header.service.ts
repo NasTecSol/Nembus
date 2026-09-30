@@ -44,6 +44,9 @@ export class HeaderService {
     if (path.includes('/bills')) {
       return 'bills';
     }
+    if (path.includes('/kitchen-orders') || path.includes('/active-orders')) {
+      return 'kitchen';
+    }
     if (path.includes('/cashcollection')) {
       return 'cashcollection';
     }

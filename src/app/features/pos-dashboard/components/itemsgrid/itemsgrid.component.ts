@@ -448,20 +448,37 @@ getCategoryEmoji(code: string): string {
     }
 
     private async handleSearchSubmit(rawQuery: string): Promise<void> {
-        const query = (rawQuery || '').trim().toLowerCase();
+        const query = (rawQuery || '').trim();
+        const queryLower = query.toLowerCase();
         if (!query) {
             this.headerService.requestSearchFocus();
             return;
         }
 
-        const matchedProduct = this.products.find((product) => {
+        let matchedProduct = this.products.find((product) => {
             const productBarcode = String(product.barcode || '').toLowerCase();
             const packageBarcodes = (product.packages || [])
                 .flatMap((pkg) => pkg.barcodes || [])
                 .map((barcode) => String(barcode).toLowerCase());
 
-            return productBarcode === query || packageBarcodes.includes(query);
+            return productBarcode === queryLower || packageBarcodes.includes(queryLower);
         });
+
+        // If not found in loaded products, look up via /api/product-barcodes/lookup/{barcode}
+        if (!matchedProduct) {
+            try {
+                const fetched = await this.productService.getFullProductByBarcode(query);
+                if (fetched) {
+                    matchedProduct = fetched;
+                    if (!this.products.some(p => p.id === matchedProduct!.id)) {
+                        this.products.unshift(matchedProduct);
+                        this.applySearchFilter();
+                    }
+                }
+            } catch (err) {
+                console.error('Error during barcode lookup on search submit:', err);
+            }
+        }
 
         // Always reset and refocus to prepare for the next scanner read.
         this.headerService.setSearchQuery('');
@@ -968,9 +985,9 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
             return;
         }
 
-        const matchedProduct = this.products.find((p) => p.id === product.id);
+        const matchedProduct = this.products.find((p) => p.id === product.id) || product;
 
-        if (matchedProduct && matchedProduct.stockQuantity > 0) {
+        if (matchedProduct && (matchedProduct.stockQuantity > 0 || matchedProduct.stockQuantity === undefined)) {
             if (matchedProduct.packages && matchedProduct.packages.length > 0) {
                 const defaultPackage = matchedProduct.packages[0];
                 await this.addToCartWithPackage(matchedProduct, defaultPackage, defaultPackage.min_quantity);

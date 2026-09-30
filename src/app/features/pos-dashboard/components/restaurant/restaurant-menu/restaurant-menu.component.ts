@@ -5,12 +5,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { ToastrService } from 'ngx-toastr';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
-import { RestaurantApiService, MenuCategory, MenuItem, MenuItemModifier } from '../../../../../core/services/restaurant-api.service';
+import { RestaurantApiService, MenuCategory, MenuItem, MenuItemModifier, MenuModifierGroup, ComboComponent, MenuItemDetails } from '../../../../../core/services/restaurant-api.service';
 import { StoreService } from '../../../../../core/services/store.service';
 import { ModifierSheetComponent } from '../modifier-sheet/modifier-sheet.component';
 import { RestaurantOrderPanelComponent } from '../restaurant-order-panel/restaurant-order-panel.component';
 import { AddRestaurantItem, SetOrderType } from '../../../../../core/store/restaurant/restaurant-order.actions';
-import { SelectedModifier, RestaurantCartItem } from '../../../../../core/store/restaurant/restaurant-order.model';
+import { SelectedModifier, RestaurantCartItem, SelectedComboComponent } from '../../../../../core/store/restaurant/restaurant-order.model';
 import { CartUIService } from '../../../../../core/services/cart-ui.service';
 import { CartApiService } from '../../../../../core/services/cart-api.service';
 import { CashierSessionService } from '../../../../../core/services/cashier-session.service';
@@ -36,7 +36,9 @@ export class RestaurantMenuComponent implements OnInit {
 
   // Modifier sheet state
   public showModifierSheet: boolean = false;
-  public selectedItemForModifiers: MenuItem | null = null;
+  public selectedItemForModifiers: MenuItemDetails | MenuItem | null = null;
+  public itemModifierGroups: MenuModifierGroup[] = [];
+  public itemComboComponents: ComboComponent[] = [];
   public itemModifiers: MenuItemModifier[] = [];
 
   constructor(
@@ -150,6 +152,64 @@ export class RestaurantMenuComponent implements OnInit {
       }
     }
 
+    // Check if identical item already exists in current order/cart
+    const currentOrder = this.store.selectSnapshot(RestaurantOrderState.selectOrder);
+    const existingRestaurantItem = currentOrder?.items?.find(i =>
+      i.menuItemId === cartItem.menuItemId &&
+      JSON.stringify(i.selectedModifiers || []) === JSON.stringify(cartItem.selectedModifiers || []) &&
+      JSON.stringify(i.selectedComboComponents || []) === JSON.stringify(cartItem.selectedComboComponents || []) &&
+      (i.notes || '').trim() === (cartItem.notes || '').trim()
+    );
+
+    const currentCart = this.store.selectSnapshot(CartState.selectCart);
+    const existingCartItem = currentCart?.items?.find(i =>
+      (existingRestaurantItem && i.id === existingRestaurantItem.id) ||
+      (i.menuItemId === cartItem.menuItemId &&
+       JSON.stringify(i.selectedModifiers || []) === JSON.stringify(cartItem.selectedModifiers || []) &&
+       JSON.stringify(i.selectedComboComponents || []) === JSON.stringify(cartItem.selectedComboComponents || []) &&
+       (i.notes || '').trim() === (cartItem.notes || '').trim())
+    );
+
+    if (existingRestaurantItem || existingCartItem) {
+      const targetId = existingRestaurantItem?.id || existingCartItem?.id;
+      const cartItemId = existingRestaurantItem?.cartItemId || existingCartItem?.cartItemId;
+      const addQty = cartItem.quantity || 1;
+
+      // Update backend via delta_quantity
+      if (cartId && cartItemId) {
+        try {
+          await this.cartApi.updateCartItemQuantity(cartItemId, addQty);
+          this.cartApi.scheduleCartRefresh(cartId, this.store);
+        } catch (err: any) {
+          console.error('❌ Failed to update item quantity in cart API:', err);
+        }
+      }
+
+      // Update both NGXS states
+      this.store.dispatch(new AddRestaurantItem({
+        ...cartItem,
+        id: targetId,
+        cartItemId: cartItemId || undefined,
+        quantity: addQty
+      }));
+
+      this.store.dispatch(new AddItem({
+        id: targetId,
+        name: cartItem.name,
+        price: cartItem.unitPrice,
+        quantity: addQty,
+        cartItemId: cartItemId || undefined,
+        selectedModifiers: cartItem.selectedModifiers,
+        selectedComboComponents: cartItem.selectedComboComponents,
+        notes: cartItem.notes,
+        menuItemId: cartItem.menuItemId
+      }));
+
+      this.cartUIService.showCart();
+      this.toasty.success(this.translate.instant('POS.TOAST.ADDED_TO_CART', { quantity: addQty, uom: 'Item', variant: '' }));
+      return;
+    }
+
     let backendItemId: string | null = null;
     if (cartId) {
       try {
@@ -182,6 +242,7 @@ export class RestaurantMenuComponent implements OnInit {
       quantity: finalCartItem.quantity,
       cartItemId: finalCartItem.cartItemId,
       selectedModifiers: finalCartItem.selectedModifiers,
+      selectedComboComponents: finalCartItem.selectedComboComponents,
       notes: finalCartItem.notes,
       menuItemId: finalCartItem.menuItemId
     }));
@@ -215,18 +276,25 @@ export class RestaurantMenuComponent implements OnInit {
       notes: ''
     };
 
-    // If item explicitly has 0 active modifiers, bypass API call & add directly to cart
-    if (item.active_modifier_count === 0 || (item.modifiers && item.modifiers.length === 0)) {
+    // If item explicitly has 0 active modifiers and is standard item without combos, fast-path
+    if (item.item_type !== 'combo' && (item.active_modifier_count === 0 || (item.modifiers && item.modifiers.length === 0))) {
       this.addRestaurantItemToCart(cartItem, item);
       return;
     }
 
-    // Only fetch modifiers from API if item might have active modifiers
-    this.restaurantApi.getItemModifiers(itemId).subscribe({
-      next: (mods: MenuItemModifier[]) => {
-        if (mods && mods.length > 0) {
+    // Use the old call of modifier (GET /api/restaurant/menu-items/{item_id}/modifiers)
+    // then fetch group details via GET /api/restaurant/menu-modifier-groups/{id}
+    this.restaurantApi.getItemModifiersWithGroupDetails(itemId, this.storeId).subscribe({
+      next: (result) => {
+        const hasModGroups = result.groups && result.groups.some(g => g.modifiers && g.modifiers.length > 0);
+        const hasCombos = result.combo_components && result.combo_components.length > 0;
+        const hasFlatMods = result.modifiers && result.modifiers.length > 0;
+
+        if (hasModGroups || hasCombos || hasFlatMods) {
           this.selectedItemForModifiers = item;
-          this.itemModifiers = mods;
+          this.itemModifierGroups = result.groups || [];
+          this.itemComboComponents = result.combo_components || [];
+          this.itemModifiers = result.modifiers || [];
           this.showModifierSheet = true;
         } else {
           this.addRestaurantItemToCart(cartItem, item);
@@ -241,6 +309,7 @@ export class RestaurantMenuComponent implements OnInit {
   onModifierConfirmed(event: {
     item: MenuItem;
     selectedModifiers: SelectedModifier[];
+    selectedComboComponents?: SelectedComboComponent[];
     quantity: number;
     notes: string;
     unitPrice: number;
@@ -258,17 +327,24 @@ export class RestaurantMenuComponent implements OnInit {
       unitPrice: event.unitPrice,
       subtotal: event.subtotal,
       selectedModifiers: event.selectedModifiers,
+      selectedComboComponents: event.selectedComboComponents,
       notes: event.notes
     };
 
     this.addRestaurantItemToCart(cartItem, event.item);
     this.showModifierSheet = false;
     this.selectedItemForModifiers = null;
+    this.itemModifierGroups = [];
+    this.itemComboComponents = [];
+    this.itemModifiers = [];
   }
 
   onModifierCancelled(): void {
     this.showModifierSheet = false;
     this.selectedItemForModifiers = null;
+    this.itemModifierGroups = [];
+    this.itemComboComponents = [];
+    this.itemModifiers = [];
   }
 
   toggleCart(): void {

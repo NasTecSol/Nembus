@@ -200,10 +200,11 @@ export class BillSidebarComponent implements OnChanges {
         return Math.max(0, Number((total - refunded).toFixed(2)));
     }
 
-    formatAmount(amount: number): string {
+    formatAmount(amount: any): string {
+        const num = parseFloat(amount ?? 0) || 0;
         const isAr = this.translate.currentLang === 'ar';
         const currency = isAr ? 'ر.س' : 'SAR';
-        return `${(amount ?? 0).toFixed(2)} ${currency}`;
+        return `${num.toFixed(2)} ${currency}`;
     }
 
     formatDate(dateStr: string): string {

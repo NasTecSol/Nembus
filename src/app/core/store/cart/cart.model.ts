@@ -15,6 +15,7 @@ export interface CartItem {
 
     // Optional restaurant metadata
     selectedModifiers?: Array<{ id: number; name: string; priceAdjustment: number }>;
+    selectedComboComponents?: any[];
     notes?: string;
     menuItemId?: number;
     preparationTimeMin?: number;

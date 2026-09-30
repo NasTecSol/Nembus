@@ -29,6 +29,8 @@ import { NavMenuItem, NavPermissionService } from '../../../core/services/nav-pe
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
 import { RestaurantOrderState } from '../../../core/store/restaurant/restaurant-order.state';
+import { KitchenDisplayService } from '../../../core/services/kitchen-display.service';
+import { CustomerDisplayService } from '../../../core/services/customer-display.service';
 
 @Component({
   selector: 'app-header',
@@ -87,6 +89,8 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     private translateService: TranslateService,
     private deviceConfig: DeviceConfigService,
     private toasty: ToastrService,
+    private kitchenDisplayService: KitchenDisplayService,
+    private customerDisplayService: CustomerDisplayService,
     @Inject(DOCUMENT) private document: Document
   ) {}
 
@@ -325,6 +329,14 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.isDropdownOpen = false;
   }
 
+  openKitchenDisplay(): void {
+    this.kitchenDisplayService.openKitchenDisplay();
+  }
+
+  openCustomerDisplay(): void {
+    this.customerDisplayService.openCustomerDisplay();
+  }
+
   openCheckPricingModal(): void {
     this.headerService.requestOpenCheckPricingModal();
   }
@@ -390,6 +402,8 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
       this.focusSearchInput(true);
     } else if (cleanUrl.includes('/bills')) {
       this.headerService.setActiveTab('bills');
+    } else if (cleanUrl.includes('/kitchen-orders') || cleanUrl.includes('/active-orders')) {
+      this.headerService.setActiveTab('kitchen');
     } else if (cleanUrl.includes('/cashcollection')) {
       this.headerService.setActiveTab('cashcollection');
     } else if (cleanUrl.includes('/fingerprint')) {
