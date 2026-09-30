@@ -90,10 +90,10 @@
                   </div>
                 </td>
                 <td class="px-4 py-3.5 text-xs text-slate-500">
-                  {{ formatDate(txn.transaction_date) }}
+                  {{ formatDate(txn.transaction_date || txn.created_at) }}
                 </td>
                 <td class="px-4 py-3.5 text-xs text-center text-slate-700">
-                  {{ txn.lines.length }}
+                  {{ txn.lines.length || 0 }}
                 </td>
                 <td class="px-5 py-3.5">
                   <span [ngClass]="{

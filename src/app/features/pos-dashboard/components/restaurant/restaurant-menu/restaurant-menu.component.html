@@ -129,7 +129,9 @@
 <app-modifier-sheet
   [isVisible]="showModifierSheet"
   [item]="selectedItemForModifiers"
-  [modifiers]="itemModifiers"
+  [modifierGroups]="itemModifierGroups"
+  [comboComponents]="itemComboComponents"
+  [flatModifiers]="itemModifiers"
   (confirmed)="onModifierConfirmed($event)"
   (cancelled)="onModifierCancelled()">
 </app-modifier-sheet>

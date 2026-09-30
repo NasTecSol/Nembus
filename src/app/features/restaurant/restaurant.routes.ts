@@ -29,8 +29,13 @@ export const RESTAURANT_ROUTES: Routes = [
     component: TableManagementComponent,
   },
   {
-    path: "dining/actve-orders",
+    path: "dining/active-orders",
     component: ActiveOrdersComponent,
+  },
+  {
+    path: "dining/actve-orders",
+    redirectTo: "dining/active-orders",
+    pathMatch: "full"
   },
   {
     path: "kitchen",

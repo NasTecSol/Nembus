@@ -26,6 +26,22 @@
                 </a>
               </li>
 
+              <!-- Customer Facing Display -->
+              <li>
+                <a (click)="openCustomerDisplay(); isDropdownOpen = false" class="cursor-pointer">
+                  <i class="fas fa-desktop text-primary"></i>
+                  <span>{{ 'POS.HEADER.CUSTOMER_DISPLAY' | translate }}</span>
+                </a>
+              </li>
+
+              <!-- Kitchen Display Window — in restaurant mode -->
+              <li *ngIf="isRestaurantMode">
+                <a (click)="openKitchenDisplay(); isDropdownOpen = false" class="cursor-pointer">
+                  <i class="fas fa-tv text-primary"></i>
+                  <span>{{ 'POS.HEADER.KITCHEN_DISPLAY' | translate }}</span>
+                </a>
+              </li>
+
               <!-- Cash Collection — gated by CASH_REGISTER permission -->
               <li *ngIf="canAccessCashRegister">
                 <a routerLink="/dashboard/cashcollection" (click)="setActiveTab('cashcollection'); isDropdownOpen = false">
@@ -107,6 +123,18 @@
         <span class="hidden min-[981px]:inline">{{ 'POS.HEADER.CHECK_PRICING' | translate }}</span>
       </button>
 
+      <!-- Kitchen Display Button (Restaurant Mode) -->
+      <button
+        *ngIf="isRestaurantMode"
+        type="button"
+        class="h-9 sm:h-9.5 px-2.5 shrink-0 flex items-center justify-center gap-1.5 rounded-lg border text-xs sm:text-sm font-medium transition-colors shadow-sm bg-secondary text-slate-gray border-primary/20 hover:bg-secondary/80"
+        (click)="openKitchenDisplay()"
+        [title]="'POS.HEADER.KITCHEN_DISPLAY' | translate"
+      >
+        <i class="fas fa-tv text-sm text-primary"></i>
+        <span class="hidden min-[981px]:inline">{{ 'POS.HEADER.KITCHEN_DISPLAY' | translate }}</span>
+      </button>
+
       <!-- Item View Switcher (only when user can access items and not in restaurant mode) -->
       <div
         *ngIf="canAccessItems && !isDashboardHomeRoute && activeTab === 'items' && !isRestaurantMode"
@@ -161,6 +189,7 @@
         >
           <span>{{ isRestaurantMode ? ('POS.HEADER.MENU' | translate) : ('POS.HEADER.ITEMS' | translate) }}</span>
         </a>
+
 
         <!-- Bills Tab -->
         <a

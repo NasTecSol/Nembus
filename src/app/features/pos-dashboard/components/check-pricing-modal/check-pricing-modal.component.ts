@@ -100,15 +100,15 @@ export class CheckPricingModalComponent implements OnInit, OnChanges {
 
       if (exactMatch) {
         this.selectProduct(exactMatch);
-      } else if (localMatches.length > 0) {
+      } else if (localMatches.length > 0 && isNaN(Number(query))) {
         this.searchResults = localMatches;
       } else {
-        // 2. API search fallback (for newly added items or items not in the locally preloaded list)
-        const apiRes = await this.productService.searchProductByBarcode(this.searchQuery);
-        const prodData = apiRes?.data ?? apiRes;
-        if (prodData && (prodData.product_id || prodData.id)) {
-          const transformed = this.transformBackendProduct(prodData);
-          this.selectProduct(transformed);
+        // 2. Single backend search across all 16,000+ products in the database
+        const fullProduct = await this.productService.getFullProductByBarcode(this.searchQuery.trim());
+        if (fullProduct) {
+          this.selectProduct(fullProduct);
+        } else if (localMatches.length > 0) {
+          this.searchResults = localMatches;
         } else {
           this.notFound = true;
         }

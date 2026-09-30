@@ -4,6 +4,17 @@ export interface SelectedModifier {
   id: number;
   name: string;
   priceAdjustment: number;
+  groupName?: string;
+  groupId?: number;
+}
+
+export interface SelectedComboComponent {
+  componentId: number;
+  menuItemId: number;
+  name: string;
+  groupName: string;
+  priceAdjustment: number;
+  selectedModifiers?: SelectedModifier[];
 }
 
 export interface RestaurantCartItem {
@@ -15,6 +26,7 @@ export interface RestaurantCartItem {
   unitPrice: number; // basePrice + modifiers total
   subtotal: number; // unitPrice * quantity
   selectedModifiers: SelectedModifier[];
+  selectedComboComponents?: SelectedComboComponent[];
   notes?: string;
   status?: string; // 'pending', 'confirmed', 'preparing', 'ready', 'served'
   backendLineId?: number;

@@ -39,7 +39,14 @@ export class BillsListComponent implements OnInit {
                 this.errorMessage = this.translate.instant('POS.BILLS.NO_CASHIER_ERROR');
                 return;
             }
-            this.transactions = await this.posTransactionService.getTransactionsByCashierSession(cashierId);
+            const data = await this.posTransactionService.getTransactionsByCashierSession(cashierId);
+            this.transactions = (data || []).map(t => ({
+                ...t,
+                lines: t.lines || []
+            }));
+            if (this.transactions.length > 0 && !this.selectedBill) {
+                this.selectBill(this.transactions[0]);
+            }
         } catch (err: any) {
             console.error('❌ Failed to load transactions:', err);
             this.errorMessage = this.translate.instant('POS.BILLS.LOAD_ERROR');
@@ -53,10 +60,11 @@ export class BillsListComponent implements OnInit {
         this.selectedBill = transaction;
     }
 
-    formatAmount(amount: number): string {
+    formatAmount(amount: any): string {
+        const num = parseFloat(amount ?? 0) || 0;
         const isAr = this.translate.currentLang === 'ar';
         const currency = isAr ? 'ر.س' : 'SAR';
-        return `${(amount ?? 0).toFixed(2)} ${currency}`;
+        return `${num.toFixed(2)} ${currency}`;
     }
 
     formatDate(dateStr: string): string {

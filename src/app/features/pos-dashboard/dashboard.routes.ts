@@ -44,6 +44,20 @@ export const POS_DASHBOARD_ROUTES: Routes = [
       ),
   },
   {
+    path: "kitchen-orders",
+    loadComponent: () =>
+      import("../restaurant/components/active-orders/active-orders.component").then(
+        (m) => m.ActiveOrdersComponent
+      ),
+  },
+  {
+    path: "active-orders",
+    loadComponent: () =>
+      import("../restaurant/components/active-orders/active-orders.component").then(
+        (m) => m.ActiveOrdersComponent
+      ),
+  },
+  {
     path: "bills",
     loadChildren: () =>
       import("./bills/bills.module").then((m) => m.BillsModule),

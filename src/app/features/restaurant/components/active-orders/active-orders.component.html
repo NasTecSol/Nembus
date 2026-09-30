@@ -1,188 +1,504 @@
-<section class="space-y-6 px-2 md:px-6 py-4">
-  <!-- Header Section -->
-  <div class="flex flex-col justify-between sm:flex-row sm:items-center">
-    <div>
-      <h2 class="text-2xl font-bold tracking-tight text-[var(--color-primary)]">
-        {{ "RESTAURANT.ORDERS.TITLE" | translate }}
-      </h2>
-      <p class="text-[var(--color-gray)] text-sm mt-1">
-        {{ "RESTAURANT.ORDERS.SUBTITLE" | translate }}
-      </p>
+<div class="min-h-screen bg-[#f8fafc] text-gray-800 flex flex-col font-sans select-none">
+  <!-- Top KDS Control Bar - Clean Theme matching POS Header -->
+  <header class="bg-white border-b border-gray-200 px-4 sm:px-6 py-3 flex items-center justify-between shadow-xs shrink-0">
+    <!-- Brand / Store Info -->
+    <div class="flex items-center gap-3">
+      <div class="h-10 w-10 rounded-xl bg-primary flex items-center justify-center text-white shadow-sm">
+        <i class="fas fa-utensils text-base"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base sm:text-lg font-bold text-gray-900 tracking-tight leading-tight">{{ storeName }}</h1>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+            KDS LIVE
+          </span>
+        </div>
+        <p class="text-xs text-gray-500 font-medium">Kitchen Display System &bull; Store #{{ storeId }}</p>
+      </div>
     </div>
-  </div>
 
-  <!-- Kanban Board Grid -->
-  <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
-    <!-- PENDING COLUMN -->
-    <div class="bg-slate-50 p-4 rounded-2xl flex flex-col min-h-[500px]">
-      <div class="flex items-center justify-between mb-4 px-2">
-        <h3 class="font-bold text-slate-800 text-sm uppercase tracking-wider flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
-          {{ "RESTAURANT.ORDERS.PENDING" | translate }}
-        </h3>
-        <span class="bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full text-xs font-bold">
+    <!-- Center Active Orders Summary Counter & Clock -->
+    <div class="hidden md:flex items-center gap-3">
+      <div class="flex items-center gap-2 bg-gray-50 px-3.5 py-1.5 rounded-xl border border-gray-200">
+        <span class="text-xs text-gray-500 font-semibold uppercase tracking-wider">Active Tickets:</span>
+        <span class="text-sm font-black text-primary">{{ orders.length }}</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-gray-50 px-3.5 py-1.5 rounded-xl border border-gray-200">
+        <i class="far fa-clock text-gray-500 text-xs"></i>
+        <span class="text-sm font-mono font-bold text-gray-800">
+          {{ currentTime | date:'HH:mm:ss' }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Right Controls: Sound Toggle, Refresh, Fullscreen -->
+    <div class="flex items-center gap-2">
+      <!-- Sound Mute/Unmute -->
+      <button
+        type="button"
+        (click)="toggleMute()"
+        [title]="isMuted ? 'Unmute Audio Chime' : 'Mute Audio Chime'"
+        class="h-9 px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+        [ngClass]="{
+          'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100': isMuted,
+          'bg-white border-gray-200 text-gray-700 hover:bg-gray-50': !isMuted
+        }"
+      >
+        <i class="fas" [ngClass]="isMuted ? 'fa-volume-mute text-rose-500' : 'fa-volume-up text-primary'"></i>
+        <span class="hidden sm:inline">{{ isMuted ? 'Muted' : 'Sound ON' }}</span>
+      </button>
+
+      <!-- Manual Refresh -->
+      <button
+        type="button"
+        (click)="loadOrders(false)"
+        title="Refresh Tickets"
+        class="h-9 w-9 rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 flex items-center justify-center transition-colors shadow-2xs"
+      >
+        <i class="fas fa-sync-alt text-xs text-gray-600" [class.animate-spin]="isLoading"></i>
+      </button>
+
+      <!-- Fullscreen Toggle -->
+      <button
+        type="button"
+        (click)="toggleFullscreen()"
+        [title]="isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'"
+        class="h-9 px-3.5 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm"
+      >
+        <i class="fas" [ngClass]="isFullscreen ? 'fa-compress' : 'fa-expand'"></i>
+        <span class="hidden sm:inline">{{ isFullscreen ? 'Window' : 'Fullscreen' }}</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Kanban Board Columns Grid -->
+  <main class="flex-1 p-3 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start overflow-hidden">
+
+    <!-- 1. PENDING APPROVAL COLUMN -->
+    <div class="bg-slate-100/70 border border-gray-200 rounded-2xl flex flex-col max-h-[calc(100vh-86px)] overflow-hidden shadow-2xs">
+      <div class="px-4 py-3 bg-amber-50/80 border-b border-amber-200/70 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+          <h2 class="font-extrabold text-xs tracking-wider uppercase text-amber-900">
+            {{ "RESTAURANT.ORDERS.PENDING" | translate }}
+          </h2>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-800 border border-amber-200">
           {{ getOrdersByStatus('PENDING').length }}
         </span>
       </div>
-      
-      <div class="space-y-4 overflow-y-auto flex-1 pb-4">
+
+      <div class="p-3 space-y-3 overflow-y-auto flex-1 custom-scrollbar">
         @for (order of getOrdersByStatus('PENDING'); track order.id) {
-          <div class="bg-white border border-slate-100 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between border-b border-slate-50 pb-2 mb-2">
-              <span class="font-bold text-slate-800 text-sm">{{ order.table }}</span>
-              <span class="text-xs text-slate-500 font-semibold">{{ order.id }}</span>
-            </div>
-            
-            <p class="text-sm font-semibold text-slate-700 leading-relaxed">{{ order.items }}</p>
-            
-            <div class="mt-4 pt-3 border-t border-slate-50 flex items-center justify-between">
-              <div class="text-[10px] font-bold text-slate-500">
-                Waitress: {{ order.waiter }}
+          <div class="bg-white border-l-4 border-l-amber-500 border border-gray-200 rounded-xl p-3.5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-3">
+            <div>
+              <!-- Ticket Header -->
+              <div class="flex items-center justify-between border-b border-gray-100 pb-2 mb-2">
+                @if (order.isTakeaway) {
+                  <span class="font-bold text-xs text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md flex items-center gap-1.5">
+                    <i class="fas fa-box-open text-xs"></i> Takeaway
+                  </span>
+                } @else {
+                  <span class="font-bold text-sm text-gray-900 flex items-center gap-1.5">
+                    <i class="fas fa-chair text-primary text-xs"></i>
+                    {{ order.table }}
+                  </span>
+                }
+                <span class="text-xs font-mono font-bold text-gray-500 bg-gray-50 border border-gray-200 px-2 py-0.5 rounded-md">
+                  {{ order.id }}
+                </span>
               </div>
-              <span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
-                <span class="material-icons text-sm">schedule</span>
-                {{ order.elapsedTime }} min
-              </span>
+
+              <!-- Order Special Instructions / Notes -->
+              @if (order.orderNote) {
+                <div class="mb-2 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg flex items-start gap-1.5">
+                  <i class="fas fa-sticky-note text-amber-600 mt-0.5 text-xs shrink-0"></i>
+                  <span><span class="font-bold">Order Note:</span> {{ order.orderNote }}</span>
+                </div>
+              }
+
+              <!-- Items Breakdown -->
+              <div class="space-y-2 my-2">
+                @for (item of order.parsedItems; track $index) {
+                  <div class="bg-gray-50/70 p-2.5 rounded-lg border border-gray-100">
+                    <div class="flex items-start justify-between gap-1 text-sm font-bold text-gray-800">
+                      <span>{{ item.name }}</span>
+                      <span class="px-1.5 py-0.5 rounded bg-primary/10 text-primary text-xs font-black shrink-0">
+                        &times;{{ item.quantity }}
+                      </span>
+                    </div>
+
+                    <!-- Modifiers / Toppings -->
+                    @if (item.modifiers && item.modifiers.length > 0) {
+                      <div class="flex flex-wrap gap-1 mt-1.5">
+                        @for (mod of item.modifiers; track mod) {
+                          <span class="text-[11px] font-semibold bg-white text-gray-700 border border-gray-200 px-1.5 py-0.5 rounded-md shadow-2xs">
+                            + {{ mod }}
+                          </span>
+                        }
+                      </div>
+                    }
+
+                    <!-- Chef Special Notes -->
+                    @if (item.notes) {
+                      <div class="mt-1 text-[11px] font-semibold text-rose-700 italic flex items-center gap-1 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+                        <i class="fas fa-exclamation-circle text-[10px]"></i>
+                        {{ item.notes }}
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
             </div>
 
-            <!-- Card Actions -->
-            <div class="mt-4 flex gap-2 justify-end">
-              <button (click)="cancelOrder(order)" class="px-2.5 py-1 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors">
-                Cancel
-              </button>
-              <button (click)="advanceStage(order)" class="px-2.5 py-1 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors">
-                Accept
-              </button>
+            <!-- Ticket Footer & Action Buttons -->
+            <div class="pt-2 border-t border-gray-100">
+              <div class="flex items-center justify-between text-xs text-gray-500 mb-2.5">
+                <span class="truncate flex items-center gap-1">
+                  <i class="fas fa-user-circle text-gray-400"></i>
+                  {{ order.waiter }}
+                </span>
+                <span class="px-2 py-0.5 rounded-md border text-xs font-bold flex items-center gap-1"
+                  [ngClass]="getElapsedBadgeClass(order.elapsedTime)"
+                >
+                  <i class="far fa-clock text-[10px]"></i>
+                  {{ formatElapsedTime(order) }}
+                </span>
+              </div>
+
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  (click)="cancelOrder(order)"
+                  class="flex-1 py-1.5 text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  (click)="advanceStage(order)"
+                  class="flex-2 py-1.5 text-xs font-bold text-white bg-primary hover:bg-primary/90 rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5"
+                >
+                  <i class="fas fa-fire-burner text-xs"></i>
+                  Start Prep
+                </button>
+              </div>
             </div>
+          </div>
+        }
+        @if (getOrdersByStatus('PENDING').length === 0) {
+          <div class="h-40 flex flex-col items-center justify-center text-gray-400 text-xs font-medium">
+            <i class="fas fa-check-circle text-2xl mb-1 text-gray-300"></i>
+            No pending tickets
           </div>
         }
       </div>
     </div>
 
-    <!-- PREPARING COLUMN -->
-    <div class="bg-indigo-50/40 p-4 rounded-2xl flex flex-col min-h-[500px]">
-      <div class="flex items-center justify-between mb-4 px-2">
-        <h3 class="font-bold text-indigo-800 text-sm uppercase tracking-wider flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-pulse"></span>
-          {{ "RESTAURANT.ORDERS.PREPARING" | translate }}
-        </h3>
-        <span class="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full text-xs font-bold">
+    <!-- 2. IN PREPARATION COLUMN -->
+    <div class="bg-slate-100/70 border border-gray-200 rounded-2xl flex flex-col max-h-[calc(100vh-86px)] overflow-hidden shadow-2xs">
+      <div class="px-4 py-3 bg-blue-50/80 border-b border-blue-200/70 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse"></span>
+          <h2 class="font-extrabold text-xs tracking-wider uppercase text-blue-900">
+            {{ "RESTAURANT.ORDERS.PREPARING" | translate }}
+          </h2>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-blue-100 text-blue-800 border border-blue-200">
           {{ getOrdersByStatus('PREPARING').length }}
         </span>
       </div>
 
-      <div class="space-y-4 overflow-y-auto flex-1 pb-4">
+      <div class="p-3 space-y-3 overflow-y-auto flex-1 custom-scrollbar">
         @for (order of getOrdersByStatus('PREPARING'); track order.id) {
-          <div class="bg-white border border-indigo-100 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between border-b border-slate-50 pb-2 mb-2">
-              <span class="font-bold text-slate-800 text-sm">{{ order.table }}</span>
-              <span class="text-xs text-slate-500 font-semibold">{{ order.id }}</span>
-            </div>
-
-            <p class="text-sm font-semibold text-slate-700 leading-relaxed">{{ order.items }}</p>
-
-            <div class="mt-4 pt-3 border-t border-slate-50 flex items-center justify-between">
-              <div class="text-[10px] font-bold text-slate-500">
-                Waiter: {{ order.waiter }}
+          <div class="bg-white border-l-4 border-l-blue-600 border border-gray-200 rounded-xl p-3.5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-3">
+            <div>
+              <!-- Ticket Header -->
+              <div class="flex items-center justify-between border-b border-gray-100 pb-2 mb-2">
+                @if (order.isTakeaway) {
+                  <span class="font-bold text-xs text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md flex items-center gap-1.5">
+                    <i class="fas fa-box-open text-xs"></i> Takeaway
+                  </span>
+                } @else {
+                  <span class="font-bold text-sm text-gray-900 flex items-center gap-1.5">
+                    <i class="fas fa-chair text-primary text-xs"></i>
+                    {{ order.table }}
+                  </span>
+                }
+                <span class="text-xs font-mono font-bold text-gray-500 bg-gray-50 border border-gray-200 px-2 py-0.5 rounded-md">
+                  {{ order.id }}
+                </span>
               </div>
-              <span [class]="order.elapsedTime >= 15 ? 'text-amber-600 font-extrabold bg-amber-50 px-1.5 py-0.5 rounded' : 'text-indigo-600 font-semibold'"
-                    class="inline-flex items-center gap-1 text-xs">
-                <span class="material-icons text-sm">schedule</span>
-                {{ order.elapsedTime }} min
-              </span>
+
+              <!-- Order Special Instructions / Notes -->
+              @if (order.orderNote) {
+                <div class="mb-2 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg flex items-start gap-1.5">
+                  <i class="fas fa-sticky-note text-amber-600 mt-0.5 text-xs shrink-0"></i>
+                  <span><span class="font-bold">Order Note:</span> {{ order.orderNote }}</span>
+                </div>
+              }
+
+              <!-- Items Breakdown -->
+              <div class="space-y-2 my-2">
+                @for (item of order.parsedItems; track $index) {
+                  <div class="bg-gray-50/70 p-2.5 rounded-lg border border-gray-100">
+                    <div class="flex items-start justify-between gap-1 text-sm font-bold text-gray-800">
+                      <span>{{ item.name }}</span>
+                      <span class="px-1.5 py-0.5 rounded bg-primary/10 text-primary text-xs font-black shrink-0">
+                        &times;{{ item.quantity }}
+                      </span>
+                    </div>
+
+                    @if (item.modifiers && item.modifiers.length > 0) {
+                      <div class="flex flex-wrap gap-1 mt-1.5">
+                        @for (mod of item.modifiers; track mod) {
+                          <span class="text-[11px] font-semibold bg-white text-gray-700 border border-gray-200 px-1.5 py-0.5 rounded-md shadow-2xs">
+                            + {{ mod }}
+                          </span>
+                        }
+                      </div>
+                    }
+
+                    @if (item.notes) {
+                      <div class="mt-1 text-[11px] font-semibold text-rose-700 italic flex items-center gap-1 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+                        <i class="fas fa-exclamation-circle text-[10px]"></i>
+                        {{ item.notes }}
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
             </div>
 
-            <!-- Card Actions -->
-            <div class="mt-4 flex gap-2 justify-end">
-              <button (click)="printKOT(order)" title="Print Ticket" class="p-1 text-slate-500 hover:text-slate-700">
-                <span class="material-icons text-lg">print</span>
-              </button>
-              <button (click)="advanceStage(order)" class="px-2.5 py-1 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors">
-                Ready
-              </button>
+            <!-- Ticket Footer & Action Buttons -->
+            <div class="pt-2 border-t border-gray-100">
+              <div class="flex items-center justify-between text-xs text-gray-500 mb-2.5">
+                <span class="truncate flex items-center gap-1">
+                  <i class="fas fa-user-circle text-gray-400"></i>
+                  {{ order.waiter }}
+                </span>
+                <span class="px-2 py-0.5 rounded-md border text-xs font-bold flex items-center gap-1"
+                  [ngClass]="getElapsedBadgeClass(order.elapsedTime)"
+                >
+                  <i class="far fa-clock text-[10px]"></i>
+                  {{ formatElapsedTime(order) }}
+                </span>
+              </div>
+
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  (click)="printKOT(order)"
+                  title="Print Ticket"
+                  class="h-8 w-8 rounded-xl bg-gray-50 border border-gray-200 text-gray-600 hover:bg-gray-100 flex items-center justify-center transition-colors shadow-2xs"
+                >
+                  <i class="fas fa-print text-xs"></i>
+                </button>
+                <button
+                  type="button"
+                  (click)="advanceStage(order)"
+                  class="flex-1 py-1.5 text-xs font-bold text-white bg-[#009689] hover:bg-[#008276] rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5"
+                >
+                  <i class="fas fa-check-circle text-xs"></i>
+                  Mark Ready
+                </button>
+              </div>
             </div>
+          </div>
+        }
+        @if (getOrdersByStatus('PREPARING').length === 0) {
+          <div class="h-40 flex flex-col items-center justify-center text-gray-400 text-xs font-medium">
+            <i class="fas fa-fire text-2xl mb-1 text-gray-300"></i>
+            Kitchen is currently clear
           </div>
         }
       </div>
     </div>
 
-    <!-- READY COLUMN -->
-    <div class="bg-emerald-50/40 p-4 rounded-2xl flex flex-col min-h-[500px]">
-      <div class="flex items-center justify-between mb-4 px-2">
-        <h3 class="font-bold text-emerald-800 text-sm uppercase tracking-wider flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-          {{ "RESTAURANT.ORDERS.READY" | translate }}
-        </h3>
-        <span class="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full text-xs font-bold">
+    <!-- 3. READY TO SERVE COLUMN -->
+    <div class="bg-slate-100/70 border border-gray-200 rounded-2xl flex flex-col max-h-[calc(100vh-86px)] overflow-hidden shadow-2xs">
+      <div class="px-4 py-3 bg-emerald-50/80 border-b border-emerald-200/70 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+          <h2 class="font-extrabold text-xs tracking-wider uppercase text-emerald-900">
+            {{ "RESTAURANT.ORDERS.READY" | translate }}
+          </h2>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-200">
           {{ getOrdersByStatus('READY').length }}
         </span>
       </div>
 
-      <div class="space-y-4 overflow-y-auto flex-1 pb-4">
+      <div class="p-3 space-y-3 overflow-y-auto flex-1 custom-scrollbar">
         @for (order of getOrdersByStatus('READY'); track order.id) {
-          <div class="bg-white border border-emerald-100 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between border-b border-slate-50 pb-2 mb-2">
-              <span class="font-bold text-slate-800 text-sm">{{ order.table }}</span>
-              <span class="text-xs text-slate-500 font-semibold">{{ order.id }}</span>
-            </div>
-
-            <p class="text-sm font-semibold text-slate-700 leading-relaxed">{{ order.items }}</p>
-
-            <div class="mt-4 pt-3 border-t border-slate-50 flex items-center justify-between">
-              <div class="text-[10px] font-bold text-slate-500">
-                Waiter: {{ order.waiter }}
+          <div class="bg-white border-l-4 border-l-emerald-500 border border-gray-200 rounded-xl p-3.5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-3">
+            <div>
+              <!-- Ticket Header -->
+              <div class="flex items-center justify-between border-b border-gray-100 pb-2 mb-2">
+                @if (order.isTakeaway) {
+                  <span class="font-bold text-xs text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md flex items-center gap-1.5">
+                    <i class="fas fa-box-open text-xs"></i> Takeaway
+                  </span>
+                } @else {
+                  <span class="font-bold text-sm text-gray-900 flex items-center gap-1.5">
+                    <i class="fas fa-chair text-primary text-xs"></i>
+                    {{ order.table }}
+                  </span>
+                }
+                <span class="text-xs font-mono font-bold text-gray-500 bg-gray-50 border border-gray-200 px-2 py-0.5 rounded-md">
+                  {{ order.id }}
+                </span>
               </div>
-              <span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
-                <span class="material-icons text-sm">schedule</span>
-                {{ order.elapsedTime }} min
-              </span>
+
+              <!-- Order Special Instructions / Notes -->
+              @if (order.orderNote) {
+                <div class="mb-2 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg flex items-start gap-1.5">
+                  <i class="fas fa-sticky-note text-amber-600 mt-0.5 text-xs shrink-0"></i>
+                  <span><span class="font-bold">Order Note:</span> {{ order.orderNote }}</span>
+                </div>
+              }
+
+              <!-- Items Breakdown -->
+              <div class="space-y-2 my-2">
+                @for (item of order.parsedItems; track $index) {
+                  <div class="bg-gray-50/70 p-2.5 rounded-lg border border-gray-100">
+                    <div class="flex items-start justify-between gap-1 text-sm font-bold text-gray-800">
+                      <span>{{ item.name }}</span>
+                      <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-xs font-black shrink-0">
+                        &times;{{ item.quantity }}
+                      </span>
+                    </div>
+
+                    @if (item.modifiers && item.modifiers.length > 0) {
+                      <div class="flex flex-wrap gap-1 mt-1.5">
+                        @for (mod of item.modifiers; track mod) {
+                          <span class="text-[11px] font-semibold bg-white text-gray-700 border border-gray-200 px-1.5 py-0.5 rounded-md shadow-2xs">
+                            + {{ mod }}
+                          </span>
+                        }
+                      </div>
+                    }
+
+                    <!-- Chef Special Notes -->
+                    @if (item.notes) {
+                      <div class="mt-1 text-[11px] font-semibold text-rose-700 italic flex items-center gap-1 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+                        <i class="fas fa-exclamation-circle text-[10px]"></i>
+                        {{ item.notes }}
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
             </div>
 
-            <!-- Card Actions -->
-            <div class="mt-4 flex gap-2 justify-end">
-              <button (click)="advanceStage(order)" class="w-full px-2.5 py-1 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors">
-                Serve
+            <!-- Ticket Footer & Action Buttons -->
+            <div class="pt-2 border-t border-gray-100">
+              <div class="flex items-center justify-between text-xs text-gray-500 mb-2.5">
+                <span class="truncate flex items-center gap-1">
+                  <i class="fas fa-user-circle text-gray-400"></i>
+                  {{ order.waiter }}
+                </span>
+                <span class="px-2 py-0.5 rounded-md border text-xs font-bold flex items-center gap-1"
+                  [ngClass]="getElapsedBadgeClass(order.elapsedTime)"
+                >
+                  <i class="far fa-clock text-[10px]"></i>
+                  {{ formatElapsedTime(order) }}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                (click)="advanceStage(order)"
+                class="w-full py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5"
+              >
+                <i class="fas fa-concierge-bell text-xs"></i>
+                Serve to Table
               </button>
             </div>
           </div>
         }
-      </div>
-    </div>
-
-    <!-- SERVED COLUMN -->
-    <div class="bg-gray-100/40 p-4 rounded-2xl flex flex-col min-h-[500px]">
-      <div class="flex items-center justify-between mb-4 px-2">
-        <h3 class="font-bold text-gray-800 text-sm uppercase tracking-wider flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-gray-400"></span>
-          {{ "RESTAURANT.ORDERS.SERVED" | translate }}
-        </h3>
-        <span class="bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full text-xs font-bold">
-          {{ getOrdersByStatus('SERVED').length }}
-        </span>
-      </div>
-
-      <div class="space-y-4 overflow-y-auto flex-1 pb-4">
-        @for (order of getOrdersByStatus('SERVED'); track order.id) {
-          <div class="bg-white/80 border border-gray-100 rounded-xl p-4 shadow-sm opacity-70">
-            <div class="flex items-center justify-between border-b border-slate-50 pb-2 mb-2">
-              <span class="font-bold text-slate-600 text-sm">{{ order.table }}</span>
-              <span class="text-xs text-slate-400 font-semibold">{{ order.id }}</span>
-            </div>
-
-            <p class="text-sm font-semibold text-slate-600 leading-relaxed line-through">{{ order.items }}</p>
-
-            <div class="mt-4 pt-3 border-t border-slate-50 flex items-center justify-between">
-              <div class="text-[10px] font-bold text-slate-400">
-                Waiter: {{ order.waiter }}
-              </div>
-              <span class="inline-flex items-center gap-1 text-xs font-semibold text-gray-400">
-                <span class="material-icons text-sm">check_circle</span>
-                Served
-              </span>
-            </div>
+        @if (getOrdersByStatus('READY').length === 0) {
+          <div class="h-40 flex flex-col items-center justify-center text-gray-400 text-xs font-medium">
+            <i class="fas fa-concierge-bell text-2xl mb-1 text-gray-300"></i>
+            No orders awaiting pickup
           </div>
         }
       </div>
     </div>
-  </div>
-</section>
+
+    <!-- 4. SERVED COLUMN -->
+    <div class="bg-slate-100/70 border border-gray-200 rounded-2xl flex flex-col max-h-[calc(100vh-86px)] overflow-hidden shadow-2xs">
+      <div class="px-4 py-3 bg-gray-100 border-b border-gray-200 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-gray-400"></span>
+          <h2 class="font-extrabold text-xs tracking-wider uppercase text-gray-600">
+            {{ "RESTAURANT.ORDERS.SERVED" | translate }}
+          </h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-full text-xs font-black bg-gray-200 text-gray-700">
+            {{ getOrdersByStatus('SERVED').length }}
+          </span>
+          @if (getOrdersByStatus('SERVED').length > 0) {
+            <button
+              type="button"
+              (click)="clearAllServed()"
+              title="Clear all served tickets"
+              class="text-[11px] text-rose-600 hover:text-rose-700 font-bold px-1.5 py-0.5 rounded hover:bg-rose-50 transition-colors"
+            >
+              Clear
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="p-3 space-y-3 overflow-y-auto flex-1 custom-scrollbar">
+        @for (order of getOrdersByStatus('SERVED'); track order.id) {
+          <div class="bg-white/80 border-l-4 border-l-gray-400 border border-gray-200 rounded-xl p-3 opacity-70 hover:opacity-100 transition-opacity">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-1.5 mb-1.5">
+              <span class="font-bold text-xs text-gray-700">{{ order.table }}</span>
+              <span class="text-[11px] font-mono text-gray-400">{{ order.id }}</span>
+            </div>
+
+            <p class="text-xs text-gray-500 line-through leading-relaxed">{{ order.items }}</p>
+
+            <div class="mt-2 pt-1.5 border-t border-gray-100 flex items-center justify-between">
+              <span class="text-[10px] text-gray-400 font-semibold">{{ order.waiter }}</span>
+              <button
+                type="button"
+                (click)="dismissOrder(order)"
+                class="text-[11px] text-gray-500 hover:text-gray-800 font-semibold transition-colors"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        }
+        @if (getOrdersByStatus('SERVED').length === 0) {
+          <div class="h-40 flex flex-col items-center justify-center text-gray-400 text-xs font-medium">
+            <i class="fas fa-history text-2xl mb-1 text-gray-300"></i>
+            No recently served orders
+          </div>
+        }
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<style>
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+</style>

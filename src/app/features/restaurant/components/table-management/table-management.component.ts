@@ -297,8 +297,17 @@ export class TableManagementComponent implements OnInit {
 
   deleteTable(table: DiningTable): void {
     if (confirm(`Are you sure you want to delete ${table.tableName}?`)) {
-      this.tables = this.tables.filter(t => t.id !== table.id);
-      this.refreshTables();
+      this.restaurantService.deleteTable(table.id).subscribe({
+        next: () => {
+          this.tables = this.tables.filter(t => t.id !== table.id);
+          this.refreshTables();
+        },
+        error: (err) => {
+          console.warn("Error deleting table from server, removing locally:", err);
+          this.tables = this.tables.filter(t => t.id !== table.id);
+          this.refreshTables();
+        }
+      });
     }
   }
 
@@ -362,20 +371,28 @@ export class TableManagementComponent implements OnInit {
     };
 
     if (this.isEditing && this.selectedTable) {
-      // Direct local update for edit
-      const table = this.tables.find(t => t.id === this.selectedTable!.id);
-      if (table) {
-        table.tableNumber = this.formTableNumber;
-        table.tableName = this.formTableName;
-        table.section = this.formSection;
-        table.capacity = this.formCapacity;
-        table.isActive = this.formIsActive;
-        table.status = this.formIsActive 
-          ? (table.status === "INACTIVE" ? "AVAILABLE" : table.status) 
-          : "INACTIVE";
-      }
-      this.refreshTables();
-      this.closeForm();
+      this.restaurantService.updateTable(this.selectedTable.id, payload).subscribe({
+        next: () => {
+          this.loadTables();
+          this.closeForm();
+        },
+        error: (err) => {
+          console.warn("Error updating table on server, applying locally:", err);
+          const table = this.tables.find(t => t.id === this.selectedTable!.id);
+          if (table) {
+            table.tableNumber = this.formTableNumber;
+            table.tableName = this.formTableName;
+            table.section = this.formSection;
+            table.capacity = this.formCapacity;
+            table.isActive = this.formIsActive;
+            table.status = this.formIsActive 
+              ? (table.status === "INACTIVE" ? "AVAILABLE" : table.status) 
+              : "INACTIVE";
+          }
+          this.refreshTables();
+          this.closeForm();
+        }
+      });
     } else {
       // POST API Call to create
       this.restaurantService.createTable(payload).subscribe({

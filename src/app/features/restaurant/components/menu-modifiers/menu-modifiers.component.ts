@@ -114,13 +114,34 @@ export class MenuModifiersComponent implements OnInit {
   }
 
   toggleActive(mod: MenuItemModifier): void {
-    mod.is_active = !mod.is_active;
+    const updatedStatus = !mod.is_active;
+    mod.is_active = updatedStatus;
+    this.restaurantService.updateModifier(mod.id, {
+      ...mod,
+      is_active: updatedStatus
+    }).subscribe({
+      next: () => {
+        this.filterModifiers();
+      },
+      error: (err) => {
+        console.warn("Could not update modifier status on server, kept locally:", err);
+      }
+    });
   }
 
   deleteModifier(mod: MenuItemModifier): void {
     if (confirm(`Are you sure you want to delete modifier "${mod.modifier_name}"?`)) {
-      this.modifiers = this.modifiers.filter(m => m.id !== mod.id);
-      this.filterModifiers();
+      this.restaurantService.deleteModifier(mod.id).subscribe({
+        next: () => {
+          this.modifiers = this.modifiers.filter(m => m.id !== mod.id);
+          this.filterModifiers();
+        },
+        error: (err) => {
+          console.error("Error deleting modifier:", err);
+          this.modifiers = this.modifiers.filter(m => m.id !== mod.id);
+          this.filterModifiers();
+        }
+      });
     }
   }
 
@@ -198,65 +219,85 @@ export class MenuModifiersComponent implements OnInit {
     const validOptions = this.groupOptions.filter(opt => opt.name.trim() !== "");
     if (validOptions.length === 0) return;
 
-    const requests = validOptions.map((opt, idx) => {
-      const payload = {
-        display_order: idx + 1,
-        is_active: true,
-        menu_item_id: Number(this.groupMenuItemId),
-        metadata: "{}",
-        modifier_name: opt.name,
-        modifier_type: this.groupName,
-        price_adjustment: Number(opt.price).toFixed(2)
-      };
-      return this.restaurantService.createModifier(payload).pipe(
-        catchError((err) => {
-          console.error(`Error creating option ${opt.name}`, err);
-          // Return mock creation as success local fallback inside forkJoin
-          const newId = Math.floor(Math.random() * 10000);
-          return of({
-            id: newId,
-            ...payload,
-            menu_item_name: this.getMenuItemName(Number(this.groupMenuItemId))
-          });
-        })
-      );
-    });
+    const groupPayload = {
+      menu_item_id: Number(this.groupMenuItemId),
+      group_name: this.groupName,
+      selection_type: "single",
+      min_selections: 0,
+      max_selections: 1,
+      display_order: 1,
+      is_active: true
+    };
 
-    forkJoin(requests).subscribe({
-      next: (results: any[]) => {
-        // Add new items locally if fallback occurred or reload
-        let needsReload = false;
-        results.forEach(res => {
-          if (res && res.id) {
-            // Verify if it is a local mock object and insert it
-            const exists = this.modifiers.some(m => m.id === res.id);
-            if (!exists) {
-              this.modifiers.unshift({
-                id: res.id,
-                menu_item_id: res.menu_item_id,
-                modifier_name: res.modifier_name,
-                modifier_type: res.modifier_type,
-                price_adjustment: res.price_adjustment,
-                is_active: res.is_active,
-                display_order: res.display_order,
-                menu_item_name: res.menu_item_name || this.getMenuItemName(res.menu_item_id)
-              });
-            }
-          } else {
-            needsReload = true;
-          }
-        });
+    this.restaurantService.createModifierGroup(groupPayload).pipe(
+      catchError(err => {
+        console.warn("Could not create modifier group on server, proceeding with options:", err);
+        return of(null);
+      })
+    ).subscribe((createdGroup: any) => {
+      const groupId = createdGroup?.id || createdGroup?.data?.id || null;
 
-        if (needsReload) {
-          this.loadData();
-        } else {
-          this.filterModifiers();
+      const requests = validOptions.map((opt, idx) => {
+        const payload: any = {
+          display_order: idx + 1,
+          is_active: true,
+          menu_item_id: Number(this.groupMenuItemId),
+          metadata: "{}",
+          modifier_name: opt.name,
+          modifier_type: this.groupName,
+          price_adjustment: Number(opt.price).toFixed(2)
+        };
+        if (groupId) {
+          payload.modifier_group_id = groupId;
         }
-        this.closeForm();
-      },
-      error: (err) => {
-        console.error("Error creating modifier group", err);
-      }
+        return this.restaurantService.createModifier(payload).pipe(
+          catchError((err) => {
+            console.error(`Error creating option ${opt.name}`, err);
+            const newId = Math.floor(Math.random() * 10000);
+            return of({
+              id: newId,
+              ...payload,
+              menu_item_name: this.getMenuItemName(Number(this.groupMenuItemId))
+            });
+          })
+        );
+      });
+
+      forkJoin(requests).subscribe({
+        next: (results: any[]) => {
+          let needsReload = false;
+          results.forEach(res => {
+            if (res && res.id) {
+              const exists = this.modifiers.some(m => m.id === res.id);
+              if (!exists) {
+                this.modifiers.unshift({
+                  id: res.id,
+                  menu_item_id: res.menu_item_id,
+                  modifier_group_id: res.modifier_group_id || groupId,
+                  modifier_name: res.modifier_name,
+                  modifier_type: res.modifier_type,
+                  price_adjustment: res.price_adjustment,
+                  is_active: res.is_active,
+                  display_order: res.display_order,
+                  menu_item_name: res.menu_item_name || this.getMenuItemName(res.menu_item_id)
+                });
+              }
+            } else {
+              needsReload = true;
+            }
+          });
+
+          if (needsReload) {
+            this.loadData();
+          } else {
+            this.filterModifiers();
+          }
+          this.closeForm();
+        },
+        error: (err) => {
+          console.error("Error creating modifier group options", err);
+        }
+      });
     });
   }
 

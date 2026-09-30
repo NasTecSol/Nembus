@@ -102,8 +102,14 @@ export class PosTransactionService {
       const response = await firstValueFrom(this.http.get<any>(url));
       let transactions: PosTransaction[] = [];
 
-      if (response && Array.isArray(response.data)) {
+      if (response?.data?.data && Array.isArray(response.data.data)) {
+        transactions = response.data.data;
+      } else if (response?.data?.transactions && Array.isArray(response.data.transactions)) {
+        transactions = response.data.transactions;
+      } else if (response && Array.isArray(response.data)) {
         transactions = response.data;
+      } else if (response && Array.isArray(response.transactions)) {
+        transactions = response.transactions;
       } else if (Array.isArray(response)) {
         transactions = response;
       }
@@ -127,8 +133,14 @@ export class PosTransactionService {
       const response = await firstValueFrom(this.http.get<any>(url));
       let transactions: PosTransaction[] = [];
 
-      if (response && Array.isArray(response.data)) {
+      if (response?.data?.data && Array.isArray(response.data.data)) {
+        transactions = response.data.data;
+      } else if (response?.data?.transactions && Array.isArray(response.data.transactions)) {
+        transactions = response.data.transactions;
+      } else if (response && Array.isArray(response.data)) {
         transactions = response.data;
+      } else if (response && Array.isArray(response.transactions)) {
+        transactions = response.transactions;
       } else if (Array.isArray(response)) {
         transactions = response;
       }
@@ -165,16 +177,20 @@ export class PosTransactionService {
     let items: any[] = [];
     let headerData: any = {};
 
-    if (response && Array.isArray(response.data)) {
-      items = response.data;
-    } else if (Array.isArray(response)) {
-      items = response;
-    } else if (response && response.data && typeof response.data === 'object') {
-      headerData = response.data;
-      if (Array.isArray(response.data.lines)) {
-        items = response.data.lines;
+    const rawData = response.data?.data || response.data || response;
+
+    if (Array.isArray(rawData)) {
+      items = rawData;
+    } else if (rawData && typeof rawData === 'object') {
+      headerData = rawData;
+      if (Array.isArray(rawData.lines)) {
+        items = rawData.lines;
+      } else if (Array.isArray(rawData.items)) {
+        items = rawData.items;
+      } else if (rawData.id) {
+        items = [];
       } else {
-        items = [response.data];
+        items = [rawData];
       }
     } else if (typeof response === 'object') {
       headerData = response;
@@ -293,7 +309,9 @@ export class PosTransactionService {
     const url = `${this.apiUrl}/api/pos/transactions/${id}/payments`;
     try {
       const response = await firstValueFrom(this.http.get<any>(url));
+      if (response?.data?.data && Array.isArray(response.data.data)) return response.data.data;
       if (response && Array.isArray(response.data)) return response.data;
+      if (response && Array.isArray(response.payments)) return response.payments;
       if (Array.isArray(response)) return response;
       return [];
     } catch (error) {

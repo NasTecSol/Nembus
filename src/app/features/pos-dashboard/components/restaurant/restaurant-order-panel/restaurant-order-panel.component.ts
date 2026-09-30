@@ -13,17 +13,20 @@ import {
   ClearRestaurantOrder,
   SetRestaurantOrderStatus,
   SetRestaurantOrderId,
-  UpdateRestaurantCustomer
+  UpdateRestaurantCustomer,
+  SetTable,
+  SetOrderType
 } from '../../../../../core/store/restaurant/restaurant-order.actions';
-import { RestaurantApiService, RestaurantOrder } from '../../../../../core/services/restaurant-api.service';
+import { RestaurantApiService, RestaurantOrder, RestaurantTable } from '../../../../../core/services/restaurant-api.service';
 import { StoreService } from '../../../../../core/services/store.service';
 import { CashierSessionService } from '../../../../../core/services/cashier-session.service';
 import { AddCustomerComponent } from '../../add-customer/add-customer.component';
 import { NavPermissionService } from '../../../../../core/services/nav-permission.service';
 import { CartApiService } from '../../../../../core/services/cart-api.service';
 import { CartState } from '../../../../../core/store/cart/cart.state';
-import { SetOrderId, ClearCart } from '../../../../../core/store/cart/cart.actions';
+import { SetOrderId, ClearCart, IncrementItemQuantity, DecrementItemQuantity, RemoveItem } from '../../../../../core/store/cart/cart.actions';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { KitchenDisplayService } from '../../../../../core/services/kitchen-display.service';
 
 @Component({
   selector: 'app-restaurant-order-panel',
@@ -38,9 +41,20 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
   public showCustomerModal: boolean = false;
   public canCreateCustomer: boolean = true;
   public canViewCustomerList: boolean = true;
-  public showProceedOverlay: boolean = false;
+  public isSentToKitchen: boolean = false;
+  public lastSentQuantity: number = 0;
+  public lastSentTotal: number = 0;
+  public tables: RestaurantTable[] = [];
+  public showTableModal: boolean = false;
   private sub: Subscription | null = null;
   private prevItemsCount: number = 0;
+
+  get hasUnsentChanges(): boolean {
+    if (!this.isSentToKitchen) return false;
+    const currentQty = this.orderState?.totalQuantity || 0;
+    const currentTotal = this.orderState?.totalAmount || 0;
+    return currentQty !== this.lastSentQuantity || Math.abs(currentTotal - this.lastSentTotal) > 0.01;
+  }
 
   constructor(
     private store: Store,
@@ -52,7 +66,8 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
     private toastr: ToastrService,
     private cdr: ChangeDetectorRef,
     private cartApi: CartApiService,
-    public translate: TranslateService
+    public translate: TranslateService,
+    private kitchenDisplayService: KitchenDisplayService
   ) {}
 
   ngOnInit(): void {
@@ -63,6 +78,12 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
     if (!currentOrder?.customer?.name) {
       this.showCustomerModal = true;
     }
+
+    const storeData = this.storeService.getStoreData();
+    const storeId = storeData?.id || 1;
+    this.restaurantApi.getStoreTables(storeId).subscribe(tables => {
+      this.tables = tables;
+    });
 
     this.sub = combineLatest([
       this.store.select(CartState.selectCart),
@@ -91,6 +112,7 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
           unitPrice: i.price,
           subtotal: i.price * i.quantity,
           selectedModifiers: i.selectedModifiers || [],
+          selectedComboComponents: i.selectedComboComponents || [],
           notes: i.notes || '',
           cartItemId: i.cartItemId
         })),
@@ -99,6 +121,17 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
         totalAmount: cart?.totalAmount || 0,
         totalQuantity: cart?.totalQuantity || 0
       };
+
+      const isConfirmed = restOrder?.status === 'confirmed' || restOrder?.status === 'preparing' || restOrder?.status === 'ready';
+      if (isConfirmed && !this.isSentToKitchen) {
+        this.isSentToKitchen = true;
+        this.lastSentQuantity = cart?.totalQuantity || 0;
+        this.lastSentTotal = cart?.totalAmount || 0;
+      } else if (!isConfirmed && !restOrder?.orderId && (!cart?.items || cart.items.length === 0)) {
+        this.isSentToKitchen = false;
+        this.lastSentQuantity = 0;
+        this.lastSentTotal = 0;
+      }
 
       this.cdr.detectChanges();
 
@@ -131,6 +164,35 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
     this.store.dispatch(new UpdateRestaurantCustomer({ id: 0, name: '', mobileNo: '', avatar: '', taxNumber: '' }));
   }
 
+  openTableModal(): void {
+    const storeData = this.storeService.getStoreData();
+    const storeId = storeData?.id || 1;
+    this.restaurantApi.getStoreTables(storeId).subscribe(tables => {
+      this.tables = tables;
+      this.showTableModal = true;
+      this.cdr.detectChanges();
+    });
+  }
+
+  closeTableModal(): void {
+    this.showTableModal = false;
+  }
+
+  selectTable(table: RestaurantTable): void {
+    const tableName = table.table_name || `Table ${table.table_number}`;
+    this.store.dispatch(new SetTable(table.id, tableName));
+    this.store.dispatch(new SetOrderType('dine-in'));
+    this.showTableModal = false;
+    this.toastr.info(`Assigned to ${tableName}`);
+  }
+
+  selectTakeaway(): void {
+    this.store.dispatch(new SetTable(null, null));
+    this.store.dispatch(new SetOrderType('takeaway'));
+    this.showTableModal = false;
+    this.toastr.info('Switched to Takeaway mode');
+  }
+
   ngOnDestroy(): void {
     if (this.sub) {
       this.sub.unsubscribe();
@@ -140,10 +202,11 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
   async incrementItem(itemId: string): Promise<void> {
     const item = this.orderState?.items.find(i => i.id === itemId);
     this.store.dispatch(new IncrementRestaurantItemQty(itemId));
+    this.store.dispatch(new IncrementItemQuantity(itemId));
     const cartId = this.store.selectSnapshot(CartState.selectCart)?.cartId;
     if (item && item.cartItemId && cartId) {
       try {
-        await this.cartApi.updateCartItemQuantity(item.cartItemId, item.quantity + 1);
+        await this.cartApi.updateCartItemQuantity(item.cartItemId, 1);
         this.cartApi.scheduleCartRefresh(cartId, this.store);
       } catch (e) {
         console.warn('⚠️ Could not update cart item quantity on server:', e);
@@ -154,11 +217,12 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
   async decrementItem(itemId: string): Promise<void> {
     const item = this.orderState?.items.find(i => i.id === itemId);
     this.store.dispatch(new DecrementRestaurantItemQty(itemId));
+    this.store.dispatch(new DecrementItemQuantity(itemId));
     const cartId = this.store.selectSnapshot(CartState.selectCart)?.cartId;
     if (item && item.cartItemId && cartId) {
       try {
         if (item.quantity > 1) {
-          await this.cartApi.updateCartItemQuantity(item.cartItemId, item.quantity - 1);
+          await this.cartApi.updateCartItemQuantity(item.cartItemId, -1);
         } else {
           await this.cartApi.deleteCartItem(item.cartItemId);
         }
@@ -172,6 +236,7 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
   async removeItem(itemId: string): Promise<void> {
     const item = this.orderState?.items.find(i => i.id === itemId);
     this.store.dispatch(new RemoveRestaurantItem(itemId));
+    this.store.dispatch(new RemoveItem(itemId));
     const cartId = this.store.selectSnapshot(CartState.selectCart)?.cartId;
     if (item && item.cartItemId && cartId) {
       try {
@@ -186,12 +251,20 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
   clearOrder(): void {
     if (confirm('Are you sure you want to clear this order?')) {
       this.store.dispatch(new ClearRestaurantOrder());
+      this.isSentToKitchen = false;
+      this.lastSentQuantity = 0;
+      this.lastSentTotal = 0;
     }
   }
 
   sendToKitchen(): void {
     if (!this.orderState || this.orderState.items.length === 0) {
       this.toastr.warning('Please add items to the order first.');
+      return;
+    }
+
+    // Prevent repeated clicks if already sent and no unsent modifications
+    if (this.isSentToKitchen && !this.hasUnsentChanges) {
       return;
     }
 
@@ -209,11 +282,13 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
       order_number: this.orderState.orderNumber || `RO-${Date.now().toString().slice(-6)}`,
       order_source: 'pos',
       status: 'confirmed',
+      notes: this.orderState.notes || '',
       subtotal: this.orderState.subTotal.toFixed(2),
       tax_amount: this.orderState.taxAmount.toFixed(2),
       total_amount: this.orderState.totalAmount.toFixed(2),
       items: this.orderState.items.map((i: RestaurantCartItem, idx: number) => ({
         menu_item_id: i.menuItemId,
+        menu_item_name: i.name,
         quantity: i.quantity.toString(),
         unit_price: i.unitPrice.toFixed(2),
         subtotal: i.subtotal.toFixed(2),
@@ -225,9 +300,15 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
 
     if (this.orderState.orderId) {
       // Update existing order status to confirmed
-      this.restaurantApi.updateOrderStatus(this.orderState.orderId, 'confirmed').subscribe({
+      const orderId = this.orderState.orderId;
+      this.restaurantApi.updateOrderStatus(orderId, 'confirmed').subscribe({
         next: () => {
           this.store.dispatch(new SetRestaurantOrderStatus('confirmed'));
+          this.kitchenDisplayService.broadcastOrderStatusChanged(orderId, 'confirmed');
+          this.kitchenDisplayService.broadcastRefresh();
+          this.isSentToKitchen = true;
+          this.lastSentQuantity = this.orderState?.totalQuantity || 0;
+          this.lastSentTotal = this.orderState?.totalAmount || 0;
           this.toastr.success('Order sent to kitchen!');
           this.isSubmitting = false;
         },
@@ -243,6 +324,15 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
           const newId = res.id || res.data?.id || 999;
           this.store.dispatch(new SetRestaurantOrderId(newId, payload.order_number));
           this.store.dispatch(new SetRestaurantOrderStatus('confirmed'));
+          this.kitchenDisplayService.broadcastNewOrder({
+            ...payload,
+            id: newId,
+            table_name: this.orderState?.tableName
+          });
+          this.kitchenDisplayService.broadcastRefresh();
+          this.isSentToKitchen = true;
+          this.lastSentQuantity = this.orderState?.totalQuantity || 0;
+          this.lastSentTotal = this.orderState?.totalAmount || 0;
           this.toastr.success(`Order ${payload.order_number} sent to kitchen!`);
           this.isSubmitting = false;
         },
@@ -256,7 +346,7 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
 
   sendToKitchenPromise(): Promise<void> {
     return new Promise((resolve, reject) => {
-      if (this.orderState?.status === 'confirmed') {
+      if (this.isSentToKitchen && !this.hasUnsentChanges) {
         resolve();
         return;
       }
@@ -274,11 +364,13 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
         order_number: this.orderState!.orderNumber || `RO-${Date.now().toString().slice(-6)}`,
         order_source: 'pos',
         status: 'confirmed',
+        notes: this.orderState!.notes || '',
         subtotal: this.orderState!.subTotal.toFixed(2),
         tax_amount: this.orderState!.taxAmount.toFixed(2),
         total_amount: this.orderState!.totalAmount.toFixed(2),
         items: this.orderState!.items.map((i: RestaurantCartItem, idx: number) => ({
           menu_item_id: i.menuItemId,
+          menu_item_name: i.name,
           quantity: i.quantity.toString(),
           unit_price: i.unitPrice.toFixed(2),
           subtotal: i.subtotal.toFixed(2),
@@ -289,9 +381,15 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
       };
 
       if (this.orderState!.orderId) {
-        this.restaurantApi.updateOrderStatus(this.orderState!.orderId, 'confirmed').subscribe({
+        const orderId = this.orderState!.orderId;
+        this.restaurantApi.updateOrderStatus(orderId, 'confirmed').subscribe({
           next: () => {
             this.store.dispatch(new SetRestaurantOrderStatus('confirmed'));
+            this.kitchenDisplayService.broadcastOrderStatusChanged(orderId, 'confirmed');
+            this.kitchenDisplayService.broadcastRefresh();
+            this.isSentToKitchen = true;
+            this.lastSentQuantity = this.orderState?.totalQuantity || 0;
+            this.lastSentTotal = this.orderState?.totalAmount || 0;
             resolve();
           },
           error: (err) => reject(err)
@@ -302,6 +400,15 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
             const newId = res.id || res.data?.id || 999;
             this.store.dispatch(new SetRestaurantOrderId(newId, payload.order_number));
             this.store.dispatch(new SetRestaurantOrderStatus('confirmed'));
+            this.kitchenDisplayService.broadcastNewOrder({
+              ...payload,
+              id: newId,
+              table_name: this.orderState?.tableName
+            });
+            this.kitchenDisplayService.broadcastRefresh();
+            this.isSentToKitchen = true;
+            this.lastSentQuantity = this.orderState?.totalQuantity || 0;
+            this.lastSentTotal = this.orderState?.totalAmount || 0;
             resolve();
           },
           error: (err) => reject(err)
@@ -326,36 +433,14 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
 
     this.isSubmitting = true;
     try {
-      // Automate sending order to kitchen first
-      await this.sendToKitchenPromise();
-      this.toastr.success('Order automatically sent to kitchen!');
-      
-      // Delay opening the overlay slightly to let the toast render and register
-      setTimeout(() => {
-        this.showProceedOverlay = true;
-        this.cdr.detectChanges();
-      }, 150);
-    } catch (err: any) {
-      console.error('❌ Auto send to kitchen failed:', err);
-      this.toastr.error('Failed to send order to kitchen.');
-    } finally {
-      this.isSubmitting = false;
-    }
-  }
+      // 1. If order hasn't been sent to kitchen or has unsent modifications, send it now
+      if (!this.isSentToKitchen || this.hasUnsentChanges) {
+        await this.sendToKitchenPromise();
+        this.toastr.success('Order sent to kitchen!');
+      }
 
-  async confirmProceedNow(): Promise<void> {
-    const cartState = this.store.selectSnapshot(CartState.selectCart);
-    const cartId = cartState?.cartId;
-
-    if (!cartId) {
-      this.toastr.error('Cart not initialized.');
-      return;
-    }
-
-    this.isSubmitting = true;
-    try {
+      // 2. Checkout cart to convert to active sales order and proceed directly to payment
       const response = await this.cartApi.checkoutCart(cartId);
-
       const orderId =
         response?.data?.id ??
         response?.data?.order_id ??
@@ -368,36 +453,12 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
         console.log('✅ Cart converted to order on server:', orderId);
       }
 
-      this.showProceedOverlay = false;
       this.router.navigate(['/dashboard/checkout']);
     } catch (err: any) {
-      console.error('❌ Checkout failed:', err);
-      this.toastr.error(err?.error?.message || 'Checkout failed.');
+      console.error('❌ Checkout / Send failed:', err);
+      this.toastr.error(err?.error?.message || 'Proceeding to checkout failed.');
     } finally {
       this.isSubmitting = false;
-    }
-  }
-
-  async confirmPayLater(): Promise<void> {
-    const cartState = this.store.selectSnapshot(CartState.selectCart);
-    const cartId = cartState?.cartId;
-
-    this.isSubmitting = true;
-    try {
-      if (cartId) {
-        await this.cartApi.deleteCart(cartId);
-      }
-    } catch (e) {
-      console.warn('⚠️ Failed to delete cart on backend during pay later/void:', e);
-    } finally {
-      // Clear order and cart locally to void transaction
-      this.store.dispatch(new ClearRestaurantOrder());
-      this.store.dispatch(new ClearCart());
-      this.toastr.success('Transaction voided successfully.');
-      this.showProceedOverlay = false;
-      this.isSubmitting = false;
-      // Navigate back to restaurant tables
-      this.router.navigate(['/dashboard/restaurant-tables']);
     }
   }
 

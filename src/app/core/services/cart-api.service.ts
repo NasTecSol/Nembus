@@ -225,6 +225,7 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
               image: item.product?.image_url || existing?.image,
               size: packageSize,
               selectedModifiers: existing?.selectedModifiers,
+              selectedComboComponents: existing?.selectedComboComponents,
               notes: existing?.notes,
               menuItemId: existing?.menuItemId
             };

@@ -225,48 +225,23 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
           sizeVal
         );
       } else {
-        // 2. Fallback to barcode API search
-        const matchedProduct = await this.productService.searchProductByBarcode(rawBarcode);
-        const prodData = matchedProduct?.data ?? matchedProduct;
-
-        if (prodData && (prodData.product_id || prodData.id)) {
-          const categoryName = prodData.category_name || (typeof prodData.category === 'string' ? prodData.category : prodData.category?.name) || '';
-          
-          const packages = (() => {
-            const raw = prodData.package_n_price;
-            if (!raw) return [];
-            if (Array.isArray(raw)) return [...raw];
-            if (typeof raw === 'string') {
-              try {
-                const decoded = atob(raw);
-                const parsed = JSON.parse(decoded);
-                if (Array.isArray(parsed)) return [...parsed];
-              } catch (e) {
-                console.error('Failed to decode base64 packages:', e);
-              }
-            }
-            return [];
-          })();
-
-          let matchedPkg = packages.find((pkg: any) => 
-            (pkg.barcodes || []).some((b: any) => String(b).toLowerCase() === queryLower)
-          );
-
-          if (!matchedPkg) {
-            matchedPkg = packages.find((pkg: any) => (pkg.price_list_type ?? '') === 'promotional') || packages[0];
-          }
-
+        // 2. Search product across all 16,000+ products via backend
+        const fullProduct = await this.productService.getFullProductByBarcode(rawBarcode);
+        if (fullProduct) {
+          const categoryName = fullProduct.category || '';
+          const matchedPkg = (fullProduct.packages && fullProduct.packages.length > 0)
+            ? (fullProduct.packages.find((pkg: any) => (pkg.barcodes || []).some((b: any) => String(b).toLowerCase() === queryLower)) || fullProduct.packages[0])
+            : undefined;
           const uomIdVal = matchedPkg?.uom_id;
           const priceListIdVal = matchedPkg?.price_list_id;
-          const priceVal = matchedPkg ? matchedPkg.price : Number(prodData.effective_price || prodData.price || 0);
-          const sizeVal = matchedPkg ? `${matchedPkg.uom_name} (${matchedPkg.uom_code})` : '';
+          const sizeVal = matchedPkg ? `${matchedPkg.uom_name} (${matchedPkg.uom_code})` : fullProduct.size;
 
           await this.addScannedItemToCart(
-            prodData.product_id || prodData.id,
-            prodData.product_name || prodData.name || 'Scanned Item',
-            priceVal,
-            prodData.barcode || rawBarcode,
-            prodData.sku || '',
+            fullProduct.id,
+            fullProduct.name,
+            fullProduct.price,
+            fullProduct.barcode || rawBarcode,
+            fullProduct.sku || fullProduct.itemNo || '',
             categoryName,
             uomIdVal,
             priceListIdVal,
