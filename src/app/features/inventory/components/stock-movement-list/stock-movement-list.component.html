@@ -5,20 +5,20 @@
   <div class="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
     <div>
       <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[#98a2b3]">
-        <span>Stock Management</span>
-        <i class="fa fa-angle-right text-[9px]"></i>
-        <span>Stock Movements Ledger</span>
+        <span>{{ 'STOCK_MOVEMENT.BREADCRUMB_MGMT' | translate }}</span>
+        <i class="fa fa-angle-right text-[9px] rtl:rotate-180"></i>
+        <span>{{ 'STOCK_MOVEMENT.BREADCRUMB_LEDGER' | translate }}</span>
       </div>
 
       <div class="mt-2 flex items-center gap-2">
-        <h2 class="text-3xl font-bold text-[#101828]">Stock Movements</h2>
+        <h2 class="text-3xl font-bold text-[#101828]">{{ 'STOCK_MOVEMENT.PAGE_TITLE' | translate }}</h2>
         <span class="inline-flex items-center rounded-full bg-[#ecfdf3] px-2.5 py-0.5 text-xs font-semibold text-[#027a48]">
-          <i class="fa fa-check-circle mr-1 text-[10px]"></i>
-          {{ totalCount }} Total Movements
+          <i class="fa fa-check-circle ltr:mr-1 rtl:ml-1 text-[10px]"></i>
+          {{ 'STOCK_MOVEMENT.TOTAL_MOVEMENTS_BADGE' | translate: { count: (totalCount | number) } }}
         </span>
       </div>
       <p class="mt-1 text-sm font-medium text-[#667085]">
-        Track and audit stock receipts, sales deductions, inter-store transfers, and adjustments.
+        {{ 'STOCK_MOVEMENT.PAGE_SUBTITLE' | translate }}
       </p>
     </div>
 
@@ -31,21 +31,21 @@
         [disabled]="isLoading"
         class="inline-flex items-center gap-2 rounded-lg border border-[#e4e7ec] bg-white px-3.5 py-2 text-sm font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb] disabled:opacity-60 cursor-pointer">
         <i class="fa fa-refresh" [ngClass]="{ 'fa-spin': isLoading }"></i>
-        <span>Refresh</span>
+        <span>{{ 'STOCK_MOVEMENT.REFRESH' | translate }}</span>
       </button>
 
       <button
         type="button"
         class="inline-flex items-center gap-2 rounded-lg border border-[#e4e7ec] bg-white px-4 py-2 text-sm font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb]">
         <i class="fa fa-download"></i>
-        <span>Export Report</span>
+        <span>{{ 'STOCK_MOVEMENT.EXPORT_REPORT' | translate }}</span>
       </button>
 
       <button
         type="button"
         class="inline-flex items-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90">
         <i class="fa fa-plus"></i>
-        <span>Record Movement</span>
+        <span>{{ 'STOCK_MOVEMENT.RECORD_MOVEMENT' | translate }}</span>
       </button>
     </div>
   </div>
@@ -54,7 +54,7 @@
   <div *ngIf="errorMessage" class="rounded-xl border border-[#fee4e2] bg-[#fef3f2] p-3 text-xs font-medium text-[#b42318] flex items-center justify-between">
     <div class="flex items-center gap-2">
       <i class="fa fa-exclamation-circle text-sm"></i>
-      <span>{{ errorMessage }} (Displaying cached/offline movement data)</span>
+      <span>{{ errorMessage }} {{ 'STOCK_MOVEMENT.CACHED_OFFLINE_NOTICE' | translate }}</span>
     </div>
     <button type="button" (click)="errorMessage = ''" class="text-[#b42318] hover:text-[#7a271a]">
       <i class="fa fa-times"></i>
@@ -66,7 +66,7 @@
     <!-- Card 1: Inbound Stock -->
     <div class="rounded-xl border border-[#e4e7ec] bg-white px-4 py-4 shadow-sm">
       <div class="flex items-start justify-between">
-        <p class="text-[11px] font-semibold text-[#667085]">INBOUND RECEIPTS</p>
+        <p class="text-[11px] font-semibold text-[#667085]">{{ 'STOCK_MOVEMENT.KPI.INBOUND_RECEIPTS' | translate }}</p>
         <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#ecfdf3] text-base text-[#027a48]">
           <i class="fa fa-arrow-down"></i>
         </div>
@@ -76,16 +76,16 @@
           {{ kpis.inboundQty | number:'1.2-3' }}
         </p>
         <span class="inline-flex items-center gap-1 text-xs font-semibold text-[#039855]">
-          <i class="fa fa-arrow-up text-[10px]"></i> +Receipts
+          <i class="fa fa-arrow-up text-[10px]"></i> {{ 'STOCK_MOVEMENT.KPI.RECEIPTS_LABEL' | translate }}
         </span>
       </div>
-      <p class="mt-2 text-xs text-[#98a2b3]">Purchases, GRN & returns</p>
+      <p class="mt-2 text-xs text-[#98a2b3]">{{ 'STOCK_MOVEMENT.KPI.INBOUND_DESC' | translate }}</p>
     </div>
 
     <!-- Card 2: Outbound Stock -->
     <div class="rounded-xl border border-[#e4e7ec] bg-white px-4 py-4 shadow-sm">
       <div class="flex items-start justify-between">
-        <p class="text-[11px] font-semibold text-[#667085]">OUTBOUND ISSUES</p>
+        <p class="text-[11px] font-semibold text-[#667085]">{{ 'STOCK_MOVEMENT.KPI.OUTBOUND_ISSUES' | translate }}</p>
         <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#fef2f2] text-base text-[#ef4444]">
           <i class="fa fa-arrow-up"></i>
         </div>
@@ -95,16 +95,16 @@
           -{{ kpis.outboundQty | number:'1.2-3' }}
         </p>
         <span class="inline-flex items-center gap-1 text-xs font-semibold text-[#ef4444]">
-          <i class="fa fa-arrow-down text-[10px]"></i> Deductions
+          <i class="fa fa-arrow-down text-[10px]"></i> {{ 'STOCK_MOVEMENT.KPI.DEDUCTIONS_LABEL' | translate }}
         </span>
       </div>
-      <p class="mt-2 text-xs text-[#98a2b3]">Sales orders, scrap & damages</p>
+      <p class="mt-2 text-xs text-[#98a2b3]">{{ 'STOCK_MOVEMENT.KPI.OUTBOUND_DESC' | translate }}</p>
     </div>
 
     <!-- Card 3: Inter-Store Transfers -->
     <div class="rounded-xl border border-[#e4e7ec] bg-white px-4 py-4 shadow-sm">
       <div class="flex items-start justify-between">
-        <p class="text-[11px] font-semibold text-[#667085]">STORE TRANSFERS</p>
+        <p class="text-[11px] font-semibold text-[#667085]">{{ 'STOCK_MOVEMENT.KPI.STORE_TRANSFERS' | translate }}</p>
         <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#eff8ff] text-base text-[#175cd3]">
           <i class="fa fa-exchange"></i>
         </div>
@@ -114,16 +114,16 @@
           {{ kpis.transferQty | number:'1.2-3' }}
         </p>
         <span class="inline-flex items-center gap-1 text-xs font-semibold text-[#175cd3]">
-          In Transit
+          {{ 'STOCK_MOVEMENT.KPI.IN_TRANSIT_LABEL' | translate }}
         </span>
       </div>
-      <p class="mt-2 text-xs text-[#98a2b3]">Active shipments across stores</p>
+      <p class="mt-2 text-xs text-[#98a2b3]">{{ 'STOCK_MOVEMENT.KPI.TRANSFERS_DESC' | translate }}</p>
     </div>
 
     <!-- Card 4: Total Movement Value -->
     <div class="rounded-xl border border-[#e4e7ec] bg-white px-4 py-4 shadow-sm">
       <div class="flex items-start justify-between">
-        <p class="text-[11px] font-semibold text-[#667085]">TOTAL VALUATION</p>
+        <p class="text-[11px] font-semibold text-[#667085]">{{ 'STOCK_MOVEMENT.KPI.TOTAL_VALUATION' | translate }}</p>
         <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-selectedobj)]/10 text-base text-[var(--color-selectedobj)]">
           <i class="fa fa-dollar"></i>
         </div>
@@ -133,10 +133,10 @@
           ${{ kpis.totalValuation | number:'1.2-2' }}
         </p>
         <span class="inline-flex items-center rounded-full bg-[#f9fafb] px-2 py-0.5 text-xs font-semibold text-[#667085] border border-[#eaecf0]">
-          Base USD
+          {{ 'STOCK_MOVEMENT.KPI.BASE_CURRENCY' | translate }}
         </span>
       </div>
-      <p class="mt-2 text-xs text-[#98a2b3]">Cumulative transactional cost</p>
+      <p class="mt-2 text-xs text-[#98a2b3]">{{ 'STOCK_MOVEMENT.KPI.VALUATION_DESC' | translate }}</p>
     </div>
   </div>
 
@@ -145,21 +145,21 @@
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
       <!-- Search Input -->
       <div class="sm:col-span-2 md:col-span-3 lg:col-span-2">
-        <label class="mb-1 block text-xs font-semibold text-[#344054]">Search Records</label>
+        <label class="mb-1 block text-xs font-semibold text-[#344054]">{{ 'STOCK_MOVEMENT.FILTERS.SEARCH_LABEL' | translate }}</label>
         <div class="relative">
           <input
             type="text"
             [(ngModel)]="searchQuery"
             (ngModelChange)="applyFilters()"
-            placeholder="Search by reference, product, location, user..."
-            class="h-9 w-full rounded-lg border border-[#e4e7ec] bg-white pl-8 pr-3 text-sm text-[#344054] outline-none placeholder-[#98a2b3] focus:border-[var(--color-selectedobj)]" />
-          <i class="fa fa-search absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-[#98a2b3]"></i>
+            [placeholder]="'STOCK_MOVEMENT.FILTERS.SEARCH_PLACEHOLDER' | translate"
+            class="h-9 w-full rounded-lg border border-[#e4e7ec] bg-white ltr:pl-8 ltr:pr-3 rtl:pr-8 rtl:pl-3 text-sm text-[#344054] outline-none placeholder-[#98a2b3] focus:border-[var(--color-selectedobj)]" />
+          <i class="fa fa-search absolute ltr:left-2.5 rtl:right-2.5 top-1/2 -translate-y-1/2 text-xs text-[#98a2b3]"></i>
         </div>
       </div>
 
       <!-- Start Date (From) -->
       <div>
-        <label class="mb-1 block text-xs font-semibold text-[#344054]">From Date</label>
+        <label class="mb-1 block text-xs font-semibold text-[#344054]">{{ 'STOCK_MOVEMENT.FILTERS.FROM_DATE' | translate }}</label>
         <input
           type="date"
           [(ngModel)]="startDate"
@@ -169,7 +169,7 @@
 
       <!-- End Date (To) -->
       <div>
-        <label class="mb-1 block text-xs font-semibold text-[#344054]">To Date</label>
+        <label class="mb-1 block text-xs font-semibold text-[#344054]">{{ 'STOCK_MOVEMENT.FILTERS.TO_DATE' | translate }}</label>
         <input
           type="date"
           [(ngModel)]="endDate"
@@ -179,23 +179,27 @@
 
       <!-- Movement Type Select -->
       <div>
-        <label class="mb-1 block text-xs font-semibold text-[#344054]">Movement Type</label>
+        <label class="mb-1 block text-xs font-semibold text-[#344054]">{{ 'STOCK_MOVEMENT.FILTERS.MOVEMENT_TYPE' | translate }}</label>
         <select
           [(ngModel)]="selectedMovementType"
           (ngModelChange)="applyFilters()"
           class="h-9 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]">
-          <option *ngFor="let opt of movementTypeOptions" [value]="opt">{{ opt }}</option>
+          <option *ngFor="let opt of movementTypeOptions" [value]="opt">
+            {{ opt === 'All Types' ? ('STOCK_MOVEMENT.FILTERS.ALL_TYPES' | translate) : (('STOCK_MOVEMENT.MOVEMENT_TYPES.' + opt) | translate) }}
+          </option>
         </select>
       </div>
 
       <!-- Status Select -->
       <div>
-        <label class="mb-1 block text-xs font-semibold text-[#344054]">Status</label>
+        <label class="mb-1 block text-xs font-semibold text-[#344054]">{{ 'STOCK_MOVEMENT.FILTERS.STATUS' | translate }}</label>
         <select
           [(ngModel)]="selectedStatus"
           (ngModelChange)="applyFilters()"
           class="h-9 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#344054] outline-none focus:border-[var(--color-selectedobj)]">
-          <option *ngFor="let st of statusOptions" [value]="st">{{ st }}</option>
+          <option *ngFor="let st of statusOptions" [value]="st">
+            {{ st === 'All Statuses' ? ('STOCK_MOVEMENT.FILTERS.ALL_STATUSES' | translate) : (st === 'Completed' ? ('STOCK_MOVEMENT.STATUS.COMPLETED' | translate) : (st === 'In Transit' ? ('STOCK_MOVEMENT.STATUS.IN_TRANSIT' | translate) : (st === 'Pending' ? ('STOCK_MOVEMENT.STATUS.PENDING' | translate) : st))) }}
+          </option>
         </select>
       </div>
     </div>
@@ -203,14 +207,14 @@
     <!-- Active date range indicator & clear action bar -->
     <div class="mt-3 flex items-center justify-between border-t border-[#f2f4f7] pt-2.5 text-xs">
       <span class="text-[#667085]">
-        <i class="fa fa-calendar text-[var(--color-selectedobj)] mr-1"></i>
-        Filtering range: <strong class="text-[#101828]">{{ startDate }}</strong> to <strong class="text-[#101828]">{{ endDate }}</strong>
+        <i class="fa fa-calendar text-[var(--color-selectedobj)] ltr:mr-1 rtl:ml-1"></i>
+        {{ 'STOCK_MOVEMENT.FILTERS.FILTERING_RANGE' | translate }} <strong class="text-[#101828]">{{ startDate }}</strong> {{ 'STOCK_MOVEMENT.FILTERS.TO' | translate }} <strong class="text-[#101828]">{{ endDate }}</strong>
       </span>
       <button
         type="button"
         (click)="clearFilters()"
         class="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-selectedobj)] hover:underline cursor-pointer">
-        <i class="fa fa-undo text-[10px]"></i> Reset All Filters
+        <i class="fa fa-undo text-[10px] rtl:rotate-180"></i> {{ 'STOCK_MOVEMENT.FILTERS.RESET_ALL' | translate }}
       </button>
     </div>
   </div>
@@ -219,16 +223,16 @@
   <div class="overflow-hidden rounded-xl border border-[#e4e7ec] bg-white shadow-sm">
     <!-- Table Header Info Bar -->
     <div class="flex items-center justify-between border-b border-[#eaecf0] px-4 py-3">
-      <h4 class="text-base font-bold text-[#101828]">Stock Movements Register</h4>
+      <h4 class="text-base font-bold text-[#101828]">{{ 'STOCK_MOVEMENT.TABLE.REGISTER_TITLE' | translate }}</h4>
       <p class="text-xs font-medium text-[#667085]">
-        Showing {{ showingFrom | number }}–{{ showingTo | number }} of {{ totalCount | number }} movements
+        {{ 'STOCK_MOVEMENT.TABLE.SHOWING_SUMMARY' | translate: { from: (showingFrom | number), to: (showingTo | number), total: (totalCount | number) } }}
       </p>
     </div>
 
     <!-- Loading State -->
     <div *ngIf="isLoading" class="flex flex-col items-center justify-center py-16 text-center">
       <div class="h-9 w-9 rounded-full border-3 border-[var(--color-selectedobj)]/20 border-t-[var(--color-selectedobj)] animate-spin"></div>
-      <p class="mt-3 text-sm font-semibold text-[#101828]">Loading stock movements...</p>
+      <p class="mt-3 text-sm font-semibold text-[#101828]">{{ 'STOCK_MOVEMENT.TABLE.LOADING' | translate }}</p>
     </div>
 
     <!-- Empty State -->
@@ -236,13 +240,13 @@
       <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-[#f2f4f7] text-[#667085] mb-2">
         <i class="fa fa-inbox text-xl"></i>
       </div>
-      <p class="text-sm font-bold text-[#101828]">No stock movements found</p>
-      <p class="text-xs text-[#98a2b3] max-w-sm mt-0.5">Try clearing filters or search query.</p>
+      <p class="text-sm font-bold text-[#101828]">{{ 'STOCK_MOVEMENT.TABLE.NO_DATA' | translate }}</p>
+      <p class="text-xs text-[#98a2b3] max-w-sm mt-0.5">{{ 'STOCK_MOVEMENT.TABLE.NO_DATA_DESC' | translate }}</p>
       <button
         type="button"
         (click)="clearFilters()"
         class="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#e4e7ec] bg-white px-3 py-1.5 text-xs font-semibold text-[#344054] hover:bg-[#f9fafb]">
-        <i class="fa fa-undo"></i> Reset Filters
+        <i class="fa fa-undo rtl:rotate-180"></i> {{ 'STOCK_MOVEMENT.TABLE.RESET_FILTERS' | translate }}
       </button>
     </div>
 
@@ -252,14 +256,14 @@
         <!-- Thead matching design system -->
         <thead class="border-b border-[#eaecf0] bg-[#f9fafb]">
           <tr class="text-[10px] uppercase tracking-[0.06em] text-[#98a2b3]">
-            <th class="w-[7%] px-4 py-3 text-left font-semibold align-middle">ID</th>
-            <th class="w-[15%] px-4 py-3 text-left font-semibold align-middle">Movement Type</th>
-            <th class="w-[16%] px-4 py-3 text-left font-semibold align-middle">Reference</th>
-            <th class="w-[20%] px-4 py-3 text-left font-semibold align-middle">Store (From &rarr; To)</th>
-            <th class="w-[13%] px-4 py-3 text-left font-semibold align-middle">Quantity</th>
-            <th class="w-[12%] px-4 py-3 text-left font-semibold align-middle">Date &amp; Time</th>
-            <th class="w-[8%] px-4 py-3 text-left font-semibold align-middle">Status</th>
-            <th class="w-[9%] px-2 py-3 text-center font-semibold align-middle">Action</th>
+            <th class="w-[7%] px-4 py-3 text-left rtl:text-right font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.TH_ID' | translate }}</th>
+            <th class="w-[15%] px-4 py-3 text-left rtl:text-right font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.TH_TYPE' | translate }}</th>
+            <th class="w-[16%] px-4 py-3 text-left rtl:text-right font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.TH_REFERENCE' | translate }}</th>
+            <th class="w-[20%] px-4 py-3 text-left rtl:text-right font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.TH_STORE' | translate }}</th>
+            <th class="w-[13%] px-4 py-3 text-left rtl:text-right font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.TH_QUANTITY' | translate }}</th>
+            <th class="w-[12%] px-4 py-3 text-left rtl:text-right font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.TH_DATE_TIME' | translate }}</th>
+            <th class="w-[8%] px-4 py-3 text-left rtl:text-right font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.TH_STATUS' | translate }}</th>
+            <th class="w-[9%] px-2 py-3 text-center font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.TH_ACTION' | translate }}</th>
           </tr>
         </thead>
 
@@ -281,35 +285,35 @@
             <td class="px-4 py-3.5 align-middle whitespace-nowrap">
               <!-- Purchase / In -->
               <span *ngIf="row.movement_type === 'PURCHASE' || row.movement_type === 'IN'" class="inline-flex items-center gap-1.5 rounded-full bg-[#ecfdf3] px-2.5 py-1 text-[11px] font-semibold uppercase text-[#027a48]">
-                <i class="fa fa-arrow-down text-[9px]"></i> {{ row.movement_type }}
+                <i class="fa fa-arrow-down text-[9px]"></i> {{ ('STOCK_MOVEMENT.MOVEMENT_TYPES.' + row.movement_type) | translate }}
               </span>
               <!-- Sale / Out -->
               <span *ngIf="row.movement_type === 'SALE' || row.movement_type === 'OUT'" class="inline-flex items-center gap-1.5 rounded-full bg-[#fef2f2] px-2.5 py-1 text-[11px] font-semibold uppercase text-[#b42318]">
-                <i class="fa fa-arrow-up text-[9px]"></i> {{ row.movement_type }}
+                <i class="fa fa-arrow-up text-[9px]"></i> {{ ('STOCK_MOVEMENT.MOVEMENT_TYPES.' + row.movement_type) | translate }}
               </span>
               <!-- Allocation -->
               <span *ngIf="row.movement_type === 'ALLOCATION'" class="inline-flex items-center gap-1.5 rounded-full bg-[#eff8ff] px-2.5 py-1 text-[11px] font-semibold uppercase text-[#175cd3]">
-                <i class="fa fa-bookmark text-[9px]"></i> {{ row.movement_type }}
+                <i class="fa fa-bookmark text-[9px]"></i> {{ 'STOCK_MOVEMENT.MOVEMENT_TYPES.ALLOCATION' | translate }}
               </span>
-              <!-- Transfer -->
-              <span *ngIf="row.movement_type === 'TRANSFER'" class="inline-flex items-center gap-1.5 rounded-full bg-[#eff8ff] px-2.5 py-1 text-[11px] font-semibold uppercase text-[#175cd3]">
-                <i class="fa fa-exchange text-[9px]"></i> {{ row.movement_type }}
+              <!-- Transfer / Transfer In / Transfer Out -->
+              <span *ngIf="row.movement_type === 'TRANSFER' || row.movement_type === 'TRANSFER_IN' || row.movement_type === 'TRANSFER_OUT'" class="inline-flex items-center gap-1.5 rounded-full bg-[#eff8ff] px-2.5 py-1 text-[11px] font-semibold uppercase text-[#175cd3]">
+                <i class="fa fa-exchange text-[9px]"></i> {{ ('STOCK_MOVEMENT.MOVEMENT_TYPES.' + row.movement_type) | translate }}
               </span>
               <!-- Adjustment -->
               <span *ngIf="row.movement_type === 'ADJUSTMENT'" class="inline-flex items-center gap-1.5 rounded-full bg-[#fffbeb] px-2.5 py-1 text-[11px] font-semibold uppercase text-[#b54708]">
-                <i class="fa fa-sliders text-[9px]"></i> {{ row.movement_type }}
+                <i class="fa fa-sliders text-[9px]"></i> {{ 'STOCK_MOVEMENT.MOVEMENT_TYPES.ADJUSTMENT' | translate }}
               </span>
               <!-- Damage -->
               <span *ngIf="row.movement_type === 'DAMAGE'" class="inline-flex items-center gap-1.5 rounded-full bg-[#fef2f2] px-2.5 py-1 text-[11px] font-semibold uppercase text-[#b42318]">
-                <i class="fa fa-exclamation-triangle text-[9px]"></i> {{ row.movement_type }}
+                <i class="fa fa-exclamation-triangle text-[9px]"></i> {{ 'STOCK_MOVEMENT.MOVEMENT_TYPES.DAMAGE' | translate }}
               </span>
               <!-- Return -->
               <span *ngIf="row.movement_type === 'RETURN'" class="inline-flex items-center gap-1.5 rounded-full bg-[#f9f5ff] px-2.5 py-1 text-[11px] font-semibold uppercase text-[#6941c6]">
-                <i class="fa fa-reply text-[9px]"></i> {{ row.movement_type }}
+                <i class="fa fa-reply text-[9px]"></i> {{ 'STOCK_MOVEMENT.MOVEMENT_TYPES.RETURN' | translate }}
               </span>
               <!-- Other / Fallback -->
-              <span *ngIf="row.movement_type !== 'PURCHASE' && row.movement_type !== 'IN' && row.movement_type !== 'SALE' && row.movement_type !== 'OUT' && row.movement_type !== 'ALLOCATION' && row.movement_type !== 'TRANSFER' && row.movement_type !== 'ADJUSTMENT' && row.movement_type !== 'DAMAGE' && row.movement_type !== 'RETURN'" class="inline-flex items-center gap-1.5 rounded-full bg-[#f2f4f7] px-2.5 py-1 text-[11px] font-semibold uppercase text-[#344054]">
-                {{ row.movement_type }}
+              <span *ngIf="row.movement_type !== 'PURCHASE' && row.movement_type !== 'IN' && row.movement_type !== 'SALE' && row.movement_type !== 'OUT' && row.movement_type !== 'ALLOCATION' && row.movement_type !== 'TRANSFER' && row.movement_type !== 'TRANSFER_IN' && row.movement_type !== 'TRANSFER_OUT' && row.movement_type !== 'ADJUSTMENT' && row.movement_type !== 'DAMAGE' && row.movement_type !== 'RETURN'" class="inline-flex items-center gap-1.5 rounded-full bg-[#f2f4f7] px-2.5 py-1 text-[11px] font-semibold uppercase text-[#344054]">
+                {{ ('STOCK_MOVEMENT.MOVEMENT_TYPES.' + row.movement_type) | translate }}
               </span>
             </td>
 
@@ -332,7 +336,7 @@
                   <span class="text-[#667085] truncate max-w-[120px]" [title]="row.from_store_name || '—'">
                     {{ row.from_store_name || '—' }}
                   </span>
-                  <i class="fa fa-arrow-right text-[8px] text-[var(--color-selectedobj)]"></i>
+                  <i class="fa fa-arrow-right text-[8px] text-[var(--color-selectedobj)] rtl:rotate-180"></i>
                   <span class="font-semibold text-[#101828] truncate max-w-[120px]" [title]="row.to_store_name || '—'">
                     {{ row.to_store_name || '—' }}
                   </span>
@@ -344,7 +348,7 @@
                     <span *ngIf="getLocationCode(row.from_location_id)" class="font-mono text-[9px] bg-[#f2f4f7] px-1 py-0.2 rounded text-[#344054]">{{ getLocationCode(row.from_location_id) }}</span>
                   </span>
                   <span *ngIf="!row.from_location_id">—</span>
-                  <i class="fa fa-angle-right text-[8px] text-[#98a2b3]"></i>
+                  <i class="fa fa-angle-right text-[8px] text-[#98a2b3] rtl:rotate-180"></i>
                   <span *ngIf="row.to_location_id" [title]="(getLocationName(row.to_location_id)) + (getLocationCode(row.to_location_id) ? ' (' + getLocationCode(row.to_location_id) + ')' : '')">
                     {{ getLocationName(row.to_location_id) }}
                     <span *ngIf="getLocationCode(row.to_location_id)" class="font-mono text-[9px] bg-[#f2f4f7] px-1 py-0.2 rounded text-[#344054]">{{ getLocationCode(row.to_location_id) }}</span>
@@ -355,7 +359,7 @@
             </td>
 
             <!-- Quantity & UOM -->
-            <td class="px-4 py-3.5 text-left align-middle whitespace-nowrap">
+            <td class="px-4 py-3.5 text-left rtl:text-right align-middle whitespace-nowrap">
               <div class="inline-flex items-center gap-1.5">
                 <span class="font-mono text-sm font-bold" [ngClass]="row.quantity > 0 ? 'text-[#039855]' : 'text-[#d92d20]'">
                   {{ row.quantity > 0 ? '+' : '' }}{{ row.quantity | number:'1.3-3' }}
@@ -379,19 +383,19 @@
                 *ngIf="row.status === 'completed'"
                 class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#027a48]">
                 <span class="h-1.5 w-1.5 rounded-full bg-[#12b76a]"></span>
-                Completed
+                {{ 'STOCK_MOVEMENT.STATUS.COMPLETED' | translate }}
               </span>
               <span
                 *ngIf="row.status === 'in_transit'"
                 class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#b54708]">
                 <span class="h-1.5 w-1.5 rounded-full bg-[#f59e0b]"></span>
-                In Transit
+                {{ 'STOCK_MOVEMENT.STATUS.IN_TRANSIT' | translate }}
               </span>
               <span
                 *ngIf="row.status === 'pending'"
                 class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475467]">
                 <span class="h-1.5 w-1.5 rounded-full bg-[#98a2b3]"></span>
-                Pending
+                {{ 'STOCK_MOVEMENT.STATUS.PENDING' | translate }}
               </span>
               <span
                 *ngIf="row.status !== 'completed' && row.status !== 'in_transit' && row.status !== 'pending'"
@@ -406,7 +410,7 @@
               <button
                 type="button"
                 (click)="viewDetail(row)"
-                title="View Details"
+                [title]="'STOCK_MOVEMENT.TABLE.VIEW_DETAILS' | translate"
                 class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#e4e7ec] bg-white text-[#667085] hover:border-[var(--color-selectedobj)] hover:text-[var(--color-selectedobj)] hover:bg-[#f9fafb] transition-colors cursor-pointer">
                 <i class="fa fa-eye text-xs"></i>
               </button>
@@ -419,7 +423,7 @@
     <!-- ==================== PAGINATION BAR (Design System Standard) ==================== -->
     <div class="flex flex-col gap-2 border-t border-[#eaecf0] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <p class="text-xs font-medium text-[#98a2b3]">
-        Showing {{ showingFrom | number }}–{{ showingTo | number }} of {{ totalCount | number }} items (Page {{ currentPage }} of {{ totalPages }})
+        {{ 'STOCK_MOVEMENT.PAGINATION.PAGE_SUMMARY' | translate: { from: (showingFrom | number), to: (showingTo | number), total: (totalCount | number), current: currentPage, totalPages: totalPages } }}
       </p>
 
       <div class="flex items-center gap-2">
@@ -435,9 +439,9 @@
           type="button"
           (click)="goToFirstPage()"
           [disabled]="currentPage === 1 || isLoading"
-          title="First Page"
+          [title]="'STOCK_MOVEMENT.PAGINATION.FIRST_PAGE' | translate"
           class="h-7 min-w-7 rounded border border-[#eaecf0] px-2 text-xs font-semibold text-[#667085] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#f9fafb] cursor-pointer">
-          <i class="fa fa-angle-double-left"></i>
+          <i class="fa fa-angle-double-left rtl:rotate-180"></i>
         </button>
 
         <!-- Previous Page Button (◀) -->
@@ -445,9 +449,9 @@
           type="button"
           (click)="goToPreviousPage()"
           [disabled]="currentPage === 1 || isLoading"
-          title="Previous Page"
+          [title]="'STOCK_MOVEMENT.PAGINATION.PREV_PAGE' | translate"
           class="h-7 min-w-7 rounded border border-[#eaecf0] px-2 text-xs font-semibold text-[#667085] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#f9fafb] cursor-pointer">
-          <i class="fa fa-angle-left"></i>
+          <i class="fa fa-angle-left rtl:rotate-180"></i>
         </button>
 
         <!-- Page Numbers with Ellipsis -->
@@ -473,9 +477,9 @@
           type="button"
           (click)="goToNextPage()"
           [disabled]="currentPage >= totalPages || isLoading"
-          title="Next Page"
+          [title]="'STOCK_MOVEMENT.PAGINATION.NEXT_PAGE' | translate"
           class="h-7 min-w-7 rounded border border-[#eaecf0] px-2 text-xs font-semibold text-[#667085] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#f9fafb] cursor-pointer">
-          <i class="fa fa-angle-right"></i>
+          <i class="fa fa-angle-right rtl:rotate-180"></i>
         </button>
 
         <!-- Last Page Button (▶|) -->
@@ -483,9 +487,9 @@
           type="button"
           (click)="goToLastPage()"
           [disabled]="currentPage >= totalPages || isLoading"
-          title="Last Page"
+          [title]="'STOCK_MOVEMENT.PAGINATION.LAST_PAGE' | translate"
           class="h-7 min-w-7 rounded border border-[#eaecf0] px-2 text-xs font-semibold text-[#667085] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#f9fafb] cursor-pointer">
-          <i class="fa fa-angle-double-right"></i>
+          <i class="fa fa-angle-double-right rtl:rotate-180"></i>
         </button>
       </div>
     </div>
@@ -497,15 +501,15 @@
     class="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-sm"
     (click)="closeDetail()">
 
-    <div class="fixed inset-y-0 right-0 flex max-w-full pl-10" (click)="$event.stopPropagation()">
+    <div class="fixed inset-y-0 ltr:right-0 rtl:left-0 flex max-w-full ltr:pl-10 rtl:pr-10" (click)="$event.stopPropagation()">
       <div class="w-screen max-w-lg bg-white shadow-2xl flex flex-col text-[#101828]">
 
         <!-- Drawer Header -->
         <div class="flex items-center justify-between border-b border-[#eaecf0] px-6 py-4 bg-[#f9fafb]">
           <div>
             <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[#98a2b3]">
-              <span>Movement Audit</span>
-              <i class="fa fa-angle-right text-[9px]"></i>
+              <span>{{ 'STOCK_MOVEMENT.DRAWER.AUDIT_TITLE' | translate }}</span>
+              <i class="fa fa-angle-right text-[9px] rtl:rotate-180"></i>
               <span>#{{ selectedMovement.id }}</span>
             </div>
             <h3 class="text-xl font-bold text-[#101828] mt-1">{{ getProductName(selectedMovement.product_id) }}</h3>
@@ -517,6 +521,7 @@
           <button
             type="button"
             (click)="closeDetail()"
+            [title]="'STOCK_MOVEMENT.DRAWER.CLOSE' | translate"
             class="flex h-8 w-8 items-center justify-center rounded-lg border border-[#e4e7ec] bg-white text-[#667085] hover:bg-[#f9fafb] cursor-pointer">
             <i class="fa fa-times text-sm"></i>
           </button>
@@ -528,11 +533,13 @@
           <!-- Type Banner -->
           <div class="rounded-xl border border-[#e4e7ec] bg-[#f9fafb] p-4 flex items-center justify-between">
             <div>
-              <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">Movement Type</span>
-              <span class="text-base font-bold text-[#101828]">{{ selectedMovement.movement_type }}</span>
+              <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.MOVEMENT_TYPE' | translate }}</span>
+              <span class="text-base font-bold text-[#101828]">
+                {{ ('STOCK_MOVEMENT.MOVEMENT_TYPES.' + selectedMovement.movement_type) | translate }}
+              </span>
             </div>
-            <div class="text-right">
-              <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">Net Quantity</span>
+            <div class="text-right rtl:text-left">
+              <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.NET_QUANTITY' | translate }}</span>
               <span class="text-base font-black" [ngClass]="selectedMovement.quantity > 0 ? 'text-[#039855]' : 'text-[#d92d20]'">
                 {{ selectedMovement.quantity > 0 ? '+' : '' }}{{ selectedMovement.quantity | number:'1.3-3' }} {{ selectedMovement.uom_name }}
               </span>
@@ -547,10 +554,10 @@
                 <i class="fa fa-cube text-base"></i>
               </div>
               <div class="flex-1 min-w-0">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">Product Details</span>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.PRODUCT_DETAILS' | translate }}</span>
                 <div *ngIf="isProductLoading(selectedMovement.product_id)" class="flex items-center gap-2 text-xs text-[#667085] py-0.5">
                   <i class="fa fa-circle-o-notch fa-spin text-[var(--color-selectedobj)]"></i>
-                  <span>Fetching product info...</span>
+                  <span>{{ 'STOCK_MOVEMENT.DRAWER.FETCHING_PRODUCT' | translate }}</span>
                 </div>
                 <div *ngIf="!isProductLoading(selectedMovement.product_id)" class="text-base font-bold text-[#101828] leading-snug">
                   {{ getProductName(selectedMovement.product_id) }}
@@ -571,7 +578,7 @@
 
             <!-- Master Product SKU -->
             <div *ngIf="getProductSku(selectedMovement.product_id)" class="flex items-center justify-between rounded-lg bg-[#f9fafb] px-3 py-2 border border-[#eaecf0] text-xs">
-              <span class="text-[#667085] font-medium">Master SKU</span>
+              <span class="text-[#667085] font-medium">{{ 'STOCK_MOVEMENT.DRAWER.MASTER_SKU' | translate }}</span>
               <span class="font-mono font-semibold text-[#101828] select-all">
                 {{ getProductSku(selectedMovement.product_id) }}
               </span>
@@ -581,10 +588,10 @@
             <div *ngIf="selectedMovement.product_variant_id" class="rounded-lg border border-[var(--color-selectedobj)]/25 bg-[var(--color-selectedobj)]/[0.03] p-3 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
                 <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--color-selectedobj)]">
-                  <i class="fa fa-tag text-[9px]"></i> Selected Variant
+                  <i class="fa fa-tag text-[9px]"></i> {{ 'STOCK_MOVEMENT.DRAWER.SELECTED_VARIANT' | translate }}
                 </span>
                 <span *ngIf="getVariantSku(selectedMovement.product_id, selectedMovement.product_variant_id)" class="font-mono text-[10px] font-semibold bg-white border border-[#eaecf0] text-[#344054] px-1.5 py-0.5 rounded whitespace-nowrap shadow-2xs">
-                  SKU: {{ getVariantSku(selectedMovement.product_id, selectedMovement.product_variant_id) }}
+                  {{ 'STOCK_MOVEMENT.DRAWER.SKU_LABEL' | translate }} {{ getVariantSku(selectedMovement.product_id, selectedMovement.product_variant_id) }}
                 </span>
               </div>
               <div class="text-sm font-bold text-[#101828]">
@@ -594,32 +601,32 @@
 
             <!-- Standard Product without variants -->
             <div *ngIf="!selectedMovement.product_variant_id" class="flex items-center justify-between rounded-lg bg-[#f9fafb] px-3 py-2 border border-[#eaecf0] text-xs">
-              <span class="text-[#667085] font-medium">Variant</span>
-              <span class="text-[#475467] font-semibold">Standard (No Variant)</span>
+              <span class="text-[#667085] font-medium">{{ 'STOCK_MOVEMENT.DRAWER.VARIANT_LABEL' | translate }}</span>
+              <span class="text-[#475467] font-semibold">{{ 'STOCK_MOVEMENT.DRAWER.STANDARD_NO_VARIANT' | translate }}</span>
             </div>
           </div>
 
           <!-- Store Routing -->
           <div class="rounded-xl border border-[#e4e7ec] p-4 bg-white space-y-3">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">Origin & Destination</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.ORIGIN_DESTINATION' | translate }}</span>
             <div class="grid grid-cols-2 gap-3 text-xs">
               <!-- From Store & Location -->
               <div class="rounded-lg bg-[#f9fafb] p-3 border border-[#eaecf0] space-y-2">
                 <div>
-                  <span class="text-[10px] font-bold uppercase text-[#667085] block">From Store</span>
-                  <span class="font-bold text-[#101828] text-sm">{{ selectedMovement.from_store_name || 'N/A' }}</span>
+                  <span class="text-[10px] font-bold uppercase text-[#667085] block">{{ 'STOCK_MOVEMENT.DRAWER.FROM_STORE' | translate }}</span>
+                  <span class="font-bold text-[#101828] text-sm">{{ selectedMovement.from_store_name || '—' }}</span>
                 </div>
                 <div class="pt-2 border-t border-[#eaecf0]">
-                  <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">Storage Location</span>
+                  <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.STORAGE_LOCATION' | translate }}</span>
                   <div *ngIf="selectedMovement.from_location_id">
                     <div *ngIf="isLocationLoading(selectedMovement.from_location_id)" class="flex items-center gap-1.5 text-[#667085] mt-1">
                       <i class="fa fa-circle-o-notch fa-spin text-[10px] text-[var(--color-selectedobj)]"></i>
-                      <span class="text-[11px]">Loading location...</span>
+                      <span class="text-[11px]">{{ 'STOCK_MOVEMENT.DRAWER.LOADING_LOCATION' | translate }}</span>
                     </div>
                     <div *ngIf="!isLocationLoading(selectedMovement.from_location_id)" class="mt-1">
                       <div class="font-semibold text-sm text-[#101828]">{{ getLocationName(selectedMovement.from_location_id) }}</div>
                       <div *ngIf="getLocationCode(selectedMovement.from_location_id)" class="mt-1 flex items-center gap-1.5">
-                        <span class="text-[10px] text-[#98a2b3]">Code:</span>
+                        <span class="text-[10px] text-[#98a2b3]">{{ 'STOCK_MOVEMENT.DRAWER.CODE_LABEL' | translate }}</span>
                         <span class="font-mono text-[11px] font-semibold bg-white border border-[#e4e7ec] text-[#344054] px-1.5 py-0.5 rounded">
                           {{ getLocationCode(selectedMovement.from_location_id) }}
                         </span>
@@ -633,20 +640,20 @@
               <!-- To Store & Location -->
               <div class="rounded-lg bg-[#f9fafb] p-3 border border-[#eaecf0] space-y-2">
                 <div>
-                  <span class="text-[10px] font-bold uppercase text-[#667085] block">To Store</span>
-                  <span class="font-bold text-[#101828] text-sm">{{ selectedMovement.to_store_name || 'N/A' }}</span>
+                  <span class="text-[10px] font-bold uppercase text-[#667085] block">{{ 'STOCK_MOVEMENT.DRAWER.TO_STORE' | translate }}</span>
+                  <span class="font-bold text-[#101828] text-sm">{{ selectedMovement.to_store_name || '—' }}</span>
                 </div>
                 <div class="pt-2 border-t border-[#eaecf0]">
-                  <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">Storage Location</span>
+                  <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.STORAGE_LOCATION' | translate }}</span>
                   <div *ngIf="selectedMovement.to_location_id">
                     <div *ngIf="isLocationLoading(selectedMovement.to_location_id)" class="flex items-center gap-1.5 text-[#667085] mt-1">
                       <i class="fa fa-circle-o-notch fa-spin text-[10px] text-[var(--color-selectedobj)]"></i>
-                      <span class="text-[11px]">Loading location...</span>
+                      <span class="text-[11px]">{{ 'STOCK_MOVEMENT.DRAWER.LOADING_LOCATION' | translate }}</span>
                     </div>
                     <div *ngIf="!isLocationLoading(selectedMovement.to_location_id)" class="mt-1">
                       <div class="font-semibold text-sm text-[#101828]">{{ getLocationName(selectedMovement.to_location_id) }}</div>
                       <div *ngIf="getLocationCode(selectedMovement.to_location_id)" class="mt-1 flex items-center gap-1.5">
-                        <span class="text-[10px] text-[#98a2b3]">Code:</span>
+                        <span class="text-[10px] text-[#98a2b3]">{{ 'STOCK_MOVEMENT.DRAWER.CODE_LABEL' | translate }}</span>
                         <span class="font-mono text-[11px] font-semibold bg-white border border-[#e4e7ec] text-[#344054] px-1.5 py-0.5 rounded">
                           {{ getLocationCode(selectedMovement.to_location_id) }}
                         </span>
@@ -661,16 +668,16 @@
 
           <!-- Financial Valuation -->
           <div class="rounded-xl border border-[#e4e7ec] p-4 bg-white space-y-2">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">Costing & Valuation</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.COSTING_VALUATION' | translate }}</span>
             <div class="grid grid-cols-2 gap-2 text-center">
               <div class="rounded-lg bg-[#f9fafb] p-2.5 border border-[#eaecf0]">
-                <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">Cost Per Unit</span>
+                <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.COST_PER_UNIT' | translate }}</span>
                 <span class="text-sm font-bold text-[#101828]">
                   {{ selectedMovement.cost_per_unit != null ? ('$' + (selectedMovement.cost_per_unit | number:'1.2-4')) : '—' }}
                 </span>
               </div>
               <div class="rounded-lg bg-[var(--color-selectedobj)]/10 p-2.5 border border-[var(--color-selectedobj)]/20">
-                <span class="text-[10px] font-bold uppercase text-[var(--color-selectedobj)] block">Total Value</span>
+                <span class="text-[10px] font-bold uppercase text-[var(--color-selectedobj)] block">{{ 'STOCK_MOVEMENT.DRAWER.TOTAL_VALUE' | translate }}</span>
                 <span class="text-sm font-bold text-[var(--color-selectedobj)]">
                   {{ selectedMovement.total_value != null ? ('$' + (selectedMovement.total_value | number:'1.2-2')) : '—' }}
                 </span>
@@ -680,40 +687,40 @@
 
           <!-- Traceability & References -->
           <div class="rounded-xl border border-[#e4e7ec] p-4 bg-white space-y-2">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">Traceability & Audit</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.TRACEABILITY_AUDIT' | translate }}</span>
             <div class="space-y-1.5 text-xs">
               <div class="flex justify-between border-b border-[#eaecf0] pb-1">
-                <span class="text-[#667085]">Reference Document:</span>
+                <span class="text-[#667085]">{{ 'STOCK_MOVEMENT.DRAWER.REFERENCE_DOCUMENT' | translate }}</span>
                 <span class="font-mono font-bold text-[#101828]">
-                  {{ selectedMovement.reference_type || 'Manual' }}
+                  {{ selectedMovement.reference_type || ('STOCK_MOVEMENT.DRAWER.MANUAL' | translate) }}
                   <span *ngIf="selectedMovement.reference_id">#{{ selectedMovement.reference_id }}</span>
                 </span>
               </div>
               <div class="flex justify-between border-b border-[#eaecf0] pb-1">
-                <span class="text-[#667085]">Batch Number:</span>
-                <span class="font-mono text-[#101828]">{{ selectedMovement.batch_number || 'None' }}</span>
+                <span class="text-[#667085]">{{ 'STOCK_MOVEMENT.DRAWER.BATCH_NUMBER' | translate }}</span>
+                <span class="font-mono text-[#101828]">{{ selectedMovement.batch_number || ('STOCK_MOVEMENT.DRAWER.NONE' | translate) }}</span>
               </div>
               <div class="flex justify-between border-b border-[#eaecf0] pb-1">
-                <span class="text-[#667085]">Serial Number:</span>
-                <span class="font-mono text-[#101828]">{{ selectedMovement.serial_number || 'None' }}</span>
+                <span class="text-[#667085]">{{ 'STOCK_MOVEMENT.DRAWER.SERIAL_NUMBER' | translate }}</span>
+                <span class="font-mono text-[#101828]">{{ selectedMovement.serial_number || ('STOCK_MOVEMENT.DRAWER.NONE' | translate) }}</span>
               </div>
               <div class="flex justify-between border-b border-[#eaecf0] pb-1 items-center">
-                <span class="text-[#667085]">Posted By:</span>
+                <span class="text-[#667085]">{{ 'STOCK_MOVEMENT.DRAWER.POSTED_BY' | translate }}</span>
                 <div>
                   <div *ngIf="selectedMovement.posted_by">
                     <span *ngIf="isUserLoading(selectedMovement.posted_by)" class="inline-flex items-center gap-1.5 text-xs text-[#667085]">
                       <i class="fa fa-circle-o-notch fa-spin text-[10px] text-[var(--color-selectedobj)]"></i>
-                      <span>Loading...</span>
+                      <span>{{ 'STOCK_MOVEMENT.DRAWER.LOADING_USER' | translate }}</span>
                     </span>
                     <span *ngIf="!isUserLoading(selectedMovement.posted_by)" class="font-semibold text-[#101828]">
                       {{ getPostedByName(selectedMovement.posted_by) }}
                     </span>
                   </div>
-                  <span *ngIf="!selectedMovement.posted_by" class="font-medium text-[#667085]">System</span>
+                  <span *ngIf="!selectedMovement.posted_by" class="font-medium text-[#667085]">{{ 'STOCK_MOVEMENT.DRAWER.SYSTEM' | translate }}</span>
                 </div>
               </div>
               <div class="flex justify-between pt-0.5">
-                <span class="text-[#667085]">Timestamp:</span>
+                <span class="text-[#667085]">{{ 'STOCK_MOVEMENT.DRAWER.TIMESTAMP' | translate }}</span>
                 <span class="text-[#667085]">{{ selectedMovement.movement_date }}</span>
               </div>
             </div>
@@ -728,7 +735,7 @@
             type="button"
             (click)="closeDetail()"
             class="rounded-lg border border-[#e4e7ec] bg-white px-4 py-2 text-xs font-semibold text-[#344054] hover:bg-[#f9fafb] cursor-pointer">
-            Close
+            {{ 'STOCK_MOVEMENT.DRAWER.CLOSE' | translate }}
           </button>
         </div>
 
