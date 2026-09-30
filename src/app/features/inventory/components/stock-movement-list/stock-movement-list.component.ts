@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { TranslateModule } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth.service';
 
@@ -89,7 +90,7 @@ export interface KpiSummary {
 @Component({
   selector: 'app-stock-movement-list',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: './stock-movement-list.component.html'
 })
 export class StockMovementListComponent implements OnInit {
@@ -122,6 +123,8 @@ export class StockMovementListComponent implements OnInit {
     'ALLOCATION',
     'PURCHASE',
     'TRANSFER',
+    'TRANSFER_IN',
+    'TRANSFER_OUT',
     'ADJUSTMENT',
     'DAMAGE',
     'RETURN'
@@ -139,7 +142,7 @@ export class StockMovementListComponent implements OnInit {
   pageSize: number = 100;
   totalCount: number = 0;
   totalPages: number = 1;
-  pageSizeOptions: number[] = [10, 25, 50, 100];
+  pageSizeOptions: number[] = [50, 100, 300, 500];
 
   get showingFrom(): number {
     if (this.totalCount === 0 || this.filteredMovements.length === 0) {
