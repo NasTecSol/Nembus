@@ -255,25 +255,12 @@ export class PoListComponent implements OnInit {
         }
 
         this.applyFilter();
-
-        // Auto select first record if none selected
-        if (this.filteredOrders.length > 0) {
-          if (!this.selectedOrder || !this.filteredOrders.some(o => o.id === this.selectedOrder?.id)) {
-            this.selectOrder(this.filteredOrders[0]);
-          } else {
-            const current = this.filteredOrders.find(o => o.id === this.selectedOrder?.id);
-            if (current) this.selectOrder(current);
-          }
-        } else {
-          this.selectedOrder = null;
-        }
       },
       error: (err) => {
         this.isLoading = false;
         console.error('Error fetching POs from API:', err);
         this.allOrders = [];
         this.applyFilter();
-        this.selectedOrder = null;
       }
     });
   }
@@ -456,14 +443,13 @@ export class PoListComponent implements OnInit {
     this.filteredOrders = result;
   }
 
-  public selectOrder(order: PurchaseOrderRecord): void {
-    this.selectedOrder = order;
-    this.isDrawerOpen = true;
+  public viewOrderDetails(order: PurchaseOrderRecord): void {
+    if (!order || !order.id) return;
+    this.router.navigate(['/purchase-orders/detail', order.id]);
+  }
 
-    // Fetch lines for this PO from /api/purchase-orders/{id}/lines
-    if (order && order.id) {
-      this.loadOrderLines(order);
-    }
+  public selectOrder(order: PurchaseOrderRecord): void {
+    this.viewOrderDetails(order);
   }
 
   public loadOrderLines(order: PurchaseOrderRecord): void {

@@ -1,0 +1,550 @@
+<div class="po-detail-page">
+
+  <!-- Loading State -->
+  @if (isLoading) {
+    <div class="po-loading-container">
+      <div class="po-spinner">
+        <i class="fa fa-spinner fa-spin text-3xl text-emerald-600"></i>
+      </div>
+      <p class="text-slate-600 font-semibold mt-3 text-sm">{{ "PURCHASE_ORDERS.FETCHING_LINES" | translate }}</p>
+    </div>
+  }
+
+  <!-- Error / Not Found State -->
+  @if (!isLoading && !po) {
+    <div class="po-not-found-card">
+      <i class="fa fa-circle-exclamation text-4xl text-amber-500 mb-3"></i>
+      <h2 class="text-lg font-bold text-slate-800">{{ "PURCHASE_ORDERS.NO_ORDERS_FOUND" | translate }}</h2>
+      <p class="text-sm text-slate-500 mt-1 mb-4">Could not load purchase order #{{ poId }}.</p>
+      <button type="button" class="po-btn-back" (click)="backToList()">
+        <i class="fa fa-arrow-left mr-2"></i> {{ "PURCHASE_ORDERS.ALL_POS" | translate }}
+      </button>
+    </div>
+  }
+
+  <!-- Main PO Detail View -->
+  @if (!isLoading && po) {
+    
+    <!-- Top Action Header -->
+    <header class="po-detail-header">
+      <div class="po-header-left">
+        <!-- Back Button -->
+        <button type="button" class="po-btn-back" (click)="backToList()" [title]="'PURCHASE_ORDERS.ALL_POS' | translate">
+          <i class="fa fa-arrow-left"></i>
+          <span>{{ "PURCHASE_ORDERS.ALL_POS" | translate }}</span>
+        </button>
+
+        <div class="po-title-section">
+          <div class="po-title-row">
+            <h1 class="po-heading">{{ po.po_number }}</h1>
+            <span class="po-status-badge" [ngClass]="getStatusClass(po.status)">
+              {{ po.status === 'draft' ? ('PURCHASE_ORDERS.DRAFT' | translate) : (po.status === 'approved' ? ('PURCHASE_ORDERS.APPROVED' | translate) : (po.status === 'partially_received' ? ('PURCHASE_ORDERS.PARTIALLY_RECEIVED' | translate) : (po.status === 'completed' ? ('PURCHASE_ORDERS.COMPLETED' | translate) : (po.status === 'received' ? ('PURCHASE_ORDERS.RECEIVED' | translate) : po.status_label)))) }}
+            </span>
+          </div>
+          <div class="po-meta-chips">
+            <span class="po-chip"><i class="fa fa-file-invoice text-slate-400"></i> {{ po.doc_ref }}</span>
+            <span class="po-chip"><i class="fa fa-link text-slate-400"></i> RFQ: {{ po.linked_rfq }}</span>
+            <span class="po-chip"><i class="fa fa-calendar text-slate-400"></i> {{ po.date_issued }}</span>
+            <span class="po-chip"><i class="fa fa-store text-slate-400"></i> {{ po.destination_branch }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="po-header-actions no-print">
+        <!-- Print / PDF Action -->
+        <button type="button" class="po-btn-outline" (click)="printPo()" title="Print / Export PDF">
+          <i class="fa fa-print"></i>
+          <span>Print / PDF</span>
+        </button>
+
+        <!-- ZATCA XML Download -->
+        <button type="button" class="po-btn-outline" (click)="downloadZatcaXml()" title="Download ZATCA XML">
+          <i class="fa fa-download"></i>
+          <span>{{ "PURCHASE_ORDERS.ZATCA_XML" | translate }}</span>
+        </button>
+
+        <!-- Quick Approve (if Draft) -->
+        @if (po.status === 'draft') {
+          <button type="button" class="po-btn-approve" (click)="approveOrder()" [disabled]="isApproving">
+            <i class="fa" [ngClass]="isApproving ? 'fa-spinner fa-spin' : 'fa-circle-check'"></i>
+            <span>{{ isApproving ? ('PURCHASE_ORDERS.APPROVING' | translate) : ('PURCHASE_ORDERS.APPROVE' | translate) }}</span>
+          </button>
+        }
+
+        <!-- Generate GRN (if Approved or Received) -->
+        @if (po.status === 'approved' || po.status === 'partially_received' || po.status === 'received' || po.status === 'completed') {
+          <button type="button" class="po-btn-primary" (click)="generateGrn()">
+            <i class="fa fa-box-open"></i>
+            <span>{{ "PURCHASE_ORDERS.GENERATE_GRN" | translate }}</span>
+          </button>
+        }
+
+        <!-- Create New PO -->
+        <button type="button" class="po-btn-new-link" (click)="navigateToCreate()" title="New Purchase Order">
+          <i class="fa fa-plus"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Top 4 KPI Cards Row -->
+    <section class="po-kpi-grid">
+      <!-- Total PO Value -->
+      <div class="po-kpi-card">
+        <div class="po-kpi-header">
+          <span class="po-kpi-title">{{ "PURCHASE_ORDERS.PO_AMOUNT" | translate }}</span>
+          <div class="po-kpi-icon-box bg-emerald-50 text-emerald-600">
+            <i class="fa fa-file-invoice-dollar"></i>
+          </div>
+        </div>
+        <div class="po-kpi-body">
+          <span class="po-kpi-value">{{ (po.grand_total || 0) | number:'1.2-2' }}</span>
+          <span class="po-kpi-currency">SAR</span>
+        </div>
+        <div class="po-kpi-footer text-slate-500">
+          <span>Net: {{ (po.subtotal || 0) | number:'1.2-2' }} + VAT: {{ (po.vat_amount || 0) | number:'1.2-2' }}</span>
+        </div>
+      </div>
+
+      <!-- Fulfillment Progress -->
+      <div class="po-kpi-card">
+        <div class="po-kpi-header">
+          <span class="po-kpi-title">{{ "PURCHASE_ORDERS.PO_VS_GRN_QTY" | translate }}</span>
+          <div class="po-kpi-icon-box bg-blue-50 text-blue-600">
+            <i class="fa fa-boxes-stacked"></i>
+          </div>
+        </div>
+        <div class="po-kpi-body">
+          <span class="po-kpi-value">{{ po.fulfillment_percent }}%</span>
+          <span class="po-kpi-currency">{{ "PURCHASE_ORDERS.FULFILLED" | translate }}</span>
+        </div>
+        <div class="po-kpi-progress">
+          <div class="po-progress-track">
+            <div class="po-progress-fill" [style.width.%]="po.fulfillment_percent"></div>
+          </div>
+          <span class="po-progress-caption">
+            {{ po.fulfillment_received_units | number }} / {{ po.fulfillment_total_units | number }} {{ "PURCHASE_ORDERS.UNITS" | translate }}
+          </span>
+        </div>
+      </div>
+
+      <!-- 3-Way Match Clearance -->
+      <div class="po-kpi-card">
+        <div class="po-kpi-header">
+          <span class="po-kpi-title">{{ "PURCHASE_ORDERS.THREE_WAY_MATCH" | translate }}</span>
+          <div class="po-kpi-icon-box bg-amber-50 text-amber-600">
+            <i class="fa fa-scale-balanced"></i>
+          </div>
+        </div>
+        <div class="po-kpi-body">
+          <span class="po-kpi-value text-amber-700">{{ (po.grn_inbound_amount || 0) | number:'1.0-0' }}</span>
+          <span class="po-kpi-currency">SAR Cleared</span>
+        </div>
+        <div class="po-kpi-footer text-emerald-600">
+          <i class="fa fa-check-circle"></i>
+          <span>Invoice Cleared: {{ (po.inv_cleared_amount || 0) | number:'1.0-0' }} SAR</span>
+        </div>
+      </div>
+
+      <!-- ZATCA Phase 2 E-Invoice Compliance -->
+      <div class="po-kpi-card">
+        <div class="po-kpi-header">
+          <span class="po-kpi-title">{{ "PURCHASE_ORDERS.ZATCA_READY" | translate }}</span>
+          <div class="po-kpi-icon-box bg-indigo-50 text-indigo-600">
+            <i class="fa fa-shield-halved"></i>
+          </div>
+        </div>
+        <div class="po-kpi-body">
+          <span class="po-kpi-value text-indigo-700 text-xl">{{ po.zatca_status }}</span>
+        </div>
+        <div class="po-kpi-footer text-slate-500">
+          <span>VAT ID: <strong>{{ po.tax_id }}</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Content Layout (2 Columns) -->
+    <div class="po-detail-grid">
+      
+      <!-- LEFT COLUMN: Items Table, Workflow, Notes -->
+      <div class="po-detail-main">
+
+        <!-- Line Items Card -->
+        <section class="po-card">
+          <div class="po-card-header">
+            <div class="po-card-title-wrap">
+              <h2 class="po-card-title">
+                <i class="fa fa-list-check text-slate-400 mr-1.5"></i>
+                {{ "PURCHASE_ORDERS.ORDER_LINE_ITEMS" | translate }}
+                <span class="po-badge-count">{{ po.items.length }}</span>
+              </h2>
+              <span class="po-card-subtitle">{{ "PURCHASE_ORDERS.VALUES_IN_SAR" | translate }}</span>
+            </div>
+
+            <div class="po-table-filter-wrap no-print">
+              <!-- Search lines -->
+              <div class="po-search-box">
+                <i class="fa fa-search text-slate-400"></i>
+                <input 
+                  type="text" 
+                  [(ngModel)]="lineSearchTerm" 
+                  placeholder="Filter items by name, SKU, or barcode..." 
+                  class="po-search-field"
+                />
+                @if (lineSearchTerm) {
+                  <button type="button" class="po-clear-btn" (click)="lineSearchTerm = ''">
+                    <i class="fa fa-times"></i>
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- Items Table -->
+          <div class="po-table-responsive">
+            <table class="po-detail-table">
+              <thead>
+                <tr>
+                  <th class="th-num">{{ "PURCHASE_ORDERS.TH_NUM" | translate }}</th>
+                  <th class="th-item">{{ "PURCHASE_ORDERS.TH_ITEM_VARIANT" | translate }}</th>
+                  <th class="th-sku">{{ "PURCHASE_ORDERS.TH_SKU_BARCODE" | translate }}</th>
+                  <th class="th-uom">UOM</th>
+                  <th class="th-qty text-right">{{ "PURCHASE_ORDERS.TH_QTY" | translate }}</th>
+                  <th class="th-price text-right">{{ "PURCHASE_ORDERS.TH_UNIT_PRICE" | translate }}</th>
+                  <th class="th-discount text-right">{{ "PURCHASE_ORDERS.DISCOUNT" | translate }}</th>
+                  <th class="th-vat text-right">{{ "PURCHASE_ORDERS.TH_VAT" | translate }}</th>
+                  <th class="th-total text-right">{{ "PURCHASE_ORDERS.TH_TOTAL" | translate }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of filteredItems; track item.id || $index) {
+                  <tr class="po-item-row">
+                    <td class="td-num">{{ $index + 1 }}</td>
+                    
+                    <!-- Item Name & Variant -->
+                    <td class="td-item">
+                      <div class="po-item-name-cell">
+                        <span class="po-item-name">{{ item.name }}</span>
+                        @if (item.variant_name) {
+                          <span class="po-item-variant">
+                            <i class="fa fa-tag"></i> {{ item.variant_name }}
+                          </span>
+                        }
+                      </div>
+                    </td>
+
+                    <!-- SKU & Barcode -->
+                    <td class="td-sku">
+                      <span class="po-sku-code">{{ item.sku }}</span>
+                      @if (item.barcode) {
+                        <span class="po-barcode-val">{{ item.barcode }}</span>
+                      }
+                    </td>
+
+                    <!-- UOM -->
+                    <td class="td-uom">
+                      <span class="po-uom-tag">{{ item.uom_name || 'Pieces' }}</span>
+                    </td>
+
+                    <!-- Qty & Received -->
+                    <td class="td-qty text-right">
+                      <strong class="text-slate-900 font-bold">{{ item.qty | number:'1.0-2' }}</strong>
+                      @if (item.received_quantity && item.received_quantity > 0) {
+                        <span class="po-recv-badge" title="Received quantity">
+                          <i class="fa fa-check"></i> {{ item.received_quantity | number:'1.0-2' }} rcvd
+                        </span>
+                      }
+                    </td>
+
+                    <!-- Unit Price -->
+                    <td class="td-price text-right">
+                      <span class="text-slate-800 font-medium">{{ (item.unit_price || 0) | number:'1.2-2' }}</span>
+                    </td>
+
+                    <!-- Discount -->
+                    <td class="td-discount text-right">
+                      @if (item.discount_amount && item.discount_amount > 0) {
+                        <span class="text-emerald-600 font-semibold">-{{ item.discount_amount | number:'1.2-2' }}</span>
+                      } @else {
+                        <span class="text-slate-400">-</span>
+                      }
+                    </td>
+
+                    <!-- VAT -->
+                    <td class="td-vat text-right">
+                      <span class="text-slate-600">{{ (item.tax_amount || 0) | number:'1.2-2' }}</span>
+                      <span class="text-[10px] text-slate-400 block font-normal">(15%)</span>
+                    </td>
+
+                    <!-- Total -->
+                    <td class="td-total text-right">
+                      <strong class="text-slate-950 font-bold text-sm">{{ (item.total_amount || 0) | number:'1.2-2' }} SAR</strong>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="9" class="po-table-empty">
+                      <i class="fa fa-box-open text-2xl text-slate-300 block mb-2"></i>
+                      <span>{{ "PURCHASE_ORDERS.NO_LINE_ITEMS" | translate }}</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Table Footer Summary -->
+          <div class="po-table-foot">
+            <span class="text-xs text-slate-500 font-medium">
+              Showing <strong>{{ filteredItems.length }}</strong> of <strong>{{ po.items.length }}</strong> items
+            </span>
+            <div class="po-foot-totals">
+              <span class="text-xs text-slate-600">Total Units: <strong>{{ po.fulfillment_total_units | number }}</strong></span>
+              <span class="text-xs text-slate-600">Items Net: <strong>{{ (po.subtotal || 0) | number:'1.2-2' }} SAR</strong></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Fulfillment & Logistics Workflow Status -->
+        <section class="po-card">
+          <div class="po-card-header">
+            <h2 class="po-card-title">
+              <i class="fa fa-truck-ramp-box text-slate-400 mr-1.5"></i>
+              Fulfillment & Inward Receipt Workflow
+            </h2>
+          </div>
+          
+          <div class="po-workflow-stepper">
+            <!-- Step 1: PO Created -->
+            <div class="po-step-item completed">
+              <div class="po-step-dot">
+                <i class="fa fa-check"></i>
+              </div>
+              <div class="po-step-content">
+                <strong class="po-step-title">PO Created & Logged</strong>
+                <span class="po-step-meta">{{ po.date_issued }}</span>
+              </div>
+            </div>
+
+            <div class="po-step-line" [class.active]="po.status !== 'draft'"></div>
+
+            <!-- Step 2: Approved -->
+            <div class="po-step-item" [ngClass]="po.status !== 'draft' ? 'completed' : 'pending'">
+              <div class="po-step-dot">
+                <i class="fa" [ngClass]="po.status !== 'draft' ? 'fa-check' : 'fa-clock'"></i>
+              </div>
+              <div class="po-step-content">
+                <strong class="po-step-title">Management Approval</strong>
+                <span class="po-step-meta">{{ po.status !== 'draft' ? 'Authorized' : 'Pending Authorization' }}</span>
+              </div>
+            </div>
+
+            <div class="po-step-line" [class.active]="po.status === 'partially_received' || po.status === 'received' || po.status === 'completed'"></div>
+
+            <!-- Step 3: Dock Inward / GRN -->
+            <div class="po-step-item" [ngClass]="(po.status === 'partially_received' || po.status === 'received' || po.status === 'completed') ? 'completed' : 'pending'">
+              <div class="po-step-dot">
+                <i class="fa" [ngClass]="(po.status === 'received' || po.status === 'completed') ? 'fa-check' : (po.status === 'partially_received' ? 'fa-box-open' : 'fa-hourglass')"></i>
+              </div>
+              <div class="po-step-content">
+                <strong class="po-step-title">GRN Inward Clearance</strong>
+                <span class="po-step-meta">{{ po.fulfillment_percent }}% Received</span>
+              </div>
+            </div>
+
+            <div class="po-step-line" [class.active]="po.status === 'completed' || po.status === 'received'"></div>
+
+            <!-- Step 4: Cleared & Invoiced -->
+            <div class="po-step-item" [ngClass]="(po.status === 'completed' || po.status === 'received') ? 'completed' : 'pending'">
+              <div class="po-step-dot">
+                <i class="fa" [ngClass]="(po.status === 'completed' || po.status === 'received') ? 'fa-check' : 'fa-file-invoice'"></i>
+              </div>
+              <div class="po-step-content">
+                <strong class="po-step-title">Reconciled & Cleared</strong>
+                <span class="po-step-meta">{{ (po.status === 'completed' || po.status === 'received') ? 'Matched' : 'Awaiting Completion' }}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Terms, Logistics & Internal Notes -->
+        <section class="po-card">
+          <div class="po-card-header">
+            <h2 class="po-card-title">
+              <i class="fa fa-clipboard-list text-slate-400 mr-1.5"></i>
+              Terms, Logistics & Shipping Metadata
+            </h2>
+          </div>
+
+          <div class="po-meta-grid">
+            <div class="po-meta-item">
+              <span class="po-meta-label">{{ "PURCHASE_ORDERS.PAYMENT_TERMS" | translate }}</span>
+              <strong class="po-meta-value">{{ po.payment_terms }}</strong>
+            </div>
+
+            <div class="po-meta-item">
+              <span class="po-meta-label">Carrier / Logistics Provider</span>
+              <strong class="po-meta-value">{{ po.carrier }}</strong>
+            </div>
+
+            <div class="po-meta-item">
+              <span class="po-meta-label">Shipping Method</span>
+              <strong class="po-meta-value">{{ po.shipping_method }}</strong>
+            </div>
+
+            <div class="po-meta-item">
+              <span class="po-meta-label">Destination Store / Dock</span>
+              <strong class="po-meta-value">{{ po.destination_branch }}</strong>
+            </div>
+          </div>
+
+          @if (po.internal_notes) {
+            <div class="po-notes-box mt-4">
+              <span class="po-notes-label"><i class="fa fa-note-sticky mr-1"></i> Internal Notes & Inspection Instructions:</span>
+              <p class="po-notes-text">{{ po.internal_notes }}</p>
+            </div>
+          }
+        </section>
+
+      </div>
+
+      <!-- RIGHT COLUMN: Supplier Details, Destination, Financials, Audit -->
+      <div class="po-detail-sidebar">
+
+        <!-- Supplier Details Card -->
+        <section class="po-card">
+          <div class="po-card-header">
+            <h2 class="po-card-title">
+              <i class="fa fa-building text-slate-400 mr-1.5"></i>
+              Supplier / Vendor Profile
+            </h2>
+          </div>
+
+          <div class="po-sidebar-body">
+            <div class="po-vendor-profile">
+              <div class="po-vendor-avatar">
+                <i class="fa fa-truck-field text-xl text-slate-600"></i>
+              </div>
+              <div>
+                <h3 class="po-vendor-name">{{ po.supplier_name }}</h3>
+                <span class="po-vendor-entity">{{ po.supplier_legal_entity }}</span>
+              </div>
+            </div>
+
+            <div class="po-info-list">
+              <div class="po-info-row">
+                <span class="po-info-label">Commercial Reg (CR):</span>
+                <strong class="po-info-val">{{ po.supplier_cr }}</strong>
+              </div>
+              <div class="po-info-row">
+                <span class="po-info-label">VAT / Tax ID:</span>
+                <strong class="po-info-val text-indigo-700 font-mono">{{ po.tax_id }}</strong>
+              </div>
+              <div class="po-info-row">
+                <span class="po-info-label">ZATCA Status:</span>
+                <span class="po-status-badge status-approved">{{ po.zatca_status }}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Delivery & Destination Card -->
+        <section class="po-card">
+          <div class="po-card-header">
+            <h2 class="po-card-title">
+              <i class="fa fa-location-dot text-slate-400 mr-1.5"></i>
+              Delivery & Destination
+            </h2>
+          </div>
+
+          <div class="po-sidebar-body">
+            <div class="po-info-list">
+              <div class="po-info-row">
+                <span class="po-info-label">Destination Store:</span>
+                <strong class="po-info-val">{{ po.destination_branch }}</strong>
+              </div>
+              <div class="po-info-row">
+                <span class="po-info-label">Order Date (PO Date):</span>
+                <span class="po-info-val">{{ po.date_issued }}</span>
+              </div>
+              <div class="po-info-row">
+                <span class="po-info-label">Expected Delivery:</span>
+                <strong class="po-info-val text-amber-700 font-bold">{{ po.expected_delivery_date }}</strong>
+              </div>
+              <div class="po-info-row">
+                <span class="po-info-label">Created By:</span>
+                <span class="po-info-val">{{ po.created_by_name }}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Financial Summary Breakdown Card -->
+        <section class="po-card po-financial-card">
+          <div class="po-card-header">
+            <h2 class="po-card-title">
+              <i class="fa fa-calculator text-slate-400 mr-1.5"></i>
+              {{ "PURCHASE_ORDERS.FINANCIAL_SUMMARY" | translate }}
+            </h2>
+          </div>
+
+          <div class="po-sidebar-body">
+            <div class="po-fin-list">
+              <div class="po-fin-item">
+                <span class="po-fin-label">{{ "PURCHASE_ORDERS.SUBTOTAL_NET" | translate }}</span>
+                <span class="po-fin-amt">{{ (po.subtotal || 0) | number:'1.2-2' }} SAR</span>
+              </div>
+
+              <div class="po-fin-item">
+                <span class="po-fin-label">{{ "PURCHASE_ORDERS.STANDARD_VAT" | translate }}</span>
+                <span class="po-fin-amt">{{ (po.vat_amount || 0) | number:'1.2-2' }} SAR</span>
+              </div>
+
+              <div class="po-fin-item">
+                <span class="po-fin-label">{{ "PURCHASE_ORDERS.FREIGHT_INCLUDED" | translate }}</span>
+                <span class="po-fin-amt">{{ (po.freight_amount || 0) | number:'1.2-2' }} SAR</span>
+              </div>
+
+              <div class="po-fin-divider"></div>
+
+              <div class="po-fin-grand-box">
+                <div class="po-grand-left">
+                  <span class="po-grand-label">{{ "PURCHASE_ORDERS.GRAND_TOTAL_SAR" | translate }}</span>
+                  <span class="po-grand-note">Inclusive of 15% VAT & freight</span>
+                </div>
+                <div class="po-grand-right">
+                  <strong class="po-grand-amount">{{ (po.grand_total || 0) | number:'1.2-2' }}</strong>
+                  <span class="po-grand-curr">SAR</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Audit & Approval Timeline Card -->
+        @if (po.approval_timeline) {
+          <section class="po-card">
+            <div class="po-card-header">
+              <h2 class="po-card-title">
+                <i class="fa fa-timeline text-slate-400 mr-1.5"></i>
+                Approval & Audit Timeline
+              </h2>
+            </div>
+
+            <div class="po-sidebar-body">
+              <div class="po-audit-timeline">
+                <div class="po-audit-entry">
+                  <div class="po-audit-bullet bg-emerald-500"></div>
+                  <div class="po-audit-info">
+                    <strong class="po-audit-role">{{ po.approval_timeline.role }}</strong>
+                    <span class="po-audit-sub">{{ po.approval_timeline.approver }} • {{ po.approval_timeline.timestamp }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        }
+
+      </div>
+    </div>
+  }
+</div>
