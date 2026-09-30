@@ -61,6 +61,25 @@ export class PurchaseOrderService {
   }
 
   /**
+   * Get Single Purchase Order by ID
+   * GET /api/purchase-orders/{id}
+   */
+  getPurchaseOrderById(id: number | string): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/${id}`).pipe(
+      map(res => {
+        if (res?.data !== undefined) {
+          return res.data?.data !== undefined ? res.data.data : res.data;
+        }
+        return res;
+      }),
+      catchError(err => {
+        console.error(`Error fetching purchase order #${id}:`, err);
+        return of(null);
+      })
+    );
+  }
+
+  /**
    * Approve Purchase Order
    * POST /api/purchase-orders/{id}/approve
    */

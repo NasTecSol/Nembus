@@ -34,10 +34,9 @@
     </button>
   </div>
 
-  <!-- Main View Grid: List Area + Detail Side Drawer -->
-  <div class="po-content-layout" [class.drawer-open]="isDrawerOpen && selectedOrder">
+  <!-- Main View Area (Full Width) -->
+  <div class="po-content-layout">
     
-    <!-- LEFT SIDE: Metrics + Procurement Ledger Table -->
     <div class="po-main-column">
       
       <!-- Metrics Row -->
@@ -77,9 +76,27 @@
             <span>{{ "PURCHASE_ORDERS.SHIPMENTS_TODAY" | translate }}</span>
           </div>
         </div>
+
+        <!-- Total Pipeline Volume Card -->
+        <div class="po-metric-card">
+          <div class="po-metric-header">
+            <span class="po-metric-label">{{ "PURCHASE_ORDERS.ALL_POS" | translate }}</span>
+            <div class="po-metric-icon-box bg-indigo-50 text-indigo-600">
+              <i class="fa fa-boxes-stacked"></i>
+            </div>
+          </div>
+          <div class="po-metric-body">
+            <span class="po-metric-num">{{ allPosCount }}</span>
+            <span class="po-metric-sublabel">Total recorded orders</span>
+          </div>
+          <div class="po-metric-footer text-indigo-600">
+            <i class="fa fa-check-double"></i>
+            <span>{{ approvedCount }} Authorized & Dispatched</span>
+          </div>
+        </div>
       </div>
 
-      <!-- Ledger Card -->
+      <!-- Procurement Ledger Card (Full Width) -->
       <div class="po-ledger-card">
         <div class="po-ledger-header">
           <div class="po-ledger-title-wrap">
@@ -117,33 +134,23 @@
           <table class="po-ledger-table">
             <thead>
               <tr>
-                <th class="th-checkbox">
-                  <input type="checkbox" class="po-checkbox" />
-                </th>
                 <th class="th-po">{{ "PURCHASE_ORDERS.TH_PO_NUMBER" | translate }}</th>
                 <th class="th-rfq">{{ "PURCHASE_ORDERS.TH_LINKED_RFQ" | translate }}</th>
                 <th class="th-supplier">{{ "PURCHASE_ORDERS.TH_SUPPLIER_NAME" | translate }}</th>
+                <th class="th-branch">{{ "PURCHASE_ORDERS.DESTINATION_BRANCH" | translate }}</th>
                 <th class="th-date">{{ "PURCHASE_ORDERS.TH_DATE_ISSUED" | translate }}</th>
                 <th class="th-date">{{ "PURCHASE_ORDERS.TH_EXPECTED_DATE" | translate }}</th>
-                <th class="th-status">{{ "PURCHASE_ORDERS.TH_STATUS" | translate }}</th>
+                <th class="th-amount text-right">{{ "PURCHASE_ORDERS.PO_AMOUNT" | translate }}</th>
+                <th class="th-status text-center">{{ "PURCHASE_ORDERS.TH_STATUS" | translate }}</th>
+                <th class="th-actions text-center">Actions</th>
               </tr>
             </thead>
             <tbody>
               @for (order of filteredOrders; track order.id) {
                 <tr
-                  class="po-table-row"
-                  [class.is-selected]="selectedOrder?.id === order.id"
-                  (click)="selectOrder(order)"
+                  class="po-table-row clickable-row"
+                  (click)="viewOrderDetails(order)"
                 >
-                  <td class="td-checkbox" (click)="$event.stopPropagation()">
-                    <input
-                      type="checkbox"
-                      class="po-checkbox"
-                      [checked]="selectedOrder?.id === order.id"
-                      (change)="selectOrder(order)"
-                    />
-                  </td>
-
                   <!-- PO Number & Doc Reference -->
                   <td class="td-po">
                     <div class="po-number-cell">
@@ -155,7 +162,7 @@
                           <span class="po-flag-dot bg-emerald-500" [title]="'PURCHASE_ORDERS.APPROVED' | translate"></span>
                         }
                       </div>
-                      <span class="po-doc-ref">Doc: {{ order.doc_ref }}</span>
+                      <span class="po-doc-ref">{{ order.doc_ref }}</span>
                     </div>
                   </td>
 
@@ -172,6 +179,11 @@
                     </div>
                   </td>
 
+                  <!-- Destination Branch -->
+                  <td class="td-branch">
+                    <span class="po-branch-val">{{ order.destination_branch }}</span>
+                  </td>
+
                   <!-- Date Issued -->
                   <td class="td-date">
                     <span class="po-date-val">{{ order.date_issued }}</span>
@@ -179,19 +191,38 @@
 
                   <!-- Expected Delivery Date -->
                   <td class="td-date">
-                    <span class="po-date-val">{{ order.expected_delivery_date }}</span>
+                    <span class="po-date-val font-semibold text-slate-800">{{ order.expected_delivery_date }}</span>
+                  </td>
+
+                  <!-- Total Amount -->
+                  <td class="td-amount text-right">
+                    <strong class="po-amount-val">{{ (order.grand_total || order.po_amount || 0) | number:'1.2-2' }}</strong>
+                    <span class="po-curr-label">SAR</span>
                   </td>
 
                   <!-- Status -->
-                  <td class="td-status">
+                  <td class="td-status text-center">
                     <span class="po-status-badge" [ngClass]="getStatusClass(order.status)">
                       {{ order.status === 'draft' ? ('PURCHASE_ORDERS.DRAFT' | translate) : (order.status === 'approved' ? ('PURCHASE_ORDERS.APPROVED' | translate) : (order.status === 'partially_received' ? ('PURCHASE_ORDERS.PARTIALLY_RECEIVED' | translate) : (order.status === 'completed' ? ('PURCHASE_ORDERS.COMPLETED' | translate) : (order.status === 'received' ? ('PURCHASE_ORDERS.RECEIVED' | translate) : order.status_label)))) }}
                     </span>
                   </td>
+
+                  <!-- Actions (View Details) -->
+                  <td class="td-actions text-center" (click)="$event.stopPropagation()">
+                    <button 
+                      type="button" 
+                      class="po-btn-action-view" 
+                      (click)="viewOrderDetails(order)"
+                      title="View Full Purchase Order Details"
+                    >
+                      <i class="fa fa-eye"></i>
+                      <span>View</span>
+                    </button>
+                  </td>
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="7" class="po-empty-state">
+                  <td colspan="9" class="po-empty-state">
                     <i class="fa fa-folder-open text-4xl text-slate-300 block mb-3"></i>
                     <p class="text-sm font-semibold text-slate-600">{{ "PURCHASE_ORDERS.NO_ORDERS_FOUND" | translate }}</p>
                     <button type="button" class="po-btn-new mt-3 inline-flex" (click)="navigateToCreate()">
@@ -265,241 +296,6 @@
         </div>
       </div>
     </div>
-
-    <!-- RIGHT SIDE: DETAIL OVERLAY / SIDE DRAWER -->
-    @if (isDrawerOpen && selectedOrder) {
-      <aside class="po-detail-drawer animate-in slide-in-from-right-3 duration-200">
-        
-        <!-- Drawer Header -->
-        <div class="po-drawer-header">
-          <div class="po-drawer-header-left">
-            <div class="po-drawer-icon">
-              <i class="fa fa-file-invoice"></i>
-            </div>
-            <div>
-              <div class="flex items-center gap-2.5 flex-wrap">
-                <h2 class="po-drawer-title">{{ "PURCHASE_ORDERS.PURCHASE_ORDERS" | translate }} {{ selectedOrder.po_number }}</h2>
-                <span class="po-status-badge" [ngClass]="getStatusClass(selectedOrder.status)">
-                  {{ selectedOrder.status === 'draft' ? ('PURCHASE_ORDERS.DRAFT' | translate) : (selectedOrder.status === 'approved' ? ('PURCHASE_ORDERS.APPROVED' | translate) : (selectedOrder.status === 'partially_received' ? ('PURCHASE_ORDERS.PARTIALLY_RECEIVED' | translate) : (selectedOrder.status === 'completed' ? ('PURCHASE_ORDERS.COMPLETED' | translate) : (selectedOrder.status === 'received' ? ('PURCHASE_ORDERS.RECEIVED' | translate) : selectedOrder.status_label)))) }}
-                </span>
-              </div>
-              <p class="po-drawer-subtitle">
-                {{ "PURCHASE_ORDERS.LINKED_RFQ_LABEL" | translate }}: <strong>{{ selectedOrder.linked_rfq }}</strong> • {{ "PURCHASE_ORDERS.CREATED_LABEL" | translate }}: {{ selectedOrder.date_issued }}
-              </p>
-            </div>
-          </div>
-
-          <div class="po-drawer-header-actions">
-            <button type="button" class="po-drawer-btn-icon" (click)="closeDrawer()" [title]="'PURCHASE_ORDERS.CLOSE_DETAILS' | translate">
-              <i class="fa fa-times text-slate-400 hover:text-slate-700"></i>
-            </button>
-          </div>
-        </div>
-
-        <!-- Drawer Content Scroll Area -->
-        <div class="po-drawer-body">
-          
-          <!-- ZATCA E-Invoicing Banner -->
-          <div class="po-zatca-card">
-            <div class="po-zatca-header">
-              <div class="po-zatca-title">
-                <i class="fa fa-circle-check text-emerald-600 text-base"></i>
-                <span>{{ "PURCHASE_ORDERS.ZATCA_READY" | translate }}</span>
-              </div>
-              <span class="po-zatca-badge">{{ "PURCHASE_ORDERS.PHASE_2_XML_VALID" | translate }}</span>
-            </div>
-
-            <div class="po-zatca-grid">
-              <div>
-                <span class="po-zatca-label">{{ "PURCHASE_ORDERS.SUPPLIER_LEGAL_ENTITY" | translate }}</span>
-                <strong class="po-zatca-val">{{ selectedOrder.supplier_legal_entity }}</strong>
-              </div>
-              <div>
-                <span class="po-zatca-label">{{ "PURCHASE_ORDERS.TAX_ID_REG" | translate }}</span>
-                <strong class="po-zatca-val">{{ selectedOrder.tax_id }}</strong>
-              </div>
-              <div>
-                <span class="po-zatca-label">{{ "PURCHASE_ORDERS.DESTINATION_BRANCH" | translate }}</span>
-                <span class="po-zatca-val text-slate-700">{{ selectedOrder.destination_branch }}</span>
-              </div>
-              <div>
-                <span class="po-zatca-label">{{ "PURCHASE_ORDERS.PAYMENT_TERMS" | translate }}</span>
-                <span class="po-zatca-val text-slate-700">{{ selectedOrder.payment_terms }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 3-Way Match Verification Card -->
-          <div class="po-match-card">
-            <div class="po-match-header">
-              <span class="po-match-title">{{ "PURCHASE_ORDERS.THREE_WAY_MATCH" | translate }}</span>
-              <span class="po-match-badge">{{ selectedOrder.fulfillment_percent }}% {{ "PURCHASE_ORDERS.FULFILLED" | translate }}</span>
-            </div>
-
-            <!-- Progress Bar -->
-            <div class="po-progress-section">
-              <div class="po-progress-labels">
-                <span class="text-xs text-slate-500 font-semibold">{{ "PURCHASE_ORDERS.PO_VS_GRN_QTY" | translate }}</span>
-                <span class="text-xs font-bold text-slate-800">
-                  {{ selectedOrder.fulfillment_received_units | number }} / {{ selectedOrder.fulfillment_total_units | number }} {{ "PURCHASE_ORDERS.UNITS" | translate }}
-                </span>
-              </div>
-              <div class="po-progress-bar-bg">
-                <div class="po-progress-bar-fill" [style.width.%]="selectedOrder.fulfillment_percent"></div>
-              </div>
-            </div>
-
-            <!-- 3 Stat Blocks -->
-            <div class="po-match-stats-grid">
-              <div class="po-stat-box">
-                <span class="po-stat-box-label">{{ "PURCHASE_ORDERS.PO_AMOUNT" | translate }}</span>
-                <strong class="po-stat-box-val">{{ selectedOrder.po_amount | number:'1.0-0' }} SAR</strong>
-              </div>
-              <div class="po-stat-box">
-                <span class="po-stat-box-label">{{ "PURCHASE_ORDERS.GRN_INBOUND" | translate }}</span>
-                <strong class="po-stat-box-val text-amber-700">{{ selectedOrder.grn_inbound_amount | number:'1.0-0' }} SAR</strong>
-              </div>
-              <div class="po-stat-box">
-                <span class="po-stat-box-label">{{ "PURCHASE_ORDERS.INV_CLEARED" | translate }}</span>
-                <strong class="po-stat-box-val text-emerald-700">{{ selectedOrder.inv_cleared_amount | number:'1.0-0' }} SAR</strong>
-              </div>
-            </div>
-          </div>
-
-          <!-- Order Line Items Table -->
-          <div class="po-items-section">
-            <div class="po-items-section-header">
-              <h3 class="po-items-title">{{ "PURCHASE_ORDERS.ORDER_LINE_ITEMS" | translate }} ({{ selectedOrder.items.length }})</h3>
-              @if (isLoadingLines) {
-                <span class="text-xs text-indigo-600 font-semibold flex items-center gap-1">
-                  <i class="fa fa-spinner fa-spin"></i> {{ "PURCHASE_ORDERS.FETCHING_LINES" | translate }}
-                </span>
-              } @else {
-                <span class="po-items-currency-note">{{ "PURCHASE_ORDERS.VALUES_IN_SAR" | translate }}</span>
-              }
-            </div>
-
-            @if (isLoadingLines) {
-              <div class="py-8 text-center text-slate-400">
-                <i class="fa fa-spinner fa-spin text-2xl mb-2 text-indigo-500 block"></i>
-                <span class="text-xs">{{ "PURCHASE_ORDERS.LOADING_LINES_API" | translate }}</span>
-              </div>
-            } @else {
-              <div class="po-items-table-wrap">
-                <table class="po-lines-table">
-                  <thead>
-                    <tr>
-                      <th>{{ "PURCHASE_ORDERS.TH_NUM" | translate }}</th>
-                      <th>{{ "PURCHASE_ORDERS.TH_ITEM_VARIANT" | translate }}</th>
-                      <th>{{ "PURCHASE_ORDERS.TH_SKU_BARCODE" | translate }}</th>
-                      <th class="text-right">{{ "PURCHASE_ORDERS.TH_QTY" | translate }}</th>
-                      <th class="text-right">{{ "PURCHASE_ORDERS.TH_UNIT_PRICE" | translate }}</th>
-                      <th class="text-right">{{ "PURCHASE_ORDERS.TH_VAT" | translate }}</th>
-                      <th class="text-right">{{ "PURCHASE_ORDERS.TH_TOTAL" | translate }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (item of selectedOrder.items; track $index) {
-                      <tr>
-                        <td class="text-slate-400 text-xs font-bold">{{ $index + 1 }}</td>
-                        <td>
-                          <strong class="po-line-name">{{ item.name }}</strong>
-                          @if (item.variant_name) {
-                            <span class="text-xs text-indigo-600 font-medium block">
-                              <i class="fa fa-tag text-[10px] mr-1"></i>{{ item.variant_name }}
-                            </span>
-                          }
-                        </td>
-                        <td>
-                          <span class="po-line-sku">{{ item.sku }}</span>
-                          @if (item.barcode) {
-                            <span class="text-[11px] text-slate-400 block font-mono">{{ item.barcode }}</span>
-                          }
-                        </td>
-                        <td class="text-right font-bold text-slate-800">
-                          {{ item.qty | number:'1.0-2' }}
-                          @if (item.uom_name) {
-                            <span class="text-[11px] font-normal text-slate-500 block">{{ item.uom_name }}</span>
-                          }
-                        </td>
-                        <td class="text-right text-slate-700">
-                          {{ (item.unit_price || 0) | number:'1.2-2' }}
-                          @if (item.discount_amount && item.discount_amount > 0) {
-                            <span class="text-[11px] text-emerald-600 block">-{{ item.discount_amount | number:'1.2-2' }}</span>
-                          }
-                        </td>
-                        <td class="text-right text-slate-500">{{ (item.tax_amount || 0) | number:'1.2-2' }}</td>
-                        <td class="text-right font-bold text-slate-900">{{ (item.total_amount || 0) | number:'1.2-2' }} SAR</td>
-                      </tr>
-                    } @empty {
-                      <tr>
-                        <td colspan="7" class="text-center py-6 text-xs text-slate-400">
-                          {{ "PURCHASE_ORDERS.NO_LINE_ITEMS" | translate }}
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
-
-            <!-- Financial Summary Box -->
-            <div class="po-financial-summary">
-              <div class="po-fin-row">
-                <span class="po-fin-label">{{ "PURCHASE_ORDERS.SUBTOTAL_NET" | translate }}</span>
-                <span class="po-fin-val">{{ (selectedOrder.subtotal || 0) | number:'1.2-2' }} SAR</span>
-              </div>
-              <div class="po-fin-row">
-                <span class="po-fin-label">{{ "PURCHASE_ORDERS.STANDARD_VAT" | translate }}</span>
-                <span class="po-fin-val">{{ (selectedOrder.vat_amount || 0) | number:'1.2-2' }} SAR</span>
-              </div>
-              <div class="po-fin-row">
-                <span class="po-fin-label">{{ "PURCHASE_ORDERS.FREIGHT_INCLUDED" | translate }}</span>
-                <span class="po-fin-val">{{ (selectedOrder.freight_amount || 0) | number:'1.2-2' }} SAR</span>
-              </div>
-              <div class="po-fin-row po-fin-grand-total">
-                <span class="po-fin-total-label">{{ "PURCHASE_ORDERS.GRAND_TOTAL_SAR" | translate }}</span>
-                <strong class="po-fin-total-val">{{ (selectedOrder.grand_total || 0) | number:'1.2-2' }} SAR</strong>
-              </div>
-            </div>
-          </div>
-
-          <!-- Approval Timeline -->
-          @if (selectedOrder.approval_timeline) {
-            <div class="po-timeline-section">
-              <div class="po-timeline-item">
-                <span class="po-timeline-dot"></span>
-                <div class="po-timeline-content">
-                  <strong class="po-timeline-role">{{ selectedOrder.approval_timeline.role }}</strong>
-                  <span class="po-timeline-meta">{{ selectedOrder.approval_timeline.approver }} • {{ selectedOrder.approval_timeline.timestamp }}</span>
-                </div>
-              </div>
-            </div>
-          }
-
-        </div>
-
-        <!-- Drawer Bottom Action Footer -->
-        <div class="po-drawer-footer">
-          @if (selectedOrder.status === 'approved' || selectedOrder.status === 'partially_received' || selectedOrder.status === 'received' || selectedOrder.status === 'completed') {
-            <button type="button" class="po-btn-grn" (click)="generateGrn(selectedOrder)">
-              <i class="fa fa-box-open"></i>
-              <span>{{ "PURCHASE_ORDERS.GENERATE_GRN" | translate }}</span>
-            </button>
-          }
-
-          <button type="button" class="po-btn-zatca" [class.flex-1]="selectedOrder.status === 'draft'" (click)="downloadZatcaXml(selectedOrder)">
-            <i class="fa fa-download"></i>
-            <span>{{ "PURCHASE_ORDERS.ZATCA_XML" | translate }}</span>
-          </button>
-
-          <button type="button" class="po-btn-more" [title]="'PURCHASE_ORDERS.MORE_OPTIONS' | translate">
-            <i class="fa fa-ellipsis-vertical"></i>
-          </button>
-        </div>
-
-      </aside>
-    }
 
   </div>
 </div>
