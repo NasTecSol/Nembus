@@ -1,8 +1,8 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ElementRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth.service';
 
@@ -17,6 +17,20 @@ export interface StorageLocationInfo {
   metadata?: any;
   created_at?: string;
   [key: string]: any;
+}
+
+export interface StoreApiItem {
+  id: number;
+  name: string;
+  code?: string;
+  is_active?: boolean;
+  [key: string]: any;
+}
+
+export interface StoreTab {
+  id: number | 'all';
+  name: string;
+  fullName: string;
 }
 
 export interface UserInfo {
@@ -40,6 +54,36 @@ export interface ProductVariant {
   variant_attributes?: Record<string, string>;
   is_active?: boolean;
   metadata?: any;
+  [key: string]: any;
+}
+
+export interface MasterProductItem {
+  id: number;
+  name: string;
+  sku: string;
+  category_name?: string;
+  brand_name?: string;
+  variants_count?: number;
+  variants?: any[];
+  base_uom_name?: string;
+  total_on_hand?: number;
+  total_available?: number;
+  total_allocated?: number;
+  inventory?: any[];
+}
+
+export interface StockMovementMetadata {
+  sales_order_number?: string | null;
+  sales_order_id?: string | null;
+  order_line_id?: string | null;
+  fulfillment_status?: string | null;
+  order_status?: string | null;
+  conversion_factor?: number | null;
+  transfer_number?: string | null;
+  pos_line_id?: number | string | null;
+  return_line_id?: number | string | null;
+  condition?: string | null;
+  batch_number?: string | null;
   [key: string]: any;
 }
 
@@ -75,7 +119,7 @@ export interface StockMovement {
   status: string;
   cost_per_unit?: number | null;
   total_value?: number | null;
-  metadata?: Record<string, any>;
+  metadata?: StockMovementMetadata;
   created_at: string;
   updated_at: string;
 }
@@ -91,7 +135,8 @@ export interface KpiSummary {
   selector: 'app-stock-movement-list',
   standalone: true,
   imports: [CommonModule, FormsModule, TranslateModule],
-  templateUrl: './stock-movement-list.component.html'
+  templateUrl: './stock-movement-list.component.html',
+  styleUrls: ['./stock-movement-list.component.scss']
 })
 export class StockMovementListComponent implements OnInit {
   private readonly baseUrl = environment.baseUrl;
@@ -136,6 +181,323 @@ export class StockMovementListComponent implements OnInit {
     'In Transit',
     'Pending'
   ];
+
+  // Master-Detail Split Screen State (Left Panel Product Catalog)
+  masterProducts: MasterProductItem[] = [];
+  filteredMasterProducts: MasterProductItem[] = [];
+  masterProductSearchTerm: string = '';
+  isLoadingMasterProducts: boolean = false;
+  expandedProductIds: Set<number> = new Set<number>();
+  selectedProductVariantId: number | null = null;
+  selectedProductVariant: any = null;
+
+  get selectedProduct(): MasterProductItem | null {
+    if (!this.selectedProductId) return null;
+    return (
+      this.masterProducts.find((p) => p.id === this.selectedProductId) || {
+        id: this.selectedProductId,
+        name: this.getProductName(this.selectedProductId),
+        sku: this.getProductSku(this.selectedProductId),
+        category_name: this.productCache[this.selectedProductId]?.category_name,
+        brand_name: this.productCache[this.selectedProductId]?.brand_name,
+        variants: this.productCache[this.selectedProductId]?.variants,
+        variants_count: this.productCache[this.selectedProductId]?.variants?.length || 0,
+        base_uom_name: this.productCache[this.selectedProductId]?.base_uom_name,
+        total_on_hand: this.productCache[this.selectedProductId]?.total_on_hand,
+        total_available: this.productCache[this.selectedProductId]?.total_available,
+        total_allocated: this.productCache[this.selectedProductId]?.total_allocated,
+        inventory: this.productCache[this.selectedProductId]?.inventory
+      }
+    );
+  }
+
+  // Stores (matching Stock Levels screen)
+  stores: StoreApiItem[] = [];
+  selectedStoreId: number | 'all' = 'all';
+  isLoadingStores: boolean = false;
+
+  get storeTabs(): StoreTab[] {
+    return [
+      { id: 'all', name: 'All Stores', fullName: 'All Stores' },
+      ...this.stores.map((store) => ({
+        id: store.id,
+        name: this.truncateText(store.name, 16),
+        fullName: store.name,
+      })),
+    ];
+  }
+
+  truncateText(text: string, maxLength: number): string {
+    if (!text || text.length <= maxLength) {
+      return text;
+    }
+    return `${text.slice(0, maxLength)}...`;
+  }
+
+  setStoreTab(storeId: number | 'all'): void {
+    if (this.selectedStoreId === storeId) {
+      return;
+    }
+    this.selectedStoreId = storeId;
+    this.currentPage = 1;
+    this.applyFilters();
+  }
+
+  get filteredProductInventory(): any[] {
+    if (!this.selectedProduct || !Array.isArray(this.selectedProduct.inventory)) return [];
+    if (this.selectedProductVariantId) {
+      return this.selectedProduct.inventory.filter(
+        (inv: any) => Number(inv.product_variant_id) === Number(this.selectedProductVariantId)
+      );
+    }
+    return this.selectedProduct.inventory;
+  }
+
+  get currentStoreOnHand(): number {
+    if (!this.selectedProduct) return 0;
+    const invList = this.filteredProductInventory;
+    const matching = this.selectedStoreId === 'all'
+      ? invList
+      : invList.filter((inv: any) => inv.store_id === this.selectedStoreId);
+    return matching.reduce((sum, inv) => sum + (Number(inv.quantity_on_hand) || 0), 0);
+  }
+
+  get currentStoreAvailable(): number {
+    if (!this.selectedProduct) return 0;
+    const invList = this.filteredProductInventory;
+    const matching = this.selectedStoreId === 'all'
+      ? invList
+      : invList.filter((inv: any) => inv.store_id === this.selectedStoreId);
+    return matching.reduce((sum, inv) => sum + (Number(inv.quantity_available) || 0), 0);
+  }
+
+  get currentStoreAllocated(): number {
+    if (!this.selectedProduct) return 0;
+    const invList = this.filteredProductInventory;
+    const matching = this.selectedStoreId === 'all'
+      ? invList
+      : invList.filter((inv: any) => inv.store_id === this.selectedStoreId);
+    return matching.reduce((sum, inv) => sum + (Number(inv.quantity_allocated) || 0), 0);
+  }
+
+  getSelectedStoreName(): string {
+    if (this.selectedStoreId === 'all') return 'All Stores';
+    const store = this.stores.find((s) => s.id === this.selectedStoreId);
+    return store ? store.name : `Store #${this.selectedStoreId}`;
+  }
+
+  getProductStoreOnHand(p: MasterProductItem): number {
+    if (this.selectedStoreId === 'all') {
+      return p.total_on_hand ?? 0;
+    }
+    const storeInv = p.inventory?.find((inv: any) => inv.store_id === this.selectedStoreId);
+    return storeInv ? (Number(storeInv.quantity_on_hand) || 0) : 0;
+  }
+
+  get currentStoreCurrencyCode(): string {
+    if (!this.selectedProduct) return 'SAR';
+    const rawProd = this.productCache[this.selectedProduct.id];
+    const prices = rawProd?.prices;
+    if (Array.isArray(prices) && prices.length > 0) {
+      if (this.selectedProductVariantId) {
+        const vPrice = prices.find(
+          (pr: any) =>
+            pr.is_active &&
+            Number(pr.product_variant_id) === Number(this.selectedProductVariantId) &&
+            pr.currency_code
+        );
+        if (vPrice?.currency_code) return vPrice.currency_code;
+      }
+      const activePrice = prices.find((pr: any) => pr.is_active) || prices[0];
+      if (activePrice?.currency_code) return activePrice.currency_code;
+      if (activePrice?.price_list_code && activePrice.price_list_code.includes('SAR')) return 'SAR';
+      if (activePrice?.price_list_code && activePrice.price_list_code.includes('USD')) return 'USD';
+    }
+    return localStorage.getItem('currency_code') || 'SAR';
+  }
+
+  get currentStoreUnitPrice(): number {
+    if (!this.selectedProduct) return 1.0;
+    const rawProd = this.productCache[this.selectedProduct.id];
+    const prices = rawProd?.prices;
+    if (Array.isArray(prices) && prices.length > 0) {
+      if (this.selectedProductVariantId) {
+        const variantPrice =
+          prices.find(
+            (pr: any) =>
+              pr.is_active &&
+              Number(pr.product_variant_id) === Number(this.selectedProductVariantId) &&
+              (pr.uom_code === 'PCS' || pr.uom_code === this.selectedProduct?.base_uom_name) &&
+              Number(pr.price) > 0
+          ) ||
+          prices.find(
+            (pr: any) =>
+              pr.is_active &&
+              Number(pr.product_variant_id) === Number(this.selectedProductVariantId) &&
+              Number(pr.price) > 0
+          );
+        if (variantPrice && variantPrice.price != null && !isNaN(Number(variantPrice.price))) {
+          return Number(variantPrice.price);
+        }
+      }
+      const activePrice = prices.find((pr: any) => pr.is_active && Number(pr.price) > 0) || prices[0];
+      if (activePrice && activePrice.price != null && !isNaN(Number(activePrice.price))) {
+        return Number(activePrice.price);
+      }
+    }
+    if (rawProd?.cost_price != null) return Number(rawProd.cost_price) || 1.0;
+    if (rawProd?.retail_price != null) return Number(rawProd.retail_price) || 1.0;
+    if (rawProd?.price != null) return Number(rawProd.price) || 1.0;
+    const movWithCost = this.stockMovements.find((m) => m.cost_per_unit && Number(m.cost_per_unit) > 0);
+    if (movWithCost) return Number(movWithCost.cost_per_unit) || 1.0;
+    return 1.0;
+  }
+
+  get currentStoreTotalValue(): number {
+    return this.currentStoreAvailable * this.currentStoreUnitPrice;
+  }
+
+  get currentStoreReorderLevel(): number | null {
+    if (!this.selectedProduct) return null;
+    const invList = this.filteredProductInventory;
+    if (!Array.isArray(invList) || invList.length === 0) return null;
+
+    const matching = this.selectedStoreId === 'all'
+      ? invList
+      : invList.filter((inv: any) => inv.store_id === this.selectedStoreId);
+
+    let sum = 0;
+    let hasAny = false;
+    matching.forEach((inv: any) => {
+      if (inv.reorder_level != null) {
+        sum += Number(inv.reorder_level) || 0;
+        hasAny = true;
+      }
+    });
+    return hasAny ? sum : null;
+  }
+
+  get currentStoreMinStock(): number | null {
+    if (!this.selectedProduct) return null;
+    const inventory = this.selectedProduct.inventory;
+    if (!Array.isArray(inventory) || inventory.length === 0) return null;
+
+    if (this.selectedStoreId === 'all') {
+      let sum = 0;
+      let hasAny = false;
+      inventory.forEach((inv: any) => {
+        const min = inv.min_stock_level ?? inv.min_stock ?? inv.min_quantity;
+        if (min != null) {
+          sum += Number(min) || 0;
+          hasAny = true;
+        }
+      });
+      return hasAny ? sum : null;
+    }
+
+    const storeInv = inventory.find((inv: any) => inv.store_id === this.selectedStoreId);
+    const min = storeInv?.min_stock_level ?? storeInv?.min_stock ?? storeInv?.min_quantity;
+    return min != null ? Number(min) : null;
+  }
+
+  getStockStatusCode(): 'OUT_OF_STOCK' | 'LOW_STOCK' | 'IN_STOCK' {
+    const avail = this.currentStoreAvailable;
+    const reorder = this.currentStoreReorderLevel ?? 0;
+    if (avail <= 0) return 'OUT_OF_STOCK';
+    if (reorder > 0 && avail <= reorder) return 'LOW_STOCK';
+    if (avail <= 10) return 'LOW_STOCK';
+    return 'IN_STOCK';
+  }
+
+  getStockStatusText(): string {
+    const code = this.getStockStatusCode();
+    if (code === 'OUT_OF_STOCK') return this.translate.instant('STOCK_MOVEMENT.STATUS.OUT_OF_STOCK') || 'Out of Stock';
+    if (code === 'LOW_STOCK') return this.translate.instant('STOCK_MOVEMENT.STATUS.LOW_STOCK') || 'Low Stock';
+    return this.translate.instant('STOCK_MOVEMENT.STATUS.IN_STOCK') || 'In Stock';
+  }
+
+  getStockStatusClass(): string {
+    const code = this.getStockStatusCode();
+    if (code === 'OUT_OF_STOCK') return 'text-[#d92d20]';
+    if (code === 'LOW_STOCK') return 'text-[#b54708]';
+    return 'text-[#039855]';
+  }
+
+  getStockStatusDotClass(): string {
+    const code = this.getStockStatusCode();
+    if (code === 'OUT_OF_STOCK') return 'bg-[#f04438]';
+    if (code === 'LOW_STOCK') return 'bg-[#f59e0b]';
+    return 'bg-[#12b76a]';
+  }
+
+  formatCurrency(value: number, currencyCode?: string): string {
+    const code = currencyCode || this.currentStoreCurrencyCode || 'SAR';
+    const val = Number(value) || 0;
+    return `${code} ${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  // Product Selection for GET /api/stock-movements/product/{productID}/daterange
+  productList: Array<{ id: number; name: string; sku?: string }> = [];
+  isLoadingProducts: boolean = false;
+  selectedProductId: number | null = null;
+  productSearchTerm: string = '';
+  private productSearchDebounceTimer: any = null;
+
+  // Active filter count for UI badge
+  get activeFiltersCount(): number {
+    let count = 0;
+    if (this.searchQuery.trim()) count++;
+    if (this.selectedProductId) count++;
+    if (this.selectedMovementType !== 'All Types') count++;
+    if (this.selectedStatus !== 'All Statuses') count++;
+    if (this.selectedStoreId !== 'all') count++;
+    return count;
+  }
+
+  // Quick Date presets (Today, 7 Days, 30 Days, This Month, Custom)
+  activeDatePreset: 'today' | '7days' | '30days' | 'this_month' | 'custom' = '7days';
+
+  setQuickDateRange(preset: 'today' | '7days' | '30days' | 'this_month'): void {
+    this.activeDatePreset = preset;
+    const end = new Date();
+    const start = new Date();
+
+    if (preset === 'today') {
+      // start is today
+    } else if (preset === '7days') {
+      start.setDate(end.getDate() - 7);
+    } else if (preset === '30days') {
+      start.setDate(end.getDate() - 30);
+    } else if (preset === 'this_month') {
+      start.setDate(1);
+    }
+
+    this.startDate = start.toISOString().split('T')[0];
+    this.endDate = end.toISOString().split('T')[0];
+    this.fetchStockMovements(1);
+  }
+
+  isDatePresetActive(preset: 'today' | '7days' | '30days' | 'this_month'): boolean {
+    return this.activeDatePreset === preset;
+  }
+
+  removeFilter(type: 'search' | 'product' | 'movement_type' | 'status' | 'store'): void {
+    if (type === 'search') {
+      this.searchQuery = '';
+      this.applyFilters();
+    } else if (type === 'product') {
+      this.clearProductSearch();
+    } else if (type === 'movement_type') {
+      this.selectedMovementType = 'All Types';
+      this.applyFilters();
+    } else if (type === 'status') {
+      this.selectedStatus = 'All Statuses';
+      this.applyFilters();
+    } else if (type === 'store') {
+      this.selectedStoreId = 'all';
+      this.applyFilters();
+    }
+  }
 
   // Pagination matching API params
   currentPage: number = 1;
@@ -188,7 +550,7 @@ export class StockMovementListComponent implements OnInit {
   selectedMovement: StockMovement | null = null;
   isDetailOpen: boolean = false;
 
-  // Product Details Cache & State (GET /api/products/master-catalog/product/{productID})
+  // Product Details Cache & State (populated via catalog search)
   productCache: Record<
     number,
     {
@@ -196,11 +558,19 @@ export class StockMovementListComponent implements OnInit {
       sku?: string;
       category_name?: string;
       brand_name?: string;
+      base_uom_name?: string;
+      total_on_hand?: number;
+      total_available?: number;
+      total_allocated?: number;
       variants?: ProductVariant[];
+      inventory?: any[];
+      prices?: any[];
+      cost_price?: number;
+      retail_price?: number;
+      price?: number;
       [key: string]: any;
     }
   > = {};
-  loadingProductIds: Set<number> = new Set();
 
   // Storage Locations Cache & State (GET /api/storage-locations/{id})
   locationCache: Record<number, StorageLocationInfo> = {};
@@ -212,18 +582,231 @@ export class StockMovementListComponent implements OnInit {
 
   constructor(
     private http: HttpClient,
-    private authService: AuthService
+    private authService: AuthService,
+    private elementRef: ElementRef,
+    public translate: TranslateService
   ) {}
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (!this.elementRef.nativeElement.contains(event.target)) {
+      this.isProductSearchOpen = false;
+    }
+  }
 
   ngOnInit(): void {
     this.startDate = this.getInitialStartDate();
     this.endDate = this.getInitialEndDate();
-    this.fetchStockMovements();
+    this.fetchStores();
+    this.preloadMasterCatalog();
+    // this.fetchStockMovements();
   }
 
+  fetchStores(): void {
+    this.isLoadingStores = true;
+    this.http.get<any>(`${this.baseUrl}/api/stores`).subscribe({
+      next: (response) => {
+        const stores = Array.isArray(response?.data) ? response.data : [];
+        this.stores = stores.filter(
+          (store: any) => store?.id && store?.name && store.is_active !== false
+        );
+        this.isLoadingStores = false;
+      },
+      error: (error) => {
+        console.error('Failed to fetch stores:', error);
+        this.stores = [];
+        this.isLoadingStores = false;
+      }
+    });
+  }
+
+  /**
+   * Preload master catalog products to populate productCache on initial load.
+   * Does not populate productList so autocomplete dropdown stays closed/empty until search.
+   */
+  preloadMasterCatalog(): void {
+    this.isLoadingMasterProducts = true;
+    const orgId = this.authService.getOrganizationId() || 1;
+    const params = new HttpParams()
+      .set('organization_id', orgId.toString())
+      .set('limit', '500');
+
+    this.http.get<any>(`${this.baseUrl}/api/products/master-catalog`, { params }).subscribe({
+      next: (res) => {
+        this.isLoadingMasterProducts = false;
+        let items: any[] = [];
+        if (Array.isArray(res?.data?.data)) {
+          items = res.data.data;
+        } else if (Array.isArray(res?.data)) {
+          items = res.data;
+        } else if (Array.isArray(res)) {
+          items = res;
+        }
+
+        const prods: MasterProductItem[] = [];
+
+        items.forEach((p: any) => {
+          const id = Number(p.id ?? p.product_id);
+          if (!id) return;
+          const name = String(p.name ?? p.product_name ?? `Product #${id}`).trim();
+          const sku = (p.sku ?? p.code ?? p.product_sku ?? '').trim();
+          const categoryName = p.category_name || p.category?.name;
+          const brandName = p.brand_name || p.brand?.name;
+          const rawVariants = Array.isArray(p.variants) ? p.variants : (Array.isArray(p.product_variants) ? p.product_variants : []);
+          const variants = rawVariants.map((v: any) => ({
+            id: Number(v.id ?? v.product_variant_id),
+            name: v.variant_name || v.name || `Variant #${v.id ?? v.product_variant_id}`,
+            sku: v.variant_sku || v.sku || '',
+            ...v
+          }));
+          const baseUom = p.base_uom_name || p.base_uom_code || '';
+
+          let totalOnHand = 0;
+          let totalAvailable = 0;
+          let totalAllocated = 0;
+
+          if (Array.isArray(p.inventory)) {
+            p.inventory.forEach((inv: any) => {
+              totalOnHand += Number(inv.quantity_on_hand) || 0;
+              totalAvailable += Number(inv.quantity_available) || 0;
+              totalAllocated += Number(inv.quantity_allocated) || 0;
+            });
+          }
+
+          this.productCache[id] = {
+            name,
+            sku,
+            category_name: categoryName,
+            brand_name: brandName,
+            variants,
+            base_uom_name: baseUom,
+            total_on_hand: totalOnHand,
+            total_available: totalAvailable,
+            total_allocated: totalAllocated,
+            ...p
+          };
+
+          prods.push({
+            id,
+            name,
+            sku,
+            category_name: categoryName,
+            brand_name: brandName,
+            variants_count: variants.length,
+            variants,
+            base_uom_name: baseUom,
+            total_on_hand: totalOnHand,
+            total_available: totalAvailable,
+            total_allocated: totalAllocated,
+            inventory: Array.isArray(p.inventory) ? p.inventory : []
+          });
+        });
+
+        this.masterProducts = prods;
+        this.filterMasterProducts();
+
+        // Auto-select first product if none selected yet
+        if (!this.selectedProductId && this.masterProducts.length > 0) {
+          this.selectMasterProduct(this.masterProducts[0]);
+        }
+
+        // Update loaded stock movements with newly cached product details
+        let updated = false;
+        this.stockMovements.forEach((m) => {
+          const cached = this.productCache[m.product_id];
+          if (cached) {
+            if (!m.product_name || m.product_name.startsWith('Product #')) {
+              m.product_name = cached.name;
+              updated = true;
+            }
+            if (!m.product_sku && cached.sku) {
+              m.product_sku = cached.sku;
+              updated = true;
+            }
+            if (m.product_variant_id && Array.isArray(cached.variants)) {
+              const v = cached.variants.find((vr: any) => vr.id === m.product_variant_id);
+              if (v) {
+                m.product_variant_name = v.variant_name || v.name;
+                m.product_variant_sku = v.variant_sku || v.sku;
+                updated = true;
+              }
+            }
+          }
+        });
+
+        if (updated) {
+          this.applyFilters();
+        }
+      },
+      error: (err) => {
+        this.isLoadingMasterProducts = false;
+        console.warn('Failed to preload master catalog:', err);
+      }
+    });
+  }
+
+  /**
+   * Load master products catalog for the dropdown selector
+   * Supports optional search query `q` (SKU, product name, description, brand, category, barcode, variant)
+   * If there is no query, do not display or load any products.
+   */
+  loadProductsList(query: string = ''): void {
+    const trimmed = (query || '').trim();
+    if (!trimmed) {
+      this.productList = [];
+      this.isLoadingProducts = false;
+      return;
+    }
+
+    this.isLoadingProducts = true;
+    const orgId = this.authService.getOrganizationId() || 1;
+    const params = new HttpParams()
+      .set('organization_id', orgId.toString())
+      .set('limit', '250')
+      .set('q', trimmed);
+
+    this.http.get<any>(`${this.baseUrl}/api/products/master-catalog`, { params }).subscribe({
+      next: (res) => {
+        this.isLoadingProducts = false;
+        let items: any[] = [];
+        if (Array.isArray(res?.data?.data)) {
+          items = res.data.data;
+        } else if (Array.isArray(res?.data)) {
+          items = res.data;
+        } else if (Array.isArray(res)) {
+          items = res;
+        }
+
+        this.productList = items.map((p: any) => {
+          const id = Number(p.id ?? p.product_id);
+          const name = String(p.name ?? p.product_name ?? `Product #${id}`).trim();
+          const sku = (p.sku ?? p.code ?? p.product_sku ?? '').trim();
+          // Seed the productCache as well
+          if (id && !this.productCache[id]) {
+            this.productCache[id] = {
+              name,
+              sku,
+              category_name: p.category_name || p.category?.name,
+              brand_name: p.brand_name || p.brand?.name,
+              variants: Array.isArray(p.variants) ? p.variants : []
+            };
+          }
+          return { id, name, sku };
+        });
+      },
+      error: (err) => {
+        this.isLoadingProducts = false;
+        console.warn('Failed to load products list for selector:', err);
+      }
+    });
+  }
+
+  /**
+   * Initial start date: 7 days ago (a week ago)
+   */
   getInitialStartDate(): string {
     const d = new Date();
-    d.setDate(d.getDate() - 30);
+    d.setDate(d.getDate() - 7);
     return d.toISOString().split('T')[0];
   }
 
@@ -232,7 +815,166 @@ export class StockMovementListComponent implements OnInit {
     return d.toISOString().split('T')[0];
   }
 
+  onProductChange(): void {
+    this.fetchStockMovements(1);
+  }
+
+  /**
+   * Called on input in HTML to search products via ?q= parameter with 300ms debounce
+   */
+  onProductSearchInput(): void {
+    if (this.productSearchDebounceTimer) {
+      clearTimeout(this.productSearchDebounceTimer);
+    }
+    const term = (this.productSearchTerm || '').trim();
+    if (!term) {
+      this.productList = [];
+      this.isLoadingProducts = false;
+      return;
+    }
+    this.productSearchDebounceTimer = setTimeout(() => {
+      this.loadProductsList(this.productSearchTerm);
+    }, 300);
+  }
+
+  isProductSearchOpen: boolean = false;
+
+  filterMasterProducts(): void {
+    const term = this.masterProductSearchTerm.trim().toLowerCase();
+    if (!term) {
+      this.filteredMasterProducts = [...this.masterProducts];
+      return;
+    }
+    this.filteredMasterProducts = this.masterProducts.filter((p) => {
+      return (
+        p.name.toLowerCase().includes(term) ||
+        p.sku.toLowerCase().includes(term) ||
+        (p.category_name && p.category_name.toLowerCase().includes(term)) ||
+        (p.brand_name && p.brand_name.toLowerCase().includes(term))
+      );
+    });
+  }
+
+  selectMasterProduct(prod: MasterProductItem | null): void {
+    if (prod) {
+      this.selectedProductId = prod.id;
+      this.selectedProductVariantId = null;
+      this.selectedProductVariant = null;
+      this.productSearchTerm = prod.name;
+      if (prod.variants_count && prod.variants_count > 0) {
+        this.expandedProductIds.add(prod.id);
+      }
+    } else {
+      this.selectedProductId = null;
+      this.selectedProductVariantId = null;
+      this.selectedProductVariant = null;
+      this.productSearchTerm = '';
+    }
+    this.fetchStockMovements(1);
+  }
+
+  toggleProductExpand(productId: number, event?: MouseEvent): void {
+    event?.stopPropagation();
+    if (this.expandedProductIds.has(productId)) {
+      this.expandedProductIds.delete(productId);
+    } else {
+      this.expandedProductIds.add(productId);
+    }
+  }
+
+  isProductExpanded(productId: number): boolean {
+    return this.expandedProductIds.has(productId);
+  }
+
+  selectProductVariant(prod: MasterProductItem | null, variant: any | null, event?: MouseEvent): void {
+    event?.stopPropagation();
+    if (!prod) return;
+    this.selectedProductId = prod.id;
+    if (variant) {
+      this.selectedProductVariantId = Number(variant.id ?? variant.product_variant_id);
+      this.selectedProductVariant = variant;
+    } else {
+      this.selectedProductVariantId = null;
+      this.selectedProductVariant = null;
+    }
+    this.applyFilters();
+  }
+
+  calculateKPIs(): void {
+    let inbound = 0;
+    let outbound = 0;
+    let transfer = 0;
+    let valuation = 0;
+
+    this.stockMovements.forEach((m) => {
+      const type = (m.movement_type || '').toLowerCase();
+      const rawQty = Number(m.quantity) || 0;
+      const absQty = Math.abs(rawQty);
+      const val = m.total_value != null ? Number(m.total_value) : (m.cost_per_unit != null ? absQty * Number(m.cost_per_unit) : 0);
+      valuation += Math.abs(val);
+
+      if (
+        type.includes('purchase') ||
+        type.includes('grn') ||
+        type.includes('return') ||
+        type.includes('inbound') ||
+        type.includes('transfer_in') ||
+        type.includes('transfer in') ||
+        type.includes('receipt')
+      ) {
+        inbound += absQty;
+      } else if (
+        type.includes('sale') ||
+        type.includes('allocation') ||
+        type.includes('damage') ||
+        type.includes('scrap') ||
+        type.includes('outbound') ||
+        type.includes('transfer_out') ||
+        type.includes('transfer out') ||
+        type.includes('issue')
+      ) {
+        outbound += absQty;
+      } else if (type.includes('transfer')) {
+        transfer += absQty;
+      } else if (rawQty > 0) {
+        inbound += absQty;
+      } else if (rawQty < 0) {
+        outbound += absQty;
+      }
+    });
+
+    this.kpis = {
+      inboundQty: inbound,
+      outboundQty: outbound,
+      transferQty: transfer,
+      totalValuation: valuation
+    };
+  }
+
+  selectProduct(prod: { id: number; name: string; sku?: string }): void {
+    this.selectedProductId = prod.id;
+    this.productSearchTerm = prod.name;
+    this.isProductSearchOpen = false;
+    this.fetchStockMovements(1);
+  }
+
+  selectAllProducts(): void {
+    this.selectedProductId = null;
+    this.productSearchTerm = '';
+    this.isProductSearchOpen = false;
+    this.fetchStockMovements(1);
+  }
+
+  clearProductSearch(): void {
+    this.selectedProductId = null;
+    this.productSearchTerm = '';
+    this.isProductSearchOpen = false;
+    this.loadProductsList('');
+    this.fetchStockMovements(1);
+  }
+
   onDateRangeChange(): void {
+    this.activeDatePreset = 'custom';
     if (this.startDate && this.endDate) {
       this.fetchStockMovements(1);
     }
@@ -246,15 +988,28 @@ export class StockMovementListComponent implements OnInit {
     const startIso = this.startDate ? `${this.startDate}T00:00:00Z` : `${this.getInitialStartDate()}T00:00:00Z`;
     const endIso = this.endDate ? `${this.endDate}T23:59:59Z` : `${this.getInitialEndDate()}T23:59:59Z`;
 
-    // Query parameters matching Swagger GET /api/stock-movements/daterange specification
-    const params = new HttpParams()
-      .set('start', startIso)
-      .set('end', endIso)
+    let url: string;
+    let params = new HttpParams()
       .set('page', this.currentPage.toString())
       .set('limit', this.pageSize.toString());
 
+    if (this.selectedProductId) {
+      // Endpoint: GET /api/stock-movements/product/{productID}/daterange
+      // Parameters: start_date, end_date (RFC3339)
+      url = `${this.baseUrl}/api/stock-movements/product/${this.selectedProductId}/daterange`;
+      params = params
+        .set('start_date', startIso)
+        .set('end_date', endIso);
+    } else {
+      // Fallback: General movements date range endpoint
+      url = `${this.baseUrl}/api/stock-movements/daterange`;
+      params = params
+        .set('start', startIso)
+        .set('end', endIso);
+    }
+
     this.http
-      .get<any>(`${this.baseUrl}/api/stock-movements/daterange`, { params })
+      .get<any>(url, { params })
       .subscribe({
         next: (res) => {
           this.isLoading = false;
@@ -282,13 +1037,9 @@ export class StockMovementListComponent implements OnInit {
           }
 
           this.stockMovements = items.map((item: any) => this.mapStockMovement(item));
+          this.updateDynamicMovementTypeOptions();
+          this.updateDynamicStatusOptions();
           this.applyFilters();
-
-          // Prefetch product names for distinct products on the current page via GET /api/products/master-catalog/product/{productID}
-          const uniqueProductIds = Array.from(
-            new Set(this.stockMovements.map((m) => m.product_id).filter((id) => !!id))
-          );
-          uniqueProductIds.forEach((id: number) => this.fetchProductDetails(id));
 
           // Prefetch storage locations for distinct locations on the current page via GET /api/storage-locations/{id}
           const uniqueLocationIds = Array.from(
@@ -330,12 +1081,6 @@ export class StockMovementListComponent implements OnInit {
     const cost = item.cost_per_unit != null ? Number(item.cost_per_unit) : null;
     const val = item.total_value != null ? Number(item.total_value) : (cost != null ? Math.abs(qty) * cost : null);
 
-    const d = item.movement_date ? new Date(item.movement_date) : new Date();
-    const compactDate = !isNaN(d.getTime())
-      ? d.toLocaleDateString('en-US', { month: 'short', day: '2-digit' }) +
-        ', ' +
-        d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })
-      : (item.movement_date || '—');
 
     const cachedProd = this.productCache[item.product_id];
     let variantName: string | undefined = undefined;
@@ -392,15 +1137,7 @@ export class StockMovementListComponent implements OnInit {
       uom_name: item.uom_name ?? (item.uom_id ? `UOM #${item.uom_id}` : '-'),
       batch_number: item.batch_number || item.metadata?.batch_number || null,
       serial_number: item.serial_number || null,
-      movement_date: item.movement_date
-        ? new Date(item.movement_date).toLocaleString('en-US', {
-            month: 'short',
-            day: '2-digit',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-          })
-        : new Date().toLocaleString(),
+      movement_date: item.movement_date || item.created_at || '',
       posted_by: item.posted_by ?? null,
       posted_by_name: userFullName || undefined,
       status: String(item.status || 'completed').toLowerCase(),
@@ -469,19 +1206,216 @@ export class StockMovementListComponent implements OnInit {
       // Status match
       const matchesStatus =
         this.selectedStatus === 'All Statuses' ||
-        m.status.toLowerCase() === this.selectedStatus.toLowerCase();
+        m.status.toLowerCase() === this.selectedStatus.toLowerCase() ||
+        this.formatStatus(m.status).toLowerCase() === this.selectedStatus.toLowerCase();
 
-      return matchesSearch && matchesType && matchesStatus;
+      // Store match
+      const matchesStore =
+        this.selectedStoreId === 'all' ||
+        m.from_store_id === this.selectedStoreId ||
+        m.to_store_id === this.selectedStoreId;
+
+      // Variant match if a variant is selected
+      const matchesVariant =
+        !this.selectedProductVariantId ||
+        m.product_variant_id === this.selectedProductVariantId;
+
+      return matchesSearch && matchesType && matchesStatus && matchesStore && matchesVariant;
     });
+  }
+
+  formatStatus(status?: string | null): string {
+    if (!status) return '';
+    return status
+      .replace(/_/g, ' ')
+      .replace(/-/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+      .join(' ');
+  }
+
+  /**
+   * Parse UTC date string from backend and convert to a local Date object.
+   * Handles trailing Z, missing Z, and space/T separators.
+   */
+  getLocalDate(dateStr?: string | null): Date | null {
+    if (!dateStr) return null;
+    try {
+      let iso = String(dateStr).trim();
+      if (!iso) return null;
+      if (iso.includes(' ') && !iso.includes('T')) {
+        iso = iso.replace(' ', 'T');
+      }
+      if (!/[Zz]$|[+-]\d{2}:\d{2}$/.test(iso)) {
+        iso += 'Z';
+      }
+      const d = new Date(iso);
+      return isNaN(d.getTime()) ? null : d;
+    } catch {
+      return null;
+    }
+  }
+
+  formatMovementDate(dateStr?: string | null): string {
+    const d = this.getLocalDate(dateStr);
+    if (!d) return dateStr || '-';
+    return d.toLocaleDateString('en-US', {
+      month: 'short',
+      day: '2-digit',
+      year: 'numeric'
+    });
+  }
+
+  formatMovementTime(dateStr?: string | null): string {
+    const d = this.getLocalDate(dateStr);
+    if (!d) return '';
+    return d.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+  }
+
+  formatMovementDateTime(dateStr?: string | null): string {
+    const d = this.getLocalDate(dateStr);
+    if (!d) return dateStr || '-';
+    return d.toLocaleString('en-US', {
+      month: 'short',
+      day: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+  }
+
+  hasMetadata(meta: any): boolean {
+    if (!meta || typeof meta !== 'object') return false;
+    return Object.keys(meta).some((k) => meta[k] !== null && meta[k] !== undefined && meta[k] !== '');
+  }
+
+  getMovementCondition(movement?: StockMovement | null): string | null {
+    if (!movement || !movement.metadata) return null;
+    const cond = movement.metadata['condition'] || (movement.metadata as any)?.condition;
+    return cond ? String(cond) : null;
+  }
+
+  isGoodCondition(movement?: StockMovement | null): boolean {
+    const cond = this.getMovementCondition(movement);
+    return cond ? cond.toLowerCase() === 'good' : false;
+  }
+
+  isAllocation(movement?: StockMovement | null): boolean {
+    return (movement?.movement_type || '').toLowerCase() === 'allocation';
+  }
+
+  isSale(movement?: StockMovement | null): boolean {
+    return (movement?.movement_type || '').toLowerCase() === 'sale';
+  }
+
+  isTransfer(movement?: StockMovement | null): boolean {
+    if (!movement?.movement_type) return false;
+    const type = movement.movement_type.toLowerCase().replace(/_/g, ' ').trim();
+    return type === 'transfer in' || type === 'transfer out' || type === 'transfer' || type.includes('transfer');
+  }
+
+  getTransferNumber(movement?: StockMovement | null): string | null {
+    if (!movement) return null;
+    return this.getMetadataField(movement, 'transfer_number');
+  }
+
+  isReturn(movement?: StockMovement | null): boolean {
+    return (movement?.movement_type || '').toLowerCase() === 'return';
+  }
+
+  getMovementOrderStatus(movement?: StockMovement | null): string | null {
+    if (!movement || !movement.metadata) return null;
+    const status = movement.metadata['order_status'] || (movement.metadata as any)?.order_status;
+    return status ? String(status) : null;
+  }
+
+  getMovementFulfillmentStatus(movement?: StockMovement | null): string | null {
+    if (!movement || !movement.metadata) return null;
+    const status = movement.metadata['fulfillment_status'] || (movement.metadata as any)?.fulfillment_status;
+    return status ? String(status) : null;
+  }
+
+  getMetadataField(movement: StockMovement | null | undefined, key: string): string | null {
+    if (!movement || !movement.metadata) return null;
+    const val = movement.metadata[key] ?? (movement.metadata as any)?.[key];
+    return val != null && val !== '' ? String(val) : null;
+  }
+
+  getMetadataEntries(meta: any): Array<{ key: string; value: any }> {
+    if (!meta || typeof meta !== 'object') return [];
+    return Object.keys(meta)
+      .filter((k) => meta[k] !== null && meta[k] !== undefined && meta[k] !== '')
+      .map((key) => ({ key, value: meta[key] }));
+  }
+
+  updateDynamicStatusOptions(): void {
+    const statusSet = new Set<string>();
+    this.stockMovements.forEach((m) => {
+      if (m.status) {
+        const formatted = this.formatStatus(m.status);
+        if (formatted) {
+          statusSet.add(formatted);
+        }
+      }
+    });
+
+    const dynamicStatuses = Array.from(statusSet).sort();
+    if (dynamicStatuses.length > 0) {
+      this.statusOptions = ['All Statuses', ...dynamicStatuses];
+    } else {
+      this.statusOptions = ['All Statuses', 'Completed', 'In Transit', 'Pending'];
+    }
+
+    if (this.selectedStatus !== 'All Statuses' && !this.statusOptions.includes(this.selectedStatus)) {
+      this.selectedStatus = 'All Statuses';
+    }
+  }
+
+  updateDynamicMovementTypeOptions(): void {
+    const typeSet = new Set<string>();
+    this.stockMovements.forEach((m) => {
+      if (m.movement_type) {
+        typeSet.add(m.movement_type.toUpperCase());
+      }
+    });
+
+    const dynamicTypes = Array.from(typeSet).sort();
+    if (dynamicTypes.length > 0) {
+      this.movementTypeOptions = ['All Types', ...dynamicTypes];
+    } else {
+      this.movementTypeOptions = [
+        'All Types',
+        'SALE',
+        'ALLOCATION',
+        'PURCHASE',
+        'TRANSFER',
+        'ADJUSTMENT',
+        'DAMAGE',
+        'RETURN'
+      ];
+    }
+
+    if (this.selectedMovementType !== 'All Types' && !this.movementTypeOptions.includes(this.selectedMovementType)) {
+      this.selectedMovementType = 'All Types';
+    }
   }
 
   clearFilters(): void {
     this.searchQuery = '';
     this.selectedMovementType = 'All Types';
     this.selectedStatus = 'All Statuses';
-    this.startDate = this.getInitialStartDate();
-    this.endDate = this.getInitialEndDate();
-    this.fetchStockMovements(1);
+    this.selectedStoreId = 'all';
+    if (this.activeDatePreset !== '7days') {
+      this.setQuickDateRange('7days');
+    } else {
+      this.applyFilters();
+    }
   }
 
   onPageSizeChange(): void {
@@ -521,9 +1455,6 @@ export class StockMovementListComponent implements OnInit {
   viewDetail(item: StockMovement): void {
     this.selectedMovement = item;
     this.isDetailOpen = true;
-    if (item.product_id) {
-      this.fetchProductDetails(item.product_id);
-    }
     if (item.from_location_id) {
       this.fetchLocationDetails(item.from_location_id);
     }
@@ -540,76 +1471,13 @@ export class StockMovementListComponent implements OnInit {
     this.selectedMovement = null;
   }
 
-  /**
-   * Fetch product details by ID using master-catalog endpoint:
-   * GET /api/products/master-catalog/product/{productID}?organization_id={orgId}
-   */
-  fetchProductDetails(productId: number): void {
-    if (!productId || this.productCache[productId] || this.loadingProductIds.has(productId)) {
-      return;
-    }
-
-    const orgId = this.authService.getOrganizationId() || 1;
-    const params = new HttpParams().set('organization_id', orgId.toString());
-
-    this.loadingProductIds.add(productId);
-    this.http
-      .get<any>(`${this.baseUrl}/api/products/master-catalog/product/${productId}`, { params })
-      .subscribe({
-        next: (res) => {
-          this.loadingProductIds.delete(productId);
-          const p = res?.data || res;
-          const name = (p?.name || p?.product_name || `Product #${productId}`).trim();
-          const sku = (p?.sku || p?.code || p?.product_sku || '').trim();
-          const categoryName = p?.category_name || p?.category?.name || '';
-          const variants: ProductVariant[] = Array.isArray(p?.variants) ? p.variants : [];
-
-          this.productCache[productId] = {
-            name,
-            sku,
-            category_name: categoryName,
-            variants,
-            ...p
-          };
-
-          // Update product name and variant info in loaded stock movement records
-          this.stockMovements.forEach((m) => {
-            if (m.product_id === productId) {
-              m.product_name = name;
-              m.product_sku = sku;
-              if (m.product_variant_id && variants.length > 0) {
-                const v = variants.find((vr: any) => vr.id === m.product_variant_id);
-                if (v) {
-                  m.product_variant_name = v.variant_name || v.name;
-                  m.product_variant_sku = v.variant_sku || v.sku;
-                }
-              }
-            }
-          });
-
-          if (this.searchQuery) {
-            this.applyFilters();
-          }
-        },
-        error: (err) => {
-          this.loadingProductIds.delete(productId);
-          console.warn(`Failed to fetch product details for #${productId}:`, err);
-          this.productCache[productId] = {
-            name: `Product #${productId}`,
-            sku: '',
-            variants: []
-          };
-        }
-      });
-  }
-
   getProductName(productId?: number | null): string {
     if (!productId) return '—';
-    if (this.productCache[productId]) {
+    if (this.productCache[productId]?.name) {
       return this.productCache[productId].name;
     }
-    if (!this.loadingProductIds.has(productId)) {
-      this.fetchProductDetails(productId);
+    if (this.selectedProductId === productId && this.productSearchTerm) {
+      return this.productSearchTerm;
     }
     return `Product #${productId}`;
   }
@@ -629,9 +1497,6 @@ export class StockMovementListComponent implements OnInit {
         return v.variant_name || v.name || `Variant #${variantId}`;
       }
     }
-    if (!this.loadingProductIds.has(productId)) {
-      this.fetchProductDetails(productId);
-    }
     return `Variant #${variantId}`;
   }
 
@@ -648,8 +1513,7 @@ export class StockMovementListComponent implements OnInit {
   }
 
   isProductLoading(productId?: number | null): boolean {
-    if (!productId) return false;
-    return this.loadingProductIds.has(productId);
+    return false;
   }
 
   /**
