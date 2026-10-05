@@ -25,28 +25,28 @@ export interface ProductPackage {
 
 export interface Product {
   id: number;
-  barcode: string;
-  itemNo: string;
-  size: string;
+  barcode: string | null;
+  itemNo: string | null;
+  size: string | null;
   name: string;
-  category: string;
+  category: string | null;
   categoryId: number;
-  price: number;
-  retail_price?: number;
+  price: number | null;
+  retail_price?: number | null;
   discount_percent?: number | string;
   image: string;
   stockQuantity: number;     // quantity_available
-  stockOnHand?: number;      // quantity_on_hand
-  stockAllocated?: number;   // quantity_allocated
-  sku?: string;
-  brandName?: string;
-  description?: string;
+  stockOnHand?: number | null;      // quantity_on_hand
+  stockAllocated?: number | null;   // quantity_allocated
+  sku?: string | null;
+  brandName?: string | null;
+  description?: string | null;
   packages?: ProductPackage[];
   variants?: any[];          // product_variants from backend
   allowDecimalQuantity?: boolean;
   decimalPlaces?: number;
-  taxRate?: number;
-  taxIsInclusive?: boolean;
+  taxRate?: number | null;
+  taxIsInclusive?: boolean | null;
 }
 
 export interface BackendProduct {
@@ -57,12 +57,13 @@ export interface BackendProduct {
   category_id: number;
   category_name: string;
   brand_name: string;
-  barcode: string;
+  barcode: string | null;
   uom_code: string;
   decimal_places: number;
-  retail_price: number;
+  retail_price: number | null;
   promo_price: number | null;
-  effective_price: number;
+  effective_price: number | null;
+  price?: number | null;
   has_promotion: boolean;
   promotion_name: string | null;
   discount_percent: number | null;
@@ -145,18 +146,35 @@ export class ProductService {
     // Parse packages
     const pckgs = (() => {
       let raw = backendProduct.package_n_price;
-      if (!raw) return [];
-      if (Array.isArray(raw)) return [...raw];
-      if (typeof raw === 'string') {
+      let list: any[] = [];
+      if (!raw) list = [];
+      else if (Array.isArray(raw)) list = [...raw];
+      else if (typeof raw === 'string') {
         try {
           const decoded = atob(raw);
           const parsed = JSON.parse(decoded);
-          if (Array.isArray(parsed)) return [...parsed];
+          if (Array.isArray(parsed)) list = [...parsed];
         } catch (e) {
           console.error('Failed to decode base64 packages:', e);
         }
       }
-      return [];
+
+      return list.map(pkg => {
+        let type = pkg.price_list_type;
+        if (!type) {
+          const name = (pkg.price_list_name || pkg.price_list || '').toLowerCase();
+          const code = (pkg.price_list_code || '').toLowerCase();
+          if (name.includes('wholesale') || code.includes('ws') || pkg.price_list_id === 2) {
+            type = 'wholesale';
+          } else {
+            type = 'retail';
+          }
+        }
+        return {
+          ...pkg,
+          price_list_type: type
+        };
+      });
     })();
 
     // Check if the backend returns promotion info at the root level of the product
@@ -204,30 +222,77 @@ export class ProductService {
       return promoA - promoB;
     });
 
+    // Default package for pricing and barcode
+    const defaultPackage = pckgs.find(p => (p.price_list_type ?? '') === 'retail')
+      || pckgs.find(p => p.price_list_id === 1)
+      || pckgs[0];
+
+    const packagePrice = (defaultPackage?.price !== undefined && defaultPackage?.price !== null)
+      ? defaultPackage.price
+      : (pckgs[0]?.price ?? null);
+
+    // Resolve price: Check root promo -> effective_price -> retail_price -> price -> package price -> null (never artificial 0)
+    let resolvedPrice: number | null = null;
+    if (hasPromo && backendProduct.promo_price != null) {
+      resolvedPrice = backendProduct.promo_price;
+    } else if (backendProduct.effective_price != null) {
+      resolvedPrice = backendProduct.effective_price;
+    } else if (backendProduct.retail_price != null) {
+      resolvedPrice = backendProduct.retail_price;
+    } else if ((backendProduct as any).price != null) {
+      resolvedPrice = (backendProduct as any).price;
+    } else if (packagePrice != null) {
+      resolvedPrice = packagePrice;
+    } else {
+      resolvedPrice = null;
+    }
+
+    // Resolve retail price (null if not returned)
+    let resolvedRetailPrice: number | null = null;
+    if (backendProduct.retail_price != null) {
+      resolvedRetailPrice = backendProduct.retail_price;
+    } else if (defaultPackage?.price != null) {
+      resolvedRetailPrice = defaultPackage.price;
+    } else {
+      resolvedRetailPrice = null;
+    }
+
+    // Resolve barcode (null if not returned)
+    let resolvedBarcode: string | null = null;
+    if (backendProduct.barcode && String(backendProduct.barcode).trim()) {
+      resolvedBarcode = String(backendProduct.barcode).trim();
+    } else if (defaultPackage?.barcodes && defaultPackage.barcodes.length > 0 && defaultPackage.barcodes[0]) {
+      resolvedBarcode = String(defaultPackage.barcodes[0]).trim();
+    } else if (pckgs[0]?.barcodes && pckgs[0].barcodes.length > 0 && pckgs[0].barcodes[0]) {
+      resolvedBarcode = String(pckgs[0].barcodes[0]).trim();
+    } else {
+      resolvedBarcode = null;
+    }
+
     const transformed: Product = {
       id: backendProduct.product_id,
-      barcode: backendProduct.barcode,
-      itemNo: backendProduct.sku,
-      size: backendProduct.uom_code,
+      barcode: resolvedBarcode,
+      itemNo: backendProduct.sku || null,
+      size: backendProduct.uom_code || defaultPackage?.uom_code || defaultPackage?.uom || null,
       name: backendProduct.product_name,
-      category: backendProduct.category_name || 'Other',
+      category: backendProduct.category_name || null,
       categoryId: backendProduct.category_id,
-      price: hasPromo ? backendProduct.promo_price! : backendProduct.effective_price,
-      retail_price: backendProduct.retail_price,
+      price: resolvedPrice,
+      retail_price: resolvedRetailPrice,
       discount_percent: hasPromo ? backendProduct.discount_percent || undefined : undefined,
       image: this.defaultImages[backendProduct.category_id] || './assets/images/products/image-1.png',
       stockQuantity: backendProduct.quantity_available,
-      stockOnHand: backendProduct.quantity_on_hand,
-      stockAllocated: backendProduct.quantity_allocated,
-      sku: backendProduct.sku,
-      brandName: backendProduct.brand_name || undefined,
-      description: backendProduct.description,
+      stockOnHand: backendProduct.quantity_on_hand ?? null,
+      stockAllocated: backendProduct.quantity_allocated ?? null,
+      sku: backendProduct.sku || null,
+      brandName: backendProduct.brand_name || null,
+      description: backendProduct.description || null,
       packages: pckgs,
       variants: (backendProduct as any).product_variants || [],
       allowDecimalQuantity: backendProduct.allow_decimal_quantity,
       decimalPlaces: backendProduct.decimal_places,
-      taxRate: backendProduct.tax_rate,
-      taxIsInclusive: backendProduct.tax_is_inclusive,
+      taxRate: backendProduct.tax_rate ?? null,
+      taxIsInclusive: backendProduct.tax_is_inclusive ?? null,
     };
 
     (transformed as any).__backend_data = {
@@ -341,10 +406,9 @@ export class ProductService {
               return [];
             }
 
-            // Safety limit to guarantee maximum products fetched/processed
+            // Safety limit: if backend returns more items than limit on a page
             if (backendProducts.length > limit) {
-              const start = Math.max(0, (page - 1) * limit);
-              backendProducts = backendProducts.slice(start, start + limit);
+              backendProducts = backendProducts.slice(0, limit);
             }
 
             console.log(`✅ Found ${backendProducts.length} products for category ${categoryId}`);
@@ -358,7 +422,7 @@ export class ProductService {
               const existing = uniqueMap.get(prod.id);
               if (!existing) {
                 uniqueMap.set(prod.id, prod);
-              } else if (prod.price < existing.price) {
+              } else if (existing.price === null || (prod.price !== null && prod.price < existing.price)) {
                 uniqueMap.set(prod.id, prod);
               }
             }
@@ -414,10 +478,9 @@ export class ProductService {
               return [];
             }
 
-            // Safety limit to guarantee maximum products fetched/processed
+            // Safety limit: if backend returns more items than limit on a page
             if (backendProducts.length > limit) {
-              const start = Math.max(0, (page - 1) * limit);
-              backendProducts = backendProducts.slice(start, start + limit);
+              backendProducts = backendProducts.slice(0, limit);
             }
 
             console.log(`✅ Found ${backendProducts.length} products from store ${targetStoreId}`);
@@ -431,7 +494,7 @@ export class ProductService {
               const existing = uniqueMap.get(prod.id);
               if (!existing) {
                 uniqueMap.set(prod.id, prod);
-              } else if (prod.price < existing.price) {
+              } else if (existing.price === null || (prod.price !== null && prod.price < existing.price)) {
                 uniqueMap.set(prod.id, prod);
               }
             }

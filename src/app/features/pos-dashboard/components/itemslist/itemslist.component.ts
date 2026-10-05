@@ -210,7 +210,7 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
 
         const uomIdVal = matchedPkg?.uom_id;
         const priceListIdVal = matchedPkg?.price_list_id;
-        const priceVal = matchedPkg ? matchedPkg.price : localMatch.price;
+        const priceVal = matchedPkg ? matchedPkg.price : (localMatch.price ?? 0);
         const sizeVal = matchedPkg ? `${matchedPkg.uom_name} (${matchedPkg.uom_code})` : '';
 
         await this.addScannedItemToCart(
@@ -234,12 +234,13 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
             : undefined;
           const uomIdVal = matchedPkg?.uom_id;
           const priceListIdVal = matchedPkg?.price_list_id;
-          const sizeVal = matchedPkg ? `${matchedPkg.uom_name} (${matchedPkg.uom_code})` : fullProduct.size;
+          const sizeVal = matchedPkg ? `${matchedPkg.uom_name} (${matchedPkg.uom_code})` : (fullProduct.size || '');
+          const priceVal = matchedPkg ? matchedPkg.price : (fullProduct.price ?? 0);
 
           await this.addScannedItemToCart(
             fullProduct.id,
             fullProduct.name,
-            fullProduct.price,
+            priceVal,
             fullProduct.barcode || rawBarcode,
             fullProduct.sku || fullProduct.itemNo || '',
             categoryName,

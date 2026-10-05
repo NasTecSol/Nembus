@@ -44,8 +44,9 @@ export class ItemsgridComponent implements OnInit, OnDestroy, AfterViewInit {
     public displayedProducts: Product[] = [];
     public itemsPerPage = 100;
     public currentPage = 1;
-    private observer?: IntersectionObserver;
-    @ViewChild('sentinel') sentinel?: ElementRef;
+    public currentCategoryId = 0;
+    public hasNextPage = true;
+    public isPageLoading = false;
     public searchQuery: string = '';
     public isLoading: boolean = false;
     public isCategoriesLoading: boolean = false;
@@ -199,46 +200,15 @@ public selectedSubcategory: any = null;
 
     ngAfterViewInit(): void {
         this.headerService.requestSearchFocus();
-        this.setupIntersectionObserver();
     }
 
     ngOnDestroy(): void {
         this.subscriptions.forEach(s => s.unsubscribe());
-        if (this.observer) {
-            this.observer.disconnect();
-        }
     }
 
-    public updateDisplayedProducts(reset = false): void {
-        if (reset) {
-            this.currentPage = 1;
-        }
-        const endIndex = this.currentPage * this.itemsPerPage;
-        this.displayedProducts = this.filteredProducts.slice(0, endIndex);
+    public updateDisplayedProducts(): void {
+        this.displayedProducts = [...this.filteredProducts];
         this.cdr.markForCheck();
-    }
-
-    public loadMore(): void {
-        this.currentPage++;
-        this.updateDisplayedProducts();
-    }
-
-    private setupIntersectionObserver(): void {
-        this.observer = new IntersectionObserver((entries) => {
-            if (entries[0].isIntersecting) {
-                if (this.displayedProducts.length < this.filteredProducts.length) {
-                    this.loadMore();
-                }
-            }
-        }, {
-            root: null,
-            rootMargin: '200px',
-            threshold: 0.1
-        });
-
-        if (this.sentinel?.nativeElement) {
-            this.observer.observe(this.sentinel.nativeElement);
-        }
     }
 
     /**
@@ -413,38 +383,87 @@ getCategoryEmoji(code: string): string {
     
     return emojiMap[code] || '📦';
 }
-    // Load products by category and filter by active price list
-    async loadProductsByCategory(categoryId: number): Promise<void> {
+    // Load products by category and filter by active price list with server-side pagination
+    async loadProductsByCategory(categoryId: number, page: number = 1): Promise<void> {
+        this.currentCategoryId = categoryId;
+        this.currentPage = page;
         this.isLoading = true;
         try {
             let allProducts: Product[] = [];
 
             if (categoryId === 0) {
-                // Load all products
-                allProducts = await this.productService.getProducts();
+                // Load all products for the given page
+                allProducts = await this.productService.getProducts(undefined, page, this.itemsPerPage);
             } else {
-                // Load products for specific category
-                allProducts = await this.productService.getProductsByCategory(categoryId);
+                // Load products for specific category for the given page
+                allProducts = await this.productService.getProductsByCategory(categoryId, undefined, page, this.itemsPerPage);
             }
             
+            // If backend returned fewer than itemsPerPage, there are no more pages
+            this.hasNextPage = allProducts.length >= this.itemsPerPage;
+
             // Filter products based on current sales mode
             if (this.currentSalesMode === 'all') {
                 // No mode selected → show all products with all packages
                 this.products = allProducts;
-                console.log(`✅ Showing all ${this.products.length} products (no mode filter)`);
+                console.log(`✅ Showing all ${this.products.length} products (no mode filter) on page ${page}`);
             } else {
                 this.products = this.filterProductsBySalesMode(allProducts, this.currentSalesMode);
-                console.log(`✅ Filtered ${this.products.length} products for mode: ${this.currentSalesMode}`);
+                console.log(`✅ Filtered ${this.products.length} products for mode: ${this.currentSalesMode} on page ${page}`);
             }
             
             this.applySearchFilter();
-            console.log(`Loaded ${this.products.length} products for category ${categoryId}`);
+            console.log(`Loaded ${this.products.length} products for category ${categoryId} (page ${page})`);
         } catch (error) {
             console.error('Error loading products:', error);
             this.toasty.error(this.translate.instant('POS.TOAST.FAIL_LOAD_PRODUCTS'));
         } finally {
             this.isLoading = false;
         }
+    }
+
+    /**
+     * Navigate to next page
+     */
+    async goToNextPage(): Promise<void> {
+        if (!this.hasNextPage || this.isLoading) return;
+        await this.loadProductsByCategory(this.currentCategoryId, this.currentPage + 1);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /**
+     * Navigate to previous page
+     */
+    async goToPrevPage(): Promise<void> {
+        if (this.currentPage <= 1 || this.isLoading) return;
+        await this.loadProductsByCategory(this.currentCategoryId, this.currentPage - 1);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /**
+     * Go to a specific page
+     */
+    async goToPage(page: number): Promise<void> {
+        if (page === this.currentPage || page < 1 || this.isLoading) return;
+        await this.loadProductsByCategory(this.currentCategoryId, page);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /**
+     * Return list of visible page numbers (e.g. [1, 2, 3, 4, 5])
+     * dynamically showing a window around the current page.
+     */
+    getVisiblePages(): number[] {
+        const current = this.currentPage;
+        // Window of pages: current - 2 to current + (hasNextPage ? 2 : 0)
+        const start = Math.max(1, current - 2);
+        const end = this.hasNextPage ? current + 2 : current;
+        
+        const pages: number[] = [];
+        for (let i = start; i <= end; i++) {
+            pages.push(i);
+        }
+        return pages;
     }
 
     private async handleSearchSubmit(rawQuery: string): Promise<void> {
@@ -496,7 +515,7 @@ getCategoryEmoji(code: string): string {
 
         if (!query) {
             this.filteredProducts = this.products;
-            this.updateDisplayedProducts(true);
+            this.updateDisplayedProducts();
             return;
         }
 
@@ -513,7 +532,7 @@ getCategoryEmoji(code: string): string {
                 packageBarcodes.some((barcode) => barcode.includes(query))
             );
         });
-        this.updateDisplayedProducts(true);
+        this.updateDisplayedProducts();
     }
 
     /**
@@ -612,7 +631,7 @@ closeDetail(): void {
     /** Get display price for detail panel: from selected package */
     getDetailDisplayPrice(): string {
         const pkg = this.detailPackage;
-        if (!pkg) return '—';
+        if (!pkg || pkg.price == null) return 'N/A';
         return `${pkg.currency_code || 'SAR'} ${(pkg.price * this.detailQty).toFixed(2)}`;
     }
 
@@ -719,10 +738,10 @@ async addFromDetail(): Promise<void> {
             name: itemName,
             quantity: quantity,
             price: variant?.price || pkg.price, // Use variant price if available
-            barcode: pkg.barcodes[0] || product.barcode,
-            itemNo: product.itemNo,
+            barcode: pkg.barcodes[0] || product.barcode || undefined,
+            itemNo: product.itemNo || undefined,
             size: `${pkg.uom_name} (${pkg.uom_code})`,
-            category: product.category,
+            category: product.category || undefined,
             image: product.image,
         };
 
@@ -1003,11 +1022,11 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
                     id: targetId,
                     name: matchedProduct.name,
                     quantity: 1,
-                    price: matchedProduct.price,
-                    barcode: matchedProduct.barcode,
-                    itemNo: matchedProduct.itemNo,
-                    size: matchedProduct.size,
-                    category: matchedProduct.category,
+                    price: matchedProduct.price ?? 0,
+                    barcode: matchedProduct.barcode || undefined,
+                    itemNo: matchedProduct.itemNo || undefined,
+                    size: matchedProduct.size || undefined,
+                    category: matchedProduct.category || undefined,
                 };
 
                 // 1. Optimistic local update
@@ -1078,8 +1097,11 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
     }
 
     // Helper: Format price
-    formatPrice(price: number, currencyCode: string = 'SAR'): string {
-        return `${currencyCode} ${price.toFixed(2)}`;
+    formatPrice(price: number | null | undefined, currencyCode: string = 'SAR'): string {
+        if (price === null || price === undefined || isNaN(Number(price))) {
+            return 'N/A';
+        }
+        return `${currencyCode} ${Number(price).toFixed(2)}`;
     }
 
     // Helper: Get package description

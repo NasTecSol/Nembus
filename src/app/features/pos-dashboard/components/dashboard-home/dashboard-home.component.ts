@@ -92,6 +92,7 @@ export class DashboardHomeComponent implements OnInit {
 
   // Loading
   public isLoading: boolean = true;
+  public isTransactionsLoading: boolean = false;
   public availableSalesModes: Array<'retail' | 'wholesale'> = [];
   public selectedSalesMode: SalesMode = 'all';
   public isRestaurantMode: boolean = false;
@@ -127,7 +128,6 @@ export class DashboardHomeComponent implements OnInit {
     );
     this.initializeSalesModes();
     await this.loadDashboardData();
-    this.initializeQuickStats();
   }
 
   ngOnDestroy(): void {
@@ -144,29 +144,29 @@ export class DashboardHomeComponent implements OnInit {
     this.isLoading = true;
 
     try {
-      // Load session info
+      // 1. Load session info immediately
       await this.loadSessionInfo();
 
-      // Load recent transactions first, so stats can use them
-      await this.loadRecentTransactions();
-
-      // Load dashboard statistics
+      // 2. Initialize stats, top selling items & alerts
       this.loadStatistics();
-
-      // Load top selling items (mock for now)
       this.loadTopSellingItems();
-
-      // Load low stock alerts (mock for now)
       this.loadLowStockAlerts();
+      this.initializeQuickStats();
 
-      // Keep session duration updated
+      // 3. Keep session duration updated
       this.startSessionDurationUpdate();
 
     } catch (error) {
       console.error('Error loading dashboard data:', error);
     } finally {
+      // Unblock the main dashboard immediately so cards and action buttons appear without delay
       this.isLoading = false;
     }
+
+    // 4. Load recent transactions asynchronously in background
+    this.loadRecentTransactions().catch(err => {
+      console.error('Error loading recent transactions:', err);
+    });
   }
 
   /**
@@ -286,11 +286,14 @@ export class DashboardHomeComponent implements OnInit {
    * Load recent transactions cashier-wise
    */
   async loadRecentTransactions(): Promise<void> {
+    this.isTransactionsLoading = true;
     const cashierId = this.sessionService.getCashierId();
     if (!cashierId) {
       this.recentTransactions = [];
       this.todaysSales = 0;
       this.transactionCount = 0;
+      this.initializeQuickStats();
+      this.isTransactionsLoading = false;
       return;
     }
 
@@ -332,6 +335,9 @@ export class DashboardHomeComponent implements OnInit {
       this.todaysSales = todayTxList.reduce((sum, t) => sum + (t.total_amount || 0), 0);
       this.transactionCount = todayTxList.length;
 
+      // Update quick stats immediately with real transaction figures
+      this.initializeQuickStats();
+
       // Sort by transaction date descending
       todayTxList.sort((a, b) => {
         const dateA = parseUtcToLocal(a.transaction_date || a.created_at).getTime();
@@ -342,7 +348,7 @@ export class DashboardHomeComponent implements OnInit {
       // Slice to maximum of 4 recent transactions
       const recent4 = todayTxList.slice(0, 4);
 
-      // Fetch full transaction details in parallel to obtain the customer name
+      // Fast resolve recent transactions
       const mappedRecent = await Promise.all(
         recent4.map(async (t) => {
           let formattedTime = '';
@@ -365,65 +371,61 @@ export class DashboardHomeComponent implements OnInit {
             mappedStatus = 'on-credit';
           }
 
-          // Fetch full transaction by ID to resolve customer info just like backoffice flow
           const tAny = t as any;
-          let customerName = tAny.customer_name || tAny.customer?.name || 'N/A';
-          try {
-            const fullTx = await this.posTransactionService.getTransactionFull(t.id);
-            
-            // Recursive helper to look for customer name nested inside the fullTx response object
-            const scanForCustomerName = (obj: any): string | null => {
-              if (!obj || typeof obj !== 'object') return null;
-              if (obj.customer_name && typeof obj.customer_name === 'string') {
-                return obj.customer_name;
-              }
-              if (obj.customerName && typeof obj.customerName === 'string') {
-                return obj.customerName;
-              }
-              if (Array.isArray(obj)) {
-                for (const item of obj) {
-                  const name = scanForCustomerName(item);
-                  if (name) return name;
+          let customerName = tAny.customer_name || tAny.customer?.name || tAny.metadata?.customer_name;
+
+          // Only perform extra network request if customerName is missing AND transaction has a registered customer_id
+          if ((!customerName || customerName === 'N/A') && t.customer_id) {
+            try {
+              const fullTx = await this.posTransactionService.getTransactionFull(t.id);
+              
+              const scanForCustomerName = (obj: any): string | null => {
+                if (!obj || typeof obj !== 'object') return null;
+                if (obj.customer_name && typeof obj.customer_name === 'string') return obj.customer_name;
+                if (obj.customerName && typeof obj.customerName === 'string') return obj.customerName;
+                if (Array.isArray(obj)) {
+                  for (const item of obj) {
+                    const name = scanForCustomerName(item);
+                    if (name) return name;
+                  }
+                  return null;
+                }
+                if (obj.name && (obj.customer_code || obj.customer_type || obj.email || obj.phone)) return obj.name;
+                for (const key of ['customer', 'Customer', 'customer_info', 'customer_details', 'client']) {
+                  if (obj[key] && typeof obj[key] === 'object') {
+                    const name = obj[key].name ?? obj[key].customer_name ?? obj[key].client_name;
+                    if (name && typeof name === 'string') return name;
+                  }
+                }
+                for (const key of Object.keys(obj)) {
+                  if (key === 'lines' || key === 'transaction_lines' || key === 'products') continue;
+                  if (obj[key] && typeof obj[key] === 'object') {
+                    const name = scanForCustomerName(obj[key]);
+                    if (name) return name;
+                  }
                 }
                 return null;
-              }
-              // If this object represents a customer metadata block or customer entity
-              if (obj.name && (obj.customer_code || obj.customer_type || obj.email || obj.phone)) {
-                return obj.name;
-              }
-              // Try standard keys
-              for (const key of ['customer', 'Customer', 'customer_info', 'customer_details', 'client']) {
-                if (obj[key] && typeof obj[key] === 'object') {
-                  const name = obj[key].name ?? obj[key].customer_name ?? obj[key].client_name;
-                  if (name && typeof name === 'string') return name;
-                }
-              }
-              // Scan nested child properties (skipping lines arrays to avoid product names)
-              for (const key of Object.keys(obj)) {
-                if (key === 'lines' || key === 'transaction_lines' || key === 'products') continue;
-                if (obj[key] && typeof obj[key] === 'object') {
-                  const name = scanForCustomerName(obj[key]);
-                  if (name) return name;
-                }
-              }
-              return null;
-            };
+              };
 
-            const scannedName = scanForCustomerName(fullTx);
-            if (scannedName) {
-              customerName = scannedName;
-            } else {
-              // Try fallback direct string properties in fullTx
-              const txAny = fullTx as any;
-              customerName = txAny?.data?.customer?.name ??
-                             txAny?.customer?.name ??
-                             txAny?.data?.customer_name ??
-                             txAny?.metadata?.customer_name ??
-                             txAny?.data?.metadata?.customer_name ??
-                             (customerName !== 'N/A' ? customerName : 'N/A');
+              const scannedName = scanForCustomerName(fullTx);
+              if (scannedName) {
+                customerName = scannedName;
+              } else {
+                const txAny = fullTx as any;
+                customerName = txAny?.data?.customer?.name ??
+                               txAny?.customer?.name ??
+                               txAny?.data?.customer_name ??
+                               txAny?.metadata?.customer_name ??
+                               txAny?.data?.metadata?.customer_name ??
+                               null;
+              }
+            } catch (e) {
+              console.error('Error fetching customer details', e);
             }
-          } catch (e) {
-            console.error('Error fetching customer details', e);
+          }
+
+          if (!customerName || customerName === 'N/A') {
+            customerName = 'Walk-in Customer';
           }
 
           return {
@@ -443,6 +445,9 @@ export class DashboardHomeComponent implements OnInit {
       this.recentTransactions = [];
       this.todaysSales = 0;
       this.transactionCount = 0;
+      this.initializeQuickStats();
+    } finally {
+      this.isTransactionsLoading = false;
     }
   }
 

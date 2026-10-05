@@ -267,25 +267,30 @@
                       {{ product.brandName }}
                     </span>
                     <span *ngIf="product.brandName" class="text-gray-300 text-[10px]">·</span>
-                    <span class="text-[10px] text-gray-400 truncate">{{ product.category }}</span>
+                    <span class="text-[10px] text-gray-400 truncate">{{ product.category || 'N/A' }}</span>
                   </div>
                   <!-- Name -->
                   <p class="text-sm font-bold text-gray-800 leading-tight line-clamp-2 mb-1">{{ product.name }}</p>
                   <!-- SKU -->
-                  <p class="text-[10px] text-gray-400">{{ product.sku }}</p>
+                  <p class="text-[10px] text-gray-400">{{ product.sku || 'N/A' }}</p>
                 </div>
 
                 <!-- Price + stock row -->
                 <div class="flex items-end justify-between mt-2">
                   <div>
-                    <div *ngIf="hasPromoPackage(product) && product.retail_price && product.retail_price > product.price"
+                    <div *ngIf="hasPromoPackage(product) && product.retail_price && product.retail_price > (product.price ?? 0)"
                       class="text-[11px] text-gray-400 line-through leading-none mb-0.5">
-                      {{ getCurrency(product) }}&nbsp;{{ product.retail_price }}
+                      {{ getCurrency(product) }}&nbsp;{{ product.retail_price.toFixed(2) }}
                     </div>
                     <div class="flex items-center gap-1">
-                      <p class="text-base font-extrabold text-primary leading-none">
-                        {{ getCurrency(product) }}&nbsp;{{ product.price }}
+                      <p *ngIf="product.price != null; else naGridPrice" class="text-base font-extrabold text-primary leading-none">
+                        {{ getCurrency(product) }}&nbsp;{{ product.price.toFixed(2) }}
                       </p>
+                      <ng-template #naGridPrice>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                          N/A
+                        </span>
+                      </ng-template>
                       <span *ngIf="hasPromoPackage(product) && product.discount_percent"
                         class="bg-rose-50 text-rose-700 border border-rose-200/80 text-[9px] font-semibold px-1.5 py-0.5 rounded-md leading-none">
                         {{ sanitizeDiscount(product.discount_percent) }}% OFF
@@ -328,18 +333,67 @@
             </div>
           </div>
 
-          <!-- Infinite Scroll Sentinel & Load More Trigger -->
-          <div #sentinel class="col-span-full py-6 flex flex-col items-center justify-center gap-2">
-            <button
-              *ngIf="displayedProducts.length < filteredProducts.length"
-              (click)="loadMore()"
-              class="px-6 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-all shadow-sm flex items-center gap-2">
-              <i class="fas fa-plus text-xs"></i>
-              {{ 'POS.ITEMS_GRID.LOAD_MORE' | translate }}
-            </button>
-            <p class="text-xs text-gray-400 font-medium">
-              {{ 'POS.ITEMS_GRID.SHOWING_COUNT' | translate: { loaded: displayedProducts.length, total: filteredProducts.length } }}
+          <!-- Server-side Pagination Bar -->
+          <div class="col-span-full py-6 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-gray-100 mt-2">
+            <!-- Count summary -->
+            <p class="text-xs text-gray-500 font-medium">
+              {{ 'POS.ITEMS_GRID.SHOWING_COUNT' | translate: { loaded: displayedProducts.length, total: itemsPerPage } }}
+              <span class="text-gray-300 mx-1">·</span>
+              <span class="font-semibold text-gray-700">{{ 'POS.ITEMS_GRID.PAGE_INDICATOR' | translate: { current: currentPage } }}</span>
             </p>
+
+            <!-- Page Navigation Buttons -->
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <!-- Previous Button -->
+              <button
+                (click)="goToPrevPage()"
+                [disabled]="currentPage <= 1 || isLoading"
+                class="px-3.5 py-2 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:hover:bg-white text-gray-700 border border-gray-200 font-semibold rounded-xl transition-all shadow-2xs flex items-center gap-1.5 text-xs">
+                <i class="fas fa-chevron-left text-[10px] rtl:rotate-180"></i>
+                <span>{{ 'POS.ITEMS_GRID.PREV_PAGE' | translate }}</span>
+              </button>
+
+              <!-- First page jump if not in window -->
+              <ng-container *ngIf="getVisiblePages()[0] > 1">
+                <button
+                  (click)="goToPage(1)"
+                  [disabled]="isLoading"
+                  class="w-9 h-9 flex items-center justify-center bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 font-semibold rounded-xl transition-all shadow-2xs text-xs">
+                  1
+                </button>
+                <span *ngIf="getVisiblePages()[0] > 2" class="px-1 text-gray-400 font-bold text-xs select-none">...</span>
+              </ng-container>
+
+              <!-- Page Number Buttons (1, 2, 3...) -->
+              <button
+                *ngFor="let p of getVisiblePages()"
+                (click)="goToPage(p)"
+                [disabled]="isLoading"
+                [class.bg-primary]="p === currentPage"
+                [class.text-white]="p === currentPage"
+                [class.border-primary]="p === currentPage"
+                [class.font-bold]="p === currentPage"
+                [class.shadow-xs]="p === currentPage"
+                [class.bg-white]="p !== currentPage"
+                [class.text-gray-700]="p !== currentPage"
+                [class.border-gray-200]="p !== currentPage"
+                [class.hover:bg-gray-50]="p !== currentPage"
+                class="w-9 h-9 flex items-center justify-center border font-semibold rounded-xl transition-all text-xs">
+                {{ p }}
+              </button>
+
+              <!-- Last ellipsis if has more pages -->
+              <span *ngIf="hasNextPage" class="px-1 text-gray-400 font-bold text-xs select-none">...</span>
+
+              <!-- Next Button -->
+              <button
+                (click)="goToNextPage()"
+                [disabled]="!hasNextPage || isLoading"
+                class="px-3.5 py-2 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:hover:bg-white text-gray-700 border border-gray-200 font-semibold rounded-xl transition-all shadow-2xs flex items-center gap-1.5 text-xs">
+                <span>{{ 'POS.ITEMS_GRID.NEXT_PAGE' | translate }}</span>
+                <i class="fas fa-chevron-right text-[10px] rtl:rotate-180"></i>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -427,8 +481,8 @@
           </div>
           <!-- SKU / Barcode -->
           <div class="space-y-0.5">
-            <p class="text-xs text-gray-500">{{ 'POS.ITEMS_GRID.SKU_LABEL' | translate }} <span class="font-mono font-semibold text-gray-700">{{ selectedDetailProduct.sku }}</span></p>
-            <p class="text-xs text-gray-500">{{ 'POS.ITEMS_GRID.BARCODE_LABEL' | translate }} <span class="font-mono text-gray-700">{{ selectedDetailProduct.barcode }}</span></p>
+            <p class="text-xs text-gray-500">{{ 'POS.ITEMS_GRID.SKU_LABEL' | translate }} <span class="font-mono font-semibold text-gray-700">{{ selectedDetailProduct.sku || 'N/A' }}</span></p>
+            <p class="text-xs text-gray-500">{{ 'POS.ITEMS_GRID.BARCODE_LABEL' | translate }} <span class="font-mono text-gray-700">{{ selectedDetailProduct.barcode || 'N/A' }}</span></p>
           </div>
           <!-- Description -->
           <p *ngIf="selectedDetailProduct.description" class="mt-2 text-xs text-gray-500 italic">
@@ -604,7 +658,7 @@
                   {{ formatPrice(getOriginalPrice(pkg, selectedDetailProduct)!, pkg.currency_code) }}
                 </div>
                 <div class="text-base font-bold text-slate-900">
-                  {{ pkg.currency_code || 'SAR' }}&nbsp;{{ pkg.price.toFixed(2) }}
+                  {{ pkg.price != null ? (pkg.currency_code || 'SAR') + '\u00a0' + pkg.price.toFixed(2) : 'N/A' }}
                 </div>
                 <div *ngIf="getDiscountPercent(pkg, selectedDetailProduct)" class="mt-0.5">
                   <span class="bg-rose-50 text-rose-700 border border-rose-200/80 font-semibold text-[9px] px-1.5 py-0.5 rounded-md">
@@ -668,7 +722,7 @@
           {{ 'POS.ITEMS_GRID.SELECTED' | translate }}
           <span class="font-semibold text-gray-800">
             {{ detailPackage.uom_name }} ({{ detailPackage.uom_code }})
-            — {{ detailPackage.currency_code || 'SAR' }} {{ detailPackage.price.toFixed(2) }} {{ 'POS.ITEMS_GRID.EACH' | translate }}
+            — {{ detailPackage.price != null ? (detailPackage.currency_code || 'SAR') + ' ' + detailPackage.price.toFixed(2) : 'N/A' }} {{ 'POS.ITEMS_GRID.EACH' | translate }}
           </span>
         </div>
 

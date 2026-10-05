@@ -30,13 +30,17 @@ export class CheckPricingModalComponent implements OnInit, OnChanges {
   ) {}
 
   ngOnInit(): void {
-    this.loadAllProducts();
+    if (this.isVisible) {
+      this.loadAllProducts();
+    }
   }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['isVisible'] && this.isVisible) {
       this.resetModal();
-      this.loadAllProducts(); // refresh products cache
+      if (this.productsList.length === 0) {
+        this.loadAllProducts();
+      }
       this.focusAndSelectInput();
     }
   }
@@ -157,16 +161,33 @@ export class CheckPricingModalComponent implements OnInit, OnChanges {
 
     const hasPromo = !!(prod.promo_price && prod.promo_price > 0 && prod.promotion_name);
 
+    const defaultPackage = packages.find(p => (p.price_list_type ?? '') === 'retail')
+      || packages.find(p => p.price_list_id === 1)
+      || packages[0];
+    const defaultPrice = defaultPackage?.price ?? prod.price ?? 0;
+    const defaultBarcode = prod.barcode 
+      || (defaultPackage?.barcodes && defaultPackage.barcodes[0]) 
+      || (packages[0]?.barcodes && packages[0].barcodes[0]) 
+      || '';
+
+    const resolvedPrice = hasPromo
+      ? (prod.promo_price ?? defaultPrice)
+      : (prod.effective_price != null ? prod.effective_price : (prod.retail_price != null ? prod.retail_price : defaultPrice));
+
+    const resolvedRetailPrice = prod.retail_price != null
+      ? prod.retail_price
+      : (packages.find(p => (p.price_list_type ?? '') === 'retail')?.price ?? defaultPrice);
+
     return {
       id: prod.product_id || prod.id,
-      barcode: prod.barcode || '',
+      barcode: defaultBarcode,
       itemNo: prod.sku || '',
-      size: prod.uom_code || '',
+      size: prod.uom_code || defaultPackage?.uom_code || '',
       name: prod.product_name || prod.name || 'Product Details',
       category: prod.category_name || 'Other',
       categoryId: prod.category_id,
-      price: hasPromo ? prod.promo_price : (prod.effective_price || prod.price || 0),
-      retail_price: prod.retail_price || prod.price || 0,
+      price: resolvedPrice,
+      retail_price: resolvedRetailPrice,
       discount_percent: hasPromo ? prod.discount_percent : undefined,
       image: './assets/images/products/image-1.png',
       stockQuantity: prod.quantity_available ?? 0,

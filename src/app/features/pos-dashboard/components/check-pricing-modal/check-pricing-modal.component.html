@@ -59,9 +59,9 @@
           >
             <div>
               <span class="font-bold text-[#0e1726] block">{{ p.name }}</span>
-              <span class="text-xs text-gray-light block mt-0.5">SKU: {{ p.sku }} • {{ p.category }}</span>
+              <span class="text-xs text-gray-light block mt-0.5">SKU: {{ p.sku || 'N/A' }} • {{ p.category || 'N/A' }}</span>
             </div>
-            <span class="font-bold text-selectedobj">SAR {{ p.price | number:'1.2-2' }}</span>
+            <span class="font-bold text-selectedobj">{{ p.price != null ? 'SAR ' + (p.price | number:'1.2-2') : 'N/A' }}</span>
           </button>
         </div>
       </div>
@@ -93,11 +93,11 @@
           />
           <div class="min-w-0 flex-1">
             <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-selectedobj/10 text-selectedobj mb-1.5">
-              {{ scannedProduct.category }}
+              {{ scannedProduct.category || 'N/A' }}
             </span>
             <h2 class="text-lg sm:text-xl font-bold text-[#0e1726] truncate leading-snug">{{ scannedProduct.name }}</h2>
             <p class="text-xs text-gray font-medium mt-0.5">
-              <span>SKU: {{ scannedProduct.sku }}</span>
+              <span>SKU: {{ scannedProduct.sku || 'N/A' }}</span>
               <span *ngIf="scannedProduct.brandName"> • {{ 'POS.CHECK_PRICING.BRAND' | translate }}: {{ scannedProduct.brandName }}</span>
             </p>
           </div>
@@ -108,13 +108,17 @@
           <!-- Retail Price card -->
           <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col justify-between">
             <span class="text-[10px] font-bold text-gray uppercase tracking-wider block mb-1">{{ 'POS.CHECK_PRICING.RETAIL' | translate }}</span>
-            <span class="text-xl font-extrabold text-[#0e1726]">SAR {{ scannedProduct.retail_price | number:'1.2-2' }}</span>
+            <span class="text-xl font-extrabold text-[#0e1726]">
+              {{ scannedProduct.retail_price != null ? 'SAR ' + (scannedProduct.retail_price | number:'1.2-2') : 'N/A' }}
+            </span>
           </div>
 
           <!-- Wholesale Price card -->
           <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col justify-between">
             <span class="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">{{ 'POS.CHECK_PRICING.WHOLESALE' | translate }}</span>
-            <span class="text-xl font-extrabold text-selectedobj">SAR {{ scannedProduct.price | number:'1.2-2' }}</span>
+            <span class="text-xl font-extrabold text-selectedobj">
+              {{ scannedProduct.price != null ? 'SAR ' + (scannedProduct.price | number:'1.2-2') : 'N/A' }}
+            </span>
           </div>
 
           <!-- Promotion Price/Percent card -->
@@ -129,7 +133,7 @@
               -{{ scannedProduct.discount_percent }}%
             </span>
             <span *ngIf="!scannedProduct.discount_percent" class="text-sm font-bold text-gray-400">
-              —
+              N/A
             </span>
           </div>
         </div>
@@ -190,13 +194,15 @@
               <tbody class="divide-y divide-gray-100">
                 <tr *ngFor="let pkg of scannedProduct.packages" class="hover:bg-secondary/10">
                   <td class="px-4 py-2.5 font-semibold text-[#0e1726]">
-                    <span>{{ pkg.uom_name || pkg.uom }}</span>
+                    <span>{{ pkg.uom_name || pkg.uom || 'N/A' }}</span>
                     <span *ngIf="pkg.price_list_name" class="inline-block text-[9px] font-bold px-1.5 py-0.2 ml-1.5 rounded bg-gray-100 text-gray-600">
                       {{ pkg.price_list_name }}
                     </span>
                   </td>
-                  <td class="px-4 py-2.5 text-gray font-mono">{{ pkg.barcodes.join(', ') || '—' }}</td>
-                  <td class="px-4 py-2.5 text-end font-bold text-selectedobj">SAR {{ pkg.price | number:'1.2-2' }}</td>
+                  <td class="px-4 py-2.5 text-gray font-mono">{{ (pkg.barcodes && pkg.barcodes.length > 0) ? pkg.barcodes.join(', ') : 'N/A' }}</td>
+                  <td class="px-4 py-2.5 text-end font-bold text-selectedobj">
+                    {{ pkg.price != null ? (pkg.currency_code || 'SAR') + ' ' + (pkg.price | number:'1.2-2') : 'N/A' }}
+                  </td>
                 </tr>
               </tbody>
             </table>
