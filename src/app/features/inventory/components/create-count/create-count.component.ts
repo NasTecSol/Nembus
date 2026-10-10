@@ -1,10 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, Subscription } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth.service';
@@ -54,7 +54,7 @@ interface UpcomingRunItem {
   templateUrl: './create-count.component.html',
   styleUrl: './create-count.component.scss'
 })
-export class CreateCountComponent implements OnInit {
+export class CreateCountComponent implements OnInit, OnDestroy {
   submenuId = 39;
   submenuName = 'Create Count';
   submenuCode = 'create_count';
@@ -168,6 +168,124 @@ export class CreateCountComponent implements OnInit {
   isManualAddModalOpen: boolean = false;
   isLoadingProducts: boolean = false;
   storeProducts: any[] = [];
+  catalogSearchResults: any[] = [];
+  isSearchingCatalog = false;
+  catalogSearchError = '';
+  selectedAuditLine: StockCountLine | null = null;
+  private selectedLines = new Set<StockCountLine>();
+
+  get selectedCountLines(): StockCountLine[] {
+    return this.lines.filter(line => this.selectedLines.has(line));
+  }
+
+  isLineSelected(line: StockCountLine): boolean {
+    return this.selectedLines.has(line);
+  }
+
+  toggleLineSelection(line: StockCountLine): void {
+    if (this.selectedLines.has(line)) this.selectedLines.delete(line);
+    else this.selectedLines.add(line);
+  }
+
+  get allLinesSelected(): boolean {
+    return this.lines.length > 0 && this.selectedCountLines.length === this.lines.length;
+  }
+
+  get someLinesSelected(): boolean {
+    return this.selectedCountLines.length > 0 && !this.allLinesSelected;
+  }
+
+  toggleAllLines(): void {
+    if (this.allLinesSelected) this.selectedLines.clear();
+    else this.selectedLines = new Set(this.lines);
+  }
+  private catalogSearchTimer?: ReturnType<typeof setTimeout>;
+  private catalogSearchSubscription?: Subscription;
+
+  ngOnDestroy(): void {
+    this.resetCatalogSearch();
+  }
+
+  private resetCatalogSearch(): void {
+    clearTimeout(this.catalogSearchTimer);
+    this.catalogSearchSubscription?.unsubscribe();
+    this.catalogSearchResults = [];
+    this.isSearchingCatalog = false;
+    this.catalogSearchError = '';
+  }
+
+  private extractCatalogProducts(res: any): any[] {
+    const data = res?.data ?? res;
+    if (Array.isArray(data)) return data;
+    const products = data?.data ?? data?.products ?? data?.items;
+    return Array.isArray(products) ? products : [];
+  }
+
+  private normalizeCatalogProduct(p: any): any {
+    const product = p.product ?? {};
+    const pack = p.package_n_price?.[0] ?? {};
+    const id = Number(p.product_id ?? product.id ?? p.id);
+    const inventory = Array.isArray(p.inventory)
+      ? p.inventory.filter((inv: any) => Number(inv.store_id) === Number(this.selectedStoreId))
+      : [];
+    const stock = inventory.length ? inventory.reduce((sum: number, inv: any) => sum + Number(inv.quantity_on_hand ?? 0), 0) : 0;
+    const name = [p.name, p.product_name, product.name, product.product_name, pack.product_name, p.title]
+      .find(value => typeof value === 'string' && value.trim());
+    return {
+      ...p,
+      id,
+      name: name?.trim() || `Product #${id}`,
+      sku: p.sku || p.product_sku || product.sku || p.code || p.barcode || pack.barcodes?.[0] || `SKU-${id}`,
+      quantity_on_hand: p.quantity_on_hand ?? p.stock ?? p.current_stock ?? p.quantity ?? stock,
+      uom_id: p.uom_id ?? p.base_uom_id ?? product.base_uom_id ?? pack.uom_id,
+      uom_name: p.uom_name || p.uom_code || p.base_uom_name || pack.uom_name,
+      unit_cost: p.unit_cost ?? p.cost_price ?? p.cost ?? product.cost_price ?? p.effective_price ?? p.retailPrice ?? 0
+    };
+  }
+
+  onCatalogSearchInput(): void {
+    this.resetCatalogSearch();
+    const term = this.searchLineQuery.trim();
+    if (!term || !this.selectedStoreId) return;
+    this.isSearchingCatalog = true;
+    this.catalogSearchTimer = setTimeout(() => {
+      const params = new HttpParams()
+        .set('organization_id', String(this.currentOrgId))
+        .set('q', term)
+        .set('limit', '100')
+        .set('offset', '0');
+      this.catalogSearchSubscription = this.http.get<any>(`${this.apiUrl}/api/products/master-catalog/search`, { params }).subscribe({
+        next: res => {
+          this.catalogSearchResults = this.extractCatalogProducts(res)
+            .map(p => this.normalizeCatalogProduct(p)).filter(p => p.id > 0);
+          this.isSearchingCatalog = false;
+        },
+        error: () => {
+          this.isSearchingCatalog = false;
+          this.catalogSearchError = 'Could not search products. Please try again.';
+        }
+      });
+    }, 300);
+  }
+
+  selectCatalogProduct(product: any): void {
+    const storeProduct = this.storeProducts.find(p => p.id === product.id &&
+      (p.product_variant_id ?? null) === (product.product_variant_id ?? null));
+    const lineProduct = storeProduct ? { ...product, ...storeProduct } : product;
+    let line = this.lines.find(l => l.product_id === product.id &&
+      l.product_variant_id === (product.product_variant_id ?? null));
+    if (!line) {
+      line = this.createCatalogLine(lineProduct);
+      this.lines.unshift(line);
+    } else {
+      line.product_name = product.name;
+      line.product_sku = product.sku;
+    }
+    this.selectedAuditLine = line;
+    this.selectedLines.add(line);
+    this.searchLineQuery = '';
+    this.resetCatalogSearch();
+  }
 
   // Manual Line Item Form State
   newLineItem: {
@@ -267,6 +385,11 @@ export class CreateCountComponent implements OnInit {
 
   // On store selected: fetch storage locations and products for that store
   onStoreChange(): void {
+    this.searchLineQuery = '';
+    this.resetCatalogSearch();
+    this.selectedAuditLine = null;
+    this.lines = [];
+    this.selectedLines.clear();
     if (!this.selectedStoreId) {
       this.storageLocations = [];
       this.selectedStorageLocationId = null;
@@ -406,8 +529,9 @@ export class CreateCountComponent implements OnInit {
       })
     ).subscribe({
       next: (res) => {
-        const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
-        this.storeProducts = list;
+        if (Number(this.selectedStoreId) !== Number(storeId)) return;
+        this.storeProducts = this.extractCatalogProducts(res)
+          .map(p => this.normalizeCatalogProduct(p)).filter(p => p.id > 0);
         this.isLoadingProducts = false;
         
         // Auto-populate first batch of lines from the real catalog if lines is currently empty
@@ -431,9 +555,17 @@ export class CreateCountComponent implements OnInit {
       return;
     }
 
-    const newGeneratedLines: StockCountLine[] = this.storeProducts.slice(0, 20).map((p: any, idx: number) => {
+    this.lines = this.storeProducts.slice(0, 20).map((p: any, idx: number) => this.createCatalogLine(p, idx));
+    this.selectedLines.clear();
+    this.selectedAuditLine = null;
+    if (showToast) {
+      this.toastyService.success(`Loaded ${this.lines.length} items from store inventory into audit lines.`, 'Items Populated');
+    }
+  }
+
+  private createCatalogLine(p: any, idx: number = 0): StockCountLine {
       const sysQty = Number(p.quantity_on_hand ?? p.stock ?? p.current_stock ?? p.quantity ?? 0);
-      const cost = Number(p.effective_price ?? p.retailPrice ?? p.cost ?? 0);
+      const cost = Number(p.unit_cost ?? p.cost_price ?? p.cost ?? 0);
       const uomId = p.uom_id || (p.package_n_price?.[0]?.uom_id) || (this.uomOptions[0]?.id ?? 1);
       const uomName = p.uom_name || (p.package_n_price?.[0]?.uom_name) || (this.uomOptions[0]?.name ?? 'PCS');
 
@@ -463,12 +595,6 @@ export class CreateCountComponent implements OnInit {
         metadata: {},
         velocity_class: idx % 3 === 0 ? 'A' : (idx % 2 === 0 ? 'B' : 'C')
       };
-    });
-
-    this.lines = newGeneratedLines;
-    if (showToast) {
-      this.toastyService.success(`Loaded ${this.lines.length} items from store inventory into audit lines.`, 'Items Populated');
-    }
   }
 
   // Helper to recalculate line variance
@@ -483,13 +609,18 @@ export class CreateCountComponent implements OnInit {
   }
 
   // Remove line
-  removeLine(index: number): void {
-    this.lines.splice(index, 1);
+  removeLine(line: StockCountLine): void {
+    const index = this.lines.indexOf(line);
+    if (index >= 0) this.lines.splice(index, 1);
+    this.selectedLines.delete(line);
+    if (this.selectedAuditLine === line) this.selectedAuditLine = null;
   }
 
   // Clear lines
   clearAllLines(): void {
     this.lines = [];
+    this.selectedLines.clear();
+    this.selectedAuditLine = null;
   }
 
   // Open manual add modal
@@ -548,6 +679,7 @@ export class CreateCountComponent implements OnInit {
     };
 
     this.lines.unshift(line);
+    this.selectedLines.add(line);
     this.isManualAddModalOpen = false;
     this.toastyService.success(`Added ${line.product_name} to audit lines.`, 'Item Added');
   }
@@ -731,23 +863,23 @@ export class CreateCountComponent implements OnInit {
   }
 
   get eligibleSkusCount(): number {
-    return this.lines.length;
+    return this.selectedCountLines.length;
   }
 
   get bookValueAudited(): number {
-    return this.lines.reduce((sum, l) => sum + (l.system_quantity * (l.unit_cost || 0)), 0);
+    return this.selectedCountLines.reduce((sum, l) => sum + (l.system_quantity * (l.unit_cost || 0)), 0);
   }
 
   get totalVariance(): number {
-    return this.lines.reduce((sum, l) => sum + l.variance, 0);
+    return this.selectedCountLines.reduce((sum, l) => sum + l.variance, 0);
   }
 
   get totalVarianceValue(): number {
-    return this.lines.reduce((sum, l) => sum + l.variance_value, 0);
+    return this.selectedCountLines.reduce((sum, l) => sum + l.variance_value, 0);
   }
 
   get estimatedCountTime(): string {
-    const count = this.lines.length;
+    const count = this.selectedCountLines.length;
     if (count === 0) return '0h 00m';
     const hours = (count / 57);
     const h = Math.floor(hours);
@@ -824,6 +956,10 @@ export class CreateCountComponent implements OnInit {
 
   // SUBMISSION LOGIC: Schedule & Initiate Count
   onInitiateCount(): void {
+    if (this.selectedCountLines.length === 0) {
+      this.toastyService.error('Please select at least one audit line item.', 'Validation Error');
+      return;
+    }
     if (!this.countNumber.trim()) {
       this.toastyService.error('Session Count Number is required.', 'Validation Error');
       return;
@@ -857,10 +993,10 @@ export class CreateCountComponent implements OnInit {
       count_number: this.countNumber.trim(),
       count_type: this.countType,
       counted_by: Number(this.countedBy),
-      lines: this.lines.map(line => ({
+      lines: this.selectedCountLines.map(line => ({
         batch_number: line.batch_number || '',
         counted_at: line.counted_at || new Date().toISOString(),
-        counted_quantity: Number(line.counted_quantity),
+        counted_quantity: null,
         expected_quantity: Number(line.expected_quantity),
         metadata: line.metadata || {},
         product_id: Number(line.product_id),
@@ -937,10 +1073,10 @@ export class CreateCountComponent implements OnInit {
       count_number: this.countNumber.trim(),
       count_type: this.countType,
       counted_by: Number(this.countedBy || 1),
-      lines: this.lines.map(line => ({
+      lines: this.selectedCountLines.map(line => ({
         batch_number: line.batch_number || '',
         counted_at: line.counted_at || new Date().toISOString(),
-        counted_quantity: Number(line.counted_quantity),
+        counted_quantity: null,
         expected_quantity: Number(line.expected_quantity),
         metadata: line.metadata || {},
         product_id: Number(line.product_id),
@@ -980,7 +1116,7 @@ export class CreateCountComponent implements OnInit {
   onDiscardDraft(): void {
     if (confirm('Are you sure you want to discard this stock count setup? All unsaved settings will be reset.')) {
       this.generateNewSessionId();
-      this.lines = [];
+      this.clearAllLines();
       if (this.selectedStoreId) {
         this.fetchStoreProducts(this.selectedStoreId);
       }

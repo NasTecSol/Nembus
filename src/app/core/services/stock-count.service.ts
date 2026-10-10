@@ -81,7 +81,7 @@ export interface CreateStockCountPayload {
   lines: Array<{
     batch_number: string;
     counted_at: string;
-    counted_quantity: number;
+    counted_quantity: number | null;
     expected_quantity: number;
     metadata: Record<string, any>;
     product_id: number;
