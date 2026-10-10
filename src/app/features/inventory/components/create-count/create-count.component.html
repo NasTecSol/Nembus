@@ -851,6 +851,9 @@
               <span class="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold text-primary">
                 {{ lines.length }} Items Loaded
               </span>
+              <span class="rounded-md bg-selectedobj/10 px-2.5 py-1 text-xs font-bold text-selectedobj">
+                {{ selectedCountLines.length }} Items Selected
+              </span>
               <span *ngIf="totalVariance !== 0" [ngClass]="totalVariance < 0 ? 'bg-red-100 text-red-700' : 'bg-emerald/10 text-emerald'" class="rounded-md px-2.5 py-1 text-xs font-bold">
                 Net Variance: {{ totalVariance > 0 ? '+' : '' }}{{ totalVariance }} units ({{ formatCurrency(totalVarianceValue) }})
               </span>
@@ -862,8 +865,20 @@
               <input
                 type="text"
                 [(ngModel)]="searchLineQuery"
-                placeholder="Search SKU, Product, Location..."
+                (ngModelChange)="onCatalogSearchInput()"
+                placeholder="Search catalog by product or SKU..."
+                aria-label="Search product catalog"
                 class="w-full rounded-lg border border-gray-light2 bg-gray-50/50 py-1.5 pl-8 pr-3 text-xs text-primary focus:border-selectedobj focus:bg-white focus:outline-none" />
+              <div *ngIf="searchLineQuery.trim()" class="absolute right-0 top-full z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-gray-light2 bg-white shadow-lg" aria-live="polite">
+                <p *ngIf="isSearchingCatalog" class="p-3 text-xs text-gray-500">Searching products...</p>
+                <p *ngIf="catalogSearchError" class="p-3 text-xs text-red">{{ catalogSearchError }}</p>
+                <p *ngIf="!isSearchingCatalog && !catalogSearchError && catalogSearchResults.length === 0" class="p-3 text-xs text-gray-500">No products found.</p>
+                <button *ngFor="let product of catalogSearchResults" type="button" (click)="selectCatalogProduct(product)"
+                  class="block w-full border-b border-gray-light3 px-3 py-2 text-left hover:bg-gray-50 focus:bg-gray-50 cursor-pointer">
+                  <span class="block text-xs font-bold text-primary">{{ product.name }}</span>
+                  <span class="block text-[11px] text-gray-500">{{ product.sku }}</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -872,22 +887,33 @@
             <table class="w-full text-left text-xs">
               <thead class="bg-gray-50 text-gray-600 font-bold uppercase tracking-wider border-b border-gray-light2">
                 <tr>
+                  <th class="py-2.5 px-3">
+                    <label class="inline-flex items-center gap-2 cursor-pointer whitespace-nowrap">
+                      <input type="checkbox" [checked]="allLinesSelected" [indeterminate]="someLinesSelected"
+                        [disabled]="lines.length === 0" (change)="toggleAllLines()" aria-label="Select all audit line items" />
+                      <span>Select All</span>
+                    </label>
+                  </th>
                   <th class="py-2.5 px-3">Product / SKU</th>
                   <th class="py-2.5 px-3">Storage Location</th>
                   <th class="py-2.5 px-3">Batch & Serial</th>
                   <th class="py-2.5 px-3 text-center">UOM</th>
                   <th class="py-2.5 px-3 text-center">Sys Qty</th>
-                  <th class="py-2.5 px-3 text-center">Counted Qty</th>
                   <th class="py-2.5 px-3 text-center">Variance</th>
                   <th class="py-2.5 px-3 text-right">Variance Value</th>
                   <th class="py-2.5 px-2 text-center">Action</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-gray-light3 bg-white">
-                <tr *ngFor="let line of filteredLines; let idx = index" class="hover:bg-gray-50/70 transition-colors">
+                <tr *ngFor="let line of filteredLines" [class.bg-blue-50]="isLineSelected(line)" class="hover:bg-gray-50/70 transition-colors">
+                  <td class="py-2.5 px-3">
+                    <input type="checkbox" [checked]="isLineSelected(line)" (change)="toggleLineSelection(line)"
+                      [attr.aria-label]="'Select ' + line.product_name" class="cursor-pointer" />
+                  </td>
                   <!-- Product / SKU -->
                   <td class="py-2.5 px-3">
                     <div class="font-bold text-primary">{{ line.product_name }}</div>
+                    <span *ngIf="isLineSelected(line)" class="text-[10px] font-semibold text-selectedobj">Selected</span>
                     <div class="text-[11px] font-mono text-gray-400">{{ line.product_sku }}</div>
                   </td>
 
@@ -917,15 +943,6 @@
                     {{ line.system_quantity }}
                   </td>
 
-                  <!-- Counted Quantity (Editable) -->
-                  <td class="py-2.5 px-3 text-center">
-                    <input
-                      type="number"
-                      [(ngModel)]="line.counted_quantity"
-                      (ngModelChange)="updateLineVariance(line)"
-                      class="w-16 rounded border border-gray-light2 bg-white px-2 py-1 text-center text-xs font-bold text-primary focus:border-selectedobj focus:outline-none" />
-                  </td>
-
                   <!-- Variance -->
                   <td class="py-2.5 px-3 text-center">
                     <span
@@ -948,7 +965,7 @@
                   <td class="py-2.5 px-2 text-center">
                     <button
                       type="button"
-                      (click)="removeLine(idx)"
+                      (click)="removeLine(line)"
                       class="text-gray-400 hover:text-red transition-colors p-1 cursor-pointer">
                       <i class="fas fa-trash-alt text-xs"></i>
                     </button>
@@ -1404,7 +1421,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let item of lines">
+          <tr *ngFor="let item of selectedCountLines">
             <td class="border border-gray-300 p-2">
               <span class="font-bold">{{ item.product_name }}</span><br/>
               <span class="font-mono text-[10px] text-gray-500">{{ item.product_sku }}</span>
@@ -1418,9 +1435,9 @@
             <td class="border border-gray-300 p-2 text-center bg-gray-50/50"></td>
             <td class="border border-gray-300 p-2 text-center bg-gray-50/50"></td>
           </tr>
-          <tr *ngIf="lines.length === 0">
+          <tr *ngIf="selectedCountLines.length === 0">
             <td colspan="7" class="border border-gray-300 p-4 text-center text-gray-400">
-              No audit lines populated.
+              No audit lines selected.
             </td>
           </tr>
         </tbody>
