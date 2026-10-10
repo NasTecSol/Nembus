@@ -41,6 +41,10 @@ export class UpdateSupplierComponent implements OnInit {
     'corporate_group',
   ];
 
+  public get currencyCode(): string {
+    return localStorage.getItem('currency_code') || 'SAR';
+  }
+
   // Financial
   public baseCurrency: string = 'SAR - Saudi Riyal';
   public creditLimit: number = 0;
@@ -164,7 +168,7 @@ export class UpdateSupplierComponent implements OnInit {
       }
     }
 
-    const currency = data.currency_code || 'SAR';
+    const currency = data.currency_code || this.currencyCode;
     this.baseCurrency = currency.includes('SAR') ? 'SAR - Saudi Riyal' : currency;
 
     this.creditLimit = Number(data.credit_limit) || 0;

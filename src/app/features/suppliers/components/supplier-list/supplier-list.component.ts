@@ -1,24 +1,38 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { HttpClient } from '@angular/common/http';
+import { Subject, Subscription } from 'rxjs';
+import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { environment } from '../../../../../environments/environment';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { BusinessPartnerService } from '../../../../core/services/business-partner.service';
 
 @Component({
   selector: 'app-supplier-list',
   imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: './supplier-list.component.html',
 })
-export class SupplierListComponent implements OnInit {
+export class SupplierListComponent implements OnInit, OnDestroy {
   private readonly baseUrl = environment.baseUrl;
+  private readonly router = inject(Router);
+  private readonly http = inject(HttpClient);
+  private readonly toasty = inject(ToastyService);
+  private readonly businessPartnerService = inject(BusinessPartnerService);
+
+  private readonly searchSubject = new Subject<string>();
+  private searchSubscription?: Subscription;
+
+  public get currencyCode(): string {
+    return localStorage.getItem('currency_code') || 'SAR';
+  }
 
   public summaryStats = {
     totalActive: '0',
     activeGrowth: '',
-    totalOutstanding: 'SAR 0.00',
+    totalOutstanding: `${localStorage.getItem('currency_code') || 'SAR'} 0.00`,
     nearCreditLimit: 0,
   };
 
@@ -35,13 +49,36 @@ export class SupplierListComponent implements OnInit {
   public readonly pageSizeOptions: number[] = [10, 25, 50, 100];
   public isLoading: boolean = false;
 
-  constructor(
-    private router: Router,
-    private http: HttpClient,
-    private toasty: ToastyService,
-  ) {}
-
   ngOnInit(): void {
+    this.searchSubscription = this.searchSubject
+      .pipe(
+        debounceTime(350),
+        distinctUntilChanged()
+      )
+      .subscribe(() => {
+        this.currentPage = 1;
+        this.getBusinessPartners(1);
+      });
+
+    this.getBusinessPartners(1);
+  }
+
+  ngOnDestroy(): void {
+    this.searchSubscription?.unsubscribe();
+  }
+
+  onSearchChange(term: string): void {
+    this.searchSubject.next(term);
+  }
+
+  onSearchImmediate(): void {
+    this.currentPage = 1;
+    this.getBusinessPartners(1);
+  }
+
+  clearSearch(): void {
+    this.searchQuery = '';
+    this.currentPage = 1;
     this.getBusinessPartners(1);
   }
 
@@ -51,47 +88,54 @@ export class SupplierListComponent implements OnInit {
     this.currentPage = page;
     this.isLoading = true;
 
-    this.http
-      .get<any>(`${this.baseUrl}/api/business-partners`, {
-        params: {
-          organization_id: orgId,
-          page: this.currentPage,
-          limit: this.pageSize,
-        },
-      })
-      .subscribe({
-        next: (res) => {
-          this.isLoading = false;
-          let dataList: any[] = [];
+    const trimmedQuery = this.searchQuery?.trim();
 
-          if (res?.data && Array.isArray(res.data.data)) {
-            // Paginated format: { statusCode: 200, data: { data: [...], total_count: 5, page: 1, limit: 50, total_pages: 1 } }
-            dataList = res.data.data;
-            this.totalCount = res.data.total_count ?? dataList.length;
-            this.currentPage = res.data.page ?? page;
-            this.pageSize = res.data.limit ?? this.pageSize;
-            this.totalPages = res.data.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
-          } else if (res?.data && Array.isArray(res.data)) {
-            dataList = res.data;
-            this.totalCount = res.total_count ?? res.total ?? dataList.length;
-            this.currentPage = res.page ?? page;
-            this.pageSize = res.limit ?? this.pageSize;
-            this.totalPages = res.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
-          } else if (Array.isArray(res)) {
-            dataList = res;
-            this.totalCount = dataList.length;
-            this.totalPages = Math.ceil(this.totalCount / (this.pageSize || 1)) || 1;
-          }
+    const request$ = trimmedQuery
+      ? this.businessPartnerService.searchBusinessPartners(
+          orgId,
+          trimmedQuery,
+          this.currentPage,
+          this.pageSize
+        )
+      : this.businessPartnerService.getBusinessPartners(
+          orgId,
+          this.currentPage,
+          this.pageSize
+        );
 
-          this.partners = dataList.map((p) => this.mapPartnerToUI(p));
-          this.updateSummaryStats();
-        },
-        error: (err) => {
-          this.isLoading = false;
-          console.error('Failed to load partners', err);
-          this.toasty.error('Failed to load business partners');
-        },
-      });
+    request$.subscribe({
+      next: (res) => {
+        this.isLoading = false;
+        let dataList: any[] = [];
+
+        if (res?.data && Array.isArray(res.data.data)) {
+          // Paginated format: { statusCode: 200, data: { data: [...], total_count: 5, page: 1, limit: 50, total_pages: 1 } }
+          dataList = res.data.data;
+          this.totalCount = res.data.total_count ?? dataList.length;
+          this.currentPage = res.data.page ?? page;
+          this.pageSize = res.data.limit ?? this.pageSize;
+          this.totalPages = res.data.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+        } else if (res?.data && Array.isArray(res.data)) {
+          dataList = res.data;
+          this.totalCount = res.total_count ?? res.total ?? dataList.length;
+          this.currentPage = res.page ?? page;
+          this.pageSize = res.limit ?? this.pageSize;
+          this.totalPages = res.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+        } else if (Array.isArray(res)) {
+          dataList = res;
+          this.totalCount = dataList.length;
+          this.totalPages = Math.ceil(this.totalCount / (this.pageSize || 1)) || 1;
+        }
+
+        this.partners = dataList.map((p) => this.mapPartnerToUI(p));
+        this.updateSummaryStats();
+      },
+      error: (err) => {
+        this.isLoading = false;
+        console.error('Failed to load partners', err);
+        this.toasty.error(trimmedQuery ? 'Failed to search business partners' : 'Failed to load business partners');
+      },
+    });
   }
 
   public get showingFrom(): number {
@@ -169,7 +213,7 @@ export class SupplierListComponent implements OnInit {
 
     const balance = parseFloat(p.outstanding_balance || 0);
     const limit = parseFloat(p.credit_limit || 0);
-    const currency = p.currency_code || 'SAR';
+    const currency = p.currency_code || this.currencyCode;
 
     // Extract primary contact and default address
     const primaryContact =
@@ -209,7 +253,7 @@ export class SupplierListComponent implements OnInit {
     this.summaryStats = {
       totalActive: activeCount.toLocaleString(),
       activeGrowth: '+0 this month', // Placeholder for now
-      totalOutstanding: `SAR ${(totalOut / 1000000).toFixed(1)}M`,
+      totalOutstanding: `${this.currencyCode} ${(totalOut / 1000000).toFixed(1)}M`,
       nearCreditLimit: nearLimit,
     };
   }

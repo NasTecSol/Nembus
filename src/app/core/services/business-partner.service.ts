@@ -32,6 +32,23 @@ export class BusinessPartnerService {
     return this.http.get<any>(`${this.baseUrl}/api/business-partners`, { params });
   }
 
+  searchBusinessPartners(
+    organizationId: number,
+    query: string,
+    page: number = 1,
+    limit: number = 50,
+    otherParams?: any
+  ): Observable<any> {
+    let params: any = {
+      ...otherParams,
+      organization_id: organizationId,
+      q: query,
+      page,
+      limit,
+    };
+    return this.http.get<any>(`${this.baseUrl}/api/business-partners/search`, { params });
+  }
+
   getById(id: number): Observable<any> {
     return this.http.get<any>(`${this.baseUrl}/api/business-partners/${id}`);
   }

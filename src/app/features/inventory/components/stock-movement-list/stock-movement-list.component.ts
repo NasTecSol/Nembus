@@ -236,6 +236,9 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
   selectedProductVariantId: number | null = null;
   selectedProductVariant: any = null;
 
+  // Organization Currency (from organization response)
+  currencyCode: string = localStorage.getItem('currency_code') || 'SAR';
+
   get selectedProduct(): MasterProductItem | null {
     if (!this.selectedProductId) return null;
     return (
@@ -344,25 +347,7 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
   }
 
   get currentStoreCurrencyCode(): string {
-    if (!this.selectedProduct) return 'SAR';
-    const rawProd = this.productCache[this.selectedProduct.id];
-    const prices = rawProd?.prices;
-    if (Array.isArray(prices) && prices.length > 0) {
-      if (this.selectedProductVariantId) {
-        const vPrice = prices.find(
-          (pr: any) =>
-            pr.is_active &&
-            Number(pr.product_variant_id) === Number(this.selectedProductVariantId) &&
-            pr.currency_code
-        );
-        if (vPrice?.currency_code) return vPrice.currency_code;
-      }
-      const activePrice = prices.find((pr: any) => pr.is_active) || prices[0];
-      if (activePrice?.currency_code) return activePrice.currency_code;
-      if (activePrice?.price_list_code && activePrice.price_list_code.includes('SAR')) return 'SAR';
-      if (activePrice?.price_list_code && activePrice.price_list_code.includes('USD')) return 'USD';
-    }
-    return localStorage.getItem('currency_code') || 'SAR';
+    return this.currencyCode || localStorage.getItem('currency_code') || 'SAR';
   }
 
   get currentStoreUnitPrice(): number {
@@ -479,10 +464,11 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
     return 'bg-[#12b76a]';
   }
 
-  formatCurrency(value: number, currencyCode?: string): string {
-    const code = currencyCode || this.currentStoreCurrencyCode || 'SAR';
-    const val = Number(value) || 0;
-    return `${code} ${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  formatCurrency(value: number | null | undefined, currencyCode?: string, maxDecimals: number = 2): string {
+    if (value == null || isNaN(Number(value))) return '—';
+    const code = currencyCode || this.currencyCode || this.currentStoreCurrencyCode || 'SAR';
+    const val = Number(value);
+    return `${code} ${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: maxDecimals })}`;
   }
 
   // Product Selection for GET /api/stock-movements/product/{productID}/daterange
@@ -646,9 +632,45 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.startDate = this.getInitialStartDate();
     this.endDate = this.getInitialEndDate();
+    this.fetchOrganizationCurrency();
     this.fetchStores();
     this.preloadMasterCatalog();
     // this.fetchStockMovements();
+  }
+
+  /**
+   * Fetch organization details to obtain currency_code from the organization response.
+   */
+  fetchOrganizationCurrency(): void {
+    const orgId = this.authService.getOrganizationId() || 1;
+    this.http.get<any>(`${this.baseUrl}/api/organizations/${orgId}`).subscribe({
+      next: (res) => {
+        let org = res?.data ?? res;
+        if (Array.isArray(org) && org.length > 0) {
+          org = org[0];
+        }
+        if (org?.currency_code) {
+          this.currencyCode = String(org.currency_code).trim().toUpperCase();
+          localStorage.setItem('currency_code', this.currencyCode);
+        }
+      },
+      error: () => {
+        // Fallback: query /api/organizations list if single ID route differs
+        this.http.get<any>(`${this.baseUrl}/api/organizations`).subscribe({
+          next: (res) => {
+            let list: any[] = [];
+            if (Array.isArray(res?.data)) list = res.data;
+            else if (Array.isArray(res)) list = res;
+            const match = list.find((o) => Number(o.id) === Number(orgId)) || list[0];
+            if (match?.currency_code) {
+              this.currencyCode = String(match.currency_code).trim().toUpperCase();
+              localStorage.setItem('currency_code', this.currencyCode);
+            }
+          },
+          error: (err) => console.warn('Failed to load organization currency:', err)
+        });
+      }
+    });
   }
 
   ngOnDestroy(): void {
@@ -753,7 +775,7 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
     const orgId = this.authService.getOrganizationId() || 1;
     const params = new HttpParams()
       .set('organization_id', orgId.toString())
-      .set('limit', '500');
+      .set('limit', '100');
 
     this.http.get<any>(`${this.baseUrl}/api/products/master-catalog`, { params }).subscribe({
       next: (res) => {
