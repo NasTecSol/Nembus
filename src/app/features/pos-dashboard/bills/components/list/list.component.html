@@ -112,6 +112,22 @@
           </tbody>
         </table>
       </div>
+
+      <div class="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+        <span>
+          Showing {{ firstVisibleTransaction }}–{{ lastVisibleTransaction }}
+          <ng-container *ngIf="totalTransactions !== null"> of {{ totalTransactions }}</ng-container>
+        </span>
+        <div class="flex items-center gap-2">
+          <button type="button" class="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-40 hover:bg-slate-50" [disabled]="isLoading || currentPage <= 1" (click)="goToPreviousPage()">
+            Previous
+          </button>
+          <span>Page {{ currentPage }}</span>
+          <button type="button" class="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-40 hover:bg-slate-50" [disabled]="isLoading || !hasNextPage" (click)="goToNextPage()">
+            Next
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Right Column: Sidebar container with layout preservation -->

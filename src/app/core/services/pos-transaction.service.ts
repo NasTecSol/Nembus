@@ -82,6 +82,12 @@ export interface PosTransaction {
   payment_summary?: any;
 }
 
+export interface PosTransactionPage {
+  transactions: PosTransaction[];
+  total?: number;
+  hasNext?: boolean;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -150,6 +156,70 @@ export class PosTransactionService {
     } catch (error) {
       console.error('❌ Error fetching cashier transactions:', error);
       return [];
+    }
+  }
+
+  /**
+   * GET /api/pos/transactions/by-cashier-session?cashier_id={id}&page={page}&limit={limit}
+   * Fetch one bounded page for the bills list.
+   */
+  async getTransactionsByCashierSessionPage(
+    cashierId: number,
+    page: number = 1,
+    requestedLimit: number = 100
+  ): Promise<PosTransactionPage> {
+    const limit = Math.min(100, Math.max(1, Math.floor(requestedLimit) || 100));
+    const safePage = Math.max(1, Math.floor(page) || 1);
+    const params = new URLSearchParams({
+      cashier_id: String(cashierId),
+      page: String(safePage),
+      limit: String(limit),
+      offset: String((safePage - 1) * limit)
+    });
+    const url = `${this.apiUrl}/api/pos/transactions/by-cashier-session?${params.toString()}`;
+
+    try {
+      const response = await firstValueFrom(this.http.get<any>(url));
+      const containers = [
+        response?.data,
+        response?.data?.data,
+        response?.data?.pagination,
+        response?.pagination,
+        response?.meta?.pagination,
+        response?.meta
+      ];
+      let transactions: PosTransaction[] = [];
+
+      if (Array.isArray(response?.data?.data)) transactions = response.data.data;
+      else if (Array.isArray(response?.data?.transactions)) transactions = response.data.transactions;
+      else if (Array.isArray(response?.data)) transactions = response.data;
+      else if (Array.isArray(response?.transactions)) transactions = response.transactions;
+      else if (Array.isArray(response)) transactions = response;
+
+      const totalValue = containers
+        .map((container: any) => container?.total ?? container?.total_count ?? container?.total_records ?? container?.count)
+        .find((value: any) => value !== undefined && value !== null);
+      const total = Number(totalValue);
+      const hasNextValue = containers
+        .map((container: any) => container?.has_next_page ?? container?.hasNextPage ?? container?.has_more ?? container?.hasMore)
+        .find((value: any) => value !== undefined && value !== null);
+      const totalPagesValue = containers
+        .map((container: any) => container?.total_pages ?? container?.totalPages)
+        .find((value: any) => value !== undefined && value !== null);
+
+      // Protect the UI even if the API ignores the requested limit.
+      return {
+        transactions: transactions.slice(0, limit),
+        ...(Number.isFinite(total) ? { total } : {}),
+        ...(hasNextValue !== undefined
+          ? { hasNext: Boolean(hasNextValue) }
+          : totalPagesValue !== undefined
+            ? { hasNext: safePage < Number(totalPagesValue) }
+            : {})
+      };
+    } catch (error) {
+      console.error('Error fetching a page of cashier transactions:', error);
+      throw error;
     }
   }
 

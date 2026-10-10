@@ -627,6 +627,15 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
     const orgId = this.getOrganizationId();
     const response = await firstValueFrom(this.http.get<any>(`${url}?organization_id=${orgId}`));
     console.log('📊 Promotions listed:', response);
-    return response?.data ?? response ?? [];
+    const candidates = [
+      response,
+      response?.data,
+      response?.data?.data,
+      response?.data?.promotions,
+      response?.data?.items,
+      response?.promotions,
+      response?.items
+    ];
+    return candidates.find(Array.isArray) ?? [];
   }
 }

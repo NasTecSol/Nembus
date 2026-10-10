@@ -102,6 +102,10 @@
     <!-- CHOOSE DISCOUNT OFFER LIST SECTION -->
     <div *ngIf="!isSelectOffer" class="space-y-2">
       <p class="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Available Offers</p>
+
+      <div *ngIf="dummyData.length === 0" class="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs font-medium text-slate-400">
+        No discount offers available. You can enter a discount manually.
+      </div>
       
       <div 
         *ngFor="let discount of dummyData"
@@ -167,11 +171,15 @@
       <!-- Action Button -->
       <button
         (click)="applyCouponCode()"
-        [disabled]="isLoadingCoupons || !couponCodeInput"
-        class="w-full py-2.5 rounded-xl text-white transition-all btn-pos-gradient flex items-center justify-center gap-2 font-bold text-xs shadow-sm hover:shadow"
+        [disabled]="isLoadingCoupons || !couponCodeInput.trim()"
+        class="w-full h-10 min-h-10 overflow-visible rounded-xl text-white transition-all btn-pos-gradient flex items-center justify-center gap-2 font-bold text-xs leading-4 shadow-sm hover:shadow disabled:opacity-50"
+        style="height: 40px; min-height: 40px; line-height: 16px; color: #fff;"
       >
         <i *ngIf="isLoadingCoupons" class="fas fa-spinner fa-spin"></i>
-        <span>{{ (isLoadingCoupons ? 'POS.DISCOUNTS.APPLYING' : 'POS.DISCOUNTS.APPLY_COUPON') | translate }}</span>
+        <i *ngIf="!isLoadingCoupons" class="fas fa-ticket-alt"></i>
+        <span class="inline-block text-xs font-bold leading-4 text-white" style="display: inline-block; visibility: visible; opacity: 1; color: #fff; font-size: 12px; line-height: 16px;">
+          {{ isLoadingCoupons ? ('POS.DISCOUNTS.APPLYING' | translate) : ('POS.DISCOUNTS.APPLY_COUPON' | translate) }}
+        </span>
       </button>
 
       <!-- Inline Error Message -->
@@ -184,7 +192,9 @@
     <div class="space-y-2">
       <p class="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Available Coupons</p>
       
-      <div *ngIf="availablePromotions.length === 0" class="py-6 text-center text-xs text-slate-400 font-medium">
+      <div *ngIf="isLoadingPromotions" class="py-6 text-center text-xs text-slate-400 font-medium">Loading coupons...</div>
+      <div *ngIf="!isLoadingPromotions && promotionsLoadFailed" class="py-6 text-center text-xs text-rose-500 font-medium">Couldn't load coupons. Please try again.</div>
+      <div *ngIf="!isLoadingPromotions && !promotionsLoadFailed && availableCoupons.length === 0" class="py-6 text-center text-xs text-slate-400 font-medium">
         No active coupons available
       </div>
 
@@ -218,7 +228,7 @@
       </div>
       <p class="font-bold text-xs text-[#0F172B] uppercase tracking-widest">{{ 'POS.DISCOUNTS.TAB_REWARDS' | translate }}</p>
       <p class="text-xs text-slate-400 mt-2 max-w-[220px] leading-relaxed font-medium">
-        {{ 'POS.DISCOUNTS.REWARDS_CONTENT' | translate }}
+        Rewards points are not available yet.
       </p>
     </div>
   </div>
@@ -229,10 +239,13 @@
     <div class="space-y-2">
       <p class="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Active Store Promotions</p>
       
-      <div *ngIf="availablePromotions.length === 0" class="py-6 text-center text-xs text-slate-400 font-medium">
+      <div *ngIf="isLoadingPromotions" class="py-6 text-center text-xs text-slate-400 font-medium">Loading promotions...</div>
+      <div *ngIf="!isLoadingPromotions && promotionsLoadFailed" class="py-6 text-center text-xs text-rose-500 font-medium">Couldn't load promotions. Please try again.</div>
+      <div *ngIf="!isLoadingPromotions && !promotionsLoadFailed && availablePromotions.length === 0" class="py-6 text-center text-xs text-slate-400 font-medium">
         No active promotions available
       </div>
 
+      <ng-container *ngIf="!isLoadingPromotions">
       <div 
         *ngFor="let promo of availablePromotions"
         class="flex items-center justify-between p-3.5 border border-slate-200 rounded-xl bg-white shadow-sm transition-all"
@@ -254,6 +267,7 @@
           Code: {{ promo.coupon_code }}
         </div>
       </div>
+      </ng-container>
     </div>
 
   </div>

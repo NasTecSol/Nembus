@@ -39,19 +39,19 @@ export class DiscountsComponent implements OnInit, OnDestroy {
     ];
     public discountActiveTab: string = this.discountTabs[0];
 
-    public dummyData = [
-        {
-            id: 3535,
-            discountPercent: 10,
-            description: '10% above 3000',
-        },
-    ];
+    public dummyData: any[] = [];
 
     // Coupon properties
     public couponCodeInput: string = '';
     public isLoadingCoupons: boolean = false;
     public couponErrorMessage: string = '';
     public availablePromotions: any[] = [];
+    public isLoadingPromotions: boolean = true;
+    public promotionsLoadFailed: boolean = false;
+
+    get availableCoupons(): any[] {
+        return this.availablePromotions.filter(promo => !!promo?.coupon_code);
+    }
 
     constructor(
         private store: Store,
@@ -69,9 +69,12 @@ export class DiscountsComponent implements OnInit, OnDestroy {
         try {
             const promotions = await this.cartApi.getPromotions();
             // Store all promotions/coupons returned from backend
-            this.availablePromotions = promotions || [];
+            this.availablePromotions = Array.isArray(promotions) ? promotions : [];
         } catch (err) {
             console.error('Failed to load active promotions:', err);
+            this.promotionsLoadFailed = true;
+        } finally {
+            this.isLoadingPromotions = false;
         }
     }
 
@@ -93,7 +96,7 @@ export class DiscountsComponent implements OnInit, OnDestroy {
     }
 
     async applyCouponCode(code?: string) {
-        const targetCode = code || this.couponCodeInput;
+        const targetCode = (code || this.couponCodeInput || '').trim();
         if (!targetCode) {
             this.couponErrorMessage = 'Please enter a coupon code';
             return;

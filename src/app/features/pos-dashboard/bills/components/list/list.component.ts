@@ -19,6 +19,10 @@ export class BillsListComponent implements OnInit {
     public transactions: PosTransaction[] = [];
     public isLoading: boolean = false;
     public errorMessage: string = '';
+    public currentPage: number = 1;
+    public readonly pageSize: number = 100;
+    public totalTransactions: number | null = null;
+    public hasNextPage: boolean = false;
 
     constructor(
         private posTransactionService: PosTransactionService,
@@ -30,7 +34,8 @@ export class BillsListComponent implements OnInit {
         this.loadTransactions();
     }
 
-    async loadTransactions(): Promise<void> {
+    async loadTransactions(page: number = this.currentPage): Promise<void> {
+        this.currentPage = Math.max(1, page);
         this.isLoading = true;
         this.errorMessage = '';
         try {
@@ -39,13 +44,29 @@ export class BillsListComponent implements OnInit {
                 this.errorMessage = this.translate.instant('POS.BILLS.NO_CASHIER_ERROR');
                 return;
             }
-            const data = await this.posTransactionService.getTransactionsByCashierSession(cashierId);
-            this.transactions = (data || []).map(t => ({
+            const result = await this.posTransactionService.getTransactionsByCashierSessionPage(
+                cashierId,
+                this.currentPage,
+                this.pageSize
+            );
+            const data = result.transactions || [];
+            this.transactions = data.map(t => ({
                 ...t,
                 lines: t.lines || []
             }));
-            if (this.transactions.length > 0 && !this.selectedBill) {
+            this.totalTransactions = result.total ?? null;
+            this.hasNextPage = result.hasNext ?? (this.totalTransactions !== null
+                ? this.currentPage * this.pageSize < this.totalTransactions
+                : this.transactions.length === this.pageSize);
+
+            const selectedOnPage = this.transactions.find(t => t.id === this.selectedBill?.id);
+            if (selectedOnPage) {
+                this.selectedBill = selectedOnPage;
+            } else if (this.transactions.length > 0) {
                 this.selectBill(this.transactions[0]);
+            } else {
+                this.selectedBill = null;
+                this.showBillItem = false;
             }
         } catch (err: any) {
             console.error('❌ Failed to load transactions:', err);
@@ -53,6 +74,26 @@ export class BillsListComponent implements OnInit {
         } finally {
             this.isLoading = false;
         }
+    }
+
+    goToPreviousPage(): void {
+        if (!this.isLoading && this.currentPage > 1) {
+            void this.loadTransactions(this.currentPage - 1);
+        }
+    }
+
+    goToNextPage(): void {
+        if (!this.isLoading && this.hasNextPage) {
+            void this.loadTransactions(this.currentPage + 1);
+        }
+    }
+
+    get firstVisibleTransaction(): number {
+        return this.transactions.length ? (this.currentPage - 1) * this.pageSize + 1 : 0;
+    }
+
+    get lastVisibleTransaction(): number {
+        return (this.currentPage - 1) * this.pageSize + this.transactions.length;
     }
 
     selectBill(transaction: PosTransaction): void {
