@@ -1,11 +1,14 @@
 import { CommonModule, Location } from '@angular/common';
-import { Component, ElementRef, HostListener, OnInit } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { Observable, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { environment } from '../../../../../environments/environment';
+import { AuthService } from '../../../../core/services/auth.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
 
 type PromotionType =
@@ -23,6 +26,9 @@ type CustomerType = 'retail' | 'wholesale';
 interface Product {
   id: number;
   name: string;
+  sku?: string;
+  barcode?: string;
+  category_name?: string;
   base_uom_name?: string;
   base_uom_code?: string;
   prices?: any[];
@@ -59,8 +65,9 @@ interface BucketItem {
   imports: [CommonModule, TranslateModule, FormsModule],
   templateUrl: './add-promotion.component.html',
 })
-export class AddPromotionComponent implements OnInit {
+export class AddPromotionComponent implements OnInit, OnDestroy {
   private readonly baseUrl = environment.baseUrl;
+  private readonly authService = inject(AuthService);
 
   readonly promotionTypes: Array<{
     value: PromotionType;
@@ -161,12 +168,18 @@ export class AddPromotionComponent implements OnInit {
 
   searchText = '';
   filteredOptions: any[] = [];
+  isLoadingTargetSearch = false;
+  private targetSearchDebounceTimer: any = null;
 
   buySearchText = '';
   buyFilteredProducts: Product[] = [];
+  isLoadingBuySearch = false;
+  private buySearchDebounceTimer: any = null;
 
   getSearchText = '';
   getFilteredProducts: Product[] = [];
+  isLoadingGetSearch = false;
+  private getSearchDebounceTimer: any = null;
 
   comboPrice: number | string = '';
   comboDiscountValue: number | string = '';
@@ -174,6 +187,8 @@ export class AddPromotionComponent implements OnInit {
   bucketItems: BucketItem[] = [];
   bucketSearchText = '';
   bucketFilteredProducts: Product[] = [];
+  isLoadingBucketSearch = false;
+  private bucketSearchDebounceTimer: any = null;
   selectedBucketProduct: Product | null = null;
   selectedBucketVariantId: number | null = null;
   bucketItemQuantity = 1;
@@ -204,6 +219,13 @@ export class AddPromotionComponent implements OnInit {
     this.getProducts();
   }
 
+  ngOnDestroy(): void {
+    if (this.targetSearchDebounceTimer) clearTimeout(this.targetSearchDebounceTimer);
+    if (this.buySearchDebounceTimer) clearTimeout(this.buySearchDebounceTimer);
+    if (this.getSearchDebounceTimer) clearTimeout(this.getSearchDebounceTimer);
+    if (this.bucketSearchDebounceTimer) clearTimeout(this.bucketSearchDebounceTimer);
+  }
+
   private loadLocalStoreContext(): void {
     const storeId = Number(localStorage.getItem('store_id'));
 
@@ -213,7 +235,7 @@ export class AddPromotionComponent implements OnInit {
     }
 
     const storeData = JSON.parse(localStorage.getItem('store_data') || '{}');
-    this.organizationId = Number(storeData.organization_id);
+    this.organizationId = Number(storeData.organization_id) || this.authService.getOrganizationId() || 1;
   }
 
   getStores(): void {
@@ -391,7 +413,8 @@ export class AddPromotionComponent implements OnInit {
   }
 
   getProducts(): void {
-    if (!this.organizationId) {
+    const orgId = this.organizationId || this.authService.getOrganizationId() || 1;
+    if (!orgId) {
       console.error('Organization ID not found');
       this.products = [];
       return;
@@ -399,7 +422,7 @@ export class AddPromotionComponent implements OnInit {
 
     this.http
       .get<any>(
-        `${this.baseUrl}/api/products/master-catalog?organization_id=${this.organizationId}`,
+        `${this.baseUrl}/api/products/master-catalog?organization_id=${orgId}`,
       )
       .subscribe({
         next: (res) => {
@@ -409,13 +432,8 @@ export class AddPromotionComponent implements OnInit {
               ? res.data.data
               : [];
 
-          this.products = productList.map((item: any) => ({
-            ...item,
-            id: item.product_id || item.id,
-            variants: Array.isArray(item.variants ?? item.product_variants)
-              ? (item.variants ?? item.product_variants)
-              : [],
-          }));
+          const mapped = productList.map((item: any) => this.normalizeProduct(item));
+          this.mergeProductsIntoCatalog(mapped);
         },
         error: (err) => {
           console.error('Failed to load products', err);
@@ -442,6 +460,15 @@ export class AddPromotionComponent implements OnInit {
         id: Number(price.uom_id),
         code: price.uom_code,
         name: price.uom_name || price.uom_code,
+      });
+    }
+
+    if (uoms.size === 0 && (product.base_uom_name || product.base_uom_code || (product as any).base_uom_id)) {
+      const uomId = Number((product as any).base_uom_id) || 1;
+      uoms.set(uomId, {
+        id: uomId,
+        code: product.base_uom_code || product.base_uom_name,
+        name: product.base_uom_name || product.base_uom_code || 'Default',
       });
     }
 
@@ -717,6 +744,118 @@ export class AddPromotionComponent implements OnInit {
     return metadata;
   }
 
+  private normalizeProduct(item: any): Product {
+    const id = Number(item.id ?? item.product_id);
+    const name = String(item.name ?? item.product_name ?? `Product #${id}`).trim();
+    const sku = String(item.sku ?? item.code ?? item.product_sku ?? '').trim();
+    const barcode = String(item.barcode ?? item.barcode_symbology ?? '').trim();
+    const baseUomName = item.base_uom_name || item.base_uom_code || item.uom_name || '';
+    const baseUomCode = item.base_uom_code || '';
+
+    const rawVariants = Array.isArray(item.variants)
+      ? item.variants
+      : (Array.isArray(item.product_variants) ? item.product_variants : []);
+
+    const variants = rawVariants.map((v: any) => ({
+      id: Number(v.id ?? v.product_variant_id),
+      name: v.variant_name || v.name || `Variant #${v.id ?? v.product_variant_id}`,
+      variant_name: v.variant_name || v.name || `Variant #${v.id ?? v.product_variant_id}`,
+      sku: v.variant_sku || v.sku || '',
+      variant_sku: v.variant_sku || v.sku || '',
+      price: v.price ?? v.selling_price ?? v.retail_price,
+      ...v,
+    }));
+
+    const prices = Array.isArray(item.prices)
+      ? item.prices
+      : (Array.isArray(item.product_prices) ? item.product_prices : []);
+
+    return {
+      ...item,
+      id,
+      name,
+      sku,
+      barcode,
+      base_uom_name: baseUomName,
+      base_uom_code: baseUomCode,
+      variants,
+      prices,
+      category_name: item.category_name || item.category?.name || '',
+      base_price: item.base_price ?? item.price ?? item.selling_price ?? item.retail_price ?? null,
+    };
+  }
+
+  private mergeProductsIntoCatalog(newProducts: Product[]): void {
+    const existingMap = new Map<number, Product>(this.products.map((p) => [p.id, p]));
+    for (const prod of newProducts) {
+      if (!prod.id) continue;
+      const existing = existingMap.get(prod.id);
+      if (existing) {
+        Object.assign(existing, prod);
+      } else {
+        existingMap.set(prod.id, prod);
+      }
+    }
+    this.products = [...existingMap.values()];
+  }
+
+  searchMasterCatalog(term: string): Observable<Product[]> {
+    const orgId = this.organizationId || this.authService.getOrganizationId() || 1;
+    const trimmed = (term || '').trim();
+    if (!trimmed) {
+      return of([]);
+    }
+
+    const params = new HttpParams()
+      .set('organization_id', orgId.toString())
+      .set('q', trimmed)
+      .set('query', trimmed)
+      .set('search', trimmed)
+      .set('search_term', trimmed)
+      .set('limit', '100')
+      .set('offset', '0');
+
+    return this.http.get<any>(`${this.baseUrl}/api/products/master-catalog/search`, { params }).pipe(
+      map((res) => {
+        let items: any[] = [];
+        if (Array.isArray(res?.data?.data)) {
+          items = res.data.data;
+        } else if (Array.isArray(res?.data)) {
+          items = res.data;
+        } else if (Array.isArray(res)) {
+          items = res;
+        }
+
+        const normalized = items
+          .map((item: any) => this.normalizeProduct(item))
+          .filter((item: Product) => !!item.id);
+
+        this.mergeProductsIntoCatalog(normalized);
+        return normalized;
+      }),
+      catchError((err) => {
+        console.warn('Failed to search master catalog in promotions:', err);
+        return of([]);
+      }),
+    );
+  }
+
+  private filterLocalProducts(searchText: string): Product[] {
+    const value = searchText.toLowerCase().trim();
+    if (!value) return [];
+
+    return this.products.filter((p) => {
+      const matchName = String(p.name ?? '').toLowerCase().includes(value);
+      const matchSku = String(p.sku ?? '').toLowerCase().includes(value);
+      const matchBarcode = String(p.barcode ?? '').toLowerCase().includes(value);
+      const matchVariant = Array.isArray(p.variants) && p.variants.some((v: any) =>
+        String(v.variant_name || v.name || '').toLowerCase().includes(value) ||
+        String(v.variant_sku || v.sku || '').toLowerCase().includes(value),
+      );
+      return matchName || matchSku || matchBarcode || matchVariant;
+    });
+  }
+
   private filterItems<T extends Record<string, any>>(
     items: T[],
     searchText: string,
@@ -731,18 +870,119 @@ export class AddPromotionComponent implements OnInit {
   }
 
   filterOptions(): void {
-    this.filteredOptions =
-      this.appliesTo === 'product'
-        ? this.filterItems(this.products, this.searchText, 'name')
-        : this.filterItems(this.categories, this.searchText, 'category_name');
+    if (this.appliesTo === 'category') {
+      this.filteredOptions = this.filterItems(this.categories, this.searchText, 'category_name');
+      return;
+    }
+
+    const term = this.searchText.trim();
+    if (!term) {
+      if (this.targetSearchDebounceTimer) clearTimeout(this.targetSearchDebounceTimer);
+      this.filteredOptions = [];
+      this.isLoadingTargetSearch = false;
+      return;
+    }
+
+    this.filteredOptions = this.filterLocalProducts(term);
+
+    if (this.targetSearchDebounceTimer) {
+      clearTimeout(this.targetSearchDebounceTimer);
+    }
+
+    this.isLoadingTargetSearch = true;
+    this.targetSearchDebounceTimer = setTimeout(() => {
+      this.searchMasterCatalog(term).subscribe({
+        next: (remoteResults) => {
+          if (this.searchText.trim() !== term) return;
+          const map = new Map<number, Product>();
+          for (const item of this.filteredOptions) {
+            map.set(item.id, item);
+          }
+          for (const item of remoteResults) {
+            map.set(item.id, item);
+          }
+          this.filteredOptions = [...map.values()];
+          this.isLoadingTargetSearch = false;
+        },
+        error: () => {
+          this.isLoadingTargetSearch = false;
+        },
+      });
+    }, 300);
   }
 
   filterBuyProducts(): void {
-    this.buyFilteredProducts = this.filterItems(this.products, this.buySearchText, 'name');
+    const term = this.buySearchText.trim();
+    if (!term) {
+      if (this.buySearchDebounceTimer) clearTimeout(this.buySearchDebounceTimer);
+      this.buyFilteredProducts = [];
+      this.isLoadingBuySearch = false;
+      return;
+    }
+
+    this.buyFilteredProducts = this.filterLocalProducts(term);
+
+    if (this.buySearchDebounceTimer) {
+      clearTimeout(this.buySearchDebounceTimer);
+    }
+
+    this.isLoadingBuySearch = true;
+    this.buySearchDebounceTimer = setTimeout(() => {
+      this.searchMasterCatalog(term).subscribe({
+        next: (remoteResults) => {
+          if (this.buySearchText.trim() !== term) return;
+          const map = new Map<number, Product>();
+          for (const item of this.buyFilteredProducts) {
+            map.set(item.id, item);
+          }
+          for (const item of remoteResults) {
+            map.set(item.id, item);
+          }
+          this.buyFilteredProducts = [...map.values()];
+          this.isLoadingBuySearch = false;
+        },
+        error: () => {
+          this.isLoadingBuySearch = false;
+        },
+      });
+    }, 300);
   }
 
   filterGetProducts(): void {
-    this.getFilteredProducts = this.filterItems(this.products, this.getSearchText, 'name');
+    const term = this.getSearchText.trim();
+    if (!term) {
+      if (this.getSearchDebounceTimer) clearTimeout(this.getSearchDebounceTimer);
+      this.getFilteredProducts = [];
+      this.isLoadingGetSearch = false;
+      return;
+    }
+
+    this.getFilteredProducts = this.filterLocalProducts(term);
+
+    if (this.getSearchDebounceTimer) {
+      clearTimeout(this.getSearchDebounceTimer);
+    }
+
+    this.isLoadingGetSearch = true;
+    this.getSearchDebounceTimer = setTimeout(() => {
+      this.searchMasterCatalog(term).subscribe({
+        next: (remoteResults) => {
+          if (this.getSearchText.trim() !== term) return;
+          const map = new Map<number, Product>();
+          for (const item of this.getFilteredProducts) {
+            map.set(item.id, item);
+          }
+          for (const item of remoteResults) {
+            map.set(item.id, item);
+          }
+          this.getFilteredProducts = [...map.values()];
+          this.isLoadingGetSearch = false;
+        },
+        error: () => {
+          this.isLoadingGetSearch = false;
+        },
+      });
+    }, 300);
   }
 
   updateBuyGetSearch(search: 'buy' | 'get', value: string): void {
@@ -757,11 +997,40 @@ export class AddPromotionComponent implements OnInit {
   }
 
   filterBucketProducts(): void {
-    this.bucketFilteredProducts = this.filterItems(
-      this.products,
-      this.bucketSearchText,
-      'name',
-    );
+    const term = this.bucketSearchText.trim();
+    if (!term) {
+      if (this.bucketSearchDebounceTimer) clearTimeout(this.bucketSearchDebounceTimer);
+      this.bucketFilteredProducts = [];
+      this.isLoadingBucketSearch = false;
+      return;
+    }
+
+    this.bucketFilteredProducts = this.filterLocalProducts(term);
+
+    if (this.bucketSearchDebounceTimer) {
+      clearTimeout(this.bucketSearchDebounceTimer);
+    }
+
+    this.isLoadingBucketSearch = true;
+    this.bucketSearchDebounceTimer = setTimeout(() => {
+      this.searchMasterCatalog(term).subscribe({
+        next: (remoteResults) => {
+          if (this.bucketSearchText.trim() !== term) return;
+          const map = new Map<number, Product>();
+          for (const item of this.bucketFilteredProducts) {
+            map.set(item.id, item);
+          }
+          for (const item of remoteResults) {
+            map.set(item.id, item);
+          }
+          this.bucketFilteredProducts = [...map.values()];
+          this.isLoadingBucketSearch = false;
+        },
+        error: () => {
+          this.isLoadingBucketSearch = false;
+        },
+      });
+    }, 300);
   }
 
   selectOption(item: any): void {
@@ -805,27 +1074,43 @@ export class AddPromotionComponent implements OnInit {
   }
 
   private clearTargetSearch(): void {
+    if (this.targetSearchDebounceTimer) {
+      clearTimeout(this.targetSearchDebounceTimer);
+    }
     this.filteredOptions = [];
     this.searchText = '';
+    this.isLoadingTargetSearch = false;
   }
 
   selectBuyProduct(product: Product): void {
+    if (this.buySearchDebounceTimer) {
+      clearTimeout(this.buySearchDebounceTimer);
+    }
     this.buyProductId = product.id;
     this.buySearchText = product.name;
     this.buyFilteredProducts = [];
+    this.isLoadingBuySearch = false;
   }
 
   selectGetProduct(product: Product): void {
+    if (this.getSearchDebounceTimer) {
+      clearTimeout(this.getSearchDebounceTimer);
+    }
     this.getProductId = product.id;
     this.getSearchText = product.name;
     this.getFilteredProducts = [];
+    this.isLoadingGetSearch = false;
   }
 
   selectBucketProduct(product: Product): void {
+    if (this.bucketSearchDebounceTimer) {
+      clearTimeout(this.bucketSearchDebounceTimer);
+    }
     this.selectedBucketProduct = product;
     this.bucketSearchText = product.name;
     this.bucketFilteredProducts = [];
     this.selectedBucketVariantId = null;
+    this.isLoadingBucketSearch = false;
   }
 
   addBucketItem(): void {
@@ -884,11 +1169,15 @@ export class AddPromotionComponent implements OnInit {
   }
 
   private resetBucketEntry(): void {
+    if (this.bucketSearchDebounceTimer) {
+      clearTimeout(this.bucketSearchDebounceTimer);
+    }
     this.selectedBucketProduct = null;
     this.selectedBucketVariantId = null;
     this.bucketSearchText = '';
     this.bucketFilteredProducts = [];
     this.bucketItemQuantity = 1;
+    this.isLoadingBucketSearch = false;
   }
 
   getBasePrice(product: Product): number {

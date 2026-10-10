@@ -257,8 +257,14 @@
               class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
               [ngClass]="{ 'border-red-400': errors.baseCurrency }"
             >
-              <option value="SAR - Saudi Riyal">
+              <option [value]="baseCurrency">
+                {{ baseCurrency }}
+              </option>
+              <option value="SAR - Saudi Riyal" *ngIf="currencyCode !== 'SAR'">
                 {{ "BUSINESS_PARTNER.SAR_SAUDI_RIYAL" | translate }}
+              </option>
+              <option value="USD - US Dollar" *ngIf="currencyCode !== 'USD'">
+                USD - US Dollar
               </option>
             </select>
             <p *ngIf="errors.baseCurrency" class="mt-1 text-xs text-red-crimson">
@@ -276,7 +282,7 @@
             >
               <span
                 class="flex items-center border-r border-white-light bg-gray-light3 px-3 text-sm text-slate-gray"
-                >SAR</span
+                >{{ currencyCode }}</span
               >
               <input
                 type="number"
@@ -688,7 +694,7 @@
               >
                 <div class="flex justify-between items-center">
                   <div class="font-bold text-dark-bold">{{ p.name || p.product_name }}</div>
-                  <div class="text-xs font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded" *ngIf="p.price || p.cost">SAR {{ p.price || p.cost }}</div>
+                  <div class="text-xs font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded" *ngIf="p.price || p.cost">{{ currencyCode }} {{ p.price || p.cost }}</div>
                 </div>
                 <div class="text-[11px] text-secondary-normal mt-0.5">SKU: {{ p.sku || p.itemNo }}</div>
               </div>
@@ -723,7 +729,7 @@
             {{ "PRICE_CONTRACT.CONTRACT_PRICE" | translate }} <span class="text-red-crimson">*</span>
           </label>
           <div class="relative">
-            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-sm">SAR</span>
+            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-sm">{{ currencyCode }}</span>
             <input
               type="number"
               step="0.01"
@@ -883,7 +889,7 @@
               </div>
             </td>
             <td class="px-5 py-3">
-              <div class="font-bold text-dark-bold">SAR {{ item.contractPrice | number:'1.2-2' }}</div>
+              <div class="font-bold text-dark-bold">{{ currencyCode }} {{ item.contractPrice | number:'1.2-2' }}</div>
               <div class="text-[11px] text-secondary-normal mt-0.5">Min: {{ item.minQty }} | Disc: {{ item.discountPct }}%</div>
             </td>
             <td class="px-5 py-3 text-xs">

@@ -285,7 +285,7 @@
                             </td>
                             <td class="px-4 py-3 text-right">
                               <div class="font-bold text-[var(--app-color-primary)]">
-                               <span class="text-[10px] text-gray-400 mr-1">SAR</span>{{ contract.contract_price | number:'1.2-2' }}
+                               <span class="text-[10px] text-gray-400 mr-1">{{ currencyCode }}</span>{{ contract.contract_price | number:'1.2-2' }}
                              </div>
                            </td>
                            <td class="px-4 py-3 text-center font-semibold text-dark-bold">{{ contract.valid_to }}</td>
@@ -329,12 +329,12 @@
   </div>
 
   <!-- View Modal -->
-  <div *ngIf="showViewModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-fade-in-bg">
+  <div *ngIf="showViewModal && selectedContract as contract" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-fade-in-bg">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden animate-slide-up">
       <div class="flex justify-between items-center p-6 border-b border-white-light bg-gray-light3/50">
         <div>
           <h3 class="text-xl font-bold text-dark-bold">{{ "PRICE_CONTRACT.DETAILS_TITLE" | translate }}</h3>
-          <p class="text-xs text-secondary-normal mt-0.5">{{ selectedContract?.product_name }}</p>
+          <p class="text-xs text-secondary-normal mt-0.5">{{ contract.product_name }}</p>
         </div>
         <button (click)="closeViewModal()" class="text-gray-border hover:text-red-crimson transition-colors">
           <i class="fa fa-times text-xl"></i>
@@ -344,68 +344,68 @@
         <div class="grid grid-cols-2 gap-4 text-sm">
           <div>
             <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.BUSINESS_PARTNER" | translate }}</span>
-            <div class="font-semibold text-dark-bold">{{ selectedContract?.partner_name }}</div>
+            <div class="font-semibold text-dark-bold">{{ contract.partner_name }}</div>
           </div>
           <div>
             <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.PRODUCT" | translate }}</span>
-            <div class="font-semibold text-dark-bold">{{ selectedContract?.product_name }} ({{ selectedContract?.product_sku }})</div>
+            <div class="font-semibold text-dark-bold">{{ contract.product_name }} ({{ contract.product_sku }})</div>
           </div>
           <div>
             <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.UOM" | translate }}</span>
             <div class="font-semibold text-dark-bold">
-              <span *ngIf="selectedContract?.uom_name || selectedContract?.uom_code">
-                {{ selectedContract?.uom_name || selectedContract?.uom_code }} <span *ngIf="selectedContract?.uom_code && selectedContract?.uom_code !== selectedContract?.uom_name">({{ selectedContract?.uom_code }})</span>
+              <span *ngIf="contract.uom_name || contract.uom_code">
+                {{ contract.uom_name || contract.uom_code }} <span *ngIf="contract.uom_code && contract.uom_code !== contract.uom_name">({{ contract.uom_code }})</span>
               </span>
-              <span *ngIf="!selectedContract?.uom_name && !selectedContract?.uom_code && selectedContract?.uom_id">
-                UOM #{{ selectedContract?.uom_id }}
+              <span *ngIf="!contract.uom_name && !contract.uom_code && contract.uom_id">
+                UOM #{{ contract.uom_id }}
               </span>
-              <span *ngIf="!selectedContract?.uom_name && !selectedContract?.uom_code && !selectedContract?.uom_id" class="text-secondary-normal italic">
+              <span *ngIf="!contract.uom_name && !contract.uom_code && !contract.uom_id" class="text-secondary-normal italic">
                 -
               </span>
             </div>
           </div>
           <div>
             <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.CONTRACT_PRICE" | translate }}</span>
-            <div class="font-semibold text-dark-bold">SAR {{ selectedContract?.contract_price | number:'1.2-2' }}</div>
+            <div class="font-semibold text-dark-bold">{{ currencyCode }} {{ contract.contract_price | number:'1.2-2' }}</div>
           </div>
           <div>
             <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.DISCOUNT" | translate }}</span>
             <div class="font-semibold text-dark-bold">
-              <ng-container *ngIf="selectedContract?.discount_type === 'percentage'; else fixedView">
-                {{ (selectedContract?.discount_percentage !== null && selectedContract?.discount_percentage !== undefined ? selectedContract?.discount_percentage : 0) | number:'1.2-2' }}%
+              <ng-container *ngIf="contract.discount_type === 'percentage'; else fixedView">
+                {{ (contract.discount_percentage !== null && contract.discount_percentage !== undefined ? contract.discount_percentage : 0) | number:'1.2-2' }}%
               </ng-container>
               <ng-template #fixedView>
-                SAR {{ (selectedContract?.discount_amount !== null && selectedContract?.discount_amount !== undefined ? selectedContract?.discount_amount : 0) | number:'1.2-2' }}
+                {{ currencyCode }} {{ (contract.discount_amount !== null && contract.discount_amount !== undefined ? contract.discount_amount : 0) | number:'1.2-2' }}
               </ng-template>
             </div>
           </div>
           <div>
             <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.MIN_QUANTITY" | translate }}</span>
-            <div class="font-semibold text-dark-bold">{{ selectedContract?.min_quantity }}</div>
+            <div class="font-semibold text-dark-bold">{{ contract.min_quantity }}</div>
           </div>
           <div>
             <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.ACTIVE_STATUS" | translate }}</span>
             <div>
               <span class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold"
                 [ngClass]="{
-                  'bg-[#dcfae6] text-[#067647]': selectedContract?.is_active,
-                  'bg-[#fef2f2] text-[#dc2626]': !selectedContract?.is_active
+                  'bg-[#dcfae6] text-[#067647]': contract.is_active,
+                  'bg-[#fef2f2] text-[#dc2626]': !contract.is_active
                 }">
-                {{ selectedContract?.is_active ? ('PRICE_CONTRACT.ACTIVE' | translate) : ('PRICE_CONTRACT.INACTIVE' | translate) }}
+                {{ contract.is_active ? ('PRICE_CONTRACT.ACTIVE' | translate) : ('PRICE_CONTRACT.INACTIVE' | translate) }}
               </span>
             </div>
           </div>
           <div>
             <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.VALID_FROM" | translate }}</span>
-            <div class="font-semibold text-dark-bold">{{ selectedContract?.valid_from | date:'mediumDate' }}</div>
+            <div class="font-semibold text-dark-bold">{{ contract.valid_from | date:'mediumDate' }}</div>
           </div>
           <div>
             <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.VALID_TO" | translate }}</span>
-            <div class="font-semibold text-dark-bold">{{ selectedContract?.valid_to | date:'mediumDate' }}</div>
+            <div class="font-semibold text-dark-bold">{{ contract.valid_to | date:'mediumDate' }}</div>
           </div>
-          <div class="col-span-2" *ngIf="selectedContract?.notes">
+          <div class="col-span-2" *ngIf="contract.notes">
             <span class="block text-xs font-bold text-gray-border uppercase mb-1">{{ "PRICE_CONTRACT.NOTES" | translate }}</span>
-            <div class="text-secondary-normal bg-gray-light3/30 p-3 rounded-lg">{{ selectedContract?.notes }}</div>
+            <div class="text-secondary-normal bg-gray-light3/30 p-3 rounded-lg">{{ contract.notes }}</div>
           </div>
         </div>
       </div>
