@@ -202,7 +202,8 @@
       <input
         type="text"
         [(ngModel)]="searchTerm"
-        (ngModelChange)="applyFilters(true)"
+        (ngModelChange)="onSearchInput()"
+        (keyup.enter)="onSearchEnter()"
         [placeholder]="'GOODS_RECEIPT.SEARCH_PLACEHOLDER' | translate"
         class="grn-search-input"
       />
@@ -220,7 +221,7 @@
         [(ngModel)]="selectedStoreFilter"
         (ngModelChange)="loadGoodsReceipts(1)"
         class="grn-filter-select">
-        <option value="all">Central DC (CDC-01)</option>
+        <option value="all">All</option>
         @for (store of storesList; track store.id) {
           <option [value]="store.id">{{ store.name || store.store_name }}</option>
         }
@@ -243,15 +244,35 @@
       <i class="fa fa-chevron-down grn-select-arrow"></i>
     </div>
 
-    <!-- Date Range Picker -->
-    <div class="grn-filter-date-wrap">
+    <!-- Date Range Picker (from_date & to_date) -->
+    <div class="grn-filter-date-group">
       <i class="fa fa-calendar-days grn-filter-icon"></i>
-      <input
-        type="text"
-        [(ngModel)]="dateRangeFilter"
-        placeholder="Oct 01 - Oct 24, 2026"
-        class="grn-filter-date-input"
-      />
+      <div class="grn-date-field-wrap">
+        <span class="grn-date-label">From</span>
+        <input
+          type="date"
+          [(ngModel)]="fromDate"
+          (change)="onDateFilterChange()"
+          title="From date (YYYY-MM-DD)"
+          class="grn-date-input"
+        />
+      </div>
+      <span class="grn-date-separator">&rarr;</span>
+      <div class="grn-date-field-wrap">
+        <span class="grn-date-label">To</span>
+        <input
+          type="date"
+          [(ngModel)]="toDate"
+          (change)="onDateFilterChange()"
+          title="To date (YYYY-MM-DD)"
+          class="grn-date-input"
+        />
+      </div>
+      @if (fromDate || toDate) {
+        <button type="button" class="grn-date-clear-btn" (click)="clearDateFilter()" title="Clear date filter">
+          <i class="fa fa-circle-xmark"></i>
+        </button>
+      }
     </div>
 
     <!-- Filter Toggle Button -->
@@ -340,7 +361,9 @@
                         {{ grn.grn_number }}
                         <i class="fa fa-arrow-up-right-from-square grn-link-icon"></i>
                       </span>
-                      <span class="grn-location-subtext">{{ grn.location_badge }}</span>
+                      @if (grn.location_badge && grn.location_badge !== '—') {
+                        <span class="grn-location-subtext">{{ grn.location_badge }}</span>
+                      }
                     </div>
                   </td>
 
@@ -348,22 +371,30 @@
                   <td>
                     @if (grn.is_direct) {
                       <span class="grn-po-direct-badge">{{ 'GOODS_RECEIPT.DIRECT_NO_PO' | translate }}</span>
-                    } @else {
+                    } @else if (grn.po_number) {
                       <span class="grn-po-ref-text">{{ grn.po_number }}</span>
+                    } @else {
+                      <span class="text-slate-400 text-xs italic">—</span>
                     }
                   </td>
 
                   <!-- Supplier -->
                   <td>
                     <div class="grn-supplier-cell">
-                      <strong class="grn-supplier-name">{{ grn.supplier_name }}</strong>
-                      <span class="grn-supplier-code">{{ grn.supplier_code }}</span>
+                      <strong class="grn-supplier-name">{{ grn.supplier_name || '—' }}</strong>
+                      @if (grn.supplier_code && grn.supplier_code !== '—') {
+                        <span class="grn-supplier-code">{{ grn.supplier_code }}</span>
+                      }
                     </div>
                   </td>
 
                   <!-- Delivery Note -->
                   <td>
-                    <span class="grn-dn-text">{{ grn.delivery_note_number }}</span>
+                    @if (grn.delivery_note_number && grn.delivery_note_number !== '—') {
+                      <span class="grn-dn-text">{{ grn.delivery_note_number }}</span>
+                    } @else {
+                      <span class="text-slate-400 text-xs italic">—</span>
+                    }
                   </td>
 
                   <!-- Items & Units -->
@@ -382,10 +413,14 @@
                   <!-- Receipt Date / By -->
                   <td>
                     <div class="grn-receiver-cell">
-                      <span class="grn-date-text">{{ grn.receipt_date }}, {{ grn.receipt_time }}</span>
+                      <span class="grn-date-text">{{ formatDate(grn.receipt_date) }}{{ grn.receipt_time && grn.receipt_time !== '—' ? ', ' + grn.receipt_time : '' }}</span>
                       <div class="grn-avatar-row">
-                        <span class="grn-avatar-circle">{{ grn.received_by_initials }}</span>
-                        <span class="grn-receiver-name">{{ grn.received_by_name }}</span>
+                        @if (grn.received_by_initials) {
+                          <span class="grn-avatar-circle">{{ grn.received_by_initials }}</span>
+                        }
+                        <span class="grn-receiver-name" [class.text-slate-400]="!grn.received_by_name || grn.received_by_name === 'Unassigned'">
+                          {{ grn.received_by_name || '-' }}
+                        </span>
                       </div>
                     </div>
                   </td>
@@ -431,12 +466,34 @@
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="9" class="grn-empty-row">
-                    <div class="grn-empty-state">
-                      <i class="fa fa-box-open text-4xl text-slate-300 mb-2 block"></i>
-                      <p class="font-bold text-slate-700">{{ 'GOODS_RECEIPT.NO_GRN_FOUND' | translate }}</p>
-                      <p class="text-xs text-slate-400 mt-1">{{ 'GOODS_RECEIPT.NO_GRN_FOUND_DESC' | translate }}</p>
-                    </div>
+                  <td colspan="9" class="grn-empty-row py-12 text-center">
+                    @if (searchTerm || activeTab !== 'all' || selectedSupplierFilter !== 'all' || fromDate || toDate) {
+                      <div class="grn-empty-state">
+                        <i class="fa fa-filter-circle-xmark text-4xl text-slate-300 mb-2 block"></i>
+                        <p class="font-bold text-slate-700">{{ 'GOODS_RECEIPT.NO_GRN_FOUND' | translate }}</p>
+                        <p class="text-xs text-slate-400 mt-1 mb-4">{{ 'GOODS_RECEIPT.NO_GRN_FOUND_DESC' | translate }}</p>
+                        <button
+                          type="button"
+                          class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                          (click)="resetFilters()">
+                          <i class="fa fa-rotate-left"></i>
+                          Clear Filters
+                        </button>
+                      </div>
+                    } @else {
+                      <div class="grn-empty-state">
+                        <i class="fa fa-boxes-stacked text-4xl text-slate-300 mb-2 block"></i>
+                        <p class="font-bold text-slate-700">No Goods Receipts Yet</p>
+                        <p class="text-xs text-slate-400 mt-1 mb-4">Start receiving inventory by recording your first goods receipt note.</p>
+                        <button
+                          type="button"
+                          class="px-4 py-2 text-xs font-bold rounded-lg bg-[var(--color-selectedobj)] text-white hover:opacity-90 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+                          (click)="navigateToCreate()">
+                          <i class="fa fa-plus"></i>
+                          Create Goods Receipt
+                        </button>
+                      </div>
+                    }
                   </td>
                 </tr>
               }
@@ -623,11 +680,23 @@
                 <div class="grn-sku-grid-meta">
                   <div>
                     <span class="meta-field-label">{{ 'GOODS_RECEIPT.BATCH_NO' | translate }}</span>
-                    <strong class="meta-field-val">{{ item.batch_number }}</strong>
+                    <strong class="meta-field-val">
+                      @if (item.batch_number && item.batch_number !== '—') {
+                        {{ item.batch_number }}
+                      } @else {
+                        <span class="text-slate-400 font-normal text-xs">Untracked</span>
+                      }
+                    </strong>
                   </div>
                   <div>
                     <span class="meta-field-label">{{ 'GOODS_RECEIPT.LOCATION_BIN' | translate }}</span>
-                    <span class="meta-field-val">{{ item.storage_location_name }}</span>
+                    <span class="meta-field-val">
+                      @if (item.storage_location_name && item.storage_location_name !== '—') {
+                        {{ item.storage_location_name }}
+                      } @else {
+                        <span class="text-slate-400 font-normal text-xs">Unassigned</span>
+                      }
+                    </span>
                   </div>
                 </div>
 
@@ -637,7 +706,7 @@
                     <span class="text-xs text-slate-500">{{ 'GOODS_RECEIPT.ACCEPTED_LABEL' | translate }} </span>
                     <strong class="text-xs text-emerald-700 font-bold">
                       {{ item.accepted_qty | number }}
-                      @if (item.accepted_qty === item.total_pcs) {
+                      @if (item.total_pcs > 0 && item.accepted_qty === item.total_pcs) {
                         <span>(100%)</span>
                       }
                     </strong>
@@ -647,7 +716,7 @@
                     <span class="text-xs text-slate-500">{{ 'GOODS_RECEIPT.REJECTED_LABEL' | translate }} </span>
                     <strong class="text-xs font-bold" [ngClass]="item.rejected_qty > 0 ? 'text-red-600' : 'text-slate-700'">
                       {{ item.rejected_qty | number }}
-                      @if (item.rejection_reason) {
+                      @if (item.rejected_qty > 0 && item.rejection_reason) {
                         <span class="text-red-600 font-normal">({{ item.rejection_reason }})</span>
                       }
                     </strong>
@@ -655,9 +724,9 @@
                 </div>
 
                 <!-- Expiry & Action Recommendations -->
-                @if (item.expiry_date || item.action_recommendation || item.serial_tracked) {
+                @if ((item.expiry_date && item.expiry_date !== '—') || item.action_recommendation || item.serial_tracked) {
                   <div class="grn-sku-footer-meta">
-                    @if (item.expiry_date) {
+                    @if (item.expiry_date && item.expiry_date !== '—') {
                       <span>{{ 'GOODS_RECEIPT.EXPIRY' | translate }} <strong>{{ item.expiry_date }}</strong></span>
                     }
                     @if (item.action_recommendation) {
@@ -669,6 +738,12 @@
                   </div>
                 }
 
+              </div>
+            } @empty {
+              <div class="p-8 text-center bg-slate-50 border border-slate-100 rounded-xl my-4">
+                <i class="fa fa-box-open text-3xl text-slate-300 mb-2 block"></i>
+                <p class="text-xs font-semibold text-slate-600">No line items recorded</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">This receipt has no products or SKU lines attached.</p>
               </div>
             }
           </div>

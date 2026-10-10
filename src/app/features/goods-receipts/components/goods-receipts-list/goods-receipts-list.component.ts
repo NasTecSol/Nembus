@@ -3,7 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterModule } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
+import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { GoodsReceiptService } from '../../../../core/services/goods-receipt.service';
 import { PurchaseOrderService } from '../../../../core/services/purchase-order.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
@@ -86,6 +87,8 @@ export class GoodsReceiptsListComponent implements OnInit {
   public selectedStoreFilter: string = 'all';
   public selectedSupplierFilter: string = 'all';
   public dateRangeFilter: string = '';
+  public fromDate: string = '';
+  public toDate: string = '';
 
   // Dropdown Collections
   public storesList: any[] = [];
@@ -104,6 +107,8 @@ export class GoodsReceiptsListComponent implements OnInit {
   public totalPages: number = 1;
   public pageSizeOptions: number[] = [10, 25, 50, 100];
   private storeSub?: Subscription;
+  private searchSubject = new Subject<string>();
+  private searchSub?: Subscription;
 
   constructor(
     private router: Router,
@@ -114,6 +119,15 @@ export class GoodsReceiptsListComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.searchSub = this.searchSubject
+      .pipe(
+        debounceTime(350),
+        distinctUntilChanged()
+      )
+      .subscribe(() => {
+        this.loadGoodsReceipts(1);
+      });
+
     this.storeSub = this.storeService.storeData$.subscribe((store) => {
       if (store && store.id) {
         this.storeId = Number(store.id);
@@ -129,6 +143,7 @@ export class GoodsReceiptsListComponent implements OnInit {
 
   ngOnDestroy(): void {
     this.storeSub?.unsubscribe();
+    this.searchSub?.unsubscribe();
   }
 
   private initSessionData(): void {
@@ -195,9 +210,20 @@ export class GoodsReceiptsListComponent implements OnInit {
     this.isLoading = true;
     this.currentPage = page;
     const storeFilterId = this.selectedStoreFilter !== 'all' ? Number(this.selectedStoreFilter) : undefined;
+    const queryParams: any = {};
+    const trimmed = (this.searchTerm || '').trim();
+    if (trimmed) {
+      queryParams.search = trimmed;
+    }
+    if (this.fromDate) {
+      queryParams.from_date = this.fromDate;
+    }
+    if (this.toDate) {
+      queryParams.to_date = this.toDate;
+    }
 
     this.goodsReceiptService
-      .getGoodsReceipts(this.organizationId, storeFilterId, this.currentPage, this.pageSize)
+      .getGoodsReceipts(this.organizationId, storeFilterId, this.currentPage, this.pageSize, queryParams)
       .subscribe({
         next: (res: any) => {
           this.isLoading = false;
@@ -260,7 +286,7 @@ export class GoodsReceiptsListComponent implements OnInit {
 
       const qtyRecv = Number(it.quantity_received ?? it.quantity ?? 0);
       const qtyRej = Number(it.quantity_rejected ?? 0);
-      const totalPcs = qtyRecv + qtyRej || Number(it.unit_cost ? Math.round(it.line_total / it.unit_cost) : 100);
+      const totalPcs = qtyRecv + qtyRej || (it.unit_cost ? Math.round(Number(it.line_total || 0) / Number(it.unit_cost)) : 0) || qtyRecv;
 
       const qcStatus: 'passed' | 'issue' | 'pending' = qtyRej > 0 ? 'issue' : 'passed';
       const qcBadgeText = qtyRej > 0 ? 'QC ISSUE' : 'QC PASSED';
@@ -277,16 +303,16 @@ export class GoodsReceiptsListComponent implements OnInit {
         variant_name: it.variant_name || null,
         qc_status: qcStatus,
         qc_badge_text: qcBadgeText,
-        total_pcs: totalPcs || qtyRecv,
-        uom_name: it.uom_name || it.uom?.name || (prod?.base_uom_code || 'Pcs'),
-        batch_number: it.batch_number || `B-2026-${String(i + 1).padStart(2, '0')}`,
-        storage_location_name: it.storage_location_name || it.storage_location?.name || `Bay 0${(i % 4) + 1}`,
+        total_pcs: totalPcs,
+        uom_name: it.uom_name || it.uom?.name || prod?.base_uom_code || 'Pcs',
+        batch_number: it.batch_number?.trim() || null,
+        storage_location_name: it.storage_location_name || it.storage_location?.name || null,
         accepted_qty: qtyRecv,
         rejected_qty: qtyRej,
-        rejection_reason: it.rejection_reason || (qtyRej > 0 ? 'Packaging damaged / Bent pins' : undefined),
+        rejection_reason: it.rejection_reason || (qtyRej > 0 ? 'Quality issue' : undefined),
         expiry_date: this.formatDate(it.expiry_date),
-        action_recommendation: qtyRej > 0 ? 'Return to Vendor (RTV)' : undefined,
-        serial_tracked: !qtyRej && (i % 2 === 0)
+        action_recommendation: qtyRej > 0 ? (it.action_recommendation || 'Return to Vendor (RTV)') : undefined,
+        serial_tracked: Boolean(it.serial_tracked || prod?.is_serialized)
       };
     });
 
@@ -294,32 +320,32 @@ export class GoodsReceiptsListComponent implements OnInit {
     const statusLabel = this.formatStatusLabel(statusVal);
 
     const supplierId = apiItem.supplier_id ? Number(apiItem.supplier_id) : undefined;
-    const supplierName = apiItem.supplier_name || apiItem.supplier?.name || apiItem.business_partner?.name || (supplierId ? (this.suppliersMap.get(supplierId) || `Supplier #${supplierId}`) : 'Global Supplier Ltd');
-    const supplierCode = apiItem.supplier_code || apiItem.supplier?.code || (supplierId ? `SUP-${String(supplierId).padStart(4, '0')}` : 'SUP-001');
+    const supplierName = apiItem.supplier_name || apiItem.supplier?.name || apiItem.business_partner?.name || (supplierId ? (this.suppliersMap.get(supplierId) || `Supplier #${supplierId}`) : '—');
+    const supplierCode = apiItem.supplier_code || apiItem.supplier?.code || (supplierId ? `SUP-${String(supplierId).padStart(4, '0')}` : '—');
 
-    const totalAccepted = Number(apiItem.total_received_quantity ?? (mappedItems.reduce((s, it) => s + it.accepted_qty, 0) || 100));
+    const totalAccepted = Number(apiItem.total_received_quantity ?? mappedItems.reduce((s, it) => s + it.accepted_qty, 0));
     const totalRejected = Number(mappedItems.reduce((s, it) => s + it.rejected_qty, 0));
     const orderedUnits = totalAccepted + totalRejected;
 
-    const receiverName = apiItem.received_by_name || (apiItem.received_by ? `User #${apiItem.received_by}` : 'Alex Johnson');
+    const receiverName = apiItem.received_by_name || (apiItem.received_by ? `User #${apiItem.received_by}` : 'Unassigned');
     const initials = this.getInitials(receiverName);
-    const skuCount = Number(apiItem.item_count ?? (mappedItems.length > 0 ? mappedItems.length : 1));
+    const skuCount = Number(apiItem.item_count ?? mappedItems.length);
 
     return {
       id: Number(apiItem.id || (index + 1)),
-      grn_number: apiItem.grn_number || `GRN-2026-${String(index + 1).padStart(4, '0')}`,
-      location_badge: apiItem.store_name ? `Bay - ${apiItem.store_name}` : (apiItem.metadata?.dock_stage || `Gate Bay 0${(index % 4) + 1}`),
-      po_number: apiItem.po_number || (apiItem.purchase_order_id ? `PO-2026-${String(apiItem.purchase_order_id).padStart(4, '0')}` : 'Direct / No PO'),
+      grn_number: apiItem.grn_number || `GRN-${String(apiItem.id || (index + 1)).padStart(4, '0')}`,
+      location_badge: apiItem.store_name ? `Bay - ${apiItem.store_name}` : (apiItem.metadata?.dock_stage || null),
+      po_number: apiItem.po_number || (apiItem.purchase_order_id ? `PO-${String(apiItem.purchase_order_id)}` : null),
       is_direct: !apiItem.purchase_order_id && !apiItem.po_number,
       supplier_id: supplierId,
       supplier_name: supplierName,
       supplier_code: supplierCode,
-      delivery_note_number: apiItem.delivery_note_number || `DN-${Math.floor(100000 + Math.random() * 900000)}`,
+      delivery_note_number: apiItem.delivery_note_number?.trim() || null,
       sku_count: skuCount,
       total_received_qty: totalAccepted,
       total_rejected_qty: totalRejected,
-      receipt_date: this.formatDate(apiItem.receipt_date || apiItem.created_at || ''),
-      receipt_time: this.formatTime(apiItem.receipt_date || apiItem.created_at || ''),
+      receipt_date: apiItem.receipt_date || apiItem.created_at || '—',
+      receipt_time: this.formatTime(apiItem.receipt_date || apiItem.created_at),
       received_by_name: receiverName,
       received_by_initials: initials,
       status: (statusVal === 'inspection' || statusVal === 'partial_qc_hold') ? 'inspection' : (statusVal === 'receiving' ? 'receiving' : (statusVal === 'draft' ? 'draft' : 'posted')),
@@ -330,36 +356,27 @@ export class GoodsReceiptsListComponent implements OnInit {
       rejected_units: totalRejected,
       staging_facility: apiItem.store_name || this.storeName,
       dock_receiver: receiverName,
-      items: mappedItems.length > 0 ? mappedItems : []
+      items: mappedItems
     };
   }
 
-  private formatDate(dateStr: string): string {
-    if (!dateStr) return 'Today';
+  public formatDate(dateStr?: string | null): string {
+    if (!dateStr) return '—';
     try {
       const d = new Date(dateStr);
       if (isNaN(d.getTime())) return dateStr;
-      const today = new Date();
-      if (d.toDateString() === today.toDateString()) {
-        return 'Today';
-      }
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      if (d.toDateString() === yesterday.toDateString()) {
-        return 'Yesterday';
-      }
       const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      return `${monthNames[d.getMonth()]} ${d.getDate()}`;
+      return `${monthNames[d.getMonth()]} ${String(d.getDate()).padStart(2, '0')}, ${d.getFullYear()}`;
     } catch {
-      return dateStr;
+      return '—';
     }
   }
 
-  private formatTime(dateStr: string): string {
-    if (!dateStr) return '09:42 AM';
+  private formatTime(dateStr?: string | null): string {
+    if (!dateStr) return '—';
     try {
       const d = new Date(dateStr);
-      if (isNaN(d.getTime())) return '09:42 AM';
+      if (isNaN(d.getTime())) return '—';
       let hours = d.getHours();
       const minutes = String(d.getMinutes()).padStart(2, '0');
       const ampm = hours >= 12 ? 'PM' : 'AM';
@@ -367,7 +384,7 @@ export class GoodsReceiptsListComponent implements OnInit {
       hours = hours ? hours : 12;
       return `${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
     } catch {
-      return '09:42 AM';
+      return '—';
     }
   }
 
@@ -390,8 +407,8 @@ export class GoodsReceiptsListComponent implements OnInit {
     }
   }
 
-  private getInitials(name: string): string {
-    if (!name) return 'AJ';
+  private getInitials(name?: string | null): string {
+    if (!name || name === 'Unassigned' || name.startsWith('User #')) return '';
     const parts = name.trim().split(' ');
     if (parts.length >= 2) {
       return (parts[0][0] + parts[1][0]).toUpperCase();
@@ -423,21 +440,43 @@ export class GoodsReceiptsListComponent implements OnInit {
     }
 
     // 2. Search Query Filter
-    if (this.searchTerm.trim()) {
+    if (this.searchTerm && this.searchTerm.trim()) {
       const q = this.searchTerm.toLowerCase().trim();
       list = list.filter(r =>
-        r.grn_number.toLowerCase().includes(q) ||
-        r.po_number.toLowerCase().includes(q) ||
-        r.supplier_name.toLowerCase().includes(q) ||
-        r.supplier_code.toLowerCase().includes(q) ||
-        r.delivery_note_number.toLowerCase().includes(q) ||
-        r.received_by_name.toLowerCase().includes(q)
+        (r.grn_number && r.grn_number.toLowerCase().includes(q)) ||
+        (r.po_number && r.po_number.toLowerCase().includes(q)) ||
+        (r.supplier_name && r.supplier_name.toLowerCase().includes(q)) ||
+        (r.supplier_code && r.supplier_code.toLowerCase().includes(q)) ||
+        (r.delivery_note_number && r.delivery_note_number.toLowerCase().includes(q)) ||
+        (r.received_by_name && r.received_by_name.toLowerCase().includes(q)) ||
+        (r.items && r.items.some(it =>
+          (it.sku && it.sku.toLowerCase().includes(q)) ||
+          (it.name && it.name.toLowerCase().includes(q)) ||
+          (it.batch_number && it.batch_number.toLowerCase().includes(q))
+        ))
       );
     }
 
     // 3. Supplier Filter
     if (this.selectedSupplierFilter !== 'all') {
-      list = list.filter(r => String(r.supplier_id) === this.selectedSupplierFilter || r.supplier_name.toLowerCase().includes(this.selectedSupplierFilter.toLowerCase()));
+      list = list.filter(r => String(r.supplier_id) === this.selectedSupplierFilter || (r.supplier_name && r.supplier_name.toLowerCase().includes(this.selectedSupplierFilter.toLowerCase())));
+    }
+
+    // 4. Date Range Filter
+    if (this.fromDate || this.toDate) {
+      list = list.filter(r => {
+        if (!r.receipt_date || r.receipt_date === '—') return true;
+        let d = r.receipt_date.substring(0, 10);
+        if (isNaN(Date.parse(d))) {
+          const parsed = new Date(r.receipt_date);
+          if (!isNaN(parsed.getTime())) {
+            d = parsed.toISOString().substring(0, 10);
+          }
+        }
+        if (this.fromDate && d < this.fromDate) return false;
+        if (this.toDate && d > this.toDate) return false;
+        return true;
+      });
     }
 
     this.filteredReceipts = list;
@@ -446,9 +485,41 @@ export class GoodsReceiptsListComponent implements OnInit {
     }
   }
 
+  public onSearchInput(): void {
+    this.applyFilters(true);
+    this.searchSubject.next(this.searchTerm);
+  }
+
+  public onSearchEnter(): void {
+    this.loadGoodsReceipts(1);
+  }
+
   public clearSearch(): void {
     this.searchTerm = '';
+    this.searchSubject.next('');
+    this.loadGoodsReceipts(1);
+  }
+
+  public onDateFilterChange(): void {
     this.applyFilters(true);
+    this.loadGoodsReceipts(1);
+  }
+
+  public clearDateFilter(): void {
+    this.fromDate = '';
+    this.toDate = '';
+    this.applyFilters(true);
+    this.loadGoodsReceipts(1);
+  }
+
+  public resetFilters(): void {
+    this.searchTerm = '';
+    this.activeTab = 'all';
+    this.selectedSupplierFilter = 'all';
+    this.fromDate = '';
+    this.toDate = '';
+    this.searchSubject.next('');
+    this.loadGoodsReceipts(1);
   }
 
   // ═══════════════════════════════════════════════════════════════════
@@ -480,15 +551,15 @@ export class GoodsReceiptsListComponent implements OnInit {
                 qc_status: qtyRej > 0 ? 'issue' : 'passed',
                 qc_badge_text: qtyRej > 0 ? 'QC ISSUE' : 'QC PASSED',
                 total_pcs: totalPcs,
-                uom_name: it.uom_name || it.uom?.name || (prod?.base_uom_code || 'Pcs'),
-                batch_number: it.batch_number || `B-2026-${String(i + 1).padStart(2, '0')}`,
-                storage_location_name: it.storage_location_name || it.storage_location?.name || `Bay 0${(i % 3) + 1}`,
+                uom_name: it.uom_name || it.uom?.name || prod?.base_uom_code || 'Pcs',
+                batch_number: it.batch_number?.trim() || null,
+                storage_location_name: it.storage_location_name || it.storage_location?.name || null,
                 accepted_qty: qtyRecv,
                 rejected_qty: qtyRej,
-                rejection_reason: it.rejection_reason || (qtyRej > 0 ? 'Quality rejection' : undefined),
+                rejection_reason: it.rejection_reason || (qtyRej > 0 ? 'Quality issue' : undefined),
                 expiry_date: this.formatDate(it.expiry_date),
-                action_recommendation: qtyRej > 0 ? 'Return to Vendor (RTV)' : undefined,
-                serial_tracked: !qtyRej && (i % 2 === 0)
+                action_recommendation: qtyRej > 0 ? (it.action_recommendation || 'Return to Vendor (RTV)') : undefined,
+                serial_tracked: Boolean(it.serial_tracked || prod?.is_serialized)
               };
             });
 
@@ -741,7 +812,7 @@ export class GoodsReceiptsListComponent implements OnInit {
         sku_count: 6,
         total_received_qty: 850,
         total_rejected_qty: 2,
-        receipt_date: 'Today',
+        receipt_date: 'Oct 07, 2026',
         receipt_time: '09:42 AM',
         received_by_name: 'Alex Johnson',
         received_by_initials: 'AJ',
@@ -814,7 +885,7 @@ export class GoodsReceiptsListComponent implements OnInit {
         sku_count: 12,
         total_received_qty: 2400,
         total_rejected_qty: 0,
-        receipt_date: 'Today',
+        receipt_date: 'Oct 07, 2026',
         receipt_time: '08:15 AM',
         received_by_name: 'M. Lin',
         received_by_initials: 'ML',
@@ -868,7 +939,7 @@ export class GoodsReceiptsListComponent implements OnInit {
         sku_count: 2,
         total_received_qty: 150,
         total_rejected_qty: 0,
-        receipt_date: 'Yesterday',
+        receipt_date: 'Oct 06, 2026',
         receipt_time: '04:30 PM',
         received_by_name: 'Alex Johnson',
         received_by_initials: 'AJ',
@@ -910,7 +981,7 @@ export class GoodsReceiptsListComponent implements OnInit {
         sku_count: 4,
         total_received_qty: 1200,
         total_rejected_qty: 0,
-        receipt_date: 'Yesterday',
+        receipt_date: 'Oct 06, 2026',
         receipt_time: '02:10 PM',
         received_by_name: 'D. Ross',
         received_by_initials: 'DR',
@@ -951,7 +1022,7 @@ export class GoodsReceiptsListComponent implements OnInit {
         sku_count: 1,
         total_received_qty: 300,
         total_rejected_qty: 0,
-        receipt_date: 'Oct 22',
+        receipt_date: 'Oct 05, 2026',
         receipt_time: '11:15 AM',
         received_by_name: 'M. Vane',
         received_by_initials: 'MV',

@@ -4638,6 +4638,14 @@
     "TITLE": "Stock Movements",
     "SUBTITLE": "Track and audit stock receipts, sales deductions, inter-store transfers, and adjustments.",
     "ALL_STORES": "All Stores",
+    "STORE_PREFIX": "Store",
+    "PRODUCT_PREFIX": "Product",
+    "TABS": {
+      "ALL": "All",
+      "SALES": "Sales",
+      "PURCHASE": "Purchase",
+      "AUDIT_STOCK": "Audit & Stock"
+    },
     "ACTIONS": {
       "REFRESH": "Refresh",
       "RECORD_MOVEMENT": "Record Movement",
@@ -4698,16 +4706,39 @@
     },
     "TYPES": {
       "SALE": "SALE",
+      "SALES": "SALES",
+      "SALES_DELIVERY": "SALES DELIVERY",
       "ALLOCATION": "ALLOCATION",
       "PURCHASE": "PURCHASE",
+      "PURCHASE_RECEIPT": "PURCHASE RECEIPT",
+      "PURCHASE_RETURN": "PURCHASE RETURN",
       "TRANSFER": "TRANSFER",
       "TRANSFER_IN": "TRANSFER IN",
       "TRANSFER_OUT": "TRANSFER OUT",
       "ADJUSTMENT": "ADJUSTMENT",
+      "ADJUSTMENT_POSITIVE": "ADJUSTMENT (+)",
+      "ADJUSTMENT_NEGATIVE": "ADJUSTMENT (-)",
       "DAMAGE": "DAMAGE",
       "RETURN": "RETURN",
       "IN": "IN",
-      "OUT": "OUT"
+      "OUT": "OUT",
+      "STOCK_COUNT": "STOCK COUNT"
+    },
+    "REFERENCES": {
+      "INVOICE": "Invoice",
+      "SALES_RETURN": "Sales Return",
+      "GOODS_RECEIPT_NOTE": "Goods Receipt Note",
+      "PURCHASE_INVOICE": "Purchase Invoice",
+      "GOODS_RETURN": "Goods Return",
+      "PURCHASE_CREDIT_NOTE": "Purchase Credit Note",
+      "STOCK_COUNT": "Stock Count",
+      "SALES_ORDER": "Sales Order",
+      "TRANSFER_REQUEST": "Transfer Request",
+      "POS_TRANSACTION": "POS Transaction"
+    },
+    "CONDITIONS": {
+      "GOOD": "Good",
+      "DAMAGED": "Damaged"
     },
     "TABLE": {
       "TITLE": "Movement History",
@@ -4772,7 +4803,14 @@
       "SALES_RETURN_META": "Sales Return Metadata",
       "METADATA_DETAILS": "Metadata Details",
       "ITEM_CONDITION": "Item Condition:",
-      "CLOSE": "Close"
+      "CLOSE": "Close",
+      "SYSTEM": "System",
+      "USER_PREFIX": "User",
+      "LOCATION_PREFIX": "Location",
+      "VARIANT_PREFIX": "Variant",
+      "DEFAULT": "Default",
+      "MANUAL": "Manual",
+      "NOT_AVAILABLE": "N/A"
     }
   }
 }

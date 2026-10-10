@@ -4486,6 +4486,14 @@
     "TITLE": "حركات المخزون",
     "SUBTITLE": "تتبع ومراجعة استلام المخزون، وخصومات المبيعات، والتحويلات بين الفروع، والتسويات.",
     "ALL_STORES": "جميع الفروع",
+    "STORE_PREFIX": "فرع",
+    "PRODUCT_PREFIX": "منتج",
+    "TABS": {
+      "ALL": "الكل",
+      "SALES": "المبيعات",
+      "PURCHASE": "المشتريات",
+      "AUDIT_STOCK": "الجرد والمخزون"
+    },
     "ACTIONS": {
       "REFRESH": "تحديث",
       "RECORD_MOVEMENT": "تسجيل حركة",
@@ -4546,16 +4554,39 @@
     },
     "TYPES": {
       "SALE": "مبيعات",
+      "SALES": "مبيعات",
+      "SALES_DELIVERY": "تسليم مبيعات",
       "ALLOCATION": "حجز",
       "PURCHASE": "شراء",
+      "PURCHASE_RECEIPT": "استلام مشتريات",
+      "PURCHASE_RETURN": "إرجاع مشتريات",
       "TRANSFER": "نقل",
       "TRANSFER_IN": "نقل وارد",
       "TRANSFER_OUT": "نقل صادر",
       "ADJUSTMENT": "تسوية",
+      "ADJUSTMENT_POSITIVE": "تسوية (+)",
+      "ADJUSTMENT_NEGATIVE": "تسوية (-)",
       "DAMAGE": "تالف",
       "RETURN": "مرتجع",
       "IN": "وارد",
-      "OUT": "صادر"
+      "OUT": "صادر",
+      "STOCK_COUNT": "جرد المخزون"
+    },
+    "REFERENCES": {
+      "INVOICE": "فاتورة",
+      "SALES_RETURN": "مرتجع مبيعات",
+      "GOODS_RECEIPT_NOTE": "إشعار استلام بضائع",
+      "PURCHASE_INVOICE": "فاتورة مشتريات",
+      "GOODS_RETURN": "إرجاع بضائع",
+      "PURCHASE_CREDIT_NOTE": "إشعار دائن مشتريات",
+      "STOCK_COUNT": "جرد المخزون",
+      "SALES_ORDER": "أمر بيع",
+      "TRANSFER_REQUEST": "طلب نقل",
+      "POS_TRANSACTION": "عملية نقطة بيع"
+    },
+    "CONDITIONS": {
+      "GOOD": "جيد",
+      "DAMAGED": "تالف"
     },
     "TABLE": {
       "TITLE": "سجل الحركات",
@@ -4620,7 +4651,14 @@
       "SALES_RETURN_META": "بيانات مرتجع المبيعات",
       "METADATA_DETAILS": "تفاصيل البيانات الوصفية",
       "ITEM_CONDITION": "حالة العنصر:",
-      "CLOSE": "إغلاق"
+      "CLOSE": "إغلاق",
+      "SYSTEM": "النظام",
+      "USER_PREFIX": "مستخدم",
+      "LOCATION_PREFIX": "موقع",
+      "VARIANT_PREFIX": "متغير",
+      "DEFAULT": "افتراضي",
+      "MANUAL": "يدوي",
+      "NOT_AVAILABLE": "غير متوفر"
     }
   }
 }

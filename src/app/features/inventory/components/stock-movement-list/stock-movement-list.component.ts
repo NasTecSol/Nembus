@@ -1,4 +1,4 @@
-import { Component, OnInit, ElementRef, HostListener } from '@angular/core';
+import { Component, OnInit, OnDestroy, ElementRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
@@ -138,7 +138,7 @@ export interface KpiSummary {
   templateUrl: './stock-movement-list.component.html',
   styleUrls: ['./stock-movement-list.component.scss']
 })
-export class StockMovementListComponent implements OnInit {
+export class StockMovementListComponent implements OnInit, OnDestroy {
   private readonly baseUrl = environment.baseUrl;
 
   // Data & State
@@ -161,6 +161,50 @@ export class StockMovementListComponent implements OnInit {
   selectedStatus: string = 'All Statuses';
   startDate: string = '';
   endDate: string = '';
+
+  // Movement Category Tabs: All, Sales, Purchase, Audit & Stock
+  activeMovementTab: 'all' | 'sales' | 'purchase' | 'audit_stock' = 'all';
+
+  setMovementTab(tab: 'all' | 'sales' | 'purchase' | 'audit_stock'): void {
+    if (this.activeMovementTab === tab) return;
+    this.activeMovementTab = tab;
+    this.currentPage = 1;
+    this.applyFilters();
+  }
+
+  private matchesBaseFilters(m: StockMovement): boolean {
+    const matchesStore =
+      this.selectedStoreId === 'all' ||
+      m.from_store_id === this.selectedStoreId ||
+      m.to_store_id === this.selectedStoreId;
+
+    const matchesVariant =
+      !this.selectedProductVariantId ||
+      m.product_variant_id === this.selectedProductVariantId;
+
+    const mDate = (m.movement_date || m.created_at || '').substring(0, 10);
+    const matchesDate =
+      (!this.startDate || !mDate || mDate >= this.startDate) &&
+      (!this.endDate || !mDate || mDate <= this.endDate);
+
+    return matchesStore && matchesVariant && matchesDate;
+  }
+
+  get allCount(): number {
+    return this.stockMovements.filter((m) => this.matchesBaseFilters(m)).length;
+  }
+
+  get salesCount(): number {
+    return this.stockMovements.filter((m) => this.matchesBaseFilters(m) && this.matchesMovementCategory(m, 'sales')).length;
+  }
+
+  get purchaseCount(): number {
+    return this.stockMovements.filter((m) => this.matchesBaseFilters(m) && this.matchesMovementCategory(m, 'purchase')).length;
+  }
+
+  get auditStockCount(): number {
+    return this.stockMovements.filter((m) => this.matchesBaseFilters(m) && this.matchesMovementCategory(m, 'audit_stock')).length;
+  }
 
   movementTypeOptions: string[] = [
     'All Types',
@@ -187,6 +231,7 @@ export class StockMovementListComponent implements OnInit {
   filteredMasterProducts: MasterProductItem[] = [];
   masterProductSearchTerm: string = '';
   isLoadingMasterProducts: boolean = false;
+  private masterProductSearchDebounceTimer: any = null;
   expandedProductIds: Set<number> = new Set<number>();
   selectedProductVariantId: number | null = null;
   selectedProductVariant: any = null;
@@ -194,7 +239,8 @@ export class StockMovementListComponent implements OnInit {
   get selectedProduct(): MasterProductItem | null {
     if (!this.selectedProductId) return null;
     return (
-      this.masterProducts.find((p) => p.id === this.selectedProductId) || {
+      this.masterProducts.find((p) => p.id === this.selectedProductId) ||
+      this.filteredMasterProducts.find((p) => p.id === this.selectedProductId) || {
         id: this.selectedProductId,
         name: this.getProductName(this.selectedProductId),
         sku: this.getProductSku(this.selectedProductId),
@@ -281,9 +327,12 @@ export class StockMovementListComponent implements OnInit {
   }
 
   getSelectedStoreName(): string {
-    if (this.selectedStoreId === 'all') return 'All Stores';
+    if (this.selectedStoreId === 'all') {
+      return this.translate.instant('STOCK_MOVEMENT.ALL_STORES') || 'All Stores';
+    }
     const store = this.stores.find((s) => s.id === this.selectedStoreId);
-    return store ? store.name : `Store #${this.selectedStoreId}`;
+    const storePrefix = this.translate.instant('STOCK_MOVEMENT.STORE_PREFIX') || 'Store';
+    return store ? store.name : `${storePrefix} #${this.selectedStoreId}`;
   }
 
   getProductStoreOnHand(p: MasterProductItem): number {
@@ -602,6 +651,17 @@ export class StockMovementListComponent implements OnInit {
     // this.fetchStockMovements();
   }
 
+  ngOnDestroy(): void {
+    if (this.masterProductSearchDebounceTimer) {
+      clearTimeout(this.masterProductSearchDebounceTimer);
+      this.masterProductSearchDebounceTimer = null;
+    }
+    if (this.productSearchDebounceTimer) {
+      clearTimeout(this.productSearchDebounceTimer);
+      this.productSearchDebounceTimer = null;
+    }
+  }
+
   fetchStores(): void {
     this.isLoadingStores = true;
     this.http.get<any>(`${this.baseUrl}/api/stores`).subscribe({
@@ -618,6 +678,70 @@ export class StockMovementListComponent implements OnInit {
         this.isLoadingStores = false;
       }
     });
+  }
+
+  /**
+   * Helper to normalize a raw product object from master catalog into MasterProductItem
+   * and store comprehensive details into productCache.
+   */
+  private mapToMasterProductItem(p: any): MasterProductItem {
+    const id = Number(p.id ?? p.product_id);
+    const name = String(p.name ?? p.product_name ?? `Product #${id}`).trim();
+    const sku = (p.sku ?? p.code ?? p.product_sku ?? '').trim();
+    const categoryName = p.category_name || p.category?.name;
+    const brandName = p.brand_name || p.brand?.name;
+    const rawVariants = Array.isArray(p.variants)
+      ? p.variants
+      : (Array.isArray(p.product_variants) ? p.product_variants : []);
+    const variants = rawVariants.map((v: any) => ({
+      id: Number(v.id ?? v.product_variant_id),
+      name: v.variant_name || v.name || `Variant #${v.id ?? v.product_variant_id}`,
+      sku: v.variant_sku || v.sku || '',
+      ...v
+    }));
+    const baseUom = p.base_uom_name || p.base_uom_code || '';
+
+    let totalOnHand = 0;
+    let totalAvailable = 0;
+    let totalAllocated = 0;
+
+    if (Array.isArray(p.inventory)) {
+      p.inventory.forEach((inv: any) => {
+        totalOnHand += Number(inv.quantity_on_hand) || 0;
+        totalAvailable += Number(inv.quantity_available) || 0;
+        totalAllocated += Number(inv.quantity_allocated) || 0;
+      });
+    }
+
+    if (id) {
+      this.productCache[id] = {
+        name,
+        sku,
+        category_name: categoryName,
+        brand_name: brandName,
+        variants,
+        base_uom_name: baseUom,
+        total_on_hand: totalOnHand,
+        total_available: totalAvailable,
+        total_allocated: totalAllocated,
+        ...p
+      };
+    }
+
+    return {
+      id,
+      name,
+      sku,
+      category_name: categoryName,
+      brand_name: brandName,
+      variants_count: variants.length,
+      variants,
+      base_uom_name: baseUom,
+      total_on_hand: totalOnHand,
+      total_available: totalAvailable,
+      total_allocated: totalAllocated,
+      inventory: Array.isArray(p.inventory) ? p.inventory : []
+    };
   }
 
   /**
@@ -644,62 +768,11 @@ export class StockMovementListComponent implements OnInit {
         }
 
         const prods: MasterProductItem[] = [];
-
         items.forEach((p: any) => {
-          const id = Number(p.id ?? p.product_id);
-          if (!id) return;
-          const name = String(p.name ?? p.product_name ?? `Product #${id}`).trim();
-          const sku = (p.sku ?? p.code ?? p.product_sku ?? '').trim();
-          const categoryName = p.category_name || p.category?.name;
-          const brandName = p.brand_name || p.brand?.name;
-          const rawVariants = Array.isArray(p.variants) ? p.variants : (Array.isArray(p.product_variants) ? p.product_variants : []);
-          const variants = rawVariants.map((v: any) => ({
-            id: Number(v.id ?? v.product_variant_id),
-            name: v.variant_name || v.name || `Variant #${v.id ?? v.product_variant_id}`,
-            sku: v.variant_sku || v.sku || '',
-            ...v
-          }));
-          const baseUom = p.base_uom_name || p.base_uom_code || '';
-
-          let totalOnHand = 0;
-          let totalAvailable = 0;
-          let totalAllocated = 0;
-
-          if (Array.isArray(p.inventory)) {
-            p.inventory.forEach((inv: any) => {
-              totalOnHand += Number(inv.quantity_on_hand) || 0;
-              totalAvailable += Number(inv.quantity_available) || 0;
-              totalAllocated += Number(inv.quantity_allocated) || 0;
-            });
+          const item = this.mapToMasterProductItem(p);
+          if (item.id) {
+            prods.push(item);
           }
-
-          this.productCache[id] = {
-            name,
-            sku,
-            category_name: categoryName,
-            brand_name: brandName,
-            variants,
-            base_uom_name: baseUom,
-            total_on_hand: totalOnHand,
-            total_available: totalAvailable,
-            total_allocated: totalAllocated,
-            ...p
-          };
-
-          prods.push({
-            id,
-            name,
-            sku,
-            category_name: categoryName,
-            brand_name: brandName,
-            variants_count: variants.length,
-            variants,
-            base_uom_name: baseUom,
-            total_on_hand: totalOnHand,
-            total_available: totalAvailable,
-            total_allocated: totalAllocated,
-            inventory: Array.isArray(p.inventory) ? p.inventory : []
-          });
         });
 
         this.masterProducts = prods;
@@ -747,7 +820,8 @@ export class StockMovementListComponent implements OnInit {
 
   /**
    * Load master products catalog for the dropdown selector
-   * Supports optional search query `q` (SKU, product name, description, brand, category, barcode, variant)
+   * Uses GET /api/products/master-catalog/search
+   * Supports search query `q` (SKU, product name, description, brand, category, barcode, variant)
    * If there is no query, do not display or load any products.
    */
   loadProductsList(query: string = ''): void {
@@ -762,12 +836,15 @@ export class StockMovementListComponent implements OnInit {
     const orgId = this.authService.getOrganizationId() || 1;
     const params = new HttpParams()
       .set('organization_id', orgId.toString())
-      .set('limit', '250')
-      .set('q', trimmed);
+      .set('q', trimmed)
+      .set('query', trimmed)
+      .set('search', trimmed)
+      .set('search_term', trimmed)
+      .set('limit', '100')
+      .set('offset', '0');
 
-    this.http.get<any>(`${this.baseUrl}/api/products/master-catalog`, { params }).subscribe({
+    this.http.get<any>(`${this.baseUrl}/api/products/master-catalog/search`, { params }).subscribe({
       next: (res) => {
-        this.isLoadingProducts = false;
         let items: any[] = [];
         if (Array.isArray(res?.data?.data)) {
           items = res.data.data;
@@ -778,21 +855,10 @@ export class StockMovementListComponent implements OnInit {
         }
 
         this.productList = items.map((p: any) => {
-          const id = Number(p.id ?? p.product_id);
-          const name = String(p.name ?? p.product_name ?? `Product #${id}`).trim();
-          const sku = (p.sku ?? p.code ?? p.product_sku ?? '').trim();
-          // Seed the productCache as well
-          if (id && !this.productCache[id]) {
-            this.productCache[id] = {
-              name,
-              sku,
-              category_name: p.category_name || p.category?.name,
-              brand_name: p.brand_name || p.brand?.name,
-              variants: Array.isArray(p.variants) ? p.variants : []
-            };
-          }
-          return { id, name, sku };
-        });
+          const item = this.mapToMasterProductItem(p);
+          return { id: item.id, name: item.name, sku: item.sku };
+        }).filter((p) => !!p.id);
+        this.isLoadingProducts = false;
       },
       error: (err) => {
         this.isLoadingProducts = false;
@@ -839,19 +905,90 @@ export class StockMovementListComponent implements OnInit {
 
   isProductSearchOpen: boolean = false;
 
+  /**
+   * Filter left product catalog list with instant local preview + debounced remote search
+   * via GET /api/products/master-catalog/search
+   */
   filterMasterProducts(): void {
-    const term = this.masterProductSearchTerm.trim().toLowerCase();
+    if (this.masterProductSearchDebounceTimer) {
+      clearTimeout(this.masterProductSearchDebounceTimer);
+      this.masterProductSearchDebounceTimer = null;
+    }
+
+    const term = this.masterProductSearchTerm.trim();
     if (!term) {
       this.filteredMasterProducts = [...this.masterProducts];
+      this.isLoadingMasterProducts = false;
       return;
     }
-    this.filteredMasterProducts = this.masterProducts.filter((p) => {
+
+    // Instant local filter preview for smooth typing UX
+    const lower = term.toLowerCase();
+    const localMatches = this.masterProducts.filter((p) => {
       return (
-        p.name.toLowerCase().includes(term) ||
-        p.sku.toLowerCase().includes(term) ||
-        (p.category_name && p.category_name.toLowerCase().includes(term)) ||
-        (p.brand_name && p.brand_name.toLowerCase().includes(term))
+        p.name.toLowerCase().includes(lower) ||
+        p.sku.toLowerCase().includes(lower) ||
+        (p.category_name && p.category_name.toLowerCase().includes(lower)) ||
+        (p.brand_name && p.brand_name.toLowerCase().includes(lower)) ||
+        (Array.isArray(p.variants) && p.variants.some((v: any) =>
+          (v.name && v.name.toLowerCase().includes(lower)) ||
+          (v.sku && v.sku.toLowerCase().includes(lower))
+        ))
       );
+    });
+
+    if (localMatches.length > 0) {
+      this.filteredMasterProducts = localMatches;
+      this.isLoadingMasterProducts = false;
+    } else {
+      this.isLoadingMasterProducts = true;
+    }
+
+    // Debounced remote search against GET /api/products/master-catalog/search
+    this.masterProductSearchDebounceTimer = setTimeout(() => {
+      this.isLoadingMasterProducts = true;
+      this.searchMasterCatalogProducts(term);
+    }, 300);
+  }
+
+  /**
+   * Search master catalog products via GET /api/products/master-catalog/search
+   */
+  searchMasterCatalogProducts(term: string): void {
+    const orgId = this.authService.getOrganizationId() || 1;
+    const params = new HttpParams()
+      .set('organization_id', orgId.toString())
+      .set('q', term)
+      .set('query', term)
+      .set('search', term)
+      .set('search_term', term)
+      .set('limit', '100')
+      .set('offset', '0');
+
+    this.http.get<any>(`${this.baseUrl}/api/products/master-catalog/search`, { params }).subscribe({
+      next: (res) => {
+        // Verify current search term still matches the queried term
+        if (this.masterProductSearchTerm.trim() !== term) {
+          return;
+        }
+
+        let items: any[] = [];
+        if (Array.isArray(res?.data?.data)) {
+          items = res.data.data;
+        } else if (Array.isArray(res?.data)) {
+          items = res.data;
+        } else if (Array.isArray(res)) {
+          items = res;
+        }
+
+        const mapped = items.map((p: any) => this.mapToMasterProductItem(p)).filter((p) => !!p.id);
+        this.filteredMasterProducts = mapped;
+        this.isLoadingMasterProducts = false;
+      },
+      error: (err) => {
+        this.isLoadingMasterProducts = false;
+        console.warn('Failed to search master catalog:', err);
+      }
     });
   }
 
@@ -1012,7 +1149,6 @@ export class StockMovementListComponent implements OnInit {
       .get<any>(url, { params })
       .subscribe({
         next: (res) => {
-          this.isLoading = false;
           let items: any[] = [];
           if (Array.isArray(res?.data?.data)) {
             items = res.data.data;
@@ -1040,6 +1176,7 @@ export class StockMovementListComponent implements OnInit {
           this.updateDynamicMovementTypeOptions();
           this.updateDynamicStatusOptions();
           this.applyFilters();
+          this.isLoading = false;
 
           // Prefetch storage locations for distinct locations on the current page via GET /api/storage-locations/{id}
           const uniqueLocationIds = Array.from(
@@ -1220,8 +1357,138 @@ export class StockMovementListComponent implements OnInit {
         !this.selectedProductVariantId ||
         m.product_variant_id === this.selectedProductVariantId;
 
-      return matchesSearch && matchesType && matchesStatus && matchesStore && matchesVariant;
+      // Category Tab Match (All, Sales, Purchase, Audit & Stock)
+      const matchesCategory = this.matchesMovementCategory(m, this.activeMovementTab);
+
+      // Date match (defensive check matching date inputs)
+      const mDate = (m.movement_date || m.created_at || '').substring(0, 10);
+      const matchesDate =
+        (!this.startDate || !mDate || mDate >= this.startDate) &&
+        (!this.endDate || !mDate || mDate <= this.endDate);
+
+      return matchesSearch && matchesType && matchesStatus && matchesStore && matchesVariant && matchesCategory && matchesDate;
     });
+  }
+
+  matchesMovementCategory(m: StockMovement, tab: 'all' | 'sales' | 'purchase' | 'audit_stock'): boolean {
+    if (tab === 'all') return true;
+
+    const mType = (m.movement_type || '').toLowerCase();
+    const refType = (m.reference_type || '').toLowerCase();
+
+    if (tab === 'sales') {
+      // Flow 1: Customer Purchase (sales_delivery / invoice)
+      // Flow 2: Customer Returns (return / sales_return)
+      return (
+        mType === 'sales_delivery' ||
+        mType === 'sale' ||
+        mType === 'sales' ||
+        mType === 'out' ||
+        refType === 'invoice' ||
+        refType === 'sales_return' ||
+        refType === 'customer_return' ||
+        refType === 'pos' ||
+        refType === 'pos_sale' ||
+        refType === 'sales_order' ||
+        (mType === 'return' && refType !== 'goods_return' && refType !== 'purchase_return' && refType !== 'purchase_credit_note')
+      );
+    }
+
+    if (tab === 'purchase') {
+      // Flow 3: Goods Receipt Note (purchase_receipt / goods_receipt_note)
+      // Flow 4: Direct Purchase Invoice (purchase_receipt / purchase_invoice)
+      // Flow 5: Returning Goods to Supplier (purchase_return / goods_return)
+      // Flow 6: Supplier Credit Memo / Return (purchase_return / purchase_credit_note)
+      return (
+        mType === 'purchase_receipt' ||
+        mType === 'purchase_return' ||
+        mType === 'purchase' ||
+        mType === 'in' ||
+        refType === 'goods_receipt_note' ||
+        refType === 'grn' ||
+        refType === 'purchase_invoice' ||
+        refType === 'goods_return' ||
+        refType === 'purchase_credit_note' ||
+        refType === 'purchase_order' ||
+        refType === 'po'
+      );
+    }
+
+    if (tab === 'audit_stock') {
+      // Flow 7: Found Extra Items (adjustment_positive / stock_count)
+      // Flow 8: Missing / Lost Items (adjustment_negative / stock_count)
+      return (
+        mType === 'adjustment_positive' ||
+        mType === 'adjustment_negative' ||
+        mType.includes('adjustment') ||
+        mType.includes('count') ||
+        mType.includes('audit') ||
+        mType === 'damage' ||
+        refType === 'stock_count' ||
+        refType === 'inventory_count' ||
+        refType === 'audit' ||
+        refType === 'stock_audit' ||
+        refType === 'adjustment'
+      );
+    }
+
+    return true;
+  }
+
+  private get currentLocale(): string {
+    return this.translate.currentLang === 'ar' ? 'ar-SA' : 'en-US';
+  }
+
+  getMovementTypeLabel(type?: string | null): string {
+    if (!type) return '—';
+    const upper = type.toUpperCase();
+    const key = `STOCK_MOVEMENT.TYPES.${upper}`;
+    const translated = this.translate.instant(key);
+    if (translated && translated !== key) {
+      return translated;
+    }
+    if (upper === 'SALES_DELIVERY') return 'Sales Delivery';
+    if (upper === 'PURCHASE_RECEIPT') return 'Purchase Receipt';
+    if (upper === 'PURCHASE_RETURN') return 'Purchase Return';
+    if (upper === 'ADJUSTMENT_POSITIVE') return 'Adjustment (+)';
+    if (upper === 'ADJUSTMENT_NEGATIVE') return 'Adjustment (-)';
+    return upper.replace(/_/g, ' ');
+  }
+
+  getReferenceTypeLabel(ref?: string | null): string {
+    if (!ref) return '';
+    const upper = ref.toUpperCase().replace(/\s+/g, '_');
+    const key = `STOCK_MOVEMENT.REFERENCES.${upper}`;
+    const translated = this.translate.instant(key);
+    if (translated && translated !== key) {
+      return translated;
+    }
+    return this.formatStatus(ref);
+  }
+
+  getConditionLabel(cond?: string | null): string {
+    if (!cond) return '';
+    const upper = cond.toUpperCase();
+    const key = `STOCK_MOVEMENT.CONDITIONS.${upper}`;
+    const translated = this.translate.instant(key);
+    if (translated && translated !== key) {
+      return translated;
+    }
+    return cond.charAt(0).toUpperCase() + cond.slice(1).toLowerCase();
+  }
+
+  getStatusLabel(status?: string | null): string {
+    if (!status) return '';
+    if (status === 'All Statuses') {
+      return this.translate.instant('STOCK_MOVEMENT.FILTERS.ALL_STATUSES') || 'All Statuses';
+    }
+    const clean = status.toUpperCase().replace(/\s+/g, '_');
+    const key = `STOCK_MOVEMENT.STATUS.${clean}`;
+    const translated = this.translate.instant(key);
+    if (translated && translated !== key) {
+      return translated;
+    }
+    return this.formatStatus(status);
   }
 
   formatStatus(status?: string | null): string {
@@ -1260,7 +1527,7 @@ export class StockMovementListComponent implements OnInit {
   formatMovementDate(dateStr?: string | null): string {
     const d = this.getLocalDate(dateStr);
     if (!d) return dateStr || '-';
-    return d.toLocaleDateString('en-US', {
+    return d.toLocaleDateString(this.currentLocale, {
       month: 'short',
       day: '2-digit',
       year: 'numeric'
@@ -1270,7 +1537,7 @@ export class StockMovementListComponent implements OnInit {
   formatMovementTime(dateStr?: string | null): string {
     const d = this.getLocalDate(dateStr);
     if (!d) return '';
-    return d.toLocaleTimeString('en-US', {
+    return d.toLocaleTimeString(this.currentLocale, {
       hour: '2-digit',
       minute: '2-digit',
       hour12: true
@@ -1280,7 +1547,7 @@ export class StockMovementListComponent implements OnInit {
   formatMovementDateTime(dateStr?: string | null): string {
     const d = this.getLocalDate(dateStr);
     if (!d) return dateStr || '-';
-    return d.toLocaleString('en-US', {
+    return d.toLocaleString(this.currentLocale, {
       month: 'short',
       day: '2-digit',
       year: 'numeric',
@@ -1411,6 +1678,7 @@ export class StockMovementListComponent implements OnInit {
     this.selectedMovementType = 'All Types';
     this.selectedStatus = 'All Statuses';
     this.selectedStoreId = 'all';
+    this.activeMovementTab = 'all';
     if (this.activeDatePreset !== '7days') {
       this.setQuickDateRange('7days');
     } else {
@@ -1479,7 +1747,8 @@ export class StockMovementListComponent implements OnInit {
     if (this.selectedProductId === productId && this.productSearchTerm) {
       return this.productSearchTerm;
     }
-    return `Product #${productId}`;
+    const productPrefix = this.translate.instant('STOCK_MOVEMENT.PRODUCT_PREFIX') || 'Product';
+    return `${productPrefix} #${productId}`;
   }
 
   getProductSku(productId?: number | null): string {
@@ -1488,16 +1757,19 @@ export class StockMovementListComponent implements OnInit {
   }
 
   getVariantName(productId?: number | null, variantId?: number | null): string {
-    if (!variantId) return 'Default';
-    if (!productId) return `Variant #${variantId}`;
+    if (!variantId) {
+      return this.translate.instant('STOCK_MOVEMENT.DRAWER.DEFAULT') || 'Default';
+    }
+    const variantPrefix = this.translate.instant('STOCK_MOVEMENT.DRAWER.VARIANT_PREFIX') || 'Variant';
+    if (!productId) return `${variantPrefix} #${variantId}`;
     const p = this.productCache[productId];
     if (p && Array.isArray(p.variants)) {
       const v = p.variants.find((vr: any) => vr.id === variantId);
       if (v) {
-        return v.variant_name || v.name || `Variant #${variantId}`;
+        return v.variant_name || v.name || `${variantPrefix} #${variantId}`;
       }
     }
-    return `Variant #${variantId}`;
+    return `${variantPrefix} #${variantId}`;
   }
 
   getVariantSku(productId?: number | null, variantId?: number | null): string {
@@ -1537,7 +1809,7 @@ export class StockMovementListComponent implements OnInit {
 
           this.locationCache[locationId] = {
             id: locationId,
-            name: name || `Location #${locationId}`,
+            name: name || `${this.translate.instant('STOCK_MOVEMENT.DRAWER.LOCATION_PREFIX') || 'Location'} #${locationId}`,
             code: code || '',
             ...loc
           };
@@ -1563,7 +1835,7 @@ export class StockMovementListComponent implements OnInit {
           console.warn(`Failed to fetch storage location #${locationId}:`, err);
           this.locationCache[locationId] = {
             id: locationId,
-            name: `Location #${locationId}`,
+            name: `${this.translate.instant('STOCK_MOVEMENT.DRAWER.LOCATION_PREFIX') || 'Location'} #${locationId}`,
             code: ''
           };
         }
@@ -1578,7 +1850,8 @@ export class StockMovementListComponent implements OnInit {
     if (!this.loadingLocationIds.has(locationId)) {
       this.fetchLocationDetails(locationId);
     }
-    return `Location #${locationId}`;
+    const locationPrefix = this.translate.instant('STOCK_MOVEMENT.DRAWER.LOCATION_PREFIX') || 'Location';
+    return `${locationPrefix} #${locationId}`;
   }
 
   getLocationCode(locationId?: number | null): string {
@@ -1615,7 +1888,8 @@ export class StockMovementListComponent implements OnInit {
           const u = res?.data || res;
           const firstName = (u?.first_name || '').trim();
           const lastName = (u?.last_name || '').trim();
-          const fullName = [firstName, lastName].filter(Boolean).join(' ') || u?.username || `User #${userId}`;
+          const userPrefix = this.translate.instant('STOCK_MOVEMENT.DRAWER.USER_PREFIX') || 'User';
+          const fullName = [firstName, lastName].filter(Boolean).join(' ') || u?.username || `${userPrefix} #${userId}`;
 
           this.userCache[userId] = {
             id: userId,
@@ -1648,16 +1922,19 @@ export class StockMovementListComponent implements OnInit {
   }
 
   getPostedByName(userId?: number | string | null): string {
-    if (!userId) return 'System';
+    if (!userId) {
+      return this.translate.instant('STOCK_MOVEMENT.DRAWER.SYSTEM') || 'System';
+    }
+    const userPrefix = this.translate.instant('STOCK_MOVEMENT.DRAWER.USER_PREFIX') || 'User';
     const cached = this.userCache[userId];
     if (cached) {
       const name = [cached.first_name, cached.last_name].filter(Boolean).join(' ');
-      return name || cached.username || `User #${userId}`;
+      return name || cached.username || `${userPrefix} #${userId}`;
     }
     if (!this.loadingUserIds.has(userId)) {
       this.fetchUserDetails(userId);
     }
-    return `User #${userId}`;
+    return `${userPrefix} #${userId}`;
   }
 
   isUserLoading(userId?: number | string | null): boolean {

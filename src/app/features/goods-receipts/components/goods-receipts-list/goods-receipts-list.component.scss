@@ -508,6 +508,90 @@
   }
 }
 
+.grn-filter-date-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  padding: 0 0.75rem;
+  height: 38px;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:focus-within {
+    border-color: #0f172a;
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+  }
+
+  .grn-filter-icon {
+    color: #94a3b8;
+    font-size: 0.8125rem;
+    flex-shrink: 0;
+  }
+
+  .grn-date-field-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .grn-date-label {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    user-select: none;
+  }
+
+  .grn-date-input {
+    background: transparent;
+    border: none;
+    outline: none;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: #334155;
+    padding: 0;
+    cursor: pointer;
+    font-family: inherit;
+
+    &::-webkit-calendar-picker-indicator {
+      cursor: pointer;
+      opacity: 0.6;
+      transition: opacity 0.15s;
+
+      &:hover {
+        opacity: 1;
+      }
+    }
+  }
+
+  .grn-date-separator {
+    color: #94a3b8;
+    font-size: 0.8125rem;
+    user-select: none;
+  }
+
+  .grn-date-clear-btn {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    cursor: pointer;
+    padding: 0;
+    margin-left: 0.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8125rem;
+
+    &:hover {
+      color: #64748b;
+    }
+  }
+}
+
 .grn-filter-date-wrap {
   position: relative;
   min-width: 190px;
