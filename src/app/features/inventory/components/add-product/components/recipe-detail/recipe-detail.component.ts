@@ -1044,6 +1044,7 @@ export class RecipeDetailComponent implements OnInit, OnDestroy {
         ingredients: validIngredients,
         yield_quantity_value: Number(this.yieldQuantity) || 1,
         yield_uom: this.yieldUom,
+        category: this.category,
         finished_product_id: finishedProdId,
         finished_product_variant_id: this.finishedProductVariantId,
         cost_per_portion: this.costPerPortion,

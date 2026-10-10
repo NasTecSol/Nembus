@@ -112,7 +112,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
   // Search & Filters
   public searchTerm: string = "";
   public activeTab: string = "All Categories";
-  public tabs: string[] = ["All Categories", "Main Course", "Appetizers", "Desserts", "Beverages"];
+  public tabs: string[] = ["All Categories", "Main Course", "Appetizers", "Desserts", "Beverages", "Sides & Sauces"];
 
   // Lists
   public recipes: LocalRecipe[] = [];
@@ -518,7 +518,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
       id: r.id || Math.floor(Math.random() * 1000) + 10,
       name: r.recipe_name || r.name || "Untitled Recipe",
       code: r.recipe_code || r.code || "RG-BK-001",
-      category: r.category || "Main Course",
+      category: metaObj?.category || "Main Course",
       yieldQuantity: `${parsedYield.quantity} ${parsedYield.uom}`,
       yieldQuantityValue: parsedYield.quantity,
       yieldUom: parsedYield.uom,
@@ -1456,6 +1456,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
         ingredients: ingredientsData,
         yield_quantity_value: Number(this.formYieldQuantity) || 1,
         yield_uom: this.formYieldUom,
+        category: this.formCategory,
         finished_product_id: this.formFinishedProductId,
         finished_product_variant_id: this.formFinishedProductVariantId,
         cost_per_portion: this.costPerPortion,
