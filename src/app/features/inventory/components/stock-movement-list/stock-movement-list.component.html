@@ -189,7 +189,7 @@
                 
                 <div class="min-w-0 pr-2">
                   <div class="truncate text-xs font-medium">
-                    {{ v.name || v.variant_name || ('Variant #' + v.id) }}
+                    {{ v.name || v.variant_name || (('STOCK_MOVEMENT.DRAWER.VARIANT' | translate) + ' #' + v.id) }}
                   </div>
                   <div *ngIf="v.sku || v.variant_sku" class="text-[10px] font-mono mt-0.5 opacity-80 truncate">
                     {{ 'STOCK_MOVEMENT.CATALOG.SKU_PREFIX' | translate }} {{ v.sku || v.variant_sku }}
@@ -313,7 +313,85 @@
 
       <!-- Filters & Search Toolbar for Movements Table -->
       <div class="rounded-xl border border-[#e4e7ec] bg-white p-3 shadow-2xs space-y-2.5">
-        <!-- Top Row: Search, Type, Status, and Date Range -->
+        <!-- Top Row: Four Category Tabs & Date Range Picker -->
+        <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between border-b border-[#eaecf0] pb-2.5">
+          <!-- 4 Category Tabs (All, Sales, Purchase, Audit & Stock) -->
+          <div class="inline-flex items-center gap-1 overflow-x-auto whitespace-nowrap rounded-xl bg-[#f2f4f7] p-1">
+            <button
+              type="button"
+              (click)="setMovementTab('all')"
+              class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+              [ngClass]="activeMovementTab === 'all' ? 'bg-white text-[#101828] shadow-xs' : 'text-[#667085] hover:text-[#101828]'">
+              <i class="fa fa-cubes text-[11px]"></i>
+              <span>{{ 'STOCK_MOVEMENT.TABS.ALL' | translate }}</span>
+              <span class="rounded-full px-1.5 py-0.2 text-[10px] font-bold"
+                [ngClass]="activeMovementTab === 'all' ? 'bg-[#f2f4f7] text-[#344054]' : 'bg-[#e4e7ec] text-[#667085]'">
+                {{ allCount }}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              (click)="setMovementTab('sales')"
+              class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+              [ngClass]="activeMovementTab === 'sales' ? 'bg-white text-[#b42318] shadow-xs' : 'text-[#667085] hover:text-[#b42318]'">
+              <i class="fa fa-shopping-cart text-[11px]"></i>
+              <span>{{ 'STOCK_MOVEMENT.TABS.SALES' | translate }}</span>
+              <span class="rounded-full px-1.5 py-0.2 text-[10px] font-bold"
+                [ngClass]="activeMovementTab === 'sales' ? 'bg-[#fef2f2] text-[#b42318]' : 'bg-[#e4e7ec] text-[#667085]'">
+                {{ salesCount }}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              (click)="setMovementTab('purchase')"
+              class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+              [ngClass]="activeMovementTab === 'purchase' ? 'bg-white text-[#027a48] shadow-xs' : 'text-[#667085] hover:text-[#027a48]'">
+              <i class="fa fa-truck text-[11px]"></i>
+              <span>{{ 'STOCK_MOVEMENT.TABS.PURCHASE' | translate }}</span>
+              <span class="rounded-full px-1.5 py-0.2 text-[10px] font-bold"
+                [ngClass]="activeMovementTab === 'purchase' ? 'bg-[#ecfdf3] text-[#027a48]' : 'bg-[#e4e7ec] text-[#667085]'">
+                {{ purchaseCount }}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              (click)="setMovementTab('audit_stock')"
+              class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+              [ngClass]="activeMovementTab === 'audit_stock' ? 'bg-white text-[#175cd3] shadow-xs' : 'text-[#667085] hover:text-[#175cd3]'">
+              <i class="fa fa-clipboard-check text-[11px]"></i>
+              <span>{{ 'STOCK_MOVEMENT.TABS.AUDIT_STOCK' | translate }}</span>
+              <span class="rounded-full px-1.5 py-0.2 text-[10px] font-bold"
+                [ngClass]="activeMovementTab === 'audit_stock' ? 'bg-[#eff8ff] text-[#175cd3]' : 'bg-[#e4e7ec] text-[#667085]'">
+                {{ auditStockCount }}
+              </span>
+            </button>
+          </div>
+
+          <!-- Date Range Picker alongside tabs -->
+          <div class="flex items-center gap-2">
+            <div class="inline-flex items-center gap-1.5 rounded-lg border border-[#d0d5dd] bg-white px-2.5 h-8.5 shadow-2xs">
+              <i class="fa fa-calendar text-xs text-[#98a2b3]"></i>
+              <input
+                type="date"
+                [(ngModel)]="startDate"
+                (change)="onDateRangeChange()"
+                [title]="'STOCK_MOVEMENT.FILTERS.FROM_DATE' | translate"
+                class="bg-transparent text-xs font-medium text-[#101828] outline-none cursor-pointer w-27" />
+              <span class="text-xs text-[#98a2b3]">&rarr;</span>
+              <input
+                type="date"
+                [(ngModel)]="endDate"
+                (change)="onDateRangeChange()"
+                [title]="'STOCK_MOVEMENT.FILTERS.TO_DATE' | translate"
+                class="bg-transparent text-xs font-medium text-[#101828] outline-none cursor-pointer w-27" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Middle Row: Search, Type, Status -->
         <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <!-- Search within movements -->
           <div class="relative flex-1 min-w-[200px]">
@@ -341,7 +419,7 @@
               (ngModelChange)="applyFilters()"
               class="h-8.5 rounded-lg border border-[#d0d5dd] bg-white px-2.5 text-xs font-medium text-[#101828] outline-none focus:border-[var(--color-selectedobj)] cursor-pointer">
               <option *ngFor="let opt of movementTypeOptions" [value]="opt">
-                {{ opt === 'All Types' ? ('STOCK_MOVEMENT.FILTERS.ALL_TYPES' | translate) : (('STOCK_MOVEMENT.TYPES.' + opt) | translate) }}
+                {{ opt === 'All Types' ? ('STOCK_MOVEMENT.FILTERS.ALL_TYPES' | translate) : getMovementTypeLabel(opt) }}
               </option>
             </select>
 
@@ -351,27 +429,9 @@
               (ngModelChange)="applyFilters()"
               class="h-8.5 rounded-lg border border-[#d0d5dd] bg-white px-2.5 text-xs font-medium text-[#101828] outline-none focus:border-[var(--color-selectedobj)] cursor-pointer">
               <option *ngFor="let st of statusOptions" [value]="st">
-                {{ st === 'All Statuses' ? ('STOCK_MOVEMENT.FILTERS.ALL_STATUSES' | translate) : st === 'Completed' ? ('STOCK_MOVEMENT.STATUS.COMPLETED' | translate) : st === 'In Transit' ? ('STOCK_MOVEMENT.STATUS.IN_TRANSIT' | translate) : st === 'Pending' ? ('STOCK_MOVEMENT.STATUS.PENDING' | translate) : st }}
+                {{ getStatusLabel(st) }}
               </option>
             </select>
-
-            <!-- Custom Date Range Picker -->
-            <div class="inline-flex items-center gap-1.5 rounded-lg border border-[#d0d5dd] bg-white px-2.5 h-8.5 shadow-2xs">
-              <i class="fa fa-calendar text-xs text-[#98a2b3]"></i>
-              <input
-                type="date"
-                [(ngModel)]="startDate"
-                (change)="onDateRangeChange()"
-                [title]="'STOCK_MOVEMENT.FILTERS.FROM_DATE' | translate"
-                class="bg-transparent text-xs font-medium text-[#101828] outline-none cursor-pointer w-27" />
-              <span class="text-xs text-[#98a2b3]">&rarr;</span>
-              <input
-                type="date"
-                [(ngModel)]="endDate"
-                (change)="onDateRangeChange()"
-                [title]="'STOCK_MOVEMENT.FILTERS.TO_DATE' | translate"
-                class="bg-transparent text-xs font-medium text-[#101828] outline-none cursor-pointer w-27" />
-            </div>
           </div>
         </div>
 
@@ -412,7 +472,7 @@
 
           <!-- Reset All Filters -->
           <button
-            *ngIf="searchQuery || selectedMovementType !== 'All Types' || selectedStatus !== 'All Statuses' || selectedStoreId !== 'all' || activeDatePreset !== '7days'"
+            *ngIf="searchQuery || selectedMovementType !== 'All Types' || selectedStatus !== 'All Statuses' || selectedStoreId !== 'all' || activeDatePreset !== '7days' || activeMovementTab !== 'all'"
             type="button"
             (click)="clearFilters()"
             class="inline-flex items-center gap-1.5 rounded-lg border border-[#eaecf0] bg-white px-2.5 py-1 text-xs font-semibold text-[#667085] hover:text-[#b42318] hover:bg-[#fef3f2] transition-colors cursor-pointer shadow-2xs">
@@ -486,36 +546,36 @@
 
                 <!-- Movement Type Badge -->
                 <td class="px-4 py-3 align-middle whitespace-nowrap">
-                  <!-- Purchase / In -->
-                  <span *ngIf="row.movement_type === 'PURCHASE' || row.movement_type === 'IN'" class="inline-flex items-center gap-1 rounded-full bg-[#ecfdf3] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#027a48]">
-                    <i class="fa fa-arrow-down text-[8px]"></i> {{ ('STOCK_MOVEMENT.TYPES.' + row.movement_type) | translate }}
+                  <!-- Purchase / In / Purchase Receipt -->
+                  <span *ngIf="row.movement_type === 'PURCHASE' || row.movement_type === 'PURCHASE_RECEIPT' || row.movement_type === 'IN'" class="inline-flex items-center gap-1 rounded-full bg-[#ecfdf3] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#027a48]">
+                    <i class="fa fa-arrow-down text-[8px]"></i> {{ getMovementTypeLabel(row.movement_type) }}
                   </span>
-                  <!-- Sale / Out -->
-                  <span *ngIf="row.movement_type === 'SALE' || row.movement_type === 'OUT'" class="inline-flex items-center gap-1 rounded-full bg-[#fef2f2] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#b42318]">
-                    <i class="fa fa-arrow-up text-[8px]"></i> {{ ('STOCK_MOVEMENT.TYPES.' + row.movement_type) | translate }}
+                  <!-- Sale / Out / Sales Delivery -->
+                  <span *ngIf="row.movement_type === 'SALE' || row.movement_type === 'SALES_DELIVERY' || row.movement_type === 'OUT'" class="inline-flex items-center gap-1 rounded-full bg-[#fef2f2] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#b42318]">
+                    <i class="fa fa-arrow-up text-[8px]"></i> {{ getMovementTypeLabel(row.movement_type) }}
                   </span>
                   <!-- Allocation -->
                   <span *ngIf="row.movement_type === 'ALLOCATION'" class="inline-flex items-center gap-1 rounded-full bg-[#fffbeb] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#b54708]">
-                    <i class="fa fa-lock text-[8px]"></i> {{ ('STOCK_MOVEMENT.TYPES.' + row.movement_type) | translate }}
+                    <i class="fa fa-lock text-[8px]"></i> {{ getMovementTypeLabel(row.movement_type) }}
                   </span>
                   <!-- Transfer In / Out -->
                   <span *ngIf="row.movement_type === 'TRANSFER' || row.movement_type === 'TRANSFER_IN' || row.movement_type === 'TRANSFER_OUT'" class="inline-flex items-center gap-1 rounded-full bg-[#eff8ff] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#175cd3]">
-                    <i class="fa fa-exchange text-[8px]"></i> {{ ('STOCK_MOVEMENT.TYPES.' + row.movement_type) | translate }}
+                    <i class="fa fa-exchange text-[8px]"></i> {{ getMovementTypeLabel(row.movement_type) }}
                   </span>
-                  <!-- Return -->
-                  <span *ngIf="row.movement_type === 'RETURN'" class="inline-flex items-center gap-1 rounded-full bg-[#f4f3ff] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#5925dc]">
-                    <i class="fa fa-undo text-[8px]"></i> {{ ('STOCK_MOVEMENT.TYPES.' + row.movement_type) | translate }}
+                  <!-- Return / Purchase Return -->
+                  <span *ngIf="row.movement_type === 'RETURN' || row.movement_type === 'PURCHASE_RETURN'" class="inline-flex items-center gap-1 rounded-full bg-[#f4f3ff] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#5925dc]">
+                    <i class="fa fa-undo text-[8px]"></i> {{ getMovementTypeLabel(row.movement_type) }}
                   </span>
                   <!-- Adjustment / Damage / Other -->
-                  <span *ngIf="row.movement_type !== 'PURCHASE' && row.movement_type !== 'IN' && row.movement_type !== 'SALE' && row.movement_type !== 'OUT' && row.movement_type !== 'ALLOCATION' && row.movement_type !== 'TRANSFER' && row.movement_type !== 'TRANSFER_IN' && row.movement_type !== 'TRANSFER_OUT' && row.movement_type !== 'RETURN'" class="inline-flex items-center gap-1 rounded-full bg-[#f2f4f7] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#344054]">
-                    <i class="fa fa-sliders text-[8px]"></i> {{ ('STOCK_MOVEMENT.TYPES.' + row.movement_type) | translate }}
+                  <span *ngIf="row.movement_type !== 'PURCHASE' && row.movement_type !== 'PURCHASE_RECEIPT' && row.movement_type !== 'IN' && row.movement_type !== 'SALE' && row.movement_type !== 'SALES_DELIVERY' && row.movement_type !== 'OUT' && row.movement_type !== 'ALLOCATION' && row.movement_type !== 'TRANSFER' && row.movement_type !== 'TRANSFER_IN' && row.movement_type !== 'TRANSFER_OUT' && row.movement_type !== 'RETURN' && row.movement_type !== 'PURCHASE_RETURN'" class="inline-flex items-center gap-1 rounded-full bg-[#f2f4f7] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#344054]">
+                    <i class="fa fa-sliders text-[8px]"></i> {{ getMovementTypeLabel(row.movement_type) }}
                   </span>
                 </td>
 
                 <!-- Reference Type -->
                 <td class="px-4 py-3 align-middle whitespace-nowrap">
-                  <span class="text-xs font-semibold text-[#101828] truncate block" [title]="row.reference_type || '-'">
-                    {{ row.reference_type || '-' }}
+                  <span class="text-xs font-semibold text-[#101828] truncate block" [title]="getReferenceTypeLabel(row.reference_type) || '-'">
+                    {{ getReferenceTypeLabel(row.reference_type) || '-' }}
                   </span>
                 </td>
 
@@ -698,7 +758,7 @@
               <div>
                 <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.MOVEMENT_TYPE' | translate }}</span>
                 <div class="flex items-center gap-2 mt-0.5 flex-wrap">
-                  <span class="text-base font-bold text-[#101828]">{{ ('STOCK_MOVEMENT.TYPES.' + selectedMovement.movement_type | translate) || selectedMovement.movement_type }}</span>
+                  <span class="text-base font-bold text-[#101828]">{{ getMovementTypeLabel(selectedMovement.movement_type) }}</span>
 
                   <!-- Condition badge when movement type is return -->
                   <span
@@ -706,7 +766,7 @@
                     class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold border"
                     [ngClass]="isGoodCondition(selectedMovement) ? 'bg-[#ecfdf3] text-[#027a48] border-[#a6f4c5]' : 'bg-[#fff4ed] text-[#b93815] border-[#fed7aa]'">
                     <i class="fa fa-tag text-[9px]"></i>
-                    {{ 'STOCK_MOVEMENT.DRAWER.CONDITION' | translate }} {{ getMovementCondition(selectedMovement) | titlecase }}
+                    {{ 'STOCK_MOVEMENT.DRAWER.CONDITION' | translate }} {{ getConditionLabel(getMovementCondition(selectedMovement)) }}
                   </span>
 
                   <!-- Order status badge when movement type is allocation -->
@@ -868,7 +928,7 @@
               <div class="rounded-lg bg-[#f9fafb] p-3 border border-[#eaecf0] space-y-2">
                 <div>
                   <span class="text-[10px] font-bold uppercase text-[#667085] block">{{ 'STOCK_MOVEMENT.DRAWER.FROM_STORE' | translate }}</span>
-                  <span class="font-bold text-[#101828] text-sm">{{ selectedMovement.from_store_name || 'N/A' }}</span>
+                  <span class="font-bold text-[#101828] text-sm">{{ selectedMovement.from_store_name || ('STOCK_MOVEMENT.DRAWER.NOT_AVAILABLE' | translate) }}</span>
                 </div>
                 <div class="pt-2 border-t border-[#eaecf0]">
                   <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.STORAGE_LOCATION' | translate }}</span>
@@ -895,7 +955,7 @@
               <div class="rounded-lg bg-[#f9fafb] p-3 border border-[#eaecf0] space-y-2">
                 <div>
                   <span class="text-[10px] font-bold uppercase text-[#667085] block">{{ 'STOCK_MOVEMENT.DRAWER.TO_STORE' | translate }}</span>
-                  <span class="font-bold text-[#101828] text-sm">{{ selectedMovement.to_store_name || 'N/A' }}</span>
+                  <span class="font-bold text-[#101828] text-sm">{{ selectedMovement.to_store_name || ('STOCK_MOVEMENT.DRAWER.NOT_AVAILABLE' | translate) }}</span>
                 </div>
                 <div class="pt-2 border-t border-[#eaecf0]">
                   <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.STORAGE_LOCATION' | translate }}</span>
@@ -947,10 +1007,10 @@
                 <span class="text-[#667085]">{{ 'STOCK_MOVEMENT.DRAWER.REF_DOC' | translate }}</span>
                 <div class="text-right">
                   <span class="font-mono font-bold text-[#101828]">
-                    {{ selectedMovement.metadata?.['sales_order_number'] || selectedMovement.metadata?.['transfer_number'] || (selectedMovement.reference_id ? ('#' + selectedMovement.reference_id) : (formatStatus(selectedMovement.reference_type) || 'Manual')) }}
+                    {{ selectedMovement.metadata?.['sales_order_number'] || selectedMovement.metadata?.['transfer_number'] || (selectedMovement.reference_id ? ('#' + selectedMovement.reference_id) : (getReferenceTypeLabel(selectedMovement.reference_type) || ('STOCK_MOVEMENT.DRAWER.MANUAL' | translate))) }}
                   </span>
                   <span *ngIf="selectedMovement.reference_type" class="block text-[10px] text-[#667085]">
-                    {{ formatStatus(selectedMovement.reference_type) }}
+                    {{ getReferenceTypeLabel(selectedMovement.reference_type) }}
                     <span *ngIf="selectedMovement.reference_id && (selectedMovement.metadata?.['sales_order_number'] || selectedMovement.metadata?.['transfer_number'])">(#{{ selectedMovement.reference_id }})</span>
                   </span>
                 </div>
@@ -996,7 +1056,7 @@
 
               <!-- Status Pills -->
               <span *ngIf="getMovementCondition(selectedMovement)" class="inline-flex items-center gap-1 rounded-full bg-[#eff8ff] px-2 py-0.5 text-[10px] font-semibold capitalize text-[#175cd3]">
-                {{ 'STOCK_MOVEMENT.DRAWER.CONDITION' | translate }} {{ getMovementCondition(selectedMovement) }}
+                {{ 'STOCK_MOVEMENT.DRAWER.CONDITION' | translate }} {{ getConditionLabel(getMovementCondition(selectedMovement)) }}
               </span>
             </div>
 
@@ -1004,7 +1064,7 @@
             <div *ngIf="selectedMovement.reference_type === 'sales_return'" class="space-y-2 text-xs">
               <div *ngIf="getMovementCondition(selectedMovement)" class="flex justify-between items-center bg-[#f9fafb] p-2.5 rounded-lg border border-[#eaecf0]">
                 <span class="text-[#667085] font-medium">{{ 'STOCK_MOVEMENT.DRAWER.ITEM_CONDITION' | translate }}</span>
-                <span class="capitalize font-semibold text-[#101828]">{{ getMovementCondition(selectedMovement) }}</span>
+                <span class="capitalize font-semibold text-[#101828]">{{ getConditionLabel(getMovementCondition(selectedMovement)) }}</span>
               </div>
             </div>
 
