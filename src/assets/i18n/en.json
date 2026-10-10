@@ -3449,7 +3449,7 @@
         "ELIGIBLE_CUSTOMER_TIERS": "Eligible Customer Tiers",
         "VALID_FROM": "Valid From",
         "VALID_TO": "Valid To",
-        "MIN_ORDER_AMOUNT": "Min Order Amount ($)",
+        "MIN_ORDER_AMOUNT": "Min Order Amount",
         "MIN_ITEM_QTY": "Min Item Quantity",
         "TOTAL_USAGE_LIMIT": "Total Usage Limit",
         "PER_CUSTOMER_LIMIT": "Per Customer Limit",

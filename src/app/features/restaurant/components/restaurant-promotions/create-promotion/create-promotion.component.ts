@@ -88,6 +88,9 @@ export class CreatePromotionComponent implements OnInit, OnDestroy {
   // Endpoint configuration for Restaurant Promotions
   private apiUrl: string = `${environment.baseUrl}/api/restaurant/promotions`;
 
+  // Organization Currency (from organization response, fallback SAR)
+  public currencyCode: string = localStorage.getItem('currency_code') || 'SAR';
+
   constructor(
     private http: HttpClient,
     private restaurantService: RestaurantApiService,
@@ -100,6 +103,7 @@ export class CreatePromotionComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.fetchOrganizationCurrency();
     // Subscribe to store context
     this.subscriptions.add(
       this.storeService.storeData$.subscribe((store: any) => {
@@ -109,6 +113,9 @@ export class CreatePromotionComponent implements OnInit, OnDestroy {
         } else {
           const storedStoreId = localStorage.getItem("store_id");
           this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 6;
+        }
+        if (store?.organization_id) {
+          this.fetchOrganizationCurrency(Number(store.organization_id));
         }
         this.form.store_id = this.storeId;
         this.loadCatalogData();
@@ -135,6 +142,43 @@ export class CreatePromotionComponent implements OnInit, OnDestroy {
         }
       })
     );
+  }
+
+  /**
+   * Fetch organization details to obtain currency_code from the organization response.
+   */
+  public fetchOrganizationCurrency(orgIdParam?: number): void {
+    const orgId = orgIdParam || this.authService.getOrganizationId() || 1;
+    this.http.get<any>(`${environment.baseUrl}/api/organizations/${orgId}`).subscribe({
+      next: (res) => {
+        let org = res?.data ?? res;
+        if (Array.isArray(org) && org.length > 0) {
+          org = org[0];
+        }
+        const code = org?.currency_code || org?.currency || org?.currencyCode;
+        if (code) {
+          this.currencyCode = String(code).trim().toUpperCase();
+          localStorage.setItem('currency_code', this.currencyCode);
+        }
+      },
+      error: () => {
+        // Fallback: query /api/organizations list if single ID route differs
+        this.http.get<any>(`${environment.baseUrl}/api/organizations`).subscribe({
+          next: (res) => {
+            let list: any[] = [];
+            if (Array.isArray(res?.data)) list = res.data;
+            else if (Array.isArray(res)) list = res;
+            const match = list.find((o) => Number(o.id) === Number(orgId)) || list[0];
+            const code = match?.currency_code || match?.currency || match?.currencyCode;
+            if (code) {
+              this.currencyCode = String(code).trim().toUpperCase();
+              localStorage.setItem('currency_code', this.currencyCode);
+            }
+          },
+          error: (err) => console.warn('Failed to load organization currency:', err)
+        });
+      }
+    });
   }
 
   ngOnDestroy(): void {
@@ -324,8 +368,8 @@ export class CreatePromotionComponent implements OnInit, OnDestroy {
     if (mod && mod.price_adjustment !== undefined && mod.price_adjustment !== null && String(mod.price_adjustment).trim() !== "") {
       const val = parseFloat(String(mod.price_adjustment));
       if (!isNaN(val)) {
-        if (val > 0) return `+$${val.toFixed(2)}`;
-        if (val < 0) return `-$${Math.abs(val).toFixed(2)}`;
+        if (val > 0) return `+${this.currencyCode} ${val.toFixed(2)}`;
+        if (val < 0) return `-${this.currencyCode} ${Math.abs(val).toFixed(2)}`;
         return "Free";
       }
     }

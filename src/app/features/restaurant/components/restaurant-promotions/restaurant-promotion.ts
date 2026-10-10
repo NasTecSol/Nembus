@@ -176,6 +176,9 @@ export class RestaurantPromotionComponent implements OnInit, OnDestroy {
     return !!(promo?.schedule_json?.days && promo.schedule_json.days.includes(day));
   }
 
+  // Organization Currency (from organization response, fallback SAR)
+  public currencyCode: string = localStorage.getItem('currency_code') || 'SAR';
+
   constructor(
     private http: HttpClient,
     private restaurantService: RestaurantApiService,
@@ -188,6 +191,7 @@ export class RestaurantPromotionComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.fetchOrganizationCurrency();
     // Subscribe to store context
     this.subscriptions.add(
       this.storeService.storeData$.subscribe((store: any) => {
@@ -198,9 +202,49 @@ export class RestaurantPromotionComponent implements OnInit, OnDestroy {
           const storedStoreId = localStorage.getItem("store_id");
           this.storeId = storedStoreId ? parseInt(storedStoreId, 10) : 6;
         }
+        if (store?.organization_id) {
+          this.fetchOrganizationCurrency(Number(store.organization_id));
+        }
         this.loadAllData();
       })
     );
+  }
+
+  /**
+   * Fetch organization details to obtain currency_code from the organization response.
+   */
+  public fetchOrganizationCurrency(orgIdParam?: number): void {
+    const orgId = orgIdParam || this.authService.getOrganizationId() || 1;
+    this.http.get<any>(`${environment.baseUrl}/api/organizations/${orgId}`).subscribe({
+      next: (res) => {
+        let org = res?.data ?? res;
+        if (Array.isArray(org) && org.length > 0) {
+          org = org[0];
+        }
+        const code = org?.currency_code || org?.currency || org?.currencyCode;
+        if (code) {
+          this.currencyCode = String(code).trim().toUpperCase();
+          localStorage.setItem('currency_code', this.currencyCode);
+        }
+      },
+      error: () => {
+        // Fallback: query /api/organizations list if single ID route differs
+        this.http.get<any>(`${environment.baseUrl}/api/organizations`).subscribe({
+          next: (res) => {
+            let list: any[] = [];
+            if (Array.isArray(res?.data)) list = res.data;
+            else if (Array.isArray(res)) list = res;
+            const match = list.find((o) => Number(o.id) === Number(orgId)) || list[0];
+            const code = match?.currency_code || match?.currency || match?.currencyCode;
+            if (code) {
+              this.currencyCode = String(code).trim().toUpperCase();
+              localStorage.setItem('currency_code', this.currencyCode);
+            }
+          },
+          error: (err) => console.warn('Failed to load organization currency:', err)
+        });
+      }
+    });
   }
 
   ngOnDestroy(): void {
@@ -784,9 +828,9 @@ export class RestaurantPromotionComponent implements OnInit, OnDestroy {
       return `Buy ${buyQty} Get ${getQty} ${getDiscount === 100 ? "FREE" : `${getDiscount}% OFF`}`;
     }
     if (promo.promotion_type === "fixed_amount_discount") {
-      return `$${parseFloat(promo.discount_value || "0").toFixed(2)} OFF`;
+      return `${this.currencyCode} ${parseFloat(promo.discount_value || "0").toFixed(2)} OFF`;
     }
-    return `$${promo.discount_value || "0.00"}`;
+    return `${this.currencyCode} ${promo.discount_value || "0.00"}`;
   }
 
   public parseUtcDate(isoString?: string): Date | null {
