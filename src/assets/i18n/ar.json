@@ -3273,7 +3273,7 @@
         "ELIGIBLE_CUSTOMER_TIERS": "مستويات العملاء المؤهلة",
         "VALID_FROM": "صالح من",
         "VALID_TO": "صالح إلى",
-        "MIN_ORDER_AMOUNT": "الحد الأدنى لمبلغ الطلب ($)",
+        "MIN_ORDER_AMOUNT": "الحد الأدنى لمبلغ الطلب",
         "MIN_ITEM_QTY": "الحد الأدنى لكمية العناصر",
         "TOTAL_USAGE_LIMIT": "حد الاستخدام الإجمالي",
         "PER_CUSTOMER_LIMIT": "حد الاستخدام لكل عميل",

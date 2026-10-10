@@ -668,7 +668,7 @@
 
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
               <span class="text-[10px] font-bold text-slate-400 uppercase block mb-1">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.MIN_ORDER' | translate }}</span>
-              <p class="font-bold text-slate-800">{{ selectedPromoForDetails.min_order_amount ? ('$' + selectedPromoForDetails.min_order_amount) : ('RESTAURANT.PROMOTIONS.VIEW_MODAL.NONE' | translate) }}</p>
+              <p class="font-bold text-slate-800">{{ selectedPromoForDetails.min_order_amount ? (currencyCode + ' ' + selectedPromoForDetails.min_order_amount) : ('RESTAURANT.PROMOTIONS.VIEW_MODAL.NONE' | translate) }}</p>
             </div>
 
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">

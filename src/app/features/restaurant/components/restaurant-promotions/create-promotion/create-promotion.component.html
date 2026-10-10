@@ -296,14 +296,14 @@
                   {{ 'RESTAURANT.PROMOTIONS.WIZARD.FIXED_DISCOUNT_AMOUNT' | translate }}
                 </div>
                 <div class="max-w-xs">
-                  <div class="relative">
-                    <span class="absolute left-3 top-3 text-blue-600 font-bold">$</span>
+                  <div class="relative flex items-center">
+                    <span class="absolute left-3 text-blue-600 font-bold text-xs select-none">{{ currencyCode }}</span>
                     <input
                       type="number"
                       min="0"
                       step="0.01"
                       [(ngModel)]="form.discount_value"
-                      class="w-full rounded-xl border border-blue-300 pl-8 pr-3 py-2.5 text-lg font-black text-blue-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      class="w-full rounded-xl border border-blue-300 pl-14 pr-3 py-2.5 text-lg font-black text-blue-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
                 </div>
@@ -433,7 +433,7 @@
                         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
                         <option [ngValue]="null">{{ 'RESTAURANT.PROMOTIONS.WIZARD.SELECT_BUY_ITEM' | translate }}</option>
                         @for (item of menuItems; track item.id) {
-                          <option [ngValue]="item.id">{{ item.name }} (${{ item.base_price }})</option>
+                          <option [ngValue]="item.id">{{ item.name }} ({{ currencyCode }} {{ item.base_price }})</option>
                         }
                       </select>
                     </div>
@@ -464,7 +464,7 @@
                         class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
                         <option [ngValue]="null">{{ 'RESTAURANT.PROMOTIONS.WIZARD.SELECT_REWARD_ITEM' | translate }}</option>
                         @for (item of menuItems; track item.id) {
-                          <option [ngValue]="item.id">{{ item.name }} (${{ item.base_price }})</option>
+                          <option [ngValue]="item.id">{{ item.name }} ({{ currencyCode }} {{ item.base_price }})</option>
                         }
                       </select>
                     </div>
@@ -608,7 +608,7 @@
                         <option [ngValue]="null">{{ 'RESTAURANT.PROMOTIONS.WIZARD.CHOOSE_ITEM_PLACEHOLDER' | translate }}</option>
                         @for (item of availableMenuItemsForDropdown; track item.id) {
                           <option [ngValue]="item.id">
-                            {{ item.name }} — ${{ item.base_price }} ({{ getItemCategoryName(item.id) }})
+                            {{ item.name }} — {{ currencyCode }} {{ item.base_price }} ({{ getItemCategoryName(item.id) }})
                           </option>
                         }
                       </select>
@@ -648,7 +648,7 @@
 
                           <td class="px-4 py-3.5 whitespace-nowrap text-xs text-slate-600">
                             <div>{{ getItemCategoryName(itemId) }}</div>
-                            <div class="text-[11px] font-semibold text-slate-800">${{ getItemBasePrice(itemId) }}</div>
+                            <div class="text-[11px] font-semibold text-slate-800">{{ currencyCode }} {{ getItemBasePrice(itemId) }}</div>
                           </td>
 
                           <td class="px-4 py-3.5">
@@ -995,7 +995,7 @@
             <!-- Minimum Order Amount & Quantity Restrictions -->
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-3 border-t border-slate-100">
               <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">{{ 'RESTAURANT.PROMOTIONS.WIZARD.MIN_ORDER_AMOUNT' | translate }}</label>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">{{ 'RESTAURANT.PROMOTIONS.WIZARD.MIN_ORDER_AMOUNT' | translate }} ({{ currencyCode }})</label>
                 <input
                   type="number"
                   step="0.01"
