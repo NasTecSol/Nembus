@@ -96,6 +96,10 @@ import { TranslateModule } from '@ngx-translate/core';
 export class PriceContractComponent implements OnInit {
   private readonly baseUrl = environment.baseUrl;
 
+  public get currencyCode(): string {
+    return localStorage.getItem('currency_code') || 'SAR';
+  }
+
   searchQuery = '';
   selectedStatusFilter = 'ALL';
   validThroughYear = '2025';

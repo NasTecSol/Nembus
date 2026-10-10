@@ -61,6 +61,10 @@ export class AddPriceContractComponent implements OnInit {
   availableVariants: any[] = [];
   availableUoms: any[] = [];
 
+  public get currencyCode(): string {
+    return localStorage.getItem('currency_code') || 'SAR';
+  }
+
   productSearchTerm: string = '';
   showProductDropdown: boolean = false;
 

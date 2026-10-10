@@ -75,8 +75,12 @@ export class AddSupplierComponent {
   public code: string = '';
   public taxId: string = '';
 
+  public get currencyCode(): string {
+    return localStorage.getItem('currency_code') || 'SAR';
+  }
+
   // Financial
-  public baseCurrency: string = 'SAR - Saudi Riyal';
+  public baseCurrency: string = (localStorage.getItem('currency_code') || 'SAR') === 'USD' ? 'USD - US Dollar' : (localStorage.getItem('currency_code') || 'SAR') === 'SAR' ? 'SAR - Saudi Riyal' : `${localStorage.getItem('currency_code') || 'SAR'}`;
   public creditLimit: number = 0;
   public paymentTermsId: number | null = null;
   public paymentTermsList: any[] = [];
@@ -281,7 +285,7 @@ export class AddSupplierComponent {
       organization_id: parseInt(this.orgId, 10),
       partner_role: this.partnerRole,
       payment_terms_id: this.paymentTermsId ? Number(this.paymentTermsId) : null,
-      sales_rep_user_id: 2,
+      sales_rep_user_id: null,
       tax_id: this.taxId,
     };
   }
