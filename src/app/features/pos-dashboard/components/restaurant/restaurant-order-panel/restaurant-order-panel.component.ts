@@ -21,6 +21,7 @@ import { RestaurantApiService, RestaurantOrder, RestaurantTable } from '../../..
 import { StoreService } from '../../../../../core/services/store.service';
 import { CashierSessionService } from '../../../../../core/services/cashier-session.service';
 import { AddCustomerComponent } from '../../add-customer/add-customer.component';
+import { DiscountsComponent } from '../../discounts/discounts.component';
 import { NavPermissionService } from '../../../../../core/services/nav-permission.service';
 import { CartApiService } from '../../../../../core/services/cart-api.service';
 import { CartState } from '../../../../../core/store/cart/cart.state';
@@ -31,7 +32,7 @@ import { KitchenDisplayService } from '../../../../../core/services/kitchen-disp
 @Component({
   selector: 'app-restaurant-order-panel',
   standalone: true,
-  imports: [CommonModule, AddCustomerComponent, TranslateModule],
+  imports: [CommonModule, AddCustomerComponent, DiscountsComponent, TranslateModule],
   templateUrl: './restaurant-order-panel.component.html'
 })
 export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
@@ -46,6 +47,9 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
   public lastSentTotal: number = 0;
   public tables: RestaurantTable[] = [];
   public showTableModal: boolean = false;
+  public showDiscountsModal: boolean = false;
+  public cartDiscountAmount: number = 0;
+  public cartCouponCode: string | null = null;
   private sub: Subscription | null = null;
   private prevItemsCount: number = 0;
 
@@ -100,7 +104,7 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
         tableId: restOrder?.tableId || null,
         tableName: restOrder?.tableName || null,
         status: restOrder?.status || 'draft',
-        discountPercentage: restOrder?.discountPercentage || 0,
+        discountPercentage: cart?.discount || restOrder?.discountPercentage || 0,
         customer: restOrder?.customer || cart?.customer,
         
         items: (cart?.items || []).map((i: any) => ({
@@ -121,6 +125,8 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
         totalAmount: cart?.totalAmount || 0,
         totalQuantity: cart?.totalQuantity || 0
       };
+      this.cartDiscountAmount = cart?.discountAmount || 0;
+      this.cartCouponCode = cart?.couponCode || null;
 
       const isConfirmed = restOrder?.status === 'confirmed' || restOrder?.status === 'preparing' || restOrder?.status === 'ready';
       if (isConfirmed && !this.isSentToKitchen) {
@@ -255,6 +261,10 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
       this.lastSentQuantity = 0;
       this.lastSentTotal = 0;
     }
+  }
+
+  closeDiscountsModal(): void {
+    this.showDiscountsModal = false;
   }
 
   sendToKitchen(): void {

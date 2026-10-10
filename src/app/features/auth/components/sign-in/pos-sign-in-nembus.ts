@@ -57,7 +57,7 @@ export class PosSignInNembusComponent implements OnInit {
 
   // Hardcoded token fallback
   hardcodedToken =
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODk3MjMwMDksImlhdCI6MTc4OTYzNjYwOSwidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.rMMu-KiS4xqi7w4ZldoZ4a0PHZBjc0RjE-100xliqkI";
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3OTE2Mjc2OTgsImlhdCI6MTc5MTU0MTI5OCwib3JnYW5pemF0aW9uX2lkIjoxLCJ1c2VyX2lkIjoiMSIsInVzZXJfbG9naW4iOiJhZG1pbiJ9.7xZD_v7VUJus20M75qIZn9t5xMna4lTQqz8Pd9wGwZk";
   private loginUrl = `${this.apiUrl}/api/auth/login`;
 
   constructor(
@@ -206,7 +206,7 @@ export class PosSignInNembusComponent implements OnInit {
 
   fetchStores() {
     this.loadingStores = true;
-    const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODk3MjMwMDksImlhdCI6MTc4OTYzNjYwOSwidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.rMMu-KiS4xqi7w4ZldoZ4a0PHZBjc0RjE-100xliqkI";
+    const token = this.hardcodedToken;
     const headers = { Authorization: `Bearer ${token}` };
     const prodUrl = "https://nembus.nashrms.com";
 
@@ -242,7 +242,7 @@ export class PosSignInNembusComponent implements OnInit {
     if (!this.selectedStore?.id) return;
 
     this.loadingTerminals = true;
-    const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3ODk3MjMwMDksImlhdCI6MTc4OTYzNjYwOSwidXNlcl9pZCI6IjEiLCJ1c2VyX2xvZ2luIjoiYWRtaW4ifQ.rMMu-KiS4xqi7w4ZldoZ4a0PHZBjc0RjE-100xliqkI";
+    const token = this.hardcodedToken;
     const headers = { Authorization: `Bearer ${token}` };
     const prodUrl = "https://nembus.nashrms.com";
 
@@ -275,7 +275,7 @@ export class PosSignInNembusComponent implements OnInit {
 
     try {
       const hwInfo = await this.getDeviceHardwareInfo();
-      const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ3MjQyMTI2LCJpYXQiOjE3ODk0NzU3MjYsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZjIifQ.xodYBs5gw-zHQqWGxSfZpJGU9SA_dWXLaS1U1HrCqI0";
+      const token = this.hardcodedToken;
       const headers = { Authorization: `Bearer ${token}` };
       const prodUrl = "https://nembus.nashrms.com";
 
