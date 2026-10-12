@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { Component, OnInit, OnDestroy, HostListener, ElementRef } from "@angular/core";
+import { Component, OnInit, OnDestroy, ElementRef } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
 import { HttpClient } from "@angular/common/http";
 import { DiscountOffersComponent } from "../discount-offers/discount-offers.component";
@@ -21,6 +21,10 @@ import { Subscription } from "rxjs";
     FormsModule
   ],
   templateUrl: "./promotions-list.component.html",
+  host: {
+    '(document:click)': 'onDocumentClick($event)',
+    '(document:keydown.escape)': 'onEscapeKey()',
+  },
 })
 export class PromotionsListComponent implements OnInit, OnDestroy {
   private baseUrl = environment.baseUrl;
@@ -93,7 +97,6 @@ export class PromotionsListComponent implements OnInit, OnDestroy {
     private elementRef: ElementRef
   ) {}
 
-  @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
     const targetElement = event.target as HTMLElement;
     
@@ -104,6 +107,16 @@ export class PromotionsListComponent implements OnInit, OnDestroy {
         this.isStatusDropdownOpen = false;
         this.isTypeDropdownOpen = false;
       }
+    }
+  }
+
+  onEscapeKey(): void {
+    if (this.showViewModal) {
+      this.closeViewModal();
+    } else if (this.showPromotionModal) {
+      this.closePromotionModal();
+    } else if (this.showDeleteModal) {
+      this.closeDeleteModal();
     }
   }
 
@@ -275,15 +288,153 @@ export class PromotionsListComponent implements OnInit, OnDestroy {
 
   public showViewModal: boolean = false;
   public promotionToView: any = null;
+  public productMap: Record<number, any> = {};
+  public isLoadingProducts: boolean = false;
+
+  private getOrganizationId(): number {
+    const storeData = JSON.parse(localStorage.getItem('store_data') || '{}');
+    return Number(storeData?.organization_id) || 1;
+  }
+
+  loadProductsForPromotion(promotion: any): void {
+    if (!promotion) return;
+    const idsToFetch = new Set<number>();
+
+    // 1. Target Product IDs
+    if (Array.isArray(promotion.target_product_ids)) {
+      promotion.target_product_ids.forEach((id: any) => {
+        const num = Number(id);
+        if (num > 0 && !this.productMap[num]) {
+          idsToFetch.add(num);
+        }
+      });
+    }
+
+    // 2. Buy X Get Y products
+    if (promotion.action_metadata?.buy_id) {
+      const buyId = Number(promotion.action_metadata.buy_id);
+      if (buyId > 0 && !this.productMap[buyId]) {
+        idsToFetch.add(buyId);
+      }
+    }
+    if (promotion.action_metadata?.get_id) {
+      const getId = Number(promotion.action_metadata.get_id);
+      if (getId > 0 && !this.productMap[getId]) {
+        idsToFetch.add(getId);
+      }
+    }
+
+    // 3. Bucket combo items
+    if (Array.isArray(promotion.action_metadata?.bucket_items)) {
+      promotion.action_metadata.bucket_items.forEach((item: any) => {
+        const pId = Number(item.product_id);
+        if (pId > 0 && !this.productMap[pId]) {
+          idsToFetch.add(pId);
+        }
+      });
+    }
+
+    if (idsToFetch.size === 0) return;
+
+    this.isLoadingProducts = true;
+    let completed = 0;
+    const total = idsToFetch.size;
+    const orgId = this.getOrganizationId();
+
+    idsToFetch.forEach((id) => {
+      this.http.get<any>(`${this.baseUrl}/api/products/master-catalog/product/${id}`, {
+        params: { organization_id: orgId }
+      }).subscribe({
+        next: (res) => {
+          const productData = res?.data?.data || res?.data || res;
+          if (productData) {
+            this.productMap[id] = productData;
+          }
+          completed++;
+          if (completed >= total) {
+            this.isLoadingProducts = false;
+          }
+        },
+        error: (err) => {
+          console.warn(`Failed to fetch master-catalog product details for ID ${id}:`, err);
+          completed++;
+          if (completed >= total) {
+            this.isLoadingProducts = false;
+          }
+        }
+      });
+    });
+  }
+
+  getProductName(productId: number | string | null | undefined, fallback?: string): string {
+    if (!productId) return fallback || '';
+    const id = Number(productId);
+    if (this.productMap[id]?.name) {
+      return this.productMap[id].name;
+    }
+    if (fallback && !fallback.startsWith('Product #')) {
+      return fallback;
+    }
+    if (this.isLoadingProducts && !this.productMap[id]) {
+      return fallback || `Loading...`;
+    }
+    return fallback || `Product #${id}`;
+  }
+
+  getUniqueProductIds(ids: any[]): number[] {
+    if (!Array.isArray(ids)) return [];
+    return [...new Set(ids.map(Number).filter(id => Number.isFinite(id) && id > 0))];
+  }
 
   openViewModal(promotion: any): void {
     this.promotionToView = promotion;
     this.showViewModal = true;
+    this.loadProductsForPromotion(promotion);
   }
 
   closeViewModal(): void {
     this.showViewModal = false;
     this.promotionToView = null;
+  }
+
+  editFromViewModal(): void {
+    if (!this.promotionToView) return;
+    const promo = this.promotionToView;
+    this.closeViewModal();
+    this.viewPromotion(promo);
+  }
+
+  getUsagePercent(promotion: any): number {
+    if (!promotion?.usage_limit || Number(promotion.usage_limit) <= 0) return 0;
+    const count = Number(promotion.usage_count) || 0;
+    return Math.min(100, Math.round((count / Number(promotion.usage_limit)) * 100));
+  }
+
+  formatTime(timeStr: string): string {
+    if (!timeStr) return '';
+    const parts = timeStr.split(':');
+    if (parts.length < 2) return timeStr;
+
+    let hour = parseInt(parts[0], 10);
+    const minute = parts[1];
+    if (isNaN(hour)) return timeStr;
+
+    const ampm = hour >= 12 ? 'PM' : 'AM';
+    hour = hour % 12;
+    hour = hour ? hour : 12;
+
+    return `${hour}:${minute} ${ampm}`;
+  }
+
+  getPromotionTypeIcon(type: string): string {
+    switch (type) {
+      case 'percentage_discount': return 'fa-percent';
+      case 'fixed_discount': return 'fa-money-bill-wave';
+      case 'buy_x_get_y': return 'fa-cart-plus';
+      case 'happy_hour': return 'fa-clock';
+      case 'bucket_combo': return 'fa-layer-group';
+      default: return 'fa-tag';
+    }
   }
 
   public showPromotionModal: boolean = false;
