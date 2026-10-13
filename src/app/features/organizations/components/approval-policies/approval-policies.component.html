@@ -33,7 +33,7 @@
             <tr *ngFor="let policy of filteredPolicies">
               <td><div class="policy-name"><span class="domain-icon"><i class="fas" [ngClass]="domainFor(policy.domain).icon" aria-hidden="true"></i></span><div><strong>{{ policy.name }}</strong><small>{{ domainFor(policy.domain).name }}</small></div></div></td>
               <td><span class="mode-badge" [class.threshold]="policy.mode === 'threshold'">{{ policy.mode === 'mandatory' ? 'Mandatory' : 'Threshold based' }}</span><small class="rule-text">{{ ruleFor(policy) }}</small></td>
-              <td><span class="reviewer">{{ policy.approver }}</span><small *ngIf="policy.preventSelfApproval">No self-approval</small></td>
+              <td><span class="reviewer">{{ policy.approver }}</span><small>{{ policy.permissionIds.length }} reviewer permission{{ policy.permissionIds.length === 1 ? '' : 's' }}</small><small *ngIf="policy.preventSelfApproval">No self-approval</small></td>
               <td><button type="button" class="status-button" [class.active]="policy.active" [attr.aria-label]="(policy.active ? 'Disable ' : 'Enable ') + policy.name" [attr.aria-pressed]="policy.active" (click)="togglePolicy(policy)"><span></span>{{ policy.active ? 'Active' : 'Inactive' }}</button></td>
               <td><button type="button" class="edit-button" [attr.aria-label]="'Edit ' + policy.name" (click)="openEditor(policy)"><i class="fas fa-pen" aria-hidden="true"></i></button></td>
             </tr>
@@ -85,6 +85,37 @@
           <h2><i class="fas fa-user-check" aria-hidden="true"></i> Reviewer &amp; Controls</h2>
           <div class="editor-fields single-column">
             <label>Reviewer role <span class="required">*</span><select name="approver" [(ngModel)]="model.approver"><option *ngFor="let approver of approvers" [value]="approver">{{ approver }}</option></select></label>
+            <div class="permission-section">
+              <div class="permission-heading">
+                <div><h3>Reviewer permissions <span class="required">*</span></h3><small>Select the permissions that authorize reviewing this policy.</small></div>
+                <button type="button" class="secondary-button" (click)="startPermission()" [disabled]="!!permissionDraft"><i class="fas fa-plus" aria-hidden="true"></i> Create permission</button>
+              </div>
+              <p class="permission-help">Reviewers need the selected role and at least one selected permission. Creating a permission does not assign it to a role.</p>
+              <div *ngIf="permissionsFor(model).length" class="permission-chips">
+                <span *ngFor="let permission of permissionsFor(model)" class="permission-chip">{{ permission.name }}<button type="button" [attr.aria-label]="'Remove ' + permission.name" (click)="togglePermission(permission.id)"><i class="fas fa-times" aria-hidden="true"></i></button></span>
+              </div>
+              <div class="permission-search"><i class="fas fa-search" aria-hidden="true"></i><input type="search" name="permissionSearch" [(ngModel)]="permissionSearch" placeholder="Search permissions by name or code..." aria-label="Search reviewer permissions"></div>
+              <div class="permission-list">
+                <label *ngFor="let permission of filteredPermissions" class="permission-option" [class.selected]="model.permissionIds.includes(permission.id)">
+                  <input type="checkbox" [checked]="model.permissionIds.includes(permission.id)" (change)="togglePermission(permission.id)">
+                  <span><strong>{{ permission.name }}</strong><code>{{ permission.code }}</code><small>{{ permission.description }}</small></span>
+                </label>
+                <p *ngIf="!filteredPermissions.length" class="permission-empty">No matching permissions. Try another search or create a permission.</p>
+              </div>
+              <small class="selection-count">{{ model.permissionIds.length }} permission{{ model.permissionIds.length === 1 ? '' : 's' }} selected</small>
+              <p *ngIf="permissionNotice" class="permission-notice" role="status">{{ permissionNotice }}</p>
+              <section *ngIf="permissionDraft as permission" class="permission-create" aria-labelledby="create-permission-title">
+                <h3 id="create-permission-title"><i class="fas fa-key" aria-hidden="true"></i> Create reviewer permission</h3>
+                <p class="permission-help">The new permission will be added to this sample catalog and selected for your policy.</p>
+                <div class="editor-fields">
+                  <label>Permission name <span class="required">*</span><input type="text" [(ngModel)]="permission.name" [ngModelOptions]="{standalone: true}" placeholder="e.g. Approve high-value purchase orders" maxlength="120"></label>
+                  <label>Permission code <span class="required">*</span><input type="text" [(ngModel)]="permission.code" [ngModelOptions]="{standalone: true}" placeholder="e.g. purchase_orders:approve" maxlength="120"><small>Use a unique domain:action code.</small></label>
+                  <label class="permission-description">Description<textarea [(ngModel)]="permission.description" [ngModelOptions]="{standalone: true}" rows="3" maxlength="500" placeholder="Describe what this permission allows..."></textarea></label>
+                </div>
+                <p *ngIf="permissionError" class="form-error" role="alert">{{ permissionError }}</p>
+                <div class="permission-create-actions"><button type="button" class="secondary-button" (click)="cancelPermission()">Cancel permission</button><button type="button" class="primary-button" (click)="createPermission()">Create &amp; select</button></div>
+              </section>
+            </div>
             <label class="checkbox-option"><input type="checkbox" name="selfApproval" [(ngModel)]="model.preventSelfApproval"><span><strong>Prevent self-approval</strong><small>The requester must be different from the reviewer.</small></span></label>
             <label class="checkbox-option"><input type="checkbox" name="active" [(ngModel)]="model.active"><span><strong>Enable this policy</strong><small>Apply this rule to new requests.</small></span></label>
           </div>
@@ -98,6 +129,7 @@
           <div><dt>Policy name</dt><dd>{{ model.name || 'Untitled policy' }}</dd></div>
           <div><dt>Domain</dt><dd>{{ domainFor(model.domain).name }}</dd></div>
           <div><dt>Reviewer</dt><dd>{{ model.approver }}</dd></div>
+          <div><dt>Reviewer permissions · match any</dt><dd><span *ngFor="let permission of permissionsFor(model)" class="preview-permission">{{ permission.name }}<code>{{ permission.code }}</code></span><span *ngIf="!model.permissionIds.length" class="unselected-permission">Select a reviewer permission</span></dd></div>
           <div><dt>Status</dt><dd>{{ model.active ? 'Active' : 'Inactive' }}</dd></div>
         </dl>
         <div class="rule-preview"><strong>Approval rule</strong><p>{{ ruleFor(model) }}.</p><small *ngIf="model.preventSelfApproval">Self-approval is not permitted.</small></div>

@@ -205,11 +205,12 @@
               <div>
                 <label class="block text-xs font-medium text-gray-600 mb-1.5">{{'Parent Menu' | translate}} <span class="text-red-400">*</span></label>
                 <select [(ngModel)]="form.menu_id" [disabled]="currentView === 'edit'"
+                  (ngModelChange)="onParentMenuChange($event)"
                   class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-opacity-50 bg-white text-gray-700 cursor-pointer disabled:bg-gray-50 disabled:text-gray-400">
-                  <option [value]="null">
+                  <option [ngValue]="null">
                     {{ 'Select Parent Menu' | translate }}
                   </option>
-                  <option *ngFor="let menu of parentMenus" [value]="menu.id">
+                  <option *ngFor="let menu of parentMenus" [ngValue]="menu.id">
                     {{ menu.name }}
                   </option>
                 </select>
