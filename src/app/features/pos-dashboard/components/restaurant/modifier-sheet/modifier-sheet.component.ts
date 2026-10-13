@@ -220,7 +220,15 @@ export class ModifierSheetComponent implements OnChanges {
   }
 
   get basePriceNumber(): number {
-    return this.item ? parseFloat(this.item.base_price) || 0 : 0;
+    if (!this.item) return 0;
+    const basePrice = Number(this.item.base_price) || 0;
+    const effectivePrice = Number(this.item.effective_price);
+    if (Number.isFinite(effectivePrice) && effectivePrice > 0 &&
+        (this.item.has_promotion || effectivePrice < basePrice)) return effectivePrice;
+    const promoPrice = Number(this.item.promo_price);
+    if (Number.isFinite(promoPrice) && promoPrice > 0 &&
+        (this.item.has_promotion || promoPrice < basePrice)) return promoPrice;
+    return basePrice;
   }
 
   get modifiersTotal(): number {

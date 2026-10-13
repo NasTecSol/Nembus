@@ -72,6 +72,14 @@ export interface MenuItem {
   description?: string;
   image_url?: string;
   base_price: string;
+  promo_price?: number | string | null;
+  effective_price?: number | string | null;
+  has_promotion?: boolean;
+  promotion_name?: string | null;
+  discount_percent?: number | string | null;
+  promo_min_quantity?: number | string | null;
+  price_list_id?: number | null;
+  price_list?: { id?: number | null; [key: string]: any } | null;
   menu_category_id: number;
   store_id: number;
   is_active: boolean;
