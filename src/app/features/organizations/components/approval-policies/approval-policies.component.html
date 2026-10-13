@@ -1,0 +1,108 @@
+<section class="policy-page animate-fade-in">
+  <div *ngIf="!draft" class="page-heading">
+    <div>
+      <p class="eyebrow">Organization Policy</p>
+      <h1>Approval Policies</h1>
+      <p class="subtitle">Set the rules for when sensitive actions need a second pair of eyes.</p>
+    </div>
+    <button class="primary-button" type="button" (click)="openEditor()"><i class="fas fa-plus" aria-hidden="true"></i> Create policy</button>
+  </div>
+
+  <div class="preview-banner"><i class="fas fa-info-circle" aria-hidden="true"></i><span><strong>Sample data preview.</strong> Changes stay on this screen and reset when you leave. Live approvals are not connected yet.</span></div>
+  <div *ngIf="notice" class="notice" role="status"><span>{{ notice }}</span><button type="button" aria-label="Dismiss notification" (click)="notice = ''"><i class="fas fa-times" aria-hidden="true"></i></button></div>
+
+  <ng-container *ngIf="!draft">
+  <div class="summary-grid">
+    <article class="summary-card"><span class="metric-icon accent"><i class="fas fa-shield-alt" aria-hidden="true"></i></span><div><span class="metric-label">Active policies</span><strong>{{ activeCount }}</strong><small>Across {{ domains.length }} supported domains</small></div></article>
+    <article class="summary-card"><span class="metric-icon purple"><i class="fas fa-user-check" aria-hidden="true"></i></span><div><span class="metric-label">Mandatory review</span><strong>{{ mandatoryCount }}</strong><small>Approval required for every request</small></div></article>
+    <article class="summary-card"><span class="metric-icon amber"><i class="fas fa-sliders-h" aria-hidden="true"></i></span><div><span class="metric-label">Threshold rules</span><strong>{{ thresholdCount }}</strong><small>Review when a configured limit is met</small></div></article>
+  </div>
+
+  <div class="content-grid">
+    <div class="policy-panel">
+      <div class="panel-heading"><div><h2>Policy library</h2><p>Manage review rules across your organization.</p></div><span class="count-badge">{{ policies.length }} policies</span></div>
+      <div class="filters">
+        <div class="search-field"><i class="fas fa-search" aria-hidden="true"></i><input type="search" aria-label="Search policies" placeholder="Search policies or reviewers..." [(ngModel)]="search"></div>
+        <select aria-label="Filter by domain" [(ngModel)]="domainFilter"><option value="">All domains</option><option *ngFor="let domain of domains" [value]="domain.code">{{ domain.name }}</option></select>
+        <select aria-label="Filter by status" [(ngModel)]="statusFilter"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Policy / domain</th><th>Approval rule</th><th>Reviewer</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let policy of filteredPolicies">
+              <td><div class="policy-name"><span class="domain-icon"><i class="fas" [ngClass]="domainFor(policy.domain).icon" aria-hidden="true"></i></span><div><strong>{{ policy.name }}</strong><small>{{ domainFor(policy.domain).name }}</small></div></div></td>
+              <td><span class="mode-badge" [class.threshold]="policy.mode === 'threshold'">{{ policy.mode === 'mandatory' ? 'Mandatory' : 'Threshold based' }}</span><small class="rule-text">{{ ruleFor(policy) }}</small></td>
+              <td><span class="reviewer">{{ policy.approver }}</span><small *ngIf="policy.preventSelfApproval">No self-approval</small></td>
+              <td><button type="button" class="status-button" [class.active]="policy.active" [attr.aria-label]="(policy.active ? 'Disable ' : 'Enable ') + policy.name" [attr.aria-pressed]="policy.active" (click)="togglePolicy(policy)"><span></span>{{ policy.active ? 'Active' : 'Inactive' }}</button></td>
+              <td><button type="button" class="edit-button" [attr.aria-label]="'Edit ' + policy.name" (click)="openEditor(policy)"><i class="fas fa-pen" aria-hidden="true"></i></button></td>
+            </tr>
+            <tr *ngIf="!filteredPolicies.length"><td colspan="5" class="empty-state"><i class="fas fa-search" aria-hidden="true"></i><h3>No policies found</h3><p>Try a different search or clear your filters.</p><button class="secondary-button" type="button" (click)="clearFilters()">Clear filters</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-footer">Showing {{ filteredPolicies.length }} of {{ policies.length }} policies <span>Organization-wide rules</span></div>
+    </div>
+    <aside class="workflow-panel">
+      <span class="workflow-icon"><i class="fas fa-shield-alt" aria-hidden="true"></i></span>
+      <h2>Review before action</h2><p>Keep operational changes under control with a consistent approval process.</p>
+      <ol class="workflow-steps"><li><span>1</span><div><strong>Propose</strong><p>Staff submit a change for review.</p></div></li><li><span>2</span><div><strong>Review</strong><p>The assigned reviewer approves or rejects it.</p></div></li><li><span>3</span><div><strong>Apply</strong><p>Approved changes take effect; rejected changes leave live data untouched.</p></div></li></ol>
+      <div class="workflow-note"><i class="fas fa-layer-group" aria-hidden="true"></i><p>One policy framework for transfers, purchasing, receipts, pricing, and overselling.</p></div>
+    </aside>
+  </div>
+
+  </ng-container>
+
+  <form *ngIf="draft as model" (ngSubmit)="savePolicy()" class="policy-editor">
+    <div class="page-heading">
+      <div>
+        <button type="button" class="back-button" (click)="closeEditor()"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to approval policies</button>
+        <h1>{{ model.id ? 'Edit Policy' : 'Create Policy' }}</h1>
+        <p class="subtitle">Configure approval rules and reviewer responsibilities for your organization.</p>
+      </div>
+      <div class="editor-actions">
+        <button type="button" class="secondary-button" (click)="closeEditor()">Cancel</button>
+        <button type="submit" class="primary-button">{{ model.id ? 'Update policy' : 'Save policy' }}</button>
+      </div>
+    </div>
+    <div class="editor-grid">
+      <div class="editor-sections">
+        <section class="editor-card">
+          <h2><i class="fas fa-info-circle" aria-hidden="true"></i> General Information</h2>
+          <div class="editor-fields">
+            <label>Policy name <span class="required">*</span><input name="name" type="text" [(ngModel)]="model.name" placeholder="e.g. Purchase order spending limit" required maxlength="120"></label>
+            <label>Domain <span class="required">*</span><select name="domain" [(ngModel)]="model.domain" (ngModelChange)="model.threshold = 0"><option *ngFor="let domain of domains" [value]="domain.code">{{ domain.name }}</option></select><small>{{ domainFor(model.domain).description }}</small></label>
+          </div>
+        </section>
+        <section class="editor-card">
+          <h2><i class="fas fa-sliders-h" aria-hidden="true"></i> Approval Rules</h2>
+          <div class="editor-fields single-column">
+            <fieldset><legend>When is approval required?</legend><div class="mode-grid"><label class="mode-option" [class.selected]="model.mode === 'mandatory'"><input type="radio" name="mode" value="mandatory" [(ngModel)]="model.mode"><span><strong>Every request</strong><small>Require review for all actions in this domain.</small></span></label><label class="mode-option" [class.selected]="model.mode === 'threshold'"><input type="radio" name="mode" value="threshold" [(ngModel)]="model.mode"><span><strong>When a threshold is met</strong><small>Allow actions below the configured limit.</small></span></label></div></fieldset>
+            <label *ngIf="model.mode === 'threshold'">{{ domainFor(model.domain).thresholdLabel }} <span class="required">*</span><div class="threshold-input"><input name="threshold" type="number" [(ngModel)]="model.threshold" min="0" step="any" required><span>{{ domainFor(model.domain).unit }}</span></div></label>
+          </div>
+        </section>
+        <section class="editor-card">
+          <h2><i class="fas fa-user-check" aria-hidden="true"></i> Reviewer &amp; Controls</h2>
+          <div class="editor-fields single-column">
+            <label>Reviewer role <span class="required">*</span><select name="approver" [(ngModel)]="model.approver"><option *ngFor="let approver of approvers" [value]="approver">{{ approver }}</option></select></label>
+            <label class="checkbox-option"><input type="checkbox" name="selfApproval" [(ngModel)]="model.preventSelfApproval"><span><strong>Prevent self-approval</strong><small>The requester must be different from the reviewer.</small></span></label>
+            <label class="checkbox-option"><input type="checkbox" name="active" [(ngModel)]="model.active"><span><strong>Enable this policy</strong><small>Apply this rule to new requests.</small></span></label>
+          </div>
+        </section>
+        <p *ngIf="formError" class="form-error" role="alert">{{ formError }}</p>
+      </div>
+      <aside class="editor-card preview-card">
+        <h2><i class="fas fa-shield-alt" aria-hidden="true"></i> Policy Preview</h2>
+        <p class="preview-description">Review how this policy will apply before saving.</p>
+        <dl class="preview-details">
+          <div><dt>Policy name</dt><dd>{{ model.name || 'Untitled policy' }}</dd></div>
+          <div><dt>Domain</dt><dd>{{ domainFor(model.domain).name }}</dd></div>
+          <div><dt>Reviewer</dt><dd>{{ model.approver }}</dd></div>
+          <div><dt>Status</dt><dd>{{ model.active ? 'Active' : 'Inactive' }}</dd></div>
+        </dl>
+        <div class="rule-preview"><strong>Approval rule</strong><p>{{ ruleFor(model) }}.</p><small *ngIf="model.preventSelfApproval">Self-approval is not permitted.</small></div>
+        <div class="outcome-note"><strong>After approval</strong><p>{{ domainFor(model.domain).outcome }}</p></div>
+      </aside>
+    </div>
+  </form>
+</section>
