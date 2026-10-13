@@ -107,19 +107,31 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
         discountPercentage: cart?.discount || restOrder?.discountPercentage || 0,
         customer: restOrder?.customer || cart?.customer,
         
-        items: (cart?.items || []).map((i: any) => ({
-          id: i.id,
-          menuItemId: i.menuItemId || i.id,
-          name: i.name,
-          basePrice: i.price,
-          quantity: i.quantity,
-          unitPrice: i.price,
-          subtotal: i.price * i.quantity,
-          selectedModifiers: i.selectedModifiers || [],
-          selectedComboComponents: i.selectedComboComponents || [],
-          notes: i.notes || '',
-          cartItemId: i.cartItemId
-        })),
+        items: (cart?.items || []).map((i: any) => {
+          const restaurantItem = (restOrder?.items || []).find((ri: RestaurantCartItem) =>
+            (ri.cartItemId && i.cartItemId && String(ri.cartItemId) === String(i.cartItemId)) ||
+            String(ri.id) === String(i.id)
+          );
+          const useRestaurantPromotionPrice = !!restaurantItem?.isPromotional;
+          const unitPrice = useRestaurantPromotionPrice ? restaurantItem!.unitPrice : i.price;
+          return {
+            id: i.id,
+            menuItemId: i.menuItemId || i.id,
+            name: i.name,
+            basePrice: useRestaurantPromotionPrice ? restaurantItem!.basePrice : (i.basePrice ?? i.price),
+            priceListId: i.priceListId ?? restaurantItem?.priceListId,
+            isPromotional: restaurantItem?.isPromotional ?? i.isPromotional,
+            promotionName: restaurantItem?.promotionName ?? i.promotionName,
+            discountPercent: restaurantItem?.discountPercent ?? i.discountPercent,
+            quantity: i.quantity,
+            unitPrice,
+            subtotal: useRestaurantPromotionPrice ? restaurantItem!.subtotal : unitPrice * i.quantity,
+            selectedModifiers: i.selectedModifiers || [],
+            selectedComboComponents: i.selectedComboComponents || [],
+            notes: i.notes || '',
+            cartItemId: i.cartItemId
+          };
+        }),
         subTotal: cart?.subTotal || 0,
         taxAmount: cart?.taxAmount || 0,
         totalAmount: cart?.totalAmount || 0,

@@ -152,6 +152,8 @@ export class RestaurantMenuComponent implements OnInit {
       }
     }
 
+    cartItem.priceListId = cartItem.priceListId || this.resolvePriceListId(itemObj);
+
     // Check if identical item already exists in current order/cart
     const currentOrder = this.store.selectSnapshot(RestaurantOrderState.selectOrder);
     const existingRestaurantItem = currentOrder?.items?.find(i =>
@@ -202,7 +204,11 @@ export class RestaurantMenuComponent implements OnInit {
         selectedModifiers: cartItem.selectedModifiers,
         selectedComboComponents: cartItem.selectedComboComponents,
         notes: cartItem.notes,
-        menuItemId: cartItem.menuItemId
+        menuItemId: cartItem.menuItemId,
+        priceListId: cartItem.priceListId,
+        isPromotional: cartItem.isPromotional,
+        promotionName: cartItem.promotionName,
+        discountPercent: cartItem.discountPercent
       }));
 
       this.cartUIService.showCart();
@@ -218,7 +224,7 @@ export class RestaurantMenuComponent implements OnInit {
           product_id: productId,
           quantity: cartItem.quantity,
           uom_id: 1,
-          price_list_id: 1
+          price_list_id: cartItem.priceListId
         });
       } catch (err: any) {
         console.error('❌ Failed to add item to cart API:', err);
@@ -244,7 +250,11 @@ export class RestaurantMenuComponent implements OnInit {
       selectedModifiers: finalCartItem.selectedModifiers,
       selectedComboComponents: finalCartItem.selectedComboComponents,
       notes: finalCartItem.notes,
-      menuItemId: finalCartItem.menuItemId
+      menuItemId: finalCartItem.menuItemId,
+      priceListId: finalCartItem.priceListId,
+      isPromotional: finalCartItem.isPromotional,
+      promotionName: finalCartItem.promotionName,
+      discountPercent: finalCartItem.discountPercent
     }));
 
     // Auto-open cart sidebar on item addition
@@ -262,16 +272,21 @@ export class RestaurantMenuComponent implements OnInit {
 
     const itemId = item.id ?? item.menu_item_id;
     const itemName = item.name || item.item_name || item.short_name || 'Item';
-    const basePrice = typeof item.base_price === 'number' ? item.base_price : parseFloat(item.base_price) || 0;
+    const basePrice = this.getBasePrice(item);
+    const unitPrice = this.getEffectivePrice(item);
 
     const cartItem: RestaurantCartItem = {
       id: `${itemId}-${Date.now()}`,
       menuItemId: itemId,
       name: itemName,
       basePrice,
+      priceListId: this.resolvePriceListId(item),
+      isPromotional: this.hasPromotion(item),
+      promotionName: item.promotion_name || null,
+      discountPercent: item.discount_percent ?? null,
       quantity: 1,
-      unitPrice: basePrice,
-      subtotal: basePrice,
+      unitPrice,
+      subtotal: unitPrice,
       selectedModifiers: [],
       notes: ''
     };
@@ -322,7 +337,11 @@ export class RestaurantMenuComponent implements OnInit {
       id: `${itemId}-${Date.now()}`,
       menuItemId: itemId,
       name: itemName,
-      basePrice: parseFloat(event.item.base_price) || 0,
+      basePrice: this.getBasePrice(event.item),
+      priceListId: this.resolvePriceListId(event.item),
+      isPromotional: this.hasPromotion(event.item),
+      promotionName: event.item.promotion_name || null,
+      discountPercent: event.item.discount_percent ?? null,
       quantity: event.quantity,
       unitPrice: event.unitPrice,
       subtotal: event.subtotal,
@@ -357,6 +376,46 @@ export class RestaurantMenuComponent implements OnInit {
 
   backToTables(): void {
     this.router.navigate(['/dashboard/restaurant-tables']);
+  }
+
+  getBasePrice(item: MenuItem | null | undefined): number {
+    const price = Number(item?.base_price);
+    return Number.isFinite(price) && price >= 0 ? price : 0;
+  }
+
+  getEffectivePrice(item: MenuItem | null | undefined): number {
+    const basePrice = this.getBasePrice(item);
+    const effectivePrice = Number(item?.effective_price);
+    const promoPrice = Number(item?.promo_price);
+    if (this.hasPromotion(item)) {
+      if (Number.isFinite(effectivePrice) && effectivePrice > 0) return effectivePrice;
+      if (Number.isFinite(promoPrice) && promoPrice > 0) return promoPrice;
+    }
+    return basePrice;
+  }
+
+  hasPromotion(item: MenuItem | null | undefined): boolean {
+    if (!item) return false;
+    const basePrice = this.getBasePrice(item);
+    const effectivePrice = Number(item.effective_price);
+    const promoPrice = Number(item.promo_price);
+    return item.has_promotion === true ||
+      (Number.isFinite(effectivePrice) && effectivePrice > 0 && effectivePrice < basePrice) ||
+      (Number.isFinite(promoPrice) && promoPrice > 0 && promoPrice < basePrice);
+  }
+
+  private resolvePriceListId(item: any): number {
+    const explicitId = Number(item?.price_list_id ?? item?.price_list?.id);
+    if (Number.isInteger(explicitId) && explicitId > 0) return explicitId;
+
+    const activeId = Number(this.storeService.getCurrentActivePriceList()?.id);
+    if (Number.isInteger(activeId) && activeId > 0) return activeId;
+
+    const priceLists = this.storeService.getStoreData()?.metadata?.price_lists || [];
+    const activeLists = Array.isArray(priceLists) ? priceLists.filter((list: any) => list?.is_active !== false) : [];
+    const defaultList = activeLists.find((list: any) => list?.is_default);
+    const fallbackId = Number(defaultList?.id ?? activeLists[0]?.id);
+    return Number.isInteger(fallbackId) && fallbackId > 0 ? fallbackId : 1;
   }
 
   formatAmount(amount: number | string | null | undefined): string {

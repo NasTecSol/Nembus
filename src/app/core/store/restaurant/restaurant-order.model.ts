@@ -22,6 +22,10 @@ export interface RestaurantCartItem {
   menuItemId: number;
   name: string;
   basePrice: number;
+  priceListId?: number;
+  isPromotional?: boolean;
+  promotionName?: string | null;
+  discountPercent?: string | number | null;
   quantity: number;
   unitPrice: number; // basePrice + modifiers total
   subtotal: number; // unitPrice * quantity

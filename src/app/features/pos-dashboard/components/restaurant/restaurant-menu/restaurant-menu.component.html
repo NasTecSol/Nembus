@@ -92,6 +92,9 @@
               ⏱️ <bdi>{{ item.preparation_time_min || 15 }} {{ 'POS.RESTAURANT.MINS' | translate }}</bdi>
             </span>
             <span *ngIf="!item.is_available" class="text-rose-600 font-bold">{{ 'POS.RESTAURANT.SOLD_OUT' | translate }}</span>
+            <span *ngIf="hasPromotion(item)" class="rounded bg-rose-50 px-2 py-0.5 font-bold text-rose-600">
+              {{ item.discount_percent || item.promotion_name || 'Offer' }}
+            </span>
           </div>
 
           <!-- Item Name & Description -->
@@ -106,9 +109,14 @@
 
           <!-- Price & Add Button -->
           <div class="flex items-center justify-between pt-3 mt-2 border-t border-gray-100">
-            <span class="text-base font-extrabold text-primary">
-              <bdi>{{ formatAmount(item.base_price) }}</bdi>
-            </span>
+            <div class="flex flex-col">
+              <span *ngIf="hasPromotion(item)" class="text-[10px] font-semibold text-gray-400 line-through">
+                <bdi>{{ formatAmount(item.base_price) }}</bdi>
+              </span>
+              <span class="text-base font-extrabold text-primary">
+                <bdi>{{ formatAmount(getEffectivePrice(item)) }}</bdi>
+              </span>
+            </div>
 
             <div class="w-8 h-8 rounded-xl bg-primary text-white group-hover:bg-primary/90 flex items-center justify-center font-bold text-sm shadow-sm transition-all">
               +
