@@ -362,6 +362,31 @@
 
       <div class="po-summary">
         <h3><i class="fa fa-file-invoice"></i> {{ "PURCHASING.ORDER_SUMMARY" | translate }}</h3>
+
+        <!-- Supplier Contract Applied Banner -->
+        @if (appliedOrderContract) {
+          <div class="p-3 mb-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-2.5">
+            <i class="fa fa-file-contract text-emerald-400 mt-0.5 text-sm"></i>
+            <div class="text-xs">
+              <div class="font-bold text-emerald-300">
+                <i class="fa fa-check-circle mr-1"></i>
+                {{ "PURCHASE_ORDERS.CONTRACT_APPLIED_TITLE" | translate }}: {{ getContractAppliedText() }}
+              </div>
+              <div class="text-emerald-400/80 text-[11px] mt-0.5" *ngIf="appliedOrderContract.notes">
+                {{ appliedOrderContract.notes }}
+              </div>
+            </div>
+          </div>
+        } @else if (nextTierContract && remainingToUnlockThreshold > 0 && subtotal > 0) {
+          <!-- Progress Badge to Unlock Discount -->
+          <div class="p-2.5 mb-3 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center gap-2">
+            <i class="fa fa-bullhorn text-blue-400 text-xs"></i>
+            <div class="text-[11px] text-blue-300">
+              {{ "PURCHASE_ORDERS.ORDER_CONTRACT_PROGRESS" | translate:{ remaining: (remainingToUnlockThreshold | number:'1.2-2'), discount: getContractDiscountText(nextTierContract) } }}
+            </div>
+          </div>
+        }
+
         <div class="po-summary-row">
           <span>{{ "PURCHASING.SUBTOTAL_ITEMS" | translate:{ count: lines.length } }}</span>
           <strong>{{ subtotal | number: "1.2-2" }}</strong>
@@ -370,6 +395,15 @@
           <div class="po-summary-row text-emerald-400">
             <span>{{ "PURCHASE_ORDERS.TOTAL_DISCOUNT" | translate }}</span>
             <strong>-{{ discountTotal | number: "1.2-2" }}</strong>
+          </div>
+        }
+        @if (orderContractDiscount > 0) {
+          <div class="po-summary-row text-emerald-400">
+            <span class="flex items-center gap-1.5 font-semibold">
+              <i class="fa fa-file-contract text-xs"></i>
+              {{ "PURCHASE_ORDERS.ORDER_THRESHOLD_DISCOUNT" | translate }}
+            </span>
+            <strong>-{{ orderContractDiscount | number: "1.2-2" }}</strong>
           </div>
         }
         <div class="po-summary-row">

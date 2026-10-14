@@ -24,6 +24,8 @@ interface PriceContract {
   id: number;
   organization_id: number;
   partner_id: number;
+  contract_type?: 'ITEM' | 'ORDER_TOTAL' | string;
+  min_order_amount?: number | null;
   product_id: number;
   product_variant_id: number | null;
   uom_id?: number | null;
@@ -277,8 +279,12 @@ export class PriceContractComponent implements OnInit {
         next: (response) => {
           const raw = Array.isArray(response.data) ? response.data : (Array.isArray(response) ? response : []);
           this.priceContracts = raw.map((c: any) => {
+            const isOrderTotal = c.contract_type === 'ORDER_TOTAL' || (!c.product_id && c.product_id !== 0);
             return {
               ...c,
+              contract_type: isOrderTotal ? 'ORDER_TOTAL' : (c.contract_type || 'ITEM'),
+              min_order_amount: Number(c.min_order_amount) || 0,
+              product_name: isOrderTotal ? 'All Products (Order Total Threshold)' : (c.product_name || 'Item'),
               uom_id: c.uom_id ? Number(c.uom_id) : null,
               uom_name: c.uom_name || c.uom_code || null,
               uom_code: c.uom_code || c.uom_name || null

@@ -112,6 +112,8 @@ export class AddPriceContractComponent implements OnInit {
   getEmptyFormModel(): any {
     return {
       id: null, // null means new
+      contractType: 'ITEM', // 'ITEM' | 'ORDER_TOTAL'
+      minOrderAmount: 0,
       productId: undefined,
       productName: '',
       sku: '',
@@ -178,20 +180,23 @@ export class AddPriceContractComponent implements OnInit {
           const val = isFixed
             ? (c.discount_amount ?? 0)
             : (c.discount_percentage ?? 0);
+          const isOrderTotal = c.contract_type === 'ORDER_TOTAL' || (!c.product_id && c.product_id !== 0);
           return {
             id: c.id,
+            contractType: isOrderTotal ? 'ORDER_TOTAL' : 'ITEM',
+            minOrderAmount: Number(c.min_order_amount) || 0,
             productId: c.product_id,
-            productName: c.product_name,
-            sku: c.product_sku,
+            productName: isOrderTotal ? 'All Products (Order Total Threshold)' : (c.product_name || ''),
+            sku: c.product_sku || '',
             variantId: c.product_variant_id,
-            variant: c.variant_name || 'Base',
+            variant: c.variant_name || (isOrderTotal ? '-' : 'Base'),
             uomId: c.uom_id ? Number(c.uom_id) : null,
             uomName: c.uom_name || c.uom_code || '',
             uomCode: c.uom_code || c.uom_name || '',
-            contractPrice: c.contract_price,
+            contractPrice: isOrderTotal ? 0 : c.contract_price,
             discountType: isFixed ? 'fixed' : 'percentage',
             discountPct: Number(val) || 0,
-            minQty: c.min_quantity,
+            minQty: c.min_quantity || 1,
             validFrom: c.valid_from ? c.valid_from.split('T')[0] : '',
             validTo: c.valid_to ? c.valid_to.split('T')[0] : '',
             validityNote: c.notes || '',
@@ -368,21 +373,58 @@ export class AddPriceContractComponent implements OnInit {
     }
   }
 
+  setContractType(type: 'ITEM' | 'ORDER_TOTAL'): void {
+    if (this.formModel.contractType === type) return;
+    this.formModel.contractType = type;
+    if (type === 'ORDER_TOTAL') {
+      this.clearProductSelection();
+      this.formModel.contractPrice = 0;
+      this.formModel.minQty = 1;
+    } else {
+      this.formModel.contractPrice = null;
+      this.formModel.minOrderAmount = 0;
+    }
+  }
+
   addToList(): void {
-    if (!this.formModel.productId) {
-      this.toasty.error('Please select a product');
-      return;
+    const isOrderTotal = this.formModel.contractType === 'ORDER_TOTAL';
+    if (isOrderTotal) {
+      if (!this.formModel.minOrderAmount || Number(this.formModel.minOrderAmount) <= 0) {
+        this.toasty.error('Please enter a minimum order spend amount');
+        return;
+      }
+      if (Number(this.formModel.discountPct || 0) <= 0) {
+        this.toasty.error('Please enter a discount value');
+        return;
+      }
+    } else {
+      if (!this.formModel.productId) {
+        this.toasty.error('Please select a product');
+        return;
+      }
+      if (this.formModel.contractPrice === null || this.formModel.contractPrice === undefined) {
+        this.toasty.error('Please enter a contract price');
+        return;
+      }
     }
-    if (this.formModel.contractPrice === null || this.formModel.contractPrice === undefined) {
-      this.toasty.error('Please enter a contract price');
-      return;
-    }
+
     if (!this.formModel.validFrom || !this.formModel.validTo) {
       this.toasty.error('Please select validity dates');
       return;
     }
 
     const itemToSave = { ...this.formModel };
+    if (isOrderTotal) {
+      itemToSave.productId = null;
+      itemToSave.productName = 'All Products (Order Total Threshold)';
+      itemToSave.sku = '';
+      itemToSave.variantId = null;
+      itemToSave.variant = '';
+      itemToSave.uomId = null;
+      itemToSave.uomName = '';
+      itemToSave.uomCode = '';
+      itemToSave.contractPrice = 0;
+    }
 
     if (this.editingIndex >= 0) {
       this.pendingContracts[this.editingIndex] = itemToSave;
@@ -397,14 +439,19 @@ export class AddPriceContractComponent implements OnInit {
   editListItem(index: number): void {
     this.editingIndex = index;
     this.formModel = { ...this.pendingContracts[index] };
+    this.formModel.contractType = this.formModel.contractType || (this.formModel.productId ? 'ITEM' : 'ORDER_TOTAL');
     this.formModel.variantId = this.formModel.variantId ? Number(this.formModel.variantId) : null;
     this.formModel.uomId = this.formModel.uomId ? Number(this.formModel.uomId) : null;
-    this.productSearchTerm = `${this.formModel.productName} (${this.formModel.sku})`;
-
-    // Attempt to load variants and UOMs for the selected product from its prices
-    const found = this.productsList.find((p: any) => p.id === this.formModel.productId || p.product_id === this.formModel.productId);
-    this.availableVariants = found?.variants || [];
-    this.availableUoms = found ? this.extractUomsForProduct(found, this.formModel.variantId) : [];
+    if (this.formModel.contractType === 'ITEM') {
+      this.productSearchTerm = `${this.formModel.productName} (${this.formModel.sku})`;
+      const found = this.productsList.find((p: any) => p.id === this.formModel.productId || p.product_id === this.formModel.productId);
+      this.availableVariants = found?.variants || [];
+      this.availableUoms = found ? this.extractUomsForProduct(found, this.formModel.variantId) : [];
+    } else {
+      this.productSearchTerm = '';
+      this.availableVariants = [];
+      this.availableUoms = [];
+    }
   }
 
   removeListItem(index: number): void {
@@ -441,7 +488,7 @@ export class AddPriceContractComponent implements OnInit {
       return;
     }
     if (this.pendingContracts.length === 0 && this.deletedContractIds.length === 0) {
-      this.toasty.error('Please add at least one product contract');
+      this.toasty.error('Please add at least one contract');
       return;
     }
 
@@ -464,26 +511,29 @@ export class AddPriceContractComponent implements OnInit {
     for (const item of this.pendingContracts) {
       const discountVal = Number(item.discountPct) || 0;
       const isFixed = item.discountType === 'fixed';
+      const isOrderTotal = item.contractType === 'ORDER_TOTAL';
 
       const payload: any = {
         organization_id: orgId,
         partner_id: this.partnerId,
-        product_id: item.productId,
-        product_variant_id: item.variantId ? item.variantId : null,
-        uom_id: item.uomId ? Number(item.uomId) : null,
-        contract_price: Number(item.contractPrice),
+        product_id: isOrderTotal ? null : (item.productId ? Number(item.productId) : null),
+        product_variant_id: isOrderTotal ? null : (item.variantId ? Number(item.variantId) : null),
+        uom_id: isOrderTotal ? null : (item.uomId ? Number(item.uomId) : null),
+        contract_type: isOrderTotal ? 'ORDER_TOTAL' : 'ITEM',
+        min_order_amount: isOrderTotal ? Number(item.minOrderAmount) || 0.00 : 0.00,
+        contract_price: isOrderTotal ? 0.00 : (Number(item.contractPrice) || 0.00),
         discount_type: isFixed ? 'fixed' : 'percentage',
-        min_quantity: Number(item.minQty) || 1,
+        discount_percentage: !isFixed ? discountVal : 0.00,
+        discount_amount: isFixed ? discountVal : 0.00,
+        min_quantity: Number(item.minQty) || 1.00,
         valid_from: item.validFrom,
         valid_to: item.validTo,
         is_active: item.status === 'ACTIVE' || item.status === 'EXPIRING',
         notes: item.validityNote || ''
       };
 
-      if (isFixed) {
-        payload.discount_amount = discountVal;
-      } else {
-        payload.discount_percentage = discountVal;
+      if (!isOrderTotal && !isFixed && item.contractPrice) {
+        payload.discount_amount = Number(((Number(item.contractPrice) * discountVal) / 100).toFixed(2));
       }
 
       if (item.id) {
