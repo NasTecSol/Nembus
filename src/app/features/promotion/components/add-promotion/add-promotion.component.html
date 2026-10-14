@@ -349,13 +349,18 @@
                 <div
                   *ngFor="let item of bucketItems"
                   class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-light2/50 text-xs">
-                  <span class="font-medium text-primary truncate max-w-[200px]">
+                  <span class="font-medium text-primary truncate max-w-[190px]">
                     <span class="font-bold text-selectedobj">{{ item.quantity }} ×</span>
                     {{ item.product_name }}
                     <small *ngIf="item.base_uom_name" class="text-gray-border">({{ item.base_uom_name }})</small>
                     <small *ngIf="item.variant_name" class="text-gray-border">({{ item.variant_name }})</small>
                   </span>
-                  <i class="fa-solid fa-check text-emerald text-[11px]"></i>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span *ngIf="getBucketItemBasePrice(item)" class="text-[11px] font-semibold text-primary">
+                      {{ getBucketItemBasePrice(item) }} SAR
+                    </span>
+                    <i class="fa-solid fa-check text-emerald text-[11px]"></i>
+                  </div>
                 </div>
               </div>
 
@@ -479,7 +484,7 @@
           <button
             *ngFor="let type of promotionTypes"
             type="button"
-            (click)="selectedType = type.value"
+            (click)="onSelectPromotionType(type.value)"
             class="border-2 rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer transition-all duration-300 relative group"
             [ngClass]="selectedType === type.value
               ? 'border-selectedobj bg-selectedobj/5 ring-4 ring-selectedobj/10 shadow-md'
@@ -810,19 +815,29 @@
           </p>
 
           <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end bg-white p-5 rounded-xl border border-gray-light2/80 shadow-sm mb-6">
-            <div class="md:col-span-5 relative">
+            <div class="md:col-span-5 relative bucket-search-container">
               <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
                 {{ 'CREATE_PROMOTION.PRODUCT_NAME' | translate }}
                 <span class="text-red-500 ml-1">*</span>
               </label>
 
-              <div class="relative">
+              <div class="relative flex items-center">
                 <input
                   type="text"
                   [placeholder]="'CREATE_PROMOTION.SEARCH_PRODUCT' | translate"
                   [(ngModel)]="bucketSearchText"
                   (input)="filterBucketProducts()"
-                  class="w-full px-5 py-3 pr-10 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+                  (focus)="onFocusBucketSearch()"
+                  (keydown)="onSearchKeydown($event, 'bucket')"
+                  class="w-full px-5 py-3 pr-14 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+
+                <button
+                  *ngIf="bucketSearchText"
+                  type="button"
+                  (click)="clearBucketProduct()"
+                  class="absolute right-8 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-gray-border hover:text-red-500 hover:bg-gray-100 transition-colors">
+                  <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
 
                 <div *ngIf="isLoadingBucketSearch" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-selectedobj pointer-events-none">
                   <i class="fa-solid fa-circle-notch fa-spin text-sm"></i>
@@ -831,24 +846,46 @@
 
               <div
                 *ngIf="bucketFilteredProducts.length"
-                class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-light2 rounded-xl shadow-lg z-50 max-h-48 overflow-y-auto">
+                class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-light2 rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto divide-y divide-gray-100">
                 <div
-                  *ngFor="let product of bucketFilteredProducts"
+                  *ngFor="let product of bucketFilteredProducts; let idx = index"
                   (click)="selectBucketProduct(product)"
-                  class="px-4 py-2.5 hover:bg-gray-light3 cursor-pointer text-sm flex items-center justify-between border-b border-gray-100 last:border-b-0">
+                  [ngClass]="{'bg-selectedobj/10': activeBucketIndex === idx}"
+                  class="px-4 py-2.5 hover:bg-gray-light3/80 cursor-pointer text-sm flex items-center justify-between transition-colors">
                   <div class="min-w-0 flex-1">
-                    <div class="font-medium text-primary truncate">{{ product.name }}</div>
-                    <div *ngIf="product.sku" class="text-xs text-gray-400 font-mono">SKU: {{ product.sku }}</div>
+                    <div class="font-semibold text-primary truncate flex items-center gap-2">
+                      <span>{{ product.name }}</span>
+                      <span *ngIf="product.category_name" class="text-[10px] bg-gray-100 text-gray-border px-1.5 py-0.5 rounded font-normal">
+                        {{ product.category_name }}
+                      </span>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs text-gray-400 font-mono mt-0.5">
+                      <span *ngIf="product.sku">SKU: {{ product.sku }}</span>
+                      <span *ngIf="product.barcode">BC: {{ product.barcode }}</span>
+                    </div>
                   </div>
-                  <span *ngIf="(product?.variants?.length ?? 0) > 0" class="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-semibold ml-2 shrink-0">
-                    {{ product?.variants?.length ?? 0 }} {{ 'CREATE_PROMOTION.VARIANT' | translate }}
-                  </span>
+                  <div class="flex items-center gap-2 shrink-0 ml-3">
+                    <span *ngIf="getBasePrice(product)" class="text-xs font-bold text-selectedobj">
+                      {{ getBasePrice(product) }} SAR
+                    </span>
+                    <span *ngIf="isProductInBucket(product.id)" class="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full font-semibold">
+                      {{ 'CREATE_PROMOTION.IN_BUCKET' | translate }}
+                    </span>
+                    <span *ngIf="(product?.variants?.length ?? 0) > 0" class="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-semibold">
+                      {{ product?.variants?.length ?? 0 }} {{ 'CREATE_PROMOTION.VARIANT' | translate }}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
 
             <div class="md:col-span-3">
-              <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">{{ 'CREATE_PROMOTION.VARIANT' | translate }}</label>
+              <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+                {{ 'CREATE_PROMOTION.VARIANT' | translate }}
+                <span *ngIf="selectedBucketProductBasePrice" class="text-selectedobj font-semibold normal-case ml-1">
+                  ({{ 'CREATE_PROMOTION.BASE_PRICE' | translate }}: {{ selectedBucketProductBasePrice }} SAR)
+                </span>
+              </label>
               <select
                 [(ngModel)]="selectedBucketVariantId"
                 [disabled]="!selectedBucketProduct?.variants?.length"
@@ -861,7 +898,7 @@
                 <option
                   *ngFor="let variant of selectedBucketProduct?.variants"
                   [ngValue]="variant.id">
-                  {{ variant.variant_name }}
+                  {{ variant.variant_name || variant.name }}
                 </option>
               </select>
             </div>
@@ -892,6 +929,7 @@
                   <th class="px-5 py-3.5 font-bold">#</th>
                   <th class="px-5 py-3.5 font-bold">{{ 'CREATE_PROMOTION.PRODUCT_NAME' | translate }}</th>
                   <th class="px-5 py-3.5 font-bold">{{ 'CREATE_PROMOTION.VARIANT' | translate }}</th>
+                  <th class="px-5 py-3.5 font-bold">{{ 'CREATE_PROMOTION.BASE_PRICE' | translate }}</th>
                   <th class="px-5 py-3.5 font-bold w-32">{{ 'CREATE_PROMOTION.QUANTITY' | translate }}</th>
                   <th class="px-5 py-3.5 font-bold text-right w-20">{{ 'CREATE_PROMOTION.ACTION' | translate }}</th>
                 </tr>
@@ -906,11 +944,24 @@
                       {{ item.base_uom_name }}
                     </div>
                   </td>
-                  <td class="px-5 py-3.5 text-xs text-gray-border">
-                    <span *ngIf="item.variant_name" class="inline-flex items-center px-2 py-0.5 rounded-md bg-selectedobj/10 text-selectedobj font-semibold text-[11px]">
-                      {{ item.variant_name }}
-                    </span>
-                    <span *ngIf="!item.variant_name" class="text-gray-light italic text-[11px]">-</span>
+                  <td class="px-5 py-3.5">
+                    <select
+                      [(ngModel)]="item.product_variant_id"
+                      (ngModelChange)="onBucketItemVariantChange(item)"
+                      [disabled]="!item.variants.length"
+                      class="w-full min-w-[130px] px-3 py-1.5 border border-gray-light2 rounded-lg text-xs bg-gray-light3/50 hover:bg-white text-primary font-medium outline-none focus:border-selectedobj focus:ring-2 focus:ring-selectedobj/10 transition-all disabled:opacity-60 disabled:cursor-not-allowed">
+                      <option [ngValue]="null">
+                        {{ item.variants.length
+                          ? ('CREATE_PROMOTION.SELECT_VARIANT' | translate)
+                          : ('CREATE_PROMOTION.NO_VARIANTS' | translate) }}
+                      </option>
+                      <option *ngFor="let variant of item.variants" [ngValue]="variant.id">
+                        {{ variant.variant_name || variant.name }}
+                      </option>
+                    </select>
+                  </td>
+                  <td class="px-5 py-3.5 text-xs text-primary font-medium">
+                    {{ getBucketItemBasePrice(item) || '-' }}
                   </td>
                   <td class="px-5 py-3.5">
                     <input type="number" min="1" [(ngModel)]="item.quantity" class="w-20 px-2.5 py-1.5 border border-gray-light2 rounded-lg text-xs font-bold text-primary">
@@ -1209,7 +1260,7 @@
                       : ('CREATE_PROMOTION.NO_VARIANTS' | translate) }}
                   </option>
                   <option *ngFor="let variant of product.variants" [ngValue]="variant.id">
-                    {{ variant.variant_name }}
+                    {{ variant.variant_name || variant.name }}
                   </option>
                 </select>
               </td>
@@ -1273,32 +1324,59 @@
       <span class="text-red-500 ml-1">*</span>
     </label>
 
-    <div class="relative mb-5">
-      <div class="relative">
+    <div class="relative mb-5" [ngClass]="search === 'buy' ? 'buy-search-container' : 'get-search-container'">
+      <div class="relative flex items-center">
         <input
           type="text"
           [placeholder]="'CREATE_PROMOTION.SEARCH_PRODUCT' | translate"
           [ngModel]="search === 'buy' ? buySearchText : getSearchText"
           (ngModelChange)="updateBuyGetSearch(search, $event)"
-          class="w-full px-5 py-3 pr-10 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+          (focus)="search === 'buy' ? onFocusBuySearch() : onFocusGetSearch()"
+          (keydown)="onSearchKeydown($event, search)"
+          class="w-full px-5 py-3 pr-14 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
 
+        <!-- Clear button -->
+        <button
+          *ngIf="(search === 'buy' ? buySearchText : getSearchText)"
+          type="button"
+          (click)="search === 'buy' ? clearBuyProduct() : clearGetProduct()"
+          class="absolute right-8 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-gray-border hover:text-red-500 hover:bg-gray-100 transition-colors">
+          <i class="fa-solid fa-xmark text-xs"></i>
+        </button>
+
+        <!-- Loading spinner -->
         <div *ngIf="(search === 'buy' ? isLoadingBuySearch : isLoadingGetSearch)" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-selectedobj pointer-events-none">
           <i class="fa-solid fa-circle-notch fa-spin text-sm"></i>
         </div>
       </div>
 
-      <div *ngIf="filteredProducts.length" class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-light2 rounded-xl shadow-lg z-50 max-h-48 overflow-y-auto">
+      <!-- Dropdown Results -->
+      <div *ngIf="filteredProducts.length" class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-light2 rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto divide-y divide-gray-100">
         <div
-          *ngFor="let product of filteredProducts"
+          *ngFor="let product of filteredProducts; let idx = index"
           (click)="search === 'buy' ? selectBuyProduct(product) : selectGetProduct(product)"
-          class="px-4 py-2.5 hover:bg-gray-light3 cursor-pointer text-sm flex items-center justify-between border-b border-gray-100 last:border-b-0">
+          [ngClass]="{'bg-selectedobj/10': (search === 'buy' ? activeBuyIndex : activeGetIndex) === idx}"
+          class="px-4 py-2.5 hover:bg-gray-light3/80 cursor-pointer text-sm flex items-center justify-between transition-colors">
           <div class="min-w-0 flex-1">
-            <div class="font-medium text-primary truncate">{{ product.name }}</div>
-            <div *ngIf="product.sku" class="text-xs text-gray-400 font-mono">SKU: {{ product.sku }}</div>
+            <div class="font-semibold text-primary truncate flex items-center gap-2">
+              <span>{{ product.name }}</span>
+              <span *ngIf="product.category_name" class="text-[10px] bg-gray-100 text-gray-border px-1.5 py-0.5 rounded font-normal">
+                {{ product.category_name }}
+              </span>
+            </div>
+            <div class="flex items-center gap-3 text-xs text-gray-400 font-mono mt-0.5">
+              <span *ngIf="product.sku">SKU: {{ product.sku }}</span>
+              <span *ngIf="product.barcode">BC: {{ product.barcode }}</span>
+            </div>
           </div>
-          <span *ngIf="product.variants?.length" class="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-semibold ml-2 shrink-0">
-            {{ product.variants?.length }} {{ 'CREATE_PROMOTION.VARIANT' | translate }}
-          </span>
+          <div class="flex items-center gap-2 shrink-0 ml-3">
+            <span *ngIf="getBasePrice(product)" class="text-xs font-bold text-selectedobj">
+              {{ getBasePrice(product) }} SAR
+            </span>
+            <span *ngIf="product.variants?.length" class="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-semibold">
+              {{ product.variants?.length }} {{ 'CREATE_PROMOTION.VARIANT' | translate }}
+            </span>
+          </div>
         </div>
       </div>
     </div>

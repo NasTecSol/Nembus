@@ -58,6 +58,8 @@ interface BucketItem {
   variant_name: string;
   quantity: number;
   variants: any[];
+  base_price?: number;
+  product?: Product;
 }
 
 @Component({
@@ -161,7 +163,9 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
   getQuantity = 1;
   discountOnY = 100;
   buyProductId: number | null = null;
+  selectedBuyProduct: Product | null = null;
   getProductId: number | null = null;
+  selectedGetProduct: Product | null = null;
 
   selectedProducts: Product[] = [];
   selectedCategories: any[] = [];
@@ -174,11 +178,13 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
   buySearchText = '';
   buyFilteredProducts: Product[] = [];
   isLoadingBuySearch = false;
+  activeBuyIndex = -1;
   private buySearchDebounceTimer: any = null;
 
   getSearchText = '';
   getFilteredProducts: Product[] = [];
   isLoadingGetSearch = false;
+  activeGetIndex = -1;
   private getSearchDebounceTimer: any = null;
 
   comboPrice: number | string = '';
@@ -188,6 +194,7 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
   bucketSearchText = '';
   bucketFilteredProducts: Product[] = [];
   isLoadingBucketSearch = false;
+  activeBucketIndex = -1;
   private bucketSearchDebounceTimer: any = null;
   selectedBucketProduct: Product | null = null;
   selectedBucketVariantId: number | null = null;
@@ -385,12 +392,42 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
     ) {
       this.showCustomerTypeDropdown = false;
     }
+
+    if (
+      this.buyFilteredProducts.length &&
+      !this.elementRef.nativeElement.querySelector('.buy-search-container')?.contains(target)
+    ) {
+      this.buyFilteredProducts = [];
+      this.activeBuyIndex = -1;
+    }
+
+    if (
+      this.getFilteredProducts.length &&
+      !this.elementRef.nativeElement.querySelector('.get-search-container')?.contains(target)
+    ) {
+      this.getFilteredProducts = [];
+      this.activeGetIndex = -1;
+    }
+
+    if (
+      this.bucketFilteredProducts.length &&
+      !this.elementRef.nativeElement.querySelector('.bucket-search-container')?.contains(target)
+    ) {
+      this.bucketFilteredProducts = [];
+      this.activeBucketIndex = -1;
+    }
   }
 
   @HostListener('document:keydown.escape')
   onEscapePress(): void {
     this.showCustomerTierDropdown = false;
     this.showCustomerTypeDropdown = false;
+    this.buyFilteredProducts = [];
+    this.getFilteredProducts = [];
+    this.bucketFilteredProducts = [];
+    this.activeBuyIndex = -1;
+    this.activeGetIndex = -1;
+    this.activeBucketIndex = -1;
   }
 
   toggleHappyHourDay(day: string): void {
@@ -670,6 +707,16 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
           ...new Set(this.bucketItems.map((item) => Number(item.product_id))),
         ];
         payload.action_metadata = this.buildBucketMetadata();
+        const bucketVariants: Record<string, number[]> = {};
+        for (const bItem of this.bucketItems) {
+          if (bItem.product_variant_id) {
+            bucketVariants[bItem.product_id] = [Number(bItem.product_variant_id)];
+          }
+        }
+        if (Object.keys(bucketVariants).length > 0) {
+          payload.metadata = payload.metadata || {};
+          payload.metadata.target_variants = bucketVariants;
+        }
         break;
     }
 
@@ -730,7 +777,10 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
         product_id: Number(item.product_id),
         quantity: Number(item.quantity),
         ...(item.product_variant_id
-          ? { product_variant_id: Number(item.product_variant_id) }
+          ? {
+              product_variant_id: Number(item.product_variant_id),
+              variant_name: item.variant_name || '',
+            }
           : {}),
       })),
     };
@@ -754,17 +804,27 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
 
     const rawVariants = Array.isArray(item.variants)
       ? item.variants
-      : (Array.isArray(item.product_variants) ? item.product_variants : []);
+      : (Array.isArray(item.product_variants)
+        ? item.product_variants
+        : (Array.isArray(item.productVariants) ? item.productVariants : []));
 
-    const variants = rawVariants.map((v: any) => ({
-      id: Number(v.id ?? v.product_variant_id),
-      name: v.variant_name || v.name || `Variant #${v.id ?? v.product_variant_id}`,
-      variant_name: v.variant_name || v.name || `Variant #${v.id ?? v.product_variant_id}`,
-      sku: v.variant_sku || v.sku || '',
-      variant_sku: v.variant_sku || v.sku || '',
-      price: v.price ?? v.selling_price ?? v.retail_price,
-      ...v,
-    }));
+    const variants = rawVariants.map((v: any) => {
+      const vId = Number(v.id ?? v.variant_id ?? v.product_variant_id ?? v.productVariantId);
+      const vName = v.variant_name || v.name || v.variantName || v.sku || `Variant #${vId}`;
+      const vSku = v.variant_sku || v.sku || v.variantSku || '';
+      const vPrice = v.price ?? v.selling_price ?? v.retail_price ?? v.cost_price;
+      return {
+        ...v,
+        id: vId,
+        product_variant_id: vId,
+        variant_id: vId,
+        name: vName,
+        variant_name: vName,
+        sku: vSku,
+        variant_sku: vSku,
+        price: vPrice,
+      };
+    });
 
     const prices = Array.isArray(item.prices)
       ? item.prices
@@ -791,7 +851,11 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
       if (!prod.id) continue;
       const existing = existingMap.get(prod.id);
       if (existing) {
+        const variants = (prod.variants && prod.variants.length > 0) ? prod.variants : existing.variants;
+        const prices = (prod.prices && prod.prices.length > 0) ? prod.prices : existing.prices;
         Object.assign(existing, prod);
+        if (variants && variants.length > 0) existing.variants = variants;
+        if (prices && prices.length > 0) existing.prices = prices;
       } else {
         existingMap.set(prod.id, prod);
       }
@@ -844,15 +908,26 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
     const value = searchText.toLowerCase().trim();
     if (!value) return [];
 
+    const tokens = value.split(/\s+/).filter(Boolean);
+
     return this.products.filter((p) => {
-      const matchName = String(p.name ?? '').toLowerCase().includes(value);
-      const matchSku = String(p.sku ?? '').toLowerCase().includes(value);
-      const matchBarcode = String(p.barcode ?? '').toLowerCase().includes(value);
-      const matchVariant = Array.isArray(p.variants) && p.variants.some((v: any) =>
-        String(v.variant_name || v.name || '').toLowerCase().includes(value) ||
-        String(v.variant_sku || v.sku || '').toLowerCase().includes(value),
+      const name = String(p.name ?? '').toLowerCase();
+      const sku = String(p.sku ?? '').toLowerCase();
+      const barcode = String(p.barcode ?? '').toLowerCase();
+      const category = String(p.category_name ?? '').toLowerCase();
+      const variantTexts = Array.isArray(p.variants)
+        ? p.variants.map((v: any) =>
+            `${v.variant_name || v.name || ''} ${v.variant_sku || v.sku || ''} ${v.barcode || ''}`.toLowerCase(),
+          )
+        : [];
+
+      return tokens.every((token) =>
+        name.includes(token) ||
+        sku.includes(token) ||
+        barcode.includes(token) ||
+        category.includes(token) ||
+        variantTexts.some((vt) => vt.includes(token)),
       );
-      return matchName || matchSku || matchBarcode || matchVariant;
     });
   }
 
@@ -912,10 +987,11 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
   }
 
   filterBuyProducts(): void {
+    this.activeBuyIndex = -1;
     const term = this.buySearchText.trim();
     if (!term) {
       if (this.buySearchDebounceTimer) clearTimeout(this.buySearchDebounceTimer);
-      this.buyFilteredProducts = [];
+      this.buyFilteredProducts = this.products.slice(0, 15);
       this.isLoadingBuySearch = false;
       return;
     }
@@ -949,10 +1025,11 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
   }
 
   filterGetProducts(): void {
+    this.activeGetIndex = -1;
     const term = this.getSearchText.trim();
     if (!term) {
       if (this.getSearchDebounceTimer) clearTimeout(this.getSearchDebounceTimer);
-      this.getFilteredProducts = [];
+      this.getFilteredProducts = this.products.slice(0, 15);
       this.isLoadingGetSearch = false;
       return;
     }
@@ -988,19 +1065,132 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
   updateBuyGetSearch(search: 'buy' | 'get', value: string): void {
     if (search === 'buy') {
       this.buySearchText = value;
+      if (this.selectedBuyProduct && this.buySearchText !== this.selectedBuyProduct.name) {
+        this.selectedBuyProduct = null;
+        this.buyProductId = null;
+      }
       this.filterBuyProducts();
       return;
     }
 
     this.getSearchText = value;
+    if (this.selectedGetProduct && this.getSearchText !== this.selectedGetProduct.name) {
+      this.selectedGetProduct = null;
+      this.getProductId = null;
+    }
     this.filterGetProducts();
   }
 
+  onFocusBuySearch(): void {
+    if (!this.buySearchText.trim()) {
+      this.buyFilteredProducts = this.products.slice(0, 15);
+    } else {
+      this.filterBuyProducts();
+    }
+  }
+
+  onFocusGetSearch(): void {
+    if (!this.getSearchText.trim()) {
+      this.getFilteredProducts = this.products.slice(0, 15);
+    } else {
+      this.filterGetProducts();
+    }
+  }
+
+  onFocusBucketSearch(): void {
+    if (!this.bucketSearchText.trim()) {
+      this.bucketFilteredProducts = this.products.slice(0, 15);
+    } else {
+      this.filterBucketProducts();
+    }
+  }
+
+  clearBuyProduct(): void {
+    if (this.buySearchDebounceTimer) clearTimeout(this.buySearchDebounceTimer);
+    this.selectedBuyProduct = null;
+    this.buyProductId = null;
+    this.buySearchText = '';
+    this.buyFilteredProducts = [];
+    this.activeBuyIndex = -1;
+    this.isLoadingBuySearch = false;
+  }
+
+  clearGetProduct(): void {
+    if (this.getSearchDebounceTimer) clearTimeout(this.getSearchDebounceTimer);
+    this.selectedGetProduct = null;
+    this.getProductId = null;
+    this.getSearchText = '';
+    this.getFilteredProducts = [];
+    this.activeGetIndex = -1;
+    this.isLoadingGetSearch = false;
+  }
+
+  clearBucketProduct(): void {
+    if (this.bucketSearchDebounceTimer) clearTimeout(this.bucketSearchDebounceTimer);
+    this.selectedBucketProduct = null;
+    this.bucketSearchText = '';
+    this.bucketFilteredProducts = [];
+    this.selectedBucketVariantId = null;
+    this.activeBucketIndex = -1;
+    this.isLoadingBucketSearch = false;
+  }
+
+  onSearchKeydown(event: KeyboardEvent, type: 'buy' | 'get' | 'bucket'): void {
+    let list: Product[] = [];
+    let activeIdx = -1;
+
+    if (type === 'buy') {
+      list = this.buyFilteredProducts;
+      activeIdx = this.activeBuyIndex;
+    } else if (type === 'get') {
+      list = this.getFilteredProducts;
+      activeIdx = this.activeGetIndex;
+    } else {
+      list = this.bucketFilteredProducts;
+      activeIdx = this.activeBucketIndex;
+    }
+
+    if (!list.length) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      activeIdx = (activeIdx + 1) % list.length;
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      activeIdx = activeIdx <= 0 ? list.length - 1 : activeIdx - 1;
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (activeIdx >= 0 && activeIdx < list.length) {
+        const item = list[activeIdx];
+        if (type === 'buy') this.selectBuyProduct(item);
+        else if (type === 'get') this.selectGetProduct(item);
+        else this.selectBucketProduct(item);
+      }
+      return;
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      if (type === 'buy') { this.buyFilteredProducts = []; this.activeBuyIndex = -1; }
+      else if (type === 'get') { this.getFilteredProducts = []; this.activeGetIndex = -1; }
+      else { this.bucketFilteredProducts = []; this.activeBucketIndex = -1; }
+      return;
+    }
+
+    if (type === 'buy') this.activeBuyIndex = activeIdx;
+    else if (type === 'get') this.activeGetIndex = activeIdx;
+    else this.activeBucketIndex = activeIdx;
+  }
+
   filterBucketProducts(): void {
+    this.activeBucketIndex = -1;
+    if (this.selectedBucketProduct && this.bucketSearchText !== this.selectedBucketProduct.name) {
+      this.selectedBucketProduct = null;
+      this.selectedBucketVariantId = null;
+    }
+
     const term = this.bucketSearchText.trim();
     if (!term) {
       if (this.bucketSearchDebounceTimer) clearTimeout(this.bucketSearchDebounceTimer);
-      this.bucketFilteredProducts = [];
+      this.bucketFilteredProducts = this.products.slice(0, 15);
       this.isLoadingBucketSearch = false;
       return;
     }
@@ -1086,9 +1276,11 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
     if (this.buySearchDebounceTimer) {
       clearTimeout(this.buySearchDebounceTimer);
     }
+    this.selectedBuyProduct = product;
     this.buyProductId = product.id;
     this.buySearchText = product.name;
     this.buyFilteredProducts = [];
+    this.activeBuyIndex = -1;
     this.isLoadingBuySearch = false;
   }
 
@@ -1096,9 +1288,11 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
     if (this.getSearchDebounceTimer) {
       clearTimeout(this.getSearchDebounceTimer);
     }
+    this.selectedGetProduct = product;
     this.getProductId = product.id;
     this.getSearchText = product.name;
     this.getFilteredProducts = [];
+    this.activeGetIndex = -1;
     this.isLoadingGetSearch = false;
   }
 
@@ -1110,7 +1304,12 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
     this.bucketSearchText = product.name;
     this.bucketFilteredProducts = [];
     this.selectedBucketVariantId = null;
+    this.activeBucketIndex = -1;
     this.isLoadingBucketSearch = false;
+  }
+
+  isProductInBucket(productId: number): boolean {
+    return this.bucketItems.some((item) => Number(item.product_id) === Number(productId));
   }
 
   addBucketItem(): void {
@@ -1135,16 +1334,25 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
       ? Number(this.selectedBucketVariantId)
       : null;
 
-    const variant = product.variants?.find((item: any) => item.id === variantId);
+    const variant = variantId
+      ? product.variants?.find(
+          (item: any) =>
+            Number(item.id ?? item.product_variant_id ?? item.variant_id) === variantId,
+        )
+      : null;
+
+    const basePrice = this.computeProductBasePrice(product, variantId);
 
     this.bucketItems.push({
       product_id: product.id,
       product_name: product.name,
       base_uom_name: product.base_uom_name || product.base_uom_code || '',
       product_variant_id: variantId,
-      variant_name: variant?.variant_name || '',
+      variant_name: variant?.variant_name || variant?.name || '',
       quantity,
-      variants: product.variants || [],
+      variants: product.variants ? [...product.variants] : [],
+      base_price: basePrice,
+      product: product,
     });
 
     this.resetBucketEntry();
@@ -1155,17 +1363,75 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
   }
 
   onBucketItemVariantChange(item: BucketItem): void {
-    if (!item.product_variant_id) {
-      item.product_variant_id = null;
+    const variantId = item.product_variant_id
+      ? Number(item.product_variant_id)
+      : null;
+    item.product_variant_id = variantId;
+
+    if (!variantId) {
       item.variant_name = '';
-      return;
+    } else {
+      const variant = item.variants?.find(
+        (value: any) =>
+          Number(value.id ?? value.product_variant_id ?? value.variant_id) ===
+          variantId,
+      );
+      item.variant_name = variant?.variant_name || variant?.name || '';
     }
 
-    const variant = item.variants.find(
-      (value: any) => value.id === Number(item.product_variant_id),
-    );
+    const product = item.product || this.products.find((p) => p.id === item.product_id);
+    item.base_price = this.computeProductBasePrice(product, variantId);
+  }
 
-    item.variant_name = variant?.variant_name || '';
+  computeProductBasePrice(product?: Product, variantId?: number | null): number {
+    if (!product) return 0;
+    const targetVariantId = variantId ? Number(variantId) : null;
+
+    if (product.prices?.length) {
+      const matchingPrices = product.prices.filter((price: any) => {
+        if (price.is_active === false) return false;
+        if (targetVariantId) {
+          return Number(price.product_variant_id ?? price.variant_id) === targetVariantId;
+        }
+        return !price.product_variant_id && !price.variant_id;
+      });
+
+      const retailPrice = matchingPrices.find((price: any) =>
+        String(price.price_list_code || '').toUpperCase().includes('RETAIL'),
+      );
+      const price = retailPrice ?? matchingPrices[0];
+      const val = this.toNumber(price?.price);
+      if (val > 0) return val;
+    }
+
+    if (targetVariantId && product.variants?.length) {
+      const variant = product.variants.find(
+        (v: any) => Number(v.id ?? v.product_variant_id ?? v.variant_id) === targetVariantId,
+      );
+      if (variant) {
+        for (const value of [variant.price, variant.selling_price, variant.retail_price, variant.base_price]) {
+          const price = this.toNumber(value);
+          if (price > 0) return price;
+        }
+      }
+    }
+
+    return this.getBasePrice(product);
+  }
+
+  getBucketItemBasePrice(item: BucketItem): number {
+    const product = item.product || this.products.find((p) => p.id === item.product_id);
+    const price = this.computeProductBasePrice(product, item.product_variant_id);
+    if (price > 0) return price;
+    return item.base_price || 0;
+  }
+
+  get selectedBucketProductBasePrice(): number {
+    if (!this.selectedBucketProduct) return 0;
+    const variantId = this.selectedBucketVariantId
+      ? Number(this.selectedBucketVariantId)
+      : null;
+    return this.computeProductBasePrice(this.selectedBucketProduct, variantId);
   }
 
   private resetBucketEntry(): void {
@@ -1246,6 +1512,34 @@ export class AddPromotionComponent implements OnInit, OnDestroy {
     this.selectedProducts = [];
     this.selectedCategories = [];
     this.clearTargetSearch();
+  }
+
+  onSelectPromotionType(type: PromotionType): void {
+    if (this.selectedType === type) return;
+
+    this.selectedType = type;
+
+    // Reset standard targeting products & categories
+    this.selectedProducts = [];
+    this.selectedCategories = [];
+    this.clearTargetSearch();
+
+    // Reset Buy X Get Y products & settings
+    this.clearBuyProduct();
+    this.clearGetProduct();
+    this.minQuantity = 2;
+    this.getQuantity = 1;
+    this.discountOnY = 100;
+
+    // Reset Bucket Combo items & settings
+    this.bucketItems = [];
+    this.clearBucketProduct();
+    this.comboPrice = '';
+    this.comboDiscountValue = '';
+    this.bucketItemQuantity = 1;
+
+    // Reset general discount value
+    this.discountValue = '';
   }
 
   goBack(): void {
