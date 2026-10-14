@@ -19,6 +19,7 @@ export interface PurchaseOrderItemPayload {
 }
 
 export interface CreatePurchaseOrderPayload {
+  applied_contract_id?: number | null;
   created_by: number;
   expected_delivery_date: string;
   items: PurchaseOrderItemPayload[];

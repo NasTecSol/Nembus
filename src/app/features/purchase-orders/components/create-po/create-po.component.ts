@@ -63,6 +63,10 @@ export class CreatePoComponent implements OnInit, OnDestroy {
   public productList: any[] = [];
   public priceContracts: any[] = [];
   public priceContractsMap: Map<number, any> = new Map();
+  public orderSpendContracts: any[] = [];
+  public appliedOrderContract: any = null;
+  public nextTierContract: any = null;
+  public remainingToUnlockThreshold = 0;
 
   private searchSubject = new Subject<{ line: PurchaseOrderLine; query: string }>();
   private searchSub?: Subscription;
@@ -725,6 +729,10 @@ export class CreatePoComponent implements OnInit, OnDestroy {
     if (!this.po.supplierId) {
       this.priceContracts = [];
       this.priceContractsMap.clear();
+      this.orderSpendContracts = [];
+      this.appliedOrderContract = null;
+      this.nextTierContract = null;
+      this.remainingToUnlockThreshold = 0;
       return;
     }
 
@@ -733,12 +741,24 @@ export class CreatePoComponent implements OnInit, OnDestroy {
       next: (contracts) => {
         this.priceContracts = Array.isArray(contracts) ? contracts : [];
         this.priceContractsMap.clear();
+        this.orderSpendContracts = [];
+
         this.priceContracts.forEach(c => {
-          const prodId = Number(c.product_id);
-          if (prodId) {
-            this.priceContractsMap.set(prodId, c);
+          const isOrderTotal = c.contract_type === 'ORDER_TOTAL' || (!c.product_id && c.product_id !== 0);
+          if (isOrderTotal) {
+            if (c.is_active && this.isContractDateValid(c)) {
+              this.orderSpendContracts.push(c);
+            }
+          } else {
+            const prodId = Number(c.product_id);
+            if (prodId) {
+              this.priceContractsMap.set(prodId, c);
+            }
           }
         });
+
+        // Sort order spend contracts ascending by min_order_amount for tiered unlocking
+        this.orderSpendContracts.sort((a, b) => Number(a.min_order_amount || 0) - Number(b.min_order_amount || 0));
 
         // Re-apply contracts to any existing populated lines
         this.lines.forEach(line => {
@@ -746,13 +766,31 @@ export class CreatePoComponent implements OnInit, OnDestroy {
             this.applyContractToLine(line);
           }
         });
+
+        // Evaluate Order-Level Spend Threshold Contract
+        this.evaluateOrderThresholdContract();
       },
       error: (err) => {
         console.error(`Error fetching price contracts for partner #${partnerId}:`, err);
         this.priceContracts = [];
         this.priceContractsMap.clear();
+        this.orderSpendContracts = [];
+        this.appliedOrderContract = null;
+        this.nextTierContract = null;
+        this.remainingToUnlockThreshold = 0;
       }
     });
+  }
+
+  isContractDateValid(contract: any): boolean {
+    const checkDate = this.po.poDate || this.todayStr;
+    if (contract.valid_from && contract.valid_from.split('T')[0] > checkDate) {
+      return false;
+    }
+    if (contract.valid_to && contract.valid_to.split('T')[0] < checkDate) {
+      return false;
+    }
+    return true;
   }
 
   addLine(): void {
@@ -806,9 +844,11 @@ export class CreatePoComponent implements OnInit, OnDestroy {
         isDropdownOpen: false,
         isSearching: false
       };
+      this.evaluateOrderThresholdContract();
       return;
     }
     this.lines.splice(index, 1);
+    this.evaluateOrderThresholdContract();
   }
 
   onVariantChange(line: PurchaseOrderLine): void {
@@ -908,6 +948,78 @@ export class CreatePoComponent implements OnInit, OnDestroy {
     const base = Math.max(0, qty * unitPrice - discount);
     const taxPercent = Number(line.taxPercent) || 0;
     line.taxAmount = Number((base * (taxPercent / 100)).toFixed(3));
+    this.evaluateOrderThresholdContract();
+  }
+
+  evaluateOrderThresholdContract(): void {
+    if (this.orderSpendContracts.length === 0) {
+      this.appliedOrderContract = null;
+      this.nextTierContract = null;
+      this.remainingToUnlockThreshold = 0;
+      return;
+    }
+
+    const currentSubtotal = this.subtotal;
+
+    // Filter qualifying contracts where min_order_amount <= currentSubtotal
+    const qualifying = this.orderSpendContracts.filter(c => {
+      const minAmount = Number(c.min_order_amount) || 0;
+      return currentSubtotal >= minAmount;
+    });
+
+    if (qualifying.length > 0) {
+      // Pick qualifying contract with highest threshold
+      this.appliedOrderContract = qualifying[qualifying.length - 1];
+    } else {
+      this.appliedOrderContract = null;
+    }
+
+    // Check for next unreached tier
+    const nextTiers = this.orderSpendContracts.filter(c => {
+      const minAmount = Number(c.min_order_amount) || 0;
+      return minAmount > currentSubtotal;
+    });
+
+    if (nextTiers.length > 0) {
+      this.nextTierContract = nextTiers[0];
+      const nextMin = Number(this.nextTierContract.min_order_amount) || 0;
+      this.remainingToUnlockThreshold = Math.max(0, Number((nextMin - currentSubtotal).toFixed(2)));
+    } else {
+      this.nextTierContract = null;
+      this.remainingToUnlockThreshold = 0;
+    }
+  }
+
+  get orderContractDiscount(): number {
+    if (!this.appliedOrderContract) {
+      return 0;
+    }
+    const currentSubtotal = this.subtotal;
+    const isFixed = this.appliedOrderContract.discount_type === 'fixed' || 
+                    (Number(this.appliedOrderContract.discount_amount) > 0 && !this.appliedOrderContract.discount_percentage);
+    
+    if (isFixed) {
+      const fixedAmt = Number(this.appliedOrderContract.discount_amount) || 0;
+      return Math.min(currentSubtotal, fixedAmt);
+    } else {
+      const pct = Number(this.appliedOrderContract.discount_percentage) || 0;
+      return Number(((currentSubtotal * pct) / 100).toFixed(2));
+    }
+  }
+
+  getContractDiscountText(contract: any): string {
+    if (!contract) return '';
+    if (contract.discount_type === 'fixed' || (Number(contract.discount_amount) > 0 && !contract.discount_percentage)) {
+      return `${Number(contract.discount_amount || 0).toFixed(2)} SAR`;
+    }
+    return `${contract.discount_percentage}%`;
+  }
+
+  getContractAppliedText(): string {
+    if (!this.appliedOrderContract) return '';
+    const discountStr = this.getContractDiscountText(this.appliedOrderContract);
+    const minSpend = Number(this.appliedOrderContract.min_order_amount || 0).toFixed(2);
+    return `${discountStr} off orders over SAR ${minSpend}`;
   }
 
   lineSubtotal(line: PurchaseOrderLine): number {
@@ -945,7 +1057,8 @@ export class CreatePoComponent implements OnInit, OnDestroy {
 
   get grandTotal(): number {
     const shipping = Number(this.po.shippingCost) || 0;
-    return this.subtotal + this.taxTotal + shipping;
+    const discountedSubtotal = Math.max(0, this.subtotal - this.orderContractDiscount);
+    return discountedSubtotal + this.taxTotal + shipping;
   }
 
   cancel(): void {
@@ -979,6 +1092,7 @@ export class CreatePoComponent implements OnInit, OnDestroy {
     this.isSaving = true;
 
     const payload: CreatePurchaseOrderPayload = {
+      applied_contract_id: this.appliedOrderContract ? Number(this.appliedOrderContract.id) : null,
       created_by: this.getCreatedByUserId(),
       expected_delivery_date: this.po.expectedDate || this.po.poDate,
       items: populatedLines.map((line, index) => {
