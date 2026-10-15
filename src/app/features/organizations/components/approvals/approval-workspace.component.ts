@@ -5,7 +5,14 @@ import {
   ApprovalTranslatePipe,
   approvalTranslationKey,
 } from './approval-translate.pipe';
-import { Component, Input } from '@angular/core';
+import { Component, DestroyRef, inject, Input, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
+import {
+  ApprovalRequestService,
+  ApiApprovalRequest,
+} from '../../../../core/services/approval-request.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -25,7 +32,15 @@ registerLocaleData(arabicLocale);
   templateUrl: './approval-workspace.component.html',
   styleUrl: './approval-workspace.component.scss',
 })
-export class ApprovalWorkspaceComponent {
+export class ApprovalWorkspaceComponent implements OnInit {
+  private readonly api = inject(ApprovalRequestService);
+  private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
+  liveRequests: ApprovalRequest[] = [];
+  usingFallback = false;
+  loading = false;
+  saving = false;
+  loadError = '';
   @Input() view: ApprovalView = 'pending';
   search = '';
   domainFilter = '';
@@ -46,6 +61,93 @@ export class ApprovalWorkspaceComponent {
     public readonly preview: ApprovalPreviewService,
     private readonly translate: TranslateService,
   ) {}
+  ngOnInit(): void {
+    if (this.view === 'pending') this.loadRequests();
+  }
+  get isPreview(): boolean {
+    return this.view !== 'pending' || this.usingFallback;
+  }
+  get currentUser(): string {
+    if (this.isPreview) return this.preview.currentUser;
+    const user = this.auth.getDecodedToken();
+    return (
+      user?.name || user?.full_name || user?.username || user?.email || '—'
+    );
+  }
+  get domains(): string[] {
+    return [...new Set(this.entries.map((request) => request.domain))];
+  }
+  isOwnRequest(request: ApprovalRequest): boolean {
+    if (!request.apiId) return request.requester === this.preview.currentUser;
+    const user = this.auth.getDecodedToken();
+    const id = user?.user_id ?? user?.id ?? user?.sub;
+    return id != null && String(id) === String(request.requesterId);
+  }
+  loadRequests(): void {
+    if (this.loading || this.saving || this.view !== 'pending') return;
+    this.loading = true;
+    this.loadError = '';
+    this.usingFallback = false;
+    this.liveRequests = [];
+    this.api
+      .list()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => (this.loading = false)),
+      )
+      .subscribe({
+        next: (rows) => {
+          this.usingFallback = rows.length === 0;
+          this.liveRequests = rows.map((row) => this.mapRequest(row));
+        },
+        error: (error) =>
+          (this.loadError =
+            error?.error?.message || error?.message || 'APPROVALS.LOAD_FAILED'),
+      });
+  }
+  private mapRequest(row: ApiApprovalRequest): ApprovalRequest {
+    const domains: Record<string, string> = {
+      goods_receipt_note: 'Goods Receipts',
+      goods_receipt_notes: 'Goods Receipts',
+      purchase_order: 'Purchase Orders',
+      purchase_orders: 'Purchase Orders',
+      transfer_request: 'Transfer Requests',
+      price_change: 'Price Changes',
+      oversell_invoice: 'Oversell Invoices',
+    };
+    const display = (value: unknown): string =>
+      value == null
+        ? '—'
+        : typeof value === 'object'
+          ? JSON.stringify(value)
+          : String(value);
+    return {
+      apiId: row.id,
+      requesterId: row.requested_by,
+      id: String(row.id),
+      title: row.summary || `${row.action} ${row.entity_type}`,
+      domain: domains[row.domain] || row.domain,
+      reference: `${row.entity_type} #${row.entity_id}`,
+      requester: `User #${row.requested_by}`,
+      location: display(row.metadata?.['location']),
+      submitted: row.created_at,
+      priority: row.metadata?.['priority'] === 'High' ? 'High' : 'Normal',
+      status: row.status,
+      execution: 'not_applied',
+      policy: '—',
+      reviewerRole: row.required_permission || '—',
+      reason: row.submission_notes || '—',
+      changes: Object.entries(row.payload || {}).map(([label, value]) => ({
+        label,
+        current: '—',
+        proposed: display(value),
+      })),
+      reviewer:
+        row.reviewed_by == null ? undefined : `User #${row.reviewed_by}`,
+      decided: row.reviewed_at || undefined,
+      decisionNote: row.decision_notes || undefined,
+    };
+  }
   get locale(): string {
     return this.translate.currentLang?.startsWith('ar') ? 'ar' : 'en';
   }
@@ -67,12 +169,13 @@ export class ApprovalWorkspaceComponent {
         : 'Explore past decisions and the outcome of approved changes.';
   }
   get entries(): ApprovalRequest[] {
-    return this.preview.requests.filter((request) =>
-      this.view === 'pending'
-        ? request.status === 'pending'
-        : this.view === 'requests'
-          ? request.requester === this.preview.currentUser
-          : request.status !== 'pending',
+    return (this.isPreview ? this.preview.requests : this.liveRequests).filter(
+      (request) =>
+        this.view === 'pending'
+          ? request.status === 'pending'
+          : this.view === 'requests'
+            ? request.requester === this.preview.currentUser
+            : request.status !== 'pending',
     );
   }
   get filteredEntries(): ApprovalRequest[] {
@@ -167,12 +270,51 @@ export class ApprovalWorkspaceComponent {
     this.error = '';
   }
   back(): void {
+    if (this.saving) return;
     this.selected = null;
     this.note = '';
     this.error = '';
   }
   decide(decision: 'approved' | 'rejected'): void {
-    if (!this.selected) return;
+    if (!this.selected || this.saving || this.selected.status !== 'pending')
+      return;
+    if (this.selected.apiId) {
+      const request = this.selected;
+      if (this.isOwnRequest(request)) {
+        this.error = 'You cannot approve or reject your own request.';
+        return;
+      }
+      if (decision === 'rejected' && !this.note.trim()) {
+        this.error = 'Enter a reason before rejecting this request.';
+        return;
+      }
+      this.error = '';
+      this.saving = true;
+      this.api
+        .decide(request.apiId!, decision, this.note)
+        .pipe(
+          takeUntilDestroyed(this.destroyRef),
+          finalize(() => (this.saving = false)),
+        )
+        .subscribe({
+          next: () => {
+            request.status = decision;
+            this.notice =
+              decision === 'approved'
+                ? 'APPROVALS.LIVE_APPROVED_NOTICE'
+                : 'APPROVALS.LIVE_REJECTED_NOTICE';
+            this.noticeParams = { id: request.id };
+            this.selected = null;
+            this.note = '';
+          },
+          error: (error) =>
+            (this.error =
+              error?.error?.message ||
+              error?.message ||
+              'APPROVALS.DECISION_FAILED'),
+        });
+      return;
+    }
     if (!this.preview.decide(this.selected, decision, this.note)) {
       this.error =
         this.selected.requester === this.preview.currentUser

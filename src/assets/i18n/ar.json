@@ -4817,6 +4817,14 @@
     }
   },
   "APPROVALS": {
+    "LOADING_REQUESTS": "جارٍ تحميل طلبات الموافقة…",
+    "REFRESH_REQUESTS": "تحديث",
+    "LOAD_FAILED": "تعذر تحميل طلبات الموافقة. يرجى إعادة المحاولة.",
+    "DECISION_FAILED": "تعذر حفظ قرارك. يرجى إعادة المحاولة.",
+    "LIVE_APPROVED_NOTICE": "تمت الموافقة على الطلب {{id}} بنجاح.",
+    "LIVE_REJECTED_NOTICE": "تم رفض الطلب {{id}} بنجاح.",
+    "NO_PAYLOAD_DETAILS": "لم تُرفق تفاصيل إضافية مع هذا الطلب.",
+    "REQUIRED_PERMISSION": "الصلاحية المطلوبة",
     "APPROVALS": "الموافقات",
     "PENDING_APPROVAL": "الموافقات المعلقة",
     "MY_REQUESTS": "طلباتي",
