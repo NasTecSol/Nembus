@@ -25,14 +25,14 @@
                  <label class="mb-1.5 block text-sm">
                    {{ "PAYMENT_TERMS_PAGE.NAME" | translate }} <span class="text-red-crimson">*</span>
                  </label>
-                 <input type="text" [(ngModel)]="termName" placeholder="e.g., Net 30 Days" class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white" />
+                 <input type="text" [(ngModel)]="termName" [placeholder]="'PAYMENT_TERMS_PAGE.NAME_PLACEHOLDER' | translate" class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white" />
               </div>
               
               <div class="form-group mt-0">
                  <label class="mb-1.5 block text-sm">
                    {{ "PAYMENT_TERMS_PAGE.CODE" | translate }} <span class="text-red-crimson">*</span>
                  </label>
-                 <input type="text" [(ngModel)]="code" placeholder="E.G., NET30" class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white uppercase" />
+                 <input type="text" [(ngModel)]="code" [placeholder]="'PAYMENT_TERMS_PAGE.CODE_PLACEHOLDER' | translate" class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white uppercase" />
               </div>
 
               <!-- Status Toggle -->

@@ -31,7 +31,10 @@
     "NEXT_PAGE": "الصفحة التالية",
     "LAST_PAGE": "الصفحة الأخيرة",
     "EDIT_PARTNER": "تعديل الشريك",
-    "DELETE": "حذف"
+    "DELETE": "حذف",
+    "NO_PARTNERS": "لم يتم العثور على شركاء أعمال",
+    "ROWS_PER_PAGE": "عدد الصفوف لكل صفحة:",
+    "CLEAR_SEARCH": "مسح البحث"
   },
   "BUSINESS_PARTNER": {
     "CREATE_NEW_BUSINESS_PARTNER": "إنشاء شريك عمل جديد",
@@ -148,7 +151,16 @@
       "QA": "قطر",
       "US": "الولايات المتحدة",
       "GB": "المملكة المتحدة"
-    }
+    },
+    "FIRST_NAME_PLACEHOLDER": "مثال: سارة",
+    "LAST_NAME_PLACEHOLDER": "مثال: أحمد",
+    "PHONE_PLACEHOLDER": "رقم الهاتف",
+    "POSITION_PLACEHOLDER": "مثال: مدير المبيعات",
+    "ADDRESS_NAME_PLACEHOLDER": "مثال: المقر الرئيسي",
+    "STREET_PLACEHOLDER": "مثال: طريق الملك فهد، مبنى 12",
+    "CITY_PLACEHOLDER": "مثال: الرياض",
+    "STATE_REGION_PLACEHOLDER": "مثال: منطقة الرياض",
+    "BACK_TO_LIST": "العودة إلى قائمة الموردين"
   },
   "COMMON": {
     "LOADING": "جاري التحميل...",
@@ -3536,7 +3548,9 @@
     "DISCOUNT_APPLIED": "تم تطبيق الخصم",
     "NET_DUE_DATE": "تاريخ الاستحقاق الصافي",
     "IF_PAID_AFTER": "إذا تم السداد بعد",
-    "PENALTY_STARTS": "بدء تطبيق الغرامة"
+    "PENALTY_STARTS": "بدء تطبيق الغرامة",
+    "NAME_PLACEHOLDER": "مثال: صافي 30 يومًا",
+    "CODE_PLACEHOLDER": "مثال: NET30"
   },
   "PROMOTIONS_LIST": {
     "ACTIONS": "الإجراءات",
@@ -3975,6 +3989,7 @@
     "PRODUCT": "المنتج",
     "SEARCH_PRODUCT_PLACEHOLDER": "البحث بالاسم أو رمز SKU...",
     "CLEAR_SELECTION": "مسح التحديد",
+    "SEARCHING_PRODUCTS": "جارٍ البحث عن المنتجات...",
     "NO_PRODUCTS_MATCHING": "لم يتم العثور على منتجات مطابقة لـ",
     "PRODUCT_VARIANT": "نوع المنتج",
     "NO_VARIANTS": "لا توجد أنواع",
@@ -4035,7 +4050,9 @@
     "NEW_SUPPLIER": "مورد جديد",
     "DRAFT": "مسودة",
     "ADD_PRODUCTS_DEFINE_PRICING": "أضف المنتجات وحدد أسعار العقود الخاصة بها.",
-    "ADD_NEW_CONTRACT": "إضافة عقد جديد"
+    "ADD_NEW_CONTRACT": "إضافة عقد جديد",
+    "CONTRACT_TYPE_DESC": "اختر بين تسعير صنف مفرد أو الحد الأدنى لإجمالي الطلب",
+    "TO": "إلى"
   },
   "GOODS_RECEIPT": {
     "PAGE_TITLE": "إشعارات استلام البضائع (GRN)",

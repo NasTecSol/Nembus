@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { AuthService } from '../../../../core/services/auth.service';
 
 export interface CreateBPPriceContractRequest {
   contract_price: number;
@@ -98,9 +99,7 @@ import { TranslateModule } from '@ngx-translate/core';
 export class PriceContractComponent implements OnInit {
   private readonly baseUrl = environment.baseUrl;
 
-  public get currencyCode(): string {
-    return localStorage.getItem('currency_code') || 'SAR';
-  }
+  currencyCode: string = localStorage.getItem('currency_code') || 'SAR';
 
   searchQuery = '';
   selectedStatusFilter = 'ALL';
@@ -146,13 +145,49 @@ export class PriceContractComponent implements OnInit {
   constructor(
     private http: HttpClient,
     private toasty: ToastyService,
-    private router: Router
+    private router: Router,
+    private authService: AuthService
   ) {}
 
   ngOnInit(): void {
+    this.fetchOrganizationCurrency();
     this.loadBusinessPartners();
     this.loadProducts();
     this.fetchPriceContracts();
+  }
+
+  fetchOrganizationCurrency(orgIdParam?: number): void {
+    const orgId = orgIdParam || this.getOrganizationId() || 1;
+    this.http.get<any>(`${this.baseUrl}/api/organizations/${orgId}`).subscribe({
+      next: (res) => {
+        let org = res?.data ?? res;
+        if (Array.isArray(org) && org.length > 0) {
+          org = org[0];
+        }
+        const code = org?.currency_code || org?.currency || org?.currencyCode;
+        if (code) {
+          this.currencyCode = String(code).trim().toUpperCase();
+          localStorage.setItem('currency_code', this.currencyCode);
+        }
+      },
+      error: () => {
+        // Fallback: query /api/organizations list if single ID route differs
+        this.http.get<any>(`${this.baseUrl}/api/organizations`).subscribe({
+          next: (res) => {
+            let list: any[] = [];
+            if (Array.isArray(res?.data)) list = res.data;
+            else if (Array.isArray(res)) list = res;
+            const match = list.find((o: any) => Number(o.id) === Number(orgId)) || list[0];
+            const code = match?.currency_code || match?.currency || match?.currencyCode;
+            if (code) {
+              this.currencyCode = String(code).trim().toUpperCase();
+              localStorage.setItem('currency_code', this.currencyCode);
+            }
+          },
+          error: (err) => console.warn('Failed to load organization currency:', err)
+        });
+      }
+    });
   }
 
   toggleExpand(partnerId: number): void {
@@ -211,24 +246,7 @@ export class PriceContractComponent implements OnInit {
   // API Calls & Data Fetching
   // --------------------------------------------------------
   getOrganizationId(): number {
-    const storeData = localStorage.getItem('store_data');
-
-    if (!storeData) {
-      throw new Error('Store data not found');
-    }
-
-    try {
-      const store = JSON.parse(storeData);
-
-      if (!store?.organization_id) {
-        throw new Error('Organization ID not found in store data');
-      }
-
-      return Number(store.organization_id);
-    } catch (error) {
-      console.error('Failed to read organization ID:', error);
-      throw new Error('Invalid store data');
-    }
+    return this.authService.getOrganizationId();
   }
 
   loadBusinessPartners(): void {

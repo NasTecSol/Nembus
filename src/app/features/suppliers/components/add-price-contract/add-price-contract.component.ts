@@ -1,10 +1,10 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Router, ActivatedRoute } from '@angular/router';
-import { forkJoin, Observable, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { forkJoin, Observable, of, Subject } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { environment } from '../../../../../environments/environment';
 import { TranslateModule } from '@ngx-translate/core';
 import { AuthService } from '../../../../core/services/auth.service';
@@ -61,12 +61,13 @@ export class AddPriceContractComponent implements OnInit {
   availableVariants: any[] = [];
   availableUoms: any[] = [];
 
-  public get currencyCode(): string {
-    return localStorage.getItem('currency_code') || 'SAR';
-  }
+  currencyCode: string = localStorage.getItem('currency_code') || 'SAR';
 
   productSearchTerm: string = '';
   showProductDropdown: boolean = false;
+  isSearchingProducts: boolean = false;
+  searchResults: any[] = [];
+  private productSearchSubject = new Subject<string>();
 
   // --------------------------------------------------------
   // Lifecycle & Constructor
@@ -80,8 +81,16 @@ export class AddPriceContractComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.fetchOrganizationCurrency();
     this.loadBusinessPartners();
     this.loadProducts();
+
+    this.productSearchSubject.pipe(
+      debounceTime(300),
+      distinctUntilChanged()
+    ).subscribe(term => {
+      this.executeProductSearch(term);
+    });
 
     this.route.paramMap.subscribe(params => {
       const id = params.get('id'); // Now represents Partner ID
@@ -153,6 +162,40 @@ export class AddPriceContractComponent implements OnInit {
     });
   }
 
+  fetchOrganizationCurrency(orgIdParam?: number): void {
+    const orgId = orgIdParam || this.getOrganizationId() || 1;
+    this.http.get<any>(`${this.baseUrl}/api/organizations/${orgId}`).subscribe({
+      next: (res) => {
+        let org = res?.data ?? res;
+        if (Array.isArray(org) && org.length > 0) {
+          org = org[0];
+        }
+        const code = org?.currency_code || org?.currency || org?.currencyCode;
+        if (code) {
+          this.currencyCode = String(code).trim().toUpperCase();
+          localStorage.setItem('currency_code', this.currencyCode);
+        }
+      },
+      error: () => {
+        // Fallback: query /api/organizations list if single ID route differs
+        this.http.get<any>(`${this.baseUrl}/api/organizations`).subscribe({
+          next: (res) => {
+            let list: any[] = [];
+            if (Array.isArray(res?.data)) list = res.data;
+            else if (Array.isArray(res)) list = res;
+            const match = list.find((o: any) => Number(o.id) === Number(orgId)) || list[0];
+            const code = match?.currency_code || match?.currency || match?.currencyCode;
+            if (code) {
+              this.currencyCode = String(code).trim().toUpperCase();
+              localStorage.setItem('currency_code', this.currencyCode);
+            }
+          },
+          error: (err) => console.warn('Failed to load organization currency:', err)
+        });
+      }
+    });
+  }
+
   loadProducts(): void {
     const orgId = this.getOrganizationId();
     this.http.get<any>(`${this.baseUrl}/api/products/master-catalog`, {
@@ -161,6 +204,9 @@ export class AddPriceContractComponent implements OnInit {
       next: (res) => {
         const list = res.data?.data || res.data || res.products || res.items || res;
         this.productsList = Array.isArray(list) ? list : [];
+        if (!this.productSearchTerm.trim() && this.searchResults.length === 0) {
+          this.searchResults = this.productsList.slice(0, 50);
+        }
       }
     });
   }
@@ -218,13 +264,117 @@ export class AddPriceContractComponent implements OnInit {
   // --------------------------------------------------------
   // Computed Properties & Helpers
   // --------------------------------------------------------
-  get filteredProductsList(): any[] {
-    const term = this.productSearchTerm.toLowerCase().trim();
-    if (!term) return this.productsList.slice(0, 50);
+  onProductSearchChange(term: string): void {
+    this.productSearchTerm = term;
+    this.showProductDropdown = true;
+
+    if (this.formModel.productId && !term.includes(this.formModel.productName)) {
+      this.formModel.productId = undefined;
+      this.formModel.productName = '';
+      this.formModel.sku = '';
+      this.formModel.variantId = null;
+      this.formModel.variant = '';
+      this.formModel.uomId = null;
+      this.formModel.uomName = '';
+      this.formModel.uomCode = '';
+      this.availableVariants = [];
+      this.availableUoms = [];
+    }
+
+    this.productSearchSubject.next(term);
+  }
+
+  onProductInputFocus(): void {
+    this.showProductDropdown = true;
+    if (!this.productSearchTerm.trim() && this.searchResults.length === 0) {
+      this.searchResults = this.productsList.slice(0, 50);
+    }
+  }
+
+  executeProductSearch(term: string): void {
+    const orgId = this.getOrganizationId();
+    const trimmed = (term || '').trim();
+
+    if (!trimmed) {
+      this.isSearchingProducts = false;
+      this.searchResults = this.productsList.slice(0, 50);
+      return;
+    }
+
+    this.isSearchingProducts = true;
+    const params = new HttpParams()
+      .set('organization_id', String(orgId))
+      .set('q', trimmed)
+      .set('query', trimmed)
+      .set('search', trimmed)
+      .set('limit', '50');
+
+    this.http.get<any>(`${this.baseUrl}/api/products/master-catalog/search`, { params }).pipe(
+      catchError(() => {
+        return this.http.get<any>(`${this.baseUrl}/api/products/master-catalog`, { params });
+      }),
+      catchError((err) => {
+        console.error('Failed to search products:', err);
+        return of({ data: [] });
+      })
+    ).subscribe({
+      next: (res) => {
+        this.isSearchingProducts = false;
+        let items: any[] = [];
+        if (Array.isArray(res?.data?.data)) {
+          items = res.data.data;
+        } else if (Array.isArray(res?.data)) {
+          items = res.data;
+        } else if (Array.isArray(res)) {
+          items = res;
+        }
+
+        this.mergeProducts(items);
+
+        if (items.length > 0) {
+          this.searchResults = items;
+        } else {
+          this.searchResults = this.filterLocalProducts(trimmed);
+        }
+      },
+      error: () => {
+        this.isSearchingProducts = false;
+        this.searchResults = this.filterLocalProducts(trimmed);
+      }
+    });
+  }
+
+  private filterLocalProducts(term: string): any[] {
+    const lower = term.toLowerCase().trim();
+    if (!lower) return this.productsList.slice(0, 50);
     return this.productsList.filter((p: any) =>
-      (p.name || p.product_name || '').toLowerCase().includes(term) ||
-      (p.sku || p.itemNo || '').toLowerCase().includes(term)
+      (p.name || p.product_name || '').toLowerCase().includes(lower) ||
+      (p.sku || p.itemNo || '').toLowerCase().includes(lower)
     ).slice(0, 50);
+  }
+
+  private mergeProducts(newProducts: any[]): void {
+    if (!Array.isArray(newProducts)) return;
+    const existingMap = new Map<number, any>(this.productsList.map(p => [Number(p.id || p.product_id), p]));
+    for (const np of newProducts) {
+      const id = Number(np.id || np.product_id);
+      if (id && !existingMap.has(id)) {
+        this.productsList.push(np);
+        existingMap.set(id, np);
+      }
+    }
+  }
+
+  get displayedProductsList(): any[] {
+    const term = (this.productSearchTerm || '').trim();
+    if (term) {
+      return this.searchResults.length > 0 ? this.searchResults : this.filterLocalProducts(term);
+    }
+    return this.searchResults.length > 0 ? this.searchResults : this.productsList.slice(0, 50);
+  }
+
+  get filteredProductsList(): any[] {
+    return this.displayedProductsList;
   }
 
   clearProductSelection(): void {
@@ -240,6 +390,7 @@ export class AddPriceContractComponent implements OnInit {
     this.availableVariants = [];
     this.availableUoms = [];
     this.productSearchTerm = '';
+    this.searchResults = this.productsList.slice(0, 50);
   }
 
   hideProductDropdown(): void {
@@ -476,6 +627,7 @@ export class AddPriceContractComponent implements OnInit {
     this.productSearchTerm = '';
     this.availableVariants = [];
     this.availableUoms = [];
+    this.searchResults = this.productsList.slice(0, 50);
   }
 
   goBack(): void {
