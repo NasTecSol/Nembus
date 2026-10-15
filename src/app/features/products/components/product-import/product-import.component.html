@@ -1,10 +1,484 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>PRODUCTS.PRODUCT_IMPORT</h2>
+<section class="container px-3 py-1 import-page">
+  <div class="page-heading">
+    <div>
+      <h2>{{ "PRODUCTS.PRODUCT_IMPORT" | translate }}</h2>
+      <p>{{ "PRODUCT_IMPORT.SUBTITLE" | translate }}</p>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Product Import Component - Submenu ID: {{ submenuId }}, Code: {{ submenuCode }}</p>
-    </div>
+    <a
+      routerLink="/products/list"
+      class="secondary-button"
+      [class.disabled-link]="importing"
+      [attr.aria-disabled]="importing"
+      >{{ "PRODUCT_IMPORT.VIEW_PRODUCTS" | translate }}</a
+    >
   </div>
+  <ol class="steps">
+    <li [class.active]="!fileName">
+      <span>1</span>{{ "PRODUCT_IMPORT.PREPARE" | translate }}
+    </li>
+    <li [class.active]="fileName && !started">
+      <span>2</span>{{ "PRODUCT_IMPORT.REVIEW" | translate }}
+    </li>
+    <li [class.active]="started">
+      <span>3</span>{{ "PRODUCT_IMPORT.IMPORT_RESULTS" | translate }}
+    </li>
+  </ol>
+  <div *ngIf="error" role="alert" class="notice error-notice">{{ error }}</div>
+  <div *ngIf="loading" role="status" class="notice">
+    {{ "PRODUCT_IMPORT.LOADING" | translate }}
+  </div>
+  <div class="setup-grid" *ngIf="!started">
+    <article class="dashboard-card custom-shadow import-card">
+      <div class="card-icon">
+        <i class="fa fa-file-excel" aria-hidden="true"></i>
+      </div>
+      <h3>{{ "PRODUCT_IMPORT.TEMPLATE_TITLE" | translate }}</h3>
+      <p>{{ "PRODUCT_IMPORT.TEMPLATE_HELP" | translate }}</p>
+      <div class="sheet-tags">
+        <span *ngFor="let sheet of sheets">{{ sheet }}</span>
+      </div>
+      <p class="organization-label">
+        {{ "PRODUCT_IMPORT.ORGANIZATION" | translate }}:
+        <strong>{{ organizationId || "—" }}</strong>
+      </p>
+      <div class="button-row">
+        <button
+          type="button"
+          class="primary-button"
+          (click)="downloadTemplate()"
+          [disabled]="!references || busy"
+        >
+          {{ "PRODUCT_IMPORT.DOWNLOAD_TEMPLATE" | translate }}
+        </button>
+        <button
+          type="button"
+          class="secondary-button"
+          (click)="loadReferences()"
+          [disabled]="busy"
+        >
+          {{ "PRODUCT_IMPORT.REFRESH" | translate }}
+        </button>
+      </div>
+    </article>
+    <article class="dashboard-card custom-shadow import-card">
+      <div class="card-icon">
+        <i class="fa fa-upload" aria-hidden="true"></i>
+      </div>
+      <h3>{{ "PRODUCT_IMPORT.UPLOAD_TITLE" | translate }}</h3>
+      <p>{{ "PRODUCT_IMPORT.UPLOAD_HELP" | translate }}</p>
+      <label class="upload-zone" [class.unavailable]="!references || busy">
+        <i class="fa fa-cloud-upload" aria-hidden="true"></i>
+        <strong>{{
+          (reading ? "PRODUCT_IMPORT.READING" : "PRODUCT_IMPORT.CHOOSE_FILE")
+            | translate
+        }}</strong>
+        <span>{{
+          fileName || ("PRODUCT_IMPORT.FILE_LIMITS" | translate)
+        }}</span>
+        <input
+          type="file"
+          accept=".xlsx"
+          [disabled]="!references || busy"
+          (change)="selectFile($event)"
+          [attr.aria-label]="'PRODUCT_IMPORT.CHOOSE_FILE' | translate"
+        />
+      </label>
+    </article>
+  </div>
+  <p class="scope-note" *ngIf="!started">
+    {{ "PRODUCT_IMPORT.SCOPE" | translate }}
+  </p>
+  <ng-container *ngIf="products.length">
+    <div class="summary-grid">
+      <div class="summary-card" *ngFor="let sheet of sheets">
+        <span>{{ sheet }}</span
+        ><strong>{{ count(sheet) }}</strong>
+      </div>
+    </div>
+    <div *ngIf="nonStockCount && !started" class="notice warning-notice">
+      {{ "PRODUCT_IMPORT.NON_STOCK" | translate }}
+    </div>
+    <article
+      class="dashboard-card custom-shadow import-card"
+      *ngIf="issues.length"
+    >
+      <div class="card-heading">
+        <h3>
+          {{ "PRODUCT_IMPORT.VALIDATION_ERRORS" | translate }} ({{
+            issues.length
+          }})
+        </h3>
+        <button
+          class="secondary-button"
+          type="button"
+          (click)="downloadReport()"
+        >
+          {{ "PRODUCT_IMPORT.DOWNLOAD_REPORT" | translate }}
+        </button>
+      </div>
+      <p>{{ "PRODUCT_IMPORT.FIX_ERRORS" | translate }}</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ "PRODUCT_IMPORT.SHEET" | translate }}</th>
+              <th>{{ "PRODUCT_IMPORT.ROW" | translate }}</th>
+              <th>{{ "PRODUCT_IMPORT.COLUMN" | translate }}</th>
+              <th>{{ "PRODUCT_IMPORT.DETAILS" | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let issue of visibleIssues">
+              <td>{{ issue.sheet }}</td>
+              <td>{{ issue.row }}</td>
+              <td>
+                <code>{{ issue.column }}</code>
+              </td>
+              <td class="error-text">{{ issue.message }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination" *ngIf="issuePages > 1">
+        <button
+          type="button"
+          (click)="issuePage = issuePage - 1"
+          [disabled]="issuePage === 1"
+        >
+          ‹</button
+        ><span>{{ issuePage }} / {{ issuePages }}</span
+        ><button
+          type="button"
+          (click)="issuePage = issuePage + 1"
+          [disabled]="issuePage === issuePages"
+        >
+          ›
+        </button>
+      </div>
+    </article>
+    <div
+      *ngIf="!issues.length && !started"
+      class="notice success-notice"
+      role="status"
+    >
+      {{ "PRODUCT_IMPORT.VALIDATION_OK" | translate }}
+    </div>
+    <article class="dashboard-card custom-shadow import-card">
+      <div class="card-heading">
+        <h3>
+          {{
+            (started
+              ? "PRODUCT_IMPORT.IMPORT_RESULTS"
+              : "PRODUCT_IMPORT.PREVIEW"
+            ) | translate
+          }}
+        </h3>
+        <span>{{ fileName }}</span>
+      </div>
+      <ng-container *ngIf="started">
+        <div class="progress-heading" aria-live="polite">
+          <span
+            >{{ processed }} / {{ products.length }}
+            {{ "PRODUCT_IMPORT.PROCESSED" | translate }}</span
+          ><strong>{{ progress }}%</strong>
+        </div>
+        <div
+          class="progress-track"
+          role="progressbar"
+          [attr.aria-valuenow]="progress"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-label]="'PRODUCT_IMPORT.PROCESSED' | translate"
+        >
+          <div [style.width.%]="progress"></div>
+        </div>
+        <div class="result-counts">
+          <span
+            >{{ "PRODUCT_IMPORT.COMPLETE" | translate }}: {{ completed }}</span
+          ><span
+            >{{ "PRODUCT_IMPORT.NEEDS_REVIEW" | translate }}:
+            {{ partial }}</span
+          ><span
+            >{{ "PRODUCT_IMPORT.NOT_IMPORTED" | translate }}:
+            {{ products.length - processed }}</span
+          >
+        </div>
+        <div class="notice warning-notice" *ngIf="partial">
+          {{ "PRODUCT_IMPORT.PARTIAL_WARNING" | translate }}
+        </div>
+        <div class="notice" *ngIf="importing">
+          {{ "PRODUCT_IMPORT.KEEP_OPEN" | translate }}
+        </div>
+        <div
+          class="notice success-notice"
+          *ngIf="!importing && completed === products.length"
+          role="status"
+        >
+          {{ "PRODUCT_IMPORT.FINISHED" | translate }}
+        </div>
+        <div
+          class="notice"
+          *ngIf="!importing && stopRequested && !partial"
+          role="status"
+        >
+          {{ "PRODUCT_IMPORT.STOPPED" | translate }}
+        </div>
+      </ng-container>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ "PRODUCT_IMPORT.ROW" | translate }}</th>
+              <th>SKU</th>
+              <th>{{ "PRODUCT_IMPORT.NAME" | translate }}</th>
+              <th>{{ "PRODUCT_IMPORT.UNIT_ID" | translate }}</th>
+              <th>{{ "PRODUCT_IMPORT.VARIANTS" | translate }}</th>
+              <th>{{ "PRODUCT_IMPORT.PRICES" | translate }}</th>
+              <th>{{ "PRODUCT_IMPORT.STOCK" | translate }}</th>
+              <th>{{ "PRODUCT_IMPORT.STATUS" | translate }}</th>
+              <th *ngIf="started">
+                {{ "PRODUCT_IMPORT.DETAILS" | translate }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let product of preview">
+              <td>{{ product.source.row }}</td>
+              <td>
+                <strong>{{ product.payload["sku"] }}</strong>
+              </td>
+              <td>
+                {{ product.payload["name"]
+                }}<button
+                  type="button"
+                  class="details-button"
+                  (click)="
+                    selectedProduct =
+                      selectedProduct === product ? undefined : product
+                  "
+                  [attr.aria-expanded]="selectedProduct === product"
+                >
+                  {{ "PRODUCT_IMPORT.REVIEW_DETAILS" | translate }}
+                </button>
+              </td>
+              <td>{{ product.payload["base_uom_id"] }}</td>
+              <td>{{ product.variants.length }}</td>
+              <td>{{ product.prices.length }}</td>
+              <td>{{ product.stock.length }}</td>
+              <td>
+                <span
+                  class="status-badge"
+                  [class.success]="product.status === 'complete'"
+                  [class.problem]="
+                    product.status === 'partial' || product.status === 'failed'
+                  "
+                  >{{
+                    "PRODUCT_IMPORT.STATUS_" + product.status | translate
+                  }}</span
+                >
+              </td>
+              <td *ngIf="started" class="result-detail">
+                <strong>{{ product.stage }}</strong
+                ><span *ngIf="product.productId"
+                  >ID: {{ product.productId }}</span
+                >
+                <p>{{ product.message }}</p>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination" *ngIf="previewPages > 1">
+        <button
+          type="button"
+          (click)="previewPage = previewPage - 1"
+          [disabled]="previewPage === 1"
+        >
+          ‹</button
+        ><span>{{ previewPage }} / {{ previewPages }}</span
+        ><button
+          type="button"
+          (click)="previewPage = previewPage + 1"
+          [disabled]="previewPage === previewPages"
+        >
+          ›
+        </button>
+      </div>
+      <div class="product-details" *ngIf="selectedProduct as selected">
+        <div class="card-heading">
+          <h3>
+            {{ selected.payload["name"] }} · {{ selected.payload["sku"] }}
+          </h3>
+          <button
+            type="button"
+            class="secondary-button"
+            (click)="selectedProduct = undefined"
+          >
+            {{ "PRODUCT_IMPORT.CLOSE" | translate }}
+          </button>
+        </div>
+        <p>{{ selected.payload["description"] }}</p>
+        <dl class="detail-grid">
+          <div>
+            <dt>{{ "PRODUCT_IMPORT.TYPE" | translate }}</dt>
+            <dd>{{ selected.payload["product_type"] }}</dd>
+          </div>
+          <div>
+            <dt>{{ "PRODUCT_IMPORT.CATEGORY_ID" | translate }}</dt>
+            <dd>{{ selected.payload["category_id"] }}</dd>
+          </div>
+          <div>
+            <dt>{{ "PRODUCT_IMPORT.BRAND_ID" | translate }}</dt>
+            <dd>{{ selected.payload["brand_id"] || "—" }}</dd>
+          </div>
+          <div>
+            <dt>{{ "PRODUCT_IMPORT.TAX_ID" | translate }}</dt>
+            <dd>{{ selected.payload["tax_category_id"] }}</dd>
+          </div>
+          <div>
+            <dt>{{ "PRODUCT_IMPORT.BARCODE" | translate }}</dt>
+            <dd>{{ selected.payload["barcode"] || "—" }}</dd>
+          </div>
+          <div>
+            <dt>{{ "PRODUCT_IMPORT.TRACK_INVENTORY" | translate }}</dt>
+            <dd>
+              {{
+                (selected.payload["track_inventory"]
+                  ? "PRODUCT_IMPORT.YES"
+                  : "PRODUCT_IMPORT.NO"
+                ) | translate
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ "PRODUCT_IMPORT.SELLABLE" | translate }}</dt>
+            <dd>
+              {{
+                (selected.payload["is_sellable"]
+                  ? "PRODUCT_IMPORT.YES"
+                  : "PRODUCT_IMPORT.NO"
+                ) | translate
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ "PRODUCT_IMPORT.PURCHASABLE" | translate }}</dt>
+            <dd>
+              {{
+                (selected.payload["is_purchasable"]
+                  ? "PRODUCT_IMPORT.YES"
+                  : "PRODUCT_IMPORT.NO"
+                ) | translate
+              }}
+            </dd>
+          </div>
+        </dl>
+        <div class="variant-detail" *ngFor="let variant of selected.variants">
+          <strong
+            >{{ variant["variant_sku"] }} ·
+            {{ variant["variant_name"] }}</strong
+          >
+          <p>{{ variant["variant_attributes"] | json }}</p>
+          <span
+            >{{ "PRODUCT_IMPORT.BARCODE" | translate }}:
+            {{ variant["_source"].values["barcode"] || "—" }}</span
+          >
+        </div>
+        <div class="table-scroll" *ngIf="selected.prices.length">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ "PRODUCT_IMPORT.VARIANTS" | translate }}</th>
+                <th>{{ "PRODUCT_IMPORT.PRICE_LIST" | translate }}</th>
+                <th>{{ "PRODUCT_IMPORT.PRICE" | translate }}</th>
+                <th>{{ "PRODUCT_IMPORT.MIN_QTY" | translate }}</th>
+                <th>{{ "PRODUCT_IMPORT.MAX_QTY" | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let price of selected.prices">
+                <td>{{ price["_variantSku"] || selected.payload["sku"] }}</td>
+                <td>{{ price["price_list_id"] }}</td>
+                <td>{{ price["price"] }}</td>
+                <td>{{ price["min_quantity"] }}</td>
+                <td>{{ price["max_quantity"] ?? "—" }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-scroll" *ngIf="selected.stock.length">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ "PRODUCT_IMPORT.VARIANTS" | translate }}</th>
+                <th>{{ "PRODUCT_IMPORT.STORE_ID" | translate }}</th>
+                <th>{{ "PRODUCT_IMPORT.LOCATION_ID" | translate }}</th>
+                <th>{{ "PRODUCT_IMPORT.OPENING_QTY" | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let stock of selected.stock">
+                <td>{{ stock["_variantSku"] || selected.payload["sku"] }}</td>
+                <td>{{ stock["store_id"] }}</td>
+                <td>{{ stock["storage_location_id"] }}</td>
+                <td>{{ stock["quantity_on_hand"] }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </article>
+    <div class="import-actions">
+      <label class="confirm-label" *ngIf="!started && !issues.length"
+        ><input
+          type="checkbox"
+          [(ngModel)]="confirmed"
+          [disabled]="busy"
+        /><span>{{ "PRODUCT_IMPORT.CONFIRM" | translate }}</span></label
+      >
+      <div class="button-row">
+        <button
+          *ngIf="!started"
+          type="button"
+          class="primary-button"
+          (click)="startImport()"
+          [disabled]="busy || issues.length > 0 || !confirmed"
+        >
+          {{ "PRODUCT_IMPORT.START" | translate }}
+        </button>
+        <button
+          *ngIf="importing && started"
+          type="button"
+          class="secondary-button"
+          (click)="stopRequested = true"
+          [disabled]="stopRequested"
+        >
+          {{
+            (stopRequested ? "PRODUCT_IMPORT.STOPPING" : "PRODUCT_IMPORT.STOP")
+              | translate
+          }}
+        </button>
+        <button
+          *ngIf="started"
+          type="button"
+          class="secondary-button"
+          (click)="downloadReport()"
+          [disabled]="importing"
+        >
+          {{ "PRODUCT_IMPORT.DOWNLOAD_REPORT" | translate }}
+        </button>
+        <button
+          type="button"
+          class="secondary-button"
+          (click)="reset()"
+          [disabled]="busy"
+        >
+          {{
+            (started ? "PRODUCT_IMPORT.NEW_IMPORT" : "PRODUCT_IMPORT.CLEAR")
+              | translate
+          }}
+        </button>
+      </div>
+    </div>
+  </ng-container>
 </section>

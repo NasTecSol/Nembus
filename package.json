@@ -7,7 +7,8 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "test:zatca-setup": "ng test --watch=false --browsers=ChromeHeadless --builder-mode=application --ts-config=tsconfig.zatca-check.json --include=src/app/features/auth/components/setup/setup.component.spec.ts --include=src/app/core/services/zatca.service.spec.ts"
+    "test:zatca-setup": "ng test --watch=false --browsers=ChromeHeadless --builder-mode=application --ts-config=tsconfig.zatca-check.json --include=src/app/features/auth/components/setup/setup.component.spec.ts --include=src/app/core/services/zatca.service.spec.ts",
+    "test:product-import": "ng test --watch=false --browsers=ChromeHeadless --builder-mode=application --ts-config=tsconfig.product-import.spec.json --include=src/app/features/products/components/product-import/*.spec.ts"
   },
   "private": true,
   "dependencies": {
