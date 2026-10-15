@@ -6,7 +6,8 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "test:product-import": "ng test --watch=false --browsers=ChromeHeadless --builder-mode=application --ts-config=tsconfig.product-import.spec.json --include=src/app/features/products/components/product-import/*.spec.ts"
   },
   "private": true,
   "dependencies": {
