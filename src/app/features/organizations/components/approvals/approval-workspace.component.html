@@ -2,7 +2,13 @@
   <header class="page-heading">
     <div>
       <p class="eyebrow">{{ "APPROVALS.APPROVALS" | approvalTranslate }}</p>
-      <button *ngIf="selected" class="back-link" type="button" (click)="back()">
+      <button
+        *ngIf="selected"
+        class="back-link"
+        type="button"
+        (click)="back()"
+        [disabled]="saving"
+      >
         <i class="fas fa-arrow-left" aria-hidden="true"></i>
         {{
           "APPROVALS.BACK_TO"
@@ -22,11 +28,17 @@
         }}
       </p>
     </div>
-    <span class="profile-chip"
+    <span *ngIf="isPreview; else liveUser" class="profile-chip"
       ><i class="fas fa-user-circle" aria-hidden="true"></i>
       {{
         "APPROVALS.DEMO_USER" | approvalTranslate: { name: preview.currentUser }
       }}</span
+    >
+    <ng-template #liveUser
+      ><span class="profile-chip"
+        ><i class="fas fa-user-circle" aria-hidden="true"></i>
+        {{ currentUser }}</span
+      ></ng-template
     >
   </header>
   <nav
@@ -55,7 +67,7 @@
       {{ "APPROVALS.APPROVAL_HISTORY" | approvalTranslate }}</a
     >
   </nav>
-  <div class="preview-banner">
+  <div class="preview-banner" *ngIf="isPreview && !loading">
     <i class="fas fa-info-circle" aria-hidden="true"></i
     ><span
       ><strong>{{
@@ -66,6 +78,12 @@
           | approvalTranslate
       }}</span
     >
+  </div>
+  <div *ngIf="loading" class="notice" role="status">
+    {{ "APPROVALS.LOADING_REQUESTS" | approvalTranslate }}
+  </div>
+  <div *ngIf="loadError" class="form-error" role="alert">
+    {{ loadError | approvalTranslate }}
   </div>
   <div *ngIf="notice" class="notice" role="status">
     <span>{{ notice | approvalTranslate: noticeParams }}</span
@@ -78,7 +96,7 @@
     </button>
   </div>
 
-  <ng-container *ngIf="!selected">
+  <ng-container *ngIf="!selected && !loading">
     <div class="summary-grid">
       <article *ngFor="let metric of metrics" class="summary-card">
         <span class="metric-icon" [ngClass]="metric.tone"
@@ -117,6 +135,15 @@
             }}
           </p>
         </div>
+        <button
+          *ngIf="view === 'pending'"
+          type="button"
+          class="secondary-button"
+          (click)="loadRequests()"
+          [disabled]="loading || saving"
+        >
+          {{ "APPROVALS.REFRESH_REQUESTS" | approvalTranslate }}
+        </button>
         <span class="count-chip">{{
           "APPROVALS.REQUEST_COUNT"
             | approvalTranslate: { count: entries.length }
@@ -142,7 +169,7 @@
           <option value="">
             {{ "APPROVALS.ALL_DOMAINS" | approvalTranslate }}
           </option>
-          <option *ngFor="let domain of preview.domains" [value]="domain">
+          <option *ngFor="let domain of domains" [value]="domain">
             {{ domain | approvalTranslate }}
           </option>
         </select>
@@ -237,7 +264,7 @@
                 ><small>{{
                   (view === "history"
                     ? request.reviewerRole
-                    : request.requester === preview.currentUser
+                    : isOwnRequest(request)
                       ? "You"
                       : "Team member"
                   ) | approvalTranslate
@@ -414,6 +441,11 @@
                   {{ change.proposed | approvalTranslate }}
                 </td>
               </tr>
+              <tr *ngIf="request.apiId && !request.changes.length">
+                <td colspan="3">
+                  {{ "APPROVALS.NO_PAYLOAD_DETAILS" | approvalTranslate }}
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -520,7 +552,14 @@
             <dd>{{ request.policy | approvalTranslate }}</dd>
           </div>
           <div>
-            <dt>{{ "APPROVALS.REVIEWER_ROLE" | approvalTranslate }}</dt>
+            <dt>
+              {{
+                (request.apiId
+                  ? "APPROVALS.REQUIRED_PERMISSION"
+                  : "APPROVALS.REVIEWER_ROLE"
+                ) | approvalTranslate
+              }}
+            </dt>
             <dd>{{ request.reviewerRole | approvalTranslate }}</dd>
           </div>
           <div>
@@ -553,8 +592,7 @@
               | approvalTranslate
           }}
         </p>
-        <ng-container
-          *ngIf="request.requester !== preview.currentUser; else ownRequest"
+        <ng-container *ngIf="!isOwnRequest(request); else ownRequest"
           ><label class="note-label" for="review-note"
             >{{ "APPROVALS.REVIEWER_NOTE" | approvalTranslate }}
             <small>{{
@@ -563,6 +601,7 @@
           ><textarea
             id="review-note"
             [(ngModel)]="note"
+            [disabled]="saving"
             rows="4"
             [placeholder]="
               'APPROVALS.ADD_CONTEXT_FOR_YOUR_DECISION' | approvalTranslate
@@ -576,6 +615,7 @@
               type="button"
               class="primary-button"
               (click)="decide('approved')"
+              [disabled]="saving"
             >
               <i class="fas fa-check" aria-hidden="true"></i>
               {{ "APPROVALS.APPROVE_REQUEST" | approvalTranslate }}</button
@@ -583,6 +623,7 @@
               type="button"
               class="reject-button"
               (click)="decide('rejected')"
+              [disabled]="saving"
             >
               <i class="fas fa-times" aria-hidden="true"></i>
               {{ "APPROVALS.REJECT_REQUEST" | approvalTranslate }}

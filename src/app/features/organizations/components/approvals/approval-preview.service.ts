@@ -4,6 +4,8 @@ export type ApprovalView = 'pending' | 'requests' | 'history';
 export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 export type ExecutionStatus = 'not_applied' | 'queued' | 'applied' | 'failed';
 export interface ApprovalRequest {
+  apiId?: number;
+  requesterId?: number;
   id: string;
   title: string;
   domain: string;

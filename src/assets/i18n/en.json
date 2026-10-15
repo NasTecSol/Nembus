@@ -4663,6 +4663,14 @@
     }
   },
   "APPROVALS": {
+    "LOADING_REQUESTS": "Loading approval requests…",
+    "REFRESH_REQUESTS": "Refresh",
+    "LOAD_FAILED": "Could not load approval requests. Please try again.",
+    "DECISION_FAILED": "Could not save your decision. Please try again.",
+    "LIVE_APPROVED_NOTICE": "Approval request {{id}} approved successfully.",
+    "LIVE_REJECTED_NOTICE": "Approval request {{id}} rejected successfully.",
+    "NO_PAYLOAD_DETAILS": "No additional payload details were provided with this request.",
+    "REQUIRED_PERMISSION": "Required permission",
     "APPROVALS": "Approvals",
     "PENDING_APPROVAL": "Pending Approval",
     "MY_REQUESTS": "My Requests",
