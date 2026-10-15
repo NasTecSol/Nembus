@@ -1,61 +1,637 @@
 <section class="approval-page animate-fade-in">
   <header class="page-heading">
     <div>
-      <p class="eyebrow">Approvals</p>
-      <button *ngIf="selected" class="back-link" type="button" (click)="back()"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to {{ title.toLowerCase() }}</button>
-      <h1>{{ selected ? selected.title : title }}</h1>
-      <p class="subtitle">{{ selected ? selected.id + ' · ' + selected.reference + ' · ' + selected.domain : subtitle }}</p>
+      <p class="eyebrow">{{ "APPROVALS.APPROVALS" | approvalTranslate }}</p>
+      <button *ngIf="selected" class="back-link" type="button" (click)="back()">
+        <i class="fas fa-arrow-left" aria-hidden="true"></i>
+        {{
+          "APPROVALS.BACK_TO"
+            | approvalTranslate: { title: (title | approvalTranslate) }
+        }}
+      </button>
+      <h1>{{ (selected ? selected.title : title) | approvalTranslate }}</h1>
+      <p class="subtitle">
+        {{
+          selected
+            ? selected.id +
+              " · " +
+              selected.reference +
+              " · " +
+              (selected.domain | approvalTranslate)
+            : (subtitle | approvalTranslate)
+        }}
+      </p>
     </div>
-    <span class="profile-chip"><i class="fas fa-user-circle" aria-hidden="true"></i> Demo user: {{ preview.currentUser }}</span>
+    <span class="profile-chip"
+      ><i class="fas fa-user-circle" aria-hidden="true"></i>
+      {{
+        "APPROVALS.DEMO_USER" | approvalTranslate: { name: preview.currentUser }
+      }}</span
+    >
   </header>
-  <nav class="workspace-tabs" aria-label="Approval screens">
-    <a [routerLink]="['../approvals']" [class.selected]="view === 'pending'" [attr.aria-current]="view === 'pending' ? 'page' : null"><i class="fas fa-clock" aria-hidden="true"></i> Pending Approval</a>
-    <a [routerLink]="['../requests']" [class.selected]="view === 'requests'" [attr.aria-current]="view === 'requests' ? 'page' : null"><i class="fas fa-file-alt" aria-hidden="true"></i> My Requests</a>
-    <a [routerLink]="['../history']" [class.selected]="view === 'history'" [attr.aria-current]="view === 'history' ? 'page' : null"><i class="fas fa-history" aria-hidden="true"></i> Approval History</a>
+  <nav
+    class="workspace-tabs"
+    [attr.aria-label]="'APPROVALS.APPROVAL_SCREENS' | approvalTranslate"
+  >
+    <a
+      [routerLink]="['../approvals']"
+      [class.selected]="view === 'pending'"
+      [attr.aria-current]="view === 'pending' ? 'page' : null"
+      ><i class="fas fa-clock" aria-hidden="true"></i>
+      {{ "APPROVALS.PENDING_APPROVAL" | approvalTranslate }}</a
+    >
+    <a
+      [routerLink]="['../requests']"
+      [class.selected]="view === 'requests'"
+      [attr.aria-current]="view === 'requests' ? 'page' : null"
+      ><i class="fas fa-file-alt" aria-hidden="true"></i>
+      {{ "APPROVALS.MY_REQUESTS" | approvalTranslate }}</a
+    >
+    <a
+      [routerLink]="['../history']"
+      [class.selected]="view === 'history'"
+      [attr.aria-current]="view === 'history' ? 'page' : null"
+      ><i class="fas fa-history" aria-hidden="true"></i>
+      {{ "APPROVALS.APPROVAL_HISTORY" | approvalTranslate }}</a
+    >
   </nav>
-  <div class="preview-banner"><i class="fas fa-info-circle" aria-hidden="true"></i><span><strong>Sample data preview.</strong> Actions update this demo only and reset on browser refresh. Live approvals and operational changes are not connected.</span></div>
-  <div *ngIf="notice" class="notice" role="status"><span>{{ notice }}</span><button type="button" aria-label="Dismiss notification" (click)="notice = ''"><i class="fas fa-times" aria-hidden="true"></i></button></div>
+  <div class="preview-banner">
+    <i class="fas fa-info-circle" aria-hidden="true"></i
+    ><span
+      ><strong>{{
+        "APPROVALS.SAMPLE_DATA_PREVIEW" | approvalTranslate
+      }}</strong>
+      {{
+        "APPROVALS.ACTIONS_UPDATE_THIS_DEMO_ONLY_AND_RESET_ON_BROWSER_REFRESH_LIVE_APPROVALS_AND_OPERATIONAL_CHANGES_ARE_NOT_CONNECTED"
+          | approvalTranslate
+      }}</span
+    >
+  </div>
+  <div *ngIf="notice" class="notice" role="status">
+    <span>{{ notice | approvalTranslate: noticeParams }}</span
+    ><button
+      type="button"
+      [attr.aria-label]="'APPROVALS.DISMISS_NOTIFICATION' | approvalTranslate"
+      (click)="notice = ''"
+    >
+      <i class="fas fa-times" aria-hidden="true"></i>
+    </button>
+  </div>
 
   <ng-container *ngIf="!selected">
     <div class="summary-grid">
-      <article *ngFor="let metric of metrics" class="summary-card"><span class="metric-icon" [ngClass]="metric.tone"><i class="fas" [ngClass]="metric.icon" aria-hidden="true"></i></span><div><span class="metric-label">{{ metric.label }}</span><strong>{{ metric.value }}</strong><small>{{ metric.caption }}</small></div></article>
+      <article *ngFor="let metric of metrics" class="summary-card">
+        <span class="metric-icon" [ngClass]="metric.tone"
+          ><i class="fas" [ngClass]="metric.icon" aria-hidden="true"></i
+        ></span>
+        <div>
+          <span class="metric-label">{{
+            metric.label | approvalTranslate
+          }}</span
+          ><strong>{{ metric.value }}</strong
+          ><small>{{ metric.caption | approvalTranslate }}</small>
+        </div>
+      </article>
     </div>
     <section class="panel">
-      <div class="panel-heading"><div><h2>{{ view === 'pending' ? 'Review queue' : view === 'requests' ? 'Submitted requests' : 'Decision log' }}</h2><p>{{ view === 'pending' ? 'Inspect each proposal and its approval rule before making a decision.' : view === 'requests' ? 'Follow every request from submission to decision.' : 'Approval decisions and application results are tracked separately.' }}</p></div><span class="count-chip">{{ entries.length }} requests</span></div>
-      <div class="filters">
-        <div class="search-field"><i class="fas fa-search" aria-hidden="true"></i><input type="search" aria-label="Search requests" placeholder="Search reference, title, or requester..." [(ngModel)]="search"></div>
-        <select aria-label="Filter by domain" [(ngModel)]="domainFilter"><option value="">All domains</option><option *ngFor="let domain of preview.domains" [value]="domain">{{ domain }}</option></select>
-        <select *ngIf="view !== 'pending'" aria-label="Filter by decision" [(ngModel)]="statusFilter"><option value="">All decisions</option><ng-container *ngFor="let status of statuses"><option *ngIf="view !== 'history' || status !== 'pending'" [value]="status">{{ preview.statusLabels[status] }}</option></ng-container></select>
-        <select *ngIf="view === 'history'" aria-label="Filter by application status" [(ngModel)]="executionFilter"><option value="">All application results</option><option value="applied">Applied</option><option value="queued">Awaiting application</option><option value="failed">Application failed</option><option value="not_applied">Not applied</option></select>
+      <div class="panel-heading">
+        <div>
+          <h2>
+            {{
+              (view === "pending"
+                ? "Review queue"
+                : view === "requests"
+                  ? "Submitted requests"
+                  : "Decision log"
+              ) | approvalTranslate
+            }}
+          </h2>
+          <p>
+            {{
+              (view === "pending"
+                ? "Inspect each proposal and its approval rule before making a decision."
+                : view === "requests"
+                  ? "Follow every request from submission to decision."
+                  : "Approval decisions and application results are tracked separately."
+              ) | approvalTranslate
+            }}
+          </p>
+        </div>
+        <span class="count-chip">{{
+          "APPROVALS.REQUEST_COUNT"
+            | approvalTranslate: { count: entries.length }
+        }}</span>
       </div>
-      <div class="table-scroll"><table>
-        <thead><tr><th>Request</th><th>Domain / location</th><th>{{ view === 'history' ? 'Reviewed by' : 'Requested by' }}</th><th>{{ view === 'history' ? 'Decision date' : 'Submitted' }}</th><th>{{ view === 'pending' ? 'Priority' : 'Decision / application' }}</th><th>Action</th></tr></thead>
-        <tbody>
-          <tr *ngFor="let request of filteredEntries">
-            <td><strong class="request-title">{{ request.title }}</strong><small class="reference">{{ request.id }} · {{ request.reference }}</small></td>
-            <td><span class="domain-label">{{ request.domain }}</span><small>{{ request.location }}</small></td>
-            <td><span class="person">{{ view === 'history' ? request.reviewer : request.requester }}</span><small>{{ view === 'history' ? request.reviewerRole : request.requester === preview.currentUser ? 'You' : 'Team member' }}</small></td>
-            <td class="date-cell">{{ (view === 'history' ? request.decided : request.submitted) | date:'dd MMM yyyy':'+0500' }}<small>{{ (view === 'history' ? request.decided : request.submitted) | date:'HH:mm':'+0500' }} PKT</small></td>
-            <td><ng-container *ngIf="view === 'pending'; else decision"><span class="badge" [class.high]="request.priority === 'High'">{{ request.priority }}</span></ng-container><ng-template #decision><span class="badge" [ngClass]="request.status">{{ preview.statusLabels[request.status] }}</span><small class="application-label" [class.failed-text]="request.execution === 'failed'">{{ preview.executionLabels[request.execution] }}</small></ng-template></td>
-            <td><button type="button" class="row-action" (click)="open(request)" [attr.aria-label]="(view === 'pending' ? 'Review ' : 'View ') + request.id">{{ view === 'pending' ? 'Review' : 'View details' }} <i class="fas fa-arrow-right" aria-hidden="true"></i></button></td>
-          </tr>
-          <tr *ngIf="!filteredEntries.length"><td colspan="6" class="empty-state"><i class="fas fa-inbox" aria-hidden="true"></i><h3>{{ entries.length ? 'No matching requests' : view === 'pending' ? 'You are all caught up' : 'No requests yet' }}</h3><p>{{ entries.length ? 'Try another search or clear your filters.' : 'Requests will appear here as they move through the approval process.' }}</p><button *ngIf="entries.length" type="button" class="secondary-button" (click)="clearFilters()">Clear filters</button></td></tr>
-        </tbody>
-      </table></div>
-      <footer class="table-footer"><span>Showing {{ filteredEntries.length }} of {{ entries.length }} requests</span><span>All dates shown in Pakistan time</span></footer>
+      <div class="filters">
+        <div class="search-field">
+          <i class="fas fa-search" aria-hidden="true"></i
+          ><input
+            type="search"
+            [attr.aria-label]="'APPROVALS.SEARCH_REQUESTS' | approvalTranslate"
+            [placeholder]="
+              'APPROVALS.SEARCH_REFERENCE_TITLE_OR_REQUESTER'
+                | approvalTranslate
+            "
+            [(ngModel)]="search"
+          />
+        </div>
+        <select
+          [attr.aria-label]="'APPROVALS.FILTER_BY_DOMAIN' | approvalTranslate"
+          [(ngModel)]="domainFilter"
+        >
+          <option value="">
+            {{ "APPROVALS.ALL_DOMAINS" | approvalTranslate }}
+          </option>
+          <option *ngFor="let domain of preview.domains" [value]="domain">
+            {{ domain | approvalTranslate }}
+          </option>
+        </select>
+        <select
+          *ngIf="view !== 'pending'"
+          [attr.aria-label]="'APPROVALS.FILTER_BY_DECISION' | approvalTranslate"
+          [(ngModel)]="statusFilter"
+        >
+          <option value="">
+            {{ "APPROVALS.ALL_DECISIONS" | approvalTranslate }}
+          </option>
+          <ng-container *ngFor="let status of statuses"
+            ><option
+              *ngIf="view !== 'history' || status !== 'pending'"
+              [value]="status"
+            >
+              {{ preview.statusLabels[status] | approvalTranslate }}
+            </option></ng-container
+          >
+        </select>
+        <select
+          *ngIf="view === 'history'"
+          [attr.aria-label]="
+            'APPROVALS.FILTER_BY_APPLICATION_STATUS' | approvalTranslate
+          "
+          [(ngModel)]="executionFilter"
+        >
+          <option value="">
+            {{ "APPROVALS.ALL_APPLICATION_RESULTS" | approvalTranslate }}
+          </option>
+          <option value="applied">
+            {{ "APPROVALS.APPLIED" | approvalTranslate }}
+          </option>
+          <option value="queued">
+            {{ "APPROVALS.AWAITING_APPLICATION" | approvalTranslate }}
+          </option>
+          <option value="failed">
+            {{ "APPROVALS.APPLICATION_FAILED" | approvalTranslate }}
+          </option>
+          <option value="not_applied">
+            {{ "APPROVALS.NOT_APPLIED" | approvalTranslate }}
+          </option>
+        </select>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ "APPROVALS.REQUEST" | approvalTranslate }}</th>
+              <th>{{ "APPROVALS.DOMAIN_LOCATION" | approvalTranslate }}</th>
+              <th>
+                {{
+                  (view === "history" ? "Reviewed by" : "Requested by")
+                    | approvalTranslate
+                }}
+              </th>
+              <th>
+                {{
+                  (view === "history" ? "Decision date" : "Submitted")
+                    | approvalTranslate
+                }}
+              </th>
+              <th>
+                {{
+                  (view === "pending" ? "Priority" : "Decision / application")
+                    | approvalTranslate
+                }}
+              </th>
+              <th>{{ "APPROVALS.ACTION" | approvalTranslate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let request of filteredEntries">
+              <td>
+                <strong class="request-title">{{
+                  request.title | approvalTranslate
+                }}</strong
+                ><small class="reference"
+                  >{{ request.id }} · {{ request.reference }}</small
+                >
+              </td>
+              <td>
+                <span class="domain-label">{{
+                  request.domain | approvalTranslate
+                }}</span
+                ><small>{{ request.location | approvalTranslate }}</small>
+              </td>
+              <td>
+                <span class="person">{{
+                  view === "history" ? request.reviewer : request.requester
+                }}</span
+                ><small>{{
+                  (view === "history"
+                    ? request.reviewerRole
+                    : request.requester === preview.currentUser
+                      ? "You"
+                      : "Team member"
+                  ) | approvalTranslate
+                }}</small>
+              </td>
+              <td class="date-cell">
+                {{
+                  (view === "history" ? request.decided : request.submitted)
+                    | date: "dd MMM yyyy" : "+0500" : locale
+                }}<small
+                  >{{
+                    (view === "history" ? request.decided : request.submitted)
+                      | date: "HH:mm" : "+0500" : locale
+                  }}
+                  {{ "APPROVALS.PKT" | approvalTranslate }}</small
+                >
+              </td>
+              <td>
+                <ng-container *ngIf="view === 'pending'; else decision"
+                  ><span
+                    class="badge"
+                    [class.high]="request.priority === 'High'"
+                    >{{ request.priority | approvalTranslate }}</span
+                  ></ng-container
+                ><ng-template #decision
+                  ><span class="badge" [ngClass]="request.status">{{
+                    preview.statusLabels[request.status] | approvalTranslate
+                  }}</span
+                  ><small
+                    class="application-label"
+                    [class.failed-text]="request.execution === 'failed'"
+                    >{{
+                      preview.executionLabels[request.execution]
+                        | approvalTranslate
+                    }}</small
+                  ></ng-template
+                >
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="row-action"
+                  (click)="open(request)"
+                  [attr.aria-label]="
+                    (view === 'pending'
+                      ? 'APPROVALS.REVIEW_REQUEST'
+                      : 'APPROVALS.VIEW_REQUEST'
+                    ) | approvalTranslate: { id: request.id }
+                  "
+                >
+                  {{
+                    (view === "pending" ? "Review" : "View details")
+                      | approvalTranslate
+                  }}
+                  <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="!filteredEntries.length">
+              <td colspan="6" class="empty-state">
+                <i class="fas fa-inbox" aria-hidden="true"></i>
+                <h3>
+                  {{
+                    (entries.length
+                      ? "No matching requests"
+                      : view === "pending"
+                        ? "You are all caught up"
+                        : "No requests yet"
+                    ) | approvalTranslate
+                  }}
+                </h3>
+                <p>
+                  {{
+                    (entries.length
+                      ? "Try another search or clear your filters."
+                      : "Requests will appear here as they move through the approval process."
+                    ) | approvalTranslate
+                  }}
+                </p>
+                <button
+                  *ngIf="entries.length"
+                  type="button"
+                  class="secondary-button"
+                  (click)="clearFilters()"
+                >
+                  {{ "APPROVALS.CLEAR_FILTERS" | approvalTranslate }}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <footer class="table-footer">
+        <span>{{
+          "APPROVALS.REQUEST_SHOWING"
+            | approvalTranslate
+              : { shown: filteredEntries.length, total: entries.length }
+        }}</span
+        ><span>{{
+          "APPROVALS.ALL_DATES_SHOWN_IN_PAKISTAN_TIME" | approvalTranslate
+        }}</span>
+      </footer>
     </section>
   </ng-container>
 
   <div *ngIf="selected as request" class="detail-grid">
     <div class="detail-sections">
-      <section class="detail-card"><div class="card-heading"><h2><i class="fas fa-file-alt" aria-hidden="true"></i> Request overview</h2><span class="badge" [ngClass]="request.status">{{ preview.statusLabels[request.status] }}</span></div><dl class="overview-grid"><div><dt>Requested by</dt><dd>{{ request.requester }}</dd></div><div><dt>Submitted</dt><dd>{{ request.submitted | date:'dd MMM yyyy, HH:mm':'+0500' }} PKT</dd></div><div><dt>Location</dt><dd>{{ request.location }}</dd></div><div><dt>Priority</dt><dd>{{ request.priority }}</dd></div></dl><div class="reason-block"><h3>Reason for request</h3><p>{{ request.reason }}</p></div></section>
-      <section class="detail-card changes-card"><h2><i class="fas fa-exchange-alt" aria-hidden="true"></i> Proposed changes</h2><p class="card-subtitle">Compare the existing state with the submitted proposal.</p><div class="table-scroll"><table class="changes-table"><thead><tr><th>Item / field</th><th>Current state</th><th>Proposed change</th></tr></thead><tbody><tr *ngFor="let change of request.changes"><td><strong>{{ change.label }}</strong></td><td>{{ change.current }}</td><td class="proposed-cell">{{ change.proposed }}</td></tr></tbody></table></div></section>
-      <section class="detail-card"><h2><i class="fas fa-history" aria-hidden="true"></i> Activity</h2><ol class="activity-list"><li><span class="activity-dot"></span><div><strong>Request submitted</strong><p>{{ request.requester }} proposed this change.</p><small>{{ request.submitted | date:'dd MMM yyyy, HH:mm':'+0500' }} PKT</small></div></li><li *ngIf="request.status === 'pending'"><span class="activity-dot waiting"></span><div><strong>Awaiting {{ request.reviewerRole }}</strong><p>The proposed change has not been applied.</p></div></li><li *ngIf="request.decided"><span class="activity-dot" [class.rejected-dot]="request.status === 'rejected'"></span><div><strong>{{ preview.statusLabels[request.status] }} by {{ request.reviewer }}</strong><p>{{ request.decisionNote }}</p><small>{{ request.decided | date:'dd MMM yyyy, HH:mm':'+0500' }} PKT</small></div></li><li *ngIf="request.status === 'approved'"><span class="activity-dot" [class.rejected-dot]="request.execution === 'failed'"></span><div><strong>{{ preview.executionLabels[request.execution] }}</strong><p>{{ request.executionNote || 'Approved in this preview. Waiting for application; no live changes have been made.' }}</p></div></li></ol></section>
+      <section class="detail-card">
+        <div class="card-heading">
+          <h2>
+            <i class="fas fa-file-alt" aria-hidden="true"></i>
+            {{ "APPROVALS.REQUEST_OVERVIEW" | approvalTranslate }}
+          </h2>
+          <span class="badge" [ngClass]="request.status">{{
+            preview.statusLabels[request.status] | approvalTranslate
+          }}</span>
+        </div>
+        <dl class="overview-grid">
+          <div>
+            <dt>{{ "APPROVALS.REQUESTED_BY" | approvalTranslate }}</dt>
+            <dd>{{ request.requester }}</dd>
+          </div>
+          <div>
+            <dt>{{ "APPROVALS.SUBMITTED" | approvalTranslate }}</dt>
+            <dd>
+              {{
+                request.submitted
+                  | date: "dd MMM yyyy, HH:mm" : "+0500" : locale
+              }}
+              {{ "APPROVALS.PKT" | approvalTranslate }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ "APPROVALS.LOCATION" | approvalTranslate }}</dt>
+            <dd>{{ request.location | approvalTranslate }}</dd>
+          </div>
+          <div>
+            <dt>{{ "APPROVALS.PRIORITY" | approvalTranslate }}</dt>
+            <dd>{{ request.priority | approvalTranslate }}</dd>
+          </div>
+        </dl>
+        <div class="reason-block">
+          <h3>{{ "APPROVALS.REASON_FOR_REQUEST" | approvalTranslate }}</h3>
+          <p>{{ request.reason | approvalTranslate }}</p>
+        </div>
+      </section>
+      <section class="detail-card changes-card">
+        <h2>
+          <i class="fas fa-exchange-alt" aria-hidden="true"></i>
+          {{ "APPROVALS.PROPOSED_CHANGES" | approvalTranslate }}
+        </h2>
+        <p class="card-subtitle">
+          {{
+            "APPROVALS.COMPARE_THE_EXISTING_STATE_WITH_THE_SUBMITTED_PROPOSAL"
+              | approvalTranslate
+          }}
+        </p>
+        <div class="table-scroll">
+          <table class="changes-table">
+            <thead>
+              <tr>
+                <th>{{ "APPROVALS.ITEM_FIELD" | approvalTranslate }}</th>
+                <th>{{ "APPROVALS.CURRENT_STATE" | approvalTranslate }}</th>
+                <th>{{ "APPROVALS.PROPOSED_CHANGE" | approvalTranslate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let change of request.changes">
+                <td>
+                  <strong>{{ change.label | approvalTranslate }}</strong>
+                </td>
+                <td>{{ change.current | approvalTranslate }}</td>
+                <td class="proposed-cell">
+                  {{ change.proposed | approvalTranslate }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="detail-card">
+        <h2>
+          <i class="fas fa-history" aria-hidden="true"></i>
+          {{ "APPROVALS.ACTIVITY" | approvalTranslate }}
+        </h2>
+        <ol class="activity-list">
+          <li>
+            <span class="activity-dot"></span>
+            <div>
+              <strong>{{
+                "APPROVALS.REQUEST_SUBMITTED" | approvalTranslate
+              }}</strong>
+              <p>
+                {{
+                  "APPROVALS.PROPOSED_BY"
+                    | approvalTranslate: { name: request.requester }
+                }}
+              </p>
+              <small
+                >{{
+                  request.submitted
+                    | date: "dd MMM yyyy, HH:mm" : "+0500" : locale
+                }}
+                {{ "APPROVALS.PKT" | approvalTranslate }}</small
+              >
+            </div>
+          </li>
+          <li *ngIf="request.status === 'pending'">
+            <span class="activity-dot waiting"></span>
+            <div>
+              <strong>{{
+                "APPROVALS.AWAITING_ROLE"
+                  | approvalTranslate
+                    : { role: (request.reviewerRole | approvalTranslate) }
+              }}</strong>
+              <p>
+                {{
+                  "APPROVALS.THE_PROPOSED_CHANGE_HAS_NOT_BEEN_APPLIED"
+                    | approvalTranslate
+                }}
+              </p>
+            </div>
+          </li>
+          <li *ngIf="request.decided">
+            <span
+              class="activity-dot"
+              [class.rejected-dot]="request.status === 'rejected'"
+            ></span>
+            <div>
+              <strong>{{
+                "APPROVALS.DECIDED_BY"
+                  | approvalTranslate
+                    : {
+                        status:
+                          (preview.statusLabels[request.status]
+                          | approvalTranslate),
+                        name: request.reviewer,
+                      }
+              }}</strong>
+              <p>{{ request.decisionNote | approvalTranslate }}</p>
+              <small
+                >{{
+                  request.decided
+                    | date: "dd MMM yyyy, HH:mm" : "+0500" : locale
+                }}
+                {{ "APPROVALS.PKT" | approvalTranslate }}</small
+              >
+            </div>
+          </li>
+          <li *ngIf="request.status === 'approved'">
+            <span
+              class="activity-dot"
+              [class.rejected-dot]="request.execution === 'failed'"
+            ></span>
+            <div>
+              <strong>{{
+                preview.executionLabels[request.execution] | approvalTranslate
+              }}</strong>
+              <p>
+                {{
+                  request.executionNote ||
+                    "Approved in this preview. Waiting for application; no live changes have been made."
+                    | approvalTranslate
+                }}
+              </p>
+            </div>
+          </li>
+        </ol>
+      </section>
     </div>
     <aside class="detail-sections">
-      <section class="detail-card"><h2><i class="fas fa-shield-alt" aria-hidden="true"></i> Approval rule</h2><dl class="policy-details"><div><dt>Policy</dt><dd>{{ request.policy }}</dd></div><div><dt>Reviewer role</dt><dd>{{ request.reviewerRole }}</dd></div><div><dt>Application status</dt><dd [class.failed-text]="request.execution === 'failed'">{{ preview.executionLabels[request.execution] }}</dd></div></dl><div class="safety-note"><i class="fas fa-lock" aria-hidden="true"></i><p>Proposals are held for review. Rejected or withdrawn requests leave live operations unchanged.</p></div></section>
-      <section *ngIf="view === 'pending' && request.status === 'pending'" class="detail-card"><h2>Review decision</h2><p class="card-subtitle">Approval authorizes this proposal for application.</p><ng-container *ngIf="request.requester !== preview.currentUser; else ownRequest"><label class="note-label" for="review-note">Reviewer note <small>Required when rejecting a request.</small></label><textarea id="review-note" [(ngModel)]="note" rows="4" placeholder="Add context for your decision..."></textarea><p *ngIf="error" class="form-error" role="alert">{{ error }}</p><div class="decision-actions"><button type="button" class="primary-button" (click)="decide('approved')"><i class="fas fa-check" aria-hidden="true"></i> Approve request</button><button type="button" class="reject-button" (click)="decide('rejected')"><i class="fas fa-times" aria-hidden="true"></i> Reject request</button></div></ng-container><ng-template #ownRequest><div class="safety-note"><p>You submitted this request. Another reviewer must make the decision.</p></div></ng-template></section>
-      <section *ngIf="view === 'requests' && request.status === 'pending'" class="detail-card"><h2>Withdraw request</h2><p class="card-subtitle">Withdraw this proposal if it no longer needs review.</p><label for="withdraw-note" class="note-label">Reason <span class="required">*</span></label><textarea id="withdraw-note" [(ngModel)]="note" rows="4" placeholder="Explain why you are withdrawing..."></textarea><p *ngIf="error" class="form-error" role="alert">{{ error }}</p><button type="button" class="reject-button withdraw-button" (click)="withdraw()">Withdraw request</button></section>
+      <section class="detail-card">
+        <h2>
+          <i class="fas fa-shield-alt" aria-hidden="true"></i>
+          {{ "APPROVALS.APPROVAL_RULE" | approvalTranslate }}
+        </h2>
+        <dl class="policy-details">
+          <div>
+            <dt>{{ "APPROVALS.POLICY" | approvalTranslate }}</dt>
+            <dd>{{ request.policy | approvalTranslate }}</dd>
+          </div>
+          <div>
+            <dt>{{ "APPROVALS.REVIEWER_ROLE" | approvalTranslate }}</dt>
+            <dd>{{ request.reviewerRole | approvalTranslate }}</dd>
+          </div>
+          <div>
+            <dt>{{ "APPROVALS.APPLICATION_STATUS" | approvalTranslate }}</dt>
+            <dd [class.failed-text]="request.execution === 'failed'">
+              {{
+                preview.executionLabels[request.execution] | approvalTranslate
+              }}
+            </dd>
+          </div>
+        </dl>
+        <div class="safety-note">
+          <i class="fas fa-lock" aria-hidden="true"></i>
+          <p>
+            {{
+              "APPROVALS.PROPOSALS_ARE_HELD_FOR_REVIEW_REJECTED_OR_WITHDRAWN_REQUESTS_LEAVE_LIVE_OPERATIONS_UNCHANGED"
+                | approvalTranslate
+            }}
+          </p>
+        </div>
+      </section>
+      <section
+        *ngIf="view === 'pending' && request.status === 'pending'"
+        class="detail-card"
+      >
+        <h2>{{ "APPROVALS.REVIEW_DECISION" | approvalTranslate }}</h2>
+        <p class="card-subtitle">
+          {{
+            "APPROVALS.APPROVAL_AUTHORIZES_THIS_PROPOSAL_FOR_APPLICATION"
+              | approvalTranslate
+          }}
+        </p>
+        <ng-container
+          *ngIf="request.requester !== preview.currentUser; else ownRequest"
+          ><label class="note-label" for="review-note"
+            >{{ "APPROVALS.REVIEWER_NOTE" | approvalTranslate }}
+            <small>{{
+              "APPROVALS.REQUIRED_WHEN_REJECTING_A_REQUEST" | approvalTranslate
+            }}</small></label
+          ><textarea
+            id="review-note"
+            [(ngModel)]="note"
+            rows="4"
+            [placeholder]="
+              'APPROVALS.ADD_CONTEXT_FOR_YOUR_DECISION' | approvalTranslate
+            "
+          ></textarea>
+          <p *ngIf="error" class="form-error" role="alert">
+            {{ error | approvalTranslate }}
+          </p>
+          <div class="decision-actions">
+            <button
+              type="button"
+              class="primary-button"
+              (click)="decide('approved')"
+            >
+              <i class="fas fa-check" aria-hidden="true"></i>
+              {{ "APPROVALS.APPROVE_REQUEST" | approvalTranslate }}</button
+            ><button
+              type="button"
+              class="reject-button"
+              (click)="decide('rejected')"
+            >
+              <i class="fas fa-times" aria-hidden="true"></i>
+              {{ "APPROVALS.REJECT_REQUEST" | approvalTranslate }}
+            </button>
+          </div></ng-container
+        ><ng-template #ownRequest
+          ><div class="safety-note">
+            <p>
+              {{
+                "APPROVALS.YOU_SUBMITTED_THIS_REQUEST_ANOTHER_REVIEWER_MUST_MAKE_THE_DECISION"
+                  | approvalTranslate
+              }}
+            </p>
+          </div></ng-template
+        >
+      </section>
+      <section
+        *ngIf="view === 'requests' && request.status === 'pending'"
+        class="detail-card"
+      >
+        <h2>{{ "APPROVALS.WITHDRAW_REQUEST" | approvalTranslate }}</h2>
+        <p class="card-subtitle">
+          {{
+            "APPROVALS.WITHDRAW_THIS_PROPOSAL_IF_IT_NO_LONGER_NEEDS_REVIEW"
+              | approvalTranslate
+          }}
+        </p>
+        <label for="withdraw-note" class="note-label"
+          >{{ "APPROVALS.REASON" | approvalTranslate }}
+          <span class="required">*</span></label
+        ><textarea
+          id="withdraw-note"
+          [(ngModel)]="note"
+          rows="4"
+          [placeholder]="
+            'APPROVALS.EXPLAIN_WHY_YOU_ARE_WITHDRAWING' | approvalTranslate
+          "
+        ></textarea>
+        <p *ngIf="error" class="form-error" role="alert">
+          {{ error | approvalTranslate }}
+        </p>
+        <button
+          type="button"
+          class="reject-button withdraw-button"
+          (click)="withdraw()"
+        >
+          {{ "APPROVALS.WITHDRAW_REQUEST" | approvalTranslate }}
+        </button>
+      </section>
     </aside>
   </div>
 </section>
