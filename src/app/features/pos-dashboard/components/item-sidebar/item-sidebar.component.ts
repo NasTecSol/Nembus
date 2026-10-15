@@ -26,7 +26,9 @@ import { ToastrService } from 'ngx-toastr';
 import { TranslateService } from '@ngx-translate/core';
 import { CartApiService } from '../../../../core/services/cart-api.service';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
-import { StoreService } from '../../../../core/services/store.service';
+import { SalesMode, StoreService } from '../../../../core/services/store.service';
+import { ProductService } from '../../../../core/services/product.service';
+import { getCartLinePackage, getCartLineProductId, getCartLineStockFactor, getProductStockUsage } from '../../../../core/utils/wholesale-stock';
 import { TranslateModule } from '@ngx-translate/core'; 
 
 @Component({
@@ -61,6 +63,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     public canAddItemsToCart: boolean = false;
     public canDeleteItemsFromCart: boolean = false;
     public canDraftOrders: boolean = false;
+    public currentSalesMode: SalesMode = 'all';
 
     public cart: CartStateModel = {
         items: [],
@@ -93,6 +96,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         private cartApi: CartApiService,
         private navPermission: NavPermissionService,
         private storeService: StoreService,
+        private productService: ProductService,
         private translate: TranslateService,
         private cartUIService: CartUIService
     ) {}
@@ -107,6 +111,9 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         this.canDeleteItemsFromCart = this.navPermission.canDeleteItemsFromCart();
         this.canDraftOrders = this.navPermission.canDraftOrders();
         this.loadAbandonedCartsCount();
+        this.storeService.selectedSalesMode$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(mode => this.currentSalesMode = mode);
 
         this.store
             .select(CartState.selectCart)
@@ -295,7 +302,8 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         this.loadAbandonedCartsCount();
     }
     // ─── Keypad Overlay ────────────────────────────────────────────────
-    openKeypad(item: CartItem): void {
+    async openKeypad(item: CartItem): Promise<void> {
+        item = await this.ensureWholesaleStock(item);
         this.keypadItem = item;
         this.keypadValue = String(item.quantity);
         this.keypadVisible = true;
@@ -336,7 +344,20 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
             this.closeKeypad();
             return;
         }
-        const item = this.keypadItem;
+        const item = await this.ensureWholesaleStock(this.keypadItem);
+        this.keypadItem = item;
+        const stockLimit = this.getWholesaleStockLimit(item);
+        if (this.shouldEnforceWholesaleStock(item)) {
+            const factor = item.stockUnitsPerQuantity;
+            const usedByOtherLines = item.productId != null
+                ? getProductStockUsage(this.cart.items, Number(item.productId), undefined, item.id)
+                : null;
+            const step = this.getWholesaleQuantityStep(item);
+            if (stockLimit === undefined || factor === undefined || qty < step || (item.wholesaleMaxQuantity != null && qty > item.wholesaleMaxQuantity) || Math.abs(qty / step - Math.round(qty / step)) > 1e-8 || usedByOtherLines === null || usedByOtherLines + qty * factor > stockLimit) {
+                this.toasty.warning(stockLimit === undefined ? 'Unable to verify available wholesale stock.' : `Available stock is ${stockLimit} ${item.stockUomCode || 'units'}.`);
+                return;
+            }
+        }
         const delta = qty - item.quantity;  // delta from current qty
         const updatedItem: CartItem = { ...item, quantity: qty };
         this.store.dispatch(new UpdateItem(updatedItem));
@@ -360,12 +381,28 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
             this.toasty.warning('You do not have permission to add items to the cart.');
             return;
         }
-        const newQty = item.quantity + 1;
+        item = await this.ensureWholesaleStock(item);
+        const step = this.getWholesaleQuantityStep(item);
+        const newQty = item.quantity + (this.currentSalesMode === 'wholesale' ? step : 1);
+        const stockLimit = this.getWholesaleStockLimit(item);
+        if (this.shouldEnforceWholesaleStock(item) && item.wholesaleMaxQuantity != null && newQty > item.wholesaleMaxQuantity) {
+            this.toasty.warning(`Maximum package quantity is ${item.wholesaleMaxQuantity}.`);
+            return;
+        }
+        if (this.shouldEnforceWholesaleStock(item)) {
+            const productId = getCartLineProductId(item);
+            const factor = item.stockUnitsPerQuantity;
+            const usedStock = productId != null ? getProductStockUsage(this.cart.items, productId) : null;
+            if (stockLimit === undefined || factor === undefined || usedStock === null || usedStock + factor * step > stockLimit) {
+                this.toasty.warning(stockLimit === undefined ? 'Unable to verify available wholesale stock.' : `Available stock is ${stockLimit} ${item.stockUomCode || 'units'}.`);
+                return;
+            }
+        }
         const updatedItem: CartItem = { ...item, quantity: newQty };
         this.store.dispatch(new UpdateItem(updatedItem));
 
         // Persist to backend if we have the backend item ID
-        await this.patchItemQtyIfPossible(item, 1);
+        await this.patchItemQtyIfPossible(item, newQty - item.quantity);
         this.triggerServerRefresh();
     }
 
@@ -375,11 +412,13 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
             this.toasty.warning('You do not have permission to delete items from the cart.');
             return;
         }
-        if (item.quantity > 1) {
-            const newQty = item.quantity - 1;
+        if (this.shouldEnforceWholesaleStock(item)) item = await this.ensureWholesaleStock(item);
+        const step = this.currentSalesMode === 'wholesale' ? this.getWholesaleQuantityStep(item) : 1;
+        if (item.quantity > step) {
+            const newQty = item.quantity - step;
             const updatedItem: CartItem = { ...item, quantity: newQty };
             this.store.dispatch(new UpdateItem(updatedItem));
-            await this.patchItemQtyIfPossible(item, -1);
+            await this.patchItemQtyIfPossible(item, newQty - item.quantity);
         } else {
             this.removeItem(item);
         }
@@ -429,6 +468,63 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         if (cartId) {
             this.cartApi.scheduleCartRefresh(cartId, this.store);
         }
+    }
+
+    private getWholesaleStockLimit(item: CartItem): number | undefined {
+        return this.currentSalesMode === 'wholesale' ? item.availableStock : undefined;
+    }
+
+    private shouldEnforceWholesaleStock(item: CartItem): boolean {
+        return this.currentSalesMode === 'wholesale' && !item.isReturn && item.menuItemId == null;
+    }
+
+    canIncreaseItem(item: CartItem): boolean {
+        if (!this.shouldEnforceWholesaleStock(item) || item.availableStock === undefined || item.stockUnitsPerQuantity === undefined || item.wholesaleQuantityStep === undefined) return true;
+        const productId = getCartLineProductId(item);
+        const usedStock = productId != null ? getProductStockUsage(this.cart.items, productId) : null;
+        const step = this.getWholesaleQuantityStep(item);
+        return usedStock !== null && (item.wholesaleMaxQuantity == null || item.quantity + step <= item.wholesaleMaxQuantity) && usedStock + item.stockUnitsPerQuantity * step <= item.availableStock;
+    }
+
+    private async ensureWholesaleStock(item: CartItem): Promise<CartItem> {
+        if (!this.shouldEnforceWholesaleStock(item)) {
+            return item;
+        }
+        const productId = getCartLineProductId(item);
+        if (productId == null) return item;
+        const relatedLines = this.cart.items.filter(line => getCartLineProductId(line) === productId);
+        if (relatedLines.every(line => line.availableStock !== undefined && line.stockUnitsPerQuantity !== undefined && line.wholesaleQuantityStep !== undefined)) return item;
+        const barcode = item.barcode || relatedLines.find(line => line.barcode)?.barcode;
+        if (!barcode) return item;
+        try {
+            const product = await this.productService.getFullProductByBarcode(String(barcode));
+            if (product) {
+                for (const line of relatedLines) {
+                    const factor = getCartLineStockFactor(line, product);
+                    if (factor === null) continue;
+                    const updatedLine = {
+                        ...line,
+                        productId: product.id,
+                        availableStock: product.stockQuantity,
+                        stockUnitsPerQuantity: factor,
+                        stockUomCode: product.size || undefined,
+                        wholesaleQuantityStep: getCartLinePackage(line, product)?.min_quantity || 1,
+                        wholesaleMaxQuantity: getCartLinePackage(line, product)?.max_quantity,
+                    };
+                    this.store.dispatch(new UpdateItem(updatedLine));
+                    if (line.id === item.id) item = updatedLine;
+                }
+                return item;
+            }
+        } catch (error) {
+            console.error('Failed to load product stock for wholesale cart item:', error);
+        }
+        return item;
+    }
+
+    private getWholesaleQuantityStep(item: CartItem): number {
+        const step = Number(item.wholesaleQuantityStep);
+        return Number.isFinite(step) && step > 0 ? step : 1;
     }
 
     /** Show clear-cart confirmation modal */
@@ -568,6 +664,8 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
             return;
         }
 
+        if (!(await this.validateWholesaleCartStock())) return;
+
         this.isCheckoutConfirmVisible = true;
     }
 
@@ -592,6 +690,8 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
             this.toasty.warning(this.translate.instant('POS.TOAST.CART_EMPTY_WARNING'));
             return;
         }
+
+        if (!(await this.validateWholesaleCartStock())) return;
 
         const cartId = this.cart?.cartId;
         if (!cartId) {
@@ -629,6 +729,39 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
 
     trackByItemId(index: number, item: any): any {
         return item ? item.id : index;
+    }
+
+    private async validateWholesaleCartStock(): Promise<boolean> {
+        if (this.currentSalesMode !== 'wholesale') return true;
+
+        const productIds = new Set(this.cart.items
+            .filter(item => !item.isReturn && item.menuItemId == null)
+            .map(item => getCartLineProductId(item))
+            .filter((id): id is number => id != null));
+
+        for (const productId of productIds) {
+            const productLine = this.cart.items.find(item => getCartLineProductId(item) === productId && !item.isReturn);
+            if (productLine) await this.ensureWholesaleStock(productLine);
+        }
+
+        for (const productId of productIds) {
+            const lines = this.cart.items.filter(item => getCartLineProductId(item) === productId && !item.isReturn && item.menuItemId == null);
+            const stockLimit = lines.find(item => item.availableStock !== undefined)?.availableStock;
+            const usedStock = getProductStockUsage(this.cart.items, productId);
+            const hasInvalidWholesaleQty = lines.some(item => {
+                const step = this.getWholesaleQuantityStep(item);
+                return item.quantity < step || (item.wholesaleMaxQuantity != null && item.quantity > item.wholesaleMaxQuantity) || Math.abs(item.quantity / step - Math.round(item.quantity / step)) > 1e-8;
+            });
+
+            if (stockLimit === undefined || usedStock === null || hasInvalidWholesaleQty || usedStock > stockLimit) {
+                const productName = lines[0]?.name || 'Product';
+                this.toasty.warning(stockLimit === undefined
+                    ? `Unable to verify wholesale stock for ${productName}.`
+                    : `${productName} exceeds available wholesale stock (${stockLimit} ${lines[0]?.stockUomCode || 'units'}).`);
+                return false;
+            }
+        }
+        return true;
     }
 
     private getErrorMessage(err: any, fallbackKey: string): string {

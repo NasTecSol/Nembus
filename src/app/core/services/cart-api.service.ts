@@ -197,6 +197,7 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
           }));
         }
 
+        let restaurantPromotionPriceReduction = 0;
         if (Array.isArray(itemsList)) {
           const mappedItems = itemsList.map((item: any) => {
             const prodId = item.product_id || item.product?.id;
@@ -212,22 +213,41 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
             const packageSize = item.product_package
               ? `${item.product_package.uom_name} (${item.product_package.uom_code})`
               : (item.uom_name || existing?.size);
+            const serverUnitPrice = Number(item.unit_price ?? item.price);
+            const keepMenuPromotionPrice = !!existing?.isPromotional &&
+              Number(existing.price) > 0 && Number.isFinite(serverUnitPrice) &&
+              serverUnitPrice > Number(existing.price);
+            if (keepMenuPromotionPrice) {
+              restaurantPromotionPriceReduction += (serverUnitPrice - Number(existing.price)) * Number(item.quantity || 0);
+            }
 
             return {
               id: existing?.id || uniqueId,
               name: item.product_name || item.product?.name || existing?.name || 'Unknown Item',
-              price: parseFloat(item.unit_price) || parseFloat(item.price) || existing?.price || 0,
+              price: keepMenuPromotionPrice
+                ? Number(existing.price)
+                : (serverUnitPrice || existing?.price || 0),
               quantity: Number(item.quantity),
               cartItemId: String(item.id),
-              barcode: item.product_sku || item.product?.sku || item.product?.barcode || existing?.barcode || '',
+              productId: Number(prodId) || existing?.productId,
+              barcode: existing?.barcode || item.product?.barcode || item.product?.barcodes?.[0] || '',
               itemNo: item.product_sku || item.product?.item_code || existing?.itemNo || '',
               category: item.category_name || (typeof item.product?.category === 'string' ? item.product.category : item.product?.category?.name) || item.category || item.product?.category_name || existing?.category || '',
               image: item.product?.image_url || existing?.image,
               size: packageSize,
+              availableStock: existing?.availableStock ?? item.product?.quantity_available,
+              stockUnitsPerQuantity: existing?.stockUnitsPerQuantity,
+              stockUomCode: existing?.stockUomCode || item.product?.uom_code,
+              wholesaleQuantityStep: existing?.wholesaleQuantityStep,
+              wholesaleMaxQuantity: existing?.wholesaleMaxQuantity,
               selectedModifiers: existing?.selectedModifiers,
               selectedComboComponents: existing?.selectedComboComponents,
               notes: existing?.notes,
-              menuItemId: existing?.menuItemId
+              menuItemId: existing?.menuItemId,
+              priceListId: Number(item.price_list_id ?? item.price_list?.id) || existing?.priceListId,
+              isPromotional: existing?.isPromotional,
+              promotionName: existing?.promotionName,
+              discountPercent: existing?.discountPercent
             };
           });
 
@@ -240,6 +260,15 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
         let finalSubtotal = serverValues.subtotal;
         let finalTaxAmount = serverValues.taxAmount;
         let finalTotal = serverValues.total;
+
+        if (restaurantPromotionPriceReduction > 0) {
+          const serverTaxableAmount = Math.max(0, serverValues.subtotal - serverValues.discountAmount);
+          const effectiveTaxRate = serverTaxableAmount > 0 ? serverValues.taxAmount / serverTaxableAmount : 0;
+          const taxReduction = restaurantPromotionPriceReduction * effectiveTaxRate;
+          finalSubtotal = Math.max(0, Number((finalSubtotal - restaurantPromotionPriceReduction).toFixed(2)));
+          finalTaxAmount = Math.max(0, Number((finalTaxAmount - taxReduction).toFixed(2)));
+          finalTotal = Math.max(0, Number((finalTotal - restaurantPromotionPriceReduction - taxReduction).toFixed(2)));
+        }
 
         if (returnItems.length > 0) {
           const returnSubtotal = returnItems.reduce(

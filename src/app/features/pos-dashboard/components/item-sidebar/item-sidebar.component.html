@@ -218,6 +218,7 @@
               <span class="w-6 text-center font-black text-xs" style="color:#0F172B;">{{ item.quantity }}</span>
               <button (click)="increaseItemQuantity(item)"
                       [class.opacity-40]="!canAddItemsToCart"
+                      [disabled]="currentSalesMode === 'wholesale' && item.availableStock !== undefined && item.stockUnitsPerQuantity !== undefined && !canIncreaseItem(item)"
                       class="w-6 h-6 rounded-md flex items-center justify-center transition-all active:scale-90 text-white"
                       style="background:#0F172B;">
                 <i class="fas fa-plus text-[8px]"></i>

@@ -17,6 +17,7 @@ import { HeaderService } from '../../../../core/services/header.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
+import { getProductStockUsage, getStockUnitsPerPackage } from '../../../../core/utils/wholesale-stock';
 
 interface Category {
     id: number;
@@ -646,16 +647,17 @@ closeDetail(): void {
     incDetailQty(): void {
         if (!this.detailPackage) { this.detailQty++; return; }
         const max = this.detailPackage.max_quantity;
-        if (!max || this.detailQty < max) {
-            this.detailQty += this.detailPackage.min_quantity;
+        const nextQty = this.detailQty + this.getPackageQuantityStep(this.detailPackage);
+        if ((!max || nextQty <= max) && this.isWithinWholesaleStock(this.selectedDetailProduct, this.detailPackage, nextQty)) {
+            this.detailQty = nextQty;
         }
     }
 
     /** Decrease detail qty */
     decDetailQty(): void {
-        const min = this.detailPackage?.min_quantity ?? 1;
+        const min = this.detailPackage ? this.getPackageQuantityStep(this.detailPackage) : 1;
         if (this.detailQty > min) {
-            this.detailQty -= (this.detailPackage?.min_quantity ?? 1);
+            this.detailQty -= min;
         }
     }
 
@@ -733,8 +735,20 @@ async addFromDetail(): Promise<void> {
         }
         
         const targetId = `${product.id}_${pkg.price_list_id ?? 0}_${pkg.uom_id ?? 0}_${variant?.id || 0}`;
+        const existingLine = cartState?.items?.find((i: any) => i.id === targetId);
+        const stockFactor = getStockUnitsPerPackage(product, pkg);
+        const quantityStep = this.getPackageQuantityStep(pkg);
+        if (this.currentSalesMode === 'wholesale') {
+            const usedStock = getProductStockUsage(cartState?.items ?? [], product.id, product);
+            const packageMaxExceeded = pkg.max_quantity != null && (existingLine?.quantity ?? 0) + quantity > pkg.max_quantity;
+            if (quantity < quantityStep || Math.abs(quantity / quantityStep - Math.round(quantity / quantityStep)) > 1e-8 || packageMaxExceeded || stockFactor === null || usedStock === null || usedStock + quantity * stockFactor > product.stockQuantity) {
+                this.toasty.warning(`Available stock is ${product.stockQuantity} ${product.size || 'units'}.`);
+                return;
+            }
+        }
         const cartItem: CartItem = {
             id: targetId,
+            productId: product.id,
             name: itemName,
             quantity: quantity,
             price: variant?.price || pkg.price, // Use variant price if available
@@ -743,6 +757,11 @@ async addFromDetail(): Promise<void> {
             size: `${pkg.uom_name} (${pkg.uom_code})`,
             category: product.category || undefined,
             image: product.image,
+            ...(Number.isFinite(product.stockQuantity) ? { availableStock: product.stockQuantity } : {}),
+            ...(stockFactor !== null ? { stockUnitsPerQuantity: stockFactor } : {}),
+            ...(this.currentSalesMode === 'wholesale' ? { wholesaleQuantityStep: quantityStep } : {}),
+            ...(this.currentSalesMode === 'wholesale' ? { wholesaleMaxQuantity: pkg.max_quantity } : {}),
+            stockUomCode: product.size || undefined,
         };
 
         // 1. Optimistic local update
@@ -864,19 +883,48 @@ async addFromDetail(): Promise<void> {
     increaseQuantity(): void {
         if (this.selectedPackage) {
             const max = this.selectedPackage.max_quantity;
-            if (!max || this.selectedQuantity < max) {
-                this.selectedQuantity += this.selectedPackage.min_quantity;
+            const nextQty = this.selectedQuantity + this.getPackageQuantityStep(this.selectedPackage);
+            if ((!max || nextQty <= max) && this.isWithinWholesaleStock(this.selectedProduct, this.selectedPackage, nextQty)) {
+                this.selectedQuantity = nextQty;
             }
         } else {
             this.selectedQuantity++;
         }
     }
 
+    canIncreaseSelectedQuantity(): boolean {
+        if (!this.selectedPackage) return false;
+        const nextQty = this.selectedQuantity + this.getPackageQuantityStep(this.selectedPackage);
+        const max = this.selectedPackage.max_quantity;
+        return (!max || nextQty <= max) && this.isWithinWholesaleStock(this.selectedProduct, this.selectedPackage, nextQty);
+    }
+
+    canIncreaseDetailQuantity(): boolean {
+        if (!this.detailPackage) return false;
+        const nextQty = this.detailQty + this.getPackageQuantityStep(this.detailPackage);
+        const max = this.detailPackage.max_quantity;
+        return (!max || nextQty <= max) && this.isWithinWholesaleStock(this.selectedDetailProduct, this.detailPackage, nextQty);
+    }
+
+    private isWithinWholesaleStock(product: Product | null, pkg: ProductPackage, addQuantity: number): boolean {
+        if (this.currentSalesMode !== 'wholesale' || !product) return true;
+        const factor = getStockUnitsPerPackage(product, pkg);
+        const cart = this.store.selectSnapshot(CartState.selectCart);
+        const used = getProductStockUsage(cart?.items ?? [], product.id, product);
+        return factor !== null && used !== null && used + addQuantity * factor <= product.stockQuantity;
+    }
+
+    private getPackageQuantityStep(pkg: ProductPackage): number {
+        const step = Number(pkg.min_quantity);
+        return Number.isFinite(step) && step > 0 ? step : 1;
+    }
+
     // Decrease quantity
     decreaseQuantity(): void {
         if (this.selectedPackage) {
-            const newQty = this.selectedQuantity - this.selectedPackage.min_quantity;
-            if (newQty >= this.selectedPackage.min_quantity) {
+            const step = this.getPackageQuantityStep(this.selectedPackage);
+            const newQty = this.selectedQuantity - step;
+            if (newQty >= step) {
                 this.selectedQuantity = newQty;
             }
         } else {
@@ -1018,8 +1066,15 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
                 }
 
                 const targetId = `${matchedProduct.id}_${priceListId}_1_0`;
+                const stockLimit = this.currentSalesMode === 'wholesale' ? matchedProduct.stockQuantity : undefined;
+                const usedStock = getProductStockUsage(cartState?.items ?? [], matchedProduct.id, matchedProduct);
+                if (stockLimit !== undefined && Number.isFinite(stockLimit) && (usedStock === null || usedStock + 1 > stockLimit)) {
+                    this.toasty.warning(`Available stock is ${stockLimit}.`);
+                    return;
+                }
                 const cartItem: CartItem = {
                     id: targetId,
+                    productId: matchedProduct.id,
                     name: matchedProduct.name,
                     quantity: 1,
                     price: matchedProduct.price ?? 0,
@@ -1027,6 +1082,9 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
                     itemNo: matchedProduct.itemNo || undefined,
                     size: matchedProduct.size || undefined,
                     category: matchedProduct.category || undefined,
+                    ...(Number.isFinite(matchedProduct.stockQuantity) ? { availableStock: matchedProduct.stockQuantity } : {}),
+                    stockUnitsPerQuantity: 1,
+                    stockUomCode: matchedProduct.size || undefined,
                 };
 
                 // 1. Optimistic local update
