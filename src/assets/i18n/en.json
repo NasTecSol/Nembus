@@ -31,7 +31,10 @@
     "NEXT_PAGE": "Next Page",
     "LAST_PAGE": "Last Page",
     "EDIT_PARTNER": "Edit Partner",
-    "DELETE": "Delete"
+    "DELETE": "Delete",
+    "NO_PARTNERS": "No business partners found",
+    "ROWS_PER_PAGE": "Rows per page:",
+    "CLEAR_SEARCH": "Clear search"
   },
   "BUSINESS_PARTNER": {
     "CREATE_NEW_BUSINESS_PARTNER": "Create New Business Partner",
@@ -148,7 +151,16 @@
       "QA": "Qatar",
       "US": "United States",
       "GB": "United Kingdom"
-    }
+    },
+    "FIRST_NAME_PLACEHOLDER": "e.g. Jane",
+    "LAST_NAME_PLACEHOLDER": "e.g. Doe",
+    "PHONE_PLACEHOLDER": "Phone Number",
+    "POSITION_PLACEHOLDER": "e.g. Manager",
+    "ADDRESS_NAME_PLACEHOLDER": "e.g. Headquarters",
+    "STREET_PLACEHOLDER": "e.g. King Fahd Road, Building 12",
+    "CITY_PLACEHOLDER": "e.g. Riyadh",
+    "STATE_REGION_PLACEHOLDER": "e.g. Riyadh Region",
+    "BACK_TO_LIST": "Back to Supplier List"
   },
   "COMMON": {
     "LOADING": "Loading...",
@@ -3712,7 +3724,9 @@
     "DISCOUNT_APPLIED": "DISCOUNT APPLIED",
     "NET_DUE_DATE": "Net Due Date",
     "IF_PAID_AFTER": "If paid after",
-    "PENALTY_STARTS": "PENALTY STARTS"
+    "PENALTY_STARTS": "PENALTY STARTS",
+    "NAME_PLACEHOLDER": "e.g., Net 30 Days",
+    "CODE_PLACEHOLDER": "E.G., NET30"
   },
   "PROMOTIONS_LIST": {
     "ACTIONS": "Actions",
@@ -4151,6 +4165,7 @@
     "PRODUCT": "Product",
     "SEARCH_PRODUCT_PLACEHOLDER": "Search by name or SKU...",
     "CLEAR_SELECTION": "Clear selection",
+    "SEARCHING_PRODUCTS": "Searching products...",
     "NO_PRODUCTS_MATCHING": "No products found matching",
     "PRODUCT_VARIANT": "Product Variant",
     "NO_VARIANTS": "No variants",
@@ -4211,7 +4226,9 @@
     "NEW_SUPPLIER": "New Supplier",
     "DRAFT": "Draft",
     "ADD_PRODUCTS_DEFINE_PRICING": "Add products and define their contract pricing.",
-    "ADD_NEW_CONTRACT": "Add New Contract"
+    "ADD_NEW_CONTRACT": "Add New Contract",
+    "CONTRACT_TYPE_DESC": "Choose between single item pricing or minimum order total threshold",
+    "TO": "to"
   },
   "GOODS_RECEIPT": {
     "PAGE_TITLE": "Goods Receipt Notes (GRN)",

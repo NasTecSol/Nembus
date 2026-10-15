@@ -101,7 +101,7 @@
             type="button"
             (click)="clearSearch()"
             class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
-            title="Clear search"
+            [title]="'BUSINESS_PARTNER_LIST.CLEAR_SEARCH' | translate"
           >
             <i class="fa fa-times text-xs"></i>
           </button>
@@ -283,7 +283,7 @@
         </span>
 
         <div class="flex items-center gap-2">
-          <span class="text-slate-gray">Rows per page:</span>
+          <span class="text-slate-gray">{{ 'BUSINESS_PARTNER_LIST.ROWS_PER_PAGE' | translate }}</span>
           <select
             [(ngModel)]="pageSize"
             (ngModelChange)="onPageSizeChange($event)"

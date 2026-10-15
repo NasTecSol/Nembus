@@ -137,7 +137,8 @@
               <input
                 type="text"
                 [(ngModel)]="productSearchTerm"
-                (focus)="showProductDropdown = true"
+                (input)="onProductSearchChange($any($event.target).value)"
+                (focus)="onProductInputFocus()"
                 (blur)="hideProductDropdown()"
                 (click)="$any($event.target).select()"
                 [placeholder]="'PRICE_CONTRACT.SEARCH_PRODUCT_PLACEHOLDER' | translate"
@@ -156,24 +157,31 @@
             </div>
             
             <div *ngIf="showProductDropdown" class="absolute z-10 w-full mt-1.5 bg-white border border-white-light rounded-xl shadow-xl max-h-64 overflow-y-auto custom-scrollbar overflow-hidden">
-              <div 
-                *ngFor="let prod of filteredProductsList" 
-                (mousedown)="selectProduct(prod)"
-                class="px-4 py-2.5 cursor-pointer hover:bg-[#eef4ff] transition-colors border-b border-white-light last:border-b-0 flex justify-between items-center group"
-                [class.bg-[#f9fafb]]="formModel.productId === (prod.id || prod.product_id)"
-              >
-                <div>
-                  <div class="text-sm font-bold text-dark-bold group-hover:text-[var(--app-color-primary)] transition-colors">{{ prod.name || prod.product_name }}</div>
-                  <div class="text-xs text-secondary-normal mt-0.5"><i class="fa fa-barcode mr-1 opacity-50"></i>{{ prod.sku || prod.itemNo || ('ID:' + (prod.id || prod.product_id)) }}</div>
+              @if (isSearchingProducts) {
+                <div class="px-4 py-6 text-center text-xs text-gray-500 flex items-center justify-center gap-2">
+                  <i class="fa fa-circle-notch fa-spin text-sm text-[var(--app-color-selectedobj)]"></i>
+                  <span>{{ 'PRICE_CONTRACT.SEARCHING_PRODUCTS' | translate }}</span>
                 </div>
-                <div *ngIf="formModel.productId === (prod.id || prod.product_id)" class="h-6 w-6 rounded-full bg-[var(--app-color-selectedobj)] text-white flex items-center justify-center">
-                  <i class="fa fa-check text-[10px]"></i>
+              } @else {
+                <div 
+                  *ngFor="let prod of displayedProductsList" 
+                  (mousedown)="selectProduct(prod)"
+                  class="px-4 py-2.5 cursor-pointer hover:bg-[#eef4ff] transition-colors border-b border-white-light last:border-b-0 flex justify-between items-center group"
+                  [class.bg-[#f9fafb]]="formModel.productId === (prod.id || prod.product_id)"
+                >
+                  <div>
+                    <div class="text-sm font-bold text-dark-bold group-hover:text-[var(--app-color-primary)] transition-colors">{{ prod.name || prod.product_name }}</div>
+                    <div class="text-xs text-secondary-normal mt-0.5"><i class="fa fa-barcode mr-1 opacity-50"></i>{{ prod.sku || prod.itemNo || ('ID:' + (prod.id || prod.product_id)) }}</div>
+                  </div>
+                  <div *ngIf="formModel.productId === (prod.id || prod.product_id)" class="h-6 w-6 rounded-full bg-[var(--app-color-selectedobj)] text-white flex items-center justify-center">
+                    <i class="fa fa-check text-[10px]"></i>
+                  </div>
                 </div>
-              </div>
-              <div *ngIf="filteredProductsList.length === 0" class="px-4 py-8 text-sm text-center text-gray-border flex flex-col items-center">
-                <i class="fa fa-search text-2xl mb-2 opacity-50"></i>
-                {{ 'PRICE_CONTRACT.NO_PRODUCTS_MATCHING' | translate }} "{{ productSearchTerm }}"
-              </div>
+                <div *ngIf="displayedProductsList.length === 0" class="px-4 py-8 text-sm text-center text-gray-border flex flex-col items-center">
+                  <i class="fa fa-search text-2xl mb-2 opacity-50"></i>
+                  {{ 'PRICE_CONTRACT.NO_PRODUCTS_MATCHING' | translate }} "{{ productSearchTerm }}"
+                </div>
+              }
             </div>
           </div>
 
@@ -413,7 +421,7 @@
                   {{ item.uomName || item.uomCode }}
                 </span>
                 <span *ngIf="!item.uomName && !item.uomCode && item.uomId" class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
-                  UOM #{{ item.uomId }}
+                  {{ 'PRICE_CONTRACT.TH_UOM' | translate }} #{{ item.uomId }}
                 </span>
                 <span *ngIf="!item.uomName && !item.uomCode && !item.uomId" class="text-xs text-gray-400 italic">
                   -
@@ -442,7 +450,7 @@
             </td>
             <td class="px-5 py-3 text-xs">
               <div class="text-dark-bold">{{ item.validFrom }}</div>
-              <div class="text-secondary-normal">to {{ item.validTo }}</div>
+              <div class="text-secondary-normal">{{ 'PRICE_CONTRACT.TO' | translate }} {{ item.validTo }}</div>
             </td>
             <td class="px-5 py-3 text-center">
               <span

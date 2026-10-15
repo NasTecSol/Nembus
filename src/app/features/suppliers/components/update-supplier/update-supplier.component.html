@@ -6,7 +6,7 @@
         (click)="cancel()"
         type="button"
         class="flex h-9 w-9 items-center justify-center rounded-lg border border-white-light bg-white text-gray-500 hover:bg-gray-100 transition-colors shadow-sm"
-        title="Back to Supplier List"
+        [title]="'BUSINESS_PARTNER.BACK_TO_LIST' | translate"
       >
         <i class="fa fa-arrow-left text-sm"></i>
       </button>
@@ -567,7 +567,7 @@
             <input
               type="text"
               [(ngModel)]="contactForm.first_name"
-              placeholder="First name"
+              [placeholder]="'BUSINESS_PARTNER.FIRST_NAME_PLACEHOLDER' | translate"
               class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
             />
           </div>
@@ -578,7 +578,7 @@
             <input
               type="text"
               [(ngModel)]="contactForm.last_name"
-              placeholder="Last name"
+              [placeholder]="'BUSINESS_PARTNER.LAST_NAME_PLACEHOLDER' | translate"
               class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
             />
           </div>
@@ -600,7 +600,7 @@
             <input
               type="text"
               [(ngModel)]="contactForm.phone"
-              placeholder="Phone number"
+              [placeholder]="'BUSINESS_PARTNER.PHONE_PLACEHOLDER' | translate"
               class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
             />
           </div>
@@ -611,7 +611,7 @@
             <input
               type="text"
               [(ngModel)]="contactForm.position"
-              placeholder="e.g. Sales Manager"
+              [placeholder]="'BUSINESS_PARTNER.POSITION_PLACEHOLDER' | translate"
               class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
             />
           </div>
@@ -679,7 +679,7 @@
             <input
               type="text"
               [(ngModel)]="addressForm.address_name"
-              placeholder="e.g. Headquarters"
+              [placeholder]="'BUSINESS_PARTNER.ADDRESS_NAME_PLACEHOLDER' | translate"
               class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
             />
           </div>
@@ -703,7 +703,7 @@
             <input
               type="text"
               [(ngModel)]="addressForm.street"
-              placeholder="e.g. King Fahd Road, Building 12"
+              [placeholder]="'BUSINESS_PARTNER.STREET_PLACEHOLDER' | translate"
               class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
             />
           </div>
@@ -714,7 +714,7 @@
             <input
               type="text"
               [(ngModel)]="addressForm.city"
-              placeholder="e.g. Riyadh"
+              [placeholder]="'BUSINESS_PARTNER.CITY_PLACEHOLDER' | translate"
               class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
             />
           </div>
@@ -725,7 +725,7 @@
             <input
               type="text"
               [(ngModel)]="addressForm.state"
-              placeholder="e.g. Riyadh Region"
+              [placeholder]="'BUSINESS_PARTNER.STATE_REGION_PLACEHOLDER' | translate"
               class="w-full text-sm border border-white-light bg-white text-dark-bold rounded-lg h-10 px-3 outline-none focus:border-[var(--app-color-selectedobj)]"
             />
           </div>
