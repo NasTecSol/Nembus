@@ -1,34 +1,46 @@
-import { forkJoin, Observable } from 'rxjs';
-import { Component } from '@angular/core';
+import { forkJoin, Observable, of, Subject } from 'rxjs';
+import { debounceTime, distinctUntilChanged, catchError } from 'rxjs/operators';
+import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { countries } from '../../../../utils/country-codes';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import { environment } from '../../../../../environments/environment';
 @Component({
   selector: 'app-add-supplier',
   imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: './add-supplier.component.html',
 })
-export class AddSupplierComponent {
+export class AddSupplierComponent implements OnInit {
 
   // Price Contract State
   public productsList: any[] = [];
   public availableVariants: any[] = [];
+  public availableUoms: any[] = [];
   public productSearchTerm: string = '';
   public showProductDropdown: boolean = false;
+  public isSearchingProducts: boolean = false;
+  public searchResults: any[] = [];
+  private productSearchSubject = new Subject<string>();
   public pendingContracts: any[] = [];
   public editingIndex: number = -1;
   public formModel: any = {
+    contractType: 'ITEM', // 'ITEM' | 'ORDER_TOTAL'
+    minOrderAmount: 0,
     productId: undefined,
     productName: '',
     sku: '',
     variantId: null,
     variant: '',
+    uomId: null,
+    uomName: '',
+    uomCode: '',
     contractPrice: null,
+    discountType: 'percentage', // 'percentage' | 'fixed'
     discountPct: 0,
     minQty: 1,
     validFrom: '',
@@ -37,13 +49,117 @@ export class AddSupplierComponent {
     status: 'ACTIVE'
   };
 
-  get filteredProducts() {
-    const term = (this.productSearchTerm || '').toLowerCase().trim();
-    if (!term) return this.productsList.slice(0, 50);
+  onProductSearchChange(term: string): void {
+    this.productSearchTerm = term;
+    this.showProductDropdown = true;
+
+    if (this.formModel.productId && !term.includes(this.formModel.productName)) {
+      this.formModel.productId = undefined;
+      this.formModel.productName = '';
+      this.formModel.sku = '';
+      this.formModel.variantId = null;
+      this.formModel.variant = '';
+      this.formModel.uomId = null;
+      this.formModel.uomName = '';
+      this.formModel.uomCode = '';
+      this.availableVariants = [];
+      this.availableUoms = [];
+    }
+
+    this.productSearchSubject.next(term);
+  }
+
+  onProductInputFocus(): void {
+    this.showProductDropdown = true;
+    if (!this.productSearchTerm.trim() && this.searchResults.length === 0) {
+      this.searchResults = this.productsList.slice(0, 50);
+    }
+  }
+
+  executeProductSearch(term: string): void {
+    const orgId = this.orgId || this.authService.getOrganizationId() || 1;
+    const trimmed = (term || '').trim();
+
+    if (!trimmed) {
+      this.isSearchingProducts = false;
+      this.searchResults = this.productsList.slice(0, 50);
+      return;
+    }
+
+    this.isSearchingProducts = true;
+    const params = new HttpParams()
+      .set('organization_id', String(orgId))
+      .set('q', trimmed)
+      .set('query', trimmed)
+      .set('search', trimmed)
+      .set('limit', '50');
+
+    this.http.get<any>(`${this.baseUrl}/api/products/master-catalog/search`, { params }).pipe(
+      catchError(() => {
+        return this.http.get<any>(`${this.baseUrl}/api/products/master-catalog`, { params });
+      }),
+      catchError((err) => {
+        console.error('Failed to search products:', err);
+        return of({ data: [] });
+      })
+    ).subscribe({
+      next: (res) => {
+        this.isSearchingProducts = false;
+        let items: any[] = [];
+        if (Array.isArray(res?.data?.data)) {
+          items = res.data.data;
+        } else if (Array.isArray(res?.data)) {
+          items = res.data;
+        } else if (Array.isArray(res)) {
+          items = res;
+        }
+
+        this.mergeProducts(items);
+
+        if (items.length > 0) {
+          this.searchResults = items;
+        } else {
+          this.searchResults = this.filterLocalProducts(trimmed);
+        }
+      },
+      error: () => {
+        this.isSearchingProducts = false;
+        this.searchResults = this.filterLocalProducts(trimmed);
+      }
+    });
+  }
+
+  private filterLocalProducts(term: string): any[] {
+    const lower = term.toLowerCase().trim();
+    if (!lower) return this.productsList.slice(0, 50);
     return this.productsList.filter((p: any) => 
-      (p.name || p.product_name || '').toLowerCase().includes(term) || 
-      (p.sku || p.itemNo || '').toLowerCase().includes(term)
+      (p.name || p.product_name || '').toLowerCase().includes(lower) || 
+      (p.sku || p.itemNo || '').toLowerCase().includes(lower)
     ).slice(0, 50);
+  }
+
+  private mergeProducts(newProducts: any[]): void {
+    if (!Array.isArray(newProducts)) return;
+    const existingMap = new Map<number, any>(this.productsList.map(p => [Number(p.id || p.product_id), p]));
+    for (const np of newProducts) {
+      const id = Number(np.id || np.product_id);
+      if (id && !existingMap.has(id)) {
+        this.productsList.push(np);
+        existingMap.set(id, np);
+      }
+    }
+  }
+
+  get displayedProducts(): any[] {
+    const term = (this.productSearchTerm || '').trim();
+    if (term) {
+      return this.searchResults.length > 0 ? this.searchResults : this.filterLocalProducts(term);
+    }
+    return this.searchResults.length > 0 ? this.searchResults : this.productsList.slice(0, 50);
+  }
+
+  get filteredProducts() {
+    return this.displayedProducts;
   }
 
   clearProductSearch(): void {
@@ -51,9 +167,25 @@ export class AddSupplierComponent {
     this.formModel.productId = undefined;
     this.formModel.productName = '';
     this.formModel.sku = '';
-    this.formModel.variantId = undefined;
+    this.formModel.variantId = null;
     this.formModel.variant = '';
+    this.formModel.uomId = null;
+    this.formModel.uomName = '';
+    this.formModel.uomCode = '';
+    this.formModel.contractPrice = null;
     this.availableVariants = [];
+    this.availableUoms = [];
+    this.searchResults = this.productsList.slice(0, 50);
+  }
+
+  hideProductDropdown(): void {
+    setTimeout(() => { this.showProductDropdown = false; }, 200);
+  }
+
+  selectProduct(prod: any): void {
+    this.productSearchTerm = `${prod.name || prod.product_name} (${prod.sku || prod.itemNo || 'ID:' + (prod.id || prod.product_id)})`;
+    this.showProductDropdown = false;
+    this.onProductSelect(prod.id || prod.product_id);
   }
   private readonly baseUrl = environment.baseUrl;
   public countries: any[] = countries;
@@ -75,12 +207,45 @@ export class AddSupplierComponent {
   public code: string = '';
   public taxId: string = '';
 
-  public get currencyCode(): string {
-    return localStorage.getItem('currency_code') || 'SAR';
+  public currencyCode: string = localStorage.getItem('currency_code') || 'SAR';
+
+  fetchOrganizationCurrency(orgIdParam?: number | string): void {
+    const orgId = orgIdParam || this.orgId || this.authService.getOrganizationId() || 1;
+    this.http.get<any>(`${this.baseUrl}/api/organizations/${orgId}`).subscribe({
+      next: (res) => {
+        let org = res?.data ?? res;
+        if (Array.isArray(org) && org.length > 0) {
+          org = org[0];
+        }
+        const code = org?.currency_code || org?.currency || org?.currencyCode;
+        if (code) {
+          this.currencyCode = String(code).trim().toUpperCase();
+          this.baseCurrency = this.currencyCode;
+          localStorage.setItem('currency_code', this.currencyCode);
+        }
+      },
+      error: () => {
+        this.http.get<any>(`${this.baseUrl}/api/organizations`).subscribe({
+          next: (res) => {
+            let list: any[] = [];
+            if (Array.isArray(res?.data)) list = res.data;
+            else if (Array.isArray(res)) list = res;
+            const match = list.find((o: any) => Number(o.id) === Number(orgId)) || list[0];
+            const code = match?.currency_code || match?.currency || match?.currencyCode;
+            if (code) {
+              this.currencyCode = String(code).trim().toUpperCase();
+              this.baseCurrency = this.currencyCode;
+              localStorage.setItem('currency_code', this.currencyCode);
+            }
+          },
+          error: (err) => console.warn('Failed to load organization currency:', err)
+        });
+      }
+    });
   }
 
   // Financial
-  public baseCurrency: string = (localStorage.getItem('currency_code') || 'SAR') === 'USD' ? 'USD - US Dollar' : (localStorage.getItem('currency_code') || 'SAR') === 'SAR' ? 'SAR - Saudi Riyal' : `${localStorage.getItem('currency_code') || 'SAR'}`;
+  public baseCurrency: string = localStorage.getItem('currency_code') || 'SAR';
   public creditLimit: number = 0;
   public paymentTermsId: number | null = null;
   public paymentTermsList: any[] = [];
@@ -117,11 +282,20 @@ export class AddSupplierComponent {
     private http: HttpClient,
     private toasty: ToastyService,
     private router: Router,
-    private translate: TranslateService
+    private translate: TranslateService,
+    private authService: AuthService
   ) {}
 
   ngOnInit(): void {
     this.loadOrganizationId();
+    this.fetchOrganizationCurrency();
+
+    this.productSearchSubject.pipe(
+      debounceTime(300),
+      distinctUntilChanged()
+    ).subscribe(term => {
+      this.executeProductSearch(term);
+    });
   }
 
   loadOrganizationId() {
@@ -278,7 +452,7 @@ export class AddSupplierComponent {
         position: this.position,
       }],
       credit_limit: this.creditLimit.toString(),
-      currency_code: this.baseCurrency.substring(0, 3).trim(),
+      currency_code: (this.currencyCode || this.baseCurrency || 'SAR').trim(),
       is_active: this.isActive,
       metadata: {},
       name: this.partnerName,
@@ -401,14 +575,23 @@ export class AddSupplierComponent {
   }
 
   private buildContractPayload(item: any) {
+    const isOrderTotal = item.contractType === 'ORDER_TOTAL';
+    const isFixed = item.discountType === 'fixed';
+    const discountVal = Number(item.discountPct) || 0;
+
     return {
       organization_id: parseInt(this.orgId, 10),
       partner_id: this.partnerId,
-      product_id: item.productId,
-      product_variant_id: item.variantId ? Number(item.variantId) : null,
-      contract_price: Number(item.contractPrice),
-      discount_percentage: Number(item.discountPct) || 0,
-      min_quantity: Number(item.minQty) || 1,
+      product_id: isOrderTotal ? null : (item.productId ? Number(item.productId) : null),
+      product_variant_id: isOrderTotal ? null : (item.variantId ? Number(item.variantId) : null),
+      uom_id: isOrderTotal ? null : (item.uomId ? Number(item.uomId) : null),
+      contract_type: isOrderTotal ? 'ORDER_TOTAL' : 'ITEM',
+      min_order_amount: isOrderTotal ? (Number(item.minOrderAmount) || 0.00) : 0.00,
+      contract_price: isOrderTotal ? 0.00 : (Number(item.contractPrice) || 0.00),
+      discount_type: isFixed ? 'fixed' : 'percentage',
+      discount_percentage: !isFixed ? discountVal : 0.00,
+      discount_amount: isFixed ? discountVal : 0.00,
+      min_quantity: isOrderTotal ? 1.00 : (Number(item.minQty) || 1.00),
       valid_from: item.validFrom,
       valid_to: item.validTo,
       is_active: item.status === 'ACTIVE' || item.status === 'EXPIRING',
@@ -438,15 +621,57 @@ export class AddSupplierComponent {
   }
 
   loadProducts(): void {
-    const orgId = this.orgId || '1';
+    const orgId = this.orgId || this.authService.getOrganizationId() || '1';
     this.http.get<any>(`${this.baseUrl}/api/products/master-catalog`, {
-      params: { organization_id: orgId }
+      params: { organization_id: String(orgId) }
     }).subscribe({
       next: (res) => {
         const list = res.data?.data || res.data || res.products || res.items || res;
         this.productsList = Array.isArray(list) ? list : [];
+        if (!this.productSearchTerm.trim() && this.searchResults.length === 0) {
+          this.searchResults = this.productsList.slice(0, 50);
+        }
       }
     });
+  }
+
+  extractUomsForProduct(found: any, variantId: number | null = null): any[] {
+    const uomsMap = new Map<number, any>();
+
+    if (Array.isArray(found?.prices)) {
+      let prices = found.prices;
+      if (variantId !== null && variantId !== undefined) {
+        const variantSpecific = prices.filter((p: any) => Number(p.product_variant_id) === Number(variantId));
+        if (variantSpecific.length > 0) {
+          prices = variantSpecific;
+        } else {
+          prices = prices.filter((p: any) => p.product_variant_id === null || p.product_variant_id === undefined);
+        }
+      }
+
+      for (const price of prices) {
+        if (price.uom_id && !uomsMap.has(Number(price.uom_id))) {
+          uomsMap.set(Number(price.uom_id), {
+            id: Number(price.uom_id),
+            code: price.uom_code || '',
+            name: price.uom_name || price.uom_code || `UOM #${price.uom_id}`
+          });
+        }
+      }
+    }
+
+    return Array.from(uomsMap.values());
+  }
+
+  selectFirstAvailableUom(): void {
+    const firstUom = this.availableUoms[0];
+    if (firstUom) {
+      this.onUomSelect(firstUom.id);
+    } else {
+      this.formModel.uomId = null;
+      this.formModel.uomName = '';
+      this.formModel.uomCode = '';
+    }
   }
 
   onProductSelect(productIdStr: any): void {
@@ -457,41 +682,131 @@ export class AddSupplierComponent {
       this.formModel.productName = found.name || found.product_name;
       this.formModel.sku = found.sku || found.itemNo || '';
       this.availableVariants = found.variants || []; 
+      this.availableUoms = this.extractUomsForProduct(found, null);
       this.formModel.variantId = null;
       this.formModel.variant = '';
+      this.selectFirstAvailableUom();
+      this.formModel.contractPrice = null;
       this.showProductDropdown = false;
       this.productSearchTerm = `${this.formModel.productName} (${this.formModel.sku})`;
     } else { 
       this.availableVariants = []; 
+      this.availableUoms = [];
       this.formModel.variantId = null; 
       this.formModel.variant = '';
+      this.formModel.uomId = null;
+      this.formModel.uomName = '';
+      this.formModel.uomCode = '';
+      this.formModel.contractPrice = null;
       this.showProductDropdown = false;
     }
   }
 
   onVariantSelect(variantIdStr: any): void {
+    const foundProduct = this.productsList.find((p: any) => p.id === this.formModel.productId || p.product_id === this.formModel.productId);
+
     if (!variantIdStr) {
       this.formModel.variantId = null;
       this.formModel.variant = '';
+      if (foundProduct) {
+        this.availableUoms = this.extractUomsForProduct(foundProduct, null);
+        this.selectFirstAvailableUom();
+      }
       return;
     }
     const variantId = Number(variantIdStr);
-    const found = this.availableVariants.find((v: any) => v.id === variantId || v.variant_id === variantId);
-    if (found) {
+    const foundVariant = this.availableVariants.find((v: any) => v.id === variantId || v.variant_id === variantId);
+    if (foundVariant) {
       this.formModel.variantId = variantId;
-      this.formModel.variant = found.name || found.variant_name;
+      this.formModel.variant = foundVariant.name || foundVariant.variant_name;
     } else {
       this.formModel.variantId = null;
       this.formModel.variant = '';
     }
+
+    if (foundProduct) {
+      this.availableUoms = this.extractUomsForProduct(foundProduct, variantId);
+      if (this.formModel.uomId && !this.availableUoms.some((u: any) => u.id === this.formModel.uomId)) {
+        this.selectFirstAvailableUom();
+      } else if (!this.formModel.uomId) {
+        this.selectFirstAvailableUom();
+      }
+    }
+  }
+
+  onUomSelect(uomIdVal: any): void {
+    if (!uomIdVal) {
+      this.formModel.uomId = null;
+      this.formModel.uomName = '';
+      this.formModel.uomCode = '';
+    } else {
+      const uomId = Number(uomIdVal);
+      const found = this.availableUoms.find((u: any) => u.id === uomId);
+      if (found) {
+        this.formModel.uomId = uomId;
+        this.formModel.uomName = found.name || found.code || '';
+        this.formModel.uomCode = found.code || found.name || '';
+      } else {
+        this.formModel.uomId = uomId;
+        this.formModel.uomName = '';
+        this.formModel.uomCode = '';
+      }
+    }
+  }
+
+  setContractType(type: 'ITEM' | 'ORDER_TOTAL'): void {
+    if (this.formModel.contractType === type) return;
+    this.formModel.contractType = type;
+    if (type === 'ORDER_TOTAL') {
+      this.clearProductSearch();
+      this.formModel.contractPrice = 0;
+      this.formModel.minQty = 1;
+    } else {
+      this.formModel.contractPrice = null;
+      this.formModel.minOrderAmount = 0;
+    }
   }
 
   addToList(): void {
-    if (!this.formModel.productId || this.formModel.contractPrice === null || !this.formModel.validFrom || !this.formModel.validTo) {
-      this.toasty.error('Please fill required fields (Product, Price, Dates)'); 
+    const isOrderTotal = this.formModel.contractType === 'ORDER_TOTAL';
+    if (isOrderTotal) {
+      if (!this.formModel.minOrderAmount || Number(this.formModel.minOrderAmount) <= 0) {
+        this.toasty.error('Please enter a minimum order spend amount');
+        return;
+      }
+      if (Number(this.formModel.discountPct || 0) <= 0) {
+        this.toasty.error('Please enter a discount value');
+        return;
+      }
+    } else {
+      if (!this.formModel.productId) {
+        this.toasty.error('Please select a product');
+        return;
+      }
+      if (this.formModel.contractPrice === null || this.formModel.contractPrice === undefined) {
+        this.toasty.error('Please enter a contract price');
+        return;
+      }
+    }
+
+    if (!this.formModel.validFrom || !this.formModel.validTo) {
+      this.toasty.error('Please select validity dates');
       return;
     }
+
     const itemToSave = { ...this.formModel };
+    if (isOrderTotal) {
+      itemToSave.productId = null;
+      itemToSave.productName = 'All Products (Order Total Threshold)';
+      itemToSave.sku = '';
+      itemToSave.variantId = null;
+      itemToSave.variant = '';
+      itemToSave.uomId = null;
+      itemToSave.uomName = '';
+      itemToSave.uomCode = '';
+      itemToSave.contractPrice = 0;
+    }
+
     if (this.editingIndex >= 0) { 
       this.pendingContracts[this.editingIndex] = itemToSave; 
       this.toasty.success('Updated item');
@@ -504,10 +819,20 @@ export class AddSupplierComponent {
   editListItem(index: number): void {
     this.editingIndex = index; 
     this.formModel = { ...this.pendingContracts[index] };
+    this.formModel.contractType = this.formModel.contractType || (this.formModel.productId ? 'ITEM' : 'ORDER_TOTAL');
     this.formModel.variantId = this.formModel.variantId ? Number(this.formModel.variantId) : null;
-    this.productSearchTerm = `${this.formModel.productName} (${this.formModel.sku})`;
-    const found = this.productsList.find((p: any) => p.id === this.formModel.productId || p.product_id === this.formModel.productId);
-    this.availableVariants = found?.variants || [];
+    this.formModel.uomId = this.formModel.uomId ? Number(this.formModel.uomId) : null;
+
+    if (this.formModel.contractType === 'ITEM') {
+      this.productSearchTerm = `${this.formModel.productName} (${this.formModel.sku})`;
+      const found = this.productsList.find((p: any) => p.id === this.formModel.productId || p.product_id === this.formModel.productId);
+      this.availableVariants = found?.variants || [];
+      this.availableUoms = found ? this.extractUomsForProduct(found, this.formModel.variantId) : [];
+    } else {
+      this.productSearchTerm = '';
+      this.availableVariants = [];
+      this.availableUoms = [];
+    }
   }
 
   removeListItem(index: number): void {
@@ -518,12 +843,18 @@ export class AddSupplierComponent {
 
   private createEmptyContract() {
     return {
+      contractType: 'ITEM',
+      minOrderAmount: 0,
       productId: undefined,
       productName: '',
       sku: '',
       variantId: null,
       variant: '',
+      uomId: null,
+      uomName: '',
+      uomCode: '',
       contractPrice: null,
+      discountType: 'percentage',
       discountPct: 0,
       minQty: 1,
       validFrom: '',
@@ -538,6 +869,8 @@ export class AddSupplierComponent {
     this.formModel = this.createEmptyContract();
     this.productSearchTerm = '';
     this.availableVariants = [];
+    this.availableUoms = [];
+    this.searchResults = this.productsList.slice(0, 50);
   }
 
 }

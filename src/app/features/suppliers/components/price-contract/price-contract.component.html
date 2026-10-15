@@ -409,7 +409,7 @@
                 {{ contract.uom_name || contract.uom_code }} <span *ngIf="contract.uom_code && contract.uom_code !== contract.uom_name">({{ contract.uom_code }})</span>
               </span>
               <span *ngIf="!contract.uom_name && !contract.uom_code && contract.uom_id">
-                UOM #{{ contract.uom_id }}
+                {{ "PRICE_CONTRACT.TH_UOM" | translate }} #{{ contract.uom_id }}
               </span>
               <span *ngIf="!contract.uom_name && !contract.uom_code && !contract.uom_id" class="text-secondary-normal italic">
                 -
