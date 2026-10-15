@@ -1,4 +1,7 @@
 :host { display: block; --accent: var(--color-selectedobj, #2563eb); --line: #e6eaf0; --muted: #64748b; }
+.policy-form-fields { min-inline-size: 0; }
+button:disabled { cursor: wait; opacity: .65; }
+.api-error { margin-bottom: 16px; }
 .policy-page { padding: 8px 12px 28px; color: #172033; }
 .page-heading, .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .eyebrow { margin: 0 0 6px; color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
@@ -32,12 +35,12 @@ small { display: block; font-size: 11px; line-height: 1.6; color: var(--muted); 
 .count-badge { padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; font-size: 11px; color: var(--muted); white-space: nowrap; }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 21px 20px; }
 .search-field { flex: 1; min-width: 180px; position: relative; }
-.search-field i { position: absolute; left: 12px; top: 14px; color: #94a3b8; font-size: 12px; }
+.search-field i { position: absolute; inset-inline-start: 12px; top: 14px; color: #94a3b8; font-size: 12px; }
 input:not([type=checkbox]):not([type=radio]), select { width: 100%; padding: 10px 12px; border: 1px solid #dce2e9; border-radius: 7px; background: white; color: #334155; font-size: 12px; }
-.search-field input { padding-left: 33px !important; }
+.search-field input { padding-inline-start: 33px !important; }
 .filters select { width: auto; max-width: 210px; }
 .table-scroll { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; text-align: left; }
+table { border-collapse: collapse; width: 100%; text-align: start; }
 th { background: #f8fafc; padding: 13px 16px; border-block: 1px solid var(--line); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); white-space: nowrap; }
 td { padding: 19px 16px; border-bottom: 1px solid #f0f2f6; vertical-align: middle; }
 tbody tr:hover { background: #fcfdff; }
@@ -89,8 +92,8 @@ tbody tr:hover { background: #fcfdff; }
 .permission-heading small { margin-top: 5px; }
 .permission-help { color: var(--muted); font-size: 11px; line-height: 1.8; margin: 12px 0; }
 .permission-search { position: relative; margin-block: 12px; }
-.permission-search i { position: absolute; left: 12px; top: 14px; color: #94a3b8; font-size: 12px; }
-.permission-search input { padding-left: 33px !important; }
+.permission-search i { position: absolute; inset-inline-start: 12px; top: 14px; color: #94a3b8; font-size: 12px; }
+.permission-search input { padding-inline-start: 33px !important; }
 .permission-list { max-height: 265px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
 .permission-option { display: flex; align-items: flex-start; gap: 12px; padding: 13px; border-bottom: 1px solid var(--line); cursor: pointer; }
 .permission-option:last-child { border-bottom: 0; }
@@ -106,7 +109,7 @@ tbody tr:hover { background: #fcfdff; }
 .permission-empty { font-size: 12px; color: var(--muted); padding: 20px; margin: 0; text-align: center; }
 .permission-notice { color: #166534; background: #ecfdf5; padding: 10px 12px; border-radius: 6px; font-size: 12px; margin-top: 14px; }
 .permission-create { margin-top: 18px; border: 1px solid var(--line); border-radius: 10px; padding: 18px; background: #f8fafc; }
-.permission-create h3 i { color: var(--accent); margin-right: 6px; }
+.permission-create h3 i { color: var(--accent); margin-inline-end: 6px; }
 .permission-description { grid-column: 1 / -1; }
 .permission-description textarea { display: block; width: 100%; margin-top: 7px; padding: 10px 12px; border: 1px solid #dce2e9; border-radius: 7px; background: white; font: inherit; font-size: 12px; resize: vertical; }
 .permission-description textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
