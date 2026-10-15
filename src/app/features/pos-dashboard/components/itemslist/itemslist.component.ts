@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ItemSidebarComponent } from '../item-sidebar/item-sidebar.component';
 import { DraftModalComponent } from '../draft-modal/draft-modal.component';
-import { ProductService, Product } from '../../../../core/services/product.service';
+import { ProductService, Product, ProductPackage } from '../../../../core/services/product.service';
 import { Store } from '@ngxs/store';
 import { Inject } from '@angular/core';
 import { Observable, Subject, Subscription, takeUntil } from 'rxjs';
@@ -25,6 +25,7 @@ import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 import { StoreService } from '../../../../core/services/store.service';
 import { ToastrService } from 'ngx-toastr';
+import { getCartLinePackage, getCartLineProductId, getCartLineStockFactor, getProductStockUsage, getStockUnitsPerPackage, getStockUnitsPerUom } from '../../../../core/utils/wholesale-stock';
 
 @Component({
   selector: 'app-itemslist',
@@ -222,7 +223,10 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
           categoryName,
           uomIdVal,
           priceListIdVal,
-          sizeVal
+          sizeVal,
+          localMatch.stockQuantity,
+          localMatch,
+          matchedPkg
         );
       } else {
         // 2. Search product across all 16,000+ products via backend
@@ -246,7 +250,10 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
             categoryName,
             uomIdVal,
             priceListIdVal,
-            sizeVal
+            sizeVal,
+            fullProduct.stockQuantity,
+            fullProduct,
+            matchedPkg
           );
         } else {
           this.toasty.error(this.translate.instant('POS.TOAST.PRODUCT_NOT_FOUND'));
@@ -272,7 +279,10 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
     categoryName: string,
     uomId?: number,
     priceListId?: number,
-    size: string = ''
+    size: string = '',
+    availableStock?: number,
+    product?: Product,
+    pkg?: ProductPackage
   ): Promise<void> {
     if (!this.canAddItemsToCart) {
       this.toasty.warning('You do not have permission to add items to the cart.');
@@ -313,15 +323,35 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     const targetId = `${productId}_${priceListId ?? 0}_${uomId ?? 0}_0`;
+    const wholesale = this.storeService.getCurrentSalesMode() === 'wholesale';
+    const configuredStep = Number(pkg?.min_quantity);
+    const quantityStep = wholesale && Number.isFinite(configuredStep) && configuredStep > 0 ? configuredStep : 1;
+    const quantityToAdd = quantityStep;
+    const stockFactor = pkg && product
+      ? getStockUnitsPerPackage(product, pkg)
+      : product ? getStockUnitsPerUom(product, product.size || undefined) : (uomId ? null : 1);
+    if (wholesale) {
+      const usedStock = getProductStockUsage(cartState?.items ?? [], productId, product);
+      if (!product || stockFactor === null || usedStock === null || (pkg?.max_quantity != null && quantityToAdd > pkg.max_quantity) || usedStock + quantityToAdd * stockFactor > (availableStock ?? product.stockQuantity)) {
+        this.toasty.warning(product ? `Available stock is ${product.stockQuantity} ${product.size || 'units'}.` : 'Unable to verify available wholesale stock.');
+        return;
+      }
+    }
     const cartItem: CartItem = {
       id: targetId,
+      productId,
       name: name,
-      quantity: 1,
+      quantity: quantityToAdd,
       price: price,
       barcode: barcode,
       itemNo: sku,
       size: size,
       category: categoryName,
+      ...(availableStock !== undefined ? { availableStock } : {}),
+      ...(stockFactor !== null ? { stockUnitsPerQuantity: stockFactor } : {}),
+      ...(wholesale ? { wholesaleQuantityStep: quantityStep } : {}),
+      ...(wholesale ? { wholesaleMaxQuantity: pkg?.max_quantity } : {}),
+      stockUomCode: product?.size || undefined,
     };
 
     // 1. Optimistic local update
@@ -335,12 +365,12 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
 
       if (existingItem && existingItem.cartItemId) {
         // PATCH /api/cart-items/{id}/quantity expects a delta quantity (+1), NOT accumulated existingItem.quantity
-        await this.cartApi.updateCartItemQuantity(existingItem.cartItemId, 1);
+        await this.cartApi.updateCartItemQuantity(existingItem.cartItemId, quantityToAdd);
       } else {
         const backendItemId = await this.cartApi.addItemToCart(cartId, {
           product_id: productId,
           product_variant_id: 0,
-          quantity: 1,
+          quantity: quantityToAdd,
           uom_id: uomId ?? 1,
           price_list_id: priceListId,
         });
@@ -348,7 +378,7 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
         if (backendItemId) {
           const updatedCart = this.store.selectSnapshot(CartState.selectCart);
           const existing = updatedCart.items.find((i: any) => i.id === targetId);
-          const finalQty = existing ? existing.quantity : 1;
+          const finalQty = existing ? existing.quantity : quantityToAdd;
           this.store.dispatch(new UpdateItem({
             ...cartItem,
             quantity: finalQty,
@@ -370,17 +400,27 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
       this.toasty.warning('You do not have permission to add items to the cart.');
       return;
     }
-    const product = this.productList.find((p) => p.id === cartItem.id);
-    if (!product || product.stockQuantity > 0) {
-      this.store.dispatch(new IncrementItemQuantity(cartItem.id));
-      if (cartItem.cartItemId) {
-        try {
-          await this.cartApi.updateCartItemQuantity(cartItem.cartItemId, 1);
-          const cartId = this.store.selectSnapshot(CartState.selectCart)?.cartId;
-          if (cartId) this.cartApi.scheduleCartRefresh(cartId, this.store);
-        } catch (e) {
-          console.error('Failed to increase qty on server', e);
-        }
+    const wholesale = this.storeService.getCurrentSalesMode() === 'wholesale';
+    if (wholesale) {
+      cartItem = await this.ensureWholesaleCartItem(cartItem);
+      const productId = getCartLineProductId(cartItem);
+      const usedStock = productId != null ? getProductStockUsage(this.cartItems ?? [], productId) : null;
+      const factor = cartItem.stockUnitsPerQuantity;
+      const step = this.getWholesaleStep(cartItem);
+      if (cartItem.availableStock === undefined || factor === undefined || usedStock === null || (cartItem.wholesaleMaxQuantity != null && cartItem.quantity + step > cartItem.wholesaleMaxQuantity) || usedStock + factor * step > cartItem.availableStock) {
+        this.toasty.warning(cartItem.availableStock === undefined ? 'Unable to verify available wholesale stock.' : `Available stock is ${cartItem.availableStock} ${cartItem.stockUomCode || 'units'}.`);
+        return;
+      }
+    }
+    const step = wholesale ? this.getWholesaleStep(cartItem) : 1;
+    this.store.dispatch(new UpdateItem({ ...cartItem, quantity: cartItem.quantity + step }));
+    if (cartItem.cartItemId) {
+      try {
+        await this.cartApi.updateCartItemQuantity(cartItem.cartItemId, step);
+        const cartId = this.store.selectSnapshot(CartState.selectCart)?.cartId;
+        if (cartId) this.cartApi.scheduleCartRefresh(cartId, this.store);
+      } catch (e) {
+        console.error('Failed to increase qty on server', e);
       }
     }
   }
@@ -390,11 +430,14 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
       this.toasty.warning('You do not have permission to delete items from the cart.');
       return;
     }
-    if (cartItem.quantity > 1) {
-      this.store.dispatch(new DecrementItemQuantity(cartItem.id));
+    const wholesale = this.storeService.getCurrentSalesMode() === 'wholesale';
+    if (wholesale) cartItem = await this.ensureWholesaleCartItem(cartItem);
+    const step = wholesale ? this.getWholesaleStep(cartItem) : 1;
+    if (cartItem.quantity > step) {
+      this.store.dispatch(new UpdateItem({ ...cartItem, quantity: cartItem.quantity - step }));
       if (cartItem.cartItemId) {
         try {
-          await this.cartApi.updateCartItemQuantity(cartItem.cartItemId, -1);
+          await this.cartApi.updateCartItemQuantity(cartItem.cartItemId, -step);
           const cartId = this.store.selectSnapshot(CartState.selectCart)?.cartId;
           if (cartId) this.cartApi.scheduleCartRefresh(cartId, this.store);
         } catch (e) {
@@ -404,6 +447,48 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
     } else {
       await this.removeCartItem(cartItem.id);
     }
+  }
+
+  private getWholesaleStep(item: CartItem): number {
+    const step = Number(item.wholesaleQuantityStep);
+    return Number.isFinite(step) && step > 0 ? step : 1;
+  }
+
+  private async ensureWholesaleCartItem(item: CartItem): Promise<CartItem> {
+    if (item.availableStock !== undefined && item.stockUnitsPerQuantity !== undefined && item.wholesaleQuantityStep !== undefined) return item;
+    const productId = getCartLineProductId(item);
+    if (productId == null) return item;
+    const product = this.productList.find(p => p.id === productId)
+      || (item.barcode ? await this.productService.getFullProductByBarcode(String(item.barcode)) : null);
+    if (!product) return item;
+
+    const relatedLines = (this.cartItems ?? []).filter(line => getCartLineProductId(line) === productId);
+    for (const line of relatedLines) {
+      const factor = getCartLineStockFactor(line, product);
+      if (factor === null) continue;
+      const pkg = getCartLinePackage(line, product);
+      this.store.dispatch(new UpdateItem({
+        ...line,
+        productId,
+        availableStock: product.stockQuantity,
+        stockUnitsPerQuantity: factor,
+        stockUomCode: product.size || undefined,
+        wholesaleQuantityStep: pkg?.min_quantity || 1,
+        wholesaleMaxQuantity: pkg?.max_quantity,
+      }));
+      if (line.id === item.id) {
+        item = {
+          ...line,
+          productId,
+          availableStock: product.stockQuantity,
+          stockUnitsPerQuantity: factor,
+          stockUomCode: product.size || undefined,
+          wholesaleQuantityStep: pkg?.min_quantity || 1,
+          wholesaleMaxQuantity: pkg?.max_quantity,
+        };
+      }
+    }
+    return item;
   }
 
   async removeCartItem(itemId: any) {

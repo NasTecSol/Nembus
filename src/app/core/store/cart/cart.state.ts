@@ -141,6 +141,24 @@ updateItem(ctx: StateContext<CartStateModel>, action: UpdateItem) {
         if (existingIndex > -1) {
             items[existingIndex] = {
                 ...items[existingIndex],
+                ...(action.payload.availableStock !== undefined
+                    ? { availableStock: action.payload.availableStock }
+                    : {}),
+                ...(action.payload.productId !== undefined
+                    ? { productId: action.payload.productId }
+                    : {}),
+                ...(action.payload.stockUnitsPerQuantity !== undefined
+                    ? { stockUnitsPerQuantity: action.payload.stockUnitsPerQuantity }
+                    : {}),
+                ...(action.payload.stockUomCode !== undefined
+                    ? { stockUomCode: action.payload.stockUomCode }
+                    : {}),
+                ...(action.payload.wholesaleQuantityStep !== undefined
+                    ? { wholesaleQuantityStep: action.payload.wholesaleQuantityStep }
+                    : {}),
+                ...(action.payload.wholesaleMaxQuantity !== undefined
+                    ? { wholesaleMaxQuantity: action.payload.wholesaleMaxQuantity }
+                    : {}),
                 quantity:
                     items[existingIndex].quantity + action.payload.quantity,
             };

@@ -737,7 +737,7 @@
             </button>
             <span class="w-10 text-center font-bold text-gray-800">{{ detailQty }}</span>
             <button (click)="incDetailQty()"
-              [disabled]="!!(detailPackage?.max_quantity && detailQty >= (detailPackage?.max_quantity ?? 999999))"
+              [disabled]="!canIncreaseDetailQuantity()"
               class="w-10 h-10 flex items-center justify-center text-gray-500 hover:bg-gray-50 disabled:opacity-40 transition-colors">
               <i class="fas fa-plus text-sm"></i>
             </button>
@@ -940,8 +940,8 @@
         </button>
         <span class="w-10 text-center font-bold text-xs sm:text-sm bg-white border border-gray-300 rounded-lg py-1 shadow-inner">{{ selectedQuantity }}</span>
         <button (click)="increaseQuantity()"
-          [disabled]="!!(selectedPackage.max_quantity && selectedQuantity >= selectedPackage.max_quantity)"
-          [class.opacity-40]="!!(selectedPackage.max_quantity && selectedQuantity >= selectedPackage.max_quantity)"
+          [disabled]="!canIncreaseSelectedQuantity()"
+          [class.opacity-40]="!canIncreaseSelectedQuantity()"
           class="w-8 h-8 rounded-lg bg-primary hover:bg-primary/90 flex items-center justify-center text-white text-xs font-bold shadow-sm transition-colors">
           <i class="fas fa-plus text-[10px]"></i>
         </button>

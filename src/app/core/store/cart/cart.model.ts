@@ -12,12 +12,24 @@ export interface CartItem {
     size?: string;
     category?: string;
     image?: string;
+    /** Available product stock, used as the quantity cap in wholesale mode. */
+    availableStock?: number;
+    /** Inventory base units consumed by one quantity of this cart line's UOM. */
+    stockUnitsPerQuantity?: number;
+    stockUomCode?: string;
+    /** Wholesale quantity increment/minimum for this package, e.g. 12 pieces. */
+    wholesaleQuantityStep?: number;
+    wholesaleMaxQuantity?: number | null;
 
     // Optional restaurant metadata
     selectedModifiers?: Array<{ id: number; name: string; priceAdjustment: number }>;
     selectedComboComponents?: any[];
     notes?: string;
     menuItemId?: number;
+    priceListId?: number;
+    isPromotional?: boolean;
+    promotionName?: string | null;
+    discountPercent?: string | number | null;
     preparationTimeMin?: number;
 
     // Optional return/refund metadata
