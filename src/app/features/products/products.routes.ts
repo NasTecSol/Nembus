@@ -22,6 +22,7 @@ export const PRODUCTS_ROUTES: Routes = [
   },
   {
     path: "import",
+    canDeactivate: [(component: { canLeave(): boolean }) => component.canLeave()],
     loadComponent: () =>
       import("./components/product-import/product-import.component").then(
         (m) => m.ProductImportComponent
