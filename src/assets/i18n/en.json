@@ -1,5 +1,13 @@
 {
   "PRODUCT_IMPORT": {
+    "LINKED_NAME_HELP": "In Variants, Prices and Stock, enter/select product_sku. The product_name column fills automatically from Products; complete the remaining fields yourself.",
+    "BASE_UNIT": "Base unit",
+    "CATEGORY": "Category",
+    "BRAND": "Brand",
+    "TAX_CATEGORY": "Tax category",
+    "PRICE_LIST_NAME": "Price list",
+    "STORE": "Store",
+    "STORAGE_LOCATION": "Storage location",
     "FINISHED": "All products and their requested records were imported. Download the report for your records.",
     "STOPPED": "Import stopped after the current product. Remaining products were not imported.",
     "REVIEW_DETAILS": "Review details",
@@ -28,7 +36,7 @@
     "IMPORT_RESULTS": "Import & results",
     "LOADING": "Loading references and checking existing SKUs…",
     "TEMPLATE_TITLE": "Start with the template",
-    "TEMPLATE_HELP": "Download an empty workbook with instructions, examples, and reference IDs for your organization.",
+    "TEMPLATE_HELP": "Download an empty workbook with dropdowns for categories, brands, units, taxes, price lists, stores and locations. Choose names—no IDs to remember.",
     "ORGANIZATION": "Organization ID",
     "DOWNLOAD_TEMPLATE": "Download Excel template",
     "REFRESH": "Refresh references",

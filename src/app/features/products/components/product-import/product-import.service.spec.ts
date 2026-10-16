@@ -381,12 +381,37 @@ describe('Product import API orchestration', () => {
     http.expectNone((req) => req.url.endsWith('/master-catalog'));
   }));
 
-  it('creates product, variant, price and stock in dependency order', fakeAsync(() => {
+  it('sends a simple product barcode only in product creation and continues to prices and stock', fakeAsync(() => {
+    const item = validateImport(
+      [product({ barcode: '001234' }), price(), stock()],
+      references(),
+      9,
+    ).products[0];
+    void service.importProduct(item);
+    const create = http.expectOne((req) => req.url.endsWith('/pos/products'));
+    expect(create.request.body.barcode).toBe('001234');
+    create.flush({ data: { id: 11 } });
+    flushMicrotasks();
+    http.expectNone((req) => req.url.endsWith('/product-barcodes'));
+    http
+      .expectOne((req) => req.url.endsWith('/product-prices'))
+      .flush({ data: { id: 13 } });
+    flushMicrotasks();
+    http
+      .expectOne((req) => req.url.endsWith('/inventory-stock'))
+      .flush({ data: { id: 14 } });
+    flushMicrotasks();
+    expect(item.status).toBe('complete');
+    http.expectNone((req) => req.url.endsWith('/product-barcodes'));
+  }));
+
+  it('creates product, variant, variant barcode, price and stock in dependency order', fakeAsync(() => {
     const variant = row('Variants', {
       product_sku: 'COFFEE',
       variant_sku: 'RED',
       variant_name: 'Red',
       attributes_json: '{"Color":"Red"}',
+      barcode: '001234',
     });
     const item = validateImport(
       [
@@ -400,9 +425,11 @@ describe('Product import API orchestration', () => {
     ).products[0];
     let success: boolean | undefined;
     void service.importProduct(item).then((value) => (success = value));
-    http
-      .expectOne((req) => req.url.endsWith('/pos/products'))
-      .flush({ data: { id: 11 } });
+    const create = http.expectOne((req) => req.url.endsWith('/pos/products'));
+    expect(
+      Object.prototype.hasOwnProperty.call(create.request.body, 'barcode'),
+    ).toBeFalse();
+    create.flush({ data: { id: 11 } });
     flushMicrotasks();
     const variantRequest = http.expectOne((req) =>
       req.url.endsWith('/product-variants'),
@@ -410,6 +437,14 @@ describe('Product import API orchestration', () => {
     expect(variantRequest.request.body.product_id).toBe(11);
     expect(variantRequest.request.body._source).toBeUndefined();
     variantRequest.flush({ data: { id: 12 } });
+    flushMicrotasks();
+    const barcodeRequest = http.expectOne((req) =>
+      req.url.endsWith('/product-barcodes'),
+    );
+    expect(barcodeRequest.request.body.barcode).toBe('001234');
+    expect(barcodeRequest.request.body.product_id).toBe(11);
+    expect(barcodeRequest.request.body.product_variant_id).toBe(12);
+    barcodeRequest.flush({ data: { id: 15 } });
     flushMicrotasks();
     const priceRequest = http.expectOne((req) =>
       req.url.endsWith('/product-prices'),

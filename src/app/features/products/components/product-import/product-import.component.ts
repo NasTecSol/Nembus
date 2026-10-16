@@ -4,6 +4,15 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import * as XLSX from 'xlsx';
+import {
+  prepareNamedTemplate,
+  writeDropdownTemplate,
+} from './product-import-template';
+import {
+  referenceId,
+  referenceItems,
+  referenceLabel,
+} from './product-import-references';
 import { AuthService } from '../../../../core/services/auth.service';
 import {
   IMPORT_COLUMNS,
@@ -233,11 +242,28 @@ export class ProductImportComponent implements OnInit {
 
   downloadTemplate(): void {
     const workbook = this.createTemplate();
-    if (workbook)
-      XLSX.writeFile(
-        workbook,
-        `product-import-template-org-${this.organizationId}.xlsx`,
-      );
+    if (!workbook) return;
+    const bytes = writeDropdownTemplate(workbook);
+    const url = URL.createObjectURL(
+      new Blob([new Uint8Array(bytes).buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }),
+    );
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `product-import-template-org-${this.organizationId}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  referenceName(column: string, id: unknown): string {
+    if (!this.references || id == null) return '—';
+    const item = referenceItems(this.references, column).find(
+      (item) => referenceId(item) === Number(id),
+    );
+    return item ? referenceLabel(this.references, column, item) : '—';
   }
 
   createTemplate(): XLSX.WorkBook | undefined {
@@ -431,7 +457,7 @@ export class ProductImportComponent implements OnInit {
       XLSX.utils.aoa_to_sheet(examples),
       'Examples',
     );
-    return workbook;
+    return prepareNamedTemplate(workbook, refs, IMPORT_COLUMNS);
   }
 
   downloadReport(): void {
