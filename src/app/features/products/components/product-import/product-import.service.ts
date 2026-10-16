@@ -2,7 +2,15 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import * as XLSX from 'xlsx';
+import {
+  LINKED_PRODUCT_SHEETS,
+  linkedProductNameFormula,
+} from './product-import-linked-names';
 import { environment } from '../../../../../environments/environment';
+import {
+  REFERENCE_COLUMNS,
+  resolveReference,
+} from './product-import-references';
 
 type Data = Record<string, any>;
 export interface ImportRow {
@@ -145,12 +153,19 @@ export function readImportWorkbook(
     'Instructions',
     'References',
     'Examples',
+    '_ImportLists',
   ];
   if (workbook.SheetNames.some((name) => !allowedSheets.includes(name)))
     throw new Error(
       'Unrecognized sheet name. Keep the exact sheet names from the template.',
     );
   const rows: ImportRow[] = [];
+  const productHeaders = (
+    XLSX.utils.sheet_to_json<string[]>(workbook.Sheets['Products'], {
+      header: 1,
+      range: 0,
+    })[0] || []
+  ).map((value) => String(value).trim().toLowerCase());
   for (const [sheet, columns] of Object.entries(IMPORT_COLUMNS)) {
     const worksheet = workbook.Sheets[sheet];
     if (!worksheet) continue;
@@ -170,25 +185,67 @@ export function readImportWorkbook(
       String(value).trim().toLowerCase(),
     );
     if (
-      columns.some((column) => !headers.includes(column)) ||
+      columns.some(
+        (column) =>
+          !headers.includes(column) &&
+          !headers.includes(REFERENCE_COLUMNS[column]),
+      ) ||
+      columns.some(
+        (column) =>
+          headers.includes(column) &&
+          REFERENCE_COLUMNS[column] &&
+          headers.includes(REFERENCE_COLUMNS[column]),
+      ) ||
       new Set(headers.filter(Boolean)).size !== headers.filter(Boolean).length
     ) {
       throw new Error(
         `${sheet}: missing or duplicate column headers. Use the downloaded template without removing columns.`,
       );
     }
-    if (headers.some((header) => header && !columns.includes(header)))
+    if (
+      headers.some(
+        (header) =>
+          header &&
+          !(
+            header === 'product_name' && LINKED_PRODUCT_SHEETS.includes(sheet)
+          ) &&
+          !columns.includes(header) &&
+          !columns.some((column) => REFERENCE_COLUMNS[column] === header),
+      )
+    )
       throw new Error(
         `${sheet}: unrecognized column. Use the template headers.`,
       );
     for (let index = 1; index < cells.length; index++) {
-      if (!cells[index].some((value) => String(value).trim())) continue;
+      if (
+        !cells[index].some(
+          (value, col) =>
+            headers[col] !== 'product_name' && String(value).trim(),
+        )
+      )
+        continue;
       const values: Record<string, string> = {};
       headers.forEach((header, col) => {
-        if (header) values[header] = String(cells[index][col] ?? '').trim();
+        if (header && header !== 'product_name')
+          values[header] = String(cells[index][col] ?? '').trim();
       });
       for (let col = 0; col <= range.e.c; col++) {
-        if (worksheet[XLSX.utils.encode_cell({ r: index, c: col })]?.f)
+        const formula =
+          worksheet[XLSX.utils.encode_cell({ r: index, c: col })]?.f;
+        if (
+          formula &&
+          headers[col] === 'product_name' &&
+          LINKED_PRODUCT_SHEETS.includes(sheet) &&
+          formula ===
+            linkedProductNameFormula(
+              index + 1,
+              headers.indexOf('product_sku'),
+              productHeaders.indexOf('sku'),
+              productHeaders.indexOf('name'),
+            )
+        )
+          continue;
+        if (formula)
           throw new Error(
             `${sheet}, row ${index + 1}: replace formulas with their values before uploading.`,
           );
@@ -216,7 +273,19 @@ export function validateImport(
       .trim()
       .toLowerCase();
   const issue = (row: ImportRow, column: string, message: string) =>
-    issues.push({ sheet: row.sheet, row: row.row, column, message });
+    issues.push({
+      sheet: row.sheet,
+      row: row.row,
+      column:
+        REFERENCE_COLUMNS[column] &&
+        Object.prototype.hasOwnProperty.call(
+          row.values,
+          REFERENCE_COLUMNS[column],
+        )
+          ? REFERENCE_COLUMNS[column]
+          : column,
+      message,
+    });
   const required = (row: ImportRow, column: string) => {
     const value = row.values[column] || '';
     if (!value) issue(row, column, 'Required value.');
@@ -252,6 +321,25 @@ export function validateImport(
     list: Data[],
     optional = false,
   ) => {
+    const namedColumn = REFERENCE_COLUMNS[column];
+    if (
+      namedColumn &&
+      Object.prototype.hasOwnProperty.call(row.values, namedColumn)
+    ) {
+      const value = row.values[namedColumn];
+      if (optional && !value) return null;
+      if (!required(row, namedColumn)) return null;
+      const resolved = resolveReference(refs, column, value, list);
+      if (resolved.id === null)
+        issue(
+          row,
+          namedColumn,
+          resolved.ambiguous
+            ? 'This name matches more than one record. Choose the full name/path and code from the template dropdown.'
+            : 'Unknown name or a location belonging to another store. Choose a value from the template dropdown or References sheet.',
+        );
+      return resolved.id;
+    }
     if (optional && !row.values[column]) return null;
     const id = Number(required(row, column));
     if (
@@ -762,17 +850,16 @@ export class ProductImportService {
       return response?.data ?? response;
     };
     try {
-      const created = await post('pos/products', product.payload);
+      const productPayload = { ...product.payload };
+      if (productPayload['has_variants']) delete productPayload['barcode'];
+      const created = await post('pos/products', productPayload);
       product.productId = Number(created?.id ?? created?.product_id);
       if (!Number.isSafeInteger(product.productId) || product.productId <= 0)
         throw new Error(
           'API did not return a product ID. Check the catalog before attempting another import.',
         );
       const variantIds = new Map<string, number>();
-      const saveBarcode = async (
-        source: ImportRow,
-        variantId: number | null,
-      ) => {
+      const saveBarcode = async (source: ImportRow, variantId: number) => {
         if (!source.values['barcode']) return;
         product.stage = `Barcode (${source.sheet} row ${source.row})`;
         await post('product-barcodes', {
@@ -784,8 +871,6 @@ export class ProductImportService {
           metadata: {},
         });
       };
-      if (!product.payload['has_variants'])
-        await saveBarcode(product.source, null);
       for (const variant of product.variants) {
         product.stage = `Variant (${variant['variant_sku']})`;
         const { _source, _signature, ...payload } = variant;
