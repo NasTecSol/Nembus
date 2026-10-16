@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import * as XLSX from 'xlsx';
+import { writeDropdownTemplate } from './product-import-template';
 import { ProductImportComponent } from './product-import.component';
 import {
   ImportReferences,
@@ -15,11 +16,11 @@ describe('Product import screen', () => {
   let component: ProductImportComponent;
   let service: jasmine.SpyObj<ProductImportService>;
   const refs: ImportReferences = {
-    categories: [{ category_id: 2 }],
+    categories: [{ category_id: 2, category_name: 'Coffee' }],
     brands: [],
-    uoms: [{ id: 4 }],
-    taxes: [{ id: 5 }],
-    priceLists: [{ id: 6 }],
+    uoms: [{ id: 4, name: 'Piece', code: 'PCS' }],
+    taxes: [{ id: 5, name: 'VAT 15%' }],
+    priceLists: [{ id: 6, name: 'Retail' }],
     stores: [],
     locations: [],
     catalog: [],
@@ -92,10 +93,9 @@ describe('Product import screen', () => {
 
   it('generates a readable Excel template with all data sheets empty and organization metadata', () => {
     const workbook = component.createTemplate()!;
-    const reloaded = XLSX.read(
-      XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }),
-      { type: 'array' },
-    );
+    const reloaded = XLSX.read(writeDropdownTemplate(workbook), {
+      type: 'array',
+    });
     expect(reloaded.SheetNames).toEqual([
       'Instructions',
       'Products',
@@ -104,9 +104,23 @@ describe('Product import screen', () => {
       'Stock',
       'References',
       'Examples',
+      '_ImportLists',
     ]);
     expect(reloaded.Sheets['Instructions']['B2'].v).toBe('9');
+    expect(reloaded.Sheets['Products']['D1'].v).toBe('category');
+    expect(reloaded.Sheets['Products']['F1'].v).toBe('base_unit');
+    expect(
+      reloaded.Workbook?.Sheets?.find((sheet) => sheet.name === '_ImportLists')
+        ?.Hidden,
+    ).toBe(1);
+    expect(component.referenceName('base_uom_id', 4)).toBe('Piece (PCS)');
     expect(XLSX.utils.sheet_to_json(reloaded.Sheets['Products'])).toEqual([]);
+    expect(reloaded.SheetNames).not.toContain('Source Products');
+    expect(
+      reloaded.Workbook?.Names?.some((name) =>
+        name.Name.startsWith('_Import_source_'),
+      ),
+    ).toBeFalse();
     expect(() => readImportWorkbook(reloaded, 9)).toThrowError(/no data rows/);
     expect(() => readImportWorkbook(reloaded, 10)).toThrowError(
       /another organization/,
