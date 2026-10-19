@@ -186,7 +186,9 @@ describe('Named product import references and dropdowns', () => {
     );
     const document = new DOMParser().parseFromString(xml, 'application/xml');
     expect(document.querySelector('parsererror')).toBeNull();
-    expect(document.getElementsByTagName('dataValidation').length).toBe(4);
+    expect(document.getElementsByTagName('dataValidation').length).toBe(5);
+    expect(xml).toContain('sqref="C2:C10001"');
+    expect(xml).toContain('<formula1>_Import_product_type</formula1>');
     expect(xml).toContain('sqref="D2:D10001"');
     expect(xml).toContain('<formula1>_Import_category</formula1>');
     expect(xml.indexOf('<dataValidations')).toBeLessThan(

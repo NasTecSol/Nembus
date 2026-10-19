@@ -31,12 +31,6 @@ export function addLinkedProductNames(workbook: XLSX.WorkBook): XLSX.WorkBook {
     sheet['!cols'] = headers.map((header) => ({
       wch: header === 'product_name' ? 38 : 26,
     }));
-    sheet[XLSX.utils.encode_cell({ r: 0, c: nameColumn })].c = [
-      {
-        a: 'Import guide',
-        t: 'Automatically displays the product name from Products using product_sku. Display only; fill the remaining columns yourself. Unknown or duplicate SKUs must be corrected before import.',
-      },
-    ];
     for (let row = 2; row <= 10001; row++)
       sheet[XLSX.utils.encode_cell({ r: row - 1, c: nameColumn })] = {
         t: 's',

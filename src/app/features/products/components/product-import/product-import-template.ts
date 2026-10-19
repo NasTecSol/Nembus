@@ -44,6 +44,25 @@ export function prepareNamedTemplate(
         Ref: `'_ImportLists'!$${XLSX.utils.encode_col(index)}$2:$${XLSX.utils.encode_col(index)}$${labels.length + 1}`,
       });
   });
+  const productTypes = [
+    'RAW_MATERIAL',
+    'FINISHED_GOODS',
+    'CONSUMABLE',
+    'SERVICE',
+    'NON_STOCK',
+  ];
+  const typeColumn = listRows[0].length;
+  listRows[0].push('product_type');
+  productTypes.forEach((type, row) => {
+    listRows[row + 1] ||= [];
+    listRows[row + 1][typeColumn] = type;
+    referenceRows.push(['product_type', type]);
+  });
+  const typeLetter = XLSX.utils.encode_col(typeColumn);
+  names.push({
+    Name: '_Import_product_type',
+    Ref: `'_ImportLists'!$${typeLetter}$2:$${typeLetter}$${productTypes.length + 1}`,
+  });
   XLSX.utils.book_append_sheet(
     workbook,
     XLSX.utils.aoa_to_sheet(listRows),
@@ -64,7 +83,7 @@ export function prepareNamedTemplate(
   };
   instructions['B5'] = {
     t: 's',
-    v: 'Select category, brand, base_unit, tax_category, price_list, store and storage_location by name from Excel dropdowns. The frontend resolves IDs automatically. References lists all choices.',
+    v: 'Select product_type from its dropdown. Select category, brand, base_unit, tax_category, price_list, store and storage_location by name from Excel dropdowns. The frontend resolves IDs automatically. References lists all choices.',
   };
   instructions['B8'] = {
     t: 's',
