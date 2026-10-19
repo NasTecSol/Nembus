@@ -125,12 +125,31 @@ describe('Product name display columns', () => {
     ).toBeTrue();
   });
 
-  it('rejects arbitrary formulas in a populated name row', () => {
+  it('ignores rewritten display formulas after saving an Excel workbook', () => {
+    const book = create();
+    for (const sheet of LINKED_PRODUCT_SHEETS) {
+      fill(book, sheet, 'A2', 'COFFEE-001');
+      book.Sheets[sheet]['B2'].f = linkedProductNameFormula(2).replace(
+        /'Products'!/g,
+        'Products!',
+      );
+      book.Sheets[sheet]['B2'].v = 'Cached display name';
+    }
+    const reloaded = XLSX.read(
+      XLSX.write(book, { type: 'array', bookType: 'xlsx' }),
+      { type: 'array', cellFormula: true },
+    );
+    const rows = readImportWorkbook(reloaded);
+    expect(rows.length).toBe(4);
+    expect(rows.every((row) => !('product_name' in row.values))).toBeTrue();
+  });
+
+  it('rejects formulas in imported price fields and identifies the column', () => {
     const book = create();
     fill(book, 'Prices', 'A2', 'COFFEE-001');
-    book.Sheets['Prices']['B2'].f = 'HYPERLINK("https://example.com","Coffee")';
+    book.Sheets['Prices']['E2'] = { t: 'n', v: 25, f: '5*5' };
     expect(() => readImportWorkbook(book)).toThrowError(
-      /replace formulas with their values/,
+      'Prices, row 2, column price: replace formulas with their values before uploading.',
     );
   });
 

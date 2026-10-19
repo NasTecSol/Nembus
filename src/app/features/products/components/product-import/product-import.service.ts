@@ -2,10 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import * as XLSX from 'xlsx';
-import {
-  LINKED_PRODUCT_SHEETS,
-  linkedProductNameFormula,
-} from './product-import-linked-names';
+import { LINKED_PRODUCT_SHEETS } from './product-import-linked-names';
 import { environment } from '../../../../../environments/environment';
 import {
   REFERENCE_COLUMNS,
@@ -160,12 +157,6 @@ export function readImportWorkbook(
       'Unrecognized sheet name. Keep the exact sheet names from the template.',
     );
   const rows: ImportRow[] = [];
-  const productHeaders = (
-    XLSX.utils.sheet_to_json<string[]>(workbook.Sheets['Products'], {
-      header: 1,
-      range: 0,
-    })[0] || []
-  ).map((value) => String(value).trim().toLowerCase());
   for (const [sheet, columns] of Object.entries(IMPORT_COLUMNS)) {
     const worksheet = workbook.Sheets[sheet];
     if (!worksheet) continue;
@@ -230,24 +221,18 @@ export function readImportWorkbook(
           values[header] = String(cells[index][col] ?? '').trim();
       });
       for (let col = 0; col <= range.e.c; col++) {
-        const formula =
-          worksheet[XLSX.utils.encode_cell({ r: index, c: col })]?.f;
+        // This display-only column never enters the import payload. Excel and
+        // other spreadsheet editors may rewrite its lookup formula on save.
         if (
-          formula &&
           headers[col] === 'product_name' &&
-          LINKED_PRODUCT_SHEETS.includes(sheet) &&
-          formula ===
-            linkedProductNameFormula(
-              index + 1,
-              headers.indexOf('product_sku'),
-              productHeaders.indexOf('sku'),
-              productHeaders.indexOf('name'),
-            )
+          LINKED_PRODUCT_SHEETS.includes(sheet)
         )
           continue;
+        const formula =
+          worksheet[XLSX.utils.encode_cell({ r: index, c: col })]?.f;
         if (formula)
           throw new Error(
-            `${sheet}, row ${index + 1}: replace formulas with their values before uploading.`,
+            `${sheet}, row ${index + 1}, column ${headers[col] || XLSX.utils.encode_col(col)}: replace formulas with their values before uploading.`,
           );
       }
       rows.push({ sheet, row: index + 1, values });
