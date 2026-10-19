@@ -264,12 +264,14 @@ export class AddSupplierComponent implements OnInit {
   public city: string = '';
   public stateRegion: string = '';
   public zipCode: string = '';
-  public country: string = 'Saudi Arabia';
+  public country: string = 'SA';
   public isDefaultAddress: boolean = false;
 
   // Settings
   public isActive: boolean = true;
   public assignedSalesRep: string = '';
+  public salesRepUserId: number | null = null;
+  public usersList: Array<{ id: number; name: string }> = [];
   public additionalMetadata: string =
     '{\n  "legacy_id": "",\n  "onboarding_channel": ""\n}';
 
@@ -289,6 +291,7 @@ export class AddSupplierComponent implements OnInit {
   ngOnInit(): void {
     this.loadOrganizationId();
     this.fetchOrganizationCurrency();
+    this.loadUsers();
 
     this.productSearchSubject.pipe(
       debounceTime(300),
@@ -320,6 +323,27 @@ export class AddSupplierComponent implements OnInit {
       },
       error: (err) => {
         console.error('Failed to load payment terms:', err);
+      }
+    });
+  }
+
+  loadUsers(): void {
+    this.http.get<any>(`${this.baseUrl}/api/users`).pipe(
+      catchError((err) => {
+        console.warn('Failed to load users:', err);
+        return of({ data: [] });
+      })
+    ).subscribe({
+      next: (res) => {
+        const rawList = Array.isArray(res) ? res : (res?.data || res?.users || []);
+        this.usersList = rawList.map((u: any) => ({
+          id: u.id,
+          name: `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username || u.name || u.email || `User #${u.id}`,
+        }));
+      },
+      error: (err) => {
+        console.error('Failed to load users:', err);
+        this.usersList = [];
       }
     });
   }
@@ -436,7 +460,7 @@ export class AddSupplierComponent implements OnInit {
         address_name: this.addressName || 'Headquarters',
         address_type: 'both',
         city: this.city,
-        country_code: 'SA',
+        country_code: this.country || 'SA',
         is_default: this.isDefaultAddress,
         state: this.stateRegion,
         street: this.street,
@@ -459,7 +483,7 @@ export class AddSupplierComponent implements OnInit {
       organization_id: parseInt(this.orgId, 10),
       partner_role: this.partnerRole,
       payment_terms_id: this.paymentTermsId ? Number(this.paymentTermsId) : null,
-      sales_rep_user_id: null,
+      sales_rep_user_id: this.salesRepUserId ? Number(this.salesRepUserId) : null,
       tax_id: this.taxId,
     };
   }
