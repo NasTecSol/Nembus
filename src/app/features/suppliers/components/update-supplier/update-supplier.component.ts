@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
+import { of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { BusinessPartnerService } from '../../../../core/services/business-partner.service';
 import { countries } from '../../../../utils/country-codes';
@@ -33,6 +35,8 @@ export class UpdateSupplierComponent implements OnInit {
   public taxId: string = '';
   public orgId: string = '1';
   public isActive: boolean = true;
+  public salesRepUserId: number | null = null;
+  public usersList: Array<{ id: number; name: string }> = [];
 
   public availableRoles: string[] = [
     'supplier',
@@ -94,6 +98,7 @@ export class UpdateSupplierComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadOrganizationId();
+    this.loadUsers();
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam) {
       this.partnerId = Number(idParam);
@@ -104,6 +109,27 @@ export class UpdateSupplierComponent implements OnInit {
       this.toasty.error('Invalid business partner ID');
       this.router.navigate(['/suppliers/list']);
     }
+  }
+
+  loadUsers(): void {
+    this.http.get<any>(`${this.baseUrl}/api/users`).pipe(
+      catchError((err) => {
+        console.warn('Failed to load users:', err);
+        return of({ data: [] });
+      })
+    ).subscribe({
+      next: (res) => {
+        const rawList = Array.isArray(res) ? res : (res?.data || res?.users || []);
+        this.usersList = rawList.map((u: any) => ({
+          id: u.id,
+          name: `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username || u.name || u.email || `User #${u.id}`,
+        }));
+      },
+      error: (err) => {
+        console.error('Failed to load users:', err);
+        this.usersList = [];
+      }
+    });
   }
 
   loadOrganizationId(): void {
@@ -173,6 +199,7 @@ export class UpdateSupplierComponent implements OnInit {
 
     this.creditLimit = Number(data.credit_limit) || 0;
     this.paymentTermsId = data.payment_terms_id || null;
+    this.salesRepUserId = data.sales_rep_user_id ? Number(data.sales_rep_user_id) : null;
     this.isActive = data.is_active !== undefined ? data.is_active : true;
   }
 
@@ -437,7 +464,7 @@ export class UpdateSupplierComponent implements OnInit {
       payment_terms_id: this.paymentTermsId ? Number(this.paymentTermsId) : null,
       is_active: this.isActive,
       organization_id: parseInt(this.orgId, 10) || 1,
-      sales_rep_user_id: 2,
+      sales_rep_user_id: this.salesRepUserId ? Number(this.salesRepUserId) : null,
       metadata: {},
     };
 

@@ -185,6 +185,25 @@
             </div>
           </div>
 
+          <!-- Sales Representative -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.ASSIGNED_SALES_REP" | translate }}
+            </label>
+            <select
+              name="salesRepUserId"
+              [(ngModel)]="salesRepUserId"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            >
+              <option [ngValue]="null">
+                {{ "BUSINESS_PARTNER.SELECT_SALES_REP" | translate }}
+              </option>
+              <option *ngFor="let user of usersList" [ngValue]="user.id">
+                {{ user.name }}
+              </option>
+            </select>
+          </div>
+
           <!-- Status -->
           <div class="form-group mt-0">
             <label class="mb-1.5 block text-sm">
