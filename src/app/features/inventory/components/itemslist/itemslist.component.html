@@ -27,16 +27,17 @@
           <select [(ngModel)]="selectedCategory" (ngModelChange)="onCategoryChange()"
             class="h-11 w-full rounded-lg border border-[#e4e7ec] px-3 text-sm font-medium text-[#344054] outline-none transition-all focus:border-[var(--color-selectedobj)]">
             <option *ngFor="let category of categoryOptions" [value]="category">
-              {{ 'ITEMS_LIST.CATEGORY_LABEL' | translate }}: {{ category === 'All' ? ('ITEMS_LIST.FILTER_ALL' | translate) : category }}
+              {{ category === 'All' ? ('ITEMS_LIST.FILTER_ALL' | translate) : category }}
             </option>
           </select>
         </div>
 
         <div class="lg:col-span-2">
-          <select [(ngModel)]="selectedStatus"
+          <select [(ngModel)]="selectedStockStatus" (ngModelChange)="onStockStatusChange()"
+            [attr.aria-label]="'ITEMS_LIST.STOCK_STATUS_LABEL' | translate"
             class="h-11 w-full rounded-lg border border-[#e4e7ec] px-3 text-sm font-medium text-[#344054] outline-none transition-all focus:border-[var(--color-selectedobj)]">
-            <option *ngFor="let status of statusOptions" [value]="status">
-              {{ 'ITEMS_LIST.STATUS_LABEL' | translate }}: {{ status === 'All' ? ('ITEMS_LIST.FILTER_ALL' | translate) : status === 'Active' ? ('ITEMS_LIST.FILTER_ACTIVE' | translate) : ('ITEMS_LIST.FILTER_INACTIVE' | translate) }}
+            <option *ngFor="let status of stockStatusOptions" [value]="status.value">
+              {{ 'ITEMS_LIST.STOCK_STATUS_LABEL' | translate }}: {{ status.label | translate }}
             </option>
           </select>
         </div>
