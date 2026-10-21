@@ -2323,6 +2323,9 @@
     }
   },
   "ITEMS_LIST": {
+    "STOCK_STATUS_LABEL": "Stock",
+    "FILTER_LOW_STOCK": "Low Stock",
+    "FILTER_NON_LOW_STOCK": "Non-low Stock",
     "TITLE": "Products",
     "SUBTITLE": "Manage and monitor your enterprise catalog and stock levels.",
     "ADD_PRODUCT": "Add Product",
