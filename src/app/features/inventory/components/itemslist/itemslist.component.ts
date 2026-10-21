@@ -10,6 +10,7 @@ import { StoreService, StoreData } from "../../../../core/services/store.service
 import { ToastyService } from "../../../../core/services/toasty.service";
 
 type ProductStatus = "Active" | "Inactive";
+type StockFilterStatus = "all" | "low" | "non_low";
 type ProductType = "Physical" | "Digital";
 type StockHealthStatus = "Optimal" | "Low Stock" | "Critical";
 type AdjustmentAction = "+" | "-";
@@ -213,6 +214,8 @@ import { AuthService } from "../../../../core/services/auth.service";
 export class ItemslistComponent implements OnInit, OnDestroy {
   private readonly apiUrl = environment.baseUrl;
   private storeSub?: Subscription;
+  private productsSub?: Subscription;
+  private readonly lowStockThreshold = 20;
 
   get organizationId(): number {
     return this.authService.getOrganizationId();
@@ -267,10 +270,10 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     "Damaged Goods",
   ];
 
-  public readonly statusOptions: Array<ProductStatus | "All"> = [
-    "All",
-    "Active",
-    "Inactive",
+  public readonly stockStatusOptions: Array<{ value: StockFilterStatus; label: string }> = [
+    { value: "all", label: "ITEMS_LIST.FILTER_ALL" },
+    { value: "low", label: "ITEMS_LIST.FILTER_LOW_STOCK" },
+    { value: "non_low", label: "ITEMS_LIST.FILTER_NON_LOW_STOCK" },
   ];
 
   public readonly typeOptions: Array<ProductType | "All"> = [
@@ -281,7 +284,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
 
   public searchTerm = "";
   public selectedCategory = "All";
-  public selectedStatus: ProductStatus | "All" = "All";
+  public selectedStockStatus: StockFilterStatus = "all";
   public selectedType: ProductType | "All" = "All";
   public currentPage = 1;
   public limit = 100;
@@ -385,6 +388,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.storeSub?.unsubscribe();
+    this.productsSub?.unsubscribe();
   }
 
   private getStoreId(): number | null {
@@ -471,12 +475,10 @@ export class ItemslistComponent implements OnInit, OnDestroy {
         product.category === this.selectedCategory ||
         (product.categoryId !== null && product.categoryId === selectedCategoryId);
 
-      const matchesStatus =
-        this.selectedStatus === "All" || product.status === this.selectedStatus;
       const matchesType =
         this.selectedType === "All" || product.type === this.selectedType;
 
-      return matchesSearch && matchesCategory && matchesStatus && matchesType;
+      return matchesSearch && matchesCategory && matchesType;
     });
   }
 
@@ -735,13 +737,18 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   public clearFilters(): void {
     this.searchTerm = "";
     this.selectedCategory = "All";
-    this.selectedStatus = "All";
+    this.selectedStockStatus = "all";
     this.selectedType = "All";
     this.currentPage = 1;
     this.fetchProducts();
   }
 
   public onCategoryChange(): void {
+    this.currentPage = 1;
+    this.fetchProducts();
+  }
+
+  public onStockStatusChange(): void {
     this.currentPage = 1;
     this.fetchProducts();
   }
@@ -1259,6 +1266,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   private fetchProducts(currentStore?: StoreData | null): void {
+    this.productsSub?.unsubscribe();
     this.isLoading = true;
     this.errorMessage = "";
 
@@ -1270,11 +1278,23 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       .set("offset", String(this.offset))
       .set("page", String(this.currentPage));
 
-    const url = selectedCategoryId !== undefined
-      ? `${this.apiUrl}/api/products/master-catalog/category/${selectedCategoryId}`
-      : `${this.apiUrl}/api/products/master-catalog`;
+    const isStockFiltered = this.selectedStockStatus !== "all";
+    const url = isStockFiltered
+      ? `${this.apiUrl}/api/products/master-catalog/stock`
+      : selectedCategoryId !== undefined
+        ? `${this.apiUrl}/api/products/master-catalog/category/${selectedCategoryId}`
+        : `${this.apiUrl}/api/products/master-catalog`;
 
-    this.http
+    if (isStockFiltered) {
+      params = params
+        .set("low_stock_threshold", this.lowStockThreshold)
+        .set("stock_status", this.selectedStockStatus);
+      if (selectedCategoryId !== undefined) {
+        params = params.set("category_id", selectedCategoryId);
+      }
+    }
+
+    this.productsSub = this.http
       .get<CatalogResponse>(url, { params })
       .subscribe({
         next: (response) => {

@@ -2452,6 +2452,9 @@
     }
   },
   "ITEMS_LIST": {
+    "STOCK_STATUS_LABEL": "المخزون",
+    "FILTER_LOW_STOCK": "مخزون منخفض",
+    "FILTER_NON_LOW_STOCK": "مخزون غير منخفض",
     "TITLE": "المنتجات",
     "SUBTITLE": "إدارة ومراقبة كتالوج المؤسسة ومستويات المخزون.",
     "ADD_PRODUCT": "إضافة منتج",
