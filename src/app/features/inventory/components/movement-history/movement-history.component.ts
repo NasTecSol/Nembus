@@ -51,6 +51,26 @@ export interface HistoryStep {
   transfer_items_snapshot: TransferItemSnapshot[];
 }
 
+export interface TransferRequestItem {
+  id: number;
+  transfer_request_id: number;
+  product_id: number;
+  product_name: string;
+  product_sku: string;
+  product_variant_id: number | null;
+  uom_id: number;
+  uom_name: string;
+  requested_quantity: string;
+  approved_quantity: string;
+  shipped_quantity: string;
+  received_quantity: string;
+  from_location_id: number | null;
+  to_location_id: number | null;
+  batch_number: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
 export interface TransferRequest {
   id: number;
   organization_id: number;
@@ -71,6 +91,8 @@ export interface TransferRequest {
   shipped_at: string | null;
   received_at: string | null;
   notes: string;
+  is_stock_reserved?: boolean;
+  items?: TransferRequestItem[];
   metadata?: {
     history?: HistoryStep[];
   };
@@ -107,10 +129,10 @@ export class MovementHistoryComponent implements OnInit {
   
   // Pagination
   public currentPage = 1;
-  public pageSize = 10;
+  public pageSize = 50;
   public totalCount = 0;
   public totalPages = 1;
-  public readonly pageSizeOptions = [10, 25, 50, 100];
+  public readonly pageSizeOptions = [50, 100, 200, 300, 500];
 
   // Loading indicator states & Modal bindings
   public isLoadingStores = false;
@@ -237,11 +259,9 @@ export class MovementHistoryComponent implements OnInit {
       // 5. Search query (Matches Transfer Number, Store Names, Notes, or item SKUs / product names)
       let matchesSearch = true;
       if (search) {
-        const matchesProduct = (transfer.metadata?.history || []).some(step => 
-          (step.transfer_items_snapshot || []).some(item => 
-            (item.product_name || '').toLowerCase().includes(search) || 
-            (item.sku || '').toLowerCase().includes(search)
-          )
+        const matchesProduct = (transfer.items || []).some(item =>
+          (item.product_name || '').toLowerCase().includes(search) ||
+          (item.product_sku || '').toLowerCase().includes(search)
         );
 
         matchesSearch = 
@@ -345,16 +365,9 @@ export class MovementHistoryComponent implements OnInit {
     this.activeTimelineStepIndex = index;
   }
 
-  // Helper to count items in the latest snapshot of history
+  // Listing and CSV use current items; detail history uses metadata snapshots.
   public getItemsCount(transfer: TransferRequest): number {
-    if (!transfer.metadata?.history) return 0;
-    for (let i = transfer.metadata.history.length - 1; i >= 0; i--) {
-      const snapshot = transfer.metadata.history[i].transfer_items_snapshot;
-      if (snapshot && snapshot.length > 0) {
-        return snapshot.length;
-      }
-    }
-    return 0;
+    return transfer.items?.length ?? 0;
   }
 
   // CSV Report Exporter
