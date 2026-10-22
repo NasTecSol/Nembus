@@ -5,6 +5,7 @@ import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth.service';
+import { Subscription } from 'rxjs';
 
 export interface StorageLocationInfo {
   id: number;
@@ -140,6 +141,7 @@ export interface KpiSummary {
 })
 export class StockMovementListComponent implements OnInit, OnDestroy {
   private readonly baseUrl = environment.baseUrl;
+  private movementsSubscription?: Subscription;
 
   // Data & State
   stockMovements: StockMovement[] = [];
@@ -490,7 +492,7 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
   }
 
   // Quick Date presets (Today, 7 Days, 30 Days, This Month, Custom)
-  activeDatePreset: 'today' | '7days' | '30days' | 'this_month' | 'custom' = '7days';
+  activeDatePreset: 'today' | '7days' | '30days' | 'this_month' | 'custom' | null = null;
 
   setQuickDateRange(preset: 'today' | '7days' | '30days' | 'this_month'): void {
     this.activeDatePreset = preset;
@@ -630,12 +632,10 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.startDate = this.getInitialStartDate();
-    this.endDate = this.getInitialEndDate();
     this.fetchOrganizationCurrency();
     this.fetchStores();
     this.preloadMasterCatalog();
-    // this.fetchStockMovements();
+    this.fetchStockMovements(1);
   }
 
   /**
@@ -674,6 +674,7 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.movementsSubscription?.unsubscribe();
     if (this.masterProductSearchDebounceTimer) {
       clearTimeout(this.masterProductSearchDebounceTimer);
       this.masterProductSearchDebounceTimer = null;
@@ -799,11 +800,6 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
 
         this.masterProducts = prods;
         this.filterMasterProducts();
-
-        // Auto-select first product if none selected yet
-        if (!this.selectedProductId && this.masterProducts.length > 0) {
-          this.selectMasterProduct(this.masterProducts[0]);
-        }
 
         // Update loaded stock movements with newly cached product details
         let updated = false;
@@ -1048,6 +1044,7 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
   selectProductVariant(prod: MasterProductItem | null, variant: any | null, event?: MouseEvent): void {
     event?.stopPropagation();
     if (!prod) return;
+    const productChanged = this.selectedProductId !== prod.id;
     this.selectedProductId = prod.id;
     if (variant) {
       this.selectedProductVariantId = Number(variant.id ?? variant.product_variant_id);
@@ -1056,7 +1053,11 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
       this.selectedProductVariantId = null;
       this.selectedProductVariant = null;
     }
-    this.applyFilters();
+    if (productChanged) {
+      this.fetchStockMovements(1);
+    } else {
+      this.applyFilters();
+    }
   }
 
   calculateKPIs(): void {
@@ -1119,6 +1120,8 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
 
   selectAllProducts(): void {
     this.selectedProductId = null;
+    this.selectedProductVariantId = null;
+    this.selectedProductVariant = null;
     this.productSearchTerm = '';
     this.isProductSearchOpen = false;
     this.fetchStockMovements(1);
@@ -1126,6 +1129,8 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
 
   clearProductSearch(): void {
     this.selectedProductId = null;
+    this.selectedProductVariantId = null;
+    this.selectedProductVariant = null;
     this.productSearchTerm = '';
     this.isProductSearchOpen = false;
     this.loadProductsList('');
@@ -1134,12 +1139,13 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
 
   onDateRangeChange(): void {
     this.activeDatePreset = 'custom';
-    if (this.startDate && this.endDate) {
+    if ((this.startDate && this.endDate) || (!this.startDate && !this.endDate)) {
       this.fetchStockMovements(1);
     }
   }
 
   fetchStockMovements(page: number = this.currentPage): void {
+    this.movementsSubscription?.unsubscribe();
     this.isLoading = true;
     this.errorMessage = '';
     this.currentPage = page;
@@ -1148,9 +1154,7 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
     const endIso = this.endDate ? `${this.endDate}T23:59:59Z` : `${this.getInitialEndDate()}T23:59:59Z`;
 
     let url: string;
-    let params = new HttpParams()
-      .set('page', this.currentPage.toString())
-      .set('limit', this.pageSize.toString());
+    let params = new HttpParams();
 
     if (this.selectedProductId) {
       // Endpoint: GET /api/stock-movements/product/{productID}/daterange
@@ -1160,14 +1164,20 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
         .set('start_date', startIso)
         .set('end_date', endIso);
     } else {
-      // Fallback: General movements date range endpoint
-      url = `${this.baseUrl}/api/stock-movements/daterange`;
-      params = params
-        .set('start', startIso)
-        .set('end', endIso);
+      // General listing when no product is selected.
+      url = `${this.baseUrl}/api/stock-movements`;
+      if (this.startDate && this.endDate) {
+        params = params
+          .set('start', this.startDate)
+          .set('end', this.endDate);
+      }
     }
 
-    this.http
+    params = params
+      .set('page', this.currentPage.toString())
+      .set('limit', this.pageSize.toString());
+
+    this.movementsSubscription = this.http
       .get<any>(url, { params })
       .subscribe({
         next: (res) => {
@@ -1222,7 +1232,7 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.isLoading = false;
-          console.warn('GET /api/stock-movements/daterange request failed:', err);
+          console.warn(`GET ${url} request failed:`, err);
           this.errorMessage = err?.message || 'Failed to fetch movements for selected date range.';
           this.stockMovements = [];
           this.filteredMovements = [];
@@ -1701,11 +1711,10 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
     this.selectedStatus = 'All Statuses';
     this.selectedStoreId = 'all';
     this.activeMovementTab = 'all';
-    if (this.activeDatePreset !== '7days') {
-      this.setQuickDateRange('7days');
-    } else {
-      this.applyFilters();
-    }
+    this.startDate = '';
+    this.endDate = '';
+    this.activeDatePreset = null;
+    this.fetchStockMovements(1);
   }
 
   onPageSizeChange(): void {
