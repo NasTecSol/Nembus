@@ -4824,6 +4824,10 @@
     },
     "OFFLINE_DATA_HINT": "(Displaying cached/offline movement data)",
     "CATALOG": {
+      "SELECT_PRODUCT": "Select product",
+      "CHANGE_PRODUCT": "Change product",
+      "COLLAPSE_SELECTOR": "Hide products",
+      "ALL_PRODUCTS": "All products",
       "TITLE": "Products Catalog",
       "SUBTITLE": "Select a product to view 1-week movement ledger & KPIs",
       "SEARCH_PLACEHOLDER": "Search by name, SKU, category...",
