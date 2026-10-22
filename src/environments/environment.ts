@@ -1,5 +1,5 @@
 export const environment = {
   production: true,
-  baseUrl: 'https://nembus.nashrms.com',
+  baseUrl: 'http://localhost:8081',
   pos: false,
 };

@@ -228,7 +228,13 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
     'Pending'
   ];
 
-  // Master-Detail Split Screen State (Left Panel Product Catalog)
+  // Collapsible product catalog and selection state.
+  isProductSelectorOpen = false;
+
+  toggleProductSelector(): void {
+    this.isProductSelectorOpen = !this.isProductSelectorOpen;
+  }
+
   masterProducts: MasterProductItem[] = [];
   filteredMasterProducts: MasterProductItem[] = [];
   masterProductSearchTerm: string = '';
@@ -1011,6 +1017,7 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
   }
 
   selectMasterProduct(prod: MasterProductItem | null): void {
+    this.isProductSelectorOpen = false;
     if (prod) {
       this.selectedProductId = prod.id;
       this.selectedProductVariantId = null;
@@ -1044,6 +1051,7 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
   selectProductVariant(prod: MasterProductItem | null, variant: any | null, event?: MouseEvent): void {
     event?.stopPropagation();
     if (!prod) return;
+    this.isProductSelectorOpen = false;
     const productChanged = this.selectedProductId !== prod.id;
     this.selectedProductId = prod.id;
     if (variant) {
@@ -1112,6 +1120,7 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
   }
 
   selectProduct(prod: { id: number; name: string; sku?: string }): void {
+    this.isProductSelectorOpen = false;
     this.selectedProductId = prod.id;
     this.productSearchTerm = prod.name;
     this.isProductSearchOpen = false;
@@ -1119,6 +1128,7 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
   }
 
   selectAllProducts(): void {
+    this.isProductSelectorOpen = false;
     this.selectedProductId = null;
     this.selectedProductVariantId = null;
     this.selectedProductVariant = null;
