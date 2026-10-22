@@ -1,0 +1,1061 @@
+<section class="animate-fade-in space-y-6 px-2 md:px-6 py-4 pb-10 bofc-theme font-sans">
+
+  <!-- ═══ TOP PAGE HEADER & PRIMARY ACTIONS ══════════════════════════════ -->
+  <div class="relative flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between rounded-2xl border border-white-light bg-white p-5 custom-shadow">
+    <!-- Left: Title, Status & Fiscal Metadata Pills -->
+    <div class="space-y-1.5">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex-box-row h-9 w-9 shrink-0 rounded-xl bg-selectedobj text-white shadow-2xs">
+          <i class="fa fa-file-invoice-dollar text-sm"></i>
+        </div>
+        <h2 class="text-primary">Z-Report (Shift End) Reconciliation</h2>
+
+        <span *ngIf="selectedSession && selectedSession.status === 'closed'" class="inline-flex items-center gap-1.5 rounded-full border border-emerald/25 bg-emerald/10 px-3 py-1 text-xs font-bold text-emerald">
+          <span class="h-2 w-2 rounded-full bg-emerald"></span>
+          Closed &amp; Reconciled
+        </span>
+        <span *ngIf="selectedSession && selectedSession.status !== 'closed'" class="inline-flex items-center gap-1.5 rounded-full border border-orange/25 bg-orange/10 px-3 py-1 text-xs font-bold text-orange">
+          <span class="h-2 w-2 rounded-full bg-orange"></span>
+          Session Open
+        </span>
+
+        <span *ngIf="zReport" class="inline-flex items-center gap-1.5 rounded-lg border border-white-light bg-gray-light3 px-2.5 py-1 font-mono text-xs font-bold text-primary">
+          <i class="fa fa-shield-halved text-xs text-emerald"></i>
+          Report {{ zReport.report_type || 'Z' }} &bull; v{{ $any(zReport).calculation_version || 1 }} &bull; {{ zReport.currency || 'SAR' }}
+        </span>
+
+        <span *ngIf="zReport?.generated_at" class="inline-flex items-center gap-1.5 rounded-lg border border-white-light bg-gray-light3/50 px-2.5 py-1 font-mono text-xs font-medium text-secondary-normal">
+          <i class="fa fa-clock text-xs text-slate-gray"></i>
+          Generated {{ formatDateTime(zReport?.generated_at) }}
+        </span>
+      </div>
+      <p class="text-sm text-secondary-normal">
+        Select a cashier and shift session from the directory to audit drawer cash flow, revenue ledger, returns, and payment tenders.
+      </p>
+    </div>
+
+    <!-- Right: Primary Export & Print Actions -->
+    <div class="flex flex-wrap items-center gap-2.5 xl:justify-end">
+      <button
+        type="button"
+        class="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white-light bg-white px-4 text-xs font-bold uppercase tracking-wider text-dark-bold transition-colors hover:border-selectedobj/40 hover:bg-gray-light3/50 disabled:opacity-50"
+        [disabled]="!zReport"
+        (click)="onDownloadClick()"
+      >
+        <i class="fa fa-download text-slate-gray"></i>
+        <span>Audit CSV / XML</span>
+      </button>
+
+      <button
+        type="button"
+        class="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white-light bg-white px-4 text-xs font-bold uppercase tracking-wider text-dark-bold transition-colors hover:border-red/40 hover:bg-red/5 disabled:opacity-50"
+        [disabled]="!zReport"
+        (click)="onExportPdfClick()"
+      >
+        <i class="fa fa-file-pdf text-red"></i>
+        <span>Export PDF</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn-submit !md:min-w-0 !w-auto inline-flex items-center justify-center gap-2 !h-10 px-5 text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+        [disabled]="!zReport"
+        (click)="onPrintClick()"
+      >
+        <i class="fa fa-print text-xs"></i>
+        <span>Print Thermal Slip</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Error Banner -->
+  <div *ngIf="error" class="rounded-xl border border-red/25 bg-red/5 p-4 flex items-start gap-3">
+    <div class="flex-shrink-0">
+      <i class="fa fa-triangle-exclamation text-red text-sm"></i>
+    </div>
+    <div>
+      <div class="text-sm font-bold text-red">{{ error }}</div>
+      <button *ngIf="selectedSession" type="button" class="mt-1 text-xs font-bold text-primary underline underline-offset-2 hover:text-selectedobj" (click)="retryReport()">
+        Retry
+      </button>
+    </div>
+  </div>
+
+  <!-- Empty State (No Cashiers) -->
+  <div *ngIf="!cashiers.length && !isLoading" class="rounded-2xl border border-white-light bg-white-snow p-12 text-center custom-shadow">
+    <div class="flex flex-col items-center gap-3">
+      <i class="fa fa-users text-4xl text-gray-light"></i>
+      <h3 class="text-lg font-bold text-primary">No cashiers found</h3>
+      <p class="text-sm text-secondary-normal">No cashiers are assigned to this store.</p>
+    </div>
+  </div>
+
+  <!-- ═══ TIER 1: TOP MASTER-DETAIL SPLIT-SCREEN LAYOUT ══════════════════ -->
+  <div *ngIf="cashiers.length" class="flex flex-col lg:flex-row gap-6 items-stretch w-full">
+
+    <!-- LEFT PANEL (MASTER): STORE CASHIERS & SHIFTS -->
+    <aside class="w-full lg:w-80 xl:w-96 shrink-0 rounded-2xl border border-white-light bg-white-snow custom-shadow overflow-hidden flex flex-col">
+
+      <!-- Left Panel Header, Cashier Dropdown & Filters -->
+      <div class="p-3.5 border-b border-white-light bg-white space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="flex-box-row h-8 w-8 shrink-0 rounded-xl bg-selectedobj/10 text-selectedobj text-xs">
+              <i class="fa fa-users"></i>
+            </span>
+            <div class="min-w-0">
+              <h3 class="text-sm font-bold text-primary truncate">Cashier &amp; Shift Sessions</h3>
+              <p class="text-xs text-secondary-normal truncate">{{ cashiers.length }} Operators Registered</p>
+            </div>
+          </div>
+          <span class="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-blue-light px-2.5 py-1 text-xs font-bold text-selectedobj">
+            <i class="fa fa-store text-xs"></i>{{ storeName || 'Store' }}
+          </span>
+        </div>
+
+        <!-- Cashier Selector Dropdown -->
+        <div class="relative">
+          <i class="fa fa-user-tie absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-selectedobj pointer-events-none"></i>
+          <select
+            #cashierSelect
+            class="h-9 w-full appearance-none rounded-xl border border-white-light bg-gray-light3/60 pl-9 pr-9 text-xs font-bold text-primary outline-none transition-all focus:border-selectedobj focus:bg-white cursor-pointer"
+            (change)="selectCashier($any(cashiers)[cashierSelect.value])"
+          >
+            <option
+              *ngFor="let c of cashiers; let i = index"
+              [value]="i"
+              [selected]="c.id === selectedCashier?.id"
+            >
+              {{ c.name }} ({{ c.code }})
+            </option>
+          </select>
+          <i class="fa fa-chevron-down absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-gray pointer-events-none"></i>
+        </div>
+
+        <!-- Shift Status Filter Pills -->
+        <div class="grid grid-cols-3 gap-1 rounded-xl bg-gray-light3 p-1">
+          <button
+            type="button"
+            [class]="statusFilter === 'all' ? 'rounded-lg bg-white py-1 text-xs font-bold text-primary shadow-2xs' : 'rounded-lg py-1 text-xs font-semibold text-slate-gray hover:text-primary'"
+            (click)="onStatusFilter('all')"
+          >
+            All ({{ sessions.length }})
+          </button>
+          <button
+            type="button"
+            [class]="statusFilter === 'closed' ? 'rounded-lg bg-white py-1 text-xs font-bold text-primary shadow-2xs' : 'rounded-lg py-1 text-xs font-semibold text-slate-gray hover:text-primary'"
+            (click)="onStatusFilter('closed')"
+          >
+            Closed ({{ closedCount }})
+          </button>
+          <button
+            type="button"
+            [class]="statusFilter === 'open' ? 'rounded-lg bg-white py-1 text-xs font-bold text-primary shadow-2xs' : 'rounded-lg py-1 text-xs font-semibold text-emerald hover:bg-white/60'"
+            (click)="onStatusFilter('open')"
+          >
+            Open ({{ openCount }})
+          </button>
+        </div>
+
+        <!-- Single Date Selector (Defaults to Today on Screen Load) -->
+        @let todayIso = (($any(getDuration('1970-01-01T00:00:00Z', null).split('h')[0]) * 3600000) | date:'yyyy-MM-dd') || '';
+        <input #showAllDates type="hidden" value="false" />
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold text-slate-gray">
+              {{ showAllDates.value === 'true' ? 'All Dates' : ((datePicker.value || todayIso) === todayIso ? 'Today\'s Sessions' : 'Filtered Date') }}
+            </span>
+            <button
+              *ngIf="showAllDates.value !== 'true' || datePicker.value"
+              type="button"
+              class="text-xs font-bold text-selectedobj hover:underline"
+              (click)="showAllDates.value = 'true'; datePicker.value = ''"
+            >
+              Show All Dates
+            </button>
+            <button
+              *ngIf="showAllDates.value === 'true' && !datePicker.value"
+              type="button"
+              class="text-xs font-bold text-selectedobj hover:underline"
+              (click)="showAllDates.value = 'false'; datePicker.value = todayIso"
+            >
+              Today Only
+            </button>
+          </div>
+          <div class="relative">
+            <i class="fa fa-calendar-day absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-selectedobj pointer-events-none"></i>
+            <input
+              #datePicker
+              type="date"
+              [value]="showAllDates.value === 'true' ? '' : todayIso"
+              (input)="showAllDates.value = (datePicker.value ? 'false' : 'true')"
+              (change)="showAllDates.value = (datePicker.value ? 'false' : 'true')"
+              class="h-9 w-full rounded-xl border border-white-light bg-gray-light3/60 pl-9 pr-3 text-xs font-bold text-primary outline-none transition-all focus:border-selectedobj focus:bg-white cursor-pointer"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Selected Cashier Session History List (Matches Right Panel Height via relative flex-1 + lg:absolute lg:inset-0) -->
+      <div *ngIf="!isLoadingSessions" class="relative flex-1 min-h-[200px]">
+        @let activeDateFilter = showAllDates.value === 'true' ? datePicker.value : (datePicker.value || todayIso);
+        <div class="lg:absolute lg:inset-0 max-h-[320px] lg:max-h-none overflow-y-auto p-3 space-y-2.5">
+          <div *ngIf="sessions.length === 0" class="p-6 text-center text-xs text-secondary-normal bg-white rounded-xl border border-white-light">
+            No sessions found for this cashier.
+          </div>
+
+          @for (s of sessions; track s.id) {
+            @let sDateRaw = $any(s).opening_time || s.opened_at || $any(s).created_at || ((s.session_number || '').startsWith('SES-') ? (s.session_number.slice(4, 8) + '-' + s.session_number.slice(8, 10) + '-' + s.session_number.slice(10, 12)) : '');
+            @let sClosedRaw = $any(s).closing_time || s.closed_at;
+
+            @if (
+              !activeDateFilter ||
+              sDateRaw.startsWith(activeDateFilter) ||
+              formatDate(sDateRaw) === formatDate(activeDateFilter) ||
+              (s.session_number || '').includes(activeDateFilter.replace('-', '').replace('-', ''))
+            ) {
+              <!-- Session Card -->
+              <div
+                [ngClass]="selectedSession?.id === s.id
+                  ? 'border-2 border-selectedobj bg-white shadow-xs'
+                  : 'border border-white-light bg-white hover:border-selectedobj/40'"
+                class="rounded-xl p-2.5 cursor-pointer transition-all"
+                (click)="onSelectSession(s)"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span
+                      [class.bg-selectedobj]="selectedSession?.id === s.id"
+                      [class.bg-gray-light]="selectedSession?.id !== s.id"
+                      class="h-2 w-2 shrink-0 rounded-full"
+                    ></span>
+                    <span
+                      [class.text-selectedobj]="selectedSession?.id === s.id"
+                      [class.text-primary]="selectedSession?.id !== s.id"
+                      class="font-mono text-xs font-bold truncate"
+                    >
+                      {{ s.session_number }}
+                    </span>
+                  </div>
+                  <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold shrink-0"
+                        [class]="getStatusBadgeClass(s.status)">
+                    {{ s.status | titlecase }}
+                  </span>
+                </div>
+                <div class="mt-1.5 flex items-center justify-between text-xs text-secondary-normal">
+                  <span><i class="fa fa-calendar-day mr-1.5 text-slate-gray"></i>{{ formatDate(sDateRaw) }}</span>
+                  <span class="font-mono font-medium">{{ formatTime(sDateRaw) }} &ndash; {{ formatTime(sClosedRaw) }}</span>
+                </div>
+                <div *ngIf="s.terminal_name" class="mt-1.5 pt-1.5 border-t border-white-light flex items-center justify-between text-xs">
+                  <span class="text-slate-gray"><i class="fa fa-cash-register mr-1.5"></i>POS Terminal</span>
+                  <span class="font-mono font-bold text-primary">
+                    {{ s.terminal_name }}
+                  </span>
+                </div>
+              </div>
+            }
+          }
+        </div>
+      </div>
+
+      <div *ngIf="isLoadingSessions" class="p-6 flex items-center justify-center min-h-[240px]">
+        <div class="flex flex-col items-center gap-2">
+          <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-selectedobj"></div>
+          <span class="text-xs text-secondary-normal">Loading sessions...</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT PANEL: SESSION KPI OVERVIEW & CASH DRAWER RECONCILIATION -->
+    <main class="flex-1 min-w-0 w-full flex flex-col gap-6">
+
+      <!-- Select Session Prompt -->
+      <div *ngIf="!selectedSession && !isLoadingReport" class="h-full min-h-[420px] rounded-2xl border border-white-light bg-white-snow p-12 text-center flex flex-col items-center justify-center gap-3 custom-shadow">
+        <div class="flex-box-row h-14 w-14 rounded-2xl bg-blue-light text-selectedobj">
+          <i class="fa fa-receipt text-2xl"></i>
+        </div>
+        <h3 class="text-lg font-bold text-primary">Select a shift session</h3>
+        <p class="text-sm text-secondary-normal max-w-md">Choose a cashier session from the left panel to view its Z-Report reconciliation.</p>
+      </div>
+
+      <!-- Inline loading card for report -->
+      <div *ngIf="isLoadingReport" class="h-full min-h-[420px] rounded-2xl border border-white-light bg-white-snow p-12 text-center flex flex-col items-center justify-center gap-3 custom-shadow">
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-selectedobj"></div>
+        <span class="text-sm font-bold text-primary">Loading Z-Report Reconciliation...</span>
+        <span class="text-xs text-secondary-normal">Fetching shift ledger and payment settlement totals</span>
+      </div>
+
+      <!-- 1. SESSION INFO KPI CARDS (4 COLUMNS) -->
+      <div *ngIf="zReport && !isLoadingReport" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+
+        <!-- Card 1: Session Identifier -->
+        <div class="dashboard-card custom-shadow flex flex-col justify-between rounded-2xl border border-white-light bg-white p-4">
+          <div>
+            <div class="flex-box-row-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-gray">Session</span>
+              <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold"
+                    [ngClass]="zReport.finalized ? 'bg-emerald/10 text-emerald border border-emerald/20' : 'bg-orange/10 text-orange border border-orange/20'">
+                <i [class]="zReport.finalized ? 'fa fa-check text-xs' : 'fa fa-hourglass-half text-xs'"></i>
+                {{ zReport.finalized ? 'Finalized' : 'Pending' }}
+              </span>
+            </div>
+            <div class="mt-2.5 font-mono text-lg font-bold text-primary truncate" [title]="zReport.session?.number">
+              {{ zReport.session?.number }}
+            </div>
+          </div>
+          <div class="mt-3 flex items-center justify-between border-t border-white-light pt-2.5 text-xs">
+            <span class="text-secondary-normal">Shift Status</span>
+            <span class="font-bold text-dark-bold">{{ zReport.session?.status | titlecase }}</span>
+          </div>
+        </div>
+
+        <!-- Card 2: Cashier Operator -->
+        <div class="dashboard-card custom-shadow flex flex-col justify-between rounded-2xl border border-white-light bg-white p-4">
+          <div>
+            <div class="flex-box-row-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-gray">Cashier</span>
+              <span class="text-xs font-bold text-selectedobj bg-blue-light px-2 py-0.5 rounded-md">
+                Operator
+              </span>
+            </div>
+            <div class="mt-2.5 flex items-center gap-2.5">
+              <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-selectedobj/10 text-xs font-bold text-selectedobj border border-selectedobj/20">
+                {{ zReport.cashier?.name?.charAt(0) }}{{ zReport.cashier?.name?.charAt(1) || '' }}
+              </div>
+              <div class="truncate text-base font-bold text-primary">{{ zReport.cashier?.name }}</div>
+            </div>
+          </div>
+          <div class="mt-3 flex items-center justify-between border-t border-white-light pt-2.5 text-xs">
+            <span class="text-secondary-normal">Cashier Code</span>
+            <span class="font-mono font-bold text-dark-bold">{{ zReport.cashier?.code }}</span>
+          </div>
+        </div>
+
+        <!-- Card 3: Terminal & Store -->
+        <div class="dashboard-card custom-shadow flex flex-col justify-between rounded-2xl border border-white-light bg-white p-4">
+          <div>
+            <div class="flex-box-row-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-gray">Workstation</span>
+              <span class="font-mono text-xs font-bold text-primary bg-gray-light3 px-2 py-0.5 rounded-md">
+                {{ zReport.terminal?.code }}
+              </span>
+            </div>
+            <div class="mt-2.5 truncate text-base font-bold text-primary" [title]="zReport.terminal?.name">
+              {{ zReport.terminal?.name }}
+            </div>
+          </div>
+          <div class="mt-3 flex items-center justify-between border-t border-white-light pt-2.5 text-xs">
+            <span class="truncate font-semibold text-dark-bold">{{ zReport.store?.name }}</span>
+            <span class="font-mono text-xs text-slate-gray">{{ zReport.store?.timezone }}</span>
+          </div>
+        </div>
+
+        <!-- Card 4: Shift Window & Duration -->
+        <div class="dashboard-card custom-shadow flex flex-col justify-between rounded-2xl border border-selectedobj/25 bg-blue-light/30 p-4">
+          <div>
+            <div class="flex-box-row-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-selectedobj">Shift Window</span>
+              <span class="font-mono text-xs font-bold text-primary">
+                {{ formatDate(zReport.session?.opened_at) }}
+              </span>
+            </div>
+            <div class="mt-2.5 font-mono text-lg font-bold text-primary">
+              {{ getDuration(zReport.session?.opened_at, zReport.session?.closed_at) }}
+            </div>
+          </div>
+          <div class="mt-3 flex items-center justify-between border-t border-white-light pt-2.5 text-xs">
+            <span class="text-secondary-normal">Hours</span>
+            <span class="font-mono font-bold text-dark-bold">
+              {{ formatTime(zReport.session?.opened_at) }} &ndash; {{ formatTime(zReport.session?.closed_at) }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. CASH DRAWER PHYSICAL RECONCILIATION -->
+      <div *ngIf="zReport && !isLoadingReport" class="flex-1 overflow-hidden rounded-2xl border border-white-light bg-white-snow custom-shadow">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white-light bg-white px-5 py-4">
+          <div class="flex items-center gap-3">
+            <div class="flex-box-row h-9 w-9 shrink-0 rounded-xl bg-selectedobj/10 text-selectedobj">
+              <i class="fa fa-vault text-sm"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-primary">Cash Drawer Physical Reconciliation</h3>
+              <p class="text-xs text-secondary-normal">Drawer cash flow equation, physical count &amp; discrepancy audit</p>
+            </div>
+          </div>
+          <span
+            [ngClass]="$any(zReport.drawer)?.manual_movements_included
+              ? 'border-emerald/25 bg-emerald/10 text-emerald'
+              : 'border-orange/25 bg-orange/10 text-orange'"
+            class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-bold"
+          >
+            <i [class]="$any(zReport.drawer)?.manual_movements_included ? 'fa fa-check-circle text-xs' : 'fa fa-circle-exclamation text-xs'"></i>
+            Manual Movements: {{ $any(zReport.drawer)?.manual_movements_included ? 'Included' : 'Excluded' }}
+          </span>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <!-- 6-Step Cash Drawer Waterfall Grid (Compact Single-Line Cards) -->
+          <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+            <!-- Step 1: Opening Cash -->
+            <div class="rounded-xl border border-white-light bg-white px-3 py-2.5 flex flex-col gap-1">
+              <span class="text-xs font-semibold text-slate-gray truncate">Opening Float</span>
+              <div class="font-mono text-sm font-bold text-primary whitespace-nowrap">{{ formatMoney(zReport.drawer?.opening_cash) }}</div>
+            </div>
+
+            <!-- Step 2: Cash Received -->
+            <div class="rounded-xl border border-white-light bg-white px-3 py-2.5 flex flex-col gap-1">
+              <span class="text-xs font-semibold text-slate-gray truncate">Cash Received</span>
+              <div class="font-mono text-sm font-bold text-emerald whitespace-nowrap">+{{ formatMoney(zReport.drawer?.cash_received) }}</div>
+            </div>
+
+            <!-- Step 3: Change Given -->
+            <div class="rounded-xl border border-white-light bg-white px-3 py-2.5 flex flex-col gap-1">
+              <span class="text-xs font-semibold text-slate-gray truncate">Change Given</span>
+              <div class="font-mono text-sm font-bold text-primary whitespace-nowrap">{{ formatMoney(zReport.drawer?.change_given) }}</div>
+            </div>
+
+            <!-- Step 4: Cash Refunded -->
+            <div class="rounded-xl border border-white-light bg-white px-3 py-2.5 flex flex-col gap-1">
+              <span class="text-xs font-semibold text-slate-gray truncate">Cash Refunded</span>
+              <div class="font-mono text-sm font-bold text-red whitespace-nowrap">-{{ formatMoney(zReport.drawer?.cash_refunded) }}</div>
+            </div>
+
+            <!-- Step 5: Calculated Expected Cash -->
+            <div class="rounded-xl border border-white-light bg-white px-3 py-2.5 flex flex-col gap-1">
+              <span class="text-xs font-semibold text-slate-gray truncate">Calc. Expected</span>
+              <div class="font-mono text-sm font-bold text-primary whitespace-nowrap">{{ formatMoney(zReport.drawer?.calculated_expected_cash) }}</div>
+            </div>
+
+            <!-- Step 6: Counted Closing Cash -->
+            <div class="rounded-xl border border-selectedobj/30 bg-blue-light/40 px-3 py-2.5 flex flex-col gap-1">
+              <span class="text-xs font-bold text-selectedobj truncate">Counted Cash</span>
+              <div class="font-mono text-sm font-bold text-primary whitespace-nowrap">{{ formatMoney(zReport.drawer?.counted_closing_cash) }}</div>
+            </div>
+          </div>
+
+          <!-- Reconciliation Discrepancy Metrics (Compact 3-Column Cards) -->
+          <div class="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+
+            <!-- Metric 1: Physical Drawer Variance -->
+            <div
+              [ngClass]="(zReport.drawer?.variance || 0) === 0 || zReport.drawer?.variance === '0.00'
+                ? 'border-emerald/30 bg-emerald/5'
+                : 'border-red/30 bg-red/5'"
+              class="rounded-xl border px-3.5 py-2.5 flex flex-col gap-1.5"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-primary truncate">Drawer Variance</span>
+                <span
+                  [ngClass]="(zReport.drawer?.variance || 0) === 0 || zReport.drawer?.variance === '0.00'
+                    ? 'bg-emerald/15 text-emerald'
+                    : 'bg-red/15 text-red'"
+                  class="shrink-0 rounded-full px-2 py-0.5 font-mono text-xs font-bold"
+                >
+                  {{ getVariancePercent(zReport.drawer?.calculated_expected_cash, zReport.drawer?.counted_closing_cash) }}%
+                </span>
+              </div>
+              <div class="flex items-baseline justify-between gap-2">
+                <span class="text-xs text-secondary-normal truncate">Counted &minus; Expected</span>
+                <span class="font-mono text-base font-bold whitespace-nowrap" [class]="getVarianceClass(zReport.drawer?.variance)">
+                  {{ formatMoney(zReport.drawer?.variance) }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Metric 2: Expected Cash Difference -->
+            <div
+              [ngClass]="(zReport.reconciliation?.expected_cash_difference || 0) === 0 || zReport.reconciliation?.expected_cash_difference === '0.00'
+                ? 'border-white-light bg-white'
+                : 'border-orange/35 bg-orange/5'"
+              class="rounded-xl border px-3.5 py-2.5 flex flex-col gap-1.5"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-primary truncate">Expected Cash Diff</span>
+                <span
+                  [ngClass]="(zReport.reconciliation?.expected_cash_difference || 0) === 0 || zReport.reconciliation?.expected_cash_difference === '0.00'
+                    ? 'bg-emerald/10 text-emerald'
+                    : 'bg-orange/15 text-orange'"
+                  class="shrink-0 rounded-full px-2 py-0.5 text-xs font-bold"
+                >
+                  {{ (zReport.reconciliation?.expected_cash_difference || 0) === 0 || zReport.reconciliation?.expected_cash_difference === '0.00' ? 'Matched' : 'Mismatch' }}
+                </span>
+              </div>
+              <div class="flex items-baseline justify-between gap-2">
+                <span class="text-xs text-secondary-normal truncate">
+                  Rec: <strong class="font-mono text-dark-bold">{{ formatMoney(zReport.drawer?.recorded_expected_cash) }}</strong>
+                </span>
+                <span
+                  [ngClass]="(zReport.reconciliation?.expected_cash_difference || 0) === 0 || zReport.reconciliation?.expected_cash_difference === '0.00'
+                    ? 'text-emerald'
+                    : 'text-orange'"
+                  class="font-mono text-base font-bold whitespace-nowrap"
+                >
+                  {{ formatMoney(zReport.reconciliation?.expected_cash_difference) }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Metric 3: Sales vs Payment Difference -->
+            <div
+              [ngClass]="(zReport.reconciliation?.sales_payment_difference || 0) === 0 || zReport.reconciliation?.sales_payment_difference === '0.00'
+                ? 'border-white-light bg-white'
+                : 'border-red/30 bg-red/5'"
+              class="rounded-xl border px-3.5 py-2.5 flex flex-col gap-1.5"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-primary truncate">Sales vs. Payment Diff</span>
+                <span
+                  [ngClass]="(zReport.reconciliation?.sales_payment_difference || 0) === 0 || zReport.reconciliation?.sales_payment_difference === '0.00'
+                    ? 'bg-emerald/10 text-emerald'
+                    : 'bg-red/15 text-red'"
+                  class="shrink-0 rounded-full px-2 py-0.5 text-xs font-bold"
+                >
+                  {{ (zReport.reconciliation?.sales_payment_difference || 0) === 0 || zReport.reconciliation?.sales_payment_difference === '0.00' ? 'Reconciled' : 'Discrepancy' }}
+                </span>
+              </div>
+              <div class="flex items-baseline justify-between gap-2">
+                <span class="text-xs text-secondary-normal truncate">Sales &minus; Tenders</span>
+                <span
+                  [ngClass]="(zReport.reconciliation?.sales_payment_difference || 0) === 0 || zReport.reconciliation?.sales_payment_difference === '0.00'
+                    ? 'text-emerald'
+                    : 'text-red'"
+                  class="font-mono text-base font-bold whitespace-nowrap"
+                >
+                  {{ formatMoney(zReport.reconciliation?.sales_payment_difference) }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Inline Reconciliation Warnings (Flat Text Lines — No Cards) -->
+          <div *ngIf="zReport.reconciliation?.warnings?.length" class="pt-1 space-y-1.5">
+            <div
+              *ngFor="let w of zReport.reconciliation?.warnings"
+              class="flex items-center gap-2 text-xs text-orange"
+            >
+              <i class="fa fa-triangle-exclamation shrink-0"></i>
+              <span class="font-medium text-secondary-normal">{{ w.message }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ═══ TIER 2: FULL-WIDTH BOTTOM SECTIONS (BELOW LEFT & RIGHT PANELS) ═══ -->
+  <div *ngIf="zReport && !isLoadingReport" class="w-full space-y-6">
+
+    <!-- 2-COLUMN GRID: SALES & NET REVENUE + RETURNS, VOIDS & THROUGHPUT -->
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+
+      <!-- Column 1: Sales & Net Revenue Totals -->
+      <div class="overflow-hidden rounded-2xl border border-white-light bg-white-snow custom-shadow flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-3 border-b border-white-light bg-white px-5 py-4">
+            <div class="flex items-center gap-3">
+              <div class="flex-box-row h-9 w-9 shrink-0 rounded-xl bg-selectedobj/10 text-selectedobj">
+                <i class="fa fa-chart-line text-sm"></i>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-primary">Sales &amp; Net Revenue Totals</h3>
+                <p class="text-xs text-secondary-normal">Gross sales, discounts, tax &amp; net revenue after returns</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-5 space-y-4">
+            <!-- Gross Sales Breakdown -->
+            <div class="divide-y divide-white-light rounded-xl border border-white-light bg-white overflow-hidden">
+              <div class="flex items-center justify-between px-4 py-3">
+                <span class="text-sm font-medium text-secondary-normal">Gross Sales (Before Discount, Excl. Tax)</span>
+                <span class="font-mono text-sm font-bold text-primary">{{ formatMoney(zReport.sales?.before_discount_excluding_tax) }}</span>
+              </div>
+
+              <div class="flex items-center justify-between px-4 py-3 bg-orange/5">
+                <span class="text-sm font-semibold text-orange">Discounts Applied</span>
+                <span class="font-mono text-sm font-bold text-red">-{{ formatMoney(zReport.sales?.discounts).replace('SAR ', '') }}</span>
+              </div>
+
+              <div class="flex items-center justify-between px-4 py-3">
+                <span class="text-sm font-medium text-secondary-normal">Sales After Discount (Excl. Tax)</span>
+                <span class="font-mono text-sm font-bold text-primary">{{ formatMoney(zReport.sales?.after_discount_excluding_tax) }}</span>
+              </div>
+
+              <div class="flex items-center justify-between px-4 py-3">
+                <span class="text-sm font-medium text-secondary-normal">Sales Tax (VAT Collected)</span>
+                <span class="font-mono text-sm font-bold text-emerald">+{{ formatMoney(zReport.sales?.tax).replace('SAR ', '') }}</span>
+              </div>
+
+              <div class="flex items-center justify-between px-4 py-3 bg-blue-light/25">
+                <span class="text-sm font-bold text-primary">Gross Sales Total (Incl. Tax)</span>
+                <span class="font-mono text-base font-bold text-primary">{{ formatMoney(zReport.sales?.total_including_tax) }}</span>
+              </div>
+            </div>
+
+            <!-- Net Breakdown (Sales Less Returns) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="rounded-xl border border-white-light bg-white px-4 py-3 flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-gray">Net Sales (Excl. Tax)</span>
+                <span class="font-mono text-sm font-bold text-primary">{{ formatMoney(zReport.net?.sales_excluding_tax) }}</span>
+              </div>
+              <div class="rounded-xl border border-white-light bg-white px-4 py-3 flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-gray">Net Tax</span>
+                <span class="font-mono text-sm font-bold" [ngClass]="(zReport.net?.tax || '').startsWith('-') ? 'text-red' : 'text-emerald'">
+                  {{ formatMoney(zReport.net?.tax) }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mx-5 mb-5 rounded-xl border border-emerald/30 bg-emerald/10 px-5 py-4">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald">Total Net Revenue (Incl. Tax)</span>
+            <span class="font-mono text-2xl font-bold text-emerald">{{ formatMoney(zReport.net?.total_including_tax) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Column 2: Transaction Volume, Voids & Returns -->
+      <div class="overflow-hidden rounded-2xl border border-white-light bg-white-snow custom-shadow flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-3 border-b border-white-light bg-white px-5 py-4">
+            <div class="flex items-center gap-3">
+              <div class="flex-box-row h-9 w-9 shrink-0 rounded-xl bg-selectedobj/10 text-selectedobj">
+                <i class="fa fa-layer-group text-sm"></i>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-primary">Transaction Volume, Voids &amp; Returns</h3>
+                <p class="text-xs text-secondary-normal">Order count, average order value, voids &amp; refund breakdown</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-xl border border-selectedobj/30 bg-blue-light/50 px-3 py-1.5 text-xs font-bold text-selectedobj transition-colors hover:bg-selectedobj hover:text-white"
+              (click)="openTransactionsOverlay()"
+            >
+              <i class="fa fa-receipt text-xs"></i>
+              <span>View Transactions</span>
+            </button>
+          </div>
+
+          <div class="p-5 space-y-4">
+            <div class="grid grid-cols-3 gap-3">
+              <div
+                class="rounded-xl border border-white-light bg-white px-4 py-3 cursor-pointer transition-all hover:border-selectedobj hover:bg-blue-light/20 group"
+                (click)="openTransactionsOverlay()"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-gray group-hover:text-selectedobj">Sales Orders</span>
+                  <i class="fa fa-arrow-up-right-from-square text-xs text-gray-light group-hover:text-selectedobj"></i>
+                </div>
+                <span class="mt-1 font-mono text-lg font-bold text-primary block">{{ zReport.sales?.transaction_count }}</span>
+              </div>
+              <div class="rounded-xl border border-white-light bg-white px-4 py-3">
+                <span class="text-xs font-bold text-slate-gray block">Avg Order (AOV)</span>
+                <span class="mt-1 font-mono text-lg font-bold text-primary block">{{ formatMoney(calculateAOV()) }}</span>
+              </div>
+              <div class="rounded-xl border border-white-light bg-white px-4 py-3">
+                <span class="text-xs font-bold text-slate-gray block">Returns Count</span>
+                <span class="mt-1 font-mono text-lg font-bold text-red block">{{ zReport.returns?.return_count || 0 }}</span>
+              </div>
+            </div>
+
+            <!-- Voids & Returns Detail Breakdown -->
+            <div class="divide-y divide-white-light rounded-xl border border-white-light bg-white overflow-hidden">
+              <div class="flex items-center justify-between px-4 py-3">
+                <span class="text-sm font-medium text-secondary-normal">Voided Transactions ({{ zReport.voids?.transaction_count || 0 }})</span>
+                <span class="font-mono text-sm font-bold" [ngClass]="(zReport.voids?.transaction_count || 0) > 0 ? 'text-red' : 'text-primary'">
+                  -{{ formatMoney(zReport.voids?.total_including_tax).replace('SAR ', '') }}
+                </span>
+              </div>
+
+              <div class="flex items-center justify-between px-4 py-3">
+                <span class="text-sm font-medium text-secondary-normal">Returns Excluding Tax</span>
+                <span class="font-mono text-sm font-bold text-primary">{{ formatMoney(zReport.returns?.excluding_tax) }}</span>
+              </div>
+
+              <div class="flex items-center justify-between px-4 py-3">
+                <span class="text-sm font-medium text-secondary-normal">Refunded Tax (VAT)</span>
+                <span class="font-mono text-sm font-bold text-red">-{{ formatMoney(zReport.returns?.tax).replace('SAR ', '') }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mx-5 mb-5 rounded-xl border border-red/25 bg-red/5 px-5 py-4">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-red">Total Refunded (Incl. Tax)</span>
+            <span class="font-mono text-2xl font-bold text-red">-{{ formatMoney(zReport.returns?.total_refunded).replace('SAR ', '') }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTLEMENT BY PAYMENT METHOD -->
+    <div class="overflow-hidden rounded-2xl border border-white-light bg-white-snow custom-shadow">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white-light bg-white px-5 py-4">
+        <div class="flex items-center gap-3">
+          <div class="flex-box-row h-9 w-9 shrink-0 rounded-xl bg-selectedobj/10 text-selectedobj">
+            <i class="fa fa-wallet text-sm"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-primary">Settlement by Payment Method</h3>
+            <p class="text-xs text-secondary-normal">Channel-wise tender reconciliation (Received &minus; Change Given &minus; Refunded = Net)</p>
+          </div>
+        </div>
+        <span class="rounded-lg border border-white-light bg-gray-light3 px-3 py-1 text-xs font-bold text-dark-bold">
+          {{ zReport.payments?.length }} Channels Active
+        </span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-left">
+          <thead class="border-b border-white-light bg-gray-light3">
+            <tr class="text-xs font-bold uppercase tracking-wider text-slate-gray">
+              <th class="px-5 py-3.5 text-left">Payment Method</th>
+              <th class="px-5 py-3.5 text-center">TX Count</th>
+              <th class="px-5 py-3.5 text-right">Received</th>
+              <th class="px-5 py-3.5 text-right">Change Given</th>
+              <th class="px-5 py-3.5 text-right">Refunded</th>
+              <th class="px-5 py-3.5 text-center">Share of Net</th>
+              <th class="px-5 py-3.5 text-right">Net Settlement</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white-light bg-white text-sm">
+            <tr *ngFor="let p of zReport.payments" class="hoverable-row transition-colors">
+              <td class="px-5 py-3.5">
+                <div class="flex items-center gap-3">
+                  <div class="flex-box-row h-8 w-8 shrink-0 rounded-lg bg-blue-light text-selectedobj">
+                    <i class="fa fa-credit-card text-xs"></i>
+                  </div>
+                  <span class="font-bold text-primary">{{ p.method | titlecase }}</span>
+                </div>
+              </td>
+              <td class="px-5 py-3.5 text-center font-mono font-bold text-primary">{{ p.payment_count }}</td>
+              <td class="px-5 py-3.5 text-right font-mono font-bold text-primary">{{ formatMoney(p.received) }}</td>
+              <td class="px-5 py-3.5 text-right font-mono font-semibold text-secondary-normal">{{ formatMoney(p.change_given) }}</td>
+              <td class="px-5 py-3.5 text-right font-mono font-bold text-red">-{{ formatMoney(p.refunded).replace('SAR ', '') }}</td>
+              <td class="px-5 py-3.5 text-center">
+                <div class="inline-flex items-center gap-2">
+                  <div class="h-1.5 w-16 rounded-full bg-gray-light3 overflow-hidden hidden sm:block">
+                    <div class="h-full bg-selectedobj rounded-full" [style.width.%]="calculatePaymentPercent(p.net)"></div>
+                  </div>
+                  <span class="font-mono text-xs font-bold text-primary">{{ calculatePaymentPercent(p.net) }}%</span>
+                </div>
+              </td>
+              <td class="px-5 py-3.5 text-right font-mono font-bold text-emerald">{{ formatMoney(p.net) }}</td>
+            </tr>
+          </tbody>
+
+          <tfoot *ngIf="zReport.payment_totals">
+            <tr class="border-t-2 border-selectedobj/30 bg-blue-light/40">
+              <td class="px-5 py-4 font-bold text-primary">Total Reconciled Settlement</td>
+              <td class="px-5 py-4 text-center font-mono text-sm font-bold text-primary">{{ totalTransactionCount() }}</td>
+              <td class="px-5 py-4 text-right font-mono text-base font-bold text-primary">{{ formatMoney(zReport.payment_totals.received) }}</td>
+              <td class="px-5 py-4 text-right font-mono text-sm font-bold text-secondary-normal">{{ formatMoney(zReport.payment_totals.change_given) }}</td>
+              <td class="px-5 py-4 text-right font-mono text-base font-bold text-red">-{{ formatMoney(zReport.payment_totals.refunded).replace('SAR ', '') }}</td>
+              <td class="px-5 py-4 text-center font-mono text-xs font-bold text-selectedobj">100.0%</td>
+              <td class="px-5 py-4 text-right font-mono text-lg font-bold text-emerald">{{ formatMoney(zReport.payment_totals.net) }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═══ SESSION TRANSACTIONS SLIDE-OVER OVERLAY DRAWER ═════════════════ -->
+  <div
+    *ngIf="showTransactionsOverlay"
+    class="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-xs animate-fade-in"
+    (click)="closeTransactionsOverlay()"
+  >
+    <div
+      class="relative flex h-full w-full max-w-3xl flex-col bg-white-snow shadow-2xl border-l border-white-light overflow-hidden"
+      (click)="$event.stopPropagation()"
+    >
+      <!-- Overlay Header -->
+      <div class="flex items-center justify-between gap-4 border-b border-white-light bg-white px-6 py-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="flex-box-row h-10 w-10 shrink-0 rounded-xl bg-selectedobj text-white shadow-2xs">
+            <i class="fa fa-receipt text-sm"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-base font-bold text-primary truncate">Session Transactions</h3>
+              <span class="rounded-lg bg-blue-light px-2.5 py-0.5 font-mono text-xs font-bold text-selectedobj">
+                {{ zReport?.session?.number || selectedSession?.session_number }}
+              </span>
+              <span
+                *ngIf="!isLoadingTransactions"
+                class="rounded-full border border-white-light bg-gray-light3 px-2.5 py-0.5 font-mono text-xs font-bold text-primary"
+              >
+                {{ txTotalCount || sessionTransactions.length }} Total
+              </span>
+            </div>
+            <p class="mt-0.5 text-xs text-secondary-normal truncate">
+              Operator: <strong class="text-primary">{{ zReport?.cashier?.name || selectedCashier?.name }}</strong>
+              <span *ngIf="zReport?.terminal?.name || selectedSession?.terminal_name">
+                &bull; {{ zReport?.terminal?.name || selectedSession?.terminal_name }}
+              </span>
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white-light bg-white text-slate-gray transition-colors hover:border-selectedobj/40 hover:text-primary"
+            title="Refresh Transactions"
+            (click)="selectedSession && loadSessionTransactions(selectedSession)"
+          >
+            <i class="fa fa-rotate-right text-xs" [class.animate-spin]="isLoadingTransactions"></i>
+          </button>
+          <button
+            type="button"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white-light bg-white text-slate-gray transition-colors hover:border-red/40 hover:bg-red/5 hover:text-red"
+            title="Close"
+            (click)="closeTransactionsOverlay()"
+          >
+            <i class="fa fa-xmark text-sm"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Overlay Body -->
+      <div class="flex-1 overflow-y-auto p-6 space-y-3">
+
+        <!-- Loading State -->
+        <div *ngIf="isLoadingTransactions" class="flex flex-col items-center justify-center py-20 gap-3">
+          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-selectedobj"></div>
+          <span class="text-sm font-bold text-primary">Loading session transactions...</span>
+        </div>
+
+        <!-- Error State -->
+        <div *ngIf="transactionsError && !isLoadingTransactions" class="rounded-xl border border-red/25 bg-red/5 p-4 flex items-start justify-between gap-3">
+          <div class="flex items-start gap-2.5">
+            <i class="fa fa-triangle-exclamation text-red text-sm mt-0.5"></i>
+            <div>
+              <span class="text-sm font-bold text-red block">{{ transactionsError }}</span>
+              <span class="text-xs text-secondary-normal">Unable to retrieve transactions for this session.</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="rounded-lg border border-red/30 bg-white px-3 py-1.5 text-xs font-bold text-red hover:bg-red/10"
+            (click)="selectedSession && loadSessionTransactions(selectedSession)"
+          >
+            Retry
+          </button>
+        </div>
+
+        <!-- Empty State -->
+        <div
+          *ngIf="!isLoadingTransactions && !transactionsError && sessionTransactions.length === 0"
+          class="rounded-2xl border border-white-light bg-white p-12 text-center flex flex-col items-center gap-3"
+        >
+          <div class="flex-box-row h-12 w-12 rounded-2xl bg-gray-light3 text-slate-gray">
+            <i class="fa fa-receipt text-xl"></i>
+          </div>
+          <h4 class="text-base font-bold text-primary">No transactions found</h4>
+          <p class="text-xs text-secondary-normal max-w-sm">
+            No POS transactions were returned for this cashier session.
+          </p>
+        </div>
+
+        <!-- Transactions List -->
+        @if (!isLoadingTransactions && !transactionsError && sessionTransactions.length > 0) {
+          @for (tx of sessionTransactions; track tx.id || $index) {
+            @let txStatus = (tx.status || 'completed').toLowerCase();
+            @let txMethod = tx.payment_method || tx.payments?.[0]?.payment_method || tx.payment_summary?.payment_method || 'Cash';
+            @let txNumber = tx.transaction_number || ('TXN-' + tx.id);
+
+            <div class="overflow-hidden rounded-xl border border-white-light bg-white transition-all hover:border-selectedobj/40">
+              <!-- Transaction Summary Row -->
+              <div
+                class="p-4 cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                (click)="toggleTransactionDetails(tx)"
+              >
+                <div class="flex items-start sm:items-center gap-3 min-w-0">
+                  <div
+                    [ngClass]="txStatus === 'voided'
+                      ? 'bg-red/10 text-red'
+                      : 'bg-selectedobj/10 text-selectedobj'"
+                    class="flex-box-row h-9 w-9 shrink-0 rounded-xl font-mono text-xs font-bold"
+                  >
+                    <i [class]="txStatus === 'voided' ? 'fa fa-ban' : 'fa fa-file-invoice-dollar'"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-mono text-sm font-bold text-primary">{{ txNumber }}</span>
+                      <span
+                        [ngClass]="txStatus === 'completed'
+                          ? 'bg-emerald/10 text-emerald border-emerald/20'
+                          : 'bg-red/10 text-red border-red/20'"
+                        class="rounded-full border px-2 py-0.5 text-xs font-bold"
+                      >
+                        {{ tx.status || 'Completed' | titlecase }}
+                      </span>
+                      <span class="rounded-md bg-gray-light3 px-2 py-0.5 text-xs font-semibold text-dark-bold">
+                        <i class="fa fa-wallet mr-1 text-slate-gray"></i>{{ txMethod | titlecase }}
+                      </span>
+                    </div>
+                    <div class="mt-1 flex flex-wrap items-center gap-3 text-xs text-secondary-normal">
+                      <span>
+                        <i class="fa fa-clock mr-1 text-slate-gray"></i>{{ formatDateTime(tx.transaction_date || tx.created_at) }}
+                      </span>
+                      <span *ngIf="tx.customer_name">
+                        <i class="fa fa-user mr-1 text-slate-gray"></i>{{ tx.customer_name }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between sm:justify-end gap-4 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-white-light">
+                  <div class="text-left sm:text-right">
+                    <span class="text-xs text-secondary-normal block">Total Amount</span>
+                    <span class="font-mono text-base font-bold text-primary whitespace-nowrap">
+                      {{ formatMoney(tx.total_amount) }}
+                    </span>
+                  </div>
+                  <i
+                    [class]="expandedTransactionId === tx.id ? 'fa fa-chevron-up text-selectedobj' : 'fa fa-chevron-down text-gray-light'"
+                    class="text-xs transition-transform"
+                  ></i>
+                </div>
+              </div>
+
+              <!-- Expanded Transaction Financial Breakdown & Line Items -->
+              <div
+                *ngIf="expandedTransactionId === tx.id"
+                class="border-t border-white-light bg-gray-light3/30 p-4 space-y-3"
+              >
+                <!-- Compact Financial Breakdown Strip -->
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  <div class="rounded-lg border border-white-light bg-white px-3 py-2">
+                    <span class="text-xs text-slate-gray block">Subtotal</span>
+                    <span class="font-mono text-xs font-bold text-primary">{{ formatMoney(tx.subtotal) }}</span>
+                  </div>
+                  <div class="rounded-lg border border-white-light bg-white px-3 py-2">
+                    <span class="text-xs text-slate-gray block">Discount</span>
+                    <span class="font-mono text-xs font-bold text-red">-{{ formatMoney(tx.discount_amount).replace('SAR ', '') }}</span>
+                  </div>
+                  <div class="rounded-lg border border-white-light bg-white px-3 py-2">
+                    <span class="text-xs text-slate-gray block">Tax (VAT)</span>
+                    <span class="font-mono text-xs font-bold text-emerald">+{{ formatMoney(tx.tax_amount).replace('SAR ', '') }}</span>
+                  </div>
+                  <div class="rounded-lg border border-white-light bg-white px-3 py-2">
+                    <span class="text-xs text-slate-gray block">Amount Paid</span>
+                    <span class="font-mono text-xs font-bold text-primary">{{ formatMoney(tx.amount_paid) }}</span>
+                  </div>
+                  <div class="rounded-lg border border-white-light bg-white px-3 py-2">
+                    <span class="text-xs text-slate-gray block">Change Given</span>
+                    <span class="font-mono text-xs font-bold text-secondary-normal">{{ formatMoney(tx.change_given) }}</span>
+                  </div>
+                </div>
+
+                <!-- Line Items Table (if included in response) -->
+                <div *ngIf="tx.lines?.length" class="overflow-x-auto rounded-lg border border-white-light bg-white">
+                  <table class="w-full border-collapse text-left text-xs">
+                    <thead class="border-b border-white-light bg-gray-light3 text-slate-gray font-bold uppercase">
+                      <tr>
+                        <th class="px-3 py-2">Item</th>
+                        <th class="px-3 py-2 text-center">Qty</th>
+                        <th class="px-3 py-2 text-right">Unit Price</th>
+                        <th class="px-3 py-2 text-right">Tax</th>
+                        <th class="px-3 py-2 text-right">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white-light">
+                      <tr *ngFor="let line of tx.lines">
+                        <td class="px-3 py-2">
+                          <span class="font-bold text-primary block">{{ line.product_name || 'Item' }}</span>
+                          <span *ngIf="line.product_sku" class="font-mono text-secondary-normal">{{ line.product_sku }}</span>
+                        </td>
+                        <td class="px-3 py-2 text-center font-mono font-bold text-primary">{{ line.quantity }}</td>
+                        <td class="px-3 py-2 text-right font-mono text-secondary-normal">{{ formatMoney(line.unit_price) }}</td>
+                        <td class="px-3 py-2 text-right font-mono text-secondary-normal">{{ formatMoney(line.tax_amount) }}</td>
+                        <td class="px-3 py-2 text-right font-mono font-bold text-primary">{{ formatMoney(line.line_total ?? line.subtotal) }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          }
+        }
+      </div>
+
+      <!-- Overlay Pagination & Action Footer -->
+      <div class="border-t border-white-light bg-white px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <!-- Left: Showing Range & Page Size Selector -->
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <span class="font-semibold text-secondary-normal">
+            Showing
+            <strong class="font-mono text-primary">{{ txStartIndex }}&ndash;{{ txEndIndex }}</strong>
+            of
+            <strong class="font-mono text-primary">{{ txTotalCount }}</strong>
+          </span>
+
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-gray font-semibold">Rows:</span>
+            <select
+              #txLimitSelect
+              [value]="txLimit"
+              (change)="onTxLimitChange(txLimitSelect.value)"
+              class="h-8 rounded-lg border border-white-light bg-gray-light3/60 px-2 font-mono text-xs font-bold text-primary outline-none focus:border-selectedobj cursor-pointer"
+            >
+              <option [value]="10" [selected]="txLimit === 10">10</option>
+              <option [value]="20" [selected]="txLimit === 20">20</option>
+              <option [value]="50" [selected]="txLimit === 50">50</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Right: Pagination Controls & Close Button -->
+        <div class="flex items-center justify-between sm:justify-end gap-2">
+          <div class="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-white-light bg-white px-2.5 text-xs font-bold text-primary transition-colors hover:border-selectedobj/40 hover:bg-gray-light3/50 disabled:opacity-40 disabled:pointer-events-none"
+              [disabled]="txPage <= 1 || isLoadingTransactions"
+              (click)="onTxPageChange(txPage - 1)"
+            >
+              <i class="fa fa-chevron-left text-xs"></i>
+              <span>Prev</span>
+            </button>
+
+            <span class="px-2 font-mono text-xs font-bold text-primary whitespace-nowrap">
+              Page {{ txPage }} / {{ txTotalPages }}
+            </span>
+
+            <button
+              type="button"
+              class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-white-light bg-white px-2.5 text-xs font-bold text-primary transition-colors hover:border-selectedobj/40 hover:bg-gray-light3/50 disabled:opacity-40 disabled:pointer-events-none"
+              [disabled]="txPage >= txTotalPages || isLoadingTransactions"
+              (click)="onTxPageChange(txPage + 1)"
+            >
+              <span>Next</span>
+              <i class="fa fa-chevron-right text-xs"></i>
+            </button>
+          </div>
+
+          <div class="h-5 w-px bg-white-light mx-1 hidden sm:block"></div>
+
+          <button
+            type="button"
+            class="rounded-xl border border-white-light bg-gray-light3 px-4 py-1.5 text-xs font-bold text-primary hover:bg-white"
+            (click)="closeTransactionsOverlay()"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</section>
