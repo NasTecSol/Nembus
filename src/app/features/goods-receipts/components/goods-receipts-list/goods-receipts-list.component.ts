@@ -1,9 +1,9 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterModule } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, Subscription } from 'rxjs';
+import { combineLatest, Subject, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { GoodsReceiptService } from '../../../../core/services/goods-receipt.service';
 import { PurchaseOrderService } from '../../../../core/services/purchase-order.service';
@@ -66,7 +66,7 @@ export interface GoodsReceiptRecord {
   templateUrl: './goods-receipts-list.component.html',
   styleUrl: './goods-receipts-list.component.scss'
 })
-export class GoodsReceiptsListComponent implements OnInit {
+export class GoodsReceiptsListComponent implements OnInit, OnDestroy {
   // Session & Store
   public storeId: number = 1;
   public organizationId: number = 1;
@@ -109,13 +109,16 @@ export class GoodsReceiptsListComponent implements OnInit {
   private storeSub?: Subscription;
   private searchSubject = new Subject<string>();
   private searchSub?: Subscription;
+  private receiptsSub?: Subscription;
+  public referencedGrnId: number | null = null;
 
   constructor(
     private router: Router,
     private goodsReceiptService: GoodsReceiptService,
     private poService: PurchaseOrderService,
     private storeService: StoreService,
-    private toasty: ToastyService
+    private toasty: ToastyService,
+    private route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
@@ -128,7 +131,7 @@ export class GoodsReceiptsListComponent implements OnInit {
         this.loadGoodsReceipts(1);
       });
 
-    this.storeSub = this.storeService.storeData$.subscribe((store) => {
+    this.storeSub = combineLatest([this.storeService.storeData$, this.route.queryParamMap]).subscribe(([store, params]) => {
       if (store && store.id) {
         this.storeId = Number(store.id);
         this.organizationId = (store as any).organization_id || this.organizationId;
@@ -136,6 +139,10 @@ export class GoodsReceiptsListComponent implements OnInit {
       } else {
         this.initSessionData();
       }
+      const referenceId = Number(params.get('grnId'));
+      this.referencedGrnId = Number.isSafeInteger(referenceId) && referenceId > 0 ? referenceId : null;
+      this.activeTab = 'all';
+      this.searchTerm = '';
       this.loadSuppliersAndStores();
       this.loadGoodsReceipts(1);
     });
@@ -144,6 +151,7 @@ export class GoodsReceiptsListComponent implements OnInit {
   ngOnDestroy(): void {
     this.storeSub?.unsubscribe();
     this.searchSub?.unsubscribe();
+    this.receiptsSub?.unsubscribe();
   }
 
   private initSessionData(): void {
@@ -207,8 +215,36 @@ export class GoodsReceiptsListComponent implements OnInit {
   }
 
   public loadGoodsReceipts(page: number = this.currentPage): void {
+    this.receiptsSub?.unsubscribe();
     this.isLoading = true;
     this.currentPage = page;
+    if (this.referencedGrnId) {
+      this.allReceipts = [];
+      this.filteredReceipts = [];
+      this.selectedGrn = null;
+      this.totalCount = 0;
+      this.currentPage = 1;
+      this.totalPages = 1;
+      this.receiptsSub = this.goodsReceiptService.getGoodsReceiptById(this.referencedGrnId).subscribe({
+        next: (receipt) => {
+          this.isLoading = false;
+          if (!receipt) {
+            this.toasty.error('Unable to load the referenced goods receipt.', 'Goods receipt');
+            return;
+          }
+          const record = this.mapApiToRecord(receipt, 0);
+          this.allReceipts = [record];
+          this.totalCount = 1;
+          this.applyFilters();
+          this.selectGrn(record);
+        },
+        error: () => {
+          this.isLoading = false;
+          this.toasty.error('Unable to load the referenced goods receipt.', 'Goods receipt');
+        },
+      });
+      return;
+    }
     const storeFilterId = this.selectedStoreFilter !== 'all' ? Number(this.selectedStoreFilter) : undefined;
     const queryParams: any = {};
     const trimmed = (this.searchTerm || '').trim();
@@ -222,7 +258,7 @@ export class GoodsReceiptsListComponent implements OnInit {
       queryParams.to_date = this.toDate;
     }
 
-    this.goodsReceiptService
+    this.receiptsSub = this.goodsReceiptService
       .getGoodsReceipts(this.organizationId, storeFilterId, this.currentPage, this.pageSize, queryParams)
       .subscribe({
         next: (res: any) => {
@@ -275,6 +311,10 @@ export class GoodsReceiptsListComponent implements OnInit {
           this.selectedGrn = null;
         }
       });
+  }
+
+  public showAllGoodsReceipts(): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { grnId: null }, queryParamsHandling: 'merge' });
   }
 
   private mapApiToRecord(apiItem: any, index: number): GoodsReceiptRecord {

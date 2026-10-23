@@ -6,6 +6,36 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth.service';
 import { Subscription } from 'rxjs';
+import { RouterLink } from '@angular/router';
+import { InvoiceService } from '../../../../core/services/invoice.service';
+import { GoodsReceiptService } from '../../../../core/services/goods-receipt.service';
+import { StockMovementStateService } from '../../../../core/services/stock-movement-state.service';
+
+interface InvoiceReferencePreview {
+  invoice_number?: string;
+  invoice_date?: string;
+  customer_name?: string;
+  invoice_status?: string;
+  status?: string;
+  total_amount?: number | string;
+  currency_code?: string;
+}
+
+interface GoodsReceiptReferencePreview {
+  grn_number?: string;
+  supplier_name?: string;
+  receipt_date?: string;
+  status?: string;
+  delivery_note_number?: string;
+}
+
+type MovementCategory = 'sales' | 'purchase' | 'audit_stock' | 'transfers' | 'other';
+type MovementTab = 'all' | MovementCategory;
+
+interface MovementDateGroup {
+  date: string;
+  movements: StockMovement[];
+}
 
 export interface StorageLocationInfo {
   id: number;
@@ -135,7 +165,7 @@ export interface KpiSummary {
 @Component({
   selector: 'app-stock-movement-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, RouterLink],
   templateUrl: './stock-movement-list.component.html',
   styleUrls: ['./stock-movement-list.component.scss']
 })
@@ -146,6 +176,32 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
   // Data & State
   stockMovements: StockMovement[] = [];
   filteredMovements: StockMovement[] = [];
+  collapsedMovementDates = new Set<string>();
+
+  get movementDateGroups(): MovementDateGroup[] {
+    const groups = new Map<string, StockMovement[]>();
+    for (const movement of this.filteredMovements) {
+      const value = movement.movement_date || movement.created_at;
+      if (!value || !Number.isFinite(Date.parse(value))) continue;
+      const date = value.substring(0, 10);
+      const rows = groups.get(date) ?? [];
+      rows.push(movement);
+      groups.set(date, rows);
+    }
+    return [...groups.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([date, movements]) => ({
+      date,
+      movements: [...movements].sort((a, b) => Date.parse(b.movement_date || b.created_at) - Date.parse(a.movement_date || a.created_at)),
+    }));
+  }
+
+  toggleMovementDate(date: string): void {
+    if (this.collapsedMovementDates.has(date)) this.collapsedMovementDates.delete(date);
+    else this.collapsedMovementDates.add(date);
+  }
+
+  trackMovementDate(_index: number, group: MovementDateGroup): string {
+    return group.date;
+  }
   isLoading: boolean = false;
   errorMessage: string = '';
 
@@ -159,67 +215,43 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
 
   // Filters
   searchQuery: string = '';
-  selectedMovementType: string = 'All Types';
+  selectedReferenceType: string = 'All Types';
   selectedStatus: string = 'All Statuses';
   startDate: string = '';
   endDate: string = '';
 
-  // Movement Category Tabs: All, Sales, Purchase, Audit & Stock
-  activeMovementTab: 'all' | 'sales' | 'purchase' | 'audit_stock' = 'all';
+  activeMovementTab: MovementTab = 'all';
+  private categoryMovements: StockMovement[] = [];
+  private readonly categoryDefinitions: Array<{ id: MovementCategory; label: string; icon: string }> = [
+    { id: 'sales', label: 'STOCK_MOVEMENT.TABS.SALES', icon: 'fa-shopping-cart' },
+    { id: 'purchase', label: 'STOCK_MOVEMENT.TABS.PURCHASE', icon: 'fa-truck' },
+    { id: 'audit_stock', label: 'STOCK_MOVEMENT.TABS.AUDIT_STOCK', icon: 'fa-clipboard-check' },
+    { id: 'transfers', label: 'STOCK_MOVEMENT.TABS.TRANSFERS', icon: 'fa-exchange' },
+    { id: 'other', label: 'STOCK_MOVEMENT.TABS.OTHER', icon: 'fa-ellipsis-h' },
+  ];
 
-  setMovementTab(tab: 'all' | 'sales' | 'purchase' | 'audit_stock'): void {
+  get movementCategoryTabs(): Array<{ id: MovementTab; label: string; icon: string; count: number }> {
+    const counts = new Map<MovementCategory, number>();
+    for (const movement of this.categoryMovements) {
+      const category = this.getMovementCategory(movement);
+      counts.set(category, (counts.get(category) ?? 0) + 1);
+    }
+    return [
+      { id: 'all', label: 'STOCK_MOVEMENT.TABS.ALL', icon: 'fa-list', count: this.categoryMovements.length },
+      ...this.categoryDefinitions.filter(category => counts.has(category.id))
+        .map(category => ({ ...category, count: counts.get(category.id)! })),
+    ];
+  }
+
+  setMovementTab(tab: MovementTab): void {
     if (this.activeMovementTab === tab) return;
     this.activeMovementTab = tab;
-    this.currentPage = 1;
     this.applyFilters();
   }
 
-  private matchesBaseFilters(m: StockMovement): boolean {
-    const matchesStore =
-      this.selectedStoreId === 'all' ||
-      m.from_store_id === this.selectedStoreId ||
-      m.to_store_id === this.selectedStoreId;
-
-    const matchesVariant =
-      !this.selectedProductVariantId ||
-      m.product_variant_id === this.selectedProductVariantId;
-
-    const mDate = (m.movement_date || m.created_at || '').substring(0, 10);
-    const matchesDate =
-      (!this.startDate || !mDate || mDate >= this.startDate) &&
-      (!this.endDate || !mDate || mDate <= this.endDate);
-
-    return matchesStore && matchesVariant && matchesDate;
-  }
-
-  get allCount(): number {
-    return this.stockMovements.filter((m) => this.matchesBaseFilters(m)).length;
-  }
-
-  get salesCount(): number {
-    return this.stockMovements.filter((m) => this.matchesBaseFilters(m) && this.matchesMovementCategory(m, 'sales')).length;
-  }
-
-  get purchaseCount(): number {
-    return this.stockMovements.filter((m) => this.matchesBaseFilters(m) && this.matchesMovementCategory(m, 'purchase')).length;
-  }
-
-  get auditStockCount(): number {
-    return this.stockMovements.filter((m) => this.matchesBaseFilters(m) && this.matchesMovementCategory(m, 'audit_stock')).length;
-  }
-
-  movementTypeOptions: string[] = [
-    'All Types',
-    'SALE',
-    'ALLOCATION',
-    'PURCHASE',
-    'TRANSFER',
-    'TRANSFER_IN',
-    'TRANSFER_OUT',
-    'ADJUSTMENT',
-    'DAMAGE',
-    'RETURN'
-  ];
+  referenceTypeOptions: string[] = ['All Types'];
+  isLoadingReferenceTypes = false;
+  private referenceTypesSubscription?: Subscription;
 
   statusOptions: string[] = [
     'All Statuses',
@@ -491,7 +523,7 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
     let count = 0;
     if (this.searchQuery.trim()) count++;
     if (this.selectedProductId) count++;
-    if (this.selectedMovementType !== 'All Types') count++;
+    if (this.selectedReferenceType !== 'All Types') count++;
     if (this.selectedStatus !== 'All Statuses') count++;
     if (this.selectedStoreId !== 'all') count++;
     return count;
@@ -531,8 +563,8 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
     } else if (type === 'product') {
       this.clearProductSearch();
     } else if (type === 'movement_type') {
-      this.selectedMovementType = 'All Types';
-      this.applyFilters();
+      this.selectedReferenceType = 'All Types';
+      this.onReferenceTypeChange();
     } else if (type === 'status') {
       this.selectedStatus = 'All Statuses';
       this.applyFilters();
@@ -592,6 +624,15 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
   // Detail Modal / Drawer state for inspection
   selectedMovement: StockMovement | null = null;
   isDetailOpen: boolean = false;
+  referenceMovement: StockMovement | null = null;
+  referenceInvoice: InvoiceReferencePreview | null = null;
+  referenceReceipt: GoodsReceiptReferencePreview | null = null;
+  isReferenceLoading = false;
+  referenceLoadFailed = false;
+  private referenceSubscription?: Subscription;
+  private referenceTrigger?: HTMLElement;
+  private movementListScrollY = 0;
+  private referenceFocusTimer?: ReturnType<typeof setTimeout>;
 
   // Product Details Cache & State (populated via catalog search)
   productCache: Record<
@@ -627,7 +668,10 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
     private http: HttpClient,
     private authService: AuthService,
     private elementRef: ElementRef,
-    public translate: TranslateService
+    public translate: TranslateService,
+    private invoiceService: InvoiceService,
+    private goodsReceiptService: GoodsReceiptService,
+    private movementState: StockMovementStateService
   ) {}
 
   @HostListener('document:click', ['$event'])
@@ -638,8 +682,17 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    const saved = this.movementState.take(this.authService.getOrganizationId());
+    if (saved) {
+      Object.assign(this, saved.view);
+      this.applyFilters();
+      if (this.referenceMovement && !this.referenceInvoice && !this.referenceReceipt && !this.referenceLoadFailed) this.loadReferenceDocument(this.referenceMovement);
+      this.referenceFocusTimer = setTimeout(() => window.scrollTo(0, saved.scrollY));
+      return;
+    }
     this.fetchOrganizationCurrency();
     this.fetchStores();
+    this.fetchReferenceTypes();
     this.preloadMasterCatalog();
     this.fetchStockMovements(1);
   }
@@ -681,6 +734,9 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.movementsSubscription?.unsubscribe();
+    this.referenceSubscription?.unsubscribe();
+    this.referenceTypesSubscription?.unsubscribe();
+    clearTimeout(this.referenceFocusTimer);
     if (this.masterProductSearchDebounceTimer) {
       clearTimeout(this.masterProductSearchDebounceTimer);
       this.masterProductSearchDebounceTimer = null;
@@ -1154,6 +1210,10 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
     }
   }
 
+  onReferenceTypeChange(): void {
+    this.fetchStockMovements(1);
+  }
+
   fetchStockMovements(page: number = this.currentPage): void {
     this.movementsSubscription?.unsubscribe();
     this.isLoading = true;
@@ -1166,7 +1226,13 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
     let url: string;
     let params = new HttpParams();
 
-    if (this.selectedProductId) {
+    if (this.selectedReferenceType !== 'All Types') {
+      url = `${this.baseUrl}/api/stock-movements/reference-type`;
+      params = params.set('reference_type', this.selectedReferenceType);
+      if (this.startDate && this.endDate) {
+        params = params.set('start', this.startDate).set('end', this.endDate);
+      }
+    } else if (this.selectedProductId) {
       // Endpoint: GET /api/stock-movements/product/{productID}/daterange
       // Parameters: start_date, end_date (RFC3339)
       url = `${this.baseUrl}/api/stock-movements/product/${this.selectedProductId}/daterange`;
@@ -1215,7 +1281,6 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
           }
 
           this.stockMovements = items.map((item: any) => this.mapStockMovement(item));
-          this.updateDynamicMovementTypeOptions();
           this.updateDynamicStatusOptions();
           this.applyFilters();
           this.isLoading = false;
@@ -1246,6 +1311,7 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
           this.errorMessage = err?.message || 'Failed to fetch movements for selected date range.';
           this.stockMovements = [];
           this.filteredMovements = [];
+          this.applyFilters();
           this.totalCount = 0;
           this.totalPages = 1;
         }
@@ -1332,7 +1398,8 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
     Search and filtering
    */
   applyFilters(): void {
-    this.filteredMovements = this.stockMovements.filter((m) => {
+    this.categoryMovements = this.stockMovements.filter((m) => {
+      if (!Number.isFinite(Date.parse(m.movement_date || m.created_at || ''))) return false;
       // Search keyword match (Reference, ID, Product ID, Product Name, SKU, Variant, Location Name, Location Code, User)
       const q = this.searchQuery.trim().toLowerCase();
       const prodName = (m.product_name || this.productCache[m.product_id]?.name || '').toLowerCase();
@@ -1377,10 +1444,10 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
         locMatch ||
         userMatch;
 
-      // Movement Type match
+      // Reference type match
       const matchesType =
-        this.selectedMovementType === 'All Types' ||
-        m.movement_type.toUpperCase() === this.selectedMovementType.toUpperCase();
+        this.selectedReferenceType === 'All Types' ||
+        (m.reference_type || '').toLowerCase() === this.selectedReferenceType.toLowerCase();
 
       // Status match
       const matchesStatus =
@@ -1395,12 +1462,10 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
         m.to_store_id === this.selectedStoreId;
 
       // Variant match if a variant is selected
+      const matchesProduct = !this.selectedProductId || m.product_id === this.selectedProductId;
       const matchesVariant =
         !this.selectedProductVariantId ||
         m.product_variant_id === this.selectedProductVariantId;
-
-      // Category Tab Match (All, Sales, Purchase, Audit & Stock)
-      const matchesCategory = this.matchesMovementCategory(m, this.activeMovementTab);
 
       // Date match (defensive check matching date inputs)
       const mDate = (m.movement_date || m.created_at || '').substring(0, 10);
@@ -1408,73 +1473,38 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
         (!this.startDate || !mDate || mDate >= this.startDate) &&
         (!this.endDate || !mDate || mDate <= this.endDate);
 
-      return matchesSearch && matchesType && matchesStatus && matchesStore && matchesVariant && matchesCategory && matchesDate;
+      return matchesSearch && matchesType && matchesStatus && matchesStore && matchesProduct && matchesVariant && matchesDate;
     });
+    if (this.activeMovementTab !== 'all' && !this.categoryMovements.some(m => this.getMovementCategory(m) === this.activeMovementTab)) {
+      this.activeMovementTab = 'all';
+    }
+    this.filteredMovements = this.categoryMovements.filter(m => this.matchesMovementCategory(m, this.activeMovementTab));
   }
 
-  matchesMovementCategory(m: StockMovement, tab: 'all' | 'sales' | 'purchase' | 'audit_stock'): boolean {
-    if (tab === 'all') return true;
+  matchesMovementCategory(movement: StockMovement, tab: MovementTab): boolean {
+    return tab === 'all' || this.getMovementCategory(movement) === tab;
+  }
 
-    const mType = (m.movement_type || '').toLowerCase();
-    const refType = (m.reference_type || '').toLowerCase();
-
-    if (tab === 'sales') {
-      // Flow 1: Customer Purchase (sales_delivery / invoice)
-      // Flow 2: Customer Returns (return / sales_return)
-      return (
-        mType === 'sales_delivery' ||
-        mType === 'sale' ||
-        mType === 'sales' ||
-        mType === 'out' ||
-        refType === 'invoice' ||
-        refType === 'sales_return' ||
-        refType === 'customer_return' ||
-        refType === 'pos' ||
-        refType === 'pos_sale' ||
-        refType === 'sales_order' ||
-        (mType === 'return' && refType !== 'goods_return' && refType !== 'purchase_return' && refType !== 'purchase_credit_note')
-      );
+  private getMovementCategory(movement: StockMovement): MovementCategory {
+    const reference = (movement.reference_type || '').trim().toLowerCase();
+    const referenceGroups: Record<MovementCategory, string[]> = {
+      sales: ['invoice', 'sales_invoice', 'sales_return', 'customer_return', 'pos', 'pos_sale', 'pos_transaction', 'sales_order'],
+      purchase: ['purchase_invoice', 'goods_receipt_note', 'goods_receipt', 'grn', 'goods_return', 'purchase_return', 'purchase_credit_note', 'purchase_order', 'po'],
+      audit_stock: ['stock_count', 'inventory_count', 'audit', 'stock_audit', 'adjustment', 'stock_adjustment', 'opening_stock', 'initial_stock'],
+      transfers: ['transfer_request', 'stock_transfer', 'transfer', 'store_transfer'],
+      other: [],
+    };
+    for (const category of this.categoryDefinitions) {
+      if (referenceGroups[category.id].includes(reference)) return category.id;
     }
-
-    if (tab === 'purchase') {
-      // Flow 3: Goods Receipt Note (purchase_receipt / goods_receipt_note)
-      // Flow 4: Direct Purchase Invoice (purchase_receipt / purchase_invoice)
-      // Flow 5: Returning Goods to Supplier (purchase_return / goods_return)
-      // Flow 6: Supplier Credit Memo / Return (purchase_return / purchase_credit_note)
-      return (
-        mType === 'purchase_receipt' ||
-        mType === 'purchase_return' ||
-        mType === 'purchase' ||
-        mType === 'in' ||
-        refType === 'goods_receipt_note' ||
-        refType === 'grn' ||
-        refType === 'purchase_invoice' ||
-        refType === 'goods_return' ||
-        refType === 'purchase_credit_note' ||
-        refType === 'purchase_order' ||
-        refType === 'po'
-      );
-    }
-
-    if (tab === 'audit_stock') {
-      // Flow 7: Found Extra Items (adjustment_positive / stock_count)
-      // Flow 8: Missing / Lost Items (adjustment_negative / stock_count)
-      return (
-        mType === 'adjustment_positive' ||
-        mType === 'adjustment_negative' ||
-        mType.includes('adjustment') ||
-        mType.includes('count') ||
-        mType.includes('audit') ||
-        mType === 'damage' ||
-        refType === 'stock_count' ||
-        refType === 'inventory_count' ||
-        refType === 'audit' ||
-        refType === 'stock_audit' ||
-        refType === 'adjustment'
-      );
-    }
-
-    return true;
+    // Reference types identify the business flow; use movement types only when the reference is absent.
+    if (reference) return 'other';
+    const type = (movement.movement_type || '').trim().toLowerCase();
+    if (type.includes('transfer')) return 'transfers';
+    if (type.includes('adjustment') || type.includes('count') || type.includes('audit') || type === 'damage') return 'audit_stock';
+    if (['sale', 'sales', 'sales_delivery', 'out', 'return'].includes(type)) return 'sales';
+    if (['purchase', 'purchase_receipt', 'purchase_return', 'in'].includes(type)) return 'purchase';
+    return 'other';
   }
 
   private get currentLocale(): string {
@@ -1495,6 +1525,110 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
     if (upper === 'ADJUSTMENT_POSITIVE') return 'Adjustment (+)';
     if (upper === 'ADJUSTMENT_NEGATIVE') return 'Adjustment (-)';
     return upper.replace(/_/g, ' ');
+  }
+
+  get referencePreviewTotal(): number | null {
+    const value = this.referenceInvoice?.total_amount;
+    if (value == null || value === '') return null;
+    const total = Number(value);
+    return Number.isFinite(total) ? total : null;
+  }
+
+  openReferencePreview(movement: StockMovement, event: MouseEvent): void {
+    event.stopPropagation();
+    this.referenceSubscription?.unsubscribe();
+    clearTimeout(this.referenceFocusTimer);
+    this.referenceTrigger = event.currentTarget as HTMLElement;
+    this.movementListScrollY = window.scrollY;
+    this.referenceMovement = movement;
+    this.referenceInvoice = null;
+    this.referenceReceipt = null;
+    this.isReferenceLoading = false;
+    this.referenceLoadFailed = false;
+    this.referenceFocusTimer = setTimeout(() => {
+      this.elementRef.nativeElement.querySelector('#reference-preview-close')?.focus();
+    });
+
+    window.scrollTo(0, 0);
+    this.loadReferenceDocument(movement);
+  }
+
+  private loadReferenceDocument(movement: StockMovement): void {
+    if (this.getReferenceRoute(movement)) {
+      this.isReferenceLoading = true;
+      const isReceipt = this.isGoodsReceiptReference(movement);
+      const request = isReceipt
+        ? this.goodsReceiptService.getGoodsReceiptById(movement.reference_id!)
+        : this.invoiceService.getInvoiceById(movement.reference_id!);
+      this.referenceSubscription = request.subscribe({
+        next: (document) => {
+          if (isReceipt) this.referenceReceipt = document;
+          else this.referenceInvoice = document;
+          this.isReferenceLoading = false;
+          this.referenceLoadFailed = !document;
+        },
+        error: () => {
+          this.isReferenceLoading = false;
+          this.referenceLoadFailed = true;
+        },
+      });
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  closeReferencePreview(): void {
+    if (!this.referenceMovement) return;
+    this.referenceSubscription?.unsubscribe();
+    clearTimeout(this.referenceFocusTimer);
+    this.referenceMovement = null;
+    this.referenceInvoice = null;
+    this.referenceReceipt = null;
+    this.isReferenceLoading = false;
+    this.referenceFocusTimer = setTimeout(() => {
+      window.scrollTo(0, this.movementListScrollY);
+      this.referenceTrigger?.focus({ preventScroll: true });
+    });
+  }
+
+  getReferenceRoute(movement: StockMovement): string | null {
+    if (!movement.reference_id || movement.reference_id <= 0) return null;
+
+    switch ((movement.reference_type || '').trim().toLowerCase()) {
+      case 'invoice':
+        return environment.pos ? '/backoffice/pos/invoices/list' : '/pos/invoices/list';
+      case 'goods_receipt_note':
+      case 'goods_receipt':
+      case 'grn':
+        return environment.pos ? '/backoffice/goods-receipts/list' : '/goods-receipts/list';
+      default:
+        return null;
+    }
+  }
+
+  isGoodsReceiptReference(movement: StockMovement): boolean {
+    return ['goods_receipt_note', 'goods_receipt', 'grn'].includes((movement.reference_type || '').trim().toLowerCase());
+  }
+
+  getReferenceQueryParams(movement: StockMovement): Record<string, number | null | undefined> {
+    return this.isGoodsReceiptReference(movement) ? { grnId: movement.reference_id } : { invoiceId: movement.reference_id };
+  }
+
+  saveReferenceNavigationState(event: MouseEvent): void {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+    const keys = [
+      'stockMovements', 'searchQuery', 'selectedReferenceType', 'selectedStatus', 'startDate', 'endDate',
+      'activeMovementTab', 'activeDatePreset', 'selectedStoreId', 'stores', 'currentPage', 'pageSize',
+      'totalCount', 'totalPages', 'referenceTypeOptions', 'statusOptions', 'collapsedMovementDates',
+      'selectedProductId', 'selectedProductVariantId', 'selectedProductVariant', 'productSearchTerm',
+      'masterProducts', 'filteredMasterProducts', 'masterProductSearchTerm', 'expandedProductIds',
+      'productCache', 'locationCache', 'userCache', 'currencyCode', 'referenceMovement', 'referenceInvoice',
+      'referenceReceipt', 'referenceLoadFailed', 'movementListScrollY',
+    ] as const;
+    this.movementState.save({
+      organizationId: this.authService.getOrganizationId(),
+      view: Object.fromEntries(keys.map(key => [key, this[key]])),
+      scrollY: window.scrollY,
+    });
   }
 
   getReferenceTypeLabel(ref?: string | null): string {
@@ -1686,38 +1820,30 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
     }
   }
 
-  updateDynamicMovementTypeOptions(): void {
-    const typeSet = new Set<string>();
-    this.stockMovements.forEach((m) => {
-      if (m.movement_type) {
-        typeSet.add(m.movement_type.toUpperCase());
-      }
+  fetchReferenceTypes(): void {
+    this.referenceTypesSubscription?.unsubscribe();
+    this.isLoadingReferenceTypes = true;
+    this.referenceTypesSubscription = this.http.get<any>(`${this.baseUrl}/api/stock-movements/reference-types`).subscribe({
+      next: (response) => {
+        const payload = response?.data ?? response;
+        const items = Array.isArray(payload) ? payload : (payload?.reference_types ?? payload?.data ?? response?.reference_types ?? []);
+        const types: string[] = Array.isArray(items) ? items
+          .map((item: any) => typeof item === 'string' ? item : (item?.reference_type ?? item?.value ?? item?.type ?? item?.name))
+          .filter((value: unknown): value is string => typeof value === 'string' && value.trim().length > 0)
+          .map((value: string) => value.trim().toLowerCase()) : [];
+        this.referenceTypeOptions = ['All Types', ...Array.from(new Set(types)).sort()];
+        this.isLoadingReferenceTypes = false;
+      },
+      error: (error) => {
+        console.warn('Failed to load stock movement reference types:', error);
+        this.isLoadingReferenceTypes = false;
+      },
     });
-
-    const dynamicTypes = Array.from(typeSet).sort();
-    if (dynamicTypes.length > 0) {
-      this.movementTypeOptions = ['All Types', ...dynamicTypes];
-    } else {
-      this.movementTypeOptions = [
-        'All Types',
-        'SALE',
-        'ALLOCATION',
-        'PURCHASE',
-        'TRANSFER',
-        'ADJUSTMENT',
-        'DAMAGE',
-        'RETURN'
-      ];
-    }
-
-    if (this.selectedMovementType !== 'All Types' && !this.movementTypeOptions.includes(this.selectedMovementType)) {
-      this.selectedMovementType = 'All Types';
-    }
   }
 
   clearFilters(): void {
     this.searchQuery = '';
-    this.selectedMovementType = 'All Types';
+    this.selectedReferenceType = 'All Types';
     this.selectedStatus = 'All Statuses';
     this.selectedStoreId = 'all';
     this.activeMovementTab = 'all';

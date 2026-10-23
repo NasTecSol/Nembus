@@ -4628,6 +4628,7 @@
     "TO": "to"
   },
   "GOODS_RECEIPT": {
+    "SHOW_ALL_RECEIPTS": "Show all goods receipts",
     "PAGE_TITLE": "Goods Receipt Notes (GRN)",
     "CREATE_PAGE_TITLE": "Create Goods Receipt Note (GRN)",
     "CREATE_PAGE_SUBTITLE": "Standard Enterprise Inward Clearance, Quality Inspection Checkpoint, and General Ledger Reconciliation",
@@ -4803,12 +4804,27 @@
     "CONFIRM_POST_GRN": "Confirm & Post GRN"
   },
   "STOCK_MOVEMENT": {
+    "REFERENCE_PREVIEW": {
+      "BACK_TO_MOVEMENTS": "Back to stock movements",
+      "SUPPLIER": "Supplier",
+      "DELIVERY_NOTE": "Delivery note",
+      "MOVEMENT_SUMMARY": "Movement summary",
+      "TITLE": "Reference preview",
+      "LOADING": "Loading reference details...",
+      "LOAD_ERROR": "Unable to load reference details.",
+      "INVOICE_NUMBER": "Invoice number",
+      "CUSTOMER": "Customer",
+      "STATUS": "Status",
+      "MORE_DETAIL": "More detail"
+    },
     "TITLE": "Stock Movements",
     "SUBTITLE": "Track and audit stock receipts, sales deductions, inter-store transfers, and adjustments.",
     "ALL_STORES": "All Stores",
     "STORE_PREFIX": "Store",
     "PRODUCT_PREFIX": "Product",
     "TABS": {
+      "TRANSFERS": "Transfers",
+      "OTHER": "Other",
       "ALL": "All",
       "SALES": "Sales",
       "PURCHASE": "Purchase",

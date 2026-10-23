@@ -1,6 +1,7 @@
 <!-- Main Stock Movement Container - Design System Styled -->
 <div class="space-y-4 rounded-2xl border border-[#e4e7ec] bg-[#fcfcfd] p-4 md:p-6 font-sans">
 
+  <ng-container *ngIf="!referenceMovement">
   <!-- ==================== TOP HEADER SECTION ==================== -->
   <div class="relative flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
     <div>
@@ -178,57 +179,18 @@
       <div class="rounded-xl border border-[#e4e7ec] bg-white p-3 shadow-2xs space-y-2.5">
         <!-- Top Row: Four Category Tabs & Date Range Picker -->
         <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between border-b border-[#eaecf0] pb-2.5">
-          <!-- 4 Category Tabs (All, Sales, Purchase, Audit & Stock) -->
-          <div class="inline-flex items-center gap-1 overflow-x-auto whitespace-nowrap rounded-xl bg-[#f2f4f7] p-1">
-            <button
-              type="button"
-              (click)="setMovementTab('all')"
+          <!-- Categories present in the loaded movements -->
+          <div class="inline-flex max-w-full items-center gap-1 overflow-x-auto whitespace-nowrap rounded-xl bg-[#f2f4f7] p-1"
+            role="group" [attr.aria-label]="'STOCK_MOVEMENT.TABLE.TITLE' | translate">
+            <button *ngFor="let tab of movementCategoryTabs" type="button" (click)="setMovementTab(tab.id)"
+              [attr.aria-pressed]="activeMovementTab === tab.id"
               class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
-              [ngClass]="activeMovementTab === 'all' ? 'bg-white text-[#101828] shadow-xs' : 'text-[#667085] hover:text-[#101828]'">
-              <i class="fa fa-cubes text-[11px]"></i>
-              <span>{{ 'STOCK_MOVEMENT.TABS.ALL' | translate }}</span>
+              [ngClass]="activeMovementTab === tab.id ? 'bg-white text-[var(--color-selectedobj)] shadow-xs' : 'text-[#667085] hover:text-[#101828]'">
+              <i class="fa text-[11px]" [ngClass]="tab.icon" aria-hidden="true"></i>
+              <span>{{ tab.label | translate }}</span>
               <span class="rounded-full px-1.5 py-0.2 text-[10px] font-bold"
-                [ngClass]="activeMovementTab === 'all' ? 'bg-[#f2f4f7] text-[#344054]' : 'bg-[#e4e7ec] text-[#667085]'">
-                {{ allCount }}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              (click)="setMovementTab('sales')"
-              class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
-              [ngClass]="activeMovementTab === 'sales' ? 'bg-white text-[#b42318] shadow-xs' : 'text-[#667085] hover:text-[#b42318]'">
-              <i class="fa fa-shopping-cart text-[11px]"></i>
-              <span>{{ 'STOCK_MOVEMENT.TABS.SALES' | translate }}</span>
-              <span class="rounded-full px-1.5 py-0.2 text-[10px] font-bold"
-                [ngClass]="activeMovementTab === 'sales' ? 'bg-[#fef2f2] text-[#b42318]' : 'bg-[#e4e7ec] text-[#667085]'">
-                {{ salesCount }}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              (click)="setMovementTab('purchase')"
-              class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
-              [ngClass]="activeMovementTab === 'purchase' ? 'bg-white text-[#027a48] shadow-xs' : 'text-[#667085] hover:text-[#027a48]'">
-              <i class="fa fa-truck text-[11px]"></i>
-              <span>{{ 'STOCK_MOVEMENT.TABS.PURCHASE' | translate }}</span>
-              <span class="rounded-full px-1.5 py-0.2 text-[10px] font-bold"
-                [ngClass]="activeMovementTab === 'purchase' ? 'bg-[#ecfdf3] text-[#027a48]' : 'bg-[#e4e7ec] text-[#667085]'">
-                {{ purchaseCount }}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              (click)="setMovementTab('audit_stock')"
-              class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
-              [ngClass]="activeMovementTab === 'audit_stock' ? 'bg-white text-[#175cd3] shadow-xs' : 'text-[#667085] hover:text-[#175cd3]'">
-              <i class="fa fa-clipboard-check text-[11px]"></i>
-              <span>{{ 'STOCK_MOVEMENT.TABS.AUDIT_STOCK' | translate }}</span>
-              <span class="rounded-full px-1.5 py-0.2 text-[10px] font-bold"
-                [ngClass]="activeMovementTab === 'audit_stock' ? 'bg-[#eff8ff] text-[#175cd3]' : 'bg-[#e4e7ec] text-[#667085]'">
-                {{ auditStockCount }}
+                [ngClass]="activeMovementTab === tab.id ? 'bg-[var(--color-selectedobj)]/10 text-[var(--color-selectedobj)]' : 'bg-[#e4e7ec] text-[#667085]'">
+                {{ tab.count }}
               </span>
             </button>
           </div>
@@ -276,13 +238,15 @@
 
           <!-- Filters & Date Range Controls -->
           <div class="flex items-center gap-2 flex-wrap">
-            <!-- Movement Type Filter -->
+            <!-- Reference type filter -->
             <select
-              [(ngModel)]="selectedMovementType"
-              (ngModelChange)="applyFilters()"
+              [(ngModel)]="selectedReferenceType"
+              (ngModelChange)="onReferenceTypeChange()"
+              [disabled]="isLoadingReferenceTypes"
+              [attr.aria-label]="'STOCK_MOVEMENT.TABLE.COL_REFERENCE' | translate"
               class="h-8.5 rounded-lg border border-[#d0d5dd] bg-white px-2.5 text-xs font-medium text-[#101828] outline-none focus:border-[var(--color-selectedobj)] cursor-pointer">
-              <option *ngFor="let opt of movementTypeOptions" [value]="opt">
-                {{ opt === 'All Types' ? ('STOCK_MOVEMENT.FILTERS.ALL_TYPES' | translate) : getMovementTypeLabel(opt) }}
+              <option *ngFor="let opt of referenceTypeOptions" [value]="opt">
+                {{ opt === 'All Types' ? ('STOCK_MOVEMENT.FILTERS.ALL_TYPES' | translate) : getReferenceTypeLabel(opt) }}
               </option>
             </select>
 
@@ -335,7 +299,7 @@
 
           <!-- Reset All Filters -->
           <button
-            *ngIf="searchQuery || selectedMovementType !== 'All Types' || selectedStatus !== 'All Statuses' || selectedStoreId !== 'all' || startDate || endDate || activeMovementTab !== 'all'"
+            *ngIf="searchQuery || selectedReferenceType !== 'All Types' || selectedStatus !== 'All Statuses' || selectedStoreId !== 'all' || startDate || endDate || activeMovementTab !== 'all'"
             type="button"
             (click)="clearFilters()"
             class="inline-flex items-center gap-1.5 rounded-lg border border-[#eaecf0] bg-white px-2.5 py-1 text-xs font-semibold text-[#667085] hover:text-[#b42318] hover:bg-[#fef3f2] transition-colors cursor-pointer shadow-2xs">
@@ -394,9 +358,22 @@
                 <th class="w-[10%] px-2 py-3 text-center font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_ACTION' | translate }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-[#eaecf0]">
+            <tbody *ngFor="let dateGroup of movementDateGroups; trackBy: trackMovementDate" class="divide-y divide-[#eaecf0]">
+              <tr class="bg-[#f2f4f7]">
+                <th colspan="7" class="p-0">
+                  <button type="button" (click)="toggleMovementDate(dateGroup.date)"
+                    [attr.aria-expanded]="!collapsedMovementDates.has(dateGroup.date)"
+                    class="flex w-full items-center gap-3 px-4 py-3 text-left text-xs font-semibold text-[#344054] hover:bg-[#eaecf0]">
+                    <i class="fa" [ngClass]="collapsedMovementDates.has(dateGroup.date) ? 'fa-chevron-right' : 'fa-chevron-down'" aria-hidden="true"></i>
+                    <i class="fa fa-calendar-o text-[#667085]" aria-hidden="true"></i>
+                    <span>{{ dateGroup.date | date:'EEEE, dd MMM yyyy' }}</span>
+                    <span class="ml-auto rounded-full bg-white px-2 py-1 text-[10px] text-[#667085]">{{ 'STOCK_MOVEMENT.TABLE.RECORDS_COUNT' | translate:{ count: dateGroup.movements.length } }}</span>
+                  </button>
+                </th>
+              </tr>
+              <ng-container *ngIf="!collapsedMovementDates.has(dateGroup.date)">
               <tr
-                *ngFor="let row of filteredMovements"
+                *ngFor="let row of dateGroup.movements"
                 (click)="viewDetail(row)"
                 class="cursor-pointer text-xs text-[#344054] transition-all hover:bg-[#f0f9ff]/70 group">
 
@@ -437,9 +414,18 @@
 
                 <!-- Reference Type -->
                 <td class="px-4 py-3 align-middle whitespace-nowrap">
-                  <span class="text-xs font-semibold text-[#101828] truncate block" [title]="getReferenceTypeLabel(row.reference_type) || '-'">
-                    {{ getReferenceTypeLabel(row.reference_type) || '-' }}
-                  </span>
+                  <button *ngIf="row.reference_type; else plainReference" type="button"
+                    (click)="openReferencePreview(row, $event)" aria-label="View reference details"
+                    class="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-selectedobj)] underline underline-offset-2 hover:opacity-75"
+                    [title]="getReferenceTypeLabel(row.reference_type)">
+                    {{ getReferenceTypeLabel(row.reference_type) }}
+                    <i class="fa fa-eye text-[9px]" aria-hidden="true"></i>
+                  </button>
+                  <ng-template #plainReference>
+                    <span class="text-xs font-semibold text-[#101828] truncate block" [title]="getReferenceTypeLabel(row.reference_type) || '-'">
+                      {{ getReferenceTypeLabel(row.reference_type) || '-' }}
+                    </span>
+                  </ng-template>
                 </td>
 
                 <!-- Store / Location Path -->
@@ -492,6 +478,7 @@
                   </button>
                 </td>
               </tr>
+              </ng-container>
             </tbody>
           </table>
         </div>
@@ -739,6 +726,120 @@
   </div>
 
   <!-- ==================== DETAIL INSPECTION MODAL / DRAWER ==================== -->
+  </ng-container>
+  <div *ngIf="referenceMovement as reference" class="reference-page">
+    <button type="button" (click)="closeReferencePreview()" class="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-[#667085] hover:text-[var(--color-selectedobj)]">
+      <i class="fa fa-arrow-left" aria-hidden="true"></i>{{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.BACK_TO_MOVEMENTS' | translate }}
+    </button>
+    <section aria-labelledby="reference-preview-title" class="reference-card reference-card-page">
+      <header class="reference-header">
+        <div class="reference-heading">
+          <span class="reference-document-icon"><i class="fa fa-file-text-o" aria-hidden="true"></i></span>
+          <div class="min-w-0">
+            <p class="reference-eyebrow">{{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.TITLE' | translate }}</p>
+            <h3 id="reference-preview-title">{{ referenceInvoice?.invoice_number || referenceReceipt?.grn_number || getReferenceTypeLabel(reference.reference_type) }}</h3>
+            <div class="reference-header-tags">
+              <span>{{ getReferenceTypeLabel(reference.reference_type) }}</span>
+              <span *ngIf="reference.reference_id" class="reference-id">#{{ reference.reference_id }}</span>
+            </div>
+          </div>
+        </div>
+        <button id="reference-preview-close" type="button" (click)="closeReferencePreview()"
+          [attr.aria-label]="'STOCK_MOVEMENT.DRAWER.CLOSE' | translate" class="reference-close">
+          <i class="fa fa-times" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="reference-body">
+        <div *ngIf="isReferenceLoading" role="status" class="reference-loading">
+          <div class="reference-skeleton reference-skeleton-short"></div>
+          <div class="reference-skeleton reference-skeleton-amount"></div>
+          <span><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"></i> {{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.LOADING' | translate }}</span>
+        </div>
+        <div *ngIf="referenceLoadFailed" role="alert" class="reference-error">
+          <i class="fa fa-exclamation-circle" aria-hidden="true"></i>
+          {{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.LOAD_ERROR' | translate }}
+        </div>
+
+        <ng-container *ngIf="referenceInvoice as invoice">
+          <div class="reference-amount-panel">
+            <div>
+              <span class="reference-label">{{ 'STOCK_MOVEMENT.DRAWER.TOTAL_VALUE' | translate }}</span>
+              <p class="reference-amount">{{ formatCurrency(referencePreviewTotal, invoice.currency_code) }}</p>
+            </div>
+            <span class="reference-status" [ngClass]="(invoice.invoice_status || invoice.status || '').toLowerCase() === 'paid' ? 'reference-status-paid' : ''">
+              <span class="reference-status-dot"></span>{{ formatStatus(invoice.invoice_status || invoice.status) || '-' }}
+            </span>
+          </div>
+          <dl class="reference-invoice-meta">
+            <div>
+              <dt><i class="fa fa-user-o" aria-hidden="true"></i>{{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.CUSTOMER' | translate }}</dt>
+              <dd>{{ invoice.customer_name || '-' }}</dd>
+            </div>
+            <div>
+              <dt><i class="fa fa-calendar-o" aria-hidden="true"></i>{{ 'STOCK_MOVEMENT.TABLE.COL_DATETIME' | translate }}</dt>
+              <dd>{{ invoice.invoice_date ? (invoice.invoice_date | date:'dd MMM yyyy') : '-' }}</dd>
+            </div>
+          </dl>
+        </ng-container>
+
+        <dl *ngIf="referenceReceipt as receipt" class="reference-invoice-meta">
+          <div><dt>{{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.SUPPLIER' | translate }}</dt><dd>{{ receipt.supplier_name || '-' }}</dd></div>
+          <div><dt>{{ 'STOCK_MOVEMENT.TABLE.COL_DATETIME' | translate }}</dt><dd>{{ receipt.receipt_date ? (receipt.receipt_date | date:'dd MMM yyyy') : '-' }}</dd></div>
+          <div><dt>{{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.STATUS' | translate }}</dt><dd>{{ formatStatus(receipt.status) }}</dd></div>
+          <div><dt>{{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.DELIVERY_NOTE' | translate }}</dt><dd>{{ receipt.delivery_note_number || '-' }}</dd></div>
+        </dl>
+        <div class="reference-section-heading">
+          <span>{{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.MOVEMENT_SUMMARY' | translate }}</span>
+          <span class="reference-type-badge">{{ getMovementTypeLabel(reference.movement_type) }}</span>
+        </div>
+        <div class="reference-product">
+          <span class="reference-product-icon"><i class="fa fa-cube" aria-hidden="true"></i></span>
+          <div class="min-w-0 flex-1">
+            <p class="reference-product-name">{{ reference.product_name || getProductName(reference.product_id) }}</p>
+            <p class="reference-product-sku">{{ reference.product_sku || getProductSku(reference.product_id) }}</p>
+            <p *ngIf="reference.product_variant_name" class="reference-product-variant">{{ reference.product_variant_name }}</p>
+          </div>
+          <div class="reference-quantity">
+            <strong [class.reference-quantity-negative]="reference.quantity < 0">{{ reference.quantity > 0 ? '+' : '' }}{{ reference.quantity | number:'1.0-3' }}</strong>
+            <span>{{ reference.uom_name }}</span>
+          </div>
+        </div>
+
+        <div class="reference-route">
+          <div class="reference-route-stop">
+            <span class="reference-route-icon"><i class="fa fa-building-o" aria-hidden="true"></i></span>
+            <span class="reference-label">{{ 'STOCK_MOVEMENT.DRAWER.FROM_STORE' | translate }}</span>
+            <strong>{{ reference.from_store_name || '-' }}</strong>
+            <span *ngIf="reference.from_location_name" class="reference-location">{{ reference.from_location_name }}</span>
+          </div>
+          <span class="reference-route-arrow"><i class="fa fa-long-arrow-right" aria-hidden="true"></i></span>
+          <div class="reference-route-stop">
+            <span class="reference-route-icon reference-route-destination"><i class="fa fa-map-marker" aria-hidden="true"></i></span>
+            <span class="reference-label">{{ 'STOCK_MOVEMENT.DRAWER.TO_STORE' | translate }}</span>
+            <strong>{{ reference.to_store_name || '-' }}</strong>
+            <span *ngIf="reference.to_location_name" class="reference-location">{{ reference.to_location_name }}</span>
+          </div>
+        </div>
+        <div class="reference-timestamp">
+          <i class="fa fa-clock-o" aria-hidden="true"></i>
+          {{ reference.movement_date ? (reference.movement_date | date:'dd MMM yyyy, HH:mm') : '-' }}
+        </div>
+      </div>
+
+      <footer class="reference-footer">
+        <button type="button" (click)="closeReferencePreview()" class="reference-secondary-button">
+          {{ 'STOCK_MOVEMENT.DRAWER.CLOSE' | translate }}
+        </button>
+        <a *ngIf="getReferenceRoute(reference) as referenceRoute"
+          [routerLink]="referenceRoute" [queryParams]="getReferenceQueryParams(reference)" (click)="saveReferenceNavigationState($event)" class="reference-primary-button">
+          {{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.MORE_DETAIL' | translate }}
+          <i class="fa fa-arrow-right" aria-hidden="true"></i>
+        </a>
+      </footer>
+    </section>
+  </div>
+
   <div
     *ngIf="isDetailOpen && selectedMovement"
     class="fixed inset-0 z-50 flex overflow-hidden">
