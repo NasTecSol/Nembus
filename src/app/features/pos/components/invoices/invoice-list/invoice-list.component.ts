@@ -1,9 +1,9 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterModule } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
+import { combineLatest, Subscription } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { StoreService, StoreData } from '../../../../../core/services/store.service';
 import { PosTransactionService, PosTransaction, PosTransactionLine } from '../../../../../core/services/pos-transaction.service';
@@ -61,6 +61,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   public isLoading: boolean = false;
   public selectedInvoice: InvoiceRecord | null = null;
   public isDrawerOpen: boolean = false;
+  public referencedInvoiceId: string | null = null;
 
   // KPIs
   public summaryStats = {
@@ -84,6 +85,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   public readonly pageSizeOptions: number[] = [10, 25, 50, 100];
 
   private storeSub: Subscription | null = null;
+  private invoicesSub?: Subscription;
 
   constructor(
     private router: Router,
@@ -91,11 +93,15 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     private storeService: StoreService,
     private posTransactionService: PosTransactionService,
     private invoiceService: InvoiceService,
-    private toasty: ToastyService
+    private toasty: ToastyService,
+    private route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
-    this.storeSub = this.storeService.storeData$.subscribe((store) => {
+    this.storeSub = combineLatest([
+      this.storeService.storeData$,
+      this.route.queryParamMap,
+    ]).subscribe(([store, params]) => {
       if (store && store.id) {
         this.selectedStore = store;
         this.storeId = Number(store.id);
@@ -104,12 +110,18 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
       } else {
         this.initSessionData();
       }
+      this.referencedInvoiceId = params.get('invoiceId')?.trim() || null;
+      this.selectedInvoice = null;
+      this.isDrawerOpen = false;
+      this.searchKeyword = '';
+      this.statusFilter = 'all';
       this.loadInvoices(1);
     });
   }
 
   ngOnDestroy(): void {
     this.storeSub?.unsubscribe();
+    this.invoicesSub?.unsubscribe();
   }
 
   private initSessionData(): void {
@@ -129,11 +141,16 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   }
 
   public loadInvoices(page: number = this.currentPage): void {
+    this.invoicesSub?.unsubscribe();
     this.isLoading = true;
     this.currentPage = page;
+    if (this.referencedInvoiceId) {
+      this.loadReferencedInvoice(this.referencedInvoiceId);
+      return;
+    }
     const activeStoreId = this.selectedStoreIdFilter !== 'all' ? Number(this.selectedStoreIdFilter) : (this.storeId || 1);
 
-    this.invoiceService.getInvoices(this.organizationId, activeStoreId, this.currentPage, this.pageSize).subscribe({
+    this.invoicesSub = this.invoiceService.getInvoices(this.organizationId, activeStoreId, this.currentPage, this.pageSize).subscribe({
       next: (res: PaginatedInvoicesResponse) => {
         this.isLoading = false;
         const data: any[] = res?.data || [];
@@ -162,6 +179,47 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
         this.updateSummaryStats();
         this.applyFilters(false);
       }
+    });
+  }
+
+  private loadReferencedInvoice(id: string): void {
+    this.invoices = [];
+    this.filteredInvoices = [];
+    this.selectedInvoice = null;
+    this.isDrawerOpen = false;
+    this.currentPage = 1;
+    this.totalCount = 0;
+    this.totalPages = 1;
+    this.updateSummaryStats();
+
+    this.invoicesSub = this.invoiceService.getInvoiceById(id).subscribe({
+      next: (invoice) => {
+        this.isLoading = false;
+        if (!invoice) {
+          this.toasty.error('Unable to load the referenced invoice.', 'Invoice');
+          return;
+        }
+
+        const record = this.mapApiInvoiceToRecord(invoice, 0);
+        this.invoices = [record];
+        this.totalCount = 1;
+        this.updateSummaryStats();
+        this.applyFilters(false);
+        this.selectedInvoice = record;
+        this.isDrawerOpen = true;
+      },
+      error: () => {
+        this.isLoading = false;
+        this.toasty.error('Unable to load the referenced invoice.', 'Invoice');
+      },
+    });
+  }
+
+  public showAllInvoices(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { invoiceId: null },
+      queryParamsHandling: 'merge',
     });
   }
 
