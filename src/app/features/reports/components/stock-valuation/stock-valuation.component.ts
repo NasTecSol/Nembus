@@ -1,8 +1,9 @@
-import { Component, OnInit, signal, computed, linkedSignal, inject } from '@angular/core';
-import { DecimalPipe, DatePipe } from '@angular/common';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { Component, OnInit, OnDestroy, signal, computed, linkedSignal, inject, effect, untracked } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { HttpClient, HttpParams, HttpHeaders } from '@angular/common/http';
+import { of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import { environment } from '../../../../../environments/environment';
-import { StoreService } from '../../../../core/services/store.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import * as XLSX from 'xlsx';
@@ -16,28 +17,17 @@ import {
   ApexPlotOptions,
   ApexDataLabels,
   ApexTooltip,
-  ApexGrid
+  ApexGrid,
+  ApexResponsive
 } from 'ng-apexcharts';
 
 export type ValuationScope = 'all_stores' | 'single_store';
 
-export type ValuationMethod =
-  | 'moving_average'
-  | 'fifo'
-  | 'last_purchase'
-  | 'standard';
-
-export type StockHealthStatus =
-  | 'all'
-  | 'normal'
-  | 'low_stock'
-  | 'out_of_stock'
-  | 'overstock';
+export type StockHealthStatus = 'all' | 'non_low' | 'low';
+export type ProductStockStatus = 'non_low' | 'low';
 
 export type AgingBucket = 'all' | 'fresh' | 'normal' | 'slow_moving' | 'dead_stock';
 export type SingleAgingBucket = 'fresh' | 'normal' | 'slow_moving' | 'dead_stock';
-export type AnomalyFilter = 'all' | 'negative_stock' | 'negative_margin' | 'zero_cost' | 'near_expiry';
-export type SingleAnomalyType = 'negative_stock' | 'negative_margin' | 'zero_cost' | 'near_expiry';
 
 export interface StoreItem {
   id: number;
@@ -58,6 +48,19 @@ export interface StorageLocationItem {
   capacity_description?: string;
 }
 
+export interface StoreInventoryBreakdown {
+  store_id: number;
+  store_name: string;
+  storage_location_id?: number;
+  storage_location_name: string;
+  storage_location_code: string;
+  quantity_on_hand: number;
+  quantity_available: number;
+  quantity_allocated: number;
+  reorder_level?: number;
+  cost_valuation: number;
+}
+
 export interface ValuationProduct {
   id: number;
   product_id: number;
@@ -74,15 +77,16 @@ export interface ValuationProduct {
   storage_location_code: string;
   storage_location_type: string;
   quantity_on_hand: number;
+  available_stock: number;
+  quantity_available: number;
   reorder_level: number;
-  cost_moving_average: number;
-  cost_fifo: number;
-  cost_last_purchase: number;
-  cost_standard: number;
+  unit_cost: number;
   retail_price: number;
   currency: string;
   last_received_date: string;
   expiry_date?: string;
+  is_low_stock: boolean;
+  store_breakdowns?: StoreInventoryBreakdown[];
 }
 
 export interface EvaluatedValuationProduct extends ValuationProduct {
@@ -91,10 +95,9 @@ export interface EvaluatedValuationProduct extends ValuationProduct {
   total_retail_valuation: number;
   potential_gross_profit: number;
   gross_margin_percent: number;
-  status: 'normal' | 'low_stock' | 'out_of_stock' | 'overstock';
+  status: ProductStockStatus;
   aging_bucket: SingleAgingBucket;
   aging_days: number;
-  anomalies: SingleAnomalyType[];
 }
 
 export interface StoreValuationCard {
@@ -114,55 +117,72 @@ export interface StoreValuationCard {
   valuation_share_percent: number;
 }
 
-export interface LocationValuationCard {
-  location_id: number;
+
+
+export interface InventoryStoreTotals {
+  product_count: number;
   store_id: number;
-  location_name: string;
-  location_code: string;
-  location_type: string;
-  total_skus: number;
+  store_name: string;
+  total_available_units: number;
+  total_cost_value: number;
+  total_sale_value: number;
   total_units: number;
-  cost_valuation: number;
-  retail_valuation: number;
-  unrealized_profit: number;
-  margin_percent: number;
-  valuation_share_percent: number;
+  units_missing_cost_price: number;
+  units_missing_sale_price: number;
+}
+
+/** Response of GET /api/inventory-stock/totals */
+export interface InventoryTotals {
+  currency_code: string;
+  product_count: number;
+  store_count: number;
+  stores: InventoryStoreTotals[];
+  total_available_units: number;
+  total_cost_value: number;
+  total_sale_value: number;
+  total_units: number;
+  units_missing_cost_price: number;
+  units_missing_sale_price: number;
 }
 
 @Component({
   selector: 'app-stock-valuation',
-  imports: [DecimalPipe, DatePipe, NgApexchartsModule],
+  imports: [DecimalPipe, NgApexchartsModule],
   templateUrl: './stock-valuation.component.html',
   styleUrl: './stock-valuation.component.scss'
 })
-export class StockValuationComponent implements OnInit {
+export class StockValuationComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
-  private readonly storeService = inject(StoreService);
   private readonly authService = inject(AuthService);
   private readonly toastyService = inject(ToastyService);
   private readonly apiUrl = environment.baseUrl;
   protected readonly Math = Math;
 
+  private searchDebounceTimer?: ReturnType<typeof setTimeout>;
+
   // ── Reactive State Signals ───────────────────────────────────────────
   readonly scopeMode = signal<ValuationScope>('all_stores');
   readonly selectedStoreId = signal<number | 'all'>('all');
-  readonly valuationMethod = signal<ValuationMethod>('moving_average');
   readonly searchQuery = signal<string>('');
+  readonly isSearchLoading = signal<boolean>(false);
   readonly selectedCategory = signal<string>('all');
   readonly stockStatusFilter = signal<StockHealthStatus>('all');
   readonly activeAgingFilter = signal<AgingBucket>('all');
-  readonly activeAnomalyFilter = signal<AnomalyFilter>('all');
   readonly showCharts = signal<boolean>(true);
-  readonly sortBy = signal<string>('cost_desc');
   readonly pageSize = signal<number>(25);
   readonly pageSizeOptions: number[] = [10, 25, 50, 100, 200];
   readonly currentPage = signal<number>(1);
-  readonly totalProductsCount = signal<number>(16955);
+  readonly totalProductsCount = signal<number>(0);
   readonly isPageLoading = signal<boolean>(false);
   readonly isLoading = signal<boolean>(false);
+  readonly isTotalsLoading = signal<boolean>(false);
+  // Backend totals (GET /api/inventory-stock/totals) for the active scope
+  readonly scopeTotals = signal<InventoryTotals | null>(null);
+  // Preserved store-level totals when drilling into individual storage locations
+  readonly storeLevelTotals = signal<InventoryTotals | null>(null);
   readonly activeDetailItem = signal<EvaluatedValuationProduct | null>(null);
 
-  // Raw fetched or seeded datasets
+  // Raw fetched datasets
   readonly stores = signal<StoreItem[]>([]);
   readonly storageLocations = signal<StorageLocationItem[]>([]);
   readonly rawProducts = signal<ValuationProduct[]>([]);
@@ -181,14 +201,23 @@ export class StockValuationComponent implements OnInit {
     return this.stores().find((s) => s.id === storeId) || null;
   });
 
+  readonly currentStorageLocation = computed<StorageLocationItem | null>(() => {
+    const locId = this.selectedStorageLocationId();
+    if (locId === 'all') return null;
+    return this.storageLocations().find((l) => l.id === locId) || null;
+  });
+
   readonly activeLocationsForCurrentStore = computed<StorageLocationItem[]>(() => {
     const storeId = this.selectedStoreId();
     if (storeId === 'all') return this.storageLocations();
     return this.storageLocations().filter((loc) => loc.store_id === storeId);
   });
 
+  readonly categoryIdByName = new Map<string, number>();
+  readonly categoryList = signal<string[]>([]);
+
   readonly categories = computed<string[]>(() => {
-    const set = new Set<string>();
+    const set = new Set<string>(this.categoryList());
     for (const p of this.rawProducts()) {
       if (p.category) {
         set.add(p.category);
@@ -197,26 +226,10 @@ export class StockValuationComponent implements OnInit {
     return Array.from(set).sort();
   });
 
-  // Dynamically evaluate each product according to active valuation method, aging, and anomalies
+  // Dynamically evaluate each product according to unit cost and aging
   readonly evaluatedAllProducts = computed<EvaluatedValuationProduct[]>(() => {
-    const method = this.valuationMethod();
     return this.rawProducts().map((prod) => {
-      let unitCost = prod.cost_moving_average;
-      switch (method) {
-        case 'fifo':
-          unitCost = prod.cost_fifo;
-          break;
-        case 'last_purchase':
-          unitCost = prod.cost_last_purchase;
-          break;
-        case 'standard':
-          unitCost = prod.cost_standard;
-          break;
-        case 'moving_average':
-        default:
-          unitCost = prod.cost_moving_average;
-          break;
-      }
+      const unitCost = prod.unit_cost;
 
       const totalCostValuation = Math.max(0, prod.quantity_on_hand * unitCost);
       const totalRetailValuation = Math.max(0, prod.quantity_on_hand * prod.retail_price);
@@ -226,14 +239,7 @@ export class StockValuationComponent implements OnInit {
           ? (potentialGrossProfit / totalRetailValuation) * 100
           : 0;
 
-      let status: 'normal' | 'low_stock' | 'out_of_stock' | 'overstock' = 'normal';
-      if (prod.quantity_on_hand <= 0) {
-        status = 'out_of_stock';
-      } else if (prod.quantity_on_hand <= prod.reorder_level) {
-        status = 'low_stock';
-      } else if (prod.quantity_on_hand > prod.reorder_level * 4) {
-        status = 'overstock';
-      }
+      const status: ProductStockStatus = prod.is_low_stock ? 'low' : 'non_low';
 
       // Aging classification
       let aging_days = 15;
@@ -255,27 +261,6 @@ export class StockValuationComponent implements OnInit {
         aging_bucket = 'dead_stock';
       }
 
-      // Anomaly detection
-      const anomalies: SingleAnomalyType[] = [];
-      if (prod.quantity_on_hand < 0) {
-        anomalies.push('negative_stock');
-      }
-      if (unitCost > prod.retail_price && prod.retail_price > 0) {
-        anomalies.push('negative_margin');
-      }
-      if (unitCost <= 0) {
-        anomalies.push('zero_cost');
-      }
-      if (prod.expiry_date) {
-        const expiryTime = new Date(prod.expiry_date).getTime();
-        if (!isNaN(expiryTime)) {
-          const daysToExpiry = Math.floor((expiryTime - Date.now()) / (1000 * 60 * 60 * 24));
-          if (daysToExpiry >= 0 && daysToExpiry <= 30) {
-            anomalies.push('near_expiry');
-          }
-        }
-      }
-
       return {
         ...prod,
         effective_unit_cost: unitCost,
@@ -285,33 +270,39 @@ export class StockValuationComponent implements OnInit {
         gross_margin_percent: grossMarginPercent,
         status,
         aging_bucket,
-        aging_days,
-        anomalies
+        aging_days
       };
     });
   });
 
-  // Filter products based on Scope, Store, Storage Location, Status, Category, Aging, Anomalies, and Search
-  readonly filteredProducts = computed<EvaluatedValuationProduct[]>(() => {
+  // Products scoped strictly by All Stores, One Store (all locations), or One Specific Storage Location
+  readonly scopedProducts = computed<EvaluatedValuationProduct[]>(() => {
     const scope = this.scopeMode();
     const storeId = this.selectedStoreId();
     const locationId = this.selectedStorageLocationId();
+    const all = this.evaluatedAllProducts();
+
+    // Level 1: All Stores (Consolidated)
+    if (scope === 'all_stores' || storeId === 'all') {
+      return all;
+    }
+
+    // Level 2: One Store with All Locations
+    if (locationId === 'all') {
+      return all.filter((p) => p.store_id === storeId);
+    }
+
+    // Level 3: One Specific Storage Location
+    return all.filter((p) => p.store_id === storeId && p.storage_location_id === locationId);
+  });
+
+  // Filter products based on Scope, Store, Storage Location, Status, Category, Aging, and Search
+  readonly filteredProducts = computed<EvaluatedValuationProduct[]>(() => {
+    let items = this.scopedProducts();
     const query = this.searchQuery().trim().toLowerCase();
     const category = this.selectedCategory();
     const statusFilter = this.stockStatusFilter();
     const agingFilter = this.activeAgingFilter();
-    const anomalyFilter = this.activeAnomalyFilter();
-    const sort = this.sortBy();
-
-    let items = this.evaluatedAllProducts();
-
-    // Scope & Store Filter
-    if (scope === 'single_store' && storeId !== 'all') {
-      items = items.filter((p) => p.store_id === storeId);
-      if (locationId !== 'all') {
-        items = items.filter((p) => p.storage_location_id === locationId);
-      }
-    }
 
     // Category Filter
     if (category !== 'all') {
@@ -328,11 +319,6 @@ export class StockValuationComponent implements OnInit {
       items = items.filter((p) => p.aging_bucket === agingFilter);
     }
 
-    // Anomaly Filter
-    if (anomalyFilter !== 'all') {
-      items = items.filter((p) => p.anomalies.includes(anomalyFilter));
-    }
-
     // Search Query
     if (query) {
       items = items.filter((p) =>
@@ -345,25 +331,8 @@ export class StockValuationComponent implements OnInit {
       );
     }
 
-    // Sorting
-    return [...items].sort((a, b) => {
-      switch (sort) {
-        case 'cost_desc':
-          return b.total_cost_valuation - a.total_cost_valuation;
-        case 'cost_asc':
-          return a.total_cost_valuation - b.total_cost_valuation;
-        case 'retail_desc':
-          return b.total_retail_valuation - a.total_retail_valuation;
-        case 'margin_desc':
-          return b.gross_margin_percent - a.gross_margin_percent;
-        case 'qty_desc':
-          return b.quantity_on_hand - a.quantity_on_hand;
-        case 'name_asc':
-          return a.name.localeCompare(b.name);
-        default:
-          return b.total_cost_valuation - a.total_cost_valuation;
-      }
-    });
+    // Default order by highest capital valuation
+    return [...items].sort((a, b) => b.total_cost_valuation - a.total_cost_valuation);
   });
 
   // Paginated View
@@ -409,40 +378,41 @@ export class StockValuationComponent implements OnInit {
     return tokens;
   });
 
-  // KPI Metrics Summary (Reactive to filters & valuation method)
+  // KPI Metrics Summary. Valuation and unit figures come from GET /api/inventory-stock/totals
+  // (store_id / storage_location_id scoped); only health counters are derived from loaded items.
   readonly kpiSummary = computed(() => {
-    const items = this.filteredProducts();
-    let totalCostValuation = 0;
-    let totalRetailValuation = 0;
-    let totalUnits = 0;
+    const totals = this.scopeTotals();
+    const items = this.scopedProducts();
     let lowStockCount = 0;
     let outOfStockCount = 0;
-    let overstockCount = 0;
     let deadStockValuation = 0;
     let deadStockCount = 0;
     let nearExpiryValuation = 0;
     let nearExpiryCount = 0;
 
     for (const item of items) {
-      totalCostValuation += item.total_cost_valuation;
-      totalRetailValuation += item.total_retail_valuation;
-      totalUnits += item.quantity_on_hand;
-
-      if (item.status === 'low_stock') lowStockCount++;
-      if (item.status === 'out_of_stock') outOfStockCount++;
-      if (item.status === 'overstock') overstockCount++;
+      if (item.quantity_on_hand <= 0) outOfStockCount++;
+      if (item.status === 'low') lowStockCount++;
 
       if (item.aging_bucket === 'dead_stock') {
         deadStockValuation += item.total_cost_valuation;
         deadStockCount++;
       }
 
-      if (item.anomalies.includes('near_expiry')) {
-        nearExpiryValuation += item.total_cost_valuation;
-        nearExpiryCount++;
+      if (item.expiry_date) {
+        const expiryTime = new Date(item.expiry_date).getTime();
+        if (!isNaN(expiryTime)) {
+          const daysToExpiry = Math.floor((expiryTime - Date.now()) / (1000 * 60 * 60 * 24));
+          if (daysToExpiry >= 0 && daysToExpiry <= 30) {
+            nearExpiryValuation += item.total_cost_valuation;
+            nearExpiryCount++;
+          }
+        }
       }
     }
 
+    const totalCostValuation = Number(totals?.total_cost_value) || 0;
+    const totalRetailValuation = Number(totals?.total_sale_value) || 0;
     const potentialGrossProfit = totalRetailValuation - totalCostValuation;
     const averageMarginPercent =
       totalRetailValuation > 0
@@ -454,86 +424,17 @@ export class StockValuationComponent implements OnInit {
       totalRetailValuation,
       potentialGrossProfit,
       averageMarginPercent,
-      totalUnits,
-      totalSkus: items.length,
+      totalUnits: Number(totals?.total_units) || 0,
+      availableUnits: Number(totals?.total_available_units) || 0,
+      totalSkus: Number(totals?.product_count) || 0,
+      unitsMissingCostPrice: Number(totals?.units_missing_cost_price) || 0,
+      unitsMissingSalePrice: Number(totals?.units_missing_sale_price) || 0,
       lowStockCount,
       outOfStockCount,
-      overstockCount,
       deadStockValuation,
       deadStockCount,
       nearExpiryValuation,
       nearExpiryCount
-    };
-  });
-
-  // Anomaly Audit Summary Counters
-  readonly anomalySummary = computed(() => {
-    const all = this.evaluatedAllProducts();
-    let negativeStock = 0;
-    let negativeMargin = 0;
-    let zeroCost = 0;
-    let nearExpiry = 0;
-
-    for (const p of all) {
-      if (p.anomalies.includes('negative_stock')) negativeStock++;
-      if (p.anomalies.includes('negative_margin')) negativeMargin++;
-      if (p.anomalies.includes('zero_cost')) zeroCost++;
-      if (p.anomalies.includes('near_expiry')) nearExpiry++;
-    }
-
-    const total = negativeStock + negativeMargin + zeroCost + nearExpiry;
-    return {
-      negativeStock,
-      negativeMargin,
-      zeroCost,
-      nearExpiry,
-      total
-    };
-  });
-
-  // Aging Summary Counters
-  readonly agingSummary = computed(() => {
-    const items = this.filteredProducts();
-    let freshVal = 0;
-    let normalVal = 0;
-    let slowVal = 0;
-    let deadVal = 0;
-
-    let freshCount = 0;
-    let normalCount = 0;
-    let slowCount = 0;
-    let deadCount = 0;
-
-    for (const p of items) {
-      switch (p.aging_bucket) {
-        case 'fresh':
-          freshVal += p.total_cost_valuation;
-          freshCount++;
-          break;
-        case 'normal':
-          normalVal += p.total_cost_valuation;
-          normalCount++;
-          break;
-        case 'slow_moving':
-          slowVal += p.total_cost_valuation;
-          slowCount++;
-          break;
-        case 'dead_stock':
-          deadVal += p.total_cost_valuation;
-          deadCount++;
-          break;
-      }
-    }
-
-    return {
-      freshVal,
-      freshCount,
-      normalVal,
-      normalCount,
-      slowVal,
-      slowCount,
-      deadVal,
-      deadCount
     };
   });
 
@@ -545,17 +446,23 @@ export class StockValuationComponent implements OnInit {
     dataLabels: ApexDataLabels;
     plotOptions: ApexPlotOptions;
     tooltip: ApexTooltip;
+    responsive: ApexResponsive[];
   } = {
     chart: {
       type: 'donut',
-      height: 260,
+      height: 280,
       fontFamily: 'inherit',
       toolbar: { show: false }
     },
     colors: ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'],
     legend: {
-      position: 'bottom',
-      fontSize: '11px'
+      position: 'right',
+      horizontalAlign: 'center',
+      fontSize: '12px',
+      itemMargin: {
+        horizontal: 4,
+        vertical: 3
+      }
     },
     dataLabels: {
       enabled: false
@@ -585,24 +492,44 @@ export class StockValuationComponent implements OnInit {
       y: {
         formatter: (val: number) => 'SAR ' + (val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       }
-    }
+    },
+    responsive: [
+      {
+        breakpoint: 640,
+        options: {
+          chart: {
+            height: 300
+          },
+          legend: {
+            position: 'bottom',
+            horizontalAlign: 'center'
+          }
+        }
+      }
+    ]
   };
 
   readonly storeChartSeries = computed<ApexNonAxisChartSeries>(() => {
-    if (this.scopeMode() === 'all_stores') {
+    if (this.scopeMode() === 'all_stores' || this.selectedStorageLocationId() === 'all') {
       const vals = this.storeBreakdowns().map((s) => Math.round(s.cost_valuation));
       return vals.length > 0 ? vals : [1];
     } else {
-      const vals = this.locationBreakdowns().map((l) => Math.round(l.cost_valuation));
-      return vals.length > 0 ? vals : [1];
+      const locCost = Math.round(Number(this.scopeTotals()?.total_cost_value) || 0);
+      const storeCost = Math.round(Number(this.storeLevelTotals()?.total_cost_value) || locCost);
+      const remainder = Math.max(0, storeCost - locCost);
+      if (locCost > 0 || remainder > 0) {
+        return [locCost, remainder];
+      }
+      return [1];
     }
   });
 
   readonly storeChartLabels = computed<string[]>(() => {
-    if (this.scopeMode() === 'all_stores') {
+    if (this.scopeMode() === 'all_stores' || this.selectedStorageLocationId() === 'all') {
       return this.storeBreakdowns().map((s) => s.store_name);
     } else {
-      return this.locationBreakdowns().map((l) => `${l.location_name} (${l.location_code})`);
+      const locName = this.currentStorageLocation()?.name || 'Selected Location';
+      return [locName, 'Other Store Locations'];
     }
   });
 
@@ -677,21 +604,17 @@ export class StockValuationComponent implements OnInit {
     };
   });
 
-  // Store Breakdown Cards (For All Stores scope)
+  // Store Breakdown Cards (For All Stores scope) from totals.stores
   readonly storeBreakdowns = computed<StoreValuationCard[]>(() => {
-    const allEvaluated = this.evaluatedAllProducts();
-    const storeList = this.stores();
-    const totalCompanyCost = allEvaluated.reduce((sum, p) => sum + p.total_cost_valuation, 0);
+    const totals = this.scopeTotals();
+    if (!totals || !Array.isArray(totals.stores)) return [];
+    const totalCompanyCost = Number(totals.total_cost_value) || 0;
 
-    return storeList.map((store) => {
-      const storeProducts = allEvaluated.filter((p) => p.store_id === store.id);
-      const costValuation = storeProducts.reduce((sum, p) => sum + p.total_cost_valuation, 0);
-      const retailValuation = storeProducts.reduce((sum, p) => sum + p.total_retail_valuation, 0);
-      const totalUnits = storeProducts.reduce((sum, p) => sum + p.quantity_on_hand, 0);
+    return this.stores().map((store) => {
+      const t = totals.stores.find((x) => Number(x.store_id) === Number(store.id));
+      const costValuation = Number(t?.total_cost_value) || 0;
+      const retailValuation = Number(t?.total_sale_value) || 0;
       const unrealizedProfit = retailValuation - costValuation;
-      const marginPercent = retailValuation > 0 ? (unrealizedProfit / retailValuation) * 100 : 0;
-      const locationCount = this.storageLocations().filter((l) => l.store_id === store.id).length;
-      const valuationSharePercent = totalCompanyCost > 0 ? (costValuation / totalCompanyCost) * 100 : 0;
 
       return {
         store_id: store.id,
@@ -700,56 +623,41 @@ export class StockValuationComponent implements OnInit {
         store_type: store.store_type,
         city: store.city || 'Central',
         currency: store.currency,
-        storage_location_count: locationCount,
-        total_skus: storeProducts.length,
-        total_units: totalUnits,
+        storage_location_count: this.storageLocations().filter((l) => l.store_id === store.id).length,
+        total_skus: Number(t?.product_count) || 0,
+        total_units: Number(t?.total_units) || 0,
         cost_valuation: costValuation,
         retail_valuation: retailValuation,
         unrealized_profit: unrealizedProfit,
-        margin_percent: marginPercent,
-        valuation_share_percent: valuationSharePercent
+        margin_percent: retailValuation > 0 ? (unrealizedProfit / retailValuation) * 100 : 0,
+        valuation_share_percent: totalCompanyCost > 0 ? (costValuation / totalCompanyCost) * 100 : 0
       };
     });
   });
 
-  // Storage Location Breakdown Cards (For Selected Store)
-  readonly locationBreakdowns = computed<LocationValuationCard[]>(() => {
-    const storeId = this.selectedStoreId();
-    if (storeId === 'all') return [];
 
-    const storeProducts = this.evaluatedAllProducts().filter((p) => p.store_id === storeId);
-    const storeTotalCost = storeProducts.reduce((sum, p) => sum + p.total_cost_valuation, 0);
-    const locations = this.storageLocations().filter((loc) => loc.store_id === storeId);
 
-    return locations.map((loc) => {
-      const locProducts = storeProducts.filter((p) => p.storage_location_id === loc.id);
-      const costValuation = locProducts.reduce((sum, p) => sum + p.total_cost_valuation, 0);
-      const retailValuation = locProducts.reduce((sum, p) => sum + p.total_retail_valuation, 0);
-      const totalUnits = locProducts.reduce((sum, p) => sum + p.quantity_on_hand, 0);
-      const unrealizedProfit = retailValuation - costValuation;
-      const marginPercent = retailValuation > 0 ? (unrealizedProfit / retailValuation) * 100 : 0;
-      const valuationSharePercent = storeTotalCost > 0 ? (costValuation / storeTotalCost) * 100 : 0;
-
-      return {
-        location_id: loc.id,
-        store_id: loc.store_id,
-        location_name: loc.name,
-        location_code: loc.code,
-        location_type: loc.type,
-        total_skus: locProducts.length,
-        total_units: totalUnits,
-        cost_valuation: costValuation,
-        retail_valuation: retailValuation,
-        unrealized_profit: unrealizedProfit,
-        margin_percent: marginPercent,
-        valuation_share_percent: valuationSharePercent
-      };
+  constructor() {
+    // Scope totals: re-fetch exactly once when scope, store, or location selection changes
+    effect(() => {
+      const scope = this.scopeMode();
+      const storeId = this.selectedStoreId();
+      const locationId = this.selectedStorageLocationId();
+      const hasStores = this.stores().length > 0;
+      if (!hasStores) return;
+      untracked(() => this.fetchScopeTotals(scope, storeId, locationId));
     });
-  });
+  }
 
   // ── Lifecycle ────────────────────────────────────────────────────────
   ngOnInit(): void {
     this.loadInitialData();
+  }
+
+  ngOnDestroy(): void {
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
+    }
   }
 
   // ── Actions & Handlers ───────────────────────────────────────────────
@@ -763,12 +671,16 @@ export class StockValuationComponent implements OnInit {
         this.selectedStoreId.set(this.stores()[0].id);
       }
     }
+    this.currentPage.set(1);
+    this.fetchProductsInventory();
   }
 
   drillIntoStore(storeId: number): void {
     this.selectedStoreId.set(storeId);
     this.scopeMode.set('single_store');
     this.selectedStorageLocationId.set('all');
+    this.currentPage.set(1);
+    this.fetchProductsInventory();
   }
 
   selectStore(event: Event): void {
@@ -781,31 +693,50 @@ export class StockValuationComponent implements OnInit {
       this.selectedStoreId.set(parseInt(value, 10));
       this.scopeMode.set('single_store');
     }
+    this.currentPage.set(1);
+    this.fetchProductsInventory();
   }
 
   selectStorageLocation(locationId: number | 'all'): void {
     this.selectedStorageLocationId.set(locationId);
-  }
-
-  setValuationMethod(method: ValuationMethod): void {
-    this.valuationMethod.set(method);
+    this.currentPage.set(1);
+    this.fetchProductsInventory();
   }
 
   onSearchChange(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.searchQuery.set(input.value);
-    if (input.value.trim() === '') {
+    const value = input.value;
+    this.searchQuery.set(value);
+
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
+    }
+
+    if (value.trim() === '') {
       this.currentPage.set(1);
       this.fetchProductsInventory();
+      return;
     }
+
+    // Debounce live catalog search (350ms) against GET /api/products/master-catalog/search
+    this.searchDebounceTimer = setTimeout(() => {
+      this.currentPage.set(1);
+      this.fetchProductsInventory();
+    }, 350);
   }
 
   triggerSearch(): void {
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
+    }
     this.currentPage.set(1);
     this.fetchProductsInventory();
   }
 
   clearSearch(): void {
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
+    }
     this.searchQuery.set('');
     this.currentPage.set(1);
     this.fetchProductsInventory();
@@ -814,15 +745,14 @@ export class StockValuationComponent implements OnInit {
   onCategoryChange(event: Event): void {
     const select = event.target as HTMLSelectElement;
     this.selectedCategory.set(select.value);
+    this.currentPage.set(1);
+    this.fetchProductsInventory();
   }
 
   setStatusFilter(status: StockHealthStatus): void {
     this.stockStatusFilter.set(status);
-  }
-
-  onSortChange(event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    this.sortBy.set(select.value);
+    this.currentPage.set(1);
+    this.fetchProductsInventory();
   }
 
   onPageSizeChange(event: Event): void {
@@ -865,10 +795,6 @@ export class StockValuationComponent implements OnInit {
     this.activeAgingFilter.set(bucket);
   }
 
-  setAnomalyFilter(filter: AnomalyFilter): void {
-    this.activeAnomalyFilter.set(filter);
-  }
-
   toggleCharts(): void {
     this.showCharts.update((v) => !v);
   }
@@ -884,6 +810,29 @@ export class StockValuationComponent implements OnInit {
   // ── Data Loading & API Integration ───────────────────────────────────
   loadInitialData(): void {
     this.isLoading.set(true);
+
+    // Attempt to fetch categories
+    this.http.get<any>(`${this.apiUrl}/api/pos/categories`).subscribe({
+      next: (res) => {
+        let list: any[] = [];
+        if (res?.data && Array.isArray(res.data)) list = res.data;
+        else if (Array.isArray(res)) list = res;
+        else if (res?.categories && Array.isArray(res.categories)) list = res.categories;
+
+        list.forEach((cat) => {
+          const name = (cat.category_name || cat.name || '').trim();
+          const id = Number(cat.category_id ?? cat.id);
+          if (name && Number.isFinite(id) && id > 0) {
+            this.categoryIdByName.set(name, id);
+          }
+        });
+        const currentOptions = Array.from(this.categoryIdByName.keys()).sort();
+        if (currentOptions.length > 0) {
+          this.categoryList.set(currentOptions);
+        }
+      },
+      error: () => {}
+    });
 
     // Attempt to fetch stores from API
     this.http.get<any>(`${this.apiUrl}/api/stores`).subscribe({
@@ -901,13 +850,12 @@ export class StockValuationComponent implements OnInit {
           this.stores.set(mappedStores);
           this.fetchStorageLocationsAndProducts(mappedStores);
         } else {
-          this.seedFallbackMockData();
+          this.stores.set([]);
           this.isLoading.set(false);
         }
       },
       error: () => {
-        // Fallback for development / mock environments
-        this.seedFallbackMockData();
+        this.stores.set([]);
         this.isLoading.set(false);
       }
     });
@@ -930,12 +878,12 @@ export class StockValuationComponent implements OnInit {
           }));
           this.storageLocations.set(mappedLocs);
         } else {
-          this.seedStorageLocationsForStores(storesList);
+          this.storageLocations.set([]);
         }
         this.fetchProductsInventory(storesList);
       },
       error: () => {
-        this.seedStorageLocationsForStores(storesList);
+        this.storageLocations.set([]);
         this.fetchProductsInventory(storesList);
       }
     });
@@ -949,29 +897,77 @@ export class StockValuationComponent implements OnInit {
     const limit = this.pageSize();
     const page = this.currentPage();
     const offset = (page - 1) * limit;
-
-    let params = new HttpParams()
-      .set('limit', String(limit))
-      .set('offset', String(offset))
-      .set('page', String(page));
-
-    if (orgId && orgId > 0) {
-      params = params.set('organization_id', String(orgId));
-    }
+    const tenantId = localStorage.getItem('last_cloned_tenant') || localStorage.getItem('tenantId') || 'qitaf';
 
     const query = this.searchQuery().trim();
-    let endpoint = `${this.apiUrl}/api/products/master-catalog`;
-    if (query) {
-      endpoint = `${this.apiUrl}/api/products/master-catalog/search`;
-      params = params.set('q', query);
+    const isSearching = query.length > 0;
+    if (isSearching) {
+      this.isSearchLoading.set(true);
+    } else {
+      this.isSearchLoading.set(false);
     }
 
-    // Call Master Catalog endpoint: GET /api/products/master-catalog
-    this.http.get<any>(endpoint, { params }).subscribe({
+    // When query is entered, call GET /api/products/master-catalog/search, else GET /api/products/master-catalog/stock
+    const endpoint = isSearching
+      ? `${this.apiUrl}/api/products/master-catalog/search`
+      : `${this.apiUrl}/api/products/master-catalog/stock`;
+
+    let params = new HttpParams()
+      .set('organization_id', String(orgId && orgId > 0 ? orgId : 1))
+      .set('limit', String(limit))
+      .set('offset', String(offset));
+
+    const scope = this.scopeMode();
+    const storeId = this.selectedStoreId();
+
+    if (isSearching) {
+      // Endpoint parameters for GET /api/products/master-catalog/search
+      params = params
+        .set('q', query)
+        .set('query', query)
+        .set('search', query)
+        .set('search_term', query);
+    } else {
+      params = params.set('low_stock_threshold', '20');
+
+      // 1. Stock Status Filter (1:1 with backend: 'all' | 'non_low' | 'low')
+      const status = this.stockStatusFilter();
+      params = params.set('stock_status', status);
+
+      // 2. Store Scope Filter
+      if (scope === 'single_store' && storeId !== 'all') {
+        params = params.set('store_id', String(storeId));
+
+        // 3. Storage Location Scope Filter
+        const locId = this.selectedStorageLocationId();
+        if (locId !== 'all') {
+          params = params.set('storage_location_id', String(locId));
+        }
+      }
+
+      // 4. Category Filter
+      const category = this.selectedCategory();
+      if (category !== 'all') {
+        const categoryId = this.categoryIdByName.get(category);
+        if (categoryId && categoryId > 0) {
+          params = params.set('category_id', String(categoryId));
+        }
+      }
+    }
+
+    const headers = new HttpHeaders({
+      'x-tenant-id': tenantId
+    });
+
+    this.http.get<any>(endpoint, { params, headers }).subscribe({
       next: (res) => {
+        this.isSearchLoading.set(false);
         const total = this.extractTotal(res);
         if (total && total > 0) {
           this.totalProductsCount.set(total);
+        } else if (isSearching) {
+          const items = this.extractCatalogItems(res);
+          this.totalProductsCount.set(items.length);
         }
 
         const catalogItems = this.extractCatalogItems(res);
@@ -982,83 +978,151 @@ export class StockValuationComponent implements OnInit {
           let itemCounter = offset + 1;
 
           catalogItems.forEach((p: any, idx: number) => {
-            const rawCost =
-              p.cost_price ??
-              p.unit_cost ??
-              p.cost ??
-              p.average_cost ??
-              p.standard_cost ??
-              p.effective_price ??
-              25;
-            const baseCost = Math.max(0.01, parseFloat(String(rawCost)) || 25);
-            const rawRetail =
-              p.retail_price ??
-              p.effective_price ??
-              p.price ??
-              p.selling_price ??
-              Number((baseCost * 1.35).toFixed(2));
-            const retail = Math.max(baseCost, parseFloat(String(rawRetail)) || Number((baseCost * 1.35).toFixed(2)));
-
-            const costFifo = Number((p.cost_fifo ? parseFloat(String(p.cost_fifo)) : (baseCost * 0.96)).toFixed(2));
-            const costLastPurchase = Number((p.cost_last_purchase || p.last_purchase_price ? parseFloat(String(p.cost_last_purchase || p.last_purchase_price)) : (baseCost * 1.05)).toFixed(2));
-            const costStandard = Number((p.cost_standard || p.standard_cost ? parseFloat(String(p.cost_standard || p.standard_cost)) : (baseCost * 1.02)).toFixed(2));
+            const { unitCost, retailPrice } = this.extractPricing(p);
 
             const sku = this.extractString(p.sku || p.code || p.product_code, `SKU-${1000 + idx}`);
             const barcode = this.extractBarcode(p, sku);
             const name = this.extractString(p.name || p.product_name, `Product Item ${idx + 1}`);
-            const category = this.extractString(p.category_name || p.categoryName || p.category, (idx % 3 === 0 ? 'Beverages' : idx % 3 === 1 ? 'Dairy & Frozen' : 'Pantry & Dry Goods'));
+            const catName = this.extractString(p.category_name || p.categoryName || p.category, 'Uncategorized');
             const brand = this.extractString(p.brand_name || p.brandName || p.brand, 'Standard Brand');
             const uom = this.extractString(p.base_uom_name || p.uom_name || p.uom, 'PCS');
-            const reorderLevel = parseFloat(String(p.reorder_level || p.min_stock_level || 15)) || 15;
             const lastReceived = this.extractString(p.last_received_date || p.created_at, new Date(Date.now() - (idx * 86400000 * 2)).toISOString().split('T')[0]);
 
-            // Check if product carries inventory lines per store/location
-            const invArray = Array.isArray(p.inventory) ? p.inventory : [];
-            if (invArray.length > 0) {
-              invArray.forEach((inv: any) => {
-                const store = storesToUse.find((s) => s.id === (inv.store_id || inv.storeId)) || storesToUse[0];
-                const storeLocs = locs.filter((l) => l.store_id === store.id);
-                const loc = storeLocs.find((l) => l.id === (inv.storage_location_id || inv.storageLocationId)) || storeLocs[0] || locs[0];
-                const qty = Math.max(0, parseFloat(String(inv.quantity_on_hand ?? inv.quantity_available ?? inv.stock ?? 0)));
+            // Save category ID mapping
+            if (p.category_id && catName && catName !== 'Uncategorized') {
+              this.categoryIdByName.set(catName, Number(p.category_id));
+            }
 
-                mappedProducts.push({
-                  id: itemCounter++,
-                  product_id: p.id || p.product_id || idx + 1,
-                  sku,
-                  barcode,
-                  name,
-                  category,
-                  brand,
-                  uom,
+            const invArray = Array.isArray(p.inventory) ? p.inventory : [];
+
+            if (scope === 'all_stores') {
+              // ── Option A: Consolidated Product Row with Store Inventory Breakdowns ──
+              const totalQty = Math.max(
+                0,
+                parseFloat(String(p.quantity_on_hand ?? (invArray.length > 0 ? invArray.reduce((sum: number, i: any) => sum + parseFloat(String(i.quantity_on_hand ?? 0)), 0) : p.available_stock) ?? 0))
+              );
+              const totalAvailable = Math.max(
+                0,
+                parseFloat(String(p.available_stock ?? (invArray.length > 0 ? invArray.reduce((sum: number, i: any) => sum + parseFloat(String(i.quantity_available ?? i.quantity_on_hand ?? 0)), 0) : totalQty)))
+              );
+
+              // Map each store inventory line into breakdown
+              const storeBreakdowns: StoreInventoryBreakdown[] = invArray.map((inv: any) => {
+                const store = storesToUse.find((s) => s.id === (inv.store_id || inv.storeId)) || {
+                  id: inv.store_id || 1,
+                  name: `Store #${inv.store_id || 1}`,
+                  code: `STR-${inv.store_id || 1}`,
+                  store_type: 'Store',
+                  currency: 'SAR'
+                };
+                const qoh = Math.max(0, parseFloat(String(inv.quantity_on_hand ?? 0)));
+                const qAvail = Math.max(0, parseFloat(String(inv.quantity_available ?? qoh)));
+                const qAlloc = Math.max(0, parseFloat(String(inv.quantity_allocated ?? 0)));
+                const reorder = inv.reorder_level !== null && inv.reorder_level !== undefined
+                  ? parseFloat(String(inv.reorder_level))
+                  : undefined;
+                const locName = inv.storage_location_name || 'General Storage';
+                const locCode = inv.storage_location_code || 'GEN-01';
+
+                return {
                   store_id: store.id,
                   store_name: store.name,
-                  storage_location_id: loc?.id || 1,
-                  storage_location_name: loc?.name || 'Main Shelf',
-                  storage_location_code: loc?.code || 'MS-01',
-                  storage_location_type: loc?.type || 'shelf',
-                  quantity_on_hand: qty,
-                  reorder_level: reorderLevel,
-                  cost_moving_average: baseCost,
-                  cost_fifo: costFifo,
-                  cost_last_purchase: costLastPurchase,
-                  cost_standard: costStandard,
-                  retail_price: retail,
-                  currency: store.currency,
-                  last_received_date: lastReceived
-                });
+                  storage_location_id: inv.storage_location_id,
+                  storage_location_name: locName,
+                  storage_location_code: locCode,
+                  quantity_on_hand: qoh,
+                  quantity_available: qAvail,
+                  quantity_allocated: qAlloc,
+                  reorder_level: reorder,
+                  cost_valuation: Number((qoh * unitCost).toFixed(2))
+                };
+              });
+
+              // Reorder level for product
+              const defaultReorder = invArray.length > 0 && invArray[0].reorder_level !== undefined && invArray[0].reorder_level !== null
+                ? parseFloat(String(invArray[0].reorder_level))
+                : (parseFloat(String(p.reorder_level || 20)) || 20);
+              const isLowStock = p.is_low_stock !== undefined ? Boolean(p.is_low_stock) : (totalQty < 20);
+
+              mappedProducts.push({
+                id: itemCounter++,
+                product_id: p.id || p.product_id || idx + 1,
+                sku,
+                barcode,
+                name,
+                category: catName,
+                brand,
+                uom,
+                store_id: 0,
+                store_name: 'All Stores (Consolidated)',
+                storage_location_id: 0,
+                storage_location_name: `${storeBreakdowns.length} Stores Tracked`,
+                storage_location_code: 'ALL-LOC',
+                storage_location_type: 'bulk',
+                quantity_on_hand: totalQty,
+                available_stock: totalAvailable,
+                quantity_available: totalAvailable,
+                reorder_level: defaultReorder,
+                unit_cost: unitCost,
+                retail_price: retailPrice,
+                currency: 'SAR',
+                last_received_date: lastReceived,
+                is_low_stock: isLowStock,
+                store_breakdowns: storeBreakdowns
               });
             } else {
-              // Master catalog product without pre-split inventory:
-              // Allocate across stores
-              storesToUse.forEach((store, sIdx) => {
-                const storeLocs = locs.filter((l) => l.store_id === store.id);
-                const loc = storeLocs[idx % (storeLocs.length || 1)] || locs[0];
-                const baseQty = parseFloat(String(p.quantity_on_hand ?? p.quantity_available ?? p.stock ?? ((idx * 13 + 17) % 85 + 5)));
-                const storeFactor = sIdx === 0 ? 1.8 : sIdx === 1 ? 1.2 : 0.6;
-                let qty = Math.round(baseQty * storeFactor);
+              // ── Single Store Scope ──
+              const currentStoreObj = storesToUse.find((s) => s.id === storeId) || storesToUse[0];
+              const matchingInvs = invArray.filter((inv: any) => !storeId || storeId === 'all' || inv.store_id === storeId);
+              const targetInvs = matchingInvs.length > 0 ? matchingInvs : invArray;
 
-                if (idx % 11 === 0 && sIdx === 1) qty = 4; // Low stock
-                if (idx % 13 === 0 && sIdx === 2) qty = 0; // Out of stock
+              if (targetInvs.length > 0) {
+                targetInvs.forEach((inv: any) => {
+                  const locId = inv.storage_location_id;
+                  const locName = inv.storage_location_name || 'Main Storage';
+                  const locCode = inv.storage_location_code || 'LOC-01';
+                  const qty = Math.max(0, parseFloat(String(inv.quantity_on_hand ?? inv.quantity_available ?? 0)));
+                  const avail = inv.quantity_available !== null && inv.quantity_available !== undefined
+                    ? Math.max(0, parseFloat(String(inv.quantity_available)))
+                    : (p.available_stock !== null && p.available_stock !== undefined ? Math.max(0, parseFloat(String(p.available_stock))) : qty);
+                  const reorderLevel = inv.reorder_level !== null && inv.reorder_level !== undefined
+                    ? parseFloat(String(inv.reorder_level))
+                    : (parseFloat(String(p.reorder_level || 20)) || 20);
+                  const isLowStock = p.is_low_stock !== undefined ? Boolean(p.is_low_stock) : (qty < reorderLevel);
+
+                  mappedProducts.push({
+                    id: itemCounter++,
+                    product_id: p.id || p.product_id || idx + 1,
+                    sku,
+                    barcode,
+                    name,
+                    category: catName,
+                    brand,
+                    uom,
+                    store_id: currentStoreObj?.id || inv.store_id || 1,
+                    store_name: currentStoreObj?.name || 'Selected Store',
+                    storage_location_id: locId || 1,
+                    storage_location_name: locName,
+                    storage_location_code: locCode,
+                    storage_location_type: 'shelf',
+                    quantity_on_hand: qty,
+                    available_stock: avail,
+                    quantity_available: avail,
+                    reorder_level: reorderLevel,
+                    unit_cost: unitCost,
+                    retail_price: retailPrice,
+                    currency: currentStoreObj?.currency || 'SAR',
+                    last_received_date: lastReceived,
+                    is_low_stock: isLowStock
+                  });
+                });
+              } else {
+                const qty = Math.max(0, parseFloat(String(p.quantity_on_hand ?? p.available_stock ?? 0)));
+                const avail = p.available_stock !== null && p.available_stock !== undefined
+                  ? Math.max(0, parseFloat(String(p.available_stock)))
+                  : (p.quantity_available !== null && p.quantity_available !== undefined ? Math.max(0, parseFloat(String(p.quantity_available))) : qty);
+                const reorderLevel = parseFloat(String(p.reorder_level || 20)) || 20;
+                const isLowStock = p.is_low_stock !== undefined ? Boolean(p.is_low_stock) : (qty < reorderLevel);
 
                 mappedProducts.push({
                   id: itemCounter++,
@@ -1066,26 +1130,26 @@ export class StockValuationComponent implements OnInit {
                   sku,
                   barcode,
                   name,
-                  category,
+                  category: catName,
                   brand,
                   uom,
-                  store_id: store.id,
-                  store_name: store.name,
-                  storage_location_id: loc?.id || 1,
-                  storage_location_name: loc?.name || 'Main Shelf',
-                  storage_location_code: loc?.code || 'MS-01',
-                  storage_location_type: loc?.type || 'shelf',
+                  store_id: currentStoreObj?.id || 1,
+                  store_name: currentStoreObj?.name || 'Selected Store',
+                  storage_location_id: 1,
+                  storage_location_name: 'Main Storage',
+                  storage_location_code: 'LOC-01',
+                  storage_location_type: 'shelf',
                   quantity_on_hand: qty,
+                  available_stock: avail,
+                  quantity_available: avail,
                   reorder_level: reorderLevel,
-                  cost_moving_average: baseCost,
-                  cost_fifo: costFifo,
-                  cost_last_purchase: costLastPurchase,
-                  cost_standard: costStandard,
-                  retail_price: retail,
-                  currency: store.currency,
-                  last_received_date: lastReceived
+                  unit_cost: unitCost,
+                  retail_price: retailPrice,
+                  currency: currentStoreObj?.currency || 'SAR',
+                  last_received_date: lastReceived,
+                  is_low_stock: isLowStock
                 });
-              });
+              }
             }
           });
 
@@ -1093,52 +1157,24 @@ export class StockValuationComponent implements OnInit {
           this.isPageLoading.set(false);
           this.isLoading.set(false);
         } else {
-          // If master-catalog returned empty on first load, fall back to POS endpoint or seed data
-          if (this.rawProducts().length === 0) {
-            this.fallbackToPosOrMock(storesToUse);
-          } else {
-            this.isPageLoading.set(false);
-            this.isLoading.set(false);
+          // If empty result for search or filter
+          this.rawProducts.set([]);
+          if (isSearching) {
+            this.totalProductsCount.set(0);
           }
+          this.isPageLoading.set(false);
+          this.isLoading.set(false);
         }
       },
       error: (err) => {
-        // If search endpoint failed, attempt fallback to main catalog without search query
-        if (query) {
-          let retryParams = new HttpParams()
-            .set('limit', String(limit))
-            .set('offset', String(offset))
-            .set('page', String(page));
-          if (orgId && orgId > 0) retryParams = retryParams.set('organization_id', String(orgId));
-
-          this.http.get<any>(`${this.apiUrl}/api/products/master-catalog`, { params: retryParams }).subscribe({
-            next: (res) => {
-              const total = this.extractTotal(res);
-              if (total && total > 0) this.totalProductsCount.set(total);
-              const items = this.extractCatalogItems(res);
-              if (items.length > 0) {
-                this.isPageLoading.set(false);
-                this.isLoading.set(false);
-              } else {
-                this.isPageLoading.set(false);
-                this.isLoading.set(false);
-              }
-            },
-            error: () => {
-              if (this.rawProducts().length === 0) this.fallbackToPosOrMock(storesToUse);
-              this.isPageLoading.set(false);
-              this.isLoading.set(false);
-            }
-          });
-        } else {
-          console.warn('GET /api/products/master-catalog returned error, falling back:', err);
-          if (this.rawProducts().length === 0) {
-            this.fallbackToPosOrMock(storesToUse);
-          } else {
-            this.isPageLoading.set(false);
-            this.isLoading.set(false);
-          }
+        this.isSearchLoading.set(false);
+        console.warn(`GET ${endpoint} returned error:`, err);
+        this.rawProducts.set([]);
+        if (isSearching) {
+          this.totalProductsCount.set(0);
         }
+        this.isPageLoading.set(false);
+        this.isLoading.set(false);
       }
     });
   }
@@ -1187,213 +1223,50 @@ export class StockValuationComponent implements OnInit {
     return [];
   }
 
-  private fallbackToPosOrMock(storesList: StoreItem[]): void {
-    const primaryStore = storesList[0];
-    this.http.get<any>(`${this.apiUrl}/api/pos/stores/${primaryStore.id}/products?limit=100`).subscribe({
-      next: (res) => {
-        const prodData = res?.data || res;
-        if (Array.isArray(prodData) && prodData.length > 0) {
-          const locs = this.storageLocations();
-          const mappedProducts: ValuationProduct[] = [];
+  // ── Inventory Totals API (GET /api/inventory-stock/totals) ────────────
+  private requestTotals(storeId: number, locationId: number) {
+    const orgId = this.authService.getOrganizationId();
+    const tenantId = localStorage.getItem('last_cloned_tenant') || localStorage.getItem('tenantId') || 'qitaf';
 
-          prodData.forEach((p: any, idx: number) => {
-            const loc = locs.find((l) => l.store_id === primaryStore.id) || locs[0];
-            const baseCost = parseFloat(p.cost_price || p.unit_cost || p.effective_price || 25);
-            const retail = parseFloat(p.retail_price || p.effective_price || baseCost * 1.35);
-            const qty = parseFloat(p.quantity_on_hand || p.stock || (idx % 5 === 0 ? 0 : (idx + 1) * 12));
-
-            const sku = this.extractString(p.sku || p.code, `SKU-${1000 + idx}`);
-            const barcode = this.extractBarcode(p, sku);
-            const name = this.extractString(p.name || p.product_name, `Product Item ${idx + 1}`);
-            const category = this.extractString(p.category || p.category_name, (idx % 3 === 0 ? 'Beverages' : idx % 3 === 1 ? 'Dairy & Frozen' : 'Pantry & Dry Goods'));
-            const brand = this.extractString(p.brand_name || p.brand, 'Standard Brand');
-            const uom = this.extractString(p.uom_name || p.uom, 'PCS');
-            const reorderLevel = parseFloat(String(p.reorder_level || p.min_stock_level || 15)) || 15;
-            const lastReceived = this.extractString(p.last_received_date || p.created_at, new Date(Date.now() - (idx * 86400000 * 3)).toISOString().split('T')[0]);
-
-            mappedProducts.push({
-              id: p.id || idx + 1,
-              product_id: p.product_id || p.id || idx + 1,
-              sku,
-              barcode,
-              name,
-              category,
-              brand,
-              uom,
-              store_id: primaryStore.id,
-              store_name: primaryStore.name,
-              storage_location_id: loc?.id || 1,
-              storage_location_name: loc?.name || 'Main Shelf',
-              storage_location_code: loc?.code || 'MS-01',
-              storage_location_type: loc?.type || 'shelf',
-              quantity_on_hand: qty,
-              reorder_level: reorderLevel,
-              cost_moving_average: baseCost,
-              cost_fifo: Number((baseCost * 0.96).toFixed(2)),
-              cost_last_purchase: Number((baseCost * 1.05).toFixed(2)),
-              cost_standard: Number((baseCost * 1.02).toFixed(2)),
-              retail_price: retail,
-              currency: primaryStore.currency,
-              last_received_date: lastReceived
-            });
-          });
-
-          this.rawProducts.set(mappedProducts);
-          this.isLoading.set(false);
-        } else {
-          this.seedFallbackMockData();
-          this.isLoading.set(false);
-        }
-      },
-      error: () => {
-        this.seedFallbackMockData();
-        this.isLoading.set(false);
+    let params = new HttpParams()
+      .set('organization_id', String(orgId && orgId > 0 ? orgId : 1))
+      .set('price_list_id', '1');
+    if (storeId > 0) {
+      params = params.set('store_id', String(storeId));
+      if (locationId > 0) {
+        params = params.set('storage_location_id', String(locationId));
       }
-    });
-  }
-
-  // ── High-Fidelity Enterprise Mock Data Seeder ────────────────────────
-  private seedFallbackMockData(): void {
-    const mockStores: StoreItem[] = [
-      { id: 101, name: 'Main Central Warehouse', code: 'WH-MAIN', store_type: 'Central Distribution', city: 'Riyadh', currency: 'SAR' },
-      { id: 102, name: 'Olaya Hypermarket Flagship', code: 'RET-01', store_type: 'Supermarket', city: 'Riyadh', currency: 'SAR' },
-      { id: 103, name: 'Red Sea Mall Branch', code: 'RET-02', store_type: 'Retail Store', city: 'Jeddah', currency: 'SAR' },
-      { id: 104, name: 'Corniche Express Outlet', code: 'RET-03', store_type: 'Express Mart', city: 'Al Khobar', currency: 'SAR' }
-    ];
-
-    const mockLocations: StorageLocationItem[] = [
-      // Store 101 - Central Warehouse
-      { id: 201, store_id: 101, name: 'Bulk Pallet Racks A1-A8', code: 'WH-A1', type: 'warehouse', is_active: true, capacity_description: 'High Bay Pallet Racking' },
-      { id: 202, store_id: 101, name: 'Cold Storage Room (2°C-4°C)', code: 'COLD-01', type: 'cold_storage', is_active: true, capacity_description: 'Dairy & Fresh Temperature Controlled' },
-      { id: 203, store_id: 101, name: 'Dry Goods Aisle B', code: 'DRY-B', type: 'bulk', is_active: true, capacity_description: 'Fast-moving ambient grocery' },
-      { id: 204, store_id: 101, name: 'Quarantine & Inspection Area', code: 'QUAR-01', type: 'quarantine', is_active: true, capacity_description: 'QA Hold and Returned Batches' },
-
-      // Store 102 - Olaya Flagship
-      { id: 205, store_id: 102, name: 'Sales Floor - Aisle 1 (Dairy)', code: 'FLR-D1', type: 'sales_floor', is_active: true, capacity_description: 'Front Showcase Chillers' },
-      { id: 206, store_id: 102, name: 'Sales Floor - Aisle 4 (Beverages)', code: 'FLR-B4', type: 'sales_floor', is_active: true, capacity_description: 'Retail Shelving' },
-      { id: 207, store_id: 102, name: 'Backstore Reserve Storage', code: 'RES-01', type: 'shelf', is_active: true, capacity_description: 'Daily replenishment buffer' },
-
-      // Store 103 - Red Sea Mall
-      { id: 208, store_id: 103, name: 'Front Gondola Shelving', code: 'GON-01', type: 'sales_floor', is_active: true, capacity_description: 'Customer display' },
-      { id: 209, store_id: 103, name: 'Stockroom Mezzanine', code: 'MEZ-01', type: 'shelf', is_active: true, capacity_description: 'Secondary reserve' },
-
-      // Store 104 - Corniche Express
-      { id: 210, store_id: 104, name: 'Compact Coolers & Shelves', code: 'EXP-01', type: 'sales_floor', is_active: true, capacity_description: 'Retail floor racks' }
-    ];
-
-    const catalog = [
-      { sku: 'BEV-001', barcode: '628100101001', name: 'Almarai Fresh Milk Full Fat 1L', category: 'Dairy & Chilled', brand: 'Almarai', uom: 'BTL', cost: 4.25, retail: 6.00, reorder: 50 },
-      { sku: 'BEV-002', barcode: '628100101002', name: 'Nadec Greek Yogurt Strawberry 160g', category: 'Dairy & Chilled', brand: 'Nadec', uom: 'CUP', cost: 2.80, retail: 4.50, reorder: 30 },
-      { sku: 'BEV-003', barcode: '628100101003', name: 'Pepsi Regular Can 330ml x 24', category: 'Beverages', brand: 'PepsiCo', uom: 'CTN', cost: 46.50, retail: 62.00, reorder: 20 },
-      { sku: 'BEV-004', barcode: '628100101004', name: 'Aquafina Bottled Water 330ml x 40', category: 'Beverages', brand: 'Aquafina', uom: 'CTN', cost: 12.00, retail: 18.00, reorder: 40 },
-      { sku: 'GRC-005', barcode: '628100101005', name: 'Al Walimah Basmati Rice 10kg', category: 'Pantry & Grains', brand: 'Al Walimah', uom: 'BAG', cost: 72.00, retail: 94.50, reorder: 15 },
-      { sku: 'GRC-006', barcode: '628100101006', name: 'Afia Pure Corn Oil 1.5L x 2', category: 'Pantry & Grains', brand: 'Afia', uom: 'PAK', cost: 29.50, retail: 38.00, reorder: 25 },
-      { sku: 'BAK-007', barcode: '628100101007', name: 'Lusine Sliced White Bread 600g', category: 'Bakery', brand: 'Lusine', uom: 'PCS', cost: 3.50, retail: 5.00, reorder: 20 },
-      { sku: 'BAK-008', barcode: '628100101008', name: '7Days Chocolate Croissant 55g x 6', category: 'Bakery', brand: '7Days', uom: 'PAK', cost: 7.20, retail: 10.50, reorder: 18 },
-      { sku: 'COF-009', barcode: '628100101009', name: 'Nescafe Gold Instant Coffee 200g', category: 'Beverages', brand: 'Nestle', uom: 'JAR', cost: 38.00, retail: 52.00, reorder: 12 },
-      { sku: 'SNK-010', barcode: '628100101010', name: 'Lays Potato Chips Salt 160g', category: 'Snacks & Confectionery', brand: 'Lays', uom: 'BAG', cost: 5.10, retail: 7.50, reorder: 35 },
-      { sku: 'HSE-011', barcode: '628100101011', name: 'Ariel Automatic Powder Laundry Detergent 5kg', category: 'Household Care', brand: 'Ariel', uom: 'BAG', cost: 54.00, retail: 74.00, reorder: 10 },
-      { sku: 'HSE-012', barcode: '628100101012', name: 'Fairy Lemon Dishwashing Liquid 1L', category: 'Household Care', brand: 'Fairy', uom: 'BTL', cost: 11.50, retail: 16.50, reorder: 20 },
-      { sku: 'PRD-013', barcode: '628100101013', name: 'Saudi Fresh Tomatoes Box 4kg', category: 'Fresh Produce', brand: 'Local Farm', uom: 'BOX', cost: 14.00, retail: 22.00, reorder: 12 },
-      { sku: 'PRD-014', barcode: '628100101014', name: 'Al Qassim Fresh Dates Sukari 1kg', category: 'Fresh Produce', brand: 'Al Qassim', uom: 'BOX', cost: 22.00, retail: 35.00, reorder: 15 },
-      { sku: 'FZ-015', barcode: '628100101015', name: 'Sadia Frozen Chicken Breast 2.5kg', category: 'Meat & Poultry', brand: 'Sadia', uom: 'BAG', cost: 42.00, retail: 58.00, reorder: 16 }
-    ];
-
-    const mockProducts: ValuationProduct[] = [];
-    let itemId = 1;
-
-    for (const store of mockStores) {
-      const storeLocations = mockLocations.filter((l) => l.store_id === store.id);
-
-      catalog.forEach((catItem, idx) => {
-        // Distribute items across store's locations
-        const loc = storeLocations[idx % storeLocations.length];
-
-        // Variation factor per store (Warehouse holds large volume, express holds fewer)
-        const volumeFactor = store.id === 101 ? 3.5 : store.id === 102 ? 1.5 : store.id === 103 ? 1.0 : 0.4;
-        let qty = Math.round(((idx * 17 + 25) % 95 + 10) * volumeFactor);
-
-        // Simulate aging variance across items
-        let receiveDaysAgo = (idx * 14) % 220;
-        if (idx === 10) receiveDaysAgo = 215; // >180 days -> Dead stock
-        if (idx === 8) receiveDaysAgo = 110;  // 61-180 days -> Slow moving
-        if (idx === 0) receiveDaysAgo = 6;    // Fresh
-
-        // Perishable expiry simulation
-        let expiryDate: string | undefined = undefined;
-        if (idx === 0) expiryDate = new Date(Date.now() + 86400000 * 8).toISOString().split('T')[0]; // Near expiry (<30d)
-        if (idx === 14) expiryDate = new Date(Date.now() + 86400000 * 22).toISOString().split('T')[0];
-
-        // Intentionally create low stock, negative stock, or anomaly items for testing
-        if (idx === 3 && store.id === 102) qty = 4; // Low stock
-        if (idx === 7 && store.id === 103) qty = 0; // Out of stock
-        if (idx === 0 && store.id === 101) qty = 480; // Overstock
-        if (idx === 12 && store.id === 104) qty = -2; // Negative stock anomaly!
-
-        let movingAvg = catItem.cost;
-        let retailPrice = catItem.retail;
-        if (idx === 4 && store.id === 104) {
-          retailPrice = 68.00;
-          movingAvg = 72.00; // Negative margin anomaly (cost > retail)
-        }
-
-        const fifo = Number((movingAvg * 0.97).toFixed(2));
-        const lastPurchase = Number((movingAvg * 1.06).toFixed(2));
-        const standardCost = Number((movingAvg * 1.02).toFixed(2));
-
-        mockProducts.push({
-          id: itemId++,
-          product_id: 5000 + idx,
-          sku: catItem.sku,
-          barcode: catItem.barcode,
-          name: catItem.name,
-          category: catItem.category,
-          brand: catItem.brand,
-          uom: catItem.uom,
-          store_id: store.id,
-          store_name: store.name,
-          storage_location_id: loc.id,
-          storage_location_name: loc.name,
-          storage_location_code: loc.code,
-          storage_location_type: loc.type,
-          quantity_on_hand: qty,
-          reorder_level: catItem.reorder,
-          cost_moving_average: movingAvg,
-          cost_fifo: fifo,
-          cost_last_purchase: lastPurchase,
-          cost_standard: standardCost,
-          retail_price: retailPrice,
-          currency: store.currency,
-          last_received_date: new Date(Date.now() - (receiveDaysAgo * 86400000)).toISOString().split('T')[0],
-          expiry_date: expiryDate
-        });
-      });
     }
 
-    this.stores.set(mockStores);
-    this.storageLocations.set(mockLocations);
-    this.rawProducts.set(mockProducts);
-    this.totalProductsCount.set(mockProducts.length);
-  }
-
-  private seedStorageLocationsForStores(storesList: StoreItem[]): void {
-    const locs: StorageLocationItem[] = [];
-    let idCounter = 1;
-    for (const store of storesList) {
-      locs.push(
-        { id: idCounter++, store_id: store.id, name: 'Main Retail Floor Racks', code: `FLR-${store.id}`, type: 'sales_floor', is_active: true },
-        { id: idCounter++, store_id: store.id, name: 'Backstore Reserve Storage', code: `RES-${store.id}`, type: 'shelf', is_active: true },
-        { id: idCounter++, store_id: store.id, name: 'Cold Storage Room', code: `COLD-${store.id}`, type: 'cold_storage', is_active: true }
+    return this.http
+      .get<{ data?: InventoryTotals } & Partial<InventoryTotals>>(`${this.apiUrl}/api/inventory-stock/totals`, {
+        params,
+        headers: new HttpHeaders({ 'x-tenant-id': tenantId })
+      })
+      .pipe(
+        map((res) => (res?.data ?? res) as InventoryTotals),
+        catchError(() => of(null))
       );
-    }
-    this.storageLocations.set(locs);
+  }
+
+  private fetchScopeTotals(scope: ValuationScope, storeId: number | 'all', locationId: number | 'all'): void {
+    const sid = scope === 'single_store' && storeId !== 'all' ? storeId : 0;
+    const lid = sid > 0 && locationId !== 'all' ? locationId : 0;
+
+    this.isTotalsLoading.set(true);
+    this.requestTotals(sid, lid).subscribe((totals) => {
+      this.scopeTotals.set(totals);
+      if (sid > 0 && lid === 0) {
+        this.storeLevelTotals.set(totals);
+      }
+      this.isTotalsLoading.set(false);
+    });
   }
 
   // ── Reporting & Export Features ──────────────────────────────────────
   exportToExcel(): void {
     const items = this.filteredProducts();
     const kpi = this.kpiSummary();
-    const method = this.valuationMethod();
     const scope = this.scopeMode();
     const store = this.currentStore();
 
@@ -1410,10 +1283,9 @@ export class StockValuationComponent implements OnInit {
       'Location Type': p.storage_location_type,
       'UOM': p.uom,
       'On-Hand Qty': p.quantity_on_hand,
+      'Available Qty': p.available_stock,
       'Aging Status': p.aging_bucket.toUpperCase(),
       'Days in Stock': p.aging_days,
-      'Fiscal Anomalies': p.anomalies.join(', ').toUpperCase() || 'NONE',
-      'Valuation Method': method.toUpperCase(),
       'Unit Cost (SAR)': p.effective_unit_cost,
       'Unit Retail (SAR)': p.retail_price,
       'Total Cost Valuation (SAR)': p.total_cost_valuation,
@@ -1428,7 +1300,6 @@ export class StockValuationComponent implements OnInit {
     // Sheet 2: Executive Summary
     const summaryRows = [
       { Metric: 'Valuation Scope', Value: scope === 'all_stores' ? 'All Stores (Consolidated)' : `Single Store (${store?.name || 'Selected'})` },
-      { Metric: 'Cost Valuation Method', Value: method.toUpperCase() },
       { Metric: 'Generated Date', Value: new Date().toLocaleString() },
       { Metric: 'Total Capital Valuation (Cost)', Value: kpi.totalCostValuation.toFixed(2) },
       { Metric: 'Total Retail Valuation', Value: kpi.totalRetailValuation.toFixed(2) },
@@ -1450,7 +1321,7 @@ export class StockValuationComponent implements OnInit {
     XLSX.utils.book_append_sheet(wb, wsItems, 'Stock Valuation Details');
 
     const dateStamp = new Date().toISOString().slice(0, 10);
-    const filename = `Stock_Valuation_${scope}_${method}_${dateStamp}.xlsx`;
+    const filename = `Stock_Valuation_${scope}_${dateStamp}.xlsx`;
     XLSX.writeFile(wb, filename);
 
     this.toastyService.success('Valuation Excel report exported successfully');
@@ -1459,7 +1330,7 @@ export class StockValuationComponent implements OnInit {
   exportToCsv(): void {
     const items = this.filteredProducts();
     const headers = [
-      'SKU', 'Product Name', 'Store', 'Storage Location', 'Quantity On Hand', 'Unit Cost', 'Unit Retail', 'Total Cost Value', 'Total Retail Value', 'Margin %', 'Status'
+      'SKU', 'Product Name', 'Store', 'Storage Location', 'Quantity On Hand', 'Quantity Available', 'Unit Cost', 'Unit Retail', 'Total Cost Value', 'Total Retail Value', 'Margin %', 'Status'
     ];
 
     const rows = items.map((p) => [
@@ -1468,6 +1339,7 @@ export class StockValuationComponent implements OnInit {
       `"${p.store_name}"`,
       `"${p.storage_location_name}"`,
       p.quantity_on_hand,
+      p.available_stock,
       p.effective_unit_cost.toFixed(2),
       p.retail_price.toFixed(2),
       p.total_cost_valuation.toFixed(2),
@@ -1489,19 +1361,6 @@ export class StockValuationComponent implements OnInit {
 
   printReport(): void {
     window.print();
-  }
-
-  getMethodLabel(method: ValuationMethod): string {
-    switch (method) {
-      case 'moving_average':
-        return 'Moving Average Cost (AVCO)';
-      case 'fifo':
-        return 'First-In, First-Out (FIFO)';
-      case 'last_purchase':
-        return 'Last Purchase Price (LPP)';
-      case 'standard':
-        return 'Standard / Base Cost';
-    }
   }
 
   getLocationTypeBadgeClass(type: string): string {
@@ -1536,20 +1395,89 @@ export class StockValuationComponent implements OnInit {
     return fallback;
   }
 
+  private extractPricing(p: any): { unitCost: number; retailPrice: number } {
+    let retailPrice = 0;
+    let unitCost = 0;
+
+    if (Array.isArray(p.prices) && p.prices.length > 0) {
+      // 1. Retail Price (RETAIL_SAR or price_list_name includes retail)
+      const retailObj =
+        p.prices.find((pr: any) =>
+          pr.price_list_code === 'RETAIL_SAR' ||
+          (pr.price_list_name && pr.price_list_name.toLowerCase().includes('retail'))
+        ) ||
+        p.prices.find((pr: any) => parseFloat(String(pr.price)) > 0) ||
+        p.prices[0];
+
+      if (retailObj && parseFloat(String(retailObj.price)) > 0) {
+        retailPrice = parseFloat(String(retailObj.price));
+      }
+
+      // 2. Wholesale / Purchase Cost (WHOLESALE_SAR, PURCHASE, or wholesale in name)
+      const costObj = p.prices.find((pr: any) =>
+        pr.price_list_code === 'WHOLESALE_SAR' ||
+        (pr.price_list_code && pr.price_list_code.toLowerCase().includes('purchase')) ||
+        (pr.price_list_name && pr.price_list_name.toLowerCase().includes('wholesale')) ||
+        (pr.price_list_name && pr.price_list_name.toLowerCase().includes('purchase'))
+      );
+
+      if (costObj && parseFloat(String(costObj.price)) > 0) {
+        unitCost = parseFloat(String(costObj.price));
+      }
+    }
+
+    // Direct fallbacks if prices array did not provide cost/retail
+    if (unitCost <= 0) {
+      const rawCost =
+        p.cost_price ??
+        p.unit_cost ??
+        p.cost ??
+        p.average_cost ??
+        p.standard_cost ??
+        p.effective_price;
+      if (rawCost !== undefined && rawCost !== null && !isNaN(parseFloat(String(rawCost)))) {
+        unitCost = parseFloat(String(rawCost));
+      } else if (retailPrice > 0) {
+        unitCost = Number((retailPrice * 0.70).toFixed(2)); // Standard 30% margin fallback
+      } else {
+        unitCost = 15.00;
+      }
+    }
+
+    if (retailPrice <= 0) {
+      const rawRetail =
+        p.retail_price ??
+        p.price ??
+        p.selling_price ??
+        p.effective_price;
+      if (rawRetail !== undefined && rawRetail !== null && !isNaN(parseFloat(String(rawRetail)))) {
+        retailPrice = parseFloat(String(rawRetail));
+      } else {
+        retailPrice = Number((unitCost * 1.35).toFixed(2));
+      }
+    }
+
+    return {
+      unitCost: Math.max(0.01, unitCost),
+      retailPrice: Math.max(0.01, retailPrice)
+    };
+  }
+
   private extractBarcode(p: any, skuFallback: string): string {
     if (!p) return skuFallback;
+    if (Array.isArray(p.barcodes) && p.barcodes.length > 0) {
+      const primary = p.barcodes.find((b: any) => b && b.is_primary === true);
+      const target = primary || p.barcodes[0];
+      if (typeof target === 'string' && target.trim()) return target.trim();
+      if (typeof target === 'number') return String(target).trim();
+      if (typeof target === 'object' && target !== null) {
+        const nested = this.extractString(target.barcode || target.code || target.value);
+        if (nested) return nested;
+      }
+    }
     if (p.barcode) {
       const bStr = this.extractString(p.barcode);
       if (bStr) return bStr;
-    }
-    if (Array.isArray(p.barcodes) && p.barcodes.length > 0) {
-      const first = p.barcodes[0];
-      if (typeof first === 'string' && first.trim()) return first.trim();
-      if (typeof first === 'number') return String(first).trim();
-      if (typeof first === 'object' && first !== null) {
-        const nested = this.extractString(first.barcode || first.code || first.value);
-        if (nested) return nested;
-      }
     }
     if (Array.isArray(p.package_n_price) && p.package_n_price.length > 0) {
       const pkg = p.package_n_price[0];
