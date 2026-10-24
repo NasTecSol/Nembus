@@ -69,3 +69,40 @@ export function StartDatabase(arg1, arg2, arg3, arg4) {
 export function StartSyncService(arg1) {
   return window['go']['main']['App']['StartSyncService'](arg1);
 }
+
+export function GeideaConfigure(arg1) {
+  return window['go']['main']['App']['GeideaConfigure'](arg1);
+}
+
+export function GeideaCheckStatus() {
+  return window['go']['main']['App']['GeideaCheckStatus']();
+}
+
+export function GeideaPurchase(arg1) {
+  return window['go']['main']['App']['GeideaPurchase'](arg1);
+}
+
+export function GeideaRefund(arg1) {
+  return window['go']['main']['App']['GeideaRefund'](arg1);
+}
+
+export function GeideaReconcile() {
+  return window['go']['main']['App']['GeideaReconcile']();
+}
+
+export function GeideaCancel() {
+  return window['go']['main']['App']['GeideaCancel']();
+}
+
+export function GeideaRepeatLast() {
+  return window['go']['main']['App']['GeideaRepeatLast']();
+}
+
+export function StartGeideaPayment(arg1, arg2, arg3) {
+  return window['go']['main']['App']['StartGeideaPayment'](arg1, arg2, arg3);
+}
+
+export function PrintMadaReceipt(arg1, arg2) {
+  return window['go']['main']['App']['PrintMadaReceipt'](arg1, arg2);
+}
+

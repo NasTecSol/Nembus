@@ -348,6 +348,73 @@
                   </button>
                 </div>
               </div>
+
+              <!-- Geidea / SAMA EFT Terminal Config -->
+              <div class="mt-4 border-t border-slate-200 pt-4">
+                <div class="flex items-center justify-between mb-3">
+                  <div class="flex items-center gap-2">
+                    <i class="fas fa-credit-card text-primary text-sm"></i>
+                    <span class="text-xs font-bold text-slate-700">Attach Geidea / SAMA EFT Payment Terminal</span>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" [(ngModel)]="newPOSTerminal.has_eft" name="has_eft" class="sr-only peer">
+                    <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                  </label>
+                </div>
+
+                <div *ngIf="newPOSTerminal.has_eft" class="bg-blue-50/50 rounded-xl p-4 border border-blue-100 space-y-3">
+                  <div class="flex gap-4">
+                    <label class="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700">
+                      <input type="radio" value="network" [(ngModel)]="newPOSTerminal.eft_mode" name="eft_mode" class="text-primary">
+                      <span><i class="fas fa-network-wired mr-1 text-slate-500"></i> Network (TCP Socket)</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700">
+                      <input type="radio" value="serial" [(ngModel)]="newPOSTerminal.eft_mode" name="eft_mode" class="text-primary">
+                      <span><i class="fas fa-microchip mr-1 text-slate-500"></i> Serial / COM Port</span>
+                    </label>
+                  </div>
+
+                  <div *ngIf="newPOSTerminal.eft_mode === 'network'" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="form-group">
+                      <label class="text-[11px] font-semibold text-slate-600">Terminal IP Address</label>
+                      <input class="input general-input text-xs" type="text" [(ngModel)]="newPOSTerminal.eft_ip" name="eft_ip" placeholder="192.168.1.100" />
+                    </div>
+                    <div class="form-group">
+                      <label class="text-[11px] font-semibold text-slate-600">Port (Default 80)</label>
+                      <input class="input general-input text-xs" type="text" [(ngModel)]="newPOSTerminal.eft_port" name="eft_port" placeholder="80" />
+                    </div>
+                  </div>
+
+                  <div *ngIf="newPOSTerminal.eft_mode === 'serial'" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="form-group">
+                      <label class="text-[11px] font-semibold text-slate-600">COM Port</label>
+                      <input class="input general-input text-xs" type="text" [(ngModel)]="newPOSTerminal.eft_serial_port" name="eft_serial_port" placeholder="COM1" />
+                    </div>
+                    <div class="form-group">
+                      <label class="text-[11px] font-semibold text-slate-600">Baud Rate</label>
+                      <select class="input general-input text-xs" [(ngModel)]="newPOSTerminal.eft_baud_rate" name="eft_baud_rate">
+                        <option [value]="9600">9600</option>
+                        <option [value]="19200">19200</option>
+                        <option [value]="38400">38400</option>
+                        <option [value]="57600">57600</option>
+                        <option [value]="115200">115200</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="form-group">
+                      <label class="text-[11px] font-semibold text-slate-600">Terminal ID (TID)</label>
+                      <input class="input general-input text-xs" type="text" [(ngModel)]="newPOSTerminal.eft_tid" name="eft_tid" placeholder="e.g. 63450001" />
+                    </div>
+                    <div class="form-group">
+                      <label class="text-[11px] font-semibold text-slate-600">Merchant ID (MID)</label>
+                      <input class="input general-input text-xs" type="text" [(ngModel)]="newPOSTerminal.eft_mid" name="eft_mid" placeholder="e.g. 450109003680" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div class="mt-5 flex justify-end">
                 <button type="button" (click)="addPOSTerminal()" class="btn-add px-6">
                   Add Terminal

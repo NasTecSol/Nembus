@@ -35,3 +35,21 @@ export function SaveDeviceConfig(arg1:string):Promise<string>;
 export function StartDatabase(arg1:string,arg2:string,arg3:string,arg4:number):Promise<string>;
 
 export function StartSyncService(arg1:string):Promise<void>;
+
+export function GeideaConfigure(arg1:any):Promise<string>;
+
+export function GeideaCheckStatus():Promise<boolean>;
+
+export function GeideaPurchase(arg1:any):Promise<any>;
+
+export function GeideaRefund(arg1:any):Promise<any>;
+
+export function GeideaReconcile():Promise<any>;
+
+export function GeideaCancel():Promise<void>;
+
+export function GeideaRepeatLast():Promise<any>;
+
+export function StartGeideaPayment(arg1:number,arg2:number,arg3:string):Promise<string>;
+
+export function PrintMadaReceipt(arg1:any,arg2:any):Promise<void>;

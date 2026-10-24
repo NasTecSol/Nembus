@@ -155,6 +155,164 @@
           </div>
         </div>
 
+        <!-- Integrated Payment Terminal (EFT / Geidea) Section -->
+        <div class="border-t border-gray-100 pt-6">
+          <div class="flex items-center justify-between border-b border-gray-100 pb-3 mb-4">
+            <h3 class="text-sm font-bold text-gray-800 flex items-center gap-2">
+              <i class="fas fa-calculator text-blue-600"></i>
+              <span>Integrated Bank Card Terminal (EFT / Geidea)</span>
+            </h3>
+
+            <!-- Enable/Disable EFT Toggle -->
+            <div class="flex items-center gap-2">
+              <label for="eftEnabled" class="text-xs font-semibold text-gray-600 cursor-pointer">
+                Enable Hardware Terminal
+              </label>
+              <input
+                type="checkbox"
+                id="eftEnabled"
+                [(ngModel)]="eftEnabled"
+                name="eft_enabled"
+                class="accent-primary h-5 w-5 rounded text-primary cursor-pointer"
+              />
+            </div>
+          </div>
+
+          <!-- EFT Configuration Body -->
+          <div *ngIf="eftEnabled" class="bg-blue-50/40 p-5 rounded-2xl border border-blue-100 space-y-5 animate-fade-in">
+            <!-- Connection Mode Selection -->
+            <div class="flex flex-col gap-2">
+              <label class="text-xs font-bold text-gray-700">Communication Mode</label>
+              <div class="flex gap-6">
+                <label class="flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="eft_mode"
+                    value="network"
+                    [(ngModel)]="eftMode"
+                    class="accent-primary cursor-pointer"
+                  />
+                  <span>Network (Ethernet / Wi-Fi TCP/IP)</span>
+                </label>
+                <label class="flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="eft_mode"
+                    value="serial"
+                    [(ngModel)]="eftMode"
+                    class="accent-primary cursor-pointer"
+                  />
+                  <span>Serial (USB / RS-232 COM Cable)</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Network Parameters -->
+            <div *ngIf="eftMode === 'network'" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-semibold text-gray-700">Terminal IP Address <span class="text-red-500">*</span></label>
+                <input
+                  type="text"
+                  [(ngModel)]="eftIp"
+                  name="eft_ip"
+                  placeholder="e.g. 192.168.1.50"
+                  class="input general-input font-mono text-xs"
+                />
+                <p class="text-[11px] text-gray-400">Static IP assigned to the physical Geidea terminal.</p>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-semibold text-gray-700">TCP Port</label>
+                <input
+                  type="text"
+                  [(ngModel)]="eftPort"
+                  name="eft_port"
+                  placeholder="80"
+                  class="input general-input font-mono text-xs"
+                />
+                <p class="text-[11px] text-gray-400">Default Geidea listener port is 80.</p>
+              </div>
+            </div>
+
+            <!-- Serial Parameters -->
+            <div *ngIf="eftMode === 'serial'" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-semibold text-gray-700">Serial COM Port <span class="text-red-500">*</span></label>
+                <input
+                  type="text"
+                  [(ngModel)]="eftSerialPort"
+                  name="eft_serial_port"
+                  placeholder="e.g. COM3"
+                  class="input general-input font-mono text-xs uppercase"
+                />
+                <p class="text-[11px] text-gray-400">Windows COM port shown in Device Manager.</p>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-semibold text-gray-700">Baud Rate</label>
+                <select [(ngModel)]="eftBaudRate" name="eft_baud_rate" class="input general-input text-xs">
+                  <option [ngValue]="38400">38400 (Standard)</option>
+                  <option [ngValue]="19200">19200</option>
+                  <option [ngValue]="9600">9600</option>
+                  <option [ngValue]="115200">115200</option>
+                </select>
+                <p class="text-[11px] text-gray-400">Communication speed configured on terminal.</p>
+              </div>
+            </div>
+
+            <!-- Optional Identifiers & Test Connection Action -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-blue-100/60">
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-semibold text-gray-700">Terminal ID (TID) (Optional)</label>
+                <input
+                  type="text"
+                  [(ngModel)]="eftTid"
+                  name="eft_tid"
+                  placeholder="e.g. 63450001"
+                  class="input general-input font-mono text-xs"
+                />
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-semibold text-gray-700">Merchant ID (MID) (Optional)</label>
+                <input
+                  type="text"
+                  [(ngModel)]="eftMid"
+                  name="eft_mid"
+                  placeholder="e.g. 450109003680"
+                  class="input general-input font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <!-- Test Connection Button & Status Badge -->
+            <div class="flex items-center justify-between pt-2">
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  (click)="testTerminalConnection()"
+                  [disabled]="isTestingConnection"
+                  class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold flex items-center gap-2 shadow-sm transition"
+                >
+                  <i class="fas" [ngClass]="isTestingConnection ? 'fa-spinner fa-spin' : 'fa-plug'"></i>
+                  <span>{{ isTestingConnection ? 'Testing Connection...' : 'Test Hardware Connection' }}</span>
+                </button>
+
+                <!-- Status Indicator -->
+                <span *ngIf="connectionStatus === 'connected'" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span>Connected (Ready)</span>
+                </span>
+
+                <span *ngIf="connectionStatus === 'disconnected'" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">
+                  <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                  <span>Disconnected (Unreachable)</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </form>
     </div>
   </div>

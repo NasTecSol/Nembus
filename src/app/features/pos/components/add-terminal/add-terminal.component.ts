@@ -8,6 +8,7 @@ import { Subscription } from 'rxjs';
 import { StoreService, StoreData } from '../../../../core/services/store.service';
 import { PosTerminalService, PosTerminal } from '../../../../core/services/pos-terminal.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { GeideaPaymentService } from '../../../../core/services/geidea-payment.service';
 import { environment } from '../../../../../environments/environment';
 
 export interface DynamicPaymentOption {
@@ -40,6 +41,19 @@ export class AddTerminalComponent implements OnInit, OnDestroy {
   public deviceId: string = '';
   public isActive: boolean = true;
 
+  // Geidea EFT Terminal Configuration
+  public eftEnabled: boolean = false;
+  public eftProvider: string = 'geidea';
+  public eftMode: 'network' | 'serial' = 'network';
+  public eftIp: string = '192.168.1.50';
+  public eftPort: string = '80';
+  public eftSerialPort: string = 'COM3';
+  public eftBaudRate: number = 38400;
+  public eftTid: string = '';
+  public eftMid: string = '';
+  public isTestingConnection: boolean = false;
+  public connectionStatus: 'unknown' | 'connected' | 'disconnected' = 'unknown';
+
   // Dynamic Store Payment Options
   public availablePaymentOptions: DynamicPaymentOption[] = [];
 
@@ -48,6 +62,7 @@ export class AddTerminalComponent implements OnInit, OnDestroy {
   constructor(
     private storeService: StoreService,
     private posTerminalService: PosTerminalService,
+    private geideaService: GeideaPaymentService,
     private toastyService: ToastyService,
     private http: HttpClient,
     private router: Router,
@@ -137,6 +152,41 @@ export class AddTerminalComponent implements OnInit, OnDestroy {
     }
   }
 
+  /**
+   * Test physical connection to Geidea terminal
+   */
+  async testTerminalConnection(): Promise<void> {
+    this.isTestingConnection = true;
+    this.connectionStatus = 'unknown';
+
+    try {
+      await this.geideaService.configure({
+        mode: this.eftMode,
+        ip: this.eftIp,
+        port: this.eftPort,
+        serial_port: this.eftSerialPort,
+        baud_rate: Number(this.eftBaudRate),
+        terminal_id: this.eftTid,
+        merchant_id: this.eftMid,
+        timeout_seconds: 5
+      });
+
+      const isOnline = await this.geideaService.testConnection();
+      if (isOnline) {
+        this.connectionStatus = 'connected';
+        this.toastyService.success('Geidea Terminal Connected Successfully! الجهاز متصل وجاهز للعمل');
+      } else {
+        this.connectionStatus = 'disconnected';
+        this.toastyService.error('Cannot reach terminal. Check network IP or serial COM cable.');
+      }
+    } catch (err: any) {
+      this.connectionStatus = 'disconnected';
+      this.toastyService.error('Connection test failed: ' + (err.message || err));
+    } finally {
+      this.isTestingConnection = false;
+    }
+  }
+
   async onSubmit(): Promise<void> {
     if (!this.terminalCode.trim()) {
       this.toastyService.warning('Please enter a terminal code');
@@ -165,7 +215,19 @@ export class AddTerminalComponent implements OnInit, OnDestroy {
           enabled: true
         }));
 
-      // Send payment_options under both top-level property and inside metadata
+      const eftConfig = {
+        enabled: this.eftEnabled,
+        provider: this.eftProvider,
+        mode: this.eftMode,
+        ip: this.eftIp,
+        port: this.eftPort,
+        serial_port: this.eftSerialPort,
+        baud_rate: Number(this.eftBaudRate),
+        terminal_id: this.eftTid,
+        merchant_id: this.eftMid
+      };
+
+      // Send payment_options and eft_terminal inside metadata
       const payload: any = {
         store_id: Number(this.storeId),
         terminal_code: this.terminalCode.trim(),
@@ -174,12 +236,29 @@ export class AddTerminalComponent implements OnInit, OnDestroy {
         is_active: this.isActive,
         payment_options: selectedPayments,
         metadata: {
-          payment_options: selectedPayments
+          payment_options: selectedPayments,
+          eft_terminal: eftConfig
         }
       };
 
-      console.log('🔵 Creating POS terminal with dynamic payment options:', payload);
+      console.log('🔵 Creating POS terminal with EFT terminal configuration:', payload);
       await this.posTerminalService.createTerminal(payload);
+
+      // If this terminal has EFT enabled, configure local POS Wails runtime immediately
+      if (this.eftEnabled) {
+        await this.geideaService.configure({
+          mode: this.eftMode,
+          ip: this.eftIp,
+          port: this.eftPort,
+          serial_port: this.eftSerialPort,
+          baud_rate: Number(this.eftBaudRate),
+          terminal_id: this.eftTid,
+          merchant_id: this.eftMid,
+          timeout_seconds: 120
+        });
+        localStorage.setItem('geidea_settings', JSON.stringify(eftConfig));
+      }
+
       this.toastyService.success(`Terminal ${this.terminalCode} created successfully!`);
       this.goBack();
     } catch (error) {

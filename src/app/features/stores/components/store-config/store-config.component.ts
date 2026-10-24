@@ -169,7 +169,15 @@ export class StoreConfigComponent implements OnInit, OnDestroy {
     terminal_name: '',
     device_id: '',
     is_active: true,
-    payment_options: this.availablePaymentOptions.map(po => ({ ...po, enabled: false }))
+    payment_options: this.availablePaymentOptions.map(po => ({ ...po, enabled: false })),
+    has_eft: false,
+    eft_mode: 'network' as 'network' | 'serial',
+    eft_ip: '192.168.1.100',
+    eft_port: '80',
+    eft_serial_port: 'COM1',
+    eft_baud_rate: 9600,
+    eft_tid: '',
+    eft_mid: ''
   };
 
   public newCashier = {
@@ -544,13 +552,26 @@ export class StoreConfigComponent implements OnInit, OnDestroy {
     }
 
     try {
+      const metadata: any = { payment_options: enabledPayments };
+      if (this.newPOSTerminal.has_eft) {
+        metadata.eft_terminal = {
+          mode: this.newPOSTerminal.eft_mode,
+          ip: this.newPOSTerminal.eft_ip,
+          port: this.newPOSTerminal.eft_port,
+          serial_port: this.newPOSTerminal.eft_serial_port,
+          baud_rate: Number(this.newPOSTerminal.eft_baud_rate) || 9600,
+          terminal_id: this.newPOSTerminal.eft_tid,
+          merchant_id: this.newPOSTerminal.eft_mid
+        };
+      }
+
       const payload = {
         terminal_code: this.newPOSTerminal.terminal_code,
         terminal_name: this.newPOSTerminal.terminal_name,
         device_id: this.newPOSTerminal.device_id,
         is_active: this.newPOSTerminal.is_active,
         store_id: this.selectedStore.id,
-        metadata: { payment_options: enabledPayments }
+        metadata: metadata
       };
       const url = `${this.apiUrl}/api/pos/terminals`;
       await this.http.post(url, payload).toPromise();
@@ -561,7 +582,15 @@ export class StoreConfigComponent implements OnInit, OnDestroy {
         terminal_name: '',
         device_id: '',
         is_active: true,
-        payment_options: this.availablePaymentOptions.map(po => ({ ...po, enabled: false }))
+        payment_options: this.availablePaymentOptions.map(po => ({ ...po, enabled: false })),
+        has_eft: false,
+        eft_mode: 'network' as 'network' | 'serial',
+        eft_ip: '192.168.1.100',
+        eft_port: '80',
+        eft_serial_port: 'COM1',
+        eft_baud_rate: 9600,
+        eft_tid: '',
+        eft_mid: ''
       };
       await this.loadPOSTerminals(this.selectedStore.id);
     } catch (error: any) {

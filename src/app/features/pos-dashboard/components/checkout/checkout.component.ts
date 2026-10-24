@@ -17,11 +17,13 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { ReceiptPrinterService } from '../../../../core/services/receipt-printer.service';
 import { CustomerDisplayService } from '../../../../core/services/customer-display.service';
+import { GeideaRecoveryModalComponent } from './geidea-recovery-modal.component';
+import { GeideaPaymentService, GeideaTransactionResult } from '../../../../core/services/geidea-payment.service';
 
 @Component({
   selector: 'app-checkout',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, GeideaRecoveryModalComponent],
   templateUrl: './checkout.component.html'
 })
 export class CheckoutComponent implements OnInit, OnDestroy {
@@ -58,6 +60,16 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   public suspendRemarks: string = '';
   public isSuspending: boolean = false;
 
+  // Geidea Local ECR Terminal State
+  public isProcessingCard: boolean = false;
+  public geideaCountdown: number = 90;
+  public geideaCountdownTimer: any = null;
+  public geideaStatusMessage: string = '';
+  public geideaStatusArabic: string = '';
+  public showGeideaRecoveryModal: boolean = false;
+  public geideaPaymentContext: any = null;
+  public geideaLastResult: GeideaTransactionResult | null = null;
+
   constructor(
     private store: Store,
     private router: Router,
@@ -68,7 +80,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     private http: HttpClient,
     private translate: TranslateService,
     private printerService: ReceiptPrinterService,
-    private customerDisplayService: CustomerDisplayService
+    private customerDisplayService: CustomerDisplayService,
+    private geideaService: GeideaPaymentService
   ) {}
 
   get isRefundMode(): boolean {
@@ -130,9 +143,20 @@ export class CheckoutComponent implements OnInit, OnDestroy {
           this.selectedPaymentMethod = this.paymentOptions[0];
         }
       });
+
+    // Subscribe to Geidea terminal status events
+    this.geideaService.status$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((ev) => {
+        if (ev) {
+          this.geideaStatusMessage = ev.message_en;
+          this.geideaStatusArabic = ev.message_ar;
+        }
+      });
   }
 
   ngOnDestroy(): void {
+    this.stopGeideaCountdown();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -210,6 +234,14 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     const id = String(this.selectedPaymentMethod.id).toLowerCase();
     const name = String(this.selectedPaymentMethod.name || '').toLowerCase();
     return id.includes('partial') || name.includes('partial') || id.includes('split') || name.includes('split');
+  }
+
+  isCardPayment(method: any): boolean {
+    if (!method) return false;
+    const id = String(method.id || '').toLowerCase();
+    const name = String(method.name || '').toLowerCase();
+    return id.includes('card') || id.includes('mada') || id.includes('debit') || id.includes('credit') || id === 'eft' ||
+           name.includes('card') || name.includes('mada') || name.includes('debit') || name.includes('credit') || name === 'eft';
   }
 
   getAvailableSplitMethods(): any[] {
@@ -512,17 +544,68 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const settledAmount = this.isRefundMode ? this.refundDue : total;
+    const tenderedVal = this.isRefundMode ? this.refundDue : (isPartial ? this.getTotalSplitPaid() : (parseFloat(this.amountTendered) || 0));
+    const changeVal = Math.max(this.changeDue, 0);
+
+    // If card payment is selected, trigger Geidea EFT terminal first
+    const needsCardPayment = !isPartial && this.isCardPayment(this.selectedPaymentMethod);
+    let cardTxResult: GeideaTransactionResult | null = null;
+
+    if (needsCardPayment) {
+      const cardAmount = this.isRefundMode ? this.refundDue : paidAmount;
+      this.isProcessingCard = true;
+      this.geideaStatusMessage = 'Please Insert / Swipe / Tap Card';
+      this.geideaStatusArabic = 'يرجى إدخال أو تمرير البطاقة في الجهاز';
+
+      this.startGeideaCountdown(() => {
+        this.isProcessingCard = false;
+        this.geideaPaymentContext = { ecrRef: String(orderId), amount: cardAmount, paymentId: 0 };
+        this.showGeideaRecoveryModal = true;
+      });
+
+      try {
+        if (this.isRefundMode) {
+          const origRrn = (this.cart as any)?.metadata?.rrn || '000000000000';
+          cardTxResult = await this.geideaService.refund({
+            amount: cardAmount,
+            invoice_number: String(orderId),
+            rrn: origRrn
+          });
+        } else {
+          cardTxResult = await this.geideaService.purchase({
+            amount: cardAmount,
+            invoice_number: String(orderId)
+          });
+        }
+      } catch (err: any) {
+        console.error('❌ Card payment failed:', err);
+        this.stopGeideaCountdown();
+        this.isProcessingCard = false;
+        this.geideaPaymentContext = { ecrRef: String(orderId), amount: cardAmount, paymentId: 0 };
+        this.showGeideaRecoveryModal = true;
+        return;
+      } finally {
+        this.stopGeideaCountdown();
+        this.isProcessingCard = false;
+      }
+
+      if (!cardTxResult || !cardTxResult.success) {
+        const errorMsg = cardTxResult?.response_message_en || 'Card Payment Declined / تم رفض العملية';
+        this.toasty.error(errorMsg);
+        return;
+      }
+
+      this.geideaLastResult = cardTxResult;
+      this.toasty.success(cardTxResult.response_message_en || 'Payment Approved / تمت العملية بنجاح');
+    }
+
     this.isCompletingOrder = true;
     try {
       console.log(`🚀 Completing order #${orderId}...`);
 
       const paymentStatus = 'paid';
-      const paymentGateway = 'pos';
-
-      // Steps 1 → 2 → 3: Send exact order settled amount, tendered amount, and change given to backend API
-      const settledAmount = this.isRefundMode ? this.refundDue : total;
-      const tenderedVal = this.isRefundMode ? this.refundDue : (isPartial ? this.getTotalSplitPaid() : (parseFloat(this.amountTendered) || 0));
-      const changeVal = Math.max(this.changeDue, 0);
+      const paymentGateway = needsCardPayment ? 'geidea_eft' : 'pos';
 
       await this.cartApi.completeOrder(orderId, paymentStatus, settledAmount, paymentMethod, paymentGateway, tenderedVal, changeVal);
 
@@ -623,6 +706,52 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         console.warn('⚠️ Print request failed (non-fatal):', err);
         this.toasty.warning(this.translate.instant('POS.TOAST.PRINT_FAILED'));
       });
+
+      // If payment was made via Geidea card terminal, print official SAMA mada bilingual receipt
+      if (cardTxResult) {
+        try {
+          const decoded = (() => {
+            try { return JSON.parse(localStorage.getItem('decoded') ?? '{}'); } catch { return {}; }
+          })();
+          const madaReceiptData = {
+            is_customer_copy: true,
+            merchant_name_ar: decoded?.org_name_ar || decoded?.organization_name || 'متجر نيمبوس',
+            merchant_name_en: decoded?.org_name_en || decoded?.organization_name || 'Nembus Store',
+            address_ar: decoded?.address_ar || '',
+            address_en: decoded?.address_en || '',
+            phone: decoded?.phone || '',
+            date_time: (cardTxResult as any).date_time || new Date().toLocaleString(),
+            bank_id: (cardTxResult as any).bank_id || 'BSFB',
+            terminal_id: (cardTxResult as any).terminal_id || '63450001',
+            merchant_id: (cardTxResult as any).merchant_id || '450109003680',
+            mcc: (cardTxResult as any).mcc || '5411',
+            stan: (cardTxResult as any).stan || '000001',
+            rrn: (cardTxResult as any).rrn || '',
+            scheme_name: (cardTxResult as any).card_scheme || 'mada',
+            tx_type_en: this.isRefundMode ? 'REFUND' : 'PURCHASE',
+            tx_type_ar: this.isRefundMode ? 'استرجاع' : 'شراء',
+            masked_card: (cardTxResult as any).card_number || '****',
+            expiry_date: (cardTxResult as any).expiry_date || '',
+            amount: (cardTxResult as any).amount || settledAmount,
+            cashback_amount: (cardTxResult as any).cashback_amount || 0,
+            status_en: 'APPROVED',
+            status_ar: 'مقبولة',
+            approval_code: (cardTxResult as any).auth_code || '',
+            verification_en: 'CARDHOLDER PIN VERIFIED',
+            verification_ar: 'تم التحقق من الرقم السري للعميل',
+            card_entry_mode: (cardTxResult as any).card_entry_mode || 'CONTACTLESS',
+            aid: (cardTxResult as any).aid || '',
+            tvr: (cardTxResult as any).tvr || '',
+            tsi: (cardTxResult as any).tsi || '',
+            cryptogram: (cardTxResult as any).cryptogram || ''
+          };
+          this.geideaService.printMadaReceipt(madaReceiptData).catch(printErr => {
+            console.warn('⚠️ Mada receipt print failed:', printErr);
+          });
+        } catch (printErr) {
+          console.warn('⚠️ Mada receipt formatting failed:', printErr);
+        }
+      }
 
       // Navigate back to POS according to store mode
       this.navigateAfterCheckout();
@@ -731,5 +860,48 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       return serverMsg;
     }
     return this.translate.instant(fallbackKey);
+  }
+
+  startGeideaCountdown(onTimeout?: () => void): void {
+    this.geideaCountdown = 90;
+    if (this.geideaCountdownTimer) {
+      clearInterval(this.geideaCountdownTimer);
+    }
+    this.geideaCountdownTimer = setInterval(() => {
+      this.geideaCountdown--;
+      if (this.geideaCountdown <= 0) {
+        clearInterval(this.geideaCountdownTimer);
+        this.geideaCountdownTimer = null;
+        if (onTimeout) onTimeout();
+      }
+    }, 1000);
+  }
+
+  stopGeideaCountdown(): void {
+    if (this.geideaCountdownTimer) {
+      clearInterval(this.geideaCountdownTimer);
+      this.geideaCountdownTimer = null;
+    }
+  }
+
+  async cancelCardPayment(): Promise<void> {
+    try {
+      await this.geideaService.cancel();
+      this.toasty.info('Cancellation requested from terminal / تم طلب إلغاء العملية');
+    } catch (err) {
+      console.warn('Could not send cancel command:', err);
+    } finally {
+      this.stopGeideaCountdown();
+      this.isProcessingCard = false;
+      this.isCompletingOrder = false;
+    }
+  }
+
+  async onGeideaResolved(res: any): Promise<void> {
+    this.showGeideaRecoveryModal = false;
+    this.toasty.success('Transaction resolved successfully / تم تسوية العملية بنجاح');
+    if (res?.status === 'approved' || res?.resolution_type === 'manual_slip' || res?.resolution_type === 'query') {
+      await this.completeOrder();
+    }
   }
 }

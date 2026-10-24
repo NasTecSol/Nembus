@@ -10,6 +10,7 @@ const DEVICE_KEYS = [
   'cashier_id',
   'cashier_mode',
   'printer_settings',
+  'geidea_settings',
   'app_language',
 ] as const;
 
@@ -21,6 +22,7 @@ export interface DeviceConfig {
   cashier_id?: string;
   cashier_mode?: string;
   printer_settings?: string; // JSON string  e.g. '{"mode":"usb","printer_name":"POS-Receipt"}'
+  geidea_settings?: string;  // JSON string  e.g. '{"mode":"network","ip":"192.168.1.50","port":"80"}'
   app_language?: string;
 }
 
@@ -68,6 +70,19 @@ export class DeviceConfigService {
           this.storeService.setStoreData(storeData);
         } catch {
           console.warn('DeviceConfigService: failed to parse stored store_data');
+        }
+      }
+
+      // Re-configure local Geidea payment terminal if settings exist
+      if (config.geidea_settings) {
+        try {
+          const geideaCfg = JSON.parse(config.geidea_settings);
+          if (typeof wailsApp.GeideaConfigure === 'function') {
+            await wailsApp.GeideaConfigure(geideaCfg);
+            console.log('✅ DeviceConfigService: Geidea terminal configured from disk');
+          }
+        } catch (e) {
+          console.warn('DeviceConfigService: failed to configure Geidea from disk:', e);
         }
       }
 
