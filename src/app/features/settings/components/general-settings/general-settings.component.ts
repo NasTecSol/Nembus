@@ -6,6 +6,8 @@ import { CartSettingsComponent } from "../cart-settings/cart-settings.component"
 import { StoreSettingsComponent } from "../store-settings/store-settings.component";
 import { EmployeeSettingsComponent } from "../employee-settings/employee-settings.component";
 import { PrintSettingsComponent } from "../print-settings/print-settings.component";
+import { PaymentTerminalSettingsComponent } from "../payment-terminal-settings/payment-terminal-settings.component";
+import { ZatcaSettingsComponent } from "../zatca-settings/zatca-settings.component";
 
 @Component({
   selector: "app-general-settings",
@@ -17,15 +19,26 @@ import { PrintSettingsComponent } from "../print-settings/print-settings.compone
     EmployeeSettingsComponent,
     CartSettingsComponent,
     PrintSettingsComponent,
+    PaymentTerminalSettingsComponent,
+    ZatcaSettingsComponent,
   ],
   templateUrl: "./general-settings.component.html",
 })
 export class GeneralSettingsComponent {
 
-  public tabs:string[] = ["General","Store Settings","Employee Settings","Cart Settings","Print Settings"];
-  public activeTab:string = "General";
+  public tabs: string[] = [
+    "General",
+    "Payment Terminal",
+    "ZATCA Compliance",
+    "Store Settings",
+    "Employee Settings",
+    "Cart Settings",
+    "Print Settings"
+  ];
+  public activeTab: string = "Payment Terminal";
 
-  setActiveTab(tab:any){
+  setActiveTab(tab: any) {
     this.activeTab = tab;
   }
 }
+

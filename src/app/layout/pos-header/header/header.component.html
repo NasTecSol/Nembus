@@ -60,7 +60,7 @@
 
               <!-- Always-visible: Settings -->
               <li>
-                <a (click)="isDropdownOpen=false">
+                <a routerLink="/dashboard/settings" (click)="isDropdownOpen=false" class="cursor-pointer">
                   <i class="fa fa-gear text-primary"></i>
                   <span>{{ 'POS.HEADER.SETTINGS' | translate }}</span>
                 </a>

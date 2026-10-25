@@ -22,9 +22,18 @@
       <button class="btn-submit">Save</button>
     </div>
     <ng-container *ngIf="activeTab === 'General'">
-      <div>
-        <h2>General settings</h2>
+      <div class="p-6 bg-white rounded-xl border border-gray-200">
+        <h3 class="text-base font-bold text-gray-800 mb-2">POS Station Overview</h3>
+        <p class="text-xs text-gray-500">Configure retail station hardware, payment terminal, and regional compliance.</p>
       </div>
+    </ng-container>
+
+    <ng-container *ngIf="activeTab === 'Payment Terminal'">
+      <payment-terminal-settings></payment-terminal-settings>
+    </ng-container>
+
+    <ng-container *ngIf="activeTab === 'ZATCA Compliance'">
+      <zatca-settings></zatca-settings>
     </ng-container>
 
     <ng-container *ngIf="activeTab === 'Store Settings'">

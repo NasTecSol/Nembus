@@ -106,6 +106,32 @@ export class GeideaPaymentService {
   }
 
   /**
+   * Read saved Geidea terminal configuration
+   */
+  public getSettings(): GeideaTerminalConfig {
+    try {
+      const raw = localStorage.getItem('geidea_settings');
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return {
+      mode: 'network',
+      ip: '127.0.0.1',
+      port: '80',
+      serial_port: 'COM1',
+      baud_rate: 38400,
+      timeout_seconds: 120
+    };
+  }
+
+  /**
+   * Save configuration to localStorage and apply to hardware
+   */
+  public async saveSettings(cfg: GeideaTerminalConfig): Promise<void> {
+    localStorage.setItem('geidea_settings', JSON.stringify(cfg));
+    await this.configure(cfg);
+  }
+
+  /**
    * Configure or update terminal connection parameters
    */
   public async configure(cfg: GeideaTerminalConfig): Promise<string> {

@@ -1,0 +1,146 @@
+<div class="space-y-6">
+  <div class="flex items-center justify-between pb-4 border-b border-gray-200">
+    <div>
+      <h3 class="text-lg font-bold text-gray-900">ZATCA Phase 2 E-Invoicing (FATOORA)</h3>
+      <p class="text-xs text-gray-500">Manage cryptographic compliance, EGS unit identity, and Production CSID certificates</p>
+    </div>
+
+    <button
+      type="button"
+      (click)="refreshServerStatus()"
+      [disabled]="isCheckingStatus"
+      class="px-4 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors"
+    >
+      <i *ngIf="isCheckingStatus" class="fas fa-spinner fa-spin text-primary"></i>
+      <i *ngIf="!isCheckingStatus" class="fas fa-sync text-primary"></i>
+      <span>Refresh Status</span>
+    </button>
+  </div>
+
+  <!-- Status Overview Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <!-- Active Status Card -->
+    <div class="p-4 rounded-xl border border-gray-200 bg-white shadow-sm space-y-1">
+      <span class="text-[10px] font-bold uppercase text-gray-400 block tracking-wider">Compliance Status</span>
+      <div class="flex items-center gap-2">
+        <span *ngIf="deviceConfig?.onboarded && deviceConfig?.is_active" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        <span *ngIf="!deviceConfig?.onboarded" class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+        <h4 class="text-sm font-bold text-gray-900">
+          {{ deviceConfig?.onboarded && deviceConfig?.is_active ? 'Production CSID Active' : 'Unregistered / Pending' }}
+        </h4>
+      </div>
+      <p class="text-[11px] text-gray-500">
+        {{ deviceConfig?.onboarded ? 'Offline cryptographic signing enabled' : 'Terminal not yet registered with FATOORA' }}
+      </p>
+    </div>
+
+    <!-- Environment Card -->
+    <div class="p-4 rounded-xl border border-gray-200 bg-white shadow-sm space-y-1">
+      <span class="text-[10px] font-bold uppercase text-gray-400 block tracking-wider">Active Portal</span>
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+        <h4 class="text-sm font-bold text-gray-900 uppercase">
+          {{ deviceConfig?.zatca_env || serverStatus?.env || 'sandbox' }}
+        </h4>
+      </div>
+      <p class="text-[11px] text-gray-500 truncate" title="{{ serverStatus?.base_url }}">
+        {{ (deviceConfig?.zatca_env === 'production') ? 'Live Tax Authority Gateway' : 'Developer Sandbox Portal' }}
+      </p>
+    </div>
+
+    <!-- Certificate Expiration Card -->
+    <div class="p-4 rounded-xl border border-gray-200 bg-white shadow-sm space-y-1">
+      <span class="text-[10px] font-bold uppercase text-gray-400 block tracking-wider">Certificate Validity</span>
+      <h4 class="text-sm font-bold text-gray-900">
+        {{ deviceConfig?.csid_expiry ? (deviceConfig?.csid_expiry | date:'mediumDate') : 'No Certificate' }}
+      </h4>
+      <p class="text-[11px] text-gray-500">
+        {{ deviceConfig?.csid_expiry ? 'Auto-renewed prior to expiration' : 'Requires initial onboarding' }}
+      </p>
+    </div>
+  </div>
+
+  <!-- Onboard / Renew Certificate Form -->
+  <div class="p-5 rounded-xl border border-gray-200 bg-white shadow-sm space-y-4">
+    <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+      <div>
+        <h4 class="text-xs font-bold text-gray-800 uppercase tracking-wider">Onboard or Renew Terminal CSID</h4>
+        <p class="text-[11px] text-gray-500">Input a fresh OTP from ZATCA to generate ECDSA keypair, CSR, and acquire Production CSID</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div>
+        <label class="text-xs font-medium text-gray-700 block mb-1">Target Portal</label>
+        <select
+          [(ngModel)]="selectedEnv"
+          class="login-input-field w-full text-xs p-2.5 rounded-lg border border-gray-200 bg-white"
+        >
+          <option value="sandbox">Developer Sandbox Portal</option>
+          <option value="production">Production (FATOORA Live Portal)</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="text-xs font-medium text-gray-700 block mb-1">Device EGS Serial</label>
+        <input
+          [(ngModel)]="deviceSerialInput"
+          placeholder="e.g. POS-TERM-01"
+          class="login-input-field w-full text-xs p-2.5 rounded-lg border border-gray-200 font-mono"
+        >
+      </div>
+
+      <div>
+        <label class="text-xs font-medium text-gray-700 block mb-1">1-Hour OTP Code</label>
+        <input
+          [(ngModel)]="otpInput"
+          placeholder="6-digit OTP code"
+          class="login-input-field w-full text-xs p-2.5 rounded-lg border border-gray-200 font-mono tracking-widest"
+          maxlength="6"
+        >
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between pt-2">
+      <span class="text-[11px] text-gray-400">
+        Generate OTP in FATOORA Portal: <strong>Onboard Solution Units &gt; Add Solution Unit</strong>
+      </span>
+
+      <button
+        type="button"
+        (click)="onboardDevice()"
+        [disabled]="isOnboarding || !otpInput.trim()"
+        class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
+      >
+        <i *ngIf="isOnboarding" class="fas fa-spinner fa-spin"></i>
+        <i *ngIf="!isOnboarding" class="fas fa-shield-alt"></i>
+        <span>{{ isOnboarding ? 'Onboarding Solution...' : 'Execute Onboarding' }}</span>
+      </button>
+    </div>
+
+    <!-- Onboard Feedback -->
+    <div *ngIf="onboardMessage" [class]="'p-3 rounded-lg text-xs flex items-center gap-2 ' + (isSuccess ? 'bg-indigo-50 border border-indigo-200 text-indigo-900' : 'bg-rose-50 border border-rose-200 text-rose-900')">
+      <i [class]="'fas ' + (isSuccess ? 'fa-check-circle text-indigo-600' : 'fa-times-circle text-rose-600')"></i>
+      <span>{{ onboardMessage }}</span>
+    </div>
+  </div>
+
+  <!-- Technical Identity Preview -->
+  <div *ngIf="deviceConfig?.production_csid" class="p-5 rounded-xl border border-gray-200 bg-gray-50 space-y-2">
+    <h4 class="text-xs font-bold text-gray-700 uppercase tracking-wider">Cryptographic Identity Details</h4>
+    <div class="space-y-1.5 text-xs font-mono text-gray-600">
+      <div class="flex flex-col sm:flex-row justify-between gap-1">
+        <span class="font-bold text-gray-800">Device Serial:</span>
+        <span>{{ deviceConfig?.device_serial }}</span>
+      </div>
+      <div class="flex flex-col sm:flex-row justify-between gap-1">
+        <span class="font-bold text-gray-800">Production CSID Token:</span>
+        <span class="truncate max-w-md text-gray-500">{{ deviceConfig?.production_csid }}</span>
+      </div>
+      <div class="flex flex-col sm:flex-row justify-between gap-1">
+        <span class="font-bold text-gray-800">Last Onboarded:</span>
+        <span>{{ deviceConfig?.last_onboarded_at | date:'medium' }}</span>
+      </div>
+    </div>
+  </div>
+</div>

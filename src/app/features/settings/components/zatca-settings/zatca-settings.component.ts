@@ -1,0 +1,99 @@
+import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { TranslateModule } from '@ngx-translate/core';
+import { ToastrService } from 'ngx-toastr';
+import { ZatcaService, ZatcaDeviceConfig } from '../../../../core/services/zatca.service';
+import { DeviceConfigService } from '../../../../core/services/device-config.service';
+
+@Component({
+  selector: 'zatca-settings',
+  standalone: true,
+  imports: [CommonModule, FormsModule, TranslateModule],
+  templateUrl: './zatca-settings.component.html'
+})
+export class ZatcaSettingsComponent implements OnInit {
+  public deviceConfig: ZatcaDeviceConfig | null = null;
+  public serverStatus: any = null;
+
+  public otpInput: string = '';
+  public selectedEnv: 'sandbox' | 'production' = 'sandbox';
+  public deviceSerialInput: string = '';
+
+  public isOnboarding = false;
+  public isCheckingStatus = false;
+  public onboardMessage = '';
+  public isSuccess = false;
+
+  constructor(
+    private zatcaService: ZatcaService,
+    private deviceConfigService: DeviceConfigService,
+    private toastr: ToastrService
+  ) {}
+
+  async ngOnInit(): Promise<void> {
+    this.deviceConfig = this.zatcaService.getSettings();
+    if (this.deviceConfig) {
+      this.selectedEnv = this.deviceConfig.zatca_env;
+      this.deviceSerialInput = this.deviceConfig.device_serial;
+    } else {
+      const termCode = localStorage.getItem('terminal_name') || 'POS-01';
+      this.deviceSerialInput = termCode;
+    }
+
+    await this.refreshServerStatus();
+  }
+
+  async refreshServerStatus(): Promise<void> {
+    this.isCheckingStatus = true;
+    try {
+      this.serverStatus = await this.zatcaService.getStatus();
+    } catch (err) {
+      console.warn('Failed to load server status:', err);
+    } finally {
+      this.isCheckingStatus = false;
+    }
+  }
+
+  async onboardDevice(): Promise<void> {
+    if (!this.otpInput.trim()) {
+      this.toastr.warning('Please enter the 1-hour OTP from ZATCA FATOORA portal.');
+      return;
+    }
+
+    this.isOnboarding = true;
+    this.onboardMessage = 'Executing 4-step compliance check and requesting Production CSID...';
+
+    try {
+      const storeId = parseInt(localStorage.getItem('store_id') || '1', 10);
+      const terminalId = parseInt(localStorage.getItem('terminal_id') || '1', 10);
+
+      const result = await this.zatcaService.onboard({
+        store_id: storeId,
+        pos_terminal_id: terminalId,
+        device_serial: this.deviceSerialInput.trim() || 'POS-01',
+        device_type: 'pos',
+        otp: this.otpInput.trim(),
+        env: this.selectedEnv
+      });
+
+      if (result.success && result.data) {
+        this.deviceConfig = result.data;
+        this.isSuccess = true;
+        this.onboardMessage = 'Terminal onboarded successfully! CSID active and saved.';
+        this.toastr.success('ZATCA Phase 2 onboarding completed!');
+        await this.deviceConfigService.save();
+      } else {
+        this.isSuccess = false;
+        this.onboardMessage = result.message || 'Onboarding failed. Please check OTP or ZATCA portal.';
+        this.toastr.error(this.onboardMessage);
+      }
+    } catch (err: any) {
+      this.isSuccess = false;
+      this.onboardMessage = 'Error: ' + (err?.message || err);
+      this.toastr.error(this.onboardMessage);
+    } finally {
+      this.isOnboarding = false;
+    }
+  }
+}

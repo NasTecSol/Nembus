@@ -11,6 +11,7 @@ const DEVICE_KEYS = [
   'cashier_mode',
   'printer_settings',
   'geidea_settings',
+  'zatca_settings',
   'app_language',
 ] as const;
 
@@ -23,6 +24,7 @@ export interface DeviceConfig {
   cashier_mode?: string;
   printer_settings?: string; // JSON string  e.g. '{"mode":"usb","printer_name":"POS-Receipt"}'
   geidea_settings?: string;  // JSON string  e.g. '{"mode":"network","ip":"192.168.1.50","port":"80"}'
+  zatca_settings?: string;   // JSON string  e.g. '{"enabled":true,"env":"sandbox","onboarded":true,...}'
   app_language?: string;
 }
 
