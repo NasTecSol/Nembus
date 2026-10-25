@@ -76,16 +76,95 @@
         </div>
       </div>
 
-      <!-- Bell Icon with Notification Badge -->
+      <!-- Bell Icon with Notification Badge & Dropdown -->
       <div class="relative">
         <button
-          class="flex items-center justify-center w-9 h-9 rounded-full text-secondary hover:bg-[#87888C1A] transition-colors">
+          (click)="toggleNotificationDropdown()"
+          class="relative flex items-center justify-center w-9 h-9 rounded-full text-secondary hover:bg-[#87888C1A] transition-colors focus:outline-none">
           <i class="fas fa-bell"></i>
           <span
-            class="absolute -top-1 -right-1 flex items-center justify-center h-5 w-5 rounded-full bg-[#F04438] text-[10px] font-semibold text-white border-2 border-primary">
-            2
+            *ngIf="(unreadCount$ | async) as count"
+            [class.hidden]="count <= 0"
+            class="absolute -top-1 -right-1 flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#F04438] text-[10px] font-semibold text-white border-2 border-white shadow-xs">
+            {{ count > 99 ? '99+' : count }}
           </span>
         </button>
+
+        <!-- Notification Dropdown Panel -->
+        <div *ngIf="notificationDropdownOpen"
+          class="absolute right-0 z-50 mt-2 w-80 sm:w-96 rounded-xl border border-gray-200 bg-white shadow-xl overflow-hidden">
+          <!-- Header -->
+          <div class="flex items-center justify-between px-4 py-3 bg-gray-50/80 border-b border-gray-100 backdrop-blur-xs">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-semibold text-gray-900">Notifications</span>
+              <span *ngIf="(unreadCount$ | async) as count" [class.hidden]="count <= 0"
+                class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700">
+                {{ count }} new
+              </span>
+            </div>
+            <button
+              (click)="markAllAsRead($event)"
+              class="text-xs font-medium text-blue-600 hover:text-blue-800 transition-colors">
+              Mark all as read
+            </button>
+          </div>
+
+          <!-- Notification List -->
+          <div class="max-h-80 overflow-y-auto divide-y divide-gray-100">
+            <ng-container *ngIf="(notifications$ | async) as notifs">
+              <div *ngIf="notifs.length === 0" class="flex flex-col items-center justify-center py-8 text-center px-4">
+                <div class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center mb-2 text-gray-400">
+                  <i class="fas fa-check"></i>
+                </div>
+                <p class="text-xs font-medium text-gray-700">All caught up!</p>
+                <p class="text-[11px] text-gray-400">You have no recent notifications.</p>
+              </div>
+
+              <div
+                *ngFor="let item of notifs"
+                (click)="markAsRead(item, $event)"
+                class="flex items-start gap-3 p-3.5 hover:bg-gray-50 cursor-pointer transition-colors"
+                [class.bg-blue-50]="!item.is_read">
+                
+                <!-- Severity Icon -->
+                <div class="shrink-0 mt-0.5">
+                  <span *ngIf="item.severity === 'critical'"
+                    class="flex items-center justify-center w-7 h-7 rounded-lg bg-red-100 text-red-600 text-xs">
+                    <i class="fas fa-exclamation-triangle"></i>
+                  </span>
+                  <span *ngIf="item.severity === 'warning'"
+                    class="flex items-center justify-center w-7 h-7 rounded-lg bg-amber-100 text-amber-600 text-xs">
+                    <i class="fas fa-exclamation-circle"></i>
+                  </span>
+                  <span *ngIf="item.severity === 'success'"
+                    class="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-100 text-emerald-600 text-xs">
+                    <i class="fas fa-check-circle"></i>
+                  </span>
+                  <span *ngIf="item.severity === 'info' || !item.severity"
+                    class="flex items-center justify-center w-7 h-7 rounded-lg bg-blue-100 text-blue-600 text-xs">
+                    <i class="fas fa-bell"></i>
+                  </span>
+                </div>
+
+                <!-- Text Details -->
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-xs font-semibold text-gray-900 truncate" [class.font-bold]="!item.is_read">
+                      {{ item.title }}
+                    </p>
+                    <span *ngIf="!item.is_read" class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>
+                  </div>
+                  <p class="text-[11px] text-gray-600 line-clamp-2 mt-0.5">
+                    {{ item.message }}
+                  </p>
+                  <p class="text-[10px] text-gray-400 mt-1">
+                    {{ item.created_at | date:'short' }}
+                  </p>
+                </div>
+              </div>
+            </ng-container>
+          </div>
+        </div>
       </div>
 
       <!-- User Profile -->

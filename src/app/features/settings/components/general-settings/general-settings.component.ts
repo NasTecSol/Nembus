@@ -6,6 +6,7 @@ import { CartSettingsComponent } from "../cart-settings/cart-settings.component"
 import { StoreSettingsComponent } from "../store-settings/store-settings.component";
 import { EmployeeSettingsComponent } from "../employee-settings/employee-settings.component";
 import { PrintSettingsComponent } from "../print-settings/print-settings.component";
+import { NotificationSettingsComponent } from "../notification-settings/notification-settings.component";
 
 @Component({
   selector: "app-general-settings",
@@ -17,12 +18,13 @@ import { PrintSettingsComponent } from "../print-settings/print-settings.compone
     EmployeeSettingsComponent,
     CartSettingsComponent,
     PrintSettingsComponent,
+    NotificationSettingsComponent,
   ],
   templateUrl: "./general-settings.component.html",
 })
 export class GeneralSettingsComponent {
 
-  public tabs:string[] = ["General","Store Settings","Employee Settings","Cart Settings","Print Settings"];
+  public tabs:string[] = ["General","Store Settings","Employee Settings","Cart Settings","Print Settings","Notification Channels"];
   public activeTab:string = "General";
 
   setActiveTab(tab:any){
