@@ -677,6 +677,37 @@
   </div>
 </div>
 
+<!-- Mandatory Update Modal Overlay -->
+<div *ngIf="updateService.updateInfo()?.hasUpdate && updateService.updateInfo()?.isMandatory && !updateService.isUpdating()" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4 animate-fadeIn">
+  <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-emerald-500/30 relative overflow-hidden">
+    <div class="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl mx-auto mb-4 shadow-inner">
+      <i class="fas fa-shield-alt text-emerald-600"></i>
+    </div>
+    <div class="inline-block px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold uppercase tracking-wider mb-2">
+      Mandatory Update Required
+    </div>
+    <h3 class="text-xl font-extrabold text-slate-900 mb-2">Version {{ updateService.updateInfo()?.latestVersion }} Ready</h3>
+    <p class="text-xs text-slate-600 leading-relaxed mb-4">
+      An important update has been released by your cloud administrator to ensure data integrity and server synchronization. You must update before signing in.
+    </p>
+    <div *ngIf="updateService.updateInfo()?.releaseNotes" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-left mb-5 max-h-28 overflow-y-auto">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Release Notes</p>
+      <p class="text-xs text-slate-700 whitespace-pre-wrap">{{ updateService.updateInfo()?.releaseNotes }}</p>
+    </div>
+    <button
+      type="button"
+      (click)="updateService.applyUpdate()"
+      class="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-emerald-600/30 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
+    >
+      <i class="fas fa-download"></i>
+      <span>Update & Restart Now</span>
+    </button>
+    <p *ngIf="updateService.updateError()" class="text-xs text-red-500 font-semibold text-center mt-3">
+      {{ updateService.updateError() }}
+    </p>
+  </div>
+</div>
+
 <!-- Updating Application Modal Overlay -->
 <div *ngIf="updateService.isUpdating()" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 animate-fadeIn">
   <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center border border-gray-100 relative overflow-hidden">

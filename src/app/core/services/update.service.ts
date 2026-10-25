@@ -6,7 +6,12 @@ export interface UpdateInfo {
   latestVersion: string;
   releaseNotes: string;
   downloadUrl: string;
-  assetId: number;
+  releaseId?: number;
+  fileName?: string;
+  fileSizeBytes?: number;
+  checksumSha256: string;
+  isMandatory: boolean;
+  minSupportedVersion?: string;
 }
 
 @Injectable({
@@ -87,7 +92,7 @@ export class UpdateService {
     try {
       const wailsApp = await this.getWailsApp();
       if (wailsApp && typeof wailsApp.ApplyUpdate === 'function') {
-        await wailsApp.ApplyUpdate(info.downloadUrl, info.assetId);
+        await wailsApp.ApplyUpdate(info.downloadUrl, info.checksumSha256 || '');
       } else {
         throw new Error('Update mechanism is only available in the desktop POS application.');
       }

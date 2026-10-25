@@ -6,7 +6,12 @@ export namespace updater {
 	    latestVersion: string;
 	    releaseNotes: string;
 	    downloadUrl: string;
-	    assetId: number;
+	    releaseId?: number;
+	    fileName?: string;
+	    fileSizeBytes?: number;
+	    checksumSha256: string;
+	    isMandatory: boolean;
+	    minSupportedVersion?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new UpdateInfo(source);
@@ -19,7 +24,12 @@ export namespace updater {
 	        this.latestVersion = source["latestVersion"];
 	        this.releaseNotes = source["releaseNotes"];
 	        this.downloadUrl = source["downloadUrl"];
-	        this.assetId = source["assetId"];
+	        this.releaseId = source["releaseId"];
+	        this.fileName = source["fileName"];
+	        this.fileSizeBytes = source["fileSizeBytes"];
+	        this.checksumSha256 = source["checksumSha256"];
+	        this.isMandatory = source["isMandatory"];
+	        this.minSupportedVersion = source["minSupportedVersion"];
 	    }
 	}
 
