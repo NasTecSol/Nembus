@@ -5,8 +5,9 @@ import { AuthService } from "../../core/services/auth.service";
 import { Router } from "@angular/router";
 import { HttpClient } from "@angular/common/http";
 import { StoreService, StoreData } from "../../core/services/store.service";
+import { NotificationService, AppNotification } from "../../core/services/notification.service";
 import { environment } from "../../../environments/environment";
-import { Subscription } from "rxjs";
+import { Observable, Subscription } from "rxjs";
 
 @Component({
   selector: "app-header",
@@ -19,6 +20,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
   public currentLang: string = "en";
   public languageDropdownOpen: boolean = false;
   public userProfileOpen: boolean = false;
+  public notificationDropdownOpen: boolean = false;
   // Search state
   searchExpanded = false;
   storeDropdownOpen = false;
@@ -26,14 +28,20 @@ export class HeaderComponent implements OnInit, OnDestroy {
   stores: StoreData[] = [];
   private storeSub?: Subscription;
 
+  public notifications$: Observable<AppNotification[]>;
+  public unreadCount$: Observable<number>;
+
   constructor(
     private translate: TranslateService,
     private router: Router,
     private authService: AuthService,
     private storeService: StoreService,
+    public notificationService: NotificationService,
     private http: HttpClient,
     private eRef: ElementRef
   ) {
+    this.notifications$ = this.notificationService.notifications$;
+    this.unreadCount$ = this.notificationService.unreadCount$;
     const savedLang = localStorage.getItem('preferredLanguage') || 'en';
     this.currentLang = savedLang;
     this.translate.setDefaultLang(savedLang);
@@ -197,12 +205,44 @@ export class HeaderComponent implements OnInit, OnDestroy {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }
 
+  toggleNotificationDropdown() {
+    this.notificationDropdownOpen = !this.notificationDropdownOpen;
+    this.languageDropdownOpen = false;
+    this.userProfileOpen = false;
+    this.storeDropdownOpen = false;
+    if (this.notificationDropdownOpen) {
+      this.notificationService.refresh();
+    }
+  }
+
+  markAsRead(item: AppNotification, event?: Event) {
+    if (event) {
+      event.stopPropagation();
+    }
+    if (!item.is_read) {
+      this.notificationService.markAsRead(item.id).subscribe();
+    }
+    if (item.action_url) {
+      this.notificationDropdownOpen = false;
+      this.router.navigateByUrl(item.action_url);
+    }
+  }
+
+  markAllAsRead(event?: Event) {
+    if (event) {
+      event.stopPropagation();
+    }
+    this.notificationService.markAllAsRead().subscribe();
+  }
+
   // 👇 Close dropdowns if click is outside the component
   @HostListener('document:click', ['$event'])
   onClickOutside(event: MouseEvent) {
     if (!this.eRef.nativeElement.contains(event.target)) {
       this.languageDropdownOpen = false;
       this.userProfileOpen = false;
+      this.storeDropdownOpen = false;
+      this.notificationDropdownOpen = false;
     }
   }
 }
