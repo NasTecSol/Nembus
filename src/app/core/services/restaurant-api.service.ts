@@ -121,10 +121,12 @@ export interface RestaurantTable {
 export interface RestaurantOrderItem {
   id?: number;
   menu_item_id: number;
+  /** Linked inventory product, when the server returns it. */
+  product_id?: number | null;
   quantity: string | number;
   unit_price: string | number;
   subtotal: string | number;
-  modifiers_snapshot?: string;
+  modifiers_snapshot?: string | any[] | Record<string, any>;
   modifiers_total?: string | number;
   notes?: string;
   status?: string;
@@ -153,6 +155,7 @@ export interface RestaurantOrder {
   notes?: string;
   metadata?: any;
   items?: RestaurantOrderItem[];
+  pos_transaction_id?: number | null;
   ordered_at?: string;
   confirmed_at?: string;
   served_at?: string;
@@ -160,11 +163,75 @@ export interface RestaurantOrder {
   created_at?: string;
 }
 
+/**
+ * The deployed settlement endpoint only accepts the real POS transaction ID
+ * (see POST /api/restaurant/orders/{order_id}/settle in Swagger). The POS
+ * transaction is created first, then linked to the restaurant order.
+ */
+export interface RestaurantSettlementRequest {
+  pos_transaction_id: number;
+}
+
+export interface PosTransactionLineRequest {
+  product_id: number;
+  product_variant_id?: number;
+  quantity: string;
+  unit_price: string;
+  line_total: string;
+  subtotal?: string;
+  tax_amount?: string;
+  discount_amount?: string;
+  line_number?: number;
+  metadata?: any;
+}
+
+export interface PosTransactionRequest {
+  store_id: number;
+  cashier_id: number;
+  cashier_session_id: number;
+  pos_terminal_id: number;
+  customer_id?: number | null;
+  transaction_type?: string;
+  transaction_number?: string;
+  subtotal: string;
+  tax_amount?: string;
+  discount_amount?: string;
+  total_amount: string;
+  total_cost?: string;
+  lines: PosTransactionLineRequest[];
+  metadata?: any;
+}
+
+export interface PosTransactionResult {
+  id: number | null;
+  transactionNumber: string | null;
+  data: any;
+}
+
+export interface PosPaymentRequest {
+  transaction_id: number;
+  payment_method: string;
+  amount: string;
+  reference_number?: string;
+  payment_gateway?: string;
+  metadata?: any;
+}
+
+export interface RestaurantSettlementResult {
+  order?: RestaurantOrder;
+  pos_transaction_id?: number;
+  transaction_id?: number;
+  transaction_number?: string;
+  receipt_number?: string;
+  [key: string]: any;
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class RestaurantApiService {
   private apiUrl = `${environment.baseUrl}/api/restaurant`;
+  private posApiUrl = `${environment.baseUrl}/api/pos`;
 
   constructor(private http: HttpClient) {}
 
@@ -195,8 +262,8 @@ export class RestaurantApiService {
         }));
       }),
       catchError(err => {
-        console.warn('⚠️ Could not load menu categories:', err);
-        return of(this.mockCategories);
+        console.error('❌ Could not load menu categories:', err);
+        return of([]);
       })
     );
   }
@@ -267,12 +334,8 @@ export class RestaurantApiService {
         return items;
       }),
       catchError(err => {
-        console.warn('⚠️ Could not load store menu from API, using fallback:', err);
-        let items = this.mockMenuItems;
-        if (categoryId) {
-          items = items.filter(i => i.menu_category_id === categoryId);
-        }
-        return of(items);
+        console.error('❌ Could not load store menu from API:', err);
+        return of([]);
       })
     );
   }
@@ -286,12 +349,17 @@ export class RestaurantApiService {
     itemId: number,
     storeId?: number
   ): Observable<{ groups: MenuModifierGroup[]; modifiers: MenuItemModifier[]; combo_components: ComboComponent[] }> {
-    const resolvedStoreId = storeId || parseInt(localStorage.getItem('store_id') || '8', 10);
+    const storedStoreId = Number(localStorage.getItem('store_id'));
+    const resolvedStoreId = storeId && storeId > 0
+      ? storeId
+      : (Number.isInteger(storedStoreId) && storedStoreId > 0 ? storedStoreId : 0);
 
     return forkJoin({
       mods: this.getItemModifiers(itemId),
       combos: this.getItemComboComponents(itemId),
-      storeGroups: this.getStoreModifierGroups(resolvedStoreId).pipe(catchError(() => of([])))
+      storeGroups: resolvedStoreId > 0
+        ? this.getStoreModifierGroups(resolvedStoreId).pipe(catchError(() => of([])))
+        : of([] as MenuModifierGroup[])
     }).pipe(
       switchMap(({ mods, combos, storeGroups }) => {
         if (!mods || mods.length === 0) {
@@ -506,7 +574,10 @@ export class RestaurantApiService {
         const data = this.extractData<MenuItemModifier[]>(res, []);
         return Array.isArray(data) ? data : [];
       }),
-      catchError(() => of(this.mockModifiers[itemId] || []))
+      catchError(err => {
+        console.error(`❌ Could not load modifiers for menu item ${itemId}:`, err);
+        return of([]);
+      })
     );
   }
 
@@ -613,8 +684,8 @@ export class RestaurantApiService {
         }));
       }),
       catchError(err => {
-        console.warn('⚠️ Could not load store tables:', err);
-        return of(this.mockTables);
+        console.error('❌ Could not load store tables:', err);
+        return of([]);
       })
     );
   }
@@ -646,17 +717,48 @@ export class RestaurantApiService {
    *  5. ORDERS & KDS ENDPOINTS
    *  ======================================================== */
 
-  /** GET /api/restaurant/stores/{store_id}/orders */
+  /**
+   * GET /api/restaurant/stores/{store_id}/orders
+   *
+   * This is the documented order-list endpoint and it is the one the POS/KDS
+   * can use reliably. The `/kds` endpoint exists in Swagger but is currently
+   * returning 500 on the deployed server, so KDS/table occupancy is derived
+   * from this list and filtered by status on the client.
+   */
   getStoreOrders(storeId: number): Observable<RestaurantOrder[]> {
     return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/orders`).pipe(
       map(res => {
-        const data = this.extractData<RestaurantOrder[]>(res, []);
-        return Array.isArray(data) ? data : [];
-      }),
-      catchError(err => {
-        console.warn('⚠️ Could not load store orders:', err);
-        return of([]);
+        const data = this.extractData<any>(res, []);
+        const orders = Array.isArray(data)
+          ? data
+          : (Array.isArray(data?.orders)
+            ? data.orders
+            : (Array.isArray(data?.data) ? data.data : []));
+        return orders.map((o: any) => ({
+          ...o,
+          // Normalize both the plain order shape and the view shape.
+          id: o.id ?? o.order_id,
+          status: o.status ?? o.order_status,
+          table_id: o.table_id ?? o.tableId,
+          order_number: o.order_number ?? o.orderNumber
+        }));
       })
+    );
+  }
+
+  /**
+   * KDS/occupancy helper. It keeps the old call-site signature but reads the
+   * documented store-orders endpoint and filters by the requested statuses.
+   */
+  getKdsOrders(
+    storeId: number,
+    statuses: string = 'pending,confirmed,preparing'
+  ): Observable<RestaurantOrder[]> {
+    const allowed = new Set(
+      statuses.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
+    );
+    return this.getStoreOrders(storeId).pipe(
+      map(orders => orders.filter(o => allowed.has(String(o.status || '').toLowerCase())))
     );
   }
 
@@ -678,18 +780,15 @@ export class RestaurantApiService {
   }
 
   /** POST /api/restaurant/orders */
-  createOrder(order: RestaurantOrder): Observable<{ id: number; data?: any }> {
+  createOrder(order: RestaurantOrder): Observable<{ id: number | null; data: any }> {
     return this.http.post<any>(`${this.apiUrl}/orders`, order).pipe(
       map(res => {
-        const data = this.extractData<any>(res, res);
+        const data = this.extractData<any>(res, null);
+        const id = Number(data?.id ?? data?.order?.id);
         return {
-          id: data?.id || Math.floor(Math.random() * 1000) + 100,
+          id: Number.isInteger(id) && id > 0 ? id : null,
           data
         };
-      }),
-      catchError(err => {
-        console.warn('⚠️ Order creation fallback:', err);
-        return of({ id: Math.floor(Math.random() * 1000) + 100 });
       })
     );
   }
@@ -711,23 +810,68 @@ export class RestaurantApiService {
 
   /** PATCH /api/restaurant/orders/{order_id}/status */
   updateOrderStatus(orderId: number, status: string): Observable<any> {
-    return this.http.patch<any>(`${this.apiUrl}/orders/${orderId}/status`, { status }).pipe(
-      catchError(() => of({ success: true, status }))
+    return this.http.patch<any>(`${this.apiUrl}/orders/${orderId}/status`, { status });
+  }
+
+  /**
+   * POST /api/restaurant/orders/{order_id}/settle
+   *
+   * Swagger contract: { "pos_transaction_id": <real POS transaction id> }.
+   * The POS transaction (and its payment) must be created first through the
+   * /api/pos endpoints below. The client never invents a transaction ID.
+   */
+  settleOrder(orderId: number, settlement: RestaurantSettlementRequest): Observable<RestaurantSettlementResult> {
+    return this.http.post<RestaurantSettlementResult>(
+      `${this.apiUrl}/orders/${orderId}/settle`,
+      settlement
     );
   }
 
-  /** POST /api/restaurant/orders/{order_id}/settle */
-  settleOrder(orderId: number, posTransactionId: number): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/orders/${orderId}/settle`, { pos_transaction_id: posTransactionId }).pipe(
-      catchError(() => of({ success: true, order_id: orderId, pos_transaction_id: posTransactionId }))
+  /** POST /api/pos/transactions - creates the POS transaction header + lines. */
+  createPosTransaction(payload: PosTransactionRequest): Observable<PosTransactionResult> {
+    return this.http.post<any>(`${this.posApiUrl}/transactions`, payload).pipe(
+      map(res => {
+        const data = this.extractData<any>(res, null);
+        const transaction = data?.transaction ?? data?.pos_transaction ?? data;
+        const rawId = transaction?.id
+          ?? data?.transaction_id
+          ?? data?.pos_transaction_id;
+        const id = Number(rawId);
+        const transactionNumber = transaction?.transaction_number
+          ?? data?.transaction_number
+          ?? null;
+
+        return {
+          id: Number.isInteger(id) && id > 0 ? id : null,
+          transactionNumber: transactionNumber ? String(transactionNumber) : null,
+          data
+        };
+      })
     );
   }
 
-  /** GET /api/restaurant/stores/{store_id}/kds */
-  getKdsOrders(storeId: number): Observable<RestaurantOrder[]> {
-    return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/kds?statuses=pending,confirmed,preparing`).pipe(
-      map(res => this.extractData<RestaurantOrder[]>(res, [])),
-      catchError(() => of([]))
+  /** POST /api/pos/payments - records the payment against the POS transaction. */
+  addPosPayment(payload: PosPaymentRequest): Observable<any> {
+    return this.http.post<any>(`${this.posApiUrl}/payments`, payload);
+  }
+
+  /** GET /api/pos/transactions/{id}/payments */
+  getPosTransactionPayments(transactionId: number): Observable<any[]> {
+    return this.http.get<any>(`${this.posApiUrl}/transactions/${transactionId}/payments`).pipe(
+      map(res => {
+        const data = this.extractData<any>(res, []);
+        if (Array.isArray(data)) return data;
+        if (Array.isArray(data?.payments)) return data.payments;
+        return [];
+      })
+    );
+  }
+
+  /** GET /api/pos/transactions/{id}/full */
+  getPosTransactionFull(transactionId: number): Observable<any> {
+    return this.http.get<any>(`${this.posApiUrl}/transactions/${transactionId}/full`).pipe(
+      map(res => this.extractData<any>(res, null)),
+      catchError(() => of(null))
     );
   }
 
@@ -812,38 +956,4 @@ export class RestaurantApiService {
     );
   }
 
-  /** ========================================================
-   *  FALLBACK MOCK DATA
-   *  ======================================================== */
-  private mockCategories: MenuCategory[] = [
-    { id: 1, name: 'Main Dishes', description: 'Gourmet burgers & entrees', display_order: 1, is_active: true, icon: '🍔' },
-    { id: 2, name: 'Pizza & Pasta', description: 'Wood-fired pizza & pasta', display_order: 2, is_active: true, icon: '🍕' },
-    { id: 3, name: 'Appetizers & Starters', description: 'Crispy sides & finger food', display_order: 3, is_active: true, icon: '🍟' },
-    { id: 4, name: 'Hot & Cold Drinks', description: 'Espresso, teas & coolers', display_order: 4, is_active: true, icon: '☕' },
-    { id: 5, name: 'Desserts', description: 'Cakes, waffles & gelato', display_order: 5, is_active: true, icon: '🍰' }
-  ];
-
-  private mockMenuItems: MenuItem[] = [
-    { id: 101, menu_category_id: 1, store_id: 1, name: 'Classic Beef Burger', short_name: 'Burger', description: 'Angus beef patty with fresh lettuce, cheddar cheese and signature sauce', base_price: '28.00', preparation_time_min: 15, is_active: true, is_available: true },
-    { id: 102, menu_category_id: 1, store_id: 1, name: 'Truffle Mushroom Burger', short_name: 'Truffle Burger', description: 'Juicy patty topped with sautéed mushrooms & truffle mayo', base_price: '34.00', preparation_time_min: 15, is_active: true, is_available: true },
-    { id: 104, menu_category_id: 2, store_id: 1, name: 'Margherita Pizza', short_name: 'Margherita', description: 'Classic San Marzano tomato sauce, mozzarella & fresh basil', base_price: '32.00', preparation_time_min: 18, is_active: true, is_available: true },
-    { id: 109, menu_category_id: 4, store_id: 1, name: 'Spanish Latte (Iced/Hot)', short_name: 'Spanish Latte', description: 'Espresso blend with sweetened condensed milk', base_price: '15.00', preparation_time_min: 5, is_active: true, is_available: true }
-  ];
-
-  private mockModifiers: Record<number, MenuItemModifier[]> = {
-    101: [
-      { id: 1, menu_item_id: 101, modifier_name: 'Extra Cheddar Cheese', modifier_type: 'Add-on', price_adjustment: '3.00', is_active: true },
-      { id: 2, menu_item_id: 101, modifier_name: 'Double Patty', modifier_type: 'Add-on', price_adjustment: '10.00', is_active: true }
-    ],
-    104: [
-      { id: 6, menu_item_id: 104, modifier_name: 'Large Size (14")', modifier_type: 'Size', price_adjustment: '12.00', is_active: true },
-      { id: 7, menu_item_id: 104, modifier_name: 'Cheese Stuffed Crust', modifier_type: 'Crust', price_adjustment: '6.00', is_active: true }
-    ]
-  };
-
-  private mockTables: RestaurantTable[] = [
-    { id: 1, store_id: 1, table_number: 'T-01', table_name: 'Table 1', section: 'Main Floor', capacity: 2, is_active: true, status: 'available' },
-    { id: 2, store_id: 1, table_number: 'T-02', table_name: 'Table 2', section: 'Main Floor', capacity: 4, is_active: true, status: 'available' },
-    { id: 3, store_id: 1, table_number: 'T-03', table_name: 'Table 3', section: 'Main Floor', capacity: 4, is_active: true, status: 'occupied' }
-  ];
 }

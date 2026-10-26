@@ -1,4 +1,4 @@
-import { RestaurantCartItem } from './restaurant-order.model';
+import { RestaurantCartItem, RestaurantOrderStateModel } from './restaurant-order.model';
 import { CustomerInfo } from '../cart/cart.model';
 
 export class SetOrderType {
@@ -34,6 +34,11 @@ export class DecrementRestaurantItemQty {
 export class SetRestaurantOrderId {
   static readonly type = '[RestaurantOrder] Set Order Id';
   constructor(public orderId: number | null, public orderNumber: string | null) {}
+}
+
+export class LoadRestaurantOrder {
+  static readonly type = '[RestaurantOrder] Load Order';
+  constructor(public payload: RestaurantOrderStateModel) {}
 }
 
 export class SetRestaurantOrderStatus {

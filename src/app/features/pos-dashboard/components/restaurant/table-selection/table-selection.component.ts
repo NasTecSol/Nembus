@@ -2,11 +2,12 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { Store } from '@ngxs/store';
+import { ToastrService } from 'ngx-toastr';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { RestaurantApiService, RestaurantTable } from '../../../../../core/services/restaurant-api.service';
+import { RestaurantApiService, RestaurantOrderItem, RestaurantTable } from '../../../../../core/services/restaurant-api.service';
 import { StoreService } from '../../../../../core/services/store.service';
-import { SetTable, SetOrderType, SetRestaurantOrderId } from '../../../../../core/store/restaurant/restaurant-order.actions';
-import { SetCartTable, SetCartOrderType } from '../../../../../core/store/cart/cart.actions';
+import { SetTable, SetOrderType, SetRestaurantOrderId, LoadRestaurantOrder } from '../../../../../core/store/restaurant/restaurant-order.actions';
+import { RestaurantCartItem } from '../../../../../core/store/restaurant/restaurant-order.model';
 
 @Component({
   selector: 'app-table-selection',
@@ -19,13 +20,14 @@ export class TableSelectionComponent implements OnInit {
   public sections: { name: string; count: number }[] = [];
   public selectedSection: string = 'All';
   public isLoading: boolean = true;
-  public storeId: number = 1;
+  public storeId: number = 0;
 
   constructor(
     private restaurantApi: RestaurantApiService,
     private storeService: StoreService,
     private router: Router,
     private store: Store,
+    private toastr: ToastrService,
     public translate: TranslateService
   ) {}
 
@@ -38,30 +40,81 @@ export class TableSelectionComponent implements OnInit {
   }
 
   loadTables(): void {
+    if (!this.storeId) {
+      this.isLoading = false;
+      this.toastr.error('Store is not available. Please reload the page.');
+      return;
+    }
+
     this.isLoading = true;
     this.restaurantApi.getStoreTables(this.storeId).subscribe({
-      next: (data: RestaurantTable[]) => {
-        this.tables = data;
-        
-        // Compute section counts
-        const counts: Record<string, number> = {};
-        data.forEach((t: RestaurantTable) => {
-          const sec = t.section || 'Main Floor';
-          counts[sec] = (counts[sec] || 0) + 1;
-        });
-
-        this.sections = [
-          { name: 'All', count: data.length },
-          ...Object.keys(counts).map(sec => ({ name: sec, count: counts[sec] }))
-        ];
-
+      next: (tables: RestaurantTable[]) => {
+        this.tables = tables;
+        this.recomputeSections();
         this.isLoading = false;
+
+        // Occupancy is a separate, optional lookup. A KDS failure must never
+        // block the floor plan from rendering.
+        this.loadTableOccupancy();
       },
       error: (err: any) => {
         console.error('Failed to load tables:', err);
+        this.tables = [];
+        this.sections = [];
         this.isLoading = false;
+        this.toastr.error('Could not load tables. Please try again.');
       }
     });
+  }
+
+  private loadTableOccupancy(): void {
+    this.restaurantApi
+      .getKdsOrders(this.storeId, 'pending,confirmed,preparing,ready,served')
+      .subscribe({
+        next: (activeOrders) => {
+          const activeByTable = new Map<number, any>();
+          for (const order of activeOrders) {
+            const tableId = Number(order.table_id);
+            if (Number.isInteger(tableId) && tableId > 0 && !activeByTable.has(tableId)) {
+              activeByTable.set(tableId, order);
+            }
+          }
+
+          this.tables = this.tables.map((table: RestaurantTable) => {
+            const activeOrder = activeByTable.get(Number(table.id));
+            const activeOrderId = Number(activeOrder?.id);
+            if (activeOrder && Number.isInteger(activeOrderId) && activeOrderId > 0) {
+              return {
+                ...table,
+                status: 'occupied',
+                current_order_id: activeOrderId
+              };
+            }
+            return table;
+          });
+
+          this.recomputeSections();
+        },
+        error: (err: any) => {
+          // The KDS endpoint is currently returning 500 from the server.
+          // Keep the tables visible and tell the cashier occupancy is stale.
+          console.error('Could not load table occupancy:', err);
+          this.toastr.warning('Tables loaded, but live occupancy could not be fetched.');
+        }
+      });
+  }
+
+  private recomputeSections(): void {
+    const counts: Record<string, number> = {};
+    this.tables.forEach((table: RestaurantTable) => {
+      const section = table.section || 'Main Floor';
+      counts[section] = (counts[section] || 0) + 1;
+    });
+
+    this.sections = [
+      { name: 'All', count: this.tables.length },
+      ...Object.keys(counts).map(section => ({ name: section, count: counts[section] }))
+    ];
   }
 
   get availableCount(): number {
@@ -88,25 +141,118 @@ export class TableSelectionComponent implements OnInit {
   }
 
   onSelectTable(table: RestaurantTable): void {
-    this.store.dispatch(new SetTable(table.id, table.table_number));
-    this.store.dispatch(new SetCartTable(table.id, table.table_number));
-    
+    this.store.dispatch(new SetTable(table.id, table.table_name || table.table_number));
+
     if (table.status === 'occupied' && table.current_order_id) {
-      this.store.dispatch(new SetRestaurantOrderId(table.current_order_id, `RO-${table.current_order_id}`));
-    } else {
-      this.store.dispatch(new SetRestaurantOrderId(null, null));
+      this.loadExistingOrder(table.current_order_id, table);
+      return;
     }
 
+    this.store.dispatch(new SetRestaurantOrderId(null, null));
     this.router.navigate(['/dashboard/restaurant-menu']);
   }
 
   onSelectTakeaway(): void {
     this.store.dispatch(new SetTable(null, null));
-    this.store.dispatch(new SetCartTable(null, null));
     this.store.dispatch(new SetOrderType('takeaway'));
-    this.store.dispatch(new SetCartOrderType('takeaway'));
     this.store.dispatch(new SetRestaurantOrderId(null, null));
     this.router.navigate(['/dashboard/restaurant-menu'], { queryParams: { type: 'takeaway' } });
+  }
+
+  private loadExistingOrder(orderId: number, table: RestaurantTable): void {
+    this.isLoading = true;
+    this.restaurantApi.getOrder(orderId).subscribe({
+      next: (result) => {
+        this.isLoading = false;
+
+        if (!result?.order) {
+          this.toastr.error(`Could not load the open order for ${table.table_name || table.table_number}.`);
+          return;
+        }
+
+        const order = result.order;
+        const items = (result.items || []).map(item => this.mapOrderItem(item));
+        const subTotal = Number(order.subtotal) || 0;
+        const discountAmount = Number(order.discount_amount) || 0;
+        const discountPercentage = subTotal > 0 ? (discountAmount / subTotal) * 100 : 0;
+        const customerId = Number(order.customer_id);
+
+        // Load the real server order; never synthesize an order number or lines.
+        this.store.dispatch(new LoadRestaurantOrder({
+          orderId: Number(order.id) || orderId,
+          orderNumber: order.order_number || null,
+          orderType: order.table_id ? 'dine-in' : 'takeaway',
+          tableId: table.id,
+          tableName: table.table_name || table.table_number,
+          items,
+          subTotal,
+          taxAmount: Number(order.tax_amount) || 0,
+          totalAmount: Number(order.total_amount) || 0,
+          totalQuantity: items.reduce((sum, item) => sum + item.quantity, 0),
+          discountPercentage: Number(discountPercentage.toFixed(2)),
+          status: order.status || 'confirmed',
+          customer: Number.isInteger(customerId) && customerId > 0
+            ? { id: customerId, name: '', mobileNo: '', avatar: '', taxNumber: '' }
+            : undefined
+        }));
+
+        this.router.navigate(['/dashboard/restaurant-menu']);
+      },
+      error: (err: any) => {
+        this.isLoading = false;
+        console.error('Failed to load restaurant order:', err);
+        this.toastr.error(err?.error?.message || 'Failed to load the order for this table.');
+      }
+    });
+  }
+
+  private mapOrderItem(item: RestaurantOrderItem): RestaurantCartItem {
+    const snapshot = this.parseSnapshot(item.modifiers_snapshot);
+
+    const selectedModifiers = Array.isArray(snapshot) ? snapshot : (snapshot?.modifiers || []);
+    const selectedComboComponents = Array.isArray(snapshot) ? [] : (snapshot?.combo_components || []);
+    const quantity = Number(item.quantity) || 0;
+    const unitPrice = Number(item.unit_price) || 0;
+
+    return {
+      id: `server-${item.id ?? `${item.menu_item_id}-${item.line_number ?? 0}`}`,
+      menuItemId: item.menu_item_id,
+      productId: Number.isInteger(Number(item.product_id)) && Number(item.product_id) > 0
+        ? Number(item.product_id)
+        : undefined,
+      name: item.menu_item_name || `Menu item #${item.menu_item_id}`,
+      basePrice: unitPrice,
+      quantity,
+      unitPrice,
+      subtotal: Number(item.subtotal) || unitPrice * quantity,
+      selectedModifiers,
+      selectedComboComponents,
+      notes: item.notes || '',
+      status: item.status,
+      backendLineId: item.id
+    };
+  }
+
+  /**
+   * JSONB comes back as a JSON object/array from a correct API, but Go's
+   * default `[]byte` JSON encoding is base64. Accept both so a resumed order
+   * still displays the real modifiers the server stored.
+   */
+  private parseSnapshot(raw: RestaurantOrderItem['modifiers_snapshot']): any {
+    if (raw === null || raw === undefined) return [];
+
+    if (typeof raw !== 'string') return raw;
+
+    try {
+      return JSON.parse(raw);
+    } catch {
+      try {
+        const bytes = Uint8Array.from(atob(raw), char => char.charCodeAt(0));
+        return JSON.parse(new TextDecoder().decode(bytes));
+      } catch {
+        return [];
+      }
+    }
   }
 
   getStatusBadgeClass(status?: string): string {
