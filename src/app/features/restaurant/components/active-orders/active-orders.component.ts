@@ -40,7 +40,7 @@ export interface RestaurantOrderUI {
   templateUrl: "./active-orders.component.html",
 })
 export class ActiveOrdersComponent implements OnInit, OnDestroy {
-  public storeId: number = 8;
+  public storeId: number = 0;
   public storeName: string = "Kitchen Display";
   public orders: RestaurantOrderUI[] = [];
   public tables: RestaurantTable[] = [];
@@ -75,8 +75,12 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
       this.storeId = parseInt(paramStoreId, 10);
     } else if (storedStoreId) {
       this.storeId = parseInt(storedStoreId, 10);
-    } else {
-      this.storeId = 8;
+    }
+
+    if (!Number.isInteger(this.storeId) || this.storeId <= 0) {
+      this.isLoading = false;
+      console.error('❌ Kitchen Display requires a real store ID (use ?store_id=... or sign in first).');
+      return;
     }
 
     try {
@@ -147,10 +151,17 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
   }
 
   loadOrders(isInitial: boolean = false): void {
+    if (!this.storeId) {
+      this.isLoading = false;
+      return;
+    }
+
     this.isLoading = true;
     forkJoin({
       tables: this.restaurantApi.getStoreTables(this.storeId).pipe(catchError(() => of([]))),
-      orders: this.restaurantApi.getStoreOrders(this.storeId).pipe(catchError(() => of([]))),
+      orders: this.restaurantApi
+        .getKdsOrders(this.storeId, 'pending,confirmed,preparing,ready,served')
+        .pipe(catchError(() => of([]))),
       menuItems: this.restaurantApi.getStoreMenu(this.storeId).pipe(catchError(() => of([])))
     }).subscribe({
       next: ({ tables, orders, menuItems }) => {
@@ -210,17 +221,14 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
             });
           }
 
-        } else if (isInitial && this.orders.length === 0) {
-          // Fallback to sample orders if none exist on server yet
-          this.orders = this.getDefaultMockOrders();
-          this.orders.forEach(o => this.knownOrderIds.add(o.id));
+        } else {
+          this.orders = [];
         }
       },
-      error: () => {
+      error: (err: any) => {
+        console.error('❌ Could not load kitchen orders:', err);
         this.isLoading = false;
-        if (isInitial && this.orders.length === 0) {
-          this.orders = this.getDefaultMockOrders();
-        }
+        this.orders = [];
       }
     });
   }
@@ -255,18 +263,9 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
 
       orderItems.forEach((i: any) => {
         const itemName = i.menu_item_name || i.item_name || i.name || menuItems.find(m => m.id === i.menu_item_id)?.name || `Item #${i.menu_item_id}`;
-        let mods: string[] = [];
-        const rawMods = i.modifiers_snapshot || i.modifiers || i.selected_modifiers;
-        if (rawMods) {
-          try {
-            const parsedMods = typeof rawMods === "string" ? JSON.parse(rawMods) : rawMods;
-            if (Array.isArray(parsedMods)) {
-              mods = parsedMods.map((m: any) => m.name || m.modifier_name || String(m));
-            } else if (typeof parsedMods === "object") {
-              mods = Object.values(parsedMods).map((m: any) => m.name || String(m));
-            }
-          } catch (e) {}
-        }
+        const mods = this.extractModifierNames(
+          i.modifiers_snapshot || i.modifiers || i.selected_modifiers
+        );
         parsedItems.push({
           name: itemName,
           quantity: i.quantity || 1,
@@ -283,10 +282,16 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
       });
     }
 
+    const orderedAt = (order as any).ordered_at || order.created_at;
+    const serverMinutes = Number((order as any).minutes_since_ordered);
     let elapsed = 1;
-    if (order.created_at) {
-      const diffMs = Date.now() - new Date(order.created_at).getTime();
-      elapsed = Math.max(1, Math.round(diffMs / 60000));
+    if (Number.isFinite(serverMinutes) && serverMinutes >= 0) {
+      elapsed = Math.max(1, Math.round(serverMinutes));
+    } else if (orderedAt) {
+      const diffMs = Date.now() - new Date(orderedAt).getTime();
+      if (Number.isFinite(diffMs)) {
+        elapsed = Math.max(1, Math.round(diffMs / 60000));
+      }
     }
 
     // Map backend status to 4 kanban stages
@@ -311,10 +316,43 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
       parsedItems,
       orderNote: orderNote,
       elapsedTime: elapsed,
-      waiter: order.cashier_id ? `Cashier #${order.cashier_id}` : "POS Server",
+      waiter: (order as any).waiter_name
+        || (order.cashier_id ? `Cashier #${order.cashier_id}` : "POS Server"),
       status: uiStatus,
-      createdAt: order.created_at
+      createdAt: orderedAt
     };
+  }
+
+  private parseJsonValue(raw: any): any {
+    if (typeof raw !== 'string') return raw;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      try {
+        const bytes = Uint8Array.from(atob(raw), char => char.charCodeAt(0));
+        return JSON.parse(new TextDecoder().decode(bytes));
+      } catch {
+        return null;
+      }
+    }
+  }
+
+  private extractModifierNames(raw: any): string[] {
+    const parsed = this.parseJsonValue(raw);
+    if (!parsed) return [];
+
+    const modifiers = Array.isArray(parsed)
+      ? parsed
+      : (Array.isArray(parsed.modifiers) ? parsed.modifiers : []);
+    const comboComponents = !Array.isArray(parsed) && Array.isArray(parsed.combo_components)
+      ? parsed.combo_components
+      : [];
+
+    return [...modifiers, ...comboComponents]
+      .map((modifier: any) =>
+        modifier?.name || modifier?.modifier_name || modifier?.component_name || ''
+      )
+      .filter((name: string) => !!name);
   }
 
   private updateElapsedTimes(): void {
@@ -386,69 +424,6 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
     }
   }
 
-  private getDefaultMockOrders(): RestaurantOrderUI[] {
-    return [
-      {
-        id: "KOT-1042",
-        rawId: 1042,
-        table: "Table 1",
-        isTakeaway: false,
-        items: "1x Margherita Flatbread, 2x Soda",
-        parsedItems: [
-          { name: "Margherita Flatbread", quantity: 1, modifiers: ["Extra Cheese"], notes: "Crispy crust" },
-          { name: "Soda", quantity: 2 }
-        ],
-        orderNote: "Customer requested quick service",
-        elapsedTime: 14,
-        waiter: "Staff #1",
-        status: "PREPARING"
-      },
-      {
-        id: "KOT-1043",
-        rawId: 1043,
-        table: "Table 6",
-        isTakeaway: false,
-        items: "2x Truffle Cheese Fries, 1x Mocktail",
-        parsedItems: [
-          { name: "Truffle Cheese Fries", quantity: 2, modifiers: ["Spicy Mayo Dip"] },
-          { name: "Berry Mocktail", quantity: 1, notes: "No ice" }
-        ],
-        elapsedTime: 4,
-        waiter: "Staff #2",
-        status: "PENDING"
-      },
-      {
-        id: "KOT-1041",
-        rawId: 1041,
-        table: "Table 5",
-        isTakeaway: false,
-        items: "1x Double Crispy Burger, 1x Lava Cake",
-        parsedItems: [
-          { name: "Double Crispy Burger", quantity: 1, modifiers: ["No Pickles", "Extra Bacon"] },
-          { name: "Lava Cake", quantity: 1 }
-        ],
-        orderNote: "Allergy: Nut allergy",
-        elapsedTime: 22,
-        waiter: "Staff #1",
-        status: "READY"
-      },
-      {
-        id: "KOT-1040",
-        rawId: 1040,
-        table: "Takeaway",
-        isTakeaway: true,
-        items: "1x Garlic Shrimp Pasta, 1x Sparkling Water",
-        parsedItems: [
-          { name: "Garlic Shrimp Pasta", quantity: 1 },
-          { name: "Sparkling Water", quantity: 1 }
-        ],
-        elapsedTime: 35,
-        waiter: "Staff #3",
-        status: "SERVED"
-      }
-    ];
-  }
-
   getOrdersByStatus(status: "PENDING" | "PREPARING" | "READY" | "SERVED"): RestaurantOrderUI[] {
     return this.orders.filter(order => order.status === status);
   }
@@ -468,24 +443,34 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
       apiStatus = "served";
     }
 
-    order.status = nextStatus;
-
-    if (order.rawId && apiStatus) {
-      this.restaurantApi.updateOrderStatus(order.rawId, apiStatus).subscribe({
-        next: () => console.log(`Order ${order.id} status updated to ${apiStatus}`),
-        error: (err) => console.warn(`Could not update order status on server:`, err)
-      });
+    if (!order.rawId || !apiStatus) {
+      return;
     }
+
+    // The server owns the order lifecycle; only move the card after it succeeds.
+    this.restaurantApi.updateOrderStatus(order.rawId, apiStatus).subscribe({
+      next: () => {
+        order.status = nextStatus;
+      },
+      error: (err) => {
+        console.warn(`Could not update order status on server:`, err);
+      }
+    });
   }
 
   cancelOrder(order: RestaurantOrderUI): void {
-    this.orders = this.orders.filter(o => o.id !== order.id);
-    if (order.rawId) {
-      this.restaurantApi.updateOrderStatus(order.rawId, "cancelled").subscribe({
-        next: () => console.log(`Order ${order.id} cancelled`),
-        error: (err) => console.warn(`Could not cancel order on server:`, err)
-      });
+    if (!order.rawId) {
+      return;
     }
+
+    this.restaurantApi.updateOrderStatus(order.rawId, "cancelled").subscribe({
+      next: () => {
+        this.orders = this.orders.filter(o => o.id !== order.id);
+      },
+      error: (err) => {
+        console.warn(`Could not cancel order on server:`, err);
+      }
+    });
   }
 
   dismissOrder(order: RestaurantOrderUI): void {
