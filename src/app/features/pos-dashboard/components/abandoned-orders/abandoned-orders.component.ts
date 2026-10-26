@@ -11,41 +11,65 @@ import { CartState } from '../../../../core/store/cart/cart.state';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ExpiredOrderModalComponent } from '../expired-order-modal/expired-order-modal.component';
 
+/**
+ * Flattened, render-ready representation of a draft cart.
+ *
+ * Everything the template needs is computed once when the list is fetched, so
+ * change detection never has to call methods / parse JSON / hit localStorage
+ * per row.
+ */
+interface DraftOrderVM {
+  cart: any;
+  id: any;
+  cartNumber: string;
+  customerName: string;
+  total: number;
+  isExchange: boolean;
+  isExpired: boolean;
+  /** True when an exchange cart has no raw total (mirrors the previous template condition). */
+  showCreditLabel: boolean;
+  remarks: string | null;
+  createdAtRaw: string | null;
+  parsedDate: Date | null;
+}
+
 @Component({
   selector: 'app-abandoned-orders',
   standalone: true,
   imports: [CommonModule, TranslateModule, ExpiredOrderModalComponent],
   template: `
     <div class="h-full flex flex-col bg-white">
-      <div *ngIf="isLoading" class="flex-1 flex justify-center items-center">
+      <div *ngIf="isLoading && draftOrders.length === 0" class="flex-1 flex justify-center items-center">
         <i class="fas fa-spinner fa-spin text-3xl text-primary"></i>
       </div>
 
-      <div *ngIf="!isLoading && abandonedCarts.length === 0" class="flex-1 flex flex-col justify-center items-center text-gray-500">
+      <div *ngIf="!isLoading && draftOrders.length === 0" class="flex-1 flex flex-col justify-center items-center text-gray-500">
         <i class="fas fa-box-open text-5xl mb-4 text-gray-300"></i>
         <p class="font-semibold text-lg">No abandoned orders found.</p>
       </div>
 
-      <div *ngIf="!isLoading && abandonedCarts.length > 0" class="flex-1 overflow-y-auto p-4 space-y-3">
-        <div *ngFor="let cart of abandonedCarts" 
+      <div *ngIf="draftOrders.length > 0"
+           class="flex-1 overflow-y-auto p-4 space-y-3"
+           (scroll)="onListScroll($event)">
+        <div *ngFor="let draft of visibleDrafts; trackBy: trackByCartId"
              class="border rounded-2xl p-3.5 cursor-pointer transition-all shadow-xs relative overflow-hidden bg-white space-y-2.5"
-             [ngClass]="isCartExpired(cart) ? 'border-red-200 hover:border-red-400 hover:shadow-md' : 'border-gray-200 hover:border-primary hover:shadow-md'"
-             (click)="handleCartClick(cart)">
-          
+             [ngClass]="draft.isExpired ? 'border-red-200 hover:border-red-400 hover:shadow-md' : 'border-gray-200 hover:border-primary hover:shadow-md'"
+             (click)="handleCartClick(draft)">
+
           <!-- Row 1: Order Number (left) & Status Badge (right) -->
           <div class="flex items-center justify-between gap-2">
             <span class="font-bold text-gray-900 text-sm tracking-tight truncate">
-              #{{ cart.cart_number }}
+              #{{ draft.cartNumber }}
             </span>
-            
+
             <div class="shrink-0 flex items-center gap-1">
-              <span *ngIf="isExchangeCart(cart)" class="bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+              <span *ngIf="draft.isExchange" class="bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
                 {{ 'EXCHANGE' | translate }}
               </span>
-              <span *ngIf="isCartExpired(cart)" class="bg-red-50 text-red-600 border border-red-200 text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+              <span *ngIf="draft.isExpired" class="bg-red-50 text-red-600 border border-red-200 text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                 <i class="fas fa-exclamation-circle text-red-500 text-[9px]"></i> EXPIRED
               </span>
-              <span *ngIf="!isCartExpired(cart)" class="bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+              <span *ngIf="!draft.isExpired" class="bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
                 {{ 'DRAFT' | translate }}
               </span>
             </div>
@@ -55,13 +79,13 @@ import { ExpiredOrderModalComponent } from '../expired-order-modal/expired-order
           <div class="flex items-baseline justify-between gap-2 pt-0.5">
             <div class="flex items-center gap-1.5 text-xs text-gray-600 min-w-0">
               <i class="far fa-user text-gray-400 text-[11px] shrink-0"></i>
-              <span class="truncate font-medium">{{ getCartCustomerName(cart) }}</span>
+              <span class="truncate font-medium">{{ draft.customerName }}</span>
             </div>
-            
+
             <div class="shrink-0 text-right">
-              <span class="text-[10px] text-gray-400 font-medium block leading-none mb-0.5">{{ isExchangeCart(cart) && (!cart.total_amount || cart.total_amount == 0) ? 'Credit' : 'Total' }}</span>
-              <span class="font-bold text-sm" [ngClass]="isCartExpired(cart) ? 'text-red-600' : 'text-primary'">
-                SAR {{ getCartTotal(cart) | number:'1.2-2' }}
+              <span class="text-[10px] text-gray-400 font-medium block leading-none mb-0.5">{{ draft.showCreditLabel ? 'Credit' : 'Total' }}</span>
+              <span class="font-bold text-sm" [ngClass]="draft.isExpired ? 'text-red-600' : 'text-primary'">
+                SAR {{ draft.total | number:'1.2-2' }}
               </span>
             </div>
           </div>
@@ -69,25 +93,25 @@ import { ExpiredOrderModalComponent } from '../expired-order-modal/expired-order
           <!-- Row 3: Timestamp (left) -->
           <div class="text-[11px] text-gray-400 flex items-center gap-1 pt-2 border-t border-gray-100">
             <i class="far fa-clock text-gray-400 text-[10px]"></i>
-            <span>{{ parseUtcDate(cart.created_at) | date:'dd/MM/yyyy h:mm a' }}</span>
+            <span>{{ draft.parsedDate | date:'dd/MM/yyyy h:mm a' }}</span>
           </div>
 
           <!-- Remarks display -->
-          <div *ngIf="getCartRemarks(cart.id)" class="text-xs text-amber-700 bg-amber-50/60 border border-amber-200/60 rounded-xl p-2 flex items-start gap-1.5">
+          <div *ngIf="draft.remarks" class="text-xs text-amber-700 bg-amber-50/60 border border-amber-200/60 rounded-xl p-2 flex items-start gap-1.5">
             <i class="fas fa-comment-alt mt-0.5 shrink-0 text-amber-500 text-[11px]"></i>
-            <span class="font-medium">Remarks: {{ getCartRemarks(cart.id) }}</span>
+            <span class="font-medium">Remarks: {{ draft.remarks }}</span>
           </div>
 
           <!-- Row 4: Action Buttons (Equal width grid at bottom) -->
-          <div *ngIf="isCartExpired(cart)" class="grid grid-cols-2 gap-2 pt-1">
-            <button (click)="$event.stopPropagation(); resumeCart(cart.cart_number, true)"
+          <div *ngIf="draft.isExpired" class="grid grid-cols-2 gap-2 pt-1">
+            <button (click)="$event.stopPropagation(); resumeCart(draft.cartNumber, true)"
                     class="py-2 px-2.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-colors"
                     title="Complete Order (Customer returned)">
               <i class="fas fa-check-circle text-xs"></i>
               <span>Complete</span>
             </button>
 
-            <button (click)="$event.stopPropagation(); triggerClearExpiredCart(cart)"
+            <button (click)="$event.stopPropagation(); triggerClearExpiredCart(draft)"
                     class="py-2 px-2.5 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-colors"
                     title="Clear Order (Requires Supervisor)">
               <i class="fas fa-trash-alt text-xs"></i>
@@ -95,13 +119,28 @@ import { ExpiredOrderModalComponent } from '../expired-order-modal/expired-order
             </button>
           </div>
 
-          <div *ngIf="!isCartExpired(cart)" class="pt-1">
-            <button (click)="$event.stopPropagation(); resumeCart(cart.cart_number)"
+          <div *ngIf="!draft.isExpired" class="pt-1">
+            <button (click)="$event.stopPropagation(); resumeCart(draft.cartNumber)"
                     class="w-full py-2 px-3 bg-primary hover:bg-primary-dark text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-colors">
               <i class="fas fa-arrow-right text-xs"></i>
               <span>Resume Order</span>
             </button>
           </div>
+        </div>
+
+        <!-- Windowed rendering: only a chunk of the drafts is in the DOM at a time -->
+        <div *ngIf="hasMore" class="flex flex-col items-center gap-1.5 pt-1 pb-2">
+          <button (click)="loadMore()"
+                  class="px-4 py-2 rounded-xl border border-gray-200 text-gray-600 text-xs font-semibold hover:border-primary hover:text-primary transition-colors">
+            Load more
+          </button>
+          <span class="text-[11px] text-gray-400">
+            Showing {{ visibleDrafts.length }} of {{ draftOrders.length }}
+          </span>
+        </div>
+
+        <div *ngIf="!hasMore && draftOrders.length > pageSize" class="text-center text-[11px] text-gray-400 pb-2">
+          Showing all {{ draftOrders.length }} orders
         </div>
       </div>
     </div>
@@ -109,12 +148,12 @@ import { ExpiredOrderModalComponent } from '../expired-order-modal/expired-order
     <!-- Expired Order Modal -->
     <app-expired-order-modal
       [isOpen]="showExpiredModal"
-      [cartNumber]="selectedExpiredCart?.cart_number || ''"
+      [cartNumber]="selectedExpiredCart?.cartNumber || ''"
       [cartId]="selectedExpiredCart?.id"
       [expiryHours]="expiryHours"
-      [customerName]="getCartCustomerName(selectedExpiredCart)"
-      [amount]="selectedExpiredCart?.total_amount || 0"
-      [createdAt]="selectedExpiredCart?.created_at || ''"
+      [customerName]="selectedExpiredCart?.customerName || ''"
+      [amount]="selectedExpiredCart?.total || 0"
+      [createdAt]="selectedExpiredCart?.createdAtRaw || ''"
       (confirmClearOrder)="onConfirmClearOrder($event)"
       (confirmCompleteOrder)="onConfirmCompleteOrder($event)"
       (close)="onModalClose()">
@@ -125,11 +164,19 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
   @Output() clearActive = new EventEmitter<void>();
   @Output() countChanged = new EventEmitter<number>();
 
-  abandonedCarts: any[] = [];
+  /** Full, render-ready list (kept in memory; only `visibleDrafts` hits the DOM). */
+  draftOrders: DraftOrderVM[] = [];
+  /** The window currently rendered by *ngFor. */
+  visibleDrafts: DraftOrderVM[] = [];
+  /** Number of cards appended per scroll/page. */
+  readonly pageSize = 40;
+  hasMore = false;
+  private renderedCount = 0;
+
   isLoading = false;
 
   showExpiredModal = false;
-  selectedExpiredCart: any = null;
+  selectedExpiredCart: DraftOrderVM | null = null;
   expiryHours: number = 2;
 
   private hasAutoTriggeredModal = false;
@@ -148,17 +195,22 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
     this.hasAutoTriggeredModal = true;
   }
 
-  getCartRemarks(cartId: any): string | null {
-    if (!cartId) return null;
-    return localStorage.getItem(`cart_remarks_${cartId}`);
-  }
-
-  getCartCustomerName(cart: any): string {
-    if (!cart) return '';
+  private parseMetadata(cart: any): any {
     let meta = cart?.metadata;
     if (typeof meta === 'string') {
       try { meta = JSON.parse(meta); } catch { meta = {}; }
     }
+    return meta ?? {};
+  }
+
+  private getCartRemarks(cartId: any): string | null {
+    if (!cartId) return null;
+    return localStorage.getItem(`cart_remarks_${cartId}`);
+  }
+
+  private getCartCustomerName(cart: any): string {
+    if (!cart) return '';
+    const meta = this.parseMetadata(cart);
     return (
       meta?.customer_name ||
       meta?.name ||
@@ -169,23 +221,17 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
     );
   }
 
-  isExchangeCart(cart: any): boolean {
+  private isExchangeCart(cart: any): boolean {
     if (!cart) return false;
-    let meta = cart?.metadata;
-    if (typeof meta === 'string') {
-      try { meta = JSON.parse(meta); } catch { meta = {}; }
-    }
+    const meta = this.parseMetadata(cart);
     return !!meta?.is_exchange || (typeof cart?.notes === 'string' && cart.notes.includes('[EXCHANGE]'));
   }
 
-  getCartTotal(cart: any): number {
+  private getCartTotal(cart: any): number {
     if (!cart) return 0;
-    let meta = cart?.metadata;
-    if (typeof meta === 'string') {
-      try { meta = JSON.parse(meta); } catch { meta = {}; }
-    }
-    const rawTotal = parseFloat(cart?.total_amount || 0);
-    const returnTotal = parseFloat(meta?.return_total || 0);
+    const meta = this.parseMetadata(cart);
+    const rawTotal = this.toNumber(cart?.total_amount);
+    const returnTotal = this.toNumber(meta?.return_total);
 
     if (this.isExchangeCart(cart)) {
       if (rawTotal > 0 && returnTotal > 0) {
@@ -198,28 +244,88 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
     return rawTotal;
   }
 
-  parseUtcDate(dateStr: string): Date | null {
+  private toNumber(value: any): number {
+    const parsed = typeof value === 'number' ? value : parseFloat(String(value ?? 0));
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  private parseUtcDate(dateStr: string | null | undefined): Date | null {
     if (!dateStr) return null;
     const hasOffset = /[Zz]|[+-]\d{2}:\d{2}$/.test(dateStr);
     return new Date(hasOffset ? dateStr : dateStr + 'Z');
   }
 
-  isCartExpired(cart: any): boolean {
+  private isCartExpired(cart: any): boolean {
     if (!cart) return false;
-    const createdAt = cart.created_at || cart.converted_at;
-    return this.storeService.isCartExpired(createdAt);
+    return this.storeService.isCartExpired(cart.created_at || cart.converted_at);
   }
 
-  handleCartClick(cart: any): void {
-    if (this.isCartExpired(cart)) {
-      this.triggerClearExpiredCart(cart);
-    } else {
-      this.resumeCart(cart.cart_number);
+  /** Precompute everything the template binds to. */
+  private toDraftVm(cart: any): DraftOrderVM {
+    const isExchange = this.isExchangeCart(cart);
+    const rawTotal = cart?.total_amount;
+    return {
+      cart,
+      id: cart?.id,
+      cartNumber: String(cart?.cart_number ?? ''),
+      customerName: this.getCartCustomerName(cart),
+      total: this.getCartTotal(cart),
+      isExchange,
+      isExpired: this.isCartExpired(cart),
+      // Same condition the template used before: exchange cart with no/zero raw total.
+      showCreditLabel: isExchange && (!rawTotal || rawTotal == 0),
+      remarks: this.getCartRemarks(cart?.id),
+      createdAtRaw: cart?.created_at ?? null,
+      parsedDate: this.parseUtcDate(cart?.created_at),
+    };
+  }
+
+  /** Defensive normaliser — the API may return an array or a wrapped object. */
+  private extractDrafts(response: any): any[] {
+    if (Array.isArray(response)) return response;
+    const data = response?.data;
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data?.data)) return data.data;
+    if (Array.isArray(data?.carts)) return data.carts;
+    if (Array.isArray(response?.carts)) return response.carts;
+    return [];
+  }
+
+  trackByCartId(_index: number, draft: DraftOrderVM): any {
+    return draft?.id ?? draft?.cartNumber;
+  }
+
+  onListScroll(event: Event): void {
+    if (!this.hasMore) return;
+    const el = event.target as HTMLElement;
+    if (!el) return;
+    // Append the next chunk when the user gets close to the bottom.
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 240) {
+      this.loadMore();
     }
   }
 
-  triggerClearExpiredCart(cart: any): void {
-    this.selectedExpiredCart = cart;
+  loadMore(): void {
+    if (!this.hasMore) return;
+    this.renderedCount = Math.min(this.renderedCount + this.pageSize, this.draftOrders.length);
+    this.updateVisibleDrafts();
+  }
+
+  private updateVisibleDrafts(): void {
+    this.visibleDrafts = this.draftOrders.slice(0, this.renderedCount);
+    this.hasMore = this.renderedCount < this.draftOrders.length;
+  }
+
+  handleCartClick(draft: DraftOrderVM): void {
+    if (draft.isExpired) {
+      this.triggerClearExpiredCart(draft);
+    } else {
+      this.resumeCart(draft.cartNumber);
+    }
+  }
+
+  triggerClearExpiredCart(draft: DraftOrderVM): void {
+    this.selectedExpiredCart = draft;
     const settings = this.storeService.getDraftSettings();
     this.expiryHours = settings?.expiry_hours || 2;
     this.showExpiredModal = true;
@@ -260,14 +366,22 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
     this.isLoading = true;
     try {
       const response = await this.cartApi.getDraftsByCashier();
-      this.abandonedCarts = (Array.isArray(response?.data) ? response.data : response?.data?.carts) || response?.carts || response || [];
-      this.countChanged.emit(this.abandonedCarts.length);
+      this.draftOrders = this.extractDrafts(response).map(cart => this.toDraftVm(cart));
+
+      // Keep the already-rendered window on refresh (e.g. after clearing one
+      // order) so the list does not jump back to the top.
+      this.renderedCount = Math.min(
+        Math.max(this.renderedCount, this.pageSize),
+        this.draftOrders.length
+      );
+      this.updateVisibleDrafts();
+      this.countChanged.emit(this.draftOrders.length);
 
       // Auto-trigger popup for the first expired order found ONLY if no active cart is loaded and modal wasn't dismissed
       const currentCart = this.store.selectSnapshot(CartState.selectCart) as any;
       const currentCartId = currentCart?.cartId;
       if (!currentCartId && !this.hasAutoTriggeredModal) {
-        const firstExpired = this.abandonedCarts.find(cart => this.isCartExpired(cart));
+        const firstExpired = this.draftOrders.find(draft => draft.isExpired);
         if (firstExpired) {
           this.hasAutoTriggeredModal = true;
           this.triggerClearExpiredCart(firstExpired);
@@ -291,7 +405,12 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
 
       if (cart && cart.id) {
         if (this.isCartExpired(cart) && !allowExpired) {
-          this.triggerClearExpiredCart(cart);
+          const vm = this.draftOrders.find(draft => draft.cartNumber === String(cart.cart_number));
+          if (vm) {
+            this.triggerClearExpiredCart(vm);
+          } else {
+            this.triggerClearExpiredCart(this.toDraftVm(cart));
+          }
           return;
         }
 
@@ -328,10 +447,7 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
           guestIdentifier: cart.guest_identifier || '',
         };
 
-        let meta = cart?.metadata;
-        if (typeof meta === 'string') {
-          try { meta = JSON.parse(meta); } catch { meta = {}; }
-        }
+        const meta = this.parseMetadata(cart);
 
         let returnItems: any[] = [];
         if (meta?.return_items && Array.isArray(meta.return_items)) {
@@ -363,7 +479,7 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
         this.store.dispatch(new UpdateCustomerInfo(customerInfo));
         this.store.dispatch(new LoadCartItems([...mappedItems, ...returnItems]));
         this.cartApi.scheduleCartRefresh(cart.id, this.store);
-        
+
         this.toasty.success(this.translate.instant('POS.TOAST.CART_RESUMED'));
         this.clearActive.emit();
       } else {

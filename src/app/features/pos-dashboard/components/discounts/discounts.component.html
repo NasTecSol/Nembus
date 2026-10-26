@@ -1,6 +1,7 @@
 <div class="space-y-4">
   <!-- Segmented Control Tabs -->
-  <div class="grid grid-cols-4 gap-1.5 p-1 bg-slate-100/80 border border-slate-200/50 rounded-xl">
+  <div class="grid gap-1.5 p-1 bg-slate-100/80 border border-slate-200/50 rounded-xl"
+       [ngClass]="context === 'restaurant' ? 'grid-cols-3' : 'grid-cols-4'">
     
     <!-- Discount Tab -->
     <button
@@ -16,8 +17,9 @@
       <span class="truncate max-w-full text-[9px] uppercase tracking-wider">{{ 'POS.DISCOUNTS.TAB_DISCOUNTS' | translate }}</span>
     </button>
 
-    <!-- Coupon Tab -->
+    <!-- Coupon Tab (retail only: coupons are bound to a retail cart) -->
     <button
+      *ngIf="context !== 'restaurant'"
       (click)="setDiscountActiveTab('Coupons')"
       [class.bg-white]="discountActiveTab === 'Coupons'"
       [class.text-[#009689]]="discountActiveTab === 'Coupons'"
@@ -127,8 +129,8 @@
 
   </div>
 
-  <!-- Coupons Tab Content -->
-  <div *ngIf="discountActiveTab === 'Coupons'" class="space-y-3 view-enter">
+  <!-- Coupons Tab Content (retail only) -->
+  <div *ngIf="discountActiveTab === 'Coupons' && context !== 'restaurant'" class="space-y-3 view-enter">
     
     <!-- Current Applied Coupon -->
     <div *ngIf="cart.couponCode" class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between shadow-sm">

@@ -173,8 +173,7 @@
         <span class="flex-1">
           <span class="block text-[10px] text-gray-400">{{ 'POS.CART.DISCOUNTS_OFFERS' | translate }}</span>
           <span class="block text-xs font-semibold text-primary">
-            <ng-container *ngIf="cartCouponCode; else discountSummary">{{ cartCouponCode }}</ng-container>
-            <ng-template #discountSummary>{{ orderState.discountPercentage ? (orderState.discountPercentage + '% off') : ('POS.CART.DISCOUNT' | translate) }}</ng-template>
+            {{ orderState.discountPercentage ? (orderState.discountPercentage + '% off') : ('POS.CART.DISCOUNT' | translate) }}
           </span>
         </span>
         <i class="fas fa-chevron-right text-[10px] text-gray-300 rtl:rotate-180"></i>
@@ -189,9 +188,9 @@
           <span>{{ 'POS.RESTAURANT.VAT' | translate }}</span>
           <span class="text-gray-800 font-semibold"><bdi>{{ formatAmount(orderState?.taxAmount || 0) }}</bdi></span>
         </div>
-        <div *ngIf="cartDiscountAmount > 0" class="flex justify-between text-emerald-700 font-semibold">
+        <div *ngIf="orderDiscountAmount > 0" class="flex justify-between text-emerald-700 font-semibold">
           <span>{{ 'POS.RESTAURANT.DISCOUNT' | translate }}<ng-container *ngIf="orderState?.discountPercentage"> ({{ orderState?.discountPercentage }}%)</ng-container></span>
-          <span>- <bdi>{{ formatAmount(cartDiscountAmount) }}</bdi></span>
+          <span>- <bdi>{{ formatAmount(orderDiscountAmount) }}</bdi></span>
         </div>
         <div class="flex justify-between text-sm font-extrabold text-gray-900 pt-2 border-t border-gray-200">
           <span>{{ 'POS.RESTAURANT.TOTAL_AMOUNT' | translate }}</span>
@@ -220,7 +219,7 @@
       </button>
     </div>
     <div class="min-h-0 flex-1 overflow-y-auto p-4">
-      <app-discounts [activeTab]="'discount'" (clearActive)="closeDiscountsModal()"></app-discounts>
+      <app-discounts [activeTab]="'discount'" [context]="'restaurant'" (clearActive)="closeDiscountsModal()"></app-discounts>
     </div>
   </div>
 </div>

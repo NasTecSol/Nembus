@@ -12,7 +12,8 @@ import {
   SetRestaurantOrderStatus,
   ClearRestaurantOrder,
   ApplyRestaurantDiscount,
-  UpdateRestaurantCustomer
+  UpdateRestaurantCustomer,
+  LoadRestaurantOrder
 } from './restaurant-order.actions';
 
 const DEFAULT_STATE: RestaurantOrderStateModel = {
@@ -150,6 +151,16 @@ export class RestaurantOrderState {
   @Action(UpdateRestaurantCustomer)
   updateCustomer(ctx: StateContext<RestaurantOrderStateModel>, action: UpdateRestaurantCustomer) {
     ctx.patchState({ customer: action.customer });
+  }
+
+  @Action(LoadRestaurantOrder)
+  loadOrder(ctx: StateContext<RestaurantOrderStateModel>, action: LoadRestaurantOrder) {
+    const payload = action.payload;
+    ctx.setState({
+      ...DEFAULT_STATE,
+      ...payload,
+      items: [...(payload.items || [])]
+    });
   }
 
   @Action(ClearRestaurantOrder)

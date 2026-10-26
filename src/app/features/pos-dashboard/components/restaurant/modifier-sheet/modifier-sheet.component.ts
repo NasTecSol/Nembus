@@ -5,6 +5,18 @@ import { TranslateModule } from '@ngx-translate/core';
 import { MenuItem, MenuItemModifier, MenuModifierGroup, ComboComponent, MenuItemDetails } from '../../../../../core/services/restaurant-api.service';
 import { SelectedModifier, SelectedComboComponent } from '../../../../../core/store/restaurant/restaurant-order.model';
 
+/** One combo group (`group_name`) with its selection rules, built once per sheet open. */
+interface ComboGroupVM {
+  name: string;
+  min: number;
+  max: number;
+  isSingle: boolean;
+  required: boolean;
+  ruleLabel: string;
+  selectedCount: number;
+  choices: ComboComponent[];
+}
+
 @Component({
   selector: 'app-modifier-sheet',
   standalone: true,
@@ -33,15 +45,20 @@ export class ModifierSheetComponent implements OnChanges {
   // Map of modifierId -> { mod, groupName, groupId }
   public selectedModifiersMap: Map<number, { mod: MenuItemModifier; groupName: string; groupId?: number }> = new Map();
 
-  // Map of comboGroupName -> ComboComponent
-  public selectedComboChoices: Map<string, ComboComponent> = new Map();
+  // Selected combo component row IDs (multi-select per group, honouring min/max).
+  public selectedComboIds: Set<number> = new Set<number>();
+
+  // Combo groups built from the API payload (group_name + min_selection/max_selection).
+  public comboGroups: ComboGroupVM[] = [];
+  private comboGroupMap: Map<string, ComboGroupVM> = new Map();
 
   public quantity: number = 1;
   public notes: string = '';
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['item'] || changes['isVisible']) {
+    if (changes['item'] || changes['isVisible'] || changes['comboComponents']) {
       if (this.isVisible) {
+        this.buildComboGroups();
         this.resetState();
         this.autoSelectDefaults();
       }
@@ -50,9 +67,10 @@ export class ModifierSheetComponent implements OnChanges {
 
   private resetState(): void {
     this.selectedModifiersMap.clear();
-    this.selectedComboChoices.clear();
+    this.selectedComboIds.clear();
     this.quantity = 1;
     this.notes = '';
+    this.syncComboSelectionCounts();
   }
 
   private autoSelectDefaults(): void {
@@ -69,13 +87,14 @@ export class ModifierSheetComponent implements OnChanges {
       }
     });
 
-    // Auto-select first choice for each combo slot
-    this.comboGroupNames.forEach(groupName => {
-      const choices = this.getComboChoicesForGroup(groupName);
-      if (choices.length > 0) {
-        this.selectedComboChoices.set(groupName, choices[0]);
-      }
+    // Pre-select the minimum number of combo choices required per group.
+    this.comboGroups.forEach(group => {
+      if (group.min <= 0) return;
+      group.choices
+        .slice(0, Math.min(group.min, group.choices.length))
+        .forEach(comp => this.selectedComboIds.add(comp.id));
     });
+    this.syncComboSelectionCounts();
   }
 
   /**
@@ -113,27 +132,80 @@ export class ModifierSheetComponent implements OnChanges {
     return [];
   }
 
-  /** Combo Grouping */
-  get comboGroupNames(): string[] {
-    const names = new Set<string>();
-    (this.comboComponents || []).forEach(c => {
-      names.add(c.group_name || 'Combo Items');
+  /** Combo Grouping — one group per `group_name`, with its selection rules. */
+  private buildComboGroups(): void {
+    const grouped = new Map<string, ComboComponent[]>();
+    (this.comboComponents || []).forEach(comp => {
+      const name = comp.group_name || 'Combo Items';
+      if (!grouped.has(name)) grouped.set(name, []);
+      grouped.get(name)!.push(comp);
     });
-    return Array.from(names);
+
+    this.comboGroups = Array.from(grouped.entries())
+      .map(([name, choices]) => {
+        const sortedChoices = [...choices].sort(
+          (a, b) => (Number(a.display_order) || 0) - (Number(b.display_order) || 0)
+        );
+        const min = Math.max(0, ...sortedChoices.map(c => Number(c.min_selection) || 0));
+        const configuredMax = Math.max(0, ...sortedChoices.map(c => Number(c.max_selection) || 0));
+        const max = configuredMax > 0 ? configuredMax : sortedChoices.length;
+        return {
+          name,
+          min,
+          max,
+          isSingle: max === 1,
+          required: min > 0,
+          ruleLabel: this.buildComboRuleLabel(min, max),
+          selectedCount: 0,
+          choices: sortedChoices
+        } as ComboGroupVM;
+      })
+      .sort((a, b) => {
+        const aOrder = Number(a.choices[0]?.display_order) || 0;
+        const bOrder = Number(b.choices[0]?.display_order) || 0;
+        return aOrder - bOrder;
+      });
+
+    this.comboGroupMap = new Map(this.comboGroups.map(group => [group.name, group]));
   }
 
-  getComboChoicesForGroup(groupName: string): ComboComponent[] {
-    return (this.comboComponents || []).filter(c => (c.group_name || 'Combo Items') === groupName);
+  private buildComboRuleLabel(min: number, max: number): string {
+    if (min > 0 && min === max) return `Choose ${min}`;
+    if (min > 0) return `Choose ${min}–${max}`;
+    return `Choose up to ${max}`;
   }
 
-  isComboChoiceSelected(groupName: string, compId: number): boolean {
-    const selected = this.selectedComboChoices.get(groupName);
-    return selected ? selected.id === compId : false;
+  private syncComboSelectionCounts(): void {
+    this.comboGroups.forEach(group => {
+      group.selectedCount = group.choices.reduce(
+        (count, comp) => count + (this.selectedComboIds.has(comp.id) ? 1 : 0),
+        0
+      );
+    });
   }
 
-  selectComboChoice(comp: ComboComponent): void {
-    const groupName = comp.group_name || 'Combo Items';
-    this.selectedComboChoices.set(groupName, comp);
+  isComboChoiceSelected(compId: number): boolean {
+    return this.selectedComboIds.has(compId);
+  }
+
+  toggleComboChoice(comp: ComboComponent): void {
+    const group = this.comboGroupMap.get(comp.group_name || 'Combo Items');
+    if (!group) return;
+
+    if (group.isSingle) {
+      if (this.selectedComboIds.has(comp.id)) return;
+      group.choices.forEach(choice => this.selectedComboIds.delete(choice.id));
+      this.selectedComboIds.add(comp.id);
+      this.syncComboSelectionCounts();
+      return;
+    }
+
+    if (this.selectedComboIds.has(comp.id)) {
+      this.selectedComboIds.delete(comp.id);
+    } else if (group.selectedCount < group.max) {
+      this.selectedComboIds.add(comp.id);
+    }
+    this.syncComboSelectionCounts();
   }
 
   /** Modifier Selection Logic */
@@ -196,9 +268,9 @@ export class ModifierSheetComponent implements OnChanges {
       }
     });
 
-    this.comboGroupNames.forEach(groupName => {
-      if (!this.selectedComboChoices.has(groupName)) {
-        unfulfilled.push(groupName);
+    this.comboGroups.forEach(group => {
+      if (group.selectedCount < group.min) {
+        unfulfilled.push(group.name);
       }
     });
 
@@ -241,8 +313,10 @@ export class ModifierSheetComponent implements OnChanges {
 
   get comboComponentsTotal(): number {
     let sum = 0;
-    this.selectedComboChoices.forEach(comp => {
-      sum += parseFloat(comp.price_adjustment?.toString() || '0') || 0;
+    (this.comboComponents || []).forEach(comp => {
+      if (this.selectedComboIds.has(comp.id)) {
+        sum += parseFloat(comp.price_adjustment?.toString() || '0') || 0;
+      }
     });
     return sum;
   }
@@ -266,13 +340,15 @@ export class ModifierSheetComponent implements OnChanges {
       groupId: entry.groupId
     }));
 
-    const selectedCombos: SelectedComboComponent[] = Array.from(this.selectedComboChoices.entries()).map(([gName, comp]) => ({
-      componentId: comp.id,
-      menuItemId: comp.component_menu_item_id,
-      name: comp.component_name || comp.component_item?.name || 'Combo Choice',
-      groupName: gName,
-      priceAdjustment: parseFloat(comp.price_adjustment?.toString() || '0') || 0
-    }));
+    const selectedCombos: SelectedComboComponent[] = (this.comboComponents || [])
+      .filter(comp => this.selectedComboIds.has(comp.id))
+      .map(comp => ({
+        componentId: comp.id,
+        menuItemId: comp.component_menu_item_id,
+        name: comp.component_name || comp.component_item?.name || 'Combo Choice',
+        groupName: comp.group_name || 'Combo Items',
+        priceAdjustment: parseFloat(comp.price_adjustment?.toString() || '0') || 0
+      }));
 
     this.confirmed.emit({
       item: this.item,

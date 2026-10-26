@@ -5,6 +5,8 @@ import { VerificationModalComponent } from "../verification-modal/verification-m
 import { NumberPadComponent } from "../numberpad/numberpad.component";
 import { Store } from '@ngxs/store';
 import { ApplyDiscount } from '../../../../core/store/cart/cart.actions';
+import { ApplyRestaurantDiscount } from '../../../../core/store/restaurant/restaurant-order.actions';
+import { RestaurantOrderState } from '../../../../core/store/restaurant/restaurant-order.state';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 import { CartApiService } from '../../../../core/services/cart-api.service';
@@ -26,6 +28,7 @@ import { CartStateModel } from '../../../../core/store/cart/cart.model';
 })
 export class DiscountsComponent implements OnInit, OnDestroy {
     @Input() activeTab!: string | null;
+    @Input() context: 'retail' | 'restaurant' = 'retail';
     @Output() clearActive = new EventEmitter<void>();
 
     public showVerificationModal: boolean = false;
@@ -90,12 +93,28 @@ export class DiscountsComponent implements OnInit, OnDestroy {
             return;
         }
         const numericVal = parseFloat(val) || 0;
-        this.store.dispatch(new ApplyDiscount(numericVal));
+
+        if (this.context === 'restaurant') {
+            const order = this.store.selectSnapshot(RestaurantOrderState.selectOrder);
+            if (!order?.items?.length) {
+                this.toasty.warning('Please add items to the order first.');
+                return;
+            }
+            this.store.dispatch(new ApplyRestaurantDiscount(numericVal));
+        } else {
+            this.store.dispatch(new ApplyDiscount(numericVal));
+        }
+
         this.amount = '';
         this.clearActive.emit();
     }
 
     async applyCouponCode(code?: string) {
+        if (this.context === 'restaurant') {
+            this.toasty.warning('Coupons are not available for restaurant orders.');
+            return;
+        }
+
         const targetCode = (code || this.couponCodeInput || '').trim();
         if (!targetCode) {
             this.couponErrorMessage = 'Please enter a coupon code';
@@ -132,6 +151,11 @@ export class DiscountsComponent implements OnInit, OnDestroy {
     }
 
     async removeCouponCode() {
+        if (this.context === 'restaurant') {
+            this.toasty.warning('Coupons are not available for restaurant orders.');
+            return;
+        }
+
         const cartId = this.cart?.cartId;
         if (!cartId) return;
 

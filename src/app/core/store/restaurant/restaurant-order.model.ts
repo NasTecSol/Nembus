@@ -20,6 +20,11 @@ export interface SelectedComboComponent {
 export interface RestaurantCartItem {
   id: string; // client UUID or line identifier
   menuItemId: number;
+  /**
+   * Inventory product linked to the menu item. Required to create the POS
+   * transaction line at checkout (POST /api/pos/transactions).
+   */
+  productId?: number;
   name: string;
   basePrice: number;
   priceListId?: number;
