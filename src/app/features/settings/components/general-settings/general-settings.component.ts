@@ -7,6 +7,7 @@ import { StoreSettingsComponent } from "../store-settings/store-settings.compone
 import { EmployeeSettingsComponent } from "../employee-settings/employee-settings.component";
 import { PrintSettingsComponent } from "../print-settings/print-settings.component";
 import { NotificationSettingsComponent } from "../notification-settings/notification-settings.component";
+import { ZatcaSettingsComponent } from "../zatca-settings/zatca-settings.component";
 
 @Component({
   selector: "app-general-settings",
@@ -19,13 +20,14 @@ import { NotificationSettingsComponent } from "../notification-settings/notifica
     CartSettingsComponent,
     PrintSettingsComponent,
     NotificationSettingsComponent,
+    ZatcaSettingsComponent,
   ],
   templateUrl: "./general-settings.component.html",
 })
 export class GeneralSettingsComponent {
 
-  public tabs:string[] = ["General","Store Settings","Employee Settings","Cart Settings","Print Settings","Notification Channels"];
-  public activeTab:string = "General";
+  public tabs:string[] = ["General","ZATCA Compliance","Store Settings","Employee Settings","Cart Settings","Print Settings","Notification Channels"];
+  public activeTab:string = "ZATCA Compliance";
 
   setActiveTab(tab:any){
     this.activeTab = tab;
