@@ -27,6 +27,10 @@
       </div>
     </ng-container>
 
+    <ng-container *ngIf="activeTab === 'ZATCA Compliance'">
+      <zatca-settings></zatca-settings>
+    </ng-container>
+
     <ng-container *ngIf="activeTab === 'Store Settings'">
       <store-settings></store-settings>
     </ng-container>

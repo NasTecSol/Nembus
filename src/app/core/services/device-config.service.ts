@@ -10,6 +10,7 @@ const DEVICE_KEYS = [
   'cashier_id',
   'cashier_mode',
   'printer_settings',
+  'zatca_settings',
   'app_language',
 ] as const;
 
@@ -21,6 +22,7 @@ export interface DeviceConfig {
   cashier_id?: string;
   cashier_mode?: string;
   printer_settings?: string; // JSON string  e.g. '{"mode":"usb","printer_name":"POS-Receipt"}'
+  zatca_settings?: string;   // JSON string containing this device's ZATCA credentials and status
   app_language?: string;
 }
 
