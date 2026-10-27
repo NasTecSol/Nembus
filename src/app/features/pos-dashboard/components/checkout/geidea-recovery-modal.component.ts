@@ -28,6 +28,10 @@ import { environment } from '../../../../../environments/environment';
             Terminal communication dropped before confirmation was received. Please select an action to resolve this transaction:
           </p>
 
+          <div *ngIf="initialError" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert" aria-live="assertive">
+            {{ initialError }}
+          </div>
+
           <!-- Action 1: Query Terminal -->
           <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-3 hover:bg-gray-50 dark:hover:bg-gray-700 transition">
             <h4 class="font-semibold text-sm flex items-center text-blue-600">
@@ -104,6 +108,7 @@ export class GeideaRecoveryModalComponent {
   @Input() paymentId!: number;
   @Input() ecrRef: string = '';
   @Input() amount: number = 0;
+  @Input() initialError: string = '';
 
   @Output() resolved = new EventEmitter<any>();
   @Output() cancel = new EventEmitter<void>();

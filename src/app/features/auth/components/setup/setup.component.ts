@@ -10,6 +10,7 @@ import { DeviceConfigService } from '../../../../core/services/device-config.ser
 import { StoreService } from '../../../../core/services/store.service';
 import { GeideaPaymentService, GeideaTerminalConfig } from '../../../../core/services/geidea-payment.service';
 import { ZatcaService } from '../../../../core/services/zatca.service';
+import { TenantService } from '../../../../core/services/tenant.service';
 
 @Component({
     selector: 'app-setup',
@@ -93,6 +94,7 @@ export class SetupComponent implements OnInit, OnDestroy {
         private storeService: StoreService,
         private geideaService: GeideaPaymentService,
         private zatcaService: ZatcaService,
+        private tenantService: TenantService,
         private ngZone: NgZone
     ) { }
 
@@ -172,35 +174,39 @@ export class SetupComponent implements OnInit, OnDestroy {
 
         this.isSearchingTenants = true;
         this.statusMessage = `Searching for "${this.searchSlug}"...`;
+        this.tenants = [];
+        this.selectedTenant = null;
 
         try {
             const wailsApp = (window as any).go?.main?.App;
+            const query = this.searchSlug.trim();
+            let result: any;
+
             if (wailsApp?.FetchCloudTenants) {
-                const result = await wailsApp.FetchCloudTenants(this.searchSlug.trim());
-                if (result && typeof result === 'object' && !Array.isArray(result)) {
-                    this.tenants = [result];
-                    this.selectedTenant = result;
-                } else if (Array.isArray(result)) {
-                    this.tenants = result;
-                    this.selectedTenant = result.length > 0 ? result[0] : null;
-                } else {
-                    this.tenants = [];
-                    this.statusMessage = 'No matching organizations found.';
-                }
+                result = await wailsApp.FetchCloudTenants(query);
             } else {
-                // Fallback simulation for browser development testing
-                await new Promise(r => setTimeout(r, 600));
-                this.tenants = [
-                    {
-                        tenant_name: 'Nembus Retail HQ',
-                        slug: this.searchSlug.toLowerCase().trim() || 'demo-store',
-                        id: 1,
-                        is_active: true
-                    }
-                ];
-                this.selectedTenant = this.tenants[0];
+                // Browser development uses the same active tenant API as sign-in,
+                // then filters real tenant records locally by name or slug.
+                const activeTenants = await this.tenantService.getActiveTenants();
+                const normalizedQuery = query.toLowerCase();
+                result = activeTenants.filter((tenant) =>
+                    String(tenant.tenant_name || '').toLowerCase().includes(normalizedQuery) ||
+                    String(tenant.slug || '').toLowerCase().includes(normalizedQuery)
+                );
             }
-            this.statusMessage = '';
+
+            if (result && typeof result === 'object' && !Array.isArray(result)) {
+                this.tenants = [result];
+                this.selectedTenant = result;
+            } else if (Array.isArray(result)) {
+                this.tenants = result;
+                // Keep selection explicit when search returns multiple tenants.
+                this.selectedTenant = result.length === 1 ? result[0] : null;
+            }
+
+            this.statusMessage = this.tenants.length > 0
+                ? ''
+                : 'No matching organizations found.';
         } catch (err: any) {
             console.error('Failed to fetch tenants:', err);
             this.statusMessage = 'Search error: ' + (err?.message || err);
