@@ -552,6 +552,12 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     // If card payment is selected, trigger Geidea EFT terminal first
     const needsCardPayment = !isPartial && this.isCardPayment(this.selectedPaymentMethod);
     let cardTxResult: GeideaTransactionResult | null = null;
+    const posTransactionId = Number(localStorage.getItem('pos_transaction_id'));
+
+    if (needsCardPayment && !this.isRefundMode && (!Number.isInteger(posTransactionId) || posTransactionId <= 0)) {
+      this.toasty.error('No valid POS transaction ID was returned by checkout. Please restart checkout before taking card payment.');
+      return;
+    }
 
     if (needsCardPayment) {
       const cardAmount = this.isRefundMode ? this.refundDue : settledAmount;
@@ -575,11 +581,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
             rrn: origRrn
           });
         } else {
-          const transactionId = Number(orderId);
           const terminalId = Number(localStorage.getItem('terminal_id'));
-          if (!Number.isInteger(transactionId) || transactionId <= 0) {
-            throw new Error('A valid POS transaction ID is required for card payment.');
-          }
           if (!Number.isInteger(terminalId) || terminalId <= 0) {
             throw new Error('A valid POS terminal ID is required for card payment.');
           }
@@ -587,7 +589,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
           const response = await firstValueFrom(this.http.post<any>(
             `${this.apiUrl}/api/pos/payments/geidea/purchase`,
             {
-              transaction_id: transactionId,
+              transaction_id: posTransactionId,
               terminal_id: terminalId,
               amount: Number(cardAmount.toFixed(2))
             }
@@ -616,7 +618,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
             auth_code: result?.auth_code ?? '',
             terminal_id: String(result?.terminal_id ?? terminalId),
             merchant_id: result?.merchant_id ?? '',
-            ecr_number: result?.ecr_number ?? String(transactionId),
+            ecr_number: result?.ecr_number ?? String(posTransactionId),
             bank_id: result?.bank_id ?? '',
             mcc: result?.mcc ?? '',
             card_entry_mode: result?.card_entry_mode ?? '',
@@ -751,6 +753,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
       // Clear cart state
       this.store.dispatch(new ClearCart());
+      localStorage.removeItem('pos_transaction_id');
 
       // Fire print request (non-blocking)
       this.sendPrintReceipt(orderId, cartSnapshot, paidAmount, paymentMethod, isPartial ? this.splitPayments : []).catch(err => {

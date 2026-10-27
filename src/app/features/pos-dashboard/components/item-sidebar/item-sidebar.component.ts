@@ -700,6 +700,7 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         }
 
         this.isCheckingOut = true;
+        localStorage.removeItem('pos_transaction_id');
         try {
             const response = await this.cartApi.checkoutCart(cartId);
 
@@ -716,6 +717,19 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
                 console.log('✅ Order ID saved to state:', orderId);
             } else {
                 console.warn('⚠️ No order ID found in checkout response:', response);
+            }
+
+            const rawTransactionId = response?.data?.pos_transaction_id
+                ?? response?.data?.transaction_id
+                ?? response?.pos_transaction_id
+                ?? response?.transaction_id;
+            const transactionId = Number(rawTransactionId);
+            if (Number.isInteger(transactionId) && transactionId > 0) {
+                localStorage.setItem('pos_transaction_id', String(transactionId));
+                console.log('✅ POS transaction ID saved for card payment:', transactionId);
+            } else {
+                localStorage.removeItem('pos_transaction_id');
+                console.warn('⚠️ No valid POS transaction ID found in checkout response:', response);
             }
 
             this.router.navigate(['/dashboard/checkout']);
