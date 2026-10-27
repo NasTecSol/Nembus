@@ -478,6 +478,7 @@
     [paymentId]="geideaPaymentContext?.paymentId || 0"
     [ecrRef]="geideaPaymentContext?.ecrRef || ''"
     [amount]="geideaPaymentContext?.amount || 0"
+    [initialError]="geideaErrorMessage"
     (resolved)="onGeideaResolved($event)"
     (cancel)="showGeideaRecoveryModal = false">
   </app-geidea-recovery-modal>

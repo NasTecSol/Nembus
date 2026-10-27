@@ -69,6 +69,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   public showGeideaRecoveryModal: boolean = false;
   public geideaPaymentContext: any = null;
   public geideaLastResult: GeideaTransactionResult | null = null;
+  public geideaErrorMessage: string = '';
 
   constructor(
     private store: Store,
@@ -553,7 +554,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     let cardTxResult: GeideaTransactionResult | null = null;
 
     if (needsCardPayment) {
-      const cardAmount = this.isRefundMode ? this.refundDue : paidAmount;
+      const cardAmount = this.isRefundMode ? this.refundDue : settledAmount;
+      this.geideaErrorMessage = '';
       this.isProcessingCard = true;
       this.geideaStatusMessage = 'Please Insert / Swipe / Tap Card';
       this.geideaStatusArabic = 'يرجى إدخال أو تمرير البطاقة في الجهاز';
@@ -573,13 +575,62 @@ export class CheckoutComponent implements OnInit, OnDestroy {
             rrn: origRrn
           });
         } else {
-          cardTxResult = await this.geideaService.purchase({
-            amount: cardAmount,
-            invoice_number: String(orderId)
-          });
+          const transactionId = Number(orderId);
+          const terminalId = Number(localStorage.getItem('terminal_id'));
+          if (!Number.isInteger(transactionId) || transactionId <= 0) {
+            throw new Error('A valid POS transaction ID is required for card payment.');
+          }
+          if (!Number.isInteger(terminalId) || terminalId <= 0) {
+            throw new Error('A valid POS terminal ID is required for card payment.');
+          }
+
+          const response = await firstValueFrom(this.http.post<any>(
+            `${this.apiUrl}/api/pos/payments/geidea/purchase`,
+            {
+              transaction_id: transactionId,
+              terminal_id: terminalId,
+              amount: Number(cardAmount.toFixed(2))
+            }
+          ));
+          const result = response?.data ?? response;
+          const paymentStatus = String(result?.status ?? result?.payment_status ?? '').toLowerCase();
+          const hasApiError = Boolean(
+            result?.error || result?.error_message || response?.error || response?.error_message ||
+            ['failed', 'declined', 'error', 'cancelled', 'canceled', 'rejected'].includes(paymentStatus)
+          );
+          cardTxResult = {
+            ...result,
+            success: result?.success ?? response?.success ?? !hasApiError,
+            response_code: result?.response_code ?? '',
+            response_message_en: result?.response_message_en ?? result?.message ?? result?.error?.message ?? result?.error ?? 'Card payment approved',
+            response_message_ar: result?.response_message_ar ?? '',
+            amount: result?.amount ?? cardAmount,
+            cashback_amount: result?.cashback_amount ?? 0,
+            card_number: result?.card_number ?? '',
+            card_scheme: result?.card_scheme ?? '',
+            card_scheme_code: result?.card_scheme_code ?? '',
+            stan: result?.stan ?? '',
+            date_time: result?.date_time ?? new Date().toISOString(),
+            expiry_date: result?.expiry_date ?? '',
+            rrn: result?.rrn ?? '',
+            auth_code: result?.auth_code ?? '',
+            terminal_id: String(result?.terminal_id ?? terminalId),
+            merchant_id: result?.merchant_id ?? '',
+            ecr_number: result?.ecr_number ?? String(transactionId),
+            bank_id: result?.bank_id ?? '',
+            mcc: result?.mcc ?? '',
+            card_entry_mode: result?.card_entry_mode ?? '',
+            aid: result?.aid ?? '',
+            tvr: result?.tvr ?? '',
+            tsi: result?.tsi ?? '',
+            cvr: result?.cvr ?? '',
+            cryptogram: result?.cryptogram ?? ''
+          } as GeideaTransactionResult;
         }
       } catch (err: any) {
         console.error('❌ Card payment failed:', err);
+        this.geideaErrorMessage = this.getGeideaPaymentError(err);
+        this.toasty.error(this.geideaErrorMessage);
         this.stopGeideaCountdown();
         this.isProcessingCard = false;
         this.geideaPaymentContext = { ecrRef: String(orderId), amount: cardAmount, paymentId: 0 };
@@ -860,6 +911,31 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       return serverMsg;
     }
     return this.translate.instant(fallbackKey);
+  }
+
+  private getGeideaPaymentError(err: any): string {
+    const body = err?.error;
+    const serverMessage = typeof body === 'string'
+      ? body
+      : body?.message
+        ?? body?.error?.message
+        ?? body?.error
+        ?? body?.data?.message
+        ?? body?.details;
+
+    if (typeof serverMessage === 'string' && serverMessage.trim()) {
+      return serverMessage.trim();
+    }
+
+    if (err?.status === 0) {
+      return 'Could not reach the Geidea payment service. Check the network connection and try again.';
+    }
+
+    if (err?.status) {
+      return `Geidea payment request failed (HTTP ${err.status}). Please try again or resolve the payment status before retrying.`;
+    }
+
+    return err?.message || 'Geidea payment failed. Please resolve the payment status before retrying.';
   }
 
   startGeideaCountdown(onTimeout?: () => void): void {
