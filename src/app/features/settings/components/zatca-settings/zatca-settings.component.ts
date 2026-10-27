@@ -61,6 +61,7 @@ export class ZatcaSettingsComponent implements OnInit {
   }
 
   async onboardDevice(): Promise<void> {
+
     if (this.isOnboarding) return;
 
     this.isOnboarding = true;
@@ -82,6 +83,7 @@ export class ZatcaSettingsComponent implements OnInit {
         store_id: storeId,
         pos_terminal_id: terminalId,
         device_serial: this.deviceSerialInput.trim(),
+
         device_type: 'pos',
         otp: this.otpInput.trim(),
         env: this.selectedEnv
@@ -90,12 +92,15 @@ export class ZatcaSettingsComponent implements OnInit {
       if (result.success && result.data) {
         this.deviceConfig = result.data;
         this.isSuccess = true;
+
         this.isPending = false;
+
         this.onboardMessage = 'Terminal onboarded successfully! CSID active and saved.';
         this.toastr.success('ZATCA Phase 2 onboarding completed!');
         await this.deviceConfigService.save();
       } else {
         this.isSuccess = false;
+
         this.isPending = !!result.pending;
         if (this.isPending) {
           this.otpInput = '';
@@ -103,13 +108,10 @@ export class ZatcaSettingsComponent implements OnInit {
         }
         this.onboardMessage = result.message || 'Onboarding failed. Please check OTP or ZATCA portal.';
         if (this.isPending) this.toastr.warning(this.onboardMessage);
-        else this.toastr.error(this.onboardMessage);
       }
-    } catch (err: any) {
-      this.isSuccess = false;
       this.isPending = false;
+
       this.onboardMessage = 'Error: ' + (err?.message || err);
-      this.toastr.error(this.onboardMessage);
     } finally {
       this.isOnboarding = false;
     }

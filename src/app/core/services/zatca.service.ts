@@ -1,9 +1,10 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { M2mTokenService } from './m2m-token.service';
 import { DeviceConfigService } from './device-config.service';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+
 
 export interface ZatcaOnboardRequest {
   organization_id?: number;
@@ -15,6 +16,7 @@ export interface ZatcaOnboardRequest {
   zatca_env?: 'simulation' | 'production';
   /** Backwards compatibility for the Settings form; new callers should use zatca_env. */
   env?: 'sandbox' | 'simulation' | 'production';
+
 }
 
 export interface ZatcaDeviceConfig {
@@ -31,6 +33,7 @@ export interface ZatcaDeviceConfig {
   vat_id?: string;
 }
 
+
 export interface ZatcaSetupStatus {
   enabled: boolean;
   device_id?: number;
@@ -41,6 +44,7 @@ export interface ZatcaSetupStatus {
   reporting_ready?: boolean;
   is_active?: boolean;
 }
+
 
 @Injectable({
   providedIn: 'root'
@@ -81,6 +85,7 @@ export class ZatcaService {
   }
 
   /**
+
    * Onboard POS terminal with ZATCA Phase 2 (FATOORA portal)
    */
   async onboard(req: ZatcaOnboardRequest): Promise<{ success: boolean; pending?: boolean; data?: ZatcaDeviceConfig; message?: string }> {
@@ -120,6 +125,7 @@ export class ZatcaService {
       }
       const deviceConfig: ZatcaDeviceConfig = {
         id: payload.id,
+
         device_serial: req.device_serial,
         device_type: req.device_type || 'pos',
         compliance_csid: payload?.compliance_csid,
@@ -134,6 +140,7 @@ export class ZatcaService {
       this.saveSettings(deviceConfig);
       return { success: true, data: deviceConfig, message: response?.message || 'Device onboarded successfully' };
     } catch (err: any) {
+
       console.warn('ZATCA onboarding request failed:', err);
       const progress = err?.error?.data;
       const pending = Number(progress?.device_id || progress?.id) > 0 &&
@@ -145,6 +152,7 @@ export class ZatcaService {
         message: pending
           ? 'Device registration is saved, but onboarding is incomplete. Select Resume onboarding to retry the remaining steps. No new OTP is needed. ' + (err?.error?.message || '')
           : err?.error?.message || err?.message || 'ZATCA onboarding failed. Please verify OTP and network.'
+
       };
     }
   }
@@ -156,7 +164,9 @@ export class ZatcaService {
     try {
       const url = `${this.apiUrl}/api/zatca/status`;
       const response: any = await firstValueFrom(
+
         this.http.get<any>(url)
+
       );
       return response?.data || response;
     } catch (err) {
@@ -176,11 +186,6 @@ export class ZatcaService {
     } catch {
       return null;
     }
-  }
-
-  /**
-   * Save ZATCA device config to local storage
-   */
   saveSettings(cfg: ZatcaDeviceConfig): void {
     localStorage.setItem('zatca_settings', JSON.stringify(cfg));
     void this.deviceConfig.save();

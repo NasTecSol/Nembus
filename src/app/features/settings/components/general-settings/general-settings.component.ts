@@ -11,6 +11,7 @@ import { FingerprintSettingsComponent } from "../fingerprint-settings/fingerprin
 import { ZatcaSettingsComponent } from "../zatca-settings/zatca-settings.component";
 import { NotificationSettingsComponent } from "../notification-settings/notification-settings.component";
 
+
 @Component({
   selector: "app-general-settings",
   imports: [
@@ -26,7 +27,7 @@ import { NotificationSettingsComponent } from "../notification-settings/notifica
     ZatcaSettingsComponent,
 
     NotificationSettingsComponent,
-
+    ZatcaSettingsComponent,
   ],
   templateUrl: "./general-settings.component.html",
 })
