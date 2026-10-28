@@ -124,8 +124,8 @@
             <p *ngIf="isEditMode" class="mt-1 text-xs text-gray-400">Code cannot be changed after creation</p>
           </div>
 
-          <!-- Active Toggle (spans full width) -->
-          <div class="md:col-span-2">
+          <!-- Active Toggle -->
+          <div>
             <label class="mb-1.5 block text-sm font-medium text-gray-700">Status</label>
             <div class="flex items-center gap-3">
               <!-- Switch -->
@@ -151,6 +151,39 @@
               </span>
               <span
                 *ngIf="!form.is_active"
+                class="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600">
+                Disabled
+              </span>
+            </div>
+          </div>
+
+          <!-- ZATCA Toggle -->
+          <div>
+            <label class="mb-1.5 block text-sm font-medium text-gray-700">ZATCA</label>
+            <div class="flex items-center gap-3">
+              <!-- Switch -->
+              <button
+                type="button"
+                (click)="zatcaEnabled = !zatcaEnabled"
+                class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-200 focus:outline-none"
+                [ngClass]="zatcaEnabled ? 'bg-primary' : 'bg-gray-300'"
+              >
+                <span
+                  class="inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200"
+                  [ngClass]="zatcaEnabled ? 'translate-x-5' : 'translate-x-0.5'"
+                ></span>
+              </button>
+              <!-- Label next to toggle -->
+              <span class="text-sm text-gray-600">
+                {{ zatcaEnabled ? 'Active' : 'Inactive' }}
+              </span>
+              <span
+                *ngIf="zatcaEnabled"
+                class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800">
+                Enabled
+              </span>
+              <span
+                *ngIf="!zatcaEnabled"
                 class="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600">
                 Disabled
               </span>

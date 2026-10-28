@@ -25,7 +25,10 @@ export interface PurchaseOrderLine {
   baseUomId?: number | null;
   baseUomCode?: string;
   baseUomName?: string;
+  uomOptions?: OptionItem[];
   unitPrice: number;
+  amountInput?: number | null;
+  amountDriven?: boolean;
   discountPercent?: number;
   discountAmount: number;
   taxPercent: number;
@@ -39,6 +42,7 @@ export interface PurchaseOrderLine {
   isDropdownOpen?: boolean;
   searchResults?: any[];
   selectedProduct?: any;
+  showAmountSuggestions?: boolean;
 }
 
 @Component({
@@ -90,30 +94,7 @@ export class CreatePoComponent implements OnInit, OnDestroy {
     termsAndConditions: '',
   };
 
-  public lines: PurchaseOrderLine[] = [
-    {
-      productId: null,
-      productVariantId: null,
-      sku: '',
-      productName: '',
-      searchTerm: '',
-      qty: 1,
-      uomId: 1,
-      uomCode: 'PCS',
-      baseUomId: 1,
-      baseUomCode: 'PCS',
-      baseUomName: 'Piece',
-      unitPrice: 0,
-      discountPercent: 0,
-      discountAmount: 0,
-      taxPercent: 15,
-      taxAmount: 0,
-      variants: [],
-      searchResults: [],
-      isDropdownOpen: false,
-      isSearching: false
-    }
-  ];
+  public lines: PurchaseOrderLine[] = [this.createEmptyLine()];
 
   constructor(
     private router: Router,
@@ -640,6 +621,60 @@ export class CreatePoComponent implements OnInit, OnDestroy {
     return prod.uom_code || 'PCS';
   }
 
+  /**
+   * Build the UOM options for a line from the selected product's priced UOMs
+   * plus its base UOM. Base UOM is always first; options are deduped by UOM id.
+   */
+  buildLineUomOptions(product: any): OptionItem[] {
+    if (!product) return [];
+
+    const options = new Map<string, OptionItem>();
+
+    const add = (id: any, code?: any, name?: any): void => {
+      const numericId = Number(id);
+      if (!numericId) return;
+      const key = String(numericId);
+      const normalizedCode = code !== undefined && code !== null && String(code).trim() !== '' ? String(code) : undefined;
+      const normalizedName = name !== undefined && name !== null && String(name).trim() !== '' ? String(name) : undefined;
+
+      const existing = options.get(key);
+      if (existing) {
+        if (!existing.code && normalizedCode) existing.code = normalizedCode;
+        if ((!existing.name || existing.name === existing.code) && normalizedName) existing.name = normalizedName;
+        return;
+      }
+
+      options.set(key, {
+        id: numericId,
+        code: normalizedCode,
+        name: normalizedName || normalizedCode || `UOM #${numericId}`
+      });
+    };
+
+    const addRows = (rows: any): void => {
+      if (!Array.isArray(rows)) return;
+      rows.forEach((row: any) => add(
+        row?.uom_id ?? row?.uomId,
+        row?.uom_code ?? row?.uomCode ?? row?.uom,
+        row?.uom_name ?? row?.uomName
+      ));
+    };
+
+    add(
+      product.base_uom_id ?? product.baseUomId ?? product.uom_id ?? product.uomId,
+      product.base_uom_code ?? product.baseUomCode ?? product.uom_code ?? product.uomCode,
+      product.base_uom_name ?? product.baseUomName ?? product.uom_name ?? product.uomName
+    );
+
+    addRows(Array.isArray(product.prices) && product.prices.length > 0 ? product.prices : product.product_prices);
+    addRows(Array.isArray(product.package_n_price) && product.package_n_price.length > 0 ? product.package_n_price : product.packages);
+
+    const variants = Array.isArray(product.variants) ? product.variants : (product.product_variants || []);
+    variants.forEach((variant: any) => addRows(variant?.prices));
+
+    return Array.from(options.values());
+  }
+
   selectProduct(line: PurchaseOrderLine, prod: any): void {
     line.selectedProduct = prod;
     line.productId = Number(prod.id ?? prod.product_id ?? prod.productId);
@@ -657,6 +692,14 @@ export class CreatePoComponent implements OnInit, OnDestroy {
     // Set active line UOM to the product's Base UOM by default
     line.uomId = baseUomId;
     line.uomCode = line.baseUomCode || 'PCS';
+
+    // Available UOMs come from the selected product's priced UOMs + base UOM
+    line.uomOptions = this.buildLineUomOptions(prod);
+    if (line.uomOptions.length > 0 && !line.uomOptions.some(u => Number(u.id) === Number(line.uomId))) {
+      const fallbackUom = line.uomOptions[0];
+      line.uomId = Number(fallbackUom.id);
+      line.uomCode = fallbackUom.code || fallbackUom.name;
+    }
 
     // Resolve Unit Price against this UOM
     const matchedPrice = this.getPriceForUom(prod, line.uomId, line.uomCode, null);
@@ -676,14 +719,17 @@ export class CreatePoComponent implements OnInit, OnDestroy {
 
     line.isDropdownOpen = false;
     this.applyContractToLine(line);
-    this.recalculateLine(line);
+    this.refreshLinePricing(line);
+
+    this.ensureTrailingBlankLine();
   }
 
   /**
    * Handle when user changes the UOM dropdown for a PO line
    */
   onUomChange(line: PurchaseOrderLine): void {
-    const selectedUom = this.uomList.find(u => Number(u.id) === Number(line.uomId));
+    const selectedUom = (line.uomOptions || []).find(u => Number(u.id) === Number(line.uomId))
+      || this.uomList.find(u => Number(u.id) === Number(line.uomId));
     if (selectedUom) {
       line.uomCode = selectedUom.code || selectedUom.name;
     }
@@ -698,7 +744,7 @@ export class CreatePoComponent implements OnInit, OnDestroy {
       }
     }
 
-    this.onQtyOrPriceChange(line);
+    this.refreshLinePricing(line);
   }
 
   clearProduct(line: PurchaseOrderLine): void {
@@ -714,10 +760,16 @@ export class CreatePoComponent implements OnInit, OnDestroy {
     line.baseUomId = 1;
     line.baseUomCode = 'PCS';
     line.baseUomName = 'Piece';
+    const defaultUom = this.uomList.length > 0 ? this.uomList[0] : { id: 1, code: 'PCS', name: 'Piece' };
+    line.uomId = Number(defaultUom.id);
+    line.uomCode = defaultUom.code || defaultUom.name || 'PCS';
+    line.uomOptions = [];
     line.contract = null;
     line.selectedProduct = null;
     line.searchResults = [...this.productList];
     line.isDropdownOpen = false;
+    line.amountInput = 0;
+    line.amountDriven = false;
     this.recalculateLine(line);
   }
 
@@ -764,6 +816,7 @@ export class CreatePoComponent implements OnInit, OnDestroy {
         this.lines.forEach(line => {
           if (line.productId) {
             this.applyContractToLine(line);
+            this.refreshLinePricing(line);
           }
         });
 
@@ -793,9 +846,9 @@ export class CreatePoComponent implements OnInit, OnDestroy {
     return true;
   }
 
-  addLine(): void {
+  createEmptyLine(): PurchaseOrderLine {
     const defaultUom = this.uomList.length > 0 ? this.uomList[0] : { id: 1, code: 'PCS', name: 'Piece' };
-    this.lines.push({
+    return {
       productId: null,
       productVariantId: null,
       sku: '',
@@ -807,7 +860,10 @@ export class CreatePoComponent implements OnInit, OnDestroy {
       baseUomId: Number(defaultUom.id),
       baseUomCode: defaultUom.code || defaultUom.name || 'PCS',
       baseUomName: defaultUom.name || defaultUom.code || 'Piece',
+      uomOptions: [],
       unitPrice: 0,
+      amountInput: 0,
+      amountDriven: false,
       discountPercent: 0,
       discountAmount: 0,
       taxPercent: 15,
@@ -816,38 +872,35 @@ export class CreatePoComponent implements OnInit, OnDestroy {
       searchResults: [...this.productList],
       isDropdownOpen: false,
       isSearching: false
-    });
+    };
+  }
+
+  addLine(): PurchaseOrderLine {
+    const line = this.createEmptyLine();
+    this.lines.push(line);
+    return line;
+  }
+
+  /**
+   * Appends a blank row when the last row has a product selected.
+   * Returns the newly created row, or null when the last row is already blank.
+   */
+  ensureTrailingBlankLine(): PurchaseOrderLine | null {
+    const lastLine = this.lines[this.lines.length - 1];
+    if (lastLine && !lastLine.productId) {
+      return null;
+    }
+    return this.addLine();
   }
 
   removeLine(index: number): void {
     if (this.lines.length === 1) {
-      const defaultUom = this.uomList.length > 0 ? this.uomList[0] : { id: 1, code: 'PCS', name: 'Piece' };
-      this.lines[0] = {
-        productId: null,
-        productVariantId: null,
-        sku: '',
-        productName: '',
-        searchTerm: '',
-        qty: 1,
-        uomId: Number(defaultUom.id),
-        uomCode: defaultUom.code || defaultUom.name || 'PCS',
-        baseUomId: Number(defaultUom.id),
-        baseUomCode: defaultUom.code || defaultUom.name || 'PCS',
-        baseUomName: defaultUom.name || defaultUom.code || 'Piece',
-        unitPrice: 0,
-        discountPercent: 0,
-        discountAmount: 0,
-        taxPercent: 15,
-        taxAmount: 0,
-        variants: [],
-        searchResults: [...this.productList],
-        isDropdownOpen: false,
-        isSearching: false
-      };
+      this.lines[0] = this.createEmptyLine();
       this.evaluateOrderThresholdContract();
       return;
     }
     this.lines.splice(index, 1);
+    // this.ensureTrailingBlankLine();
     this.evaluateOrderThresholdContract();
   }
 
@@ -879,7 +932,7 @@ export class CreatePoComponent implements OnInit, OnDestroy {
         }
       }
     }
-    this.onQtyOrPriceChange(line);
+    this.refreshLinePricing(line);
   }
 
   /**
@@ -912,10 +965,130 @@ export class CreatePoComponent implements OnInit, OnDestroy {
   }
 
   onDiscountAmountChange(line: PurchaseOrderLine): void {
-    this.recalculateLine(line);
+    this.refreshLinePricing(line);
   }
 
   onQtyOrPriceChange(line: PurchaseOrderLine): void {
+    if (line.qty !== undefined && line.qty !== null && line.qty > 0) {
+      line.qty = Math.round(Number(line.qty) || 0);
+    }
+    line.amountDriven = false;
+    this.recalculateLinePricing(line);
+    this.syncLineAmountInput(line);
+  }
+
+  onLineAmountChange(line: PurchaseOrderLine, value: number | string | null): void {
+    const amount = Number(value);
+    line.amountInput = Number.isFinite(amount) ? amount : 0;
+    line.amountDriven = true;
+    this.deriveQtyFromAmount(line);
+  }
+
+  syncLineAmountInput(line: PurchaseOrderLine): void {
+    line.amountInput = Number(this.lineAmountExclTax(line).toFixed(2));
+  }
+
+  refreshLinePricing(line: PurchaseOrderLine): void {
+    if (line.amountDriven) {
+      this.deriveQtyFromAmount(line);
+      return;
+    }
+    this.recalculateLinePricing(line);
+    this.syncLineAmountInput(line);
+  }
+
+  private deriveQtyFromAmount(line: PurchaseOrderLine): void {
+    const target = Math.max(0, Number(line.amountInput) || 0);
+    const unitPrice = Number(line.unitPrice) || 0;
+
+    if (target <= 0 || unitPrice <= 0) {
+      line.qty = 0;
+      this.recalculateLinePricing(line);
+      return;
+    }
+
+    const discPercent = Number(line.contract?.discount_percentage) || 0;
+    let qty: number;
+
+    if (discPercent > 0 && discPercent < 100) {
+      qty = target / (unitPrice * (1 - discPercent / 100));
+    } else {
+      const fixedDiscount = Number(line.discountAmount) || 0;
+      qty = (target + fixedDiscount) / unitPrice;
+    }
+
+    line.qty = target > 0 ? Math.max(1, Math.floor(qty)) : 0;
+    this.recalculateLinePricing(line);
+  }
+
+  getLineAmountDiff(line: PurchaseOrderLine): number {
+    if (line.amountInput === undefined || line.amountInput === null || !line.productId || line.unitPrice <= 0) {
+      return 0;
+    }
+    const entered = Number(line.amountInput);
+    if (!Number.isFinite(entered) || entered <= 0) {
+      return 0;
+    }
+    const actual = this.lineAmountExclTax(line);
+    const diff = entered - actual;
+    return Math.abs(diff) >= 0.01 ? Number(diff.toFixed(2)) : 0;
+  }
+
+  getAmountSuggestions(line: PurchaseOrderLine): { qty: number; amount: number }[] {
+    if (line.amountInput === undefined || line.amountInput === null || !line.productId || line.unitPrice <= 0) {
+      return [];
+    }
+    const entered = Number(line.amountInput);
+    if (!Number.isFinite(entered) || entered <= 0) {
+      return [];
+    }
+    const unitPrice = Number(line.unitPrice) || 0;
+    const discPercent = Number(line.contract?.discount_percentage) || 0;
+    const fixedDiscount = Number(line.discountAmount) || 0;
+    const effPrice = discPercent > 0 ? unitPrice * (1 - discPercent / 100) : unitPrice;
+    if (effPrice <= 0) {
+      return [];
+    }
+
+    const rawQty = (entered + (discPercent > 0 ? 0 : fixedDiscount)) / effPrice;
+    const floorQty = Math.max(1, Math.floor(rawQty));
+    const ceilQty = floorQty + 1;
+
+    const calcAmount = (q: number) => {
+      const gross = q * unitPrice;
+      const disc = discPercent > 0 ? Number(((gross * discPercent) / 100).toFixed(2)) : fixedDiscount;
+      return Number(Math.max(0, gross - disc).toFixed(2));
+    };
+
+    const suggestions: { qty: number; amount: number }[] = [];
+    const floorAmount = calcAmount(floorQty);
+    const ceilAmount = calcAmount(ceilQty);
+
+    if (Math.abs(floorAmount - entered) >= 0.01) {
+      suggestions.push({ qty: floorQty, amount: floorAmount });
+    }
+    if (Math.abs(ceilAmount - entered) >= 0.01) {
+      suggestions.push({ qty: ceilQty, amount: ceilAmount });
+    }
+    return suggestions;
+  }
+
+  applyAmountSuggestion(line: PurchaseOrderLine, suggestion: { qty: number; amount: number }): void {
+    line.qty = suggestion.qty;
+    line.amountInput = suggestion.amount;
+    line.amountDriven = false;
+    line.showAmountSuggestions = false;
+    this.recalculateLinePricing(line);
+  }
+
+  toggleAmountSuggestions(line: PurchaseOrderLine, event?: MouseEvent): void {
+    if (event) {
+      event.stopPropagation();
+    }
+    line.showAmountSuggestions = !line.showAmountSuggestions;
+  }
+
+  private recalculateLinePricing(line: PurchaseOrderLine): void {
     if (line.contract && line.contract.discount_percentage) {
       const qty = Number(line.qty) || 0;
       const unitPrice = Number(line.unitPrice) || 0;
@@ -926,26 +1099,31 @@ export class CreatePoComponent implements OnInit, OnDestroy {
   }
 
   /**
+   * Calculate the line amount excluding tax (gross minus line discount)
+   */
+  lineAmountExclTax(line: PurchaseOrderLine): number {
+    const qty = Number(line.qty) || 0;
+    const unitPrice = Number(line.unitPrice) || 0;
+    const discount = Number(line.discountAmount) || 0;
+    return Math.max(0, (qty * unitPrice) - discount);
+  }
+
+  /**
    * Calculate Average Cost per unit for the line (Net total after discount / quantity, without tax)
    */
   getAvgCost(line: PurchaseOrderLine): number {
     const qty = Number(line.qty) || 0;
-    const unitPrice = Number(line.unitPrice) || 0;
-    const discount = Number(line.discountAmount) || 0;
     
     if (qty <= 0) {
       return 0;
     }
     
-    const netCost = Math.max(0, (qty * unitPrice) - discount);
+    const netCost = this.lineAmountExclTax(line);
     return Number((netCost / qty).toFixed(2));
   }
 
   recalculateLine(line: PurchaseOrderLine): void {
-    const qty = Number(line.qty) || 0;
-    const unitPrice = Number(line.unitPrice) || 0;
-    const discount = Number(line.discountAmount) || 0;
-    const base = Math.max(0, qty * unitPrice - discount);
+    const base = this.lineAmountExclTax(line);
     const taxPercent = Number(line.taxPercent) || 0;
     line.taxAmount = Number((base * (taxPercent / 100)).toFixed(3));
     this.evaluateOrderThresholdContract();
@@ -959,7 +1137,7 @@ export class CreatePoComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const currentSubtotal = this.subtotal;
+    const currentSubtotal = this.netSubtotal;
 
     // Filter qualifying contracts where min_order_amount <= currentSubtotal
     const qualifying = this.orderSpendContracts.filter(c => {
@@ -994,7 +1172,7 @@ export class CreatePoComponent implements OnInit, OnDestroy {
     if (!this.appliedOrderContract) {
       return 0;
     }
-    const currentSubtotal = this.subtotal;
+    const currentSubtotal = this.netSubtotal;
     const isFixed = this.appliedOrderContract.discount_type === 'fixed' || 
                     (Number(this.appliedOrderContract.discount_amount) > 0 && !this.appliedOrderContract.discount_percentage);
     
@@ -1022,30 +1200,27 @@ export class CreatePoComponent implements OnInit, OnDestroy {
     return `${discountStr} off orders over SAR ${minSpend}`;
   }
 
-  lineSubtotal(line: PurchaseOrderLine): number {
-    const qty = Number(line.qty) || 0;
-    const unitPrice = Number(line.unitPrice) || 0;
-    const discount = Number(line.discountAmount) || 0;
-    const base = Math.max(0, qty * unitPrice - discount);
+  lineTotalInclTax(line: PurchaseOrderLine): number {
+    const base = this.lineAmountExclTax(line);
     const taxAmount = Number(line.taxAmount) || (base * (Number(line.taxPercent || 0) / 100));
     return base + taxAmount;
   }
 
-  get subtotal(): number {
+  get grossSubtotal(): number {
     return this.lines.reduce((sum, line) => {
       const qty = Number(line.qty) || 0;
       const unitPrice = Number(line.unitPrice) || 0;
-      const discount = Number(line.discountAmount) || 0;
-      return sum + Math.max(0, qty * unitPrice - discount);
+      return sum + (qty * unitPrice);
     }, 0);
+  }
+
+  get netSubtotal(): number {
+    return this.lines.reduce((sum, line) => sum + this.lineAmountExclTax(line), 0);
   }
 
   get taxTotal(): number {
     return this.lines.reduce((sum, line) => {
-      const qty = Number(line.qty) || 0;
-      const unitPrice = Number(line.unitPrice) || 0;
-      const discount = Number(line.discountAmount) || 0;
-      const base = Math.max(0, qty * unitPrice - discount);
+      const base = this.lineAmountExclTax(line);
       const tax = Number(line.taxAmount) || (base * (Number(line.taxPercent || 0) / 100));
       return sum + tax;
     }, 0);
@@ -1057,7 +1232,7 @@ export class CreatePoComponent implements OnInit, OnDestroy {
 
   get grandTotal(): number {
     const shipping = Number(this.po.shippingCost) || 0;
-    const discountedSubtotal = Math.max(0, this.subtotal - this.orderContractDiscount);
+    const discountedSubtotal = Math.max(0, this.netSubtotal - this.orderContractDiscount);
     return discountedSubtotal + this.taxTotal + shipping;
   }
 
@@ -1099,7 +1274,7 @@ export class CreatePoComponent implements OnInit, OnDestroy {
         const qty = Number(line.qty) || 0;
         const unitPrice = Number(line.unitPrice) || 0;
         const discount = Number(line.discountAmount) || 0;
-        const base = Math.max(0, qty * unitPrice - discount);
+        const base = this.lineAmountExclTax(line);
         const calculatedTax = Number((base * (Number(line.taxPercent || 0) / 100)).toFixed(3));
 
         return {
@@ -1114,7 +1289,7 @@ export class CreatePoComponent implements OnInit, OnDestroy {
           },
           product_id: Number(line.productId),
           product_variant_id: line.productVariantId ? Number(line.productVariantId) : null,
-          quantity: qty,
+          quantity: Math.round(Number(qty) || 0),
           tax_amount: Number(line.taxAmount !== undefined && line.taxAmount !== null && line.taxAmount >= 0 ? line.taxAmount : calculatedTax),
           unit_price: unitPrice,
           uom_id: Number(line.uomId) || 1
