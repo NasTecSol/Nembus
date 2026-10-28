@@ -84,7 +84,7 @@
                     <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block">Available Organization</label>
                     <div
                         *ngFor="let t of tenants"
-                        (click)="selectTenant(t)"
+                        (click)="!isProvisioningM2mToken && selectTenant(t)"
                         [class]="'cursor-pointer p-4 rounded-xl border transition-all duration-200 flex items-center justify-between ' +
                             (selectedTenant?.slug === t.slug ? 'bg-primary/10 border-primary shadow-sm ring-1 ring-primary' : 'bg-white border-gray-200 hover:bg-gray-50')"
                     >
@@ -141,7 +141,7 @@
                 <button
                     type="button"
                     (click)="startSetupAndClone()"
-                    [disabled]="!selectedTenant"
+                    [disabled]="!selectedTenant || isProvisioningM2mToken || !isM2mTokenReady"
                     [class]="'w-full font-bold py-3.5 rounded-xl transition-all duration-200 shadow-md flex items-center justify-center gap-2 ' +
                         (selectedTenant ? 'bg-primary text-white hover:bg-primary-hover active:scale-[0.99]' : 'bg-gray-200 text-gray-400 cursor-not-allowed')"
                 >
@@ -239,6 +239,7 @@
                             <option [ngValue]="null" disabled>-- Choose Store --</option>
                             <option *ngFor="let s of stores" [ngValue]="s">{{ s.name }} ({{ s.code }})</option>
                         </select>
+                        <p *ngIf="storeError" class="text-xs text-rose-600">{{ storeError }}</p>
                     </div>
 
                     <div class="space-y-1.5">
@@ -252,6 +253,7 @@
                             <option [ngValue]="null" disabled>-- Choose Terminal --</option>
                             <option *ngFor="let t of terminals" [ngValue]="t">{{ t.terminal_name }} ({{ t.terminal_code }})</option>
                         </select>
+                        <p *ngIf="terminalError" class="text-xs text-rose-600">{{ terminalError }}</p>
                     </div>
                 </div>
 

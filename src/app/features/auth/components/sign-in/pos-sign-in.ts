@@ -13,6 +13,7 @@ import { AuthService } from "../../../../core/services/auth.service";
 import { DeviceConfigService } from "../../../../core/services/device-config.service";
 import { CashierSessionService } from "../../../../core/services/cashier-session.service";
 import { UpdateService } from "../../../../core/services/update.service";
+import { M2mTokenService } from "../../../../core/services/m2m-token.service";
 
 @Component({
   selector: "app-auth",
@@ -55,47 +56,7 @@ export class PosSignInComponent implements OnInit {
   // Admin Reset Modal State
   showResetModal = false;
 
-  // Dynamic dev token state
-  private cachedDevToken = "";
   private loginUrl = `${this.apiUrl}/api/auth/login`;
-
-  async getDevToken(): Promise<string> {
-    if (this.cachedDevToken) {
-      return this.cachedDevToken;
-    }
-
-    // 1. Try Wails Go Binding
-    try {
-      const wailsApp = (window as any)?.go?.main?.App;
-      if (wailsApp?.GetDevToken) {
-        const token = await wailsApp.GetDevToken();
-        if (token) {
-          this.cachedDevToken = token;
-          return token;
-        }
-      }
-    } catch (err) {
-      console.warn("Wails GetDevToken unavailable:", err);
-    }
-
-    // 2. HTTP Endpoint Fallback (/dev/token)
-    // Commented out as we are now using prod and hardcoded token
-    /*
-    try {
-      const res = await firstValueFrom(
-        this.http.get<{ token: string }>(`${this.apiUrl}/dev/token`)
-      );
-      if (res?.token) {
-        this.cachedDevToken = res.token;
-        return res.token;
-      }
-    } catch (err) {
-      console.error("Failed to fetch dev token over HTTP:", err);
-    }
-    */
-
-    return "";
-  }
 
   constructor(
     private router: Router,
@@ -106,10 +67,17 @@ export class PosSignInComponent implements OnInit {
     private deviceConfig: DeviceConfigService,
     private sessionService: CashierSessionService,
     private translateService: TranslateService,
-    public updateService: UpdateService
+    public updateService: UpdateService,
+    private m2mTokenService: M2mTokenService
   ) { }
 
   showResetConfig = false;
+
+  private getM2mToken(): string {
+    const token = this.m2mTokenService.getToken();
+    if (!token) throw new Error('Organization access token is missing. Complete setup and select the organization again.');
+    return token;
+  }
 
   ngOnInit(): void {
     const saved = (localStorage.getItem('app_language') as 'en' | 'ar') || 'en';
@@ -243,7 +211,13 @@ export class PosSignInComponent implements OnInit {
 
   async fetchStores() {
     this.loadingStores = true;
-    const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ3MjQyMTI2LCJpYXQiOjE3ODk0NzU3MjYsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZjIifQ.xodYBs5gw-zHQqWGxSfZpJGU9SA_dWXLaS1U1HrCqI0";
+    let token: string;
+    try { token = this.getM2mToken(); }
+    catch (err: any) {
+      this.errorMsg = err?.message || 'Organization access token is unavailable.';
+      this.loadingStores = false;
+      return;
+    }
     const headers = { Authorization: `Bearer ${token}` };
     const prodUrl = "https://nembus.nashrms.com";
 
@@ -279,7 +253,13 @@ export class PosSignInComponent implements OnInit {
     if (!this.selectedStore?.id) return;
 
     this.loadingTerminals = true;
-    const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ3MjQyMTI2LCJpYXQiOjE3ODk0NzU3MjYsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZjIifQ.xodYBs5gw-zHQqWGxSfZpJGU9SA_dWXLaS1U1HrCqI0";
+    let token: string;
+    try { token = this.getM2mToken(); }
+    catch (err: any) {
+      this.errorMsg = err?.message || 'Organization access token is unavailable.';
+      this.loadingTerminals = false;
+      return;
+    }
     const headers = { Authorization: `Bearer ${token}` };
     const prodUrl = "https://nembus.nashrms.com";
 
@@ -312,7 +292,7 @@ export class PosSignInComponent implements OnInit {
 
     try {
       const hwInfo = await this.getDeviceHardwareInfo();
-      const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ3MjQyMTI2LCJpYXQiOjE3ODk0NzU3MjYsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZjIifQ.xodYBs5gw-zHQqWGxSfZpJGU9SA_dWXLaS1U1HrCqI0";
+      const token = this.getM2mToken();
       const headers = { Authorization: `Bearer ${token}` };
       const prodUrl = "https://nembus.nashrms.com";
 
@@ -351,7 +331,13 @@ export class PosSignInComponent implements OnInit {
   async fetchCashiers() {
     if (!this.selectedStore?.id) return;
     this.loadingCashiers = true;
-    const token = await this.getDevToken();
+    let token: string;
+    try { token = this.getM2mToken(); }
+    catch (err: any) {
+      this.errorMsg = err?.message || 'Organization access token is unavailable.';
+      this.loadingCashiers = false;
+      return;
+    }
     const headers = { Authorization: `Bearer ${token}` };
 
     this.http.get<any>(`${this.apiUrl}/api/cashiers/store/${this.selectedStore.id}`, { headers }).subscribe({
@@ -491,7 +477,7 @@ export class PosSignInComponent implements OnInit {
   private async completeBiometricLogin() {
     this.isLoggingInCashier = true;
     try {
-      const devToken = await this.getDevToken();
+      const devToken = this.getM2mToken();
       const headers = { Authorization: `Bearer ${devToken}` };
 
       const cashierResponse: any = await firstValueFrom(
@@ -570,7 +556,7 @@ export class PosSignInComponent implements OnInit {
     this.errorMsg = "";
 
     try {
-      const devToken = await this.getDevToken();
+      const devToken = this.getM2mToken();
       const headers = { Authorization: `Bearer ${devToken}` };
 
       const cashierResponse: any = await firstValueFrom(
