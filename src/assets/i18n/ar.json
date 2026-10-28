@@ -2722,6 +2722,17 @@
     "BASE_UNIT": "الوحدة الأساسية",
     "BASE_UOM": "الوحدة الأساسية",
     "EXCL_TAX": "بدون الضريبة",
+    "INCL_TAX": "شامل الضريبة",
+    "SUBTOTAL": "المجموع الفرعي",
+    "LINE_AMOUNT": "المجموع الفرعي",
+    "LINE_TOTAL": "إجمالي البند",
+    "ACTUAL": "الفعلي",
+    "DIFF": "الفرق",
+    "SNAP_QUANTITY": "مطابقة الكمية",
+    "GROSS_SUBTOTAL_ITEMS": "الإجمالي الفرعي ({{count}} عناصر، بدون الضريبة)",
+    "LINE_DISCOUNTS": "خصومات البنود",
+    "NET_SUBTOTAL_EXCL_TAX": "صافي الإجمالي الفرعي (بدون الضريبة)",
+    "GRAND_TOTAL_INCL_TAX": "الإجمالي النهائي (شامل الضريبة)",
     "MULTI_UOM": "متعدد الوحدات"
   },
   "STORES_LOCATIONS": {
@@ -3075,7 +3086,9 @@
     "ALL": "الكل",
     "OPEN": "مفتوح",
     "CLOSED": "مغلق",
-    "BACK": "رجوع"
+    "BACK": "رجوع",
+    "GENERATE_Z_REPORT": "إنشاء تقرير Z",
+    "Z_REPORT": "تقرير Z"
   },
   "AUTH": {
     "NEED_FULL_CONTROL": "هل تحتاج إلى التحكم الكامل في عمليات عملك؟",
@@ -4907,7 +4920,6 @@
     "POLICY_ACTION": "الإجراء",
     "REQUIRES_APPROVAL": "يتطلب الموافقة",
     "REQUIRES_APPROVAL_HELP": "اشتراط الموافقة للمجال والإجراء المحددين.",
-    "REQUIRED_PERMISSION": "الصلاحية المطلوبة",
     "SINGLE_PERMISSION_HELP": "حدد صلاحية واحدة أو أدخل رمزها الدقيق. يُحفظ رمز هذه الصلاحية فقط مع السياسة.",
     "POLICY_RULES": "القواعد (كائن JSON)",
     "POLICY_RULES_HELP": "أدخل قواعد الموافقة المدعومة، أو اترك {} دون قواعد إضافية.",

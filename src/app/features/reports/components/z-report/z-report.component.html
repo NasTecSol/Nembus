@@ -24,10 +24,12 @@
           Report {{ zReport.report_type || 'Z' }} &bull; v{{ $any(zReport).calculation_version || 1 }} &bull; {{ zReport.currency || 'SAR' }}
         </span>
 
-        <span *ngIf="zReport?.generated_at" class="inline-flex items-center gap-1.5 rounded-lg border border-white-light bg-gray-light3/50 px-2.5 py-1 font-mono text-xs font-medium text-secondary-normal">
-          <i class="fa fa-clock text-xs text-slate-gray"></i>
-          Generated {{ formatDateTime(zReport?.generated_at) }}
-        </span>
+        @if (zReport?.generated_at; as generatedAt) {
+          <span class="inline-flex items-center gap-1.5 rounded-lg border border-white-light bg-gray-light3/50 px-2.5 py-1 font-mono text-xs font-medium text-secondary-normal">
+            <i class="fa fa-clock text-xs text-slate-gray"></i>
+            Generated {{ formatDateTime(generatedAt) }}
+          </span>
+        }
       </div>
       <p class="text-sm text-secondary-normal">
         Select a cashier and shift session from the directory to audit drawer cash flow, revenue ledger, returns, and payment tenders.
@@ -119,65 +121,64 @@
           <select
             #cashierSelect
             class="h-9 w-full appearance-none rounded-xl border border-white-light bg-gray-light3/60 pl-9 pr-9 text-xs font-bold text-primary outline-none transition-all focus:border-selectedobj focus:bg-white cursor-pointer"
-            (change)="selectCashier($any(cashiers)[cashierSelect.value])"
+            [value]="selectedCashierId ?? ''"
+            (change)="onCashierSelectChange(cashierSelect.value)"
           >
             <option
-              *ngFor="let c of cashiers; let i = index"
-              [value]="i"
-              [selected]="c.id === selectedCashier?.id"
+              *ngFor="let c of cashiers"
+              [value]="c.id"
+              [selected]="c.id === selectedCashierId"
             >
-              {{ c.name }} ({{ c.code }})
+              {{ c.name }}
             </option>
           </select>
           <i class="fa fa-chevron-down absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-gray pointer-events-none"></i>
         </div>
 
-        <!-- Shift Status Filter Pills -->
-        <div class="grid grid-cols-3 gap-1 rounded-xl bg-gray-light3 p-1">
+        <!-- Shift Status Filter (All, Closed, Open) -->
+        <div class="grid grid-cols-3 gap-1 rounded-xl bg-gray-light3/70 p-1">
           <button
             type="button"
-            [class]="statusFilter === 'all' ? 'rounded-lg bg-white py-1 text-xs font-bold text-primary shadow-2xs' : 'rounded-lg py-1 text-xs font-semibold text-slate-gray hover:text-primary'"
-            (click)="onStatusFilter('all')"
+            [class]="selectedStatus === 'all' ? 'rounded-lg bg-white py-1.5 text-xs font-bold text-primary shadow-xs' : 'rounded-lg py-1.5 text-xs font-semibold text-slate-gray hover:text-primary'"
+            (click)="onStatusChange('all')"
           >
-            All ({{ sessions.length }})
+            All
           </button>
           <button
             type="button"
-            [class]="statusFilter === 'closed' ? 'rounded-lg bg-white py-1 text-xs font-bold text-primary shadow-2xs' : 'rounded-lg py-1 text-xs font-semibold text-slate-gray hover:text-primary'"
-            (click)="onStatusFilter('closed')"
+            [class]="selectedStatus === 'closed' ? 'rounded-lg bg-white py-1.5 text-xs font-bold text-primary shadow-xs' : 'rounded-lg py-1.5 text-xs font-semibold text-slate-gray hover:text-primary'"
+            (click)="onStatusChange('closed')"
           >
-            Closed ({{ closedCount }})
+            Closed
           </button>
           <button
             type="button"
-            [class]="statusFilter === 'open' ? 'rounded-lg bg-white py-1 text-xs font-bold text-primary shadow-2xs' : 'rounded-lg py-1 text-xs font-semibold text-emerald hover:bg-white/60'"
-            (click)="onStatusFilter('open')"
+            [class]="selectedStatus === 'open' ? 'rounded-lg bg-white py-1.5 text-xs font-bold text-primary shadow-xs' : 'rounded-lg py-1.5 text-xs font-semibold text-emerald hover:bg-white/60'"
+            (click)="onStatusChange('open')"
           >
-            Open ({{ openCount }})
+            Open
           </button>
         </div>
 
-        <!-- Single Date Selector (Defaults to Today on Screen Load) -->
-        @let todayIso = (($any(getDuration('1970-01-01T00:00:00Z', null).split('h')[0]) * 3600000) | date:'yyyy-MM-dd') || '';
-        <input #showAllDates type="hidden" value="false" />
+        <!-- Single Date Selector -->
         <div>
           <div class="flex items-center justify-between mb-1">
             <span class="text-xs font-bold text-slate-gray">
-              {{ showAllDates.value === 'true' ? 'All Dates' : ((datePicker.value || todayIso) === todayIso ? 'Today\'s Sessions' : 'Filtered Date') }}
+              {{ !selectedDate ? 'All Dates' : (selectedDate === todayIsoString ? "Today's Sessions" : 'Filtered Date') }}
             </span>
             <button
-              *ngIf="showAllDates.value !== 'true' || datePicker.value"
+              *ngIf="selectedDate"
               type="button"
               class="text-xs font-bold text-selectedobj hover:underline"
-              (click)="showAllDates.value = 'true'; datePicker.value = ''"
+              (click)="showAllDates()"
             >
               Show All Dates
             </button>
             <button
-              *ngIf="showAllDates.value === 'true' && !datePicker.value"
+              *ngIf="!selectedDate"
               type="button"
               class="text-xs font-bold text-selectedobj hover:underline"
-              (click)="showAllDates.value = 'false'; datePicker.value = todayIso"
+              (click)="todayOnly()"
             >
               Today Only
             </button>
@@ -185,11 +186,9 @@
           <div class="relative">
             <i class="fa fa-calendar-day absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-selectedobj pointer-events-none"></i>
             <input
-              #datePicker
               type="date"
-              [value]="showAllDates.value === 'true' ? '' : todayIso"
-              (input)="showAllDates.value = (datePicker.value ? 'false' : 'true')"
-              (change)="showAllDates.value = (datePicker.value ? 'false' : 'true')"
+              [value]="selectedDate"
+              (change)="onDateChange($any($event.target).value)"
               class="h-9 w-full rounded-xl border border-white-light bg-gray-light3/60 pl-9 pr-3 text-xs font-bold text-primary outline-none transition-all focus:border-selectedobj focus:bg-white cursor-pointer"
             />
           </div>
@@ -198,30 +197,23 @@
 
       <!-- Selected Cashier Session History List (Matches Right Panel Height via relative flex-1 + lg:absolute lg:inset-0) -->
       <div *ngIf="!isLoadingSessions" class="relative flex-1 min-h-[200px]">
-        @let activeDateFilter = showAllDates.value === 'true' ? datePicker.value : (datePicker.value || todayIso);
         <div class="lg:absolute lg:inset-0 max-h-[320px] lg:max-h-none overflow-y-auto p-3 space-y-2.5">
           <div *ngIf="sessions.length === 0" class="p-6 text-center text-xs text-secondary-normal bg-white rounded-xl border border-white-light">
-            No sessions found for this cashier.
+            No shift sessions found.
           </div>
 
           @for (s of sessions; track s.id) {
-            @let sDateRaw = $any(s).opening_time || s.opened_at || $any(s).created_at || ((s.session_number || '').startsWith('SES-') ? (s.session_number.slice(4, 8) + '-' + s.session_number.slice(8, 10) + '-' + s.session_number.slice(10, 12)) : '');
+            @let sDateRaw = $any(s).opening_time || s.opened_at || $any(s).created_at || '';
             @let sClosedRaw = $any(s).closing_time || s.closed_at;
 
-            @if (
-              !activeDateFilter ||
-              sDateRaw.startsWith(activeDateFilter) ||
-              formatDate(sDateRaw) === formatDate(activeDateFilter) ||
-              (s.session_number || '').includes(activeDateFilter.replace('-', '').replace('-', ''))
-            ) {
-              <!-- Session Card -->
-              <div
-                [ngClass]="selectedSession?.id === s.id
-                  ? 'border-2 border-selectedobj bg-white shadow-xs'
-                  : 'border border-white-light bg-white hover:border-selectedobj/40'"
-                class="rounded-xl p-2.5 cursor-pointer transition-all"
-                (click)="onSelectSession(s)"
-              >
+            <!-- Session Card -->
+            <div
+              [ngClass]="selectedSession?.id === s.id
+                ? 'border-2 border-selectedobj bg-white shadow-xs'
+                : 'border border-white-light bg-white hover:border-selectedobj/40'"
+              class="rounded-xl p-2.5 cursor-pointer transition-all"
+              (click)="onSelectSession(s)"
+            >
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2 min-w-0">
                     <span
@@ -253,7 +245,6 @@
                   </span>
                 </div>
               </div>
-            }
           }
         </div>
       </div>
@@ -530,15 +521,18 @@
           </div>
 
           <!-- Inline Reconciliation Warnings (Flat Text Lines — No Cards) -->
-          <div *ngIf="zReport.reconciliation?.warnings?.length" class="pt-1 space-y-1.5">
-            <div
-              *ngFor="let w of zReport.reconciliation?.warnings"
-              class="flex items-center gap-2 text-xs text-orange"
-            >
-              <i class="fa fa-triangle-exclamation shrink-0"></i>
-              <span class="font-medium text-secondary-normal">{{ w.message }}</span>
-            </div>
-          </div>
+          @if (zReport.reconciliation?.warnings; as warnings) {
+            @if (warnings.length > 0) {
+              <div class="pt-1 space-y-1.5">
+                @for (w of warnings; track $index) {
+                  <div class="flex items-center gap-2 text-xs text-orange">
+                    <i class="fa fa-triangle-exclamation shrink-0"></i>
+                    <span class="font-medium text-secondary-normal">{{ w.message }}</span>
+                  </div>
+                }
+              </div>
+            }
+          }
         </div>
       </div>
 
@@ -798,7 +792,7 @@
               </span>
             </div>
             <p class="mt-0.5 text-xs text-secondary-normal truncate">
-              Operator: <strong class="text-primary">{{ zReport?.cashier?.name || selectedCashier?.name }}</strong>
+              Operator: <strong class="text-primary">{{ zReport?.cashier?.name || selectedCashier?.name || selectedSession?.cashier_name }}</strong>
               <span *ngIf="zReport?.terminal?.name || selectedSession?.terminal_name">
                 &bull; {{ zReport?.terminal?.name || selectedSession?.terminal_name }}
               </span>

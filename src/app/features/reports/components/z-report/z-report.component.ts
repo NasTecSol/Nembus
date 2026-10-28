@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpParams, HttpHeaders } from '@angular/common/http';
+import { ActivatedRoute } from '@angular/router';
 import { Subscription, firstValueFrom } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { StoreService } from '../../../../core/services/store.service';
@@ -25,6 +26,8 @@ interface CashierSession {
   closing_balance: number | string;
   expected_balance: number | string;
   variance: number | string;
+  cashier_id?: number;
+  cashier_code?: string;
   cashier_name?: string;
   terminal_name?: string;
 }
@@ -82,8 +85,13 @@ export class ZReportComponent implements OnInit, OnDestroy {
   txTotalCount = 0;
   txTotalPages = 1;
 
-  dateFilter = 'all';
-  statusFilter = 'all';
+  selectedStatus: 'all' | 'open' | 'closed' = 'all';
+  selectedDate = '';
+  selectedCashierId: number | null = null;
+  allSessionsRaw: CashierSession[] = [];
+
+  targetSessionId: number | null = null;
+  targetCashierId: number | null = null;
 
   private subs = new Subscription();
 
@@ -91,16 +99,55 @@ export class ZReportComponent implements OnInit, OnDestroy {
     private http: HttpClient,
     private storeService: StoreService,
     private sessionService: CashierSessionService,
-    private toastyService: ToastyService
+    private toastyService: ToastyService,
+    private route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
-    const store = this.storeService.getStoreData();
-    this.storeId = store?.id ?? (localStorage.getItem('store_id') ? parseInt(localStorage.getItem('store_id')!, 10) : null);
-    this.storeName = store?.name || '';
-    if (this.storeId) {
-      this.loadCashiers(this.storeId);
+    // Read from router navigation state (clean URL without query search string)
+    const navState = history.state;
+    if (navState?.session_id) {
+      this.targetSessionId = Number(navState.session_id);
     }
+    if (navState?.cashier_id) {
+      this.targetCashierId = Number(navState.cashier_id);
+    }
+
+    this.subs.add(
+      this.route.queryParams.subscribe(params => {
+        if (params['session_id']) {
+          this.targetSessionId = Number(params['session_id']);
+        }
+        if (params['cashier_id']) {
+          this.targetCashierId = Number(params['cashier_id']);
+        }
+      })
+    );
+
+    // Reactively subscribe to store changes from header dropdown
+    this.subs.add(
+      this.storeService.storeData$.subscribe(store => {
+        const newStoreId = store?.id ?? (localStorage.getItem('store_id') ? parseInt(localStorage.getItem('store_id')!, 10) : null);
+        const newStoreName = store?.name || '';
+
+        if (!newStoreId) return;
+
+        // On initial load or when store selection changes from the header
+        if (this.storeId !== newStoreId) {
+          this.storeId = newStoreId;
+          this.storeName = newStoreName;
+          this.cashiers = [];
+          this.sessions = [];
+          this.allSessionsRaw = [];
+          this.selectedCashier = null;
+          this.selectedCashierId = null;
+          this.selectedSession = null;
+          this.zReport = null;
+          this.error = null;
+          this.loadCashiers(newStoreId);
+        }
+      })
+    );
   }
 
   ngOnDestroy(): void {
@@ -108,6 +155,10 @@ export class ZReportComponent implements OnInit, OnDestroy {
   }
 
   private getTenantId(): string {
+    const fromCloned = localStorage.getItem('last_cloned_tenant');
+    if (fromCloned) return fromCloned;
+    const fromTenant = localStorage.getItem('tenantId');
+    if (fromTenant) return fromTenant;
     try {
       const decoded = JSON.parse(localStorage.getItem('decoded') ?? '{}');
       return String(decoded?.organization_id ?? decoded?.user_id ?? '1');
@@ -118,8 +169,15 @@ export class ZReportComponent implements OnInit, OnDestroy {
 
   async loadCashiers(storeId: number): Promise<void> {
     try {
+      const tenantId = this.getTenantId();
+      const token = localStorage.getItem('token');
+      const headers = new HttpHeaders({
+        'x-tenant-id': tenantId,
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      });
+
       const url = `${environment.baseUrl}/api/cashiers/store/${storeId}`;
-      const res: any = await firstValueFrom(this.http.get<any>(url));
+      const res: any = await firstValueFrom(this.http.get<any>(url, { headers }));
       let data: any[] = [];
       if (Array.isArray(res)) {
         data = res;
@@ -128,15 +186,61 @@ export class ZReportComponent implements OnInit, OnDestroy {
       } else if (res?.cashiers && Array.isArray(res.cashiers)) {
         data = res.cashiers;
       }
+
+      // Collect unique user IDs from cashiers
+      const uniqueUserIds = Array.from(
+        new Set(
+          data
+            .map((c: any) => c.user_id)
+            .filter((uid: any) => uid !== null && uid !== undefined && uid !== '')
+        )
+      );
+
+      // Fetch user details for each unique user_id via GET /api/users/{id}
+      const userMap = new Map<number | string, any>();
+      await Promise.all(
+        uniqueUserIds.map(async (userId) => {
+          try {
+            const userUrl = `${environment.baseUrl}/api/users/${userId}`;
+            const userRes: any = await firstValueFrom(this.http.get<any>(userUrl, { headers }));
+            const userObj = userRes?.data?.user || userRes?.data || userRes?.user || userRes;
+            if (userObj) {
+              userMap.set(userId, userObj);
+              userMap.set(Number(userId), userObj);
+            }
+          } catch (e) {
+            console.warn(`Failed to fetch user profile for user_id ${userId}:`, e);
+          }
+        })
+      );
+
+      // Map cashiers with user display names
       this.cashiers = data.map((c: any) => {
+        const user = c.user_id ? userMap.get(c.user_id) || userMap.get(Number(c.user_id)) : null;
+        const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim();
+        const displayName = fullName || user?.name || user?.username || user?.email || c.name || c.user_name || (c.user_id ? `User #${c.user_id}` : `Cashier #${c.id}`);
+
         return {
           id: c.id,
           user_id: c.user_id,
-          name: c.name ?? c.user_name ?? `Cashier #${c.id}`,
+          name: displayName,
           code: c.code ?? c.cashier_code ?? `CSH-${String(c.id).padStart(3, '0')}`,
-          assignedUser: undefined
+          assignedUser: user ? {
+            username: user.username,
+            email: user.email,
+            employee_code: user.employee_code
+          } : undefined
         };
       });
+
+      if (this.targetCashierId) {
+        const matched = this.cashiers.find(c => c.id === this.targetCashierId);
+        if (matched) {
+          this.selectCashier(matched);
+          return;
+        }
+      }
+
       if (this.cashiers.length > 0) {
         this.selectCashier(this.cashiers[0]);
       }
@@ -147,42 +251,112 @@ export class ZReportComponent implements OnInit, OnDestroy {
     }
   }
 
+  onCashierSelectChange(cashierValue: string): void {
+    const cashierId = Number(cashierValue);
+    const cashier = this.cashiers.find(c => c.id === cashierId);
+    if (cashier) {
+      this.selectCashier(cashier);
+    }
+  }
+
   selectCashier(cashier: Cashier): void {
     this.selectedCashier = cashier;
+    this.selectedCashierId = cashier.id;
     this.selectedSession = null;
     this.zReport = null;
     this.error = null;
     this.loadSessions(cashier.id);
   }
 
+  get todayIsoString(): string {
+    return new Date().toISOString().split('T')[0];
+  }
+
   async loadSessions(cashierId: number): Promise<void> {
     this.isLoadingSessions = true;
     this.error = null;
     try {
-      const sessions = await this.sessionService.getCashierSessionHistory(cashierId);
-      let filtered = sessions as CashierSession[];
-      if (this.statusFilter === 'closed') {
-        filtered = filtered.filter(s => s.status === 'closed');
-      } else if (this.statusFilter === 'open') {
-        filtered = filtered.filter(s => s.status !== 'closed');
+      const cashier = this.cashiers.find(c => c.id === cashierId);
+      const startDate = this.selectedDate ? this.selectedDate : undefined;
+      const endDate = this.selectedDate ? this.selectedDate : undefined;
+      const status = this.selectedStatus;
+
+      const sessions = await this.sessionService.getCashierSessionHistory(
+        cashierId,
+        startDate,
+        endDate,
+        status
+      );
+
+      const rawList = (sessions || []).map((s: any) => ({
+        id: s.id || s.session_id,
+        session_number: s.session_number || `SES-${s.id}`,
+        status: s.status || 'closed',
+        opened_at: s.opening_time || s.opened_at || s.created_at || '',
+        closed_at: s.closing_time || s.closed_at || '',
+        opening_balance: s.opening_balance,
+        closing_balance: s.closing_balance,
+        expected_balance: s.expected_balance,
+        variance: s.variance,
+        cashier_id: cashier?.id,
+        cashier_code: cashier?.code,
+        cashier_name: cashier?.name,
+        terminal_name: s.terminal_name
+      }));
+
+      // Sort newest first using parsed UTC time
+      rawList.sort((a, b) => {
+        const tA = this.parseUtcDate(a.opened_at)?.getTime() || 0;
+        const tB = this.parseUtcDate(b.opened_at)?.getTime() || 0;
+        return tB - tA;
+      });
+
+      this.allSessionsRaw = rawList;
+      this.sessions = rawList;
+
+      // Auto-select session if targetSessionId query param was provided
+      if (this.targetSessionId) {
+        const targetId = this.targetSessionId;
+        const matched = this.sessions.find(s => s.id === targetId);
+        if (matched) {
+          this.onSelectSession(matched);
+        }
       }
-      if (this.dateFilter === 'today') {
-        const today = new Date().toISOString().split('T')[0];
-        filtered = filtered.filter(s => s.opened_at?.startsWith(today));
-      } else if (this.dateFilter === '7days') {
-        const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-        filtered = filtered.filter(s => s.opened_at >= sevenDaysAgo);
-      } else if (this.dateFilter === '30days') {
-        const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-        filtered = filtered.filter(s => s.opened_at >= thirtyDaysAgo);
-      }
-      this.sessions = filtered;
     } catch (err: any) {
       console.error('❌ Error loading sessions:', err);
+      this.allSessionsRaw = [];
       this.sessions = [];
       this.error = 'Failed to load sessions.';
     } finally {
       this.isLoadingSessions = false;
+    }
+  }
+
+  onStatusChange(status: 'all' | 'open' | 'closed'): void {
+    this.selectedStatus = status;
+    if (this.selectedCashierId) {
+      this.loadSessions(this.selectedCashierId);
+    }
+  }
+
+  onDateChange(date: string): void {
+    this.selectedDate = (date || '').trim();
+    if (this.selectedCashierId) {
+      this.loadSessions(this.selectedCashierId);
+    }
+  }
+
+  showAllDates(): void {
+    this.selectedDate = '';
+    if (this.selectedCashierId) {
+      this.loadSessions(this.selectedCashierId);
+    }
+  }
+
+  todayOnly(): void {
+    this.selectedDate = this.todayIsoString;
+    if (this.selectedCashierId) {
+      this.loadSessions(this.selectedCashierId);
     }
   }
 
@@ -220,18 +394,34 @@ export class ZReportComponent implements OnInit, OnDestroy {
     return `SAR ${num.toFixed(2)}`;
   }
 
+  parseUtcDate(utcString: string | undefined | null): Date | null {
+    if (!utcString) return null;
+    let s = String(utcString).trim();
+    if (!s) return null;
+
+    // Convert SQL space format "YYYY-MM-DD HH:mm:ss" to ISO "YYYY-MM-DDTHH:mm:ss"
+    if (s.includes(' ') && !s.includes('T')) {
+      s = s.replace(' ', 'T');
+    }
+
+    // Append 'Z' only if string lacks timezone indicator (Z, +HH:MM, or -HH:MM)
+    const hasTimezone = /[Zz]$|[+-]\d{2}(:\d{2})?$/.test(s);
+    const normalized = hasTimezone ? s : `${s}Z`;
+
+    const d = new Date(normalized);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+
   formatDate(iso: string | null | undefined): string {
-    if (!iso) return '--';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso;
+    const d = this.parseUtcDate(iso);
+    if (!d) return iso ? String(iso) : '--';
     return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   }
 
   formatTime(iso: string | null | undefined): string {
-    if (!iso) return '--';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    const d = this.parseUtcDate(iso);
+    if (!d) return '--';
+    return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
   }
 
   getStatusBadgeClass(status: string): string {
@@ -249,28 +439,17 @@ export class ZReportComponent implements OnInit, OnDestroy {
   }
 
   getDuration(opened: string | null | undefined, closed: string | null | undefined): string {
-    if (!opened) return '--';
-    const start = new Date(opened);
-    const end = closed ? new Date(closed) : new Date();
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return '--';
+    const start = this.parseUtcDate(opened);
+    if (!start) return '--';
+    const end = closed ? this.parseUtcDate(closed) : new Date();
+    if (!end) return '--';
+
     const diffMs = end.getTime() - start.getTime();
+    if (diffMs < 0) return '0h 0m';
+
     const hours = Math.floor(diffMs / (1000 * 60 * 60));
     const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
     return `${hours}h ${minutes}m`;
-  }
-
-  onDateFilter(value: string): void {
-    this.dateFilter = value;
-    if (this.selectedCashier) {
-      this.loadSessions(this.selectedCashier.id);
-    }
-  }
-
-  onStatusFilter(value: string): void {
-    this.statusFilter = value;
-    if (this.selectedCashier) {
-      this.loadSessions(this.selectedCashier.id);
-    }
   }
 
   get totalSessionCount(): number {
@@ -280,14 +459,6 @@ export class ZReportComponent implements OnInit, OnDestroy {
   totalTransactionCount(): number {
     if (!this.zReport?.payments) return 0;
     return this.zReport.payments.reduce((a, b) => a + (parseFloat(String(b.payment_count)) || 0), 0);
-  }
-
-  get closedCount(): number {
-    return this.sessions.filter(s => s.status === 'closed').length;
-  }
-
-  get openCount(): number {
-    return this.sessions.filter(s => s.status !== 'closed').length;
   }
 
   getTerminalName(cashier: Cashier): string {
@@ -303,10 +474,11 @@ export class ZReportComponent implements OnInit, OnDestroy {
   }
 
   formatDateTime(iso: string | null | undefined): string {
-    if (!iso) return '--';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const d = this.parseUtcDate(iso);
+    if (!d) return iso ? String(iso) : '--';
+    const datePart = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const timePart = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    return `${datePart}, ${timePart}`;
   }
 
   calculateAOV(): string {
