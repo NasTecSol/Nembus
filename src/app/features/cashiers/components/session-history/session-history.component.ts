@@ -316,4 +316,14 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
   goBack(): void {
     this.router.navigate(['/dashboard/cashiers/list']);
   }
+
+  generateZReport(session: HistoricalSessionRow | null): void {
+    if (!session) return;
+    this.router.navigate(['/reports/inventory/z-report'], {
+      state: {
+        session_id: session.id,
+        cashier_id: session.cashierId
+      }
+    });
+  }
 }

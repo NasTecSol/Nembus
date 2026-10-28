@@ -2958,6 +2958,17 @@
     "BASE_UNIT": "Base Unit",
     "BASE_UOM": "Base UOM",
     "EXCL_TAX": "Excl. Tax",
+    "INCL_TAX": "Incl. Tax",
+    "SUBTOTAL": "Subtotal",
+    "LINE_AMOUNT": "Subtotal",
+    "LINE_TOTAL": "Line Total",
+    "ACTUAL": "Actual",
+    "DIFF": "Diff",
+    "SNAP_QUANTITY": "Snap to Quantity",
+    "GROSS_SUBTOTAL_ITEMS": "Gross Subtotal ({{count}} items, Excl. Tax)",
+    "LINE_DISCOUNTS": "Line Discounts",
+    "NET_SUBTOTAL_EXCL_TAX": "Net Subtotal (Excl. Tax)",
+    "GRAND_TOTAL_INCL_TAX": "Grand Total (Incl. Tax)",
     "MULTI_UOM": "Multi-UOM"
   },
   "MODULE_LIST": {
@@ -3385,7 +3396,9 @@
     "ALL": "All",
     "OPEN": "Open",
     "CLOSED": "Closed",
-    "BACK": "Back"
+    "BACK": "Back",
+    "GENERATE_Z_REPORT": "Generate Z-Report",
+    "Z_REPORT": "Z-Report"
   },
   "AUTH": {
     "NEED_FULL_CONTROL": "Need full control over your business operations?",
@@ -5366,7 +5379,6 @@
     "POLICY_ACTION": "Action",
     "REQUIRES_APPROVAL": "Requires approval",
     "REQUIRES_APPROVAL_HELP": "Require approval for the selected domain and action.",
-    "REQUIRED_PERMISSION": "Required permission",
     "SINGLE_PERMISSION_HELP": "Select one permission or enter its exact code. Only this permission code is saved with the policy.",
     "POLICY_RULES": "Rules (JSON object)",
     "POLICY_RULES_HELP": "Enter the supported approval rules, or leave {} for no additional rules.",

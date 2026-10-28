@@ -30,7 +30,7 @@
           >
             <option value="all">{{ 'CASHIERS.ALL' | translate }}</option>
             <option *ngFor="let cashier of cashiersList" [value]="cashier.id">
-              {{ cashier.cashier_code }} ({{ cashier.username }})
+              {{ cashier.username || cashier.cashier_code }}
             </option>
           </select>
         </div>
@@ -99,10 +99,11 @@
             <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70"><span translate>CASHIERS.USER</span></th>
             <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70"><span translate>CASHIERS.OPENED_AT</span></th>
             <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70"><span translate>CASHIERS.CLOSED_AT</span></th>
-            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70 text-right"><span translate>CASHIERS.OPENING_BALANCE</span></th>
-            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70 text-right"><span translate>CASHIERS.SALES_REVENUE</span></th>
-            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70 text-right"><span translate>CASHIERS.VARIANCE</span></th>
-            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70 text-center"><span translate>CASHIERS.STATUS</span></th>
+            <th class="pb-4 border-b border-gray-200/70 text-right"><span translate>CASHIERS.OPENING_BALANCE</span></th>
+            <th class="pb-4 border-b border-gray-200/70 text-right"><span translate>CASHIERS.SALES_REVENUE</span></th>
+            <th class="pb-4 border-b border-gray-200/70 text-right"><span translate>CASHIERS.VARIANCE</span></th>
+            <th class="pb-4 border-b border-gray-200/70 text-center"><span translate>CASHIERS.STATUS</span></th>
+            <th class="pb-4 border-b border-gray-200/70 text-center"><span translate>CASHIERS.ACTIONS</span></th>
           </tr>
         </thead>
         <tbody>
@@ -132,13 +133,13 @@
               <span *ngIf="item.closedAt" class="block text-xs text-gray-400 mt-0.5">{{ formatTime(item.closedAt) }}</span>
               <span *ngIf="!item.closedAt" class="text-gray-400 italic">--</span>
             </td>
-            <td class="font-medium text-black text-left rtl:text-right border-b border-gray-150/70 py-4 text-right font-mono">
+            <td class="font-medium text-black border-b border-gray-150/70 py-4 text-right font-mono">
               SAR {{ item.openingBalance | number:'1.2-2' }}
             </td>
-            <td class="font-medium text-sky-600 text-left rtl:text-right border-b border-gray-150/70 py-4 text-right font-mono">
+            <td class="font-medium text-sky-600 border-b border-gray-150/70 py-4 text-right font-mono">
               SAR {{ item.totalSales | number:'1.2-2' }}
             </td>
-            <td class="font-bold text-left rtl:text-right border-b border-gray-150/70 py-4 text-right font-mono">
+            <td class="font-bold border-b border-gray-150/70 py-4 text-right font-mono">
               <span 
                 *ngIf="item.variance !== null"
                 [ngClass]="{
@@ -151,7 +152,7 @@
               </span>
               <span *ngIf="item.variance === null" class="text-gray-400 italic">--</span>
             </td>
-            <td class="rounded-e-lg text-left rtl:text-right border-b border-gray-150/70 py-4 text-center">
+            <td class="border-b border-gray-150/70 py-4 text-center">
               <span 
                 class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border"
                 [ngClass]="{
@@ -161,6 +162,17 @@
               >
                 {{ (item.status === 'open' ? 'CASHIERS.OPEN' : 'CASHIERS.CLOSED') | translate }}
               </span>
+            </td>
+            <td class="rounded-e-lg border-b border-gray-150/70 py-4 text-center" (click)="$event.stopPropagation()">
+              <button 
+                (click)="generateZReport(item)" 
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold transition-colors"
+                [title]="'CASHIERS.GENERATE_Z_REPORT' | translate"
+                type="button"
+              >
+                <i class="fas fa-file-invoice-dollar"></i>
+                <span translate>CASHIERS.Z_REPORT</span>
+              </button>
             </td>
           </tr>
         </tbody>
@@ -271,10 +283,19 @@
     </div>
 
     <!-- Footer -->
-    <div class="p-6 border-t border-gray-100 bg-slate-50 flex justify-end">
+    <div class="p-6 border-t border-gray-100 bg-slate-50 flex items-center justify-between">
+      <button 
+        (click)="generateZReport(selectedSession)" 
+        class="btn-submit bg-primary text-white hover:bg-primary/90 flex items-center gap-2 text-xs font-semibold px-4 py-2 rounded-lg"
+        type="button"
+      >
+        <i class="fas fa-file-invoice-dollar"></i>
+        <span translate>CASHIERS.GENERATE_Z_REPORT</span>
+      </button>
       <button 
         (click)="closeDetails()" 
         class="btn-submit border border-gray-300 text-gray-700 bg-white"
+        type="button"
       >
         <span translate>COMMON.CANCEL</span>
       </button>

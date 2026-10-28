@@ -498,12 +498,22 @@ export class CashierSessionService {
    * Fetch cashier session history for a single cashier.
    * Calls GET /api/cashier-sessions/closed/{cashierId}.
    */
-  async getCashierSessionHistory(cashierId: number, startDate?: string, endDate?: string): Promise<any[]> {
+  async getCashierSessionHistory(
+    cashierId: number,
+    startDate?: string,
+    endDate?: string,
+    status?: string
+  ): Promise<any[]> {
     let url = `${this.apiUrl}/api/cashier-sessions/list/${cashierId}`;
     const params: string[] = [];
-    if (startDate && endDate) {
+    if (startDate) {
       params.push(`start_date=${startDate}`);
+    }
+    if (endDate) {
       params.push(`end_date=${endDate}`);
+    }
+    if (status) {
+      params.push(`status=${status}`);
     }
     if (params.length > 0) {
       url += `?${params.join('&')}`;
