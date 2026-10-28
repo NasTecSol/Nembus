@@ -18,6 +18,11 @@ export interface Organization {
   updated_at?: string;
 }
 
+export interface ZatcaConfig {
+  enabled: boolean;
+  [key: string]: any;
+}
+
 export interface OrganizationListParams {
   limit?: number;
   offset?: number;
@@ -145,5 +150,40 @@ updateOrganization(id: number, organization: Organization): Observable<Organizat
       params: { format },
       responseType: 'blob'
     });
+  }
+
+  /**
+   * Get ZATCA configuration for an organization
+   * GET /api/organizations/:id/zatca
+   */
+  getZatcaConfig(id: number): Observable<ZatcaConfig> {
+    return this.http.get<ApiResponse<ZatcaConfig> | ZatcaConfig>(`${this.apiUrl}/${id}/zatca`, {
+      headers: this.getHeaders()
+    }).pipe(
+      map((response: any) => {
+        if (response && typeof response === 'object' && 'data' in response && response.data) {
+          return response.data;
+        }
+        return response;
+      })
+    );
+  }
+
+  /**
+   * Update ZATCA configuration for an organization
+   * PUT /api/organizations/:id/zatca
+   * Payload: { enabled: boolean }
+   */
+  updateZatcaConfig(id: number, config: { enabled: boolean }): Observable<any> {
+    return this.http.put<ApiResponse<any> | any>(`${this.apiUrl}/${id}/zatca`, config, {
+      headers: this.getHeaders()
+    }).pipe(
+      map((response: any) => {
+        if (response && typeof response === 'object' && 'data' in response && response.data) {
+          return response.data;
+        }
+        return response;
+      })
+    );
   }
 }
