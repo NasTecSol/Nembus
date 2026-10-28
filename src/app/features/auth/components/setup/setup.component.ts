@@ -11,6 +11,7 @@ import { StoreService } from '../../../../core/services/store.service';
 import { GeideaPaymentService, GeideaTerminalConfig } from '../../../../core/services/geidea-payment.service';
 import { ZatcaService } from '../../../../core/services/zatca.service';
 import { TenantService } from '../../../../core/services/tenant.service';
+import { M2mTokenService } from '../../../../core/services/m2m-token.service';
 
 @Component({
     selector: 'app-setup',
@@ -35,6 +36,8 @@ export class SetupComponent implements OnInit, OnDestroy {
     tenants: any[] = [];
     selectedTenant: any = null;
     isSearchingTenants = false;
+    isProvisioningM2mToken = false;
+    isM2mTokenReady = false;
     showAdvancedDb = false;
     dbConfig = {
         username: 'postgres',
@@ -57,10 +60,12 @@ export class SetupComponent implements OnInit, OnDestroy {
     stores: any[] = [];
     selectedStore: any = null;
     loadingStores = false;
+    storeError = '';
 
     terminals: any[] = [];
     selectedTerminal: any = null;
     loadingTerminals = false;
+    terminalError = '';
 
     // Stage 3 Hardware: Geidea Payment Terminal
     enableGeidea = true;
@@ -95,6 +100,7 @@ export class SetupComponent implements OnInit, OnDestroy {
         private geideaService: GeideaPaymentService,
         private zatcaService: ZatcaService,
         private tenantService: TenantService,
+        private m2mTokenService: M2mTokenService,
         private ngZone: NgZone
     ) { }
 
@@ -102,8 +108,12 @@ export class SetupComponent implements OnInit, OnDestroy {
         const saved = (localStorage.getItem('app_language') as 'en' | 'ar') || 'en';
         this.selectedLanguage = saved;
 
-        // Auto-check if already setup
-        if ((window as any).go?.main?.App) {
+        // Allow local onboarding tests to reopen the wizard without changing Wails state.
+        const forceSetupForLocalTest = environment.localdev &&
+            new URLSearchParams(window.location.search).get('forceSetup') === 'true';
+
+        // Auto-check if already setup, unless explicitly bypassed in local development.
+        if (!forceSetupForLocalTest && (window as any).go?.main?.App) {
             const isSetup = await (window as any).go.main.App.IsAppSetup();
             if (isSetup) {
                 this.navigateToLogin();
@@ -197,16 +207,15 @@ export class SetupComponent implements OnInit, OnDestroy {
 
             if (result && typeof result === 'object' && !Array.isArray(result)) {
                 this.tenants = [result];
-                this.selectedTenant = result;
+                await this.selectTenant(result);
             } else if (Array.isArray(result)) {
                 this.tenants = result;
                 // Keep selection explicit when search returns multiple tenants.
-                this.selectedTenant = result.length === 1 ? result[0] : null;
+                if (result.length === 1) await this.selectTenant(result[0]);
+                else this.selectedTenant = null;
             }
 
-            this.statusMessage = this.tenants.length > 0
-                ? ''
-                : 'No matching organizations found.';
+            if (this.tenants.length === 0) this.statusMessage = 'No matching organizations found.';
         } catch (err: any) {
             console.error('Failed to fetch tenants:', err);
             this.statusMessage = 'Search error: ' + (err?.message || err);
@@ -215,8 +224,28 @@ export class SetupComponent implements OnInit, OnDestroy {
         }
     }
 
-    selectTenant(tenant: any) {
+    async selectTenant(tenant: any) {
         this.selectedTenant = tenant;
+        this.isM2mTokenReady = false;
+        const tenantId = String(tenant?.slug || tenant?.tenant_id || '').trim();
+        if (!tenantId) {
+            this.statusMessage = 'The selected organization has no tenant identifier.';
+            return;
+        }
+
+        localStorage.setItem('last_cloned_tenant', tenantId);
+        localStorage.setItem('tenantId', tenantId);
+        this.isProvisioningM2mToken = true;
+        this.statusMessage = 'Preparing secure organization access...';
+        try {
+            await this.m2mTokenService.ensureToken(tenantId, true);
+            this.isM2mTokenReady = true;
+            this.statusMessage = '';
+        } catch (err: any) {
+            this.statusMessage = 'Could not prepare organization access: ' + this.getApiErrorMessage(err, 'Token request failed.');
+        } finally {
+            this.isProvisioningM2mToken = false;
+        }
     }
 
     // ==========================================
@@ -225,6 +254,20 @@ export class SetupComponent implements OnInit, OnDestroy {
 
     async startSetupAndClone() {
         if (!this.selectedTenant) return;
+
+        const tenantId = String(this.selectedTenant.slug || this.selectedTenant.tenant_id || '').trim();
+        if (!tenantId) {
+            this.statusMessage = 'The selected organization has no tenant identifier.';
+            return;
+        }
+        try {
+            await this.m2mTokenService.ensureToken(tenantId);
+            this.isM2mTokenReady = true;
+        } catch (err: any) {
+            this.isM2mTokenReady = false;
+            this.statusMessage = 'Could not prepare organization access: ' + this.getApiErrorMessage(err, 'Token request failed.');
+            return;
+        }
 
         this.step = 2; // Transition to live progress screen
         this.clonePercent = 5;
@@ -308,7 +351,8 @@ export class SetupComponent implements OnInit, OnDestroy {
     async fetchStores() {
         this.loadingStores = true;
         try {
-            const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ3MjQyMTI2LCJpYXQiOjE3ODk0NzU3MjYsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZjIifQ.xodYBs5gw-zHQqWGxSfZpJGU9SA_dWXLaS1U1HrCqI0";
+            const token = this.m2mTokenService.getToken();
+            if (!token) throw new Error('Organization access token is unavailable. Select the organization again.');
             const headers = { Authorization: `Bearer ${token}` };
             const prodUrl = "https://nembus.nashrms.com";
 
@@ -337,9 +381,11 @@ export class SetupComponent implements OnInit, OnDestroy {
             }
         } catch (err) {
             console.error('Failed to fetch stores:', err);
-            // Default demo fallback store for testing
-            this.stores = [{ id: 1, name: 'Main Store Branch', code: 'MAIN-01', is_active: true }];
-            this.selectStore(this.stores[0]);
+            this.stores = [];
+            this.selectedStore = null;
+            this.selectedTerminal = null;
+            this.terminals = [];
+            this.storeError = this.getApiErrorMessage(err, 'Failed to load stores. Check the connection and try again.');
         } finally {
             this.loadingStores = false;
         }
@@ -355,8 +401,10 @@ export class SetupComponent implements OnInit, OnDestroy {
     async fetchTerminals() {
         if (!this.selectedStore?.id) return;
         this.loadingTerminals = true;
+        this.terminalError = '';
         try {
-            const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ3MjQyMTI2LCJpYXQiOjE3ODk0NzU3MjYsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZjIifQ.xodYBs5gw-zHQqWGxSfZpJGU9SA_dWXLaS1U1HrCqI0";
+            const token = this.m2mTokenService.getToken();
+            if (!token) throw new Error('Organization access token is unavailable. Select the organization again.');
             const headers = { Authorization: `Bearer ${token}` };
             const prodUrl = "https://nembus.nashrms.com";
 
@@ -384,8 +432,9 @@ export class SetupComponent implements OnInit, OnDestroy {
             }
         } catch (err) {
             console.error('Failed to fetch terminals:', err);
-            this.terminals = [{ id: 1, terminal_name: 'Counter 01', terminal_code: 'POS-01', is_active: true }];
-            this.selectTerminal(this.terminals[0]);
+            this.terminals = [];
+            this.selectedTerminal = null;
+            this.terminalError = this.getApiErrorMessage(err, 'Failed to load terminals. Check the connection and try again.');
         } finally {
             this.loadingTerminals = false;
         }
@@ -517,6 +566,12 @@ export class SetupComponent implements OnInit, OnDestroy {
         const sizes = ['B', 'KB', 'MB', 'GB'];
         const i = Math.floor(Math.log(b) / Math.log(k));
         return parseFloat((b / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    private getApiErrorMessage(err: any, fallback: string): string {
+        const body = err?.error;
+        if (typeof body === 'string' && body.trim()) return body;
+        return body?.message || body?.error || err?.message || fallback;
     }
 
     launchApp() {

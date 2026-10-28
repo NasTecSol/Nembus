@@ -13,6 +13,7 @@ import { AuthService } from "../../../../core/services/auth.service";
 import { DeviceConfigService } from "../../../../core/services/device-config.service";
 import { CashierSessionService } from "../../../../core/services/cashier-session.service";
 import { UpdateService } from "../../../../core/services/update.service";
+import { M2mTokenService } from "../../../../core/services/m2m-token.service";
 
 @Component({
   selector: "app-auth",
@@ -55,9 +56,6 @@ export class PosSignInNembusComponent implements OnInit {
   // Admin Reset Modal State
   showResetModal = false;
 
-  // Hardcoded token fallback
-  hardcodedToken =
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3OTE2Mjc2OTgsImlhdCI6MTc5MTU0MTI5OCwib3JnYW5pemF0aW9uX2lkIjoxLCJ1c2VyX2lkIjoiMSIsInVzZXJfbG9naW4iOiJhZG1pbiJ9.7xZD_v7VUJus20M75qIZn9t5xMna4lTQqz8Pd9wGwZk";
   private loginUrl = `${this.apiUrl}/api/auth/login`;
 
   constructor(
@@ -69,10 +67,17 @@ export class PosSignInNembusComponent implements OnInit {
     private deviceConfig: DeviceConfigService,
     private sessionService: CashierSessionService,
     private translateService: TranslateService,
-    public updateService: UpdateService
+    public updateService: UpdateService,
+    private m2mTokenService: M2mTokenService
   ) { }
 
   showResetConfig = false;
+
+  private getM2mToken(): string {
+    const token = this.m2mTokenService.getToken();
+    if (!token) throw new Error('Organization access token is missing. Complete setup and select the organization again.');
+    return token;
+  }
 
   ngOnInit(): void {
     const saved = (localStorage.getItem('app_language') as 'en' | 'ar') || 'en';
@@ -206,7 +211,13 @@ export class PosSignInNembusComponent implements OnInit {
 
   fetchStores() {
     this.loadingStores = true;
-    const token = this.hardcodedToken;
+    let token: string;
+    try { token = this.getM2mToken(); }
+    catch (err: any) {
+      this.errorMsg = err?.message || 'Organization access token is unavailable.';
+      this.loadingStores = false;
+      return;
+    }
     const headers = { Authorization: `Bearer ${token}` };
     const prodUrl = "https://nembus.nashrms.com";
 
@@ -242,7 +253,13 @@ export class PosSignInNembusComponent implements OnInit {
     if (!this.selectedStore?.id) return;
 
     this.loadingTerminals = true;
-    const token = this.hardcodedToken;
+    let token: string;
+    try { token = this.getM2mToken(); }
+    catch (err: any) {
+      this.errorMsg = err?.message || 'Organization access token is unavailable.';
+      this.loadingTerminals = false;
+      return;
+    }
     const headers = { Authorization: `Bearer ${token}` };
     const prodUrl = "https://nembus.nashrms.com";
 
@@ -275,7 +292,7 @@ export class PosSignInNembusComponent implements OnInit {
 
     try {
       const hwInfo = await this.getDeviceHardwareInfo();
-      const token = this.hardcodedToken;
+      const token = this.getM2mToken();
       const headers = { Authorization: `Bearer ${token}` };
       const prodUrl = "https://nembus.nashrms.com";
 
@@ -314,7 +331,14 @@ export class PosSignInNembusComponent implements OnInit {
   fetchCashiers() {
     if (!this.selectedStore?.id) return;
     this.loadingCashiers = true;
-    const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
+    let token: string;
+    try { token = this.getM2mToken(); }
+    catch (err: any) {
+      this.errorMsg = err?.message || 'Organization access token is unavailable.';
+      this.loadingCashiers = false;
+      return;
+    }
+    const headers = { Authorization: `Bearer ${token}` };
 
     this.http.get<any>(`${this.apiUrl}/api/cashiers/store/${this.selectedStore.id}`, { headers }).subscribe({
       next: (response) => {
@@ -453,7 +477,7 @@ export class PosSignInNembusComponent implements OnInit {
   private async completeBiometricLogin() {
     this.isLoggingInCashier = true;
     try {
-      const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
+      const headers = { Authorization: `Bearer ${this.getM2mToken()}` };
 
       const cashierResponse: any = await firstValueFrom(
         this.http.get(
@@ -476,7 +500,6 @@ export class PosSignInNembusComponent implements OnInit {
         throw new Error("Failed to get user details");
       }
 
-      localStorage.setItem("token", this.hardcodedToken);
       localStorage.setItem("cashier_mode", "true");
       localStorage.setItem("cashier_id", String(this.selectedCashier.id));
 
@@ -489,7 +512,7 @@ export class PosSignInNembusComponent implements OnInit {
       this.deviceConfig.save();
 
       const navUrl = `${this.apiUrl}/api/navigation/user/${userId}`;
-      this.http.get<any>(navUrl).subscribe({
+      this.http.get<any>(navUrl, { headers }).subscribe({
         next: (navRes) => {
           sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
           this.toasty.success(`Biometric Sign-In Successful for ${this.selectedCashier.cashier_code}!`);
@@ -531,7 +554,7 @@ export class PosSignInNembusComponent implements OnInit {
     this.errorMsg = "";
 
     try {
-      const headers = { Authorization: `Bearer ${this.hardcodedToken}` };
+      const headers = { Authorization: `Bearer ${this.getM2mToken()}` };
 
       const cashierResponse: any = await firstValueFrom(
         this.http.get(

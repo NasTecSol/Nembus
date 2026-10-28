@@ -58,6 +58,12 @@ export class AppComponent implements OnInit {
       // Apply persistent language globally at boot
       this.initPersistentLanguage();
 
+      // Let local development reopen the wizard without the startup setup guard
+      // redirecting an already-configured Wails installation back to login.
+      const forceSetupForLocalTest = environment.localdev &&
+        urlParams.get('forceSetup') === 'true';
+      if (forceSetupForLocalTest) return;
+
       // @ts-ignore
       if (window.go && window.go.main && window.go.main.App) {
         // Running inside Wails desktop app — check if already configured
