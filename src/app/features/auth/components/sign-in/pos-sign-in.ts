@@ -14,6 +14,7 @@ import { DeviceConfigService } from "../../../../core/services/device-config.ser
 import { CashierSessionService } from "../../../../core/services/cashier-session.service";
 import { UpdateService } from "../../../../core/services/update.service";
 import { M2mTokenService } from "../../../../core/services/m2m-token.service";
+import { BiometricScannerService } from "../../../../core/services/biometric-scanner.service";
 
 @Component({
   selector: "app-auth",
@@ -72,7 +73,8 @@ export class PosSignInComponent implements OnInit {
     private sessionService: CashierSessionService,
     private translateService: TranslateService,
     public updateService: UpdateService,
-    private m2mTokenService: M2mTokenService
+    private m2mTokenService: M2mTokenService,
+    private biometricService: BiometricScannerService
   ) { }
 
   showResetConfig = false;
@@ -360,7 +362,6 @@ export class PosSignInComponent implements OnInit {
       return;
     }
     const headers = { Authorization: `Bearer ${token}` };
-    
 
     this.http.get<any>(`https://nembus.nashrms.com/api/cashiers/store/${this.selectedStore.id}`, { headers }).subscribe({
       next: (response) => {
@@ -456,92 +457,185 @@ export class PosSignInComponent implements OnInit {
     this.cashierPin = this.cashierPin.slice(0, -1);
   }
 
-  // --- Biometric Sign-In Methods ---
+  // --- Biometric Sign-In Methods (DigitalPersona U.are.U 1:1 & 1:N) ---
 
-  async startBiometricSignIn() {
-    if (!this.selectedCashier) {
-      this.errorMsg = "Please select a cashier first";
-      return;
-    }
-
+  async startAdminBiometricSignIn() {
     this.showBiometricModal = true;
     this.isScanningBiometric = true;
-    this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_CHECKING') || "Checking hardware biometric scanner...";
+    this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_CHECKING') || "Checking DigitalPersona fingerprint scanner...";
     this.errorMsg = "";
 
     try {
-      // Check for physical WebAuthn biometric hardware
-      if (window.PublicKeyCredential && typeof window.PublicKeyCredential === 'function') {
-        this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_SCANNING') || "Scanning fingerprint / Face ID...";
-
-        try {
-          const challenge = new Uint8Array(32);
-          window.crypto.getRandomValues(challenge);
-
-          const credential = await navigator.credentials.get({
-            publicKey: {
-              challenge: challenge,
-              timeout: 5000,
-              userVerification: "preferred"
-            }
-          });
-
-          if (credential) {
-            this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_VERIFIED') || "Biometric identity verified successfully!";
-            await this.completeBiometricLogin();
-            return;
-          }
-        } catch (webauthnErr: any) {
-          console.warn('WebAuthn hardware prompt error:', webauthnErr);
-        }
+      const reader = await this.biometricService.getReaderStatus();
+      if (!reader.connected) {
+        throw new Error(reader.error || "DigitalPersona fingerprint scanner is not connected.");
       }
 
-      // If hardware scanner is absent or no credential enrolled for this cashier
-      this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_NOT_ENROLLED') || "Biometric hardware scanner not detected or enrolled for this cashier.";
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_SCANNING') || "Place your finger on the DigitalPersona scanner...";
+      const capture = await this.biometricService.captureScan(15000);
+      if (!capture.success || !capture.fmd_base64) {
+        throw new Error(capture.message || "Failed to capture fingerprint.");
+      }
 
-      const notEnrolledMsg = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_NOT_ENROLLED') || "Biometric authentication is not enrolled for this cashier yet. Please enter your PIN.";
-      this.toasty.info(notEnrolledMsg);
-      this.errorMsg = notEnrolledMsg;
+      this.biometricStatus = "Matching fingerprint template...";
+      const loginResult = await this.biometricService.loginWithBiometric(
+        capture.fmd_base64,
+        this.email?.trim() || undefined
+      );
 
+      const token = loginResult?.token;
+      if (!token) {
+        throw new Error("Biometric authentication failed.");
+      }
+
+      const decoded: any = jwtDecode(token);
+      const userId = decoded?.user_id || loginResult.user_id;
+      if (!userId) {
+        throw new Error("Invalid user token returned.");
+      }
+
+      localStorage.setItem("token", token);
+      localStorage.setItem("decoded", JSON.stringify(decoded));
+      localStorage.removeItem("cashier_mode");
+      localStorage.removeItem("cashier_id");
+      this.sessionService.clearSession();
+
+      const navUrl = `${this.apiUrl}/api/navigation/user/${userId}`;
+      this.http.get<any>(navUrl).subscribe({
+        next: (navRes) => {
+          sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
+          this.toasty.success(`Biometric Login Successful (${loginResult.username || decoded?.user_login || 'User'})`);
+          this.navigateToBackoffice();
+        },
+        error: () => {
+          sessionStorage.setItem("UI-navigations", "[]");
+          this.toasty.success(`Biometric Login Successful`);
+          this.navigateToBackoffice();
+        },
+      });
     } catch (err: any) {
-      console.error('Biometric authentication error:', err);
-      this.errorMsg = "Biometric verification failed. Please use your PIN.";
-      this.toasty.error("Biometric authentication failed");
+      const msg = err?.error?.message || err?.message || "Biometric verification failed.";
+      this.errorMsg = msg;
+      this.toasty.error(msg);
     } finally {
       this.isScanningBiometric = false;
       this.showBiometricModal = false;
     }
   }
 
-  private async completeBiometricLogin() {
+  /**
+   * 1:N Touch-Only Cashier Sign-In from Step 3 (without selecting a cashier first)
+   */
+  async startTouchOnlyCashierBiometricSignIn() {
+    this.showBiometricModal = true;
+    this.isScanningBiometric = true;
+    this.biometricStatus = "Place finger on DigitalPersona scanner for 1:N cashier identification...";
+    this.errorMsg = "";
+
+    try {
+      const reader = await this.biometricService.getReaderStatus();
+      if (!reader.connected) {
+        throw new Error(reader.error || "DigitalPersona fingerprint scanner is not connected.");
+      }
+
+      const capture = await this.biometricService.captureScan(15000);
+      if (!capture.success || !capture.fmd_base64) {
+        throw new Error(capture.message || "Failed to capture fingerprint.");
+      }
+
+      this.biometricStatus = "Identifying cashier across enrolled organization templates...";
+      const loginResult = await this.biometricService.loginWithBiometric(capture.fmd_base64);
+      const token = loginResult?.token;
+      if (!token) {
+        throw new Error("Fingerprint did not match any enrolled user.");
+      }
+
+      const decoded: any = jwtDecode(token);
+      const matchedUserId = Number(loginResult.user_id || decoded?.user_id);
+      const matchedCashier = this.cashiers.find((c) => Number(c.user_id) === matchedUserId);
+      if (!matchedCashier) {
+        throw new Error(`Matched user (${loginResult.username || matchedUserId}) is not assigned as a cashier for this store.`);
+      }
+
+      this.selectedCashier = matchedCashier;
+      await this.completeBiometricLoginWithToken(token, decoded, matchedUserId);
+    } catch (err: any) {
+      const msg = err?.error?.message || err?.message || "Biometric identification failed.";
+      this.errorMsg = msg;
+      this.toasty.error(msg);
+    } finally {
+      this.isScanningBiometric = false;
+      this.showBiometricModal = false;
+    }
+  }
+
+  async startBiometricSignIn() {
+    if (!this.selectedCashier) {
+      await this.startTouchOnlyCashierBiometricSignIn();
+      return;
+    }
+
+    this.showBiometricModal = true;
+    this.isScanningBiometric = true;
+    this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_CHECKING') || "Checking DigitalPersona fingerprint scanner...";
+    this.errorMsg = "";
+
+    try {
+      const reader = await this.biometricService.getReaderStatus();
+      if (!reader.connected) {
+        throw new Error(reader.error || "DigitalPersona fingerprint scanner not detected.");
+      }
+
+      // Resolve selected cashier's username for 1:1 verification
+      let username: string | undefined;
+      try {
+        const devToken = this.getM2mToken();
+        const headers = { Authorization: `Bearer ${devToken}` };
+        const userResp: any = await firstValueFrom(
+          this.http.get(`${this.apiUrl}/api/users/${this.selectedCashier.user_id}`, { headers })
+        );
+        username = userResp?.username ?? userResp?.data?.username ?? undefined;
+      } catch {
+        // Fallback to 1:N and verify user_id matches selectedCashier.user_id
+      }
+
+      this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_SCANNING') || "Place finger on DigitalPersona scanner...";
+      const capture = await this.biometricService.captureScan(15000);
+      if (!capture.success || !capture.fmd_base64) {
+        throw new Error(capture.message || "Fingerprint capture failed.");
+      }
+
+      this.biometricStatus = "Verifying fingerprint against enrolled template...";
+      const loginResult = await this.biometricService.loginWithBiometric(capture.fmd_base64, username);
+      const token = loginResult?.token;
+      if (!token) {
+        throw new Error("Biometric verification failed.");
+      }
+
+      const decoded: any = jwtDecode(token);
+      const matchedUserId = Number(loginResult.user_id || decoded?.user_id);
+      if (this.selectedCashier.user_id && matchedUserId && Number(this.selectedCashier.user_id) !== matchedUserId) {
+        throw new Error("Scanned fingerprint belongs to a different user than the selected cashier.");
+      }
+
+      this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_VERIFIED') || "Biometric identity verified successfully!";
+      await this.completeBiometricLoginWithToken(token, decoded, matchedUserId || this.selectedCashier.user_id);
+    } catch (err: any) {
+      console.error('Biometric authentication error:', err);
+      const msg = err?.error?.message || err?.message || "Biometric verification failed. Please use your PIN.";
+      this.errorMsg = msg;
+      this.toasty.error(msg);
+    } finally {
+      this.isScanningBiometric = false;
+      this.showBiometricModal = false;
+    }
+  }
+
+  private async completeBiometricLoginWithToken(token: string, decoded: any, userId: number) {
     this.isLoggingInCashier = true;
     try {
-      const devToken = this.getM2mToken();
-      const headers = { Authorization: `Bearer ${devToken}` };
-
-      const cashierResponse: any = await firstValueFrom(
-        this.http.get(
-          `${this.apiUrl}/api/cashiers/user/${this.selectedCashier.user_id}?store_id=${this.selectedCashier.store_id}`,
-          { headers }
-        )
-      );
-
-      const userId = cashierResponse?.user_id ?? cashierResponse?.data?.user_id ?? null;
-      if (!userId) {
-        throw new Error("Failed to get cashier user details");
-      }
-
-      const userResponse: any = await firstValueFrom(
-        this.http.get(`${this.apiUrl}/api/users/${userId}`, { headers })
-      );
-
-      const username = userResponse?.username ?? userResponse?.data?.username ?? "";
-      if (!username) {
-        throw new Error("Failed to get user details");
-      }
-
-      localStorage.setItem("token", devToken);
+      localStorage.setItem("token", token);
+      localStorage.setItem("decoded", JSON.stringify(decoded));
       localStorage.setItem("cashier_mode", "true");
       localStorage.setItem("cashier_id", String(this.selectedCashier.id));
 
@@ -568,7 +662,6 @@ export class PosSignInComponent implements OnInit {
           this.navigateToDashboard();
         },
       });
-
     } catch (err) {
       console.error('Error completing biometric login:', err);
       this.errorMsg = "Biometric verification failed. Cashier login unverified.";

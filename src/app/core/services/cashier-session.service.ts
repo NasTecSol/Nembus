@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
@@ -193,7 +193,11 @@ export class CashierSessionService {
    * Open a new cashier session
    * POST /api/cashier-sessions
    */
-  async openSession(openingBalance: string): Promise<CashierSession> {
+  async openSession(
+    openingBalance: string,
+    supervisorId?: number,
+    supervisorAuthToken?: string
+  ): Promise<CashierSession> {
     const cashierId = this.getCashierId();
     const terminalId = this.getTerminalId();
 
@@ -209,17 +213,24 @@ export class CashierSessionService {
       // Ensure opening_balance is a string with 2 decimal places
       const formattedBalance = String(parseFloat(openingBalance).toFixed(2));
       
-      const payload = {
+      const payload: any = {
         cashier_id: cashierId,
         pos_terminal_id: terminalId,
         opening_balance: formattedBalance, // Explicitly string "1000.00"
-        session_number: `SES-${new Date().toISOString().split('T')[0].replace(/-/g, '')}-${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`
+        session_number: `SES-${new Date().toISOString().split('T')[0].replace(/-/g, '')}-${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`,
+        ...(supervisorId ? { supervisor_id: supervisorId } : {})
       };
+
+      let headers = new HttpHeaders();
+      const authToken = supervisorAuthToken || sessionStorage.getItem('supervisor_authorization_token') || '';
+      if (authToken) {
+        headers = headers.set('X-Authorization-Token', authToken);
+      }
 
       console.log('🔵 Opening new cashier session with payload:', payload);
       console.log('🔵 opening_balance type:', typeof payload.opening_balance, 'value:', payload.opening_balance);
 
-      const response = await firstValueFrom(this.http.post<any>(url, payload));
+      const response = await firstValueFrom(this.http.post<any>(url, payload, { headers }));
 
       let session: CashierSession;
 
@@ -266,7 +277,9 @@ export class CashierSessionService {
     expectedBalance: string,
     variance: string,
     closingNote?: string,
-    metadata?: any
+    metadata?: any,
+    supervisorId?: number,
+    supervisorAuthToken?: string
   ): Promise<void> {
     try {
       const url = `${this.apiUrl}/api/cashier-sessions/${sessionId}/close`;
@@ -288,12 +301,19 @@ export class CashierSessionService {
         expected_balance: String(parseFloat(expectedBalance).toFixed(2)),
         variance: String(parseFloat(variance).toFixed(2)),
         closing_note: closingNote || '',
+        ...(supervisorId ? { supervisor_id: supervisorId } : {}),
         ...(metadata ? { metadata } : {})
       };
 
+      let headers = new HttpHeaders();
+      const authToken = supervisorAuthToken || sessionStorage.getItem('supervisor_authorization_token') || '';
+      if (authToken) {
+        headers = headers.set('X-Authorization-Token', authToken);
+      }
+
       console.log('🔵 Closing session:', sessionId, 'with payload:', payload);
 
-      await firstValueFrom(this.http.put<any>(url, payload));
+      await firstValueFrom(this.http.put<any>(url, payload, { headers }));
 
       console.log('✅ Session closed successfully');
 

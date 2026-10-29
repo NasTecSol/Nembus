@@ -145,6 +145,13 @@
             <span>{{ (isLoggingIn ? 'Signing in...' : 'SIGNIN.LOGIN_BUTTON') | translate }}</span>
           </button>
 
+          <button type="button"
+            class="mt-3 w-full rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            (click)="onBiometricLogin()"
+            [disabled]="isScanningBiometric || isLoggingIn">
+            {{ isScanningBiometric ? biometricStatus : 'Touch fingerprint sensor to sign in' }}
+          </button>
+
           <p *ngIf="errorMsg" class="text-red-500 mt-3 text-center text-sm">
             {{ errorMsg }}
           </p>

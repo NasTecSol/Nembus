@@ -230,6 +230,16 @@
               SIGNIN.LOGIN_BUTTON
             </button>
 
+            <button
+              type="button"
+              (click)="startAdminBiometricSignIn()"
+              [disabled]="isScanningBiometric"
+              class="w-full py-2.5 px-4 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center gap-2 transition-all"
+            >
+              <i class="fas fa-fingerprint text-emerald-600 text-base"></i>
+              <span>Sign In with Fingerprint</span>
+            </button>
+
             <p *ngIf="errorMsg" class="text-red-500 text-center text-xs font-semibold">
               {{ errorMsg }}
             </p>
@@ -501,6 +511,17 @@
               </div>
 
               <!-- Cashier List -->
+              <div *ngIf="!loadingCashiers && cashiers.length > 0" class="mb-2">
+                <button
+                  type="button"
+                  (click)="startTouchOnlyCashierBiometricSignIn()"
+                  [disabled]="isScanningBiometric || isLoggingInCashier"
+                  class="w-full py-2.5 px-4 rounded-lg text-white font-bold text-xs flex items-center justify-center gap-2.5 transition-all shadow-md btn-pos-gradient"
+                >
+                  <i class="fas fa-fingerprint text-emerald-400 text-base"></i>
+                  <span>Touch Fingerprint to Sign In (1:N)</span>
+                </button>
+              </div>
               <div *ngIf="!loadingCashiers" class="space-y-2 max-h-[250px] overflow-y-auto pr-1">
                 <button
                   *ngFor="let cashier of cashiers"

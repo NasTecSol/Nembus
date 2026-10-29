@@ -4,11 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { ToastrService } from 'ngx-toastr';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
+import { SupervisorAuthModalComponent } from '../../../../shared/supervisor-auth-modal/supervisor-auth-modal.component';
 
 @Component({
   selector: 'app-cashier-session-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, SupervisorAuthModalComponent],
   template: `
     <div 
       *ngIf="isVisible" 
@@ -82,6 +83,30 @@ import { TranslateService, TranslateModule } from '@ngx-translate/core';
             </p>
           </div>
 
+          <!-- Supervisor Biometric / PIN Float Verification -->
+          <div class="pt-1">
+            <div *ngIf="!supervisorAuthorizedBy" class="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50">
+              <div class="text-xs text-slate-600">
+                <i class="fas fa-fingerprint text-emerald-600 me-1.5"></i>
+                <span class="font-medium">Supervisor Float Verification</span>
+              </div>
+              <button
+                type="button"
+                (click)="showSupervisorModal = true"
+                class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
+              >
+                Verify Supervisor
+              </button>
+            </div>
+            <div *ngIf="supervisorAuthorizedBy" class="flex items-center justify-between p-2.5 rounded-lg border border-emerald-200 bg-emerald-50 text-xs text-emerald-800">
+              <div class="flex items-center gap-1.5 font-semibold">
+                <i class="fas fa-check-circle text-emerald-600"></i>
+                <span>Approved by Supervisor: {{ supervisorAuthorizedBy }}</span>
+              </div>
+              <button type="button" (click)="clearSupervisorApproval()" class="text-emerald-700 hover:underline text-[11px]">Change</button>
+            </div>
+          </div>
+
           <!-- Error Message -->
           <div *ngIf="errorMessage" class="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center gap-2">
             <i class="fas fa-exclamation-triangle me-1"></i>
@@ -128,6 +153,15 @@ import { TranslateService, TranslateModule } from '@ngx-translate/core';
         </div>
       </div>
     </div>
+
+    <app-supervisor-auth-modal
+      [isOpen]="showSupervisorModal"
+      title="Supervisor Shift Open Approval"
+      message="Scan supervisor fingerprint or enter PIN to verify opening float"
+      permissionCode="pos:open_session"
+      (authorized)="onSupervisorAuthorized($event)"
+      (close)="showSupervisorModal = false"
+    ></app-supervisor-auth-modal>
   `,
   styles: [`
     :host {
@@ -148,6 +182,11 @@ export class CashierSessionModalComponent implements OnInit {
   public cashierName: string = '';
   public terminalId: number | null = null;
   public currentDate: string = '';
+
+  public showSupervisorModal: boolean = false;
+  public supervisorId?: number;
+  public supervisorAuthorizedBy: string = '';
+  public supervisorAuthToken: string = '';
 
   constructor(
     private sessionService: CashierSessionService,
@@ -200,7 +239,11 @@ export class CashierSessionModalComponent implements OnInit {
     this.errorMessage = '';
 
     try {
-      const session = await this.sessionService.openSession(this.openingBalance);
+      const session = await this.sessionService.openSession(
+        this.openingBalance,
+        this.supervisorId,
+        this.supervisorAuthToken || undefined
+      );
       
       console.log('✅ Session started:', session);
       this.toasty.success(this.translate.instant('POS.TOAST.SESSION_STARTED'));
@@ -209,6 +252,7 @@ export class CashierSessionModalComponent implements OnInit {
       
       // Reset form
       this.openingBalance = '';
+      this.clearSupervisorApproval();
       this.isVisible = false;
     } catch (error: any) {
       console.error('❌ Error starting session:', error);
@@ -217,6 +261,19 @@ export class CashierSessionModalComponent implements OnInit {
     } finally {
       this.isLoading = false;
     }
+  }
+
+  onSupervisorAuthorized(res: any): void {
+    this.showSupervisorModal = false;
+    this.supervisorId = res?.authorized_by_user_id ? Number(res.authorized_by_user_id) : undefined;
+    this.supervisorAuthorizedBy = res?.authorized_by_login || 'Supervisor';
+    this.supervisorAuthToken = res?.authorization_token || '';
+  }
+
+  clearSupervisorApproval(): void {
+    this.supervisorId = undefined;
+    this.supervisorAuthorizedBy = '';
+    this.supervisorAuthToken = '';
   }
 
   onCancel(): void {

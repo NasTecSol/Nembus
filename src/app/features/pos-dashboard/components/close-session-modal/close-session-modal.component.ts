@@ -9,6 +9,7 @@ import { formatLocalDateTime, calculateDuration } from '../../../../core/utils/d
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 import { ReceiptPrinterService } from '../../../../core/services/receipt-printer.service';
+import { SupervisorAuthModalComponent } from '../../../../shared/supervisor-auth-modal/supervisor-auth-modal.component';
 
 interface SessionSummary {
   session_id?: number;
@@ -48,7 +49,7 @@ export interface DenominationItem {
 @Component({
   selector: 'app-close-session-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, SupervisorAuthModalComponent],
   template: `
     <div 
       *ngIf="isVisible" 
@@ -182,6 +183,30 @@ export interface DenominationItem {
                     class="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
                     [placeholder]="'POS.CLOSE_SESSION.CLOSING_NOTES_PLACEHOLDER' | translate"
                   ></textarea>
+                </div>
+
+                <!-- Supervisor Biometric / PIN Shift Close & Variance Approval -->
+                <div>
+                  <div *ngIf="!supervisorAuthorizedBy" class="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50">
+                    <div class="text-xs text-slate-600">
+                      <i class="fas fa-fingerprint text-emerald-600 me-1.5"></i>
+                      <span class="font-medium">Supervisor Shift / Variance Approval</span>
+                    </div>
+                    <button
+                      type="button"
+                      (click)="showSupervisorModal = true"
+                      class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
+                    >
+                      Verify Supervisor
+                    </button>
+                  </div>
+                  <div *ngIf="supervisorAuthorizedBy" class="flex items-center justify-between p-2.5 rounded-lg border border-emerald-200 bg-emerald-50 text-xs text-emerald-800">
+                    <div class="flex items-center gap-1.5 font-semibold">
+                      <i class="fas fa-check-circle text-emerald-600"></i>
+                      <span>Approved by Supervisor: {{ supervisorAuthorizedBy }}</span>
+                    </div>
+                    <button type="button" (click)="clearSupervisorApproval()" class="text-emerald-700 hover:underline text-[11px]">Change</button>
+                  </div>
                 </div>
 
                 <!-- Error Message -->
@@ -519,6 +544,15 @@ export interface DenominationItem {
         </ng-container>
       </div>
     </div>
+
+    <app-supervisor-auth-modal
+      [isOpen]="showSupervisorModal"
+      title="Supervisor Shift Close & Variance Approval"
+      message="Scan supervisor fingerprint or enter PIN to approve closing reconciliation"
+      permissionCode="pos:close_session"
+      (authorized)="onSupervisorAuthorized($event)"
+      (close)="showSupervisorModal = false"
+    ></app-supervisor-auth-modal>
   `,
   styles: [`
     :host {
@@ -547,6 +581,11 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
   public errorMessage: string = '';
   public showSummary: boolean = false;
   public summary: SessionSummary | undefined;
+
+  public showSupervisorModal: boolean = false;
+  public supervisorId?: number;
+  public supervisorAuthorizedBy: string = '';
+  public supervisorAuthToken: string = '';
 
   // Session info
   public sessionNumber: string = '';
@@ -853,7 +892,9 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
         expectedBalance,
         variance.toFixed(2),
         this.closeData.closing_note,
-        metadata
+        metadata,
+        this.supervisorId,
+        this.supervisorAuthToken || undefined
       );
 
       console.log('✅ Session closed successfully');
@@ -1076,8 +1117,22 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
       closing_note: '',
       variance: '0.00'
     };
+    this.clearSupervisorApproval();
     this.expectedBalanceSource = 'session';
     this.errorMessage = '';
+  }
+
+  onSupervisorAuthorized(res: any): void {
+    this.showSupervisorModal = false;
+    this.supervisorId = res?.authorized_by_user_id ? Number(res.authorized_by_user_id) : undefined;
+    this.supervisorAuthorizedBy = res?.authorized_by_login || 'Supervisor';
+    this.supervisorAuthToken = res?.authorization_token || '';
+  }
+
+  clearSupervisorApproval(): void {
+    this.supervisorId = undefined;
+    this.supervisorAuthorizedBy = '';
+    this.supervisorAuthToken = '';
   }
 
   getExpectedBalanceHint(): string {

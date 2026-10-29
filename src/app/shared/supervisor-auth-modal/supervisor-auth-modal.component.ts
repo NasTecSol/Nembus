@@ -5,6 +5,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { firstValueFrom } from 'rxjs';
+import { BiometricScannerService } from '../../core/services/biometric-scanner.service';
 
 @Component({
   selector: 'app-supervisor-auth-modal',
@@ -24,12 +25,15 @@ export class SupervisorAuthModalComponent {
   pin: string = '';
   errorMsg: string = '';
   isVerifying: boolean = false;
+  isScanningBiometric: boolean = false;
+  biometricStatusMsg: string = '';
 
   private apiUrl = environment.baseUrl;
 
   constructor(
     private http: HttpClient,
-    private translate: TranslateService
+    private translate: TranslateService,
+    private biometricService: BiometricScannerService
   ) {}
 
   addDigit(digit: string): void {
@@ -54,6 +58,8 @@ export class SupervisorAuthModalComponent {
   closeModal(): void {
     this.pin = '';
     this.errorMsg = '';
+    this.biometricStatusMsg = '';
+    this.isScanningBiometric = false;
     this.close.emit();
   }
 
@@ -76,6 +82,64 @@ export class SupervisorAuthModalComponent {
     } catch (e) {
       console.warn('⚠️ Could not decode JWT token payload:', e);
       return null;
+    }
+  }
+
+  async verifySupervisorBiometric(): Promise<void> {
+    if (this.isScanningBiometric || this.isVerifying) return;
+    this.isScanningBiometric = true;
+    this.errorMsg = '';
+    this.biometricStatusMsg = 'Place supervisor finger on DigitalPersona scanner...';
+
+    try {
+      const reader = await this.biometricService.getReaderStatus();
+      if (!reader.connected) {
+        throw new Error(reader.error || 'DigitalPersona fingerprint reader not detected');
+      }
+
+      const capture = await this.biometricService.captureScan(15000);
+      if (!capture.success || !capture.fmd_base64) {
+        throw new Error(capture.message || 'Failed to capture fingerprint');
+      }
+
+      this.biometricStatusMsg = 'Verifying supervisor fingerprint...';
+
+      const decoded = (() => {
+        try { return JSON.parse(localStorage.getItem('decoded') || '{}'); } catch { return {}; }
+      })();
+      const cashierId = parseInt(localStorage.getItem('cashier_id') || decoded?.user_id || '1', 10);
+      const targetPermissionCode = this.permissionCode || 'pos:void_transactions';
+
+      const resData = await this.biometricService.authorizeActionWithBiometric(
+        capture.fmd_base64,
+        targetPermissionCode,
+        cashierId,
+        this.supervisorLogin?.trim() || undefined
+      );
+
+      const authToken = resData?.authorization_token;
+      if (!authToken) {
+        throw new Error('No authorization_token returned');
+      }
+
+      sessionStorage.setItem('supervisor_authorization_token', authToken);
+      if (resData?.authorized_by_login) {
+        sessionStorage.setItem('supervisor_authorized_by', resData.authorized_by_login);
+      }
+      if (resData?.authorized_by_user_id) {
+        sessionStorage.setItem('supervisor_authorized_by_id', String(resData.authorized_by_user_id));
+      }
+
+      this.isScanningBiometric = false;
+      this.biometricStatusMsg = '';
+      this.pin = '';
+      this.authorized.emit(resData);
+    } catch (err: any) {
+      console.error('❌ Biometric Supervisor Authorization failed:', err);
+      this.isScanningBiometric = false;
+      this.biometricStatusMsg = '';
+      const serverMsg = err?.error?.message || err?.message;
+      this.errorMsg = serverMsg || 'Biometric supervisor authorization failed.';
     }
   }
 
@@ -151,6 +215,9 @@ export class SupervisorAuthModalComponent {
       sessionStorage.setItem('supervisor_authorization_token', authToken);
       if (resData?.authorized_by_login) {
         sessionStorage.setItem('supervisor_authorized_by', resData.authorized_by_login);
+      }
+      if (decodedToken?.authorized_by_user_id) {
+        sessionStorage.setItem('supervisor_authorized_by_id', String(decodedToken.authorized_by_user_id));
       }
 
       this.isVerifying = false;
