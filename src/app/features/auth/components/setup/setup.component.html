@@ -229,6 +229,22 @@
 
                 <!-- 1. Store & Terminal Selection -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl border border-gray-200 bg-gray-50/50">
+                    <div class="space-y-1.5 sm:col-span-2">
+                        <label class="text-xs font-bold text-gray-700 uppercase tracking-wider block">Organization</label>
+                        <select
+                            class="login-input-field w-full text-xs bg-white rounded-lg border border-gray-200 py-2.5 px-3 appearance-none focus:border-primary shadow-sm cursor-pointer"
+                            [ngModel]="selectedOrganization"
+                            (ngModelChange)="selectOrganization($event)"
+                            [disabled]="loadingOrganizations || !organizations.length"
+                        >
+                            <option [ngValue]="null" disabled>{{ loadingOrganizations ? 'Loading organizations...' : '-- Choose Organization --' }}</option>
+                            <option *ngFor="let organization of organizations" [ngValue]="organization">
+                                {{ organization.name }} ({{ organization.code }})
+                            </option>
+                        </select>
+                        <p *ngIf="organizationError" class="text-xs text-rose-600">{{ organizationError }}</p>
+                    </div>
+
                     <div class="space-y-1.5">
                         <label class="text-xs font-bold text-gray-700 uppercase tracking-wider block">Store Location</label>
                         <select
@@ -364,14 +380,13 @@
                         <div class="grid grid-cols-2 gap-3">
                             <div>
                                 <label class="text-[11px] font-medium text-gray-600 block mb-1">Environment</label>
-                                <select [(ngModel)]="zatcaEnv" class="login-input-field w-full text-xs p-2 rounded-lg border border-gray-200 bg-white">
-                                    <option value="sandbox">Sandbox (Developer Portal)</option>
-                                    <option value="production">Production (Live Portal)</option>
-                                </select>
+                                <div class="login-input-field w-full text-xs p-2 rounded-lg border border-gray-200 bg-gray-50 text-gray-700">
+                                    {{ zatcaEnv === 'simulation' ? 'Simulation (Local Development)' : 'Production (Live Portal)' }}
+                                </div>
                             </div>
                             <div>
                                 <label class="text-[11px] font-medium text-gray-600 block mb-1">Device EGS Serial</label>
-                                <input [(ngModel)]="zatcaSerial" placeholder="e.g. POS-01" class="login-input-field w-full text-xs p-2 rounded-lg border border-gray-200">
+                                <input [(ngModel)]="zatcaSerial" placeholder="Physical device serial number" class="login-input-field w-full text-xs p-2 rounded-lg border border-gray-200">
                             </div>
                         </div>
 
@@ -388,7 +403,7 @@
                                 <button
                                     type="button"
                                     (click)="onboardZatca()"
-                                    [disabled]="zatcaStatus === 'onboarding' || !zatcaOTP.trim()"
+                                    [disabled]="zatcaStatus === 'onboarding' || !zatcaOTP.trim() || !zatcaSerial.trim() || !selectedOrganization || !selectedStore || !selectedTerminal"
                                     class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm disabled:bg-gray-300 disabled:cursor-not-allowed"
                                 >
                                     <i *ngIf="zatcaStatus === 'onboarding'" class="fas fa-spinner fa-spin"></i>

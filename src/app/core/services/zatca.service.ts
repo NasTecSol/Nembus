@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { M2mTokenService } from './m2m-token.service';
 
 export interface ZatcaOnboardRequest {
   organization_id?: number;
@@ -10,7 +11,9 @@ export interface ZatcaOnboardRequest {
   device_serial: string;
   device_type?: string;
   otp: string;
-  env?: 'sandbox' | 'production';
+  zatca_env?: 'simulation' | 'production';
+  /** Backwards compatibility for the Settings form; new callers should use zatca_env. */
+  env?: 'sandbox' | 'simulation' | 'production';
 }
 
 export interface ZatcaDeviceConfig {
@@ -20,7 +23,7 @@ export interface ZatcaDeviceConfig {
   compliance_csid?: string;
   production_csid?: string;
   csid_expiry?: string;
-  zatca_env: 'sandbox' | 'production';
+  zatca_env: 'sandbox' | 'simulation' | 'production';
   is_active: boolean;
   onboarded: boolean;
   last_onboarded_at?: string;
@@ -33,7 +36,7 @@ export interface ZatcaDeviceConfig {
 export class ZatcaService {
   private apiUrl = environment.baseUrl;
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private m2mTokenService: M2mTokenService) {}
 
   /**
    * Check if running inside Wails desktop environment
@@ -43,26 +46,29 @@ export class ZatcaService {
   }
 
   /**
-   * Get active headers with authorization token
-   */
-  private getHeaders(): HttpHeaders {
-    const token = localStorage.getItem('token') || 
-      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ3MjQyMTI2LCJpYXQiOjE3ODk0NzU3MjYsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZjIifQ.xodYBs5gw-zHQqWGxSfZpJGU9SA_dWXLaS1U1HrCqI0";
-    
-    return new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
-    });
-  }
-
-  /**
    * Onboard POS terminal with ZATCA Phase 2 (FATOORA portal)
    */
   async onboard(req: ZatcaOnboardRequest): Promise<{ success: boolean; data?: ZatcaDeviceConfig; message?: string }> {
     try {
       const url = `${this.apiUrl}/api/zatca/onboard`;
+      const zatcaEnv: 'simulation' = 'simulation';
+      // Production onboarding is intentionally disabled for now:
+      // const zatcaEnv = req.zatca_env || (req.env === 'sandbox' ? 'simulation' : req.env) || 'simulation';
+      const token = this.m2mTokenService.getToken();
+      if (!token) throw new Error('Organization access token is missing. Select the organization again before onboarding.');
+      const requestBody = {
+        ...(req.organization_id !== undefined ? { organization_id: req.organization_id } : {}),
+        ...(req.store_id !== undefined ? { store_id: req.store_id } : {}),
+        ...(req.pos_terminal_id !== undefined ? { pos_terminal_id: req.pos_terminal_id } : {}),
+        device_serial: req.device_serial,
+        device_type: req.device_type || 'pos',
+        otp: req.otp,
+        zatca_env: zatcaEnv
+      };
       const response: any = await firstValueFrom(
-        this.http.post<any>(url, req, { headers: this.getHeaders() })
+        this.http.post<any>(url, requestBody, {
+          headers: { Authorization: `Bearer ${token}` }
+        })
       );
 
       const payload = response?.data || response;
@@ -73,7 +79,7 @@ export class ZatcaService {
         compliance_csid: payload?.compliance_csid,
         production_csid: payload?.production_csid,
         csid_expiry: payload?.csid_expiry || new Date(Date.now() + 365*24*3600*1000).toISOString(),
-        zatca_env: req.env || 'sandbox',
+        zatca_env: zatcaEnv,
         is_active: true,
         onboarded: true,
         last_onboarded_at: new Date().toISOString()
@@ -82,26 +88,7 @@ export class ZatcaService {
       this.saveSettings(deviceConfig);
       return { success: true, data: deviceConfig, message: response?.message || 'Device onboarded successfully' };
     } catch (err: any) {
-      console.warn('ZATCA onboarding HTTP error, evaluating fallback/simulation:', err);
-
-      // In browser dev mode or offline sandbox testing, allow simulation
-      if (!this.isWails() || req.env === 'sandbox') {
-        const simulated: ZatcaDeviceConfig = {
-          id: 999,
-          device_serial: req.device_serial,
-          device_type: req.device_type || 'pos',
-          compliance_csid: 'SIMULATED_CCSID_' + Math.random().toString(36).substring(4).toUpperCase(),
-          production_csid: 'SIMULATED_PCSID_' + Math.random().toString(36).substring(4).toUpperCase(),
-          csid_expiry: new Date(Date.now() + 365*24*3600*1000).toISOString(),
-          zatca_env: req.env || 'sandbox',
-          is_active: true,
-          onboarded: true,
-          last_onboarded_at: new Date().toISOString()
-        };
-        this.saveSettings(simulated);
-        return { success: true, data: simulated, message: 'Onboarded (Sandbox Simulation)' };
-      }
-
+      console.warn('ZATCA onboarding request failed:', err);
       return {
         success: false,
         message: err?.error?.message || err?.message || 'ZATCA onboarding failed. Please verify OTP and network.'
@@ -116,7 +103,7 @@ export class ZatcaService {
     try {
       const url = `${this.apiUrl}/api/zatca/status`;
       const response: any = await firstValueFrom(
-        this.http.get<any>(url, { headers: this.getHeaders() })
+        this.http.get<any>(url)
       );
       return response?.data || response;
     } catch (err) {

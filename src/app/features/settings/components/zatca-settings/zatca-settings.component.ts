@@ -17,7 +17,7 @@ export class ZatcaSettingsComponent implements OnInit {
   public serverStatus: any = null;
 
   public otpInput: string = '';
-  public selectedEnv: 'sandbox' | 'production' = 'sandbox';
+  public selectedEnv: 'sandbox' | 'simulation' | 'production' = 'sandbox';
   public deviceSerialInput: string = '';
 
   public isOnboarding = false;
