@@ -51,7 +51,9 @@ export class ZatcaService {
   async onboard(req: ZatcaOnboardRequest): Promise<{ success: boolean; data?: ZatcaDeviceConfig; message?: string }> {
     try {
       const url = `${this.apiUrl}/api/zatca/onboard`;
-      const zatcaEnv = req.zatca_env || (req.env === 'sandbox' ? 'simulation' : req.env) || 'simulation';
+      const zatcaEnv: 'simulation' = 'simulation';
+      // Production onboarding is intentionally disabled for now:
+      // const zatcaEnv = req.zatca_env || (req.env === 'sandbox' ? 'simulation' : req.env) || 'simulation';
       const token = this.m2mTokenService.getToken();
       if (!token) throw new Error('Organization access token is missing. Select the organization again before onboarding.');
       const requestBody = {

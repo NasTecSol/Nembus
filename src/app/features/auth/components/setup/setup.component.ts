@@ -361,7 +361,7 @@ export class SetupComponent implements OnInit, OnDestroy {
             if (!token) throw new Error('Organization access token is unavailable. Select the tenant again.');
             const headers = { Authorization: `Bearer ${token}` };
             const response: any = await firstValueFrom(
-                this.http.get<any>(`${this.apiUrl}/api/organizations`, { headers })
+                this.http.get<any>(`https://nembus.nashrms.com/api/organizations`, { headers })
             );
             const rows = Array.isArray(response)
                 ? response
