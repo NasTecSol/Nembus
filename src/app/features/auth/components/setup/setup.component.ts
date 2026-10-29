@@ -86,7 +86,7 @@ export class SetupComponent implements OnInit, OnDestroy {
 
     // Stage 3 Compliance: ZATCA Phase 2 E-Invoicing
     enableZatca = true;
-    readonly zatcaEnv: 'simulation' | 'production' = environment.localdev ? 'simulation' : 'production';
+    readonly zatcaEnv: 'simulation' = 'simulation';
     zatcaOTP: string = '';
     zatcaSerial: string = '';
     zatcaStatus: 'idle' | 'onboarding' | 'success' | 'failed' = 'idle';
