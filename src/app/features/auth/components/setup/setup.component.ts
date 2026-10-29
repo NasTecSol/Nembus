@@ -57,6 +57,10 @@ export class SetupComponent implements OnInit, OnDestroy {
 
     // Stage 3: Location (Store & Terminal)
     apiUrl = environment.baseUrl;
+    organizations: any[] = [];
+    selectedOrganization: any = null;
+    loadingOrganizations = false;
+    organizationError = '';
     stores: any[] = [];
     selectedStore: any = null;
     loadingStores = false;
@@ -82,7 +86,7 @@ export class SetupComponent implements OnInit, OnDestroy {
 
     // Stage 3 Compliance: ZATCA Phase 2 E-Invoicing
     enableZatca = true;
-    zatcaEnv: 'sandbox' | 'production' = 'sandbox';
+    readonly zatcaEnv: 'simulation' | 'production' = environment.localdev ? 'simulation' : 'production';
     zatcaOTP: string = '';
     zatcaSerial: string = '';
     zatcaStatus: 'idle' | 'onboarding' | 'success' | 'failed' = 'idle';
@@ -313,9 +317,10 @@ export class SetupComponent implements OnInit, OnDestroy {
             this.cloneMessage = 'Setup verified! Transitioning to device configuration...';
             localStorage.setItem('last_cloned_tenant', this.selectedTenant.slug);
 
-            setTimeout(() => {
+            setTimeout(async () => {
                 this.step = 3; // Go to Store, Terminal & Hardware settings
-                this.fetchStores();
+                await this.fetchOrganizations();
+                await this.fetchStores();
             }, 1200);
 
         } catch (err: any) {
@@ -348,8 +353,55 @@ export class SetupComponent implements OnInit, OnDestroy {
     // STAGE 3: STORE, TERMINAL & HARDWARE SETUP
     // ==========================================
 
+    async fetchOrganizations() {
+        this.loadingOrganizations = true;
+        this.organizationError = '';
+        try {
+            const token = this.m2mTokenService.getToken();
+            if (!token) throw new Error('Organization access token is unavailable. Select the tenant again.');
+            const headers = { Authorization: `Bearer ${token}` };
+            const response: any = await firstValueFrom(
+                this.http.get<any>(`${this.apiUrl}/api/organizations`, { headers })
+            );
+            const rows = Array.isArray(response)
+                ? response
+                : Array.isArray(response?.data)
+                    ? response.data
+                    : Array.isArray(response?.data?.organizations)
+                        ? response.data.organizations
+                        : [];
+            this.organizations = rows.filter((organization: any) => organization?.is_active !== false);
+
+            if (this.organizations.length === 1) {
+                this.selectOrganization(this.organizations[0]);
+            } else if (!this.organizations.some((organization) => Number(organization.id) === Number(this.selectedOrganization?.id))) {
+                this.selectedOrganization = null;
+            }
+            if (!this.organizations.length) this.organizationError = 'No active organizations were found for this tenant.';
+        } catch (err: any) {
+            console.error('Failed to fetch organizations:', err);
+            this.organizations = [];
+            this.selectedOrganization = null;
+            this.organizationError = this.getApiErrorMessage(err, 'Failed to load organizations.');
+        } finally {
+            this.loadingOrganizations = false;
+        }
+    }
+
+    selectOrganization(organization: any) {
+        this.selectedOrganization = organization;
+        this.organizationError = '';
+        this.storeError = '';
+        this.terminalError = '';
+        this.selectedStore = null;
+        this.selectedTerminal = null;
+        this.stores = [];
+        this.terminals = [];
+    }
+
     async fetchStores() {
         this.loadingStores = true;
+        this.storeError = '';
         try {
             const token = this.m2mTokenService.getToken();
             if (!token) throw new Error('Organization access token is unavailable. Select the organization again.');
@@ -442,8 +494,21 @@ export class SetupComponent implements OnInit, OnDestroy {
 
     selectTerminal(terminal: any) {
         this.selectedTerminal = terminal;
-        if (terminal && !this.zatcaSerial) {
-            this.zatcaSerial = terminal.terminal_code || `POS-TERM-${terminal.id}`;
+        if (terminal) void this.loadZatcaDeviceSerial();
+    }
+
+    private async loadZatcaDeviceSerial() {
+        try {
+            const wailsApp = (window as any).go?.main?.App;
+            if (!wailsApp?.GetDeviceHardwareInfo) return;
+
+            const info = await wailsApp.GetDeviceHardwareInfo();
+            const serial = info?.serial_number ?? info?.serialNumber ?? info?.serial ?? info?.device_serial ?? info?.deviceSerial;
+            if (serial !== undefined && serial !== null && String(serial).trim()) {
+                this.zatcaSerial = String(serial).trim();
+            }
+        } catch (err) {
+            console.warn('Unable to read the physical device serial from Wails:', err);
         }
     }
 
@@ -476,26 +541,41 @@ export class SetupComponent implements OnInit, OnDestroy {
             this.zatcaMessage = 'Please enter the 1-hour OTP from ZATCA FATOORA Portal.';
             return;
         }
+        if (!this.zatcaSerial.trim()) {
+            this.zatcaStatus = 'failed';
+            this.zatcaMessage = 'Enter the physical device serial number before onboarding.';
+            return;
+        }
 
         this.zatcaStatus = 'onboarding';
         this.zatcaMessage = 'Generating ECDSA keypair, CSR & requesting CSID from ZATCA...';
 
         try {
+            const organizationId = Number(this.selectedOrganization?.id);
+            const storeId = Number(this.selectedStore?.id);
+            const terminalId = Number(this.selectedTerminal?.id);
+
+            if (!Number.isInteger(organizationId) || organizationId <= 0 ||
+                !Number.isInteger(storeId) || storeId <= 0 ||
+                !Number.isInteger(terminalId) || terminalId <= 0) {
+                throw new Error('Select an organization, store, and POS terminal with valid IDs before onboarding.');
+            }
+
             const req = {
-                organization_id: this.selectedTenant?.id || 1,
-                store_id: this.selectedStore?.id || 1,
-                pos_terminal_id: this.selectedTerminal?.id || 1,
-                device_serial: this.zatcaSerial || `POS-${this.selectedTerminal?.id || '01'}`,
+                organization_id: organizationId,
+                store_id: storeId,
+                pos_terminal_id: terminalId,
+                device_serial: this.zatcaSerial.trim(),
                 device_type: 'pos',
                 otp: this.zatcaOTP.trim(),
-                env: this.zatcaEnv
+                zatca_env: this.zatcaEnv
             };
 
             const result = await this.zatcaService.onboard(req);
             if (result.success) {
                 this.zatcaStatus = 'success';
                 this.zatcaResult = result.data;
-                this.zatcaMessage = 'Terminal onboarded successfully! Production CSID active.';
+                this.zatcaMessage = `Terminal onboarded successfully in ${this.zatcaEnv} mode.`;
             } else {
                 this.zatcaStatus = 'failed';
                 this.zatcaMessage = result.message || 'Onboarding failed. Please check OTP or ZATCA portal.';
