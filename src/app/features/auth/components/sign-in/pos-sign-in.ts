@@ -360,8 +360,9 @@ export class PosSignInComponent implements OnInit {
       return;
     }
     const headers = { Authorization: `Bearer ${token}` };
+    
 
-    this.http.get<any>(`${this.apiUrl}/api/cashiers/store/${this.selectedStore.id}`, { headers }).subscribe({
+    this.http.get<any>(`https://nembus.nashrms.com/api/cashiers/store/${this.selectedStore.id}`, { headers }).subscribe({
       next: (response) => {
         if (Array.isArray(response)) {
           this.cashiers = response;
@@ -372,7 +373,7 @@ export class PosSignInComponent implements OnInit {
           this.cashierLoadError = 'The cashier API returned an unexpected response format.';
         }
         if (!this.cashierLoadError && this.cashiers.length === 0) {
-          this.cashierLoadInfo = `GET ${this.apiUrl}/api/cashiers/store/${this.selectedStore.id} returned no cashiers (HTTP 200).`;
+          this.cashierLoadInfo = `GET https://nembus.nashrms.com/api/cashiers/store/${this.selectedStore.id} returned no cashiers (HTTP 200).`;
         }
         this.loadingCashiers = false;
       },

@@ -46,18 +46,12 @@ export class M2mTokenService {
       'x-m2m-key': environment.m2mBootstrapSecret,
       'Content-Type': 'application/json'
     });
-    const response = await firstValueFrom(this.http.post<M2mTokenResponse>(
+    const response = await firstValueFrom(this.http.get<M2mTokenResponse | any>(
       `https://nembus.nashrms.com/api/m2m/tokens`,
-      {
-        client_id: 'pos-App',
-        client_name: 'pos-App',
-        scopes: ['products:read', 'orders:write'],
-        years: 5
-      },
       { headers }
     ));
 
-    const token = response?.token || response?.data?.token;
+    const token = response?.token || response?.data?.token || (Array.isArray(response) ? response[0]?.token : undefined);
     if (!token || response?.is_active === false || response?.data?.is_active === false) {
       throw new Error('The API did not return an active M2M token.');
     }
