@@ -29,7 +29,8 @@ export class AuthInterceptor implements HttpInterceptor {
       catchError((error: HttpErrorResponse) => {
         const isAuthAction = req.url.includes('/authorize-action');
         const isSetupRoute = this.router.url.startsWith('/auth/setup');
-        if (error.status === 401 && !isAuthAction && !isM2mTokenRequest && !isSetupRoute && !req.url.includes('/auth/login')) {
+        const isAuthRoute = this.router.url.startsWith('/auth');
+        if (error.status === 401 && !isAuthAction && !isM2mTokenRequest && !isSetupRoute && !isAuthRoute && !req.url.includes('/auth/login')) {
           this.router.navigate(['/auth/login']);
         }
         return throwError(() => error);

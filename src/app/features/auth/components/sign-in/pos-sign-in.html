@@ -348,6 +348,12 @@
                 <p class="text-[10px] text-gray-400 mt-2 font-medium" translate>AUTH.POS_SIGNIN.LOADING_STORES</p>
               </div>
 
+              <div *ngIf="storeLoadError && !loadingStores" class="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700" role="alert">
+                <p class="font-semibold">Store loading failed</p>
+                <p class="mt-1 break-words">{{ storeLoadError }}</p>
+                <button type="button" (click)="fetchStores()" class="mt-2 rounded-md bg-white px-3 py-1.5 font-semibold text-red-700 border border-red-200 hover:bg-red-100">Retry</button>
+              </div>
+
               <!-- Store List -->
               <div *ngIf="!loadingStores" class="space-y-2 max-h-[330px] overflow-y-auto pr-1">
                 <button
@@ -369,12 +375,13 @@
                 </button>
 
                 <!-- Empty State -->
-                <div *ngIf="stores.length === 0" class="text-center py-6 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                <div *ngIf="stores.length === 0 && !storeLoadError" class="text-center py-6 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
                   <div class="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-2 text-slate-400">
                     <i class="fas fa-store-slash text-lg"></i>
                   </div>
                   <p class="text-gray-800 font-bold text-sm" translate>AUTH.POS_SIGNIN.NO_STORES_FOUND</p>
                   <p class="text-gray-500 text-[10px] mt-0.5" translate>AUTH.POS_SIGNIN.CONFIGURE_STORES_DESC</p>
+                  <button type="button" (click)="fetchStores()" class="mt-3 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-slate-100">Retry loading stores</button>
                 </div>
               </div>
             </div>
@@ -408,6 +415,12 @@
                 <p class="text-[10px] text-gray-400 mt-2 font-medium" translate>AUTH.POS_SIGNIN.LOADING_TERMINALS</p>
               </div>
 
+              <div *ngIf="terminalLoadError && !loadingTerminals" class="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700" role="alert">
+                <p class="font-semibold">Terminal loading failed</p>
+                <p class="mt-1 break-words">{{ terminalLoadError }}</p>
+                <button type="button" (click)="fetchTerminals()" class="mt-2 rounded-md bg-white px-3 py-1.5 font-semibold text-red-700 border border-red-200 hover:bg-red-100">Retry</button>
+              </div>
+
               <!-- Terminal List -->
               <div *ngIf="!loadingTerminals" class="space-y-2 max-h-[270px] overflow-y-auto pr-1">
                 <button
@@ -431,12 +444,13 @@
                 </button>
 
                 <!-- Empty State -->
-                <div *ngIf="terminals.length === 0" class="text-center py-6 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                <div *ngIf="terminals.length === 0 && !terminalLoadError" class="text-center py-6 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
                   <div class="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-2 text-slate-400">
                     <i class="fas fa-cash-register text-lg"></i>
                   </div>
                   <p class="text-gray-800 font-bold text-sm" translate>AUTH.POS_SIGNIN.NO_TERMINALS_FOUND</p>
                   <p class="text-gray-500 text-[10px] mt-0.5" translate>AUTH.POS_SIGNIN.CONFIGURE_TERMINALS_DESC</p>
+                  <button type="button" (click)="fetchTerminals()" class="mt-3 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-slate-100">Retry loading terminals</button>
                 </div>
               </div>
             </div>
@@ -476,6 +490,16 @@
                 <p class="text-[10px] text-gray-400 mt-2 font-medium" translate>AUTH.POS_SIGNIN.LOADING_CASHIERS</p>
               </div>
 
+              <div *ngIf="cashierLoadError && !loadingCashiers" class="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700" role="alert">
+                <p class="font-semibold">Cashier loading failed</p>
+                <p class="mt-1 break-words">{{ cashierLoadError }}</p>
+                <button type="button" (click)="fetchCashiers()" class="mt-2 rounded-md bg-white px-3 py-1.5 font-semibold text-red-700 border border-red-200 hover:bg-red-100">Retry</button>
+              </div>
+              <div *ngIf="cashierLoadInfo && !loadingCashiers" class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800" role="status">
+                <p>{{ cashierLoadInfo }}</p>
+                <button type="button" (click)="fetchCashiers()" class="mt-2 rounded-md border border-amber-300 bg-white px-3 py-1.5 font-semibold hover:bg-amber-100">Retry</button>
+              </div>
+
               <!-- Cashier List -->
               <div *ngIf="!loadingCashiers" class="space-y-2 max-h-[250px] overflow-y-auto pr-1">
                 <button
@@ -497,12 +521,13 @@
                 </button>
 
                 <!-- Empty State -->
-                <div *ngIf="cashiers.length === 0" class="text-center py-6 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                <div *ngIf="cashiers.length === 0 && !cashierLoadError && !cashierLoadInfo" class="text-center py-6 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
                   <div class="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-2 text-slate-400">
                     <i class="fas fa-user-times text-lg"></i>
                   </div>
                   <p class="text-gray-800 font-bold text-sm" translate>AUTH.POS_SIGNIN.NO_CASHIERS_FOUND</p>
                   <p class="text-gray-500 text-[10px] mt-0.5" translate>AUTH.POS_SIGNIN.CONFIGURE_CASHIERS_DESC</p>
+                  <button type="button" (click)="fetchCashiers()" class="mt-3 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-slate-100">Retry loading cashiers</button>
                 </div>
               </div>
             </div>

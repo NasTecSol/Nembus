@@ -37,14 +37,18 @@ export class PosSignInNembusComponent implements OnInit {
   stores: any[] = [];
   selectedStore: any = null;
   loadingStores = false;
+  storeLoadError = '';
 
   terminals: any[] = [];
   selectedTerminal: any = null;
   loadingTerminals = false;
+  terminalLoadError = '';
 
   cashiers: any[] = [];
   selectedCashier: any = null;
   loadingCashiers = false;
+  cashierLoadError = '';
+  cashierLoadInfo = '';
   cashierPin = "";
 
   // Biometric Login State
@@ -157,6 +161,11 @@ export class PosSignInNembusComponent implements OnInit {
     const storeDataRaw = localStorage.getItem('store_data');
 
     if (storeId && terminalId && storeDataRaw) {
+      this.selectedStore ||= JSON.parse(storeDataRaw);
+      this.selectedTerminal ||= {
+        id: Number(terminalId),
+        terminal_name: localStorage.getItem('terminal_name') || ''
+      };
       this.cashierStep = "cashier";
       this.fetchCashiers();
     } else {
@@ -211,10 +220,11 @@ export class PosSignInNembusComponent implements OnInit {
 
   fetchStores() {
     this.loadingStores = true;
+    this.storeLoadError = '';
     let token: string;
     try { token = this.getM2mToken(); }
     catch (err: any) {
-      this.errorMsg = err?.message || 'Organization access token is unavailable.';
+      this.storeLoadError = this.getLoadError(err, 'Organization access token is unavailable.');
       this.loadingStores = false;
       return;
     }
@@ -229,11 +239,13 @@ export class PosSignInNembusComponent implements OnInit {
           this.stores = response.data.filter((s: any) => s.is_active);
         } else {
           this.stores = [];
+          this.storeLoadError = 'The stores API returned an unexpected response format.';
         }
         this.loadingStores = false;
       },
-      error: () => {
-        this.errorMsg = "Failed to load stores. Please try again.";
+      error: (err) => {
+        this.storeLoadError = this.getLoadError(err, 'Failed to load stores.');
+        this.stores = [];
         this.loadingStores = false;
       },
     });
@@ -253,10 +265,11 @@ export class PosSignInNembusComponent implements OnInit {
     if (!this.selectedStore?.id) return;
 
     this.loadingTerminals = true;
+    this.terminalLoadError = '';
     let token: string;
     try { token = this.getM2mToken(); }
     catch (err: any) {
-      this.errorMsg = err?.message || 'Organization access token is unavailable.';
+      this.terminalLoadError = this.getLoadError(err, 'Organization access token is unavailable.');
       this.loadingTerminals = false;
       return;
     }
@@ -275,11 +288,13 @@ export class PosSignInNembusComponent implements OnInit {
             this.terminals = response.data;
           } else {
             this.terminals = [];
+            this.terminalLoadError = 'The terminals API returned an unexpected response format.';
           }
           this.loadingTerminals = false;
         },
-        error: () => {
-          this.errorMsg = "Failed to load terminals. Please try again.";
+        error: (err) => {
+          this.terminalLoadError = this.getLoadError(err, 'Failed to load terminals.');
+          this.terminals = [];
           this.loadingTerminals = false;
         },
       });
@@ -329,12 +344,18 @@ export class PosSignInNembusComponent implements OnInit {
   }
 
   fetchCashiers() {
-    if (!this.selectedStore?.id) return;
+    this.cashierLoadError = '';
+    this.cashierLoadInfo = '';
+    this.cashiers = [];
+    if (!this.selectedStore?.id) {
+      this.cashierLoadError = 'No store is selected. Go back and select a store before loading cashiers.';
+      return;
+    }
     this.loadingCashiers = true;
     let token: string;
     try { token = this.getM2mToken(); }
     catch (err: any) {
-      this.errorMsg = err?.message || 'Organization access token is unavailable.';
+      this.cashierLoadError = this.getLoadError(err, 'Organization access token is unavailable.');
       this.loadingCashiers = false;
       return;
     }
@@ -348,14 +369,29 @@ export class PosSignInNembusComponent implements OnInit {
           this.cashiers = response.data;
         } else {
           this.cashiers = [];
+          this.cashierLoadError = 'The cashier API returned an unexpected response format.';
+        }
+        if (!this.cashierLoadError && this.cashiers.length === 0) {
+          this.cashierLoadInfo = `GET ${this.apiUrl}/api/cashiers/store/${this.selectedStore.id} returned no cashiers (HTTP 200).`;
         }
         this.loadingCashiers = false;
       },
-      error: () => {
-        this.errorMsg = "Failed to load cashiers. Please try again.";
+      error: (err) => {
+        this.cashierLoadError = this.getLoadError(err, 'Failed to load cashiers.');
+        this.cashiers = [];
         this.loadingCashiers = false;
       },
     });
+  }
+
+  private getLoadError(err: any, fallback: string): string {
+    const status = Number(err?.status || 0);
+    const body = err?.error;
+    const detail = typeof body === 'string'
+      ? body
+      : body?.message || body?.error || err?.message || fallback;
+    const request = err?.url ? `Request ${err.url}: ` : '';
+    return status ? `${request}${detail} (HTTP ${status})` : `${request}${detail} (network/CORS or API unavailable)`;
   }
 
   selectCashier(cashier: any) {
@@ -378,6 +414,7 @@ export class PosSignInNembusComponent implements OnInit {
       this.selectedTerminal = null;
       this.selectedCashier = null;
       localStorage.removeItem("store_id");
+      this.fetchStores();
     } else if (this.cashierStep === "cashier") {
       if (isDeviceConfigured) {
         this.switchToNormalLogin();
@@ -387,10 +424,12 @@ export class PosSignInNembusComponent implements OnInit {
       this.selectedTerminal = null;
       this.selectedCashier = null;
       localStorage.removeItem("terminal_id");
+      this.fetchTerminals();
     } else if (this.cashierStep === "login") {
       this.cashierStep = "cashier";
       this.selectedCashier = null;
       this.cashierPin = "";
+      this.fetchCashiers();
     }
   }
 

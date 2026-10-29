@@ -47,7 +47,7 @@ export class M2mTokenService {
       'Content-Type': 'application/json'
     });
     const response = await firstValueFrom(this.http.post<M2mTokenResponse>(
-      `${environment.baseUrl}/api/m2m/tokens`,
+      `https://nembus.nashrms.com/api/m2m/tokens`,
       {
         client_id: 'pos-App',
         client_name: 'pos-App',
