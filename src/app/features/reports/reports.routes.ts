@@ -175,4 +175,9 @@ export const REPORTS_ROUTES: Routes = [
     
     ],
   },
+  {
+    path: "zatca",
+    loadChildren: () =>
+      import("../zatca/zatca.module").then((m) => m.ZatcaModule),
+  },
 ];

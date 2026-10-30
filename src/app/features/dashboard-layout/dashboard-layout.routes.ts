@@ -92,6 +92,11 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
           import("../reports/reports.module").then((m) => m.ReportsModule),
       },
       {
+        path: "zatca",
+        loadChildren: () =>
+          import("../zatca/zatca.module").then((m) => m.ZatcaModule),
+      },
+      {
         path: "suppliers",
         loadChildren: () =>
           import("../suppliers/suppliers.module").then((m) => m.SuppliersModule),
