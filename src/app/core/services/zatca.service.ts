@@ -1,7 +1,54 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
+
+export interface ZatcaDocStatus {
+  valid: boolean;
+  zatca_doc_status: 'reported' | 'cleared' | 'rejected' | 'pending' | string;
+}
+
+export interface ZatcaDocumentItem {
+  id: number;
+  icv: number;
+  zatca_uuid: string;
+  entity_type: string;
+  entity_id: string;
+  organization_id?: number;
+  store_id?: number;
+  pos_terminal_id?: number;
+  device_config_id?: number;
+  pih?: string;
+  xml_hash?: string;
+  signed_xml?: string;
+  qr_code_base64?: string;
+  zatca_response?: string;
+  zatca_status?: ZatcaDocStatus;
+  submitted_at: string;
+  cleared_at?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ZatcaDocumentsResponse {
+  statusCode: number;
+  message: string;
+  data: {
+    documents: ZatcaDocumentItem[];
+    page: number;
+    limit: number;
+    total: number;
+    total_pages: number;
+    has_next_page: boolean;
+  };
+}
+
+export interface ZatcaDocumentsQuery {
+  page?: number;
+  limit?: number;
+  store_id?: number;
+  pos_terminal_id?: number;
+}
 
 export interface ZatcaOnboardRequest {
   organization_id?: number;
@@ -48,10 +95,12 @@ export class ZatcaService {
   private getHeaders(): HttpHeaders {
     const token = localStorage.getItem('token') || 
       "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjbGllbnRfaWQiOiJwb3MtQXBwIiwiY2xpZW50X25hbWUiOiJwb3MtQXBwIiwiZXhwIjoxOTQ3MjQyMTI2LCJpYXQiOjE3ODk0NzU3MjYsImlzX20ybSI6dHJ1ZSwiaXNzIjoibmVtYnVzLWFwaSIsInNjb3BlcyI6WyJwcm9kdWN0czpyZWFkIiwib3JkZXJzOndyaXRlIl0sInN1YiI6InBvcy1BcHAiLCJ0ZW5hbnRfaWQiOiJxaXRhZjIifQ.xodYBs5gw-zHQqWGxSfZpJGU9SA_dWXLaS1U1HrCqI0";
+    const tenantId = localStorage.getItem('tenantId') || 'qitaf';
     
     return new HttpHeaders({
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      'Authorization': `Bearer ${token}`,
+      'x-tenant-id': tenantId
     });
   }
 
@@ -151,5 +200,32 @@ export class ZatcaService {
   isConfigured(): boolean {
     const cfg = this.getSettings();
     return !!(cfg && cfg.onboarded && cfg.is_active);
+  }
+
+  /**
+   * Fetch paginated saved ZATCA documents (GET /api/zatca/documents)
+   */
+  async getDocuments(query?: ZatcaDocumentsQuery): Promise<ZatcaDocumentsResponse> {
+    const url = `${this.apiUrl}/api/zatca/documents`;
+    let params = new HttpParams();
+    if (query?.page) {
+      params = params.set('page', query.page.toString());
+    }
+    if (query?.limit) {
+      params = params.set('limit', query.limit.toString());
+    }
+    if (query?.store_id !== undefined && query?.store_id !== null) {
+      params = params.set('store_id', query.store_id.toString());
+    }
+    if (query?.pos_terminal_id !== undefined && query?.pos_terminal_id !== null) {
+      params = params.set('pos_terminal_id', query.pos_terminal_id.toString());
+    }
+
+    return firstValueFrom(
+      this.http.get<ZatcaDocumentsResponse>(url, {
+        headers: this.getHeaders(),
+        params,
+      })
+    );
   }
 }
