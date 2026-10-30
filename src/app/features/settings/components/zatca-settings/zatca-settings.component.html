@@ -103,23 +103,23 @@
 
     <div class="flex items-center justify-between pt-2">
       <span class="text-[11px] text-gray-400">
-        Generate OTP in FATOORA Portal: <strong>Onboard Solution Units &gt; Add Solution Unit</strong>
+        Enter a portal OTP for a new registration. Leave it blank to resume an existing device.
       </span>
 
       <button
         type="button"
         (click)="onboardDevice()"
-        [disabled]="isOnboarding || !otpInput.trim()"
+        [disabled]="isOnboarding || !deviceSerialInput.trim()"
         class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
       >
         <i *ngIf="isOnboarding" class="fas fa-spinner fa-spin"></i>
         <i *ngIf="!isOnboarding" class="fas fa-shield-alt"></i>
-        <span>{{ isOnboarding ? 'Onboarding Solution...' : 'Execute Onboarding' }}</span>
+        <span>{{ isOnboarding ? 'Onboarding Solution...' : isPending ? 'Resume onboarding' : 'Onboard / Resume' }}</span>
       </button>
     </div>
 
     <!-- Onboard Feedback -->
-    <div *ngIf="onboardMessage" [class]="'p-3 rounded-lg text-xs flex items-center gap-2 ' + (isSuccess ? 'bg-indigo-50 border border-indigo-200 text-indigo-900' : 'bg-rose-50 border border-rose-200 text-rose-900')">
+    <div *ngIf="onboardMessage" [class]="'p-3 rounded-lg text-xs flex items-center gap-2 ' + (isSuccess ? 'bg-indigo-50 border border-indigo-200 text-indigo-900' : isPending ? 'bg-amber-50 border border-amber-200 text-amber-900' : 'bg-rose-50 border border-rose-200 text-rose-900')">
       <i [class]="'fas ' + (isSuccess ? 'fa-check-circle text-indigo-600' : 'fa-times-circle text-rose-600')"></i>
       <span>{{ onboardMessage }}</span>
     </div>

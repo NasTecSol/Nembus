@@ -236,6 +236,9 @@ export class BillSidebarComponent implements OnChanges {
         this.isPrinting = true;
         try {
             const t = this.transaction as any;
+            const decoded = (() => {
+                try { return JSON.parse(localStorage.getItem('decoded') ?? '{}'); } catch { return {}; }
+            })();
             const items = (t.lines || []).map((line: any) => ({
                 name: line.product_name || line.item_name || 'Product',
                 qty: line.quantity || 1,
@@ -243,10 +246,11 @@ export class BillSidebarComponent implements OnChanges {
             }));
 
             const payload = {
-                org_id: 1,
+                org_id: Number(decoded?.organization_id) || 1,
                 printer: { mode: 'usb', printer_name: 'POS-Receipt' },
                 receipt: {
                     receipt_number: t.transaction_number || `TXN-${t.id}`,
+                    sales_order_id: t.sales_order_id || '',
                     cashier: localStorage.getItem('cashier_name') || 'Cashier',
                     terminal: t.terminal_name || t.pos_terminal_id || localStorage.getItem('terminal_name') || 'T-01',
                     customer: t.customer_name || 'Walk-in',

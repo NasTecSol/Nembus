@@ -403,15 +403,15 @@
                                 <button
                                     type="button"
                                     (click)="onboardZatca()"
-                                    [disabled]="zatcaStatus === 'onboarding' || !zatcaOTP.trim() || !zatcaSerial.trim() || !selectedOrganization || !selectedStore || !selectedTerminal"
+                                    [disabled]="zatcaStatus === 'onboarding' || !zatcaSerial.trim() || !selectedOrganization || !selectedStore || !selectedTerminal"
                                     class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm disabled:bg-gray-300 disabled:cursor-not-allowed"
                                 >
                                     <i *ngIf="zatcaStatus === 'onboarding'" class="fas fa-spinner fa-spin"></i>
                                     <i *ngIf="zatcaStatus !== 'onboarding'" class="fas fa-shield-alt"></i>
-                                    <span>{{ zatcaStatus === 'onboarding' ? 'Onboarding...' : 'Onboard Now' }}</span>
+                                    <span>{{ zatcaStatus === 'onboarding' ? 'Onboarding...' : zatcaStatus === 'pending' ? 'Resume onboarding' : 'Onboard / Resume' }}</span>
                                 </button>
                             </div>
-                            <p class="text-[10px] text-gray-400">Generate OTP from FATOORA portal &gt; Onboarding Solutions &gt; Add Solution Unit.</p>
+                            <p class="text-[10px] text-gray-400">Enter a FATOORA OTP for a new registration. Leave it blank to resume a device already registered here.</p>
                         </div>
 
                         <!-- ZATCA Status Feedback -->
@@ -421,6 +421,10 @@
                                 <span class="font-bold block">Production CSID Active</span>
                                 <span class="text-[10px] text-indigo-700">Valid until: {{ zatcaResult?.csid_expiry | date:'mediumDate' }}</span>
                             </div>
+                        </div>
+                        <div *ngIf="zatcaStatus === 'pending'" class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+                            <i class="fas fa-clock"></i>
+                            <span>{{ zatcaMessage }}</span>
                         </div>
                         <div *ngIf="zatcaStatus === 'failed'" class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2">
                             <i class="fas fa-times-circle text-rose-600"></i>

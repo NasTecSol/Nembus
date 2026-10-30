@@ -37,7 +37,7 @@ export class SetCartId {
  */
 export class SetOrderId {
   static readonly type = '[Cart] Set Order Id';
-  constructor(public orderId: string | null) {}
+  constructor(public orderId: string | null, public receiptQrCodeBase64: string | null = null) {}
 }
 
 /**
