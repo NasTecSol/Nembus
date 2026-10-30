@@ -8,6 +8,7 @@ export const ZATCA_ROUTES: Routes = [
   },
   {
     path: 'dashboard',
+    title: 'ZATCA Compliance Dashboard',
     loadComponent: () =>
       import('./components/zatca-dashboard/zatca-dashboard.component').then(
         (m) => m.ZatcaDashboardComponent
