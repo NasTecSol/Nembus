@@ -1,2 +1,812 @@
-<p>zatca-dashboard works!</p>
-
+<section class="compliance-dashboard animate-fade-in" [class.is-dark]="dark()">
+  <header class="page-header">
+    <div class="heading">
+      <span class="eyebrow"
+        ><i class="fa fa-shield-halved" aria-hidden="true"></i> FATOORA ·
+        COMPLIANCE OPERATIONS</span
+      >
+      <h2>ZATCA Compliance Dashboard</h2>
+      <p>Monitor ZATCA document reporting and records requiring attention.</p>
+    </div>
+    <div class="header-actions">
+      @if (development) {
+        <button
+          type="button"
+          class="secondary"
+          [disabled]="loading()"
+          (click)="setPreview(!preview())"
+        >
+          {{ preview() ? "Return to server data" : "Development preview" }}
+        </button>
+      }
+      <button
+        type="button"
+        class="primary"
+        (click)="refresh()"
+        [disabled]="loading()"
+      >
+        <i
+          class="fa fa-arrows-rotate"
+          [class.fa-spin]="loading()"
+          aria-hidden="true"
+        ></i>
+        Refresh
+      </button>
+      <span class="updated" aria-live="polite"
+        >Last updated:
+        {{
+          refreshedAt()
+            ? (refreshedAt() | date: "dd MMM, HH:mm:ss" : "+0300")
+            : "Not available"
+        }}
+        AST</span
+      >
+    </div>
+  </header>
+  @if (preview()) {
+    <div class="notice preview-notice" role="status">
+      <i class="fa fa-flask" aria-hidden="true"></i>
+      <div>
+        <strong>Development preview — sample invoice data</strong>
+        <p>
+          Illustrative data only. Select Return to server data to load actual
+          ZATCA documents.
+        </p>
+      </div>
+    </div>
+  }
+  <form
+    class="filters panel"
+    (ngSubmit)="applyDates()"
+    aria-label="Dashboard filters"
+  >
+    <fieldset>
+      <legend>Date range · Saudi Arabia (AST, UTC+03:00)</legend>
+      <div class="date-range">
+        <label
+          >From<input
+            type="date"
+            name="from"
+            [(ngModel)]="draftFrom"
+            required
+            [attr.aria-invalid]="filterError() ? 'true' : null"
+            aria-describedby="date-filter-error"
+        /></label>
+        <span class="date-divider" aria-hidden="true">—</span
+        ><label
+          >To<input
+            type="date"
+            name="to"
+            [(ngModel)]="draftTo"
+            required
+            [min]="draftFrom"
+            [attr.aria-invalid]="filterError() ? 'true' : null"
+            aria-describedby="date-filter-error"
+        /></label>
+        <button type="submit" class="secondary apply" [disabled]="loading()">
+          Apply
+        </button>
+      </div>
+    </fieldset>
+    <label
+      >Branch<select
+        name="branch"
+        [ngModel]="filters().branchId"
+        (ngModelChange)="changeBranch($event)"
+        [disabled]="loading() || !snapshot()"
+      >
+        <option value="">All branches</option>
+        @for (branch of snapshot()?.branches || []; track branch.id) {
+          <option [value]="branch.id">{{ branch.name }}</option>
+        }
+      </select></label
+    >
+    <label
+      >Invoice type<select
+        name="type"
+        [ngModel]="filters().invoiceType"
+        (ngModelChange)="changeType($event)"
+        [disabled]="loading() || documentMode()"
+      >
+        <option value="ALL">
+          {{
+            documentMode()
+              ? "Unavailable in document listing"
+              : "All invoice types"
+          }}
+        </option>
+        <option value="STANDARD">Standard</option>
+        <option value="SIMPLIFIED">Simplified</option>
+      </select></label
+    >
+    <p id="date-filter-error" class="validation" role="alert">
+      {{ filterError() }}
+    </p>
+  </form>
+  <div class="scope-line">
+    <span
+      ><i class="fa fa-calendar-days" aria-hidden="true"></i
+      >{{
+        documentMode() ? "Document record dates" : "Invoice issuance dates"
+      }}
+      {{ filters().from }} — {{ filters().to }}</span
+    ><span>Saudi Arabia time · AST</span>
+  </div>
+  @if (loading() && loadProgress(); as progress) {
+    <p class="notice" role="status">
+      Loading page {{ progress.page }} of {{ progress.pages }} ·
+      {{ progress.loaded }} of {{ progress.total }} documents. Totals appear
+      after all pages load.
+    </p>
+  }
+  @if (error()) {
+    <div class="state panel" role="alert">
+      <i class="fa fa-cloud-arrow-down" aria-hidden="true"></i>
+      <h3>Compliance data unavailable</h3>
+      <p>{{ error() }}</p>
+      <button
+        type="button"
+        class="secondary"
+        (click)="refresh()"
+        [disabled]="loading()"
+      >
+        Try again
+      </button>
+    </div>
+  }
+  @if (loading() || summary()) {
+    <div
+      class="kpi-grid"
+      aria-label="Compliance metrics"
+      [attr.aria-busy]="loading()"
+    >
+      <app-compliance-kpi
+        [label]="documentMode() ? 'Total documents' : 'Total eligible invoices'"
+        [value]="count(summary()?.total)"
+        [hint]="
+          documentMode()
+            ? 'Unique document IDs · selected dates'
+            : 'Unique invoices · selected period'
+        "
+        icon="fa-file-invoice"
+        [loading]="loading()"
+        (activate)="openWorklist('all')"
+      />
+      <app-compliance-kpi
+        [label]="
+          documentMode() ? 'Reported to ZATCA' : 'Successfully processed'
+        "
+        [value]="count(summary()?.success)"
+        [hint]="
+          documentMode()
+            ? 'Status reported only'
+            : count(summary()?.reported) +
+              ' reported · ' +
+              count(summary()?.cleared) +
+              ' cleared'
+        "
+        icon="fa-circle-check"
+        tone="success"
+        [loading]="loading()"
+        (activate)="openWorklist('success')"
+      />
+      @if (documentMode()) {
+        <app-compliance-kpi
+          label="Not reported"
+          [value]="count(summary()?.notReported)"
+          hint="Every status other than reported"
+          icon="fa-triangle-exclamation"
+          tone="warning"
+          [loading]="loading()"
+          (activate)="openWorklist('notReported')"
+        />
+      }
+      <app-compliance-kpi
+        [label]="documentMode() ? 'Pending documents' : 'Pending invoices'"
+        [value]="count(summary()?.pending)"
+        hint="Pending, queued or processing"
+        icon="fa-clock"
+        tone="warning"
+        [loading]="loading()"
+        (activate)="openWorklist('pending')"
+      />
+      <app-compliance-kpi
+        [label]="documentMode() ? 'Failed documents' : 'Failed invoices'"
+        [value]="count(summary()?.failed)"
+        hint="Rejected, failed or error status"
+        icon="fa-circle-xmark"
+        tone="danger"
+        [loading]="loading()"
+        (activate)="openWorklist('failed')"
+      />
+      <app-compliance-kpi
+        [label]="documentMode() ? 'Reported rate' : 'Success rate'"
+        [value]="
+          summary()?.successRate != null
+            ? (summary()!.successRate! | number: '1.1-1') + '%'
+            : '—'
+        "
+        [hint]="
+          documentMode()
+            ? 'Reported ÷ all documents in view'
+            : 'Successful ÷ all eligible invoices'
+        "
+        icon="fa-chart-line"
+        tone="success"
+        [loading]="loading()"
+        (activate)="openWorklist('success')"
+      />
+      @if (!documentMode()) {
+        <app-compliance-kpi
+          label="Overdue simplified"
+          [value]="count(summary()?.deadlines?.overdue?.length)"
+          hint="24-hour reporting window exceeded"
+          icon="fa-triangle-exclamation"
+          tone="danger"
+          [loading]="loading()"
+          (activate)="openWorklist('overdue')"
+        />
+      }
+    </div>
+  }
+  @if (loading()) {
+    <div
+      class="chart-grid"
+      role="status"
+      aria-label="Loading compliance dashboard"
+    >
+      @for (item of [1, 2, 3, 4]; track item) {
+        <div class="panel chart-skeleton">
+          <div class="skeleton short"></div>
+          <div class="skeleton plot-skeleton"></div>
+        </div>
+      }
+    </div>
+  } @else {
+    @if (summary(); as data) {
+      @if (snapshot()?.undatedCount) {
+        <div class="notice" role="status">
+          {{ snapshot()!.undatedCount }} documents have no usable date with a
+          timezone and are excluded from date-filtered metrics.
+        </div>
+      }
+      @if (!data.total) {
+        <div class="notice" role="status">
+          <i class="fa fa-magnifying-glass" aria-hidden="true"></i>
+          <div>
+            <strong>No records match these filters</strong>
+            <p>Choose another date range or branch.</p>
+          </div>
+        </div>
+      }
+      <div class="chart-grid">
+        @for (chart of data.charts; track chart.title) {
+          <app-compliance-chart [data]="chart" [dark]="dark()" />
+        }
+      </div>
+      @if (documentMode()) {
+        <section class="panel deadline-panel">
+          <div class="section-heading">
+            <div>
+              <span class="eyebrow">REPORTING WINDOW</span>
+              <h3>Simplified invoice deadlines</h3>
+              <p>
+                Unavailable: the document listing does not provide invoice
+                issuance timestamps or Standard/Simplified classification.
+                Document creation and submission dates are not used as issuance
+                dates.
+              </p>
+            </div>
+            <span class="tag">Invoice data required</span>
+          </div>
+        </section>
+      } @else {
+        <section
+          class="panel deadline-panel"
+          aria-labelledby="deadline-heading"
+        >
+          <div class="section-heading">
+            <div>
+              <span class="eyebrow">REPORTING WINDOW</span>
+              <h3 id="deadline-heading">Simplified invoice deadlines</h3>
+              <p>
+                Issued time + 24 hours · excludes successfully reported invoices
+                · current filters
+              </p>
+            </div>
+            <span class="tag">Standard clearance invoices excluded</span>
+          </div>
+          <div class="deadline-grid">
+            @for (bucket of deadlineBuckets; track bucket.key) {
+              <button
+                type="button"
+                [class]="'deadline-card ' + bucket.key"
+                (click)="openWorklist(bucket.key)"
+              >
+                <span
+                  ><i [class]="'fa ' + bucket.icon" aria-hidden="true"></i>
+                  {{ bucket.title }}</span
+                ><strong>{{ data.deadlines[bucket.key].length }}</strong
+                ><small
+                  >{{ bucket.subtitle }}
+                  <i class="fa fa-arrow-right" aria-hidden="true"></i
+                ></small>
+              </button>
+            }
+          </div>
+          <div class="deadline-list">
+            @for (
+              row of data.deadlines.overdue
+                .concat(data.deadlines.dueSoon, data.deadlines.remaining)
+                .slice(0, 5);
+              track row.invoice.id
+            ) {
+              <button
+                type="button"
+                class="deadline-row"
+                (click)="viewInvoice(row)"
+              >
+                <span
+                  ><strong>{{ row.invoice.invoiceNumber }}</strong
+                  ><small>{{ branchName(row.invoice.branchId) }}</small></span
+                ><span
+                  class="deadline-time"
+                  [class.danger-text]="row.deadline!.bucket === 'overdue'"
+                  >{{ deadlineText(row.deadline!.remainingMs)
+                  }}<small
+                    >Due
+                    {{
+                      row.deadline!.at | date: "dd MMM, HH:mm" : "+0300"
+                    }}
+                    AST</small
+                  ></span
+                ><i class="fa fa-chevron-right" aria-hidden="true"></i>
+              </button>
+            } @empty {
+              <p class="empty-line">
+                No unreported simplified invoices in this view.
+              </p>
+            }
+          </div>
+        </section>
+      }
+      <section class="panel table-panel" aria-labelledby="failed-heading">
+        <div class="section-heading">
+          <div>
+            <h3 id="failed-heading">
+              {{
+                documentMode()
+                  ? "Recent not-reported documents"
+                  : "Recent failed invoices"
+              }}
+              <span class="tag">{{
+                documentMode() ? data.notReported : data.failed
+              }}</span>
+            </h3>
+            <p>
+              {{
+                documentMode()
+                  ? "Latest updated records first · up to 8 documents"
+                  : "Latest attempt first · up to 8 invoices"
+              }}
+            </p>
+          </div>
+          <button
+            type="button"
+            class="text-button"
+            (click)="openWorklist(documentMode() ? 'notReported' : 'failed')"
+          >
+            View all <i class="fa fa-arrow-right" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <caption class="sr-only">
+              Records requiring attention
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">
+                  {{ documentMode() ? "Document / Entity" : "Invoice number" }}
+                </th>
+                <th scope="col">
+                  {{
+                    documentMode() ? "Record date (AST)" : "Invoice date (AST)"
+                  }}
+                </th>
+                <th scope="col">Branch</th>
+                <th scope="col">Invoice type</th>
+                <th scope="col" class="amount">Amount (SAR)</th>
+                <th scope="col">ZATCA status</th>
+                <th scope="col">Latest error</th>
+                <th scope="col">
+                  {{
+                    documentMode() ? "Submitted at (AST)" : "Last attempt (AST)"
+                  }}
+                </th>
+                <th scope="col">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of recentRows().slice(0, 8); track row.invoice.id) {
+                <tr>
+                  <td class="invoice-number">
+                    {{ row.invoice.invoiceNumber }}
+                    @if (row.invoice.document; as document) {
+                      <small
+                        >{{ document.entity_type }} ·
+                        {{ document.entity_id }}</small
+                      >
+                    }
+                  </td>
+                  <td>
+                    {{ recordDate(row) | date: "dd MMM yyyy, HH:mm" : "+0300" }}
+                  </td>
+                  <td>{{ branchName(row.invoice.branchId) }}</td>
+                  <td>{{ invoiceTypeLabel(row) }}</td>
+                  <td class="amount">{{ amount(row.invoice.amountSar) }}</td>
+                  <td>
+                    <span [class]="'status ' + row.status.toLowerCase()">{{
+                      statusLabel(row)
+                    }}</span>
+                  </td>
+                  <td class="error-cell">
+                    {{ row.errors.at(0)?.message || "No error detail provided"
+                    }}<small>{{ row.errors.at(0)?.code }}</small>
+                  </td>
+                  <td>
+                    {{
+                      lastSubmission(row)
+                        ? (lastSubmission(row)
+                          | date: "dd MMM, HH:mm" : "+0300")
+                        : "Unavailable"
+                    }}
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      class="text-button"
+                      (click)="viewInvoice(row)"
+                      [attr.aria-label]="
+                        'View details for ' + row.invoice.invoiceNumber
+                      "
+                    >
+                      View details
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="9" class="empty-line">
+                    No records require attention in this view.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+      @if (selectedFilter()) {
+        <section
+          #worklist
+          class="panel table-panel worklist"
+          tabindex="-1"
+          aria-labelledby="worklist-heading"
+        >
+          <div class="section-heading">
+            <div>
+              <h3 id="worklist-heading">{{ filterTitle(selectedFilter()) }}</h3>
+              <p>
+                {{ worklistRows().length }} records · current dashboard filters
+              </p>
+            </div>
+            <button
+              type="button"
+              class="secondary"
+              (click)="selectedFilter.set(null)"
+            >
+              Close list
+            </button>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <caption class="sr-only">
+                Filtered compliance records
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">
+                    {{ documentMode() ? "Document" : "Invoice" }}
+                  </th>
+                  <th scope="col">
+                    {{ documentMode() ? "Record date (AST)" : "Issued (AST)" }}
+                  </th>
+                  <th scope="col">Branch</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Reporting deadline</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of visibleWorklist(); track row.invoice.id) {
+                  <tr>
+                    <td class="invoice-number">
+                      {{ row.invoice.invoiceNumber }}
+                    </td>
+                    <td>
+                      {{
+                        recordDate(row) | date: "dd MMM yyyy, HH:mm" : "+0300"
+                      }}
+                    </td>
+                    <td>{{ branchName(row.invoice.branchId) }}</td>
+                    <td>{{ invoiceTypeLabel(row) }}</td>
+                    <td>
+                      <span [class]="'status ' + row.status.toLowerCase()">{{
+                        statusLabel(row)
+                      }}</span>
+                      @if (row.warnings.length) {
+                        <small>{{ row.warnings.length }} warning(s)</small>
+                      }
+                    </td>
+                    <td>
+                      {{
+                        row.deadline
+                          ? deadlineText(row.deadline.remainingMs)
+                          : documentMode()
+                            ? "Unavailable"
+                            : "Not applicable"
+                      }}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        class="text-button"
+                        (click)="viewInvoice(row)"
+                      >
+                        View details
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="7" class="empty-line">
+                      No records match this selection.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <span>Page {{ worklistPage() }} of {{ worklistPages() }}</span
+            ><button
+              type="button"
+              class="secondary"
+              [disabled]="worklistPage() <= 1"
+              (click)="worklistPage.set(worklistPage() - 1)"
+            >
+              Previous</button
+            ><button
+              type="button"
+              class="secondary"
+              [disabled]="worklistPage() >= worklistPages()"
+              (click)="worklistPage.set(worklistPage() + 1)"
+            >
+              Next
+            </button>
+          </div>
+        </section>
+      }
+      <footer class="data-note">
+        <i class="fa fa-circle-info" aria-hidden="true"></i>
+        @if (documentMode()) {
+          Counts use unique saved document IDs from every API page. Only
+          reported is successful; all other statuses are not reported. Pending
+          and failed cards are subsets of not reported. Record dates use
+          created_at, falling back to submitted_at. The daily chart shows
+          current outcomes by record date, not retry history.
+        } @else {
+          Sample invoice metrics use unique invoice IDs; the activity chart
+          counts separate submission attempts.
+        }
+        <span
+          >Data loaded
+          {{
+            snapshot()!.generatedAt | date: "dd MMM yyyy, HH:mm:ss" : "+0300"
+          }}
+          AST.</span
+        >
+      </footer>
+    }
+  }
+  <dialog
+    #invoiceDialog
+    class="invoice-dialog"
+    aria-labelledby="invoice-detail-title"
+    (close)="selectedInvoice.set(null)"
+  >
+    @if (selectedInvoice(); as row) {
+      <header class="section-heading">
+        <div>
+          <span class="eyebrow">{{
+            documentMode()
+              ? "ZATCA DOCUMENT RECORD"
+              : "INVOICE COMPLIANCE RECORD"
+          }}</span>
+          <h3 id="invoice-detail-title">{{ row.invoice.invoiceNumber }}</h3>
+        </div>
+        <button
+          type="button"
+          class="secondary"
+          (click)="closeDetails()"
+          autofocus
+          aria-label="Close details"
+        >
+          <i class="fa fa-xmark" aria-hidden="true"></i>
+        </button>
+      </header>
+      @if (preview()) {
+        <p class="preview-label">Sample invoice · development preview</p>
+      }
+      <dl class="detail-grid">
+        <div>
+          <dt>Branch</dt>
+          <dd>{{ branchName(row.invoice.branchId) }}</dd>
+        </div>
+        <div>
+          <dt>Invoice type</dt>
+          <dd>{{ invoiceTypeLabel(row) }}</dd>
+        </div>
+        <div>
+          <dt>{{ documentMode() ? "Record date (AST)" : "Issued (AST)" }}</dt>
+          <dd>
+            {{ recordDate(row) | date: "dd MMM yyyy, HH:mm:ss" : "+0300" }}
+          </dd>
+        </div>
+        <div>
+          <dt>Amount (SAR)</dt>
+          <dd>{{ amount(row.invoice.amountSar) }}</dd>
+        </div>
+        <div>
+          <dt>Current status</dt>
+          <dd>
+            <span [class]="'status ' + row.status.toLowerCase()">{{
+              statusLabel(row)
+            }}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Reporting deadline</dt>
+          <dd>
+            {{
+              row.deadline
+                ? (row.deadline.at | date: "dd MMM yyyy, HH:mm" : "+0300") +
+                  " AST"
+                : documentMode()
+                  ? "Unavailable"
+                  : "Not applicable"
+            }}
+          </dd>
+        </div>
+      </dl>
+      @if (row.invoice.document; as document) {
+        <dl class="detail-grid">
+          <div>
+            <dt>Entity type / ID</dt>
+            <dd>{{ document.entity_type }} / {{ document.entity_id }}</dd>
+          </div>
+          <div>
+            <dt>ICV</dt>
+            <dd>{{ document.icv }}</dd>
+          </div>
+          <div>
+            <dt>ZATCA UUID</dt>
+            <dd class="uuid">{{ document.zatca_uuid || "Unavailable" }}</dd>
+          </div>
+          <div>
+            <dt>Terminal</dt>
+            <dd>{{ document.pos_terminal_id ?? "Unavailable" }}</dd>
+          </div>
+          <div>
+            <dt>Submitted (AST)</dt>
+            <dd>
+              {{
+                lastSubmission(row)
+                  ? (lastSubmission(row)
+                    | date: "dd MMM yyyy, HH:mm:ss" : "+0300")
+                  : "Unavailable"
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>Validation</dt>
+            <dd>
+              {{
+                document.zatca_status?.valid === true
+                  ? "Valid"
+                  : document.zatca_status?.valid === false
+                    ? "Invalid"
+                    : "Unavailable"
+              }}
+            </dd>
+          </div>
+        </dl>
+        <h4>ZATCA response</h4>
+        <pre class="response-text">{{
+          document.zatca_response || "No gateway response recorded"
+        }}</pre>
+      }
+      @if (row.errors.length) {
+        <h4>Latest errors</h4>
+        <ul class="issue-list">
+          @for (issue of row.errors; track $index) {
+            <li>
+              <strong>{{ issue.code }} · {{ issue.category }}</strong>
+              <p>{{ issue.message }}</p>
+            </li>
+          }
+        </ul>
+      }
+      @if (row.warnings.length) {
+        <h4>Warnings retained</h4>
+        <ul class="issue-list warnings">
+          @for (issue of row.warnings; track $index) {
+            <li>
+              <strong>{{ issue.code }} · {{ issue.category }}</strong>
+              <p>{{ issue.message }}</p>
+            </li>
+          }
+        </ul>
+      }
+      @if (!documentMode()) {
+        <h4>Submission attempts ({{ row.attempts.length }})</h4>
+        <div class="table-scroll">
+          <table>
+            <caption class="sr-only">
+              Submission attempt history
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Attempt</th>
+                <th scope="col">Submitted (AST)</th>
+                <th scope="col">Outcome</th>
+                <th scope="col">Error / warning details</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (attempt of row.attempts; track attempt.id) {
+                <tr>
+                  <td>{{ attempt.id }}</td>
+                  <td>
+                    {{
+                      attempt.submittedAt
+                        | date: "dd MMM yyyy, HH:mm:ss" : "+0300"
+                    }}
+                  </td>
+                  <td>{{ attempt.status }}</td>
+                  <td>
+                    @for (
+                      issue of attempt.errors.concat(attempt.warnings);
+                      track $index
+                    ) {
+                      <p>{{ issue.code }}: {{ issue.message }}</p>
+                    } @empty {
+                      —
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="empty-line">
+                    No submission attempts recorded.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </dialog>
+</section>
