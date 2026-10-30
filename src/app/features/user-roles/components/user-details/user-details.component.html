@@ -162,7 +162,7 @@
         <div class="flex items-center gap-2.5 text-xs font-semibold">
           <i class="fa" [ngClass]="readerStatus?.connected ? 'fa-check-circle text-emerald-600' : 'fa-exclamation-triangle text-amber-600'"></i>
           <span *ngIf="readerStatus?.connected">
-            DigitalPersona Reader Ready ({{ readerStatus?.product_name || readerStatus?.reader_name }})
+            DigitalPersona Reader Ready ({{ readerStatus?.device || 'Connected' }})
           </span>
           <span *ngIf="!readerStatus?.connected">
             {{ readerStatus?.error || 'DigitalPersona USB reader not detected on 127.0.0.1:5050' }}
@@ -196,7 +196,7 @@
                 Enrolled
               </span>
             </div>
-            <div class="text-xs font-bold text-slate-800 mt-1">{{ finger.shortLabel }}</div>
+            <div class="text-xs font-bold text-slate-800 mt-1">{{ finger.name }}</div>
             <div *ngIf="getFingerTemplate(finger.index) as tpl" class="mt-1 flex items-center justify-between text-[10px] text-slate-500">
               <span>Q: {{ tpl.quality_score || 90 }}%</span>
               <span
