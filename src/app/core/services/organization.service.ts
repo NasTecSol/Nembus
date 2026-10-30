@@ -18,8 +18,19 @@ export interface Organization {
   updated_at?: string;
 }
 
+export interface ZatcaSeller {
+  city: string;
+  street: string;
+  district: string;
+  postal_code: string;
+  country_code: string;
+  building_number: string;
+  commercial_registration_number: string;
+}
+
 export interface ZatcaConfig {
   enabled: boolean;
+  seller?: ZatcaSeller;
   [key: string]: any;
 }
 

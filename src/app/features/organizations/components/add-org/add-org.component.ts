@@ -5,13 +5,14 @@ import { TranslateModule } from '@ngx-translate/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
-import { OrganizationService, Organization } from '../../../../core/services/organization.service';
+import { OrganizationService, Organization, ZatcaSeller } from '../../../../core/services/organization.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
 
-export interface OrgFormErrors {
+export interface OrgFormErrors extends Partial<Record<keyof ZatcaSeller, string>> {
   name?: string;
   code?: string;
   currency_code?: string;
+  tax_id?: string;
 }
 @Component({
   selector: 'app-add-org',
@@ -31,6 +32,24 @@ submenuCode!: string;
 
   // ── ZATCA Configuration ──
   zatcaEnabled = false;
+  zatcaSeller: ZatcaSeller = {
+    city: '',
+    street: '',
+    district: '',
+    postal_code: '',
+    country_code: '',
+    building_number: '',
+    commercial_registration_number: ''
+  };
+  readonly zatcaSellerFields: { key: keyof ZatcaSeller; label: string; placeholder: string }[] = [
+    { key: 'city', label: 'City', placeholder: 'e.g. Tabuk' },
+    { key: 'street', label: 'Street', placeholder: 'Street address' },
+    { key: 'district', label: 'District', placeholder: 'e.g. Tabuk' },
+    { key: 'postal_code', label: 'Postal Code', placeholder: 'e.g. 44000' },
+    { key: 'country_code', label: 'Country Code', placeholder: 'e.g. SA' },
+    { key: 'building_number', label: 'Building Number', placeholder: 'e.g. 3435' },
+    { key: 'commercial_registration_number', label: 'Commercial Registration Number', placeholder: 'e.g. 5165476231' }
+  ];
 
   // ── Form model ──
   form: Organization = {
@@ -92,13 +111,14 @@ submenuCode!: string;
         zatca: this.organizationService.getZatcaConfig(+id).pipe(
           catchError((err) => {
             console.warn('Failed to load ZATCA config for organization:', err);
-            return of({ enabled: false });
+            return of(null);
           })
         )
       }).subscribe({
         next: ({ org, zatca }) => {
           this.form = { ...org };
-          this.zatcaEnabled = !!(zatca && (zatca.enabled ?? (zatca as any).data?.enabled));
+          this.zatcaSeller = { ...this.zatcaSeller, ...org.metadata?.zatca?.seller };
+          this.zatcaEnabled = !!(org.metadata?.zatca?.enabled ?? zatca?.enabled);
           this.isLoading = false;
         },
         error: (err) => {
@@ -129,29 +149,50 @@ submenuCode!: string;
     if (!this.form.currency_code) {
       this.errors['currency_code'] = 'Please select a currency';
     }
+    if (this.zatcaEnabled) {
+      if (!this.form.tax_id?.trim()) {
+        this.errors.tax_id = 'Tax ID is required when ZATCA is enabled';
+      }
+      for (const field of this.zatcaSellerFields) {
+        if (!this.zatcaSeller[field.key]?.trim()) {
+          this.errors[field.key] = `${field.label} is required`;
+        }
+      }
+    }
 
     return Object.keys(this.errors).length === 0;
   }
 
   // ── Submit ──
   onSubmit(): void {
+    if (this.isLoading) return;
     if (!this.validate()) return;
     if (this.isSaving) return;
 
     this.isSaving = true;
+    const payload: Organization = {
+      ...this.form,
+      metadata: {
+        ...this.form.metadata,
+        zatca: {
+          ...this.form.metadata?.zatca,
+          seller: { ...this.form.metadata?.zatca?.seller, ...this.zatcaSeller },
+          enabled: this.zatcaEnabled
+        }
+      }
+    };
 
     if (this.isEditMode) {
-      // ── Update: Update organization and ZATCA configuration ──
-      forkJoin({
-        org: this.organizationService.updateOrganization(this.form.id!, this.form),
-        zatca: this.organizationService.updateZatcaConfig(this.form.id!, { enabled: this.zatcaEnabled }).pipe(
+      // Save metadata before synchronizing the existing ZATCA toggle endpoint.
+      this.organizationService.updateOrganization(this.form.id!, payload).pipe(
+        switchMap(() => this.organizationService.updateZatcaConfig(this.form.id!, { enabled: this.zatcaEnabled }).pipe(
           catchError((zatcaErr) => {
             console.error('Failed to update ZATCA configuration:', zatcaErr);
             this.toasty.warning('Organization updated, but ZATCA configuration could not be saved');
             return of(null);
           })
-        )
-      }).subscribe({
+        ))
+      ).subscribe({
         next: () => {
           this.toasty.success('Organization updated successfully');
           this.navigateBack();
@@ -164,7 +205,7 @@ submenuCode!: string;
       });
     } else {
       // ── Create: First create organization, then hit ZATCA PUT endpoint ──
-      this.organizationService.createOrganization(this.form).pipe(
+      this.organizationService.createOrganization(payload).pipe(
         switchMap((createdOrg: Organization) => {
           const orgId = createdOrg?.id || (createdOrg as any)?.data?.id;
           if (!orgId) {

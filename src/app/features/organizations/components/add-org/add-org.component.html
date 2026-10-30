@@ -53,7 +53,7 @@
     <!-- Submit button -->
     <button
       (click)="onSubmit()"
-      [disabled]="isSaving"
+      [disabled]="isSaving || isLoading"
       class="btn-submit flex items-center gap-2"
       [ngClass]="{ 'opacity-50 cursor-not-allowed': isSaving }">
       <i class="fa" [ngClass]="isSaving ? 'fa-spinner fa-spin' : (isEditMode ? 'fa-save' : 'fa-circle-plus')"></i>
@@ -223,16 +223,59 @@
 
           <!-- Tax ID -->
           <div>
-            <label class="mb-1.5 block text-sm font-medium text-gray-700">Tax ID</label>
+            <label for="org-tax-id" class="mb-1.5 block text-sm font-medium text-gray-700">
+              Tax ID <span *ngIf="zatcaEnabled" class="text-red-500">*</span>
+            </label>
             <input
+              id="org-tax-id"
               [(ngModel)]="form.tax_id"
               type="text"
+              [required]="zatcaEnabled"
+              [attr.aria-invalid]="errors.tax_id ? 'true' : null"
+              [attr.aria-describedby]="errors.tax_id ? 'org-tax-id-error' : null"
               placeholder="e.g. TAX123456789"
               class="w-full rounded-lg border-1 border-gray-300 px-4 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              [ngClass]="{ 'border-red-400 focus:ring-red-200': errors.tax_id }"
             />
+            <p *ngIf="errors.tax_id" id="org-tax-id-error" class="mt-1 text-xs text-red-500">{{ errors.tax_id }}</p>
             <p class="mt-1 text-xs text-gray-400">Unique tax identification number</p>
           </div>
 
+        </div>
+      </div>
+
+      <!-- ZATCA seller details are stored in organization metadata. -->
+      <div *ngIf="zatcaEnabled" class="dashboard-card custom-shadow mb-4 bg-white">
+        <div class="mb-5 flex items-center gap-3 border-b border-gray-100 pb-4">
+          <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <i class="fa fa-map-marker-alt text-sm"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-semibold text-gray-900">ZATCA Seller Details</h3>
+            <p class="text-xs text-gray-500">Seller address and commercial registration information</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <div *ngFor="let field of zatcaSellerFields">
+            <label [for]="'zatca-' + field.key" class="mb-1.5 block text-sm font-medium text-gray-700">
+              {{ field.label }} <span class="text-red-500">*</span>
+            </label>
+            <input
+              [id]="'zatca-' + field.key"
+              [name]="'zatca-' + field.key"
+              [(ngModel)]="zatcaSeller[field.key]"
+              type="text"
+              required
+              [attr.aria-invalid]="errors[field.key] ? 'true' : null"
+              [attr.aria-describedby]="errors[field.key] ? 'zatca-' + field.key + '-error' : null"
+              [placeholder]="field.placeholder"
+              class="w-full rounded-lg border-1 border-gray-300 px-4 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              [ngClass]="{ 'border-red-400 focus:ring-red-200': errors[field.key] }"
+            />
+            <p *ngIf="errors[field.key]" [id]="'zatca-' + field.key + '-error'" class="mt-1 text-xs text-red-500">
+              {{ errors[field.key] }}
+            </p>
+          </div>
         </div>
       </div>
 
