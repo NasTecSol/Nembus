@@ -872,6 +872,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       printer,
       receipt: {
         receipt_number: orderId,
+        sales_order_id: orderId,
         cashier: cashierName,
         terminal: terminalName,
         customer: customerName,

@@ -713,7 +713,11 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
                 null;
 
             if (orderId) {
-                this.store.dispatch(new SetOrderId(orderId));
+                const zatca = response?.zatca;
+                const receiptQr = zatca?.reported === true && zatca?.document_status === 'reported'
+                    && typeof zatca?.receipt_qr_code_base64 === 'string'
+                    ? zatca.receipt_qr_code_base64 : null;
+                this.store.dispatch(new SetOrderId(orderId, receiptQr));
                 console.log('✅ Order ID saved to state:', orderId);
             } else {
                 console.warn('⚠️ No order ID found in checkout response:', response);

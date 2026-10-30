@@ -24,6 +24,7 @@ export class ZatcaSettingsComponent implements OnInit {
   public isCheckingStatus = false;
   public onboardMessage = '';
   public isSuccess = false;
+  public isPending = false;
 
   constructor(
     private zatcaService: ZatcaService,
@@ -37,8 +38,12 @@ export class ZatcaSettingsComponent implements OnInit {
       this.selectedEnv = this.deviceConfig.zatca_env;
       this.deviceSerialInput = this.deviceConfig.device_serial;
     } else {
-      const termCode = localStorage.getItem('terminal_name') || 'POS-01';
-      this.deviceSerialInput = termCode;
+      try {
+        const info = await (window as any).go?.main?.App?.GetDeviceHardwareInfo?.();
+        this.deviceSerialInput = String(info?.serial_number ?? info?.serialNumber ?? info?.serial ?? info?.device_serial ?? info?.deviceSerial ?? '').trim();
+      } catch (err) {
+        console.warn('Unable to read device identity for ZATCA settings:', err);
+      }
     }
 
     await this.refreshServerStatus();
@@ -56,22 +61,27 @@ export class ZatcaSettingsComponent implements OnInit {
   }
 
   async onboardDevice(): Promise<void> {
-    if (!this.otpInput.trim()) {
-      this.toastr.warning('Please enter the 1-hour OTP from ZATCA FATOORA portal.');
-      return;
-    }
+    if (this.isOnboarding) return;
 
     this.isOnboarding = true;
-    this.onboardMessage = 'Executing 4-step compliance check and requesting Production CSID...';
+    this.onboardMessage = 'Checking device registration and completing ZATCA onboarding...';
 
     try {
-      const storeId = parseInt(localStorage.getItem('store_id') || '1', 10);
-      const terminalId = parseInt(localStorage.getItem('terminal_id') || '1', 10);
+      const storeId = Number(localStorage.getItem('store_id'));
+      const terminalId = Number(localStorage.getItem('terminal_id'));
+      const selectedStore = JSON.parse(localStorage.getItem('store_data') || '{}');
+      const organizationId = Number(selectedStore.organization_id);
+      if (!Number.isInteger(organizationId) || organizationId <= 0 ||
+          !Number.isInteger(storeId) || storeId <= 0 || Number(selectedStore.id) !== storeId ||
+          !Number.isInteger(terminalId) || terminalId <= 0) {
+        throw new Error('Select an organization, store, and terminal in device setup before onboarding.');
+      }
 
       const result = await this.zatcaService.onboard({
+        organization_id: organizationId,
         store_id: storeId,
         pos_terminal_id: terminalId,
-        device_serial: this.deviceSerialInput.trim() || 'POS-01',
+        device_serial: this.deviceSerialInput.trim(),
         device_type: 'pos',
         otp: this.otpInput.trim(),
         env: this.selectedEnv
@@ -80,16 +90,24 @@ export class ZatcaSettingsComponent implements OnInit {
       if (result.success && result.data) {
         this.deviceConfig = result.data;
         this.isSuccess = true;
+        this.isPending = false;
         this.onboardMessage = 'Terminal onboarded successfully! CSID active and saved.';
         this.toastr.success('ZATCA Phase 2 onboarding completed!');
         await this.deviceConfigService.save();
       } else {
         this.isSuccess = false;
+        this.isPending = !!result.pending;
+        if (this.isPending) {
+          this.otpInput = '';
+          this.deviceConfig = null;
+        }
         this.onboardMessage = result.message || 'Onboarding failed. Please check OTP or ZATCA portal.';
-        this.toastr.error(this.onboardMessage);
+        if (this.isPending) this.toastr.warning(this.onboardMessage);
+        else this.toastr.error(this.onboardMessage);
       }
     } catch (err: any) {
       this.isSuccess = false;
+      this.isPending = false;
       this.onboardMessage = 'Error: ' + (err?.message || err);
       this.toastr.error(this.onboardMessage);
     } finally {

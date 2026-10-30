@@ -89,7 +89,7 @@ export class SetupComponent implements OnInit, OnDestroy {
     readonly zatcaEnv: 'simulation' = 'simulation';
     zatcaOTP: string = '';
     zatcaSerial: string = '';
-    zatcaStatus: 'idle' | 'onboarding' | 'success' | 'failed' = 'idle';
+    zatcaStatus: 'idle' | 'onboarding' | 'success' | 'failed' | 'pending' = 'idle';
     zatcaMessage: string = '';
     zatcaResult: any = null;
 
@@ -536,11 +536,7 @@ export class SetupComponent implements OnInit, OnDestroy {
 
     // ZATCA Phase 2 Live Onboarding
     async onboardZatca() {
-        if (!this.zatcaOTP.trim()) {
-            this.zatcaStatus = 'failed';
-            this.zatcaMessage = 'Please enter the 1-hour OTP from ZATCA FATOORA Portal.';
-            return;
-        }
+        if (this.zatcaStatus === 'onboarding') return;
         if (!this.zatcaSerial.trim()) {
             this.zatcaStatus = 'failed';
             this.zatcaMessage = 'Enter the physical device serial number before onboarding.';
@@ -548,7 +544,8 @@ export class SetupComponent implements OnInit, OnDestroy {
         }
 
         this.zatcaStatus = 'onboarding';
-        this.zatcaMessage = 'Generating ECDSA keypair, CSR & requesting CSID from ZATCA...';
+        this.zatcaResult = null;
+        this.zatcaMessage = 'Checking device registration and completing ZATCA onboarding...';
 
         try {
             const organizationId = Number(this.selectedOrganization?.id);
@@ -577,8 +574,9 @@ export class SetupComponent implements OnInit, OnDestroy {
                 this.zatcaResult = result.data;
                 this.zatcaMessage = `Terminal onboarded successfully in ${this.zatcaEnv} mode.`;
             } else {
-                this.zatcaStatus = 'failed';
+                this.zatcaStatus = result.pending ? 'pending' : 'failed';
                 this.zatcaMessage = result.message || 'Onboarding failed. Please check OTP or ZATCA portal.';
+                if (result.pending) this.zatcaOTP = '';
             }
         } catch (err: any) {
             this.zatcaStatus = 'failed';

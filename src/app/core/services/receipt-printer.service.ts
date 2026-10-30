@@ -48,13 +48,25 @@ export class ReceiptPrinterService {
     
     try {
       console.log('🖨️ Sending print payload to thermal printer:', payload);
-      await firstValueFrom(this.http.post(url, payload));
-      this.toastr.success('Receipt printed successfully');
+      const response = await firstValueFrom(this.http.post<any>(url, payload));
+      this.notifyReceiptPrinted(response);
       return 'success';
     } catch (err: any) {
       console.warn('⚠️ Thermal print request failed:', err);
-      return this.openPrinterErrorModal(payload, err?.message || 'Printer service offline at localhost:8080');
+      return this.openPrinterErrorModal(payload, this.printErrorMessage(err));
     }
+  }
+
+  private notifyReceiptPrinted(response: any): void {
+    if (response?.data?.qr_status === 'not_reported' || response?.data?.qr_status === 'unavailable') {
+      this.toastr.warning('Receipt printed without ZATCA QR; reporting is still pending or unavailable');
+    } else {
+      this.toastr.success('Receipt printed successfully');
+    }
+  }
+
+  private printErrorMessage(err: any): string {
+    return err?.error?.message || err?.message || 'Printer service offline at localhost:8080';
   }
 
   /**
@@ -84,8 +96,8 @@ export class ReceiptPrinterService {
 
     const url = 'http://localhost:8080/api/print/receipt';
     try {
-      await firstValueFrom(this.http.post(url, currentState.payload));
-      this.toastr.success('Receipt printed successfully!');
+      const response = await firstValueFrom(this.http.post<any>(url, currentState.payload));
+      this.notifyReceiptPrinted(response);
       
       // Close modal and resolve promise with success
       if (currentState.resolve) {
@@ -95,11 +107,11 @@ export class ReceiptPrinterService {
       return true;
     } catch (err: any) {
       console.warn('⚠️ Retry print failed:', err);
-      this.toastr.error('Printer still unavailable');
+      this.toastr.error(this.printErrorMessage(err));
       this.modalStateSubject.next({
         ...currentState,
         isRetrying: false,
-        errorMessage: err?.message || 'Printer service offline at localhost:8080'
+        errorMessage: this.printErrorMessage(err)
       });
       return false;
     }

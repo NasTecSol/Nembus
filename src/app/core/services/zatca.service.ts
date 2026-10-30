@@ -10,7 +10,7 @@ export interface ZatcaOnboardRequest {
   pos_terminal_id?: number;
   device_serial: string;
   device_type?: string;
-  otp: string;
+  otp?: string;
   zatca_env?: 'simulation' | 'production';
   /** Backwards compatibility for the Settings form; new callers should use zatca_env. */
   env?: 'sandbox' | 'simulation' | 'production';
@@ -48,7 +48,7 @@ export class ZatcaService {
   /**
    * Onboard POS terminal with ZATCA Phase 2 (FATOORA portal)
    */
-  async onboard(req: ZatcaOnboardRequest): Promise<{ success: boolean; data?: ZatcaDeviceConfig; message?: string }> {
+  async onboard(req: ZatcaOnboardRequest): Promise<{ success: boolean; pending?: boolean; data?: ZatcaDeviceConfig; message?: string }> {
     try {
       const url = `${this.apiUrl}/api/zatca/onboard`;
       const zatcaEnv: 'simulation' = 'simulation';
@@ -62,7 +62,7 @@ export class ZatcaService {
         ...(req.pos_terminal_id !== undefined ? { pos_terminal_id: req.pos_terminal_id } : {}),
         device_serial: req.device_serial,
         device_type: req.device_type || 'pos',
-        otp: req.otp,
+        otp: req.otp?.trim() || '',
         zatca_env: zatcaEnv
       };
       const response: any = await firstValueFrom(
@@ -72,13 +72,16 @@ export class ZatcaService {
       );
 
       const payload = response?.data || response;
+      if (payload?.reporting_ready !== true || !Number.isInteger(payload?.id) || payload.id <= 0) {
+        throw new Error('Onboarding has not confirmed that reporting credentials are ready. Please retry onboarding.');
+      }
       const deviceConfig: ZatcaDeviceConfig = {
-        id: payload?.id || 1,
+        id: payload.id,
         device_serial: req.device_serial,
         device_type: req.device_type || 'pos',
         compliance_csid: payload?.compliance_csid,
         production_csid: payload?.production_csid,
-        csid_expiry: payload?.csid_expiry || new Date(Date.now() + 365*24*3600*1000).toISOString(),
+        csid_expiry: payload?.csid_expiry,
         zatca_env: zatcaEnv,
         is_active: true,
         onboarded: true,
@@ -89,9 +92,16 @@ export class ZatcaService {
       return { success: true, data: deviceConfig, message: response?.message || 'Device onboarded successfully' };
     } catch (err: any) {
       console.warn('ZATCA onboarding request failed:', err);
+      const progress = err?.error?.data;
+      const pending = Number(progress?.device_id || progress?.id) > 0 &&
+        progress?.reporting_ready === false && !!progress?.completion_endpoint;
+      if (pending) localStorage.removeItem('zatca_settings');
       return {
         success: false,
-        message: err?.error?.message || err?.message || 'ZATCA onboarding failed. Please verify OTP and network.'
+        pending,
+        message: pending
+          ? 'Device registration is saved, but onboarding is incomplete. Select Resume onboarding to retry the remaining steps. No new OTP is needed. ' + (err?.error?.message || '')
+          : err?.error?.message || err?.message || 'ZATCA onboarding failed. Please verify OTP and network.'
       };
     }
   }

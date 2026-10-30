@@ -255,7 +255,10 @@ updateItem(ctx: StateContext<CartStateModel>, action: UpdateItem) {
 
     @Action(SetOrderId)
     setOrderId(ctx: StateContext<CartStateModel>, action: SetOrderId): void {
-        ctx.patchState({ orderId: action.orderId });
+        ctx.patchState({
+            orderId: action.orderId,
+            receiptQrCodeBase64: action.orderId ? action.receiptQrCodeBase64 : null,
+        });
     }
 
     @Action(SaveDraft)
