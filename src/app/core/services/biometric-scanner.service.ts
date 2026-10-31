@@ -23,6 +23,20 @@ export interface BiometricCaptureResult {
   reader_serial?: string;
 }
 
+export interface BiometricEnrollmentStepResult {
+  success: boolean;
+  poorQuality?: boolean;
+  step?: number;
+  requiredSteps?: number;
+  needsMoreData?: boolean;
+  consolidated_fmd?: string;
+  fmd_base64?: string;
+  image_base64?: string;
+  nfiq_score?: number;
+  reader_serial?: string;
+  message?: string;
+}
+
 export interface BiometricTemplateMeta {
   id: number;
   finger_index: number;
@@ -111,7 +125,7 @@ export class BiometricScannerService implements OnDestroy {
   }
 
   async cancelCapture(): Promise<void> {
-    this.captureAbort?.abort();
+    this.captureAbort?.abort('capture-canceled');
     this.captureAbort = null;
     try {
       await fetch(`${BRIDGE_BASE}/capture`, { method: 'DELETE' });
@@ -120,10 +134,30 @@ export class BiometricScannerService implements OnDestroy {
     }
   }
 
+  private isAbortedFetch(err: unknown): boolean {
+    if (!err || typeof err !== 'object') return false;
+    const e = err as { name?: string; message?: string };
+    if (e.name === 'AbortError') return true;
+    const msg = (e.message || '').toLowerCase();
+    return msg.includes('abort') || msg.includes('aborted');
+  }
+
+  private abortMessage(err: unknown, timeoutMs: number): string {
+    const reason = (err as { reason?: string })?.reason;
+    if (reason === 'capture-canceled') {
+      return 'Capture canceled.';
+    }
+    return `Capture timed out after ${Math.round(timeoutMs / 1000)}s — place your finger flat on the sensor and try again.`;
+  }
+
   async captureScan(timeoutMs = 15000): Promise<BiometricCaptureResult> {
-    await this.cancelCapture();
+    // Do not DELETE /capture here — that cancels another tab's in-progress scan (enrollment vs login).
     this.captureAbort = new AbortController();
-    const timer = setTimeout(() => this.captureAbort?.abort(), timeoutMs + 2000);
+    const clientDeadlineMs = timeoutMs + 15000;
+    const timer = setTimeout(
+      () => this.captureAbort?.abort('capture-timeout'),
+      clientDeadlineMs
+    );
     try {
       const res = await fetch(`${BRIDGE_BASE}/capture`, {
         method: 'POST',
@@ -131,10 +165,105 @@ export class BiometricScannerService implements OnDestroy {
         body: JSON.stringify({ timeout: timeoutMs }),
         signal: this.captureAbort.signal,
       });
-      const raw = await res.json();
-      return this.normalizeCapture(raw, res.ok);
-    } catch (e: any) {
-      return { success: false, message: e?.message || 'Capture failed' };
+      const raw = await res.json().catch(() => ({}));
+      const normalized = this.normalizeCapture(raw, res.ok);
+      if (!normalized.success && !normalized.message) {
+        normalized.message =
+          raw?.message ||
+          (res.status === 408
+            ? 'Capture timed out — place your finger flat on the sensor and try again.'
+            : res.status === 409
+              ? 'Reader is in use — stop Windows Biometric Service (WbioSrvc) and close other scanner apps.'
+              : `Capture failed (HTTP ${res.status})`);
+      }
+      return normalized;
+    } catch (e: unknown) {
+      if (this.isAbortedFetch(e)) {
+        return { success: false, message: this.abortMessage(e, timeoutMs) };
+      }
+      const msg = e instanceof Error ? e.message : 'Capture failed';
+      return { success: false, message: msg };
+    } finally {
+      clearTimeout(timer);
+      this.captureAbort = null;
+    }
+  }
+
+  /** Clears an in-progress hardware capture without aborting a new in-flight browser fetch. */
+  private async cancelServerCaptureOnly(): Promise<void> {
+    try {
+      await fetch(`${BRIDGE_BASE}/capture`, { method: 'DELETE' });
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async startEnrollmentSession(): Promise<void> {
+    const res = await fetch(`${BRIDGE_BASE}/enrollment/start`, { method: 'POST' });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || body?.success === false) {
+      throw new Error(body?.message || 'Failed to start fingerprint enrollment session.');
+    }
+  }
+
+  async cancelEnrollmentSession(): Promise<void> {
+    try {
+      await fetch(`${BRIDGE_BASE}/enrollment`, { method: 'DELETE' });
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** One enrollment step (call after startEnrollmentSession); retries poor NFIQ locally. */
+  async captureEnrollmentStep(timeoutMs = 30000): Promise<BiometricEnrollmentStepResult> {
+    this.captureAbort = new AbortController();
+    const clientDeadlineMs = timeoutMs + 15000;
+    const timer = setTimeout(
+      () => this.captureAbort?.abort('capture-timeout'),
+      clientDeadlineMs
+    );
+    try {
+      const res = await fetch(`${BRIDGE_BASE}/enrollment/capture-step`, {
+        method: 'POST',
+        signal: this.captureAbort.signal,
+      });
+      const raw = await res.json().catch(() => ({}));
+      const nfiq = raw?.nfiq_score ?? raw?.quality;
+      const bmp = raw?.bmp || raw?.image_base64;
+      if (!res.ok && (nfiq >= 4 || raw?.message?.toLowerCase?.().includes('quality'))) {
+        return {
+          success: false,
+          poorQuality: true,
+          nfiq_score: typeof nfiq === 'number' ? nfiq : undefined,
+          image_base64: bmp,
+          message: raw?.message || 'Scan quality too low — clean the sensor and press the finger firmly.',
+        };
+      }
+      if (!res.ok || raw?.success === false) {
+        return {
+          success: false,
+          message: raw?.message || `Enrollment scan failed (HTTP ${res.status})`,
+        };
+      }
+      const consolidated = raw?.consolidated_fmd || raw?.fmd;
+      return {
+        success: true,
+        step: raw?.step,
+        requiredSteps: raw?.required_steps ?? 4,
+        needsMoreData: raw?.needs_more_data !== false && !consolidated,
+        consolidated_fmd: consolidated,
+        fmd_base64: consolidated,
+        image_base64: bmp,
+        nfiq_score: typeof nfiq === 'number' ? nfiq : undefined,
+        reader_serial: raw?.reader_serial,
+        message: raw?.message,
+      };
+    } catch (e: unknown) {
+      if (this.isAbortedFetch(e)) {
+        return { success: false, message: this.abortMessage(e, timeoutMs) };
+      }
+      const msg = e instanceof Error ? e.message : 'Enrollment scan failed';
+      return { success: false, message: msg };
     } finally {
       clearTimeout(timer);
       this.captureAbort = null;
@@ -213,38 +342,79 @@ export class BiometricScannerService implements OnDestroy {
     const res = await firstValueFrom(
       this.http.get<any>(`${this.apiUrl}/api/users/${userId}/biometrics`, { headers })
     );
-    return (res?.data ?? res ?? []) as BiometricTemplateMeta[];
+    const data = res?.data ?? res;
+    return Array.isArray(data) ? (data as BiometricTemplateMeta[]) : [];
   }
 
   async enrollFinger(
     userId: number,
     fingerIndex: number,
-    viewFmdsBase64: string[],
-    qualityScore: number,
-    _storeId?: number
+    options: {
+      fmdBase64?: string;
+      viewFmdsBase64?: string[];
+      qualityScore: number;
+      readerSerial?: string;
+    }
   ): Promise<void> {
     const token = localStorage.getItem('token') || '';
     const headers = new HttpHeaders({
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     });
-    const body = {
+    const body: Record<string, unknown> = {
       user_id: userId,
       finger_index: fingerIndex,
-      view_fmds_base64: viewFmdsBase64,
-      quality_score: Math.min(5, Math.max(1, qualityScore || 1)),
+      quality_score: Math.min(5, Math.max(1, options.qualityScore || 1)),
     };
-    await firstValueFrom(
-      this.http.post<any>(`${this.apiUrl}/api/users/${userId}/biometrics/enroll`, body, { headers })
-    );
+    if (options.fmdBase64?.trim()) {
+      body['fmd_base64'] = options.fmdBase64.trim();
+    } else if (options.viewFmdsBase64?.length) {
+      body['view_fmds_base64'] = options.viewFmdsBase64;
+    } else {
+      throw new Error('Enrollment payload missing fingerprint template data.');
+    }
+    if (options.readerSerial?.trim()) {
+      body['reader_serial'] = options.readerSerial.trim();
+    }
+    try {
+      const res = await firstValueFrom(
+        this.http.post<any>(`${this.apiUrl}/api/users/${userId}/biometrics/enroll`, body, {
+          headers,
+        })
+      );
+      if (res?.statusCode && res.statusCode !== 200) {
+        throw new Error(res?.message || 'Fingerprint enrollment failed.');
+      }
+    } catch (err: any) {
+      throw new Error(this.extractApiErrorMessage(err));
+    }
   }
 
   async deleteUserBiometric(userId: number, fingerIndex: number): Promise<void> {
     const token = localStorage.getItem('token') || '';
     const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
-    await firstValueFrom(
-      this.http.delete(`${this.apiUrl}/api/users/${userId}/biometrics/${fingerIndex}`, { headers })
-    );
+    try {
+      await firstValueFrom(
+        this.http.delete(`${this.apiUrl}/api/users/${userId}/biometrics/${fingerIndex}`, { headers })
+      );
+    } catch (err: any) {
+      throw new Error(this.extractApiErrorMessage(err));
+    }
+  }
+
+  private extractApiErrorMessage(err: any): string {
+    const body = err?.error;
+    if (typeof body === 'string' && body.trim()) {
+      return body;
+    }
+    const msg = body?.message || err?.message;
+    if (msg) {
+      if (err?.status === 403 || body?.statusCode === 403) {
+        return `${msg} Assign the biometrics.enroll permission to your role (admin/supervisor) or use a supervisor override token.`;
+      }
+      return msg;
+    }
+    return 'Request failed';
   }
 
   /** Interactive 4-step enrollment via local bridge (consolidated FMD on step 4). */

@@ -472,7 +472,7 @@ export class PosSignInComponent implements OnInit {
       }
 
       this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_SCANNING') || "Place your finger on the DigitalPersona scanner...";
-      const capture = await this.biometricService.captureScan(15000);
+      const capture = await this.biometricService.captureScan(30000);
       if (!capture.success || !capture.fmd_base64) {
         throw new Error(capture.message || "Failed to capture fingerprint.");
       }
@@ -538,7 +538,7 @@ export class PosSignInComponent implements OnInit {
         throw new Error(reader.error || "DigitalPersona fingerprint scanner is not connected.");
       }
 
-      const capture = await this.biometricService.captureScan(15000);
+      const capture = await this.biometricService.captureScan(30000);
       if (!capture.success || !capture.fmd_base64) {
         throw new Error(capture.message || "Failed to capture fingerprint.");
       }
@@ -600,7 +600,7 @@ export class PosSignInComponent implements OnInit {
       }
 
       this.biometricStatus = this.translateService.instant('AUTH.POS_SIGNIN.BIOMETRIC_SCANNING') || "Place finger on DigitalPersona scanner...";
-      const capture = await this.biometricService.captureScan(15000);
+      const capture = await this.biometricService.captureScan(30000);
       if (!capture.success || !capture.fmd_base64) {
         throw new Error(capture.message || "Fingerprint capture failed.");
       }

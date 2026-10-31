@@ -114,6 +114,8 @@ export class UserDetailsComponent implements OnChanges {
   }
 
   closeBiometricModal(): void {
+    void this.biometricService.cancelCapture();
+    void this.biometricService.cancelEnrollmentSession();
     this.showBiometricModal = false;
     this.isCapturingScan = false;
     this.resetEnrollmentScans();
@@ -167,74 +169,103 @@ export class UserDetailsComponent implements OnChanges {
     if (!this.user || this.isCapturingScan || this.isSubmittingEnrollment) return;
 
     this.biometricErrorText = '';
-    await this.refreshReaderStatus();
-    if (!this.readerStatus?.connected) {
-      this.biometricErrorText =
-        this.readerStatus?.error ||
-        'DigitalPersona fingerprint scanner is not connected.';
-      return;
-    }
-
-    this.resetEnrollmentScans();
     this.isCapturingScan = true;
 
-    try {
-      for (let step = 1; step <= this.requiredScans; step++) {
-        if (!this.showBiometricModal) return;
-        this.biometricStatusText = `Scan ${step} of ${this.requiredScans}: Place ${this.getFingerName(this.selectedFingerIndex)} firmly on the DigitalPersona sensor...`;
+    let readerSerial: string | undefined;
 
-        const scan = await this.biometricService.captureScan(15000);
-        if (!scan.success || !scan.fmd_base64) {
-          throw new Error(scan.message || `Scan ${step} failed. Please try again.`);
+    try {
+      await this.refreshReaderStatus();
+      if (!this.readerStatus?.connected) {
+        this.biometricErrorText =
+          this.readerStatus?.error ||
+          'DigitalPersona fingerprint scanner is not connected.';
+        return;
+      }
+
+      this.resetEnrollmentScans();
+      await this.biometricService.startEnrollmentSession();
+
+      const captureTimeoutMs = 30000;
+      let consolidatedFmd: string | undefined;
+      let attempts = 0;
+      const maxAttempts = 12;
+
+      while (!consolidatedFmd && attempts < maxAttempts) {
+        if (!this.showBiometricModal) return;
+        attempts++;
+        const stepNum = Math.min(this.collectedScans.length + 1, this.requiredScans);
+        this.biometricStatusText = `Scan ${stepNum} of ${this.requiredScans}: Place ${this.getFingerName(this.selectedFingerIndex)} firmly on the DigitalPersona sensor...`;
+
+        const scan = await this.biometricService.captureEnrollmentStep(captureTimeoutMs);
+        if (scan.poorQuality) {
+          this.biometricErrorText =
+            scan.message ||
+            'Scan quality too low — clean the sensor and press the finger firmly.';
+          if (scan.image_base64) {
+            this.lastPreviewImageBase64 = `data:image/bmp;base64,${scan.image_base64}`;
+          }
+          continue;
+        }
+        if (!scan.success) {
+          throw new Error(scan.message || `Scan ${stepNum} failed. Please try again.`);
         }
 
-        this.collectedScans.push(scan.fmd_base64);
-        const nfiq = scan.nfiq_score ?? scan.quality_score ?? 1;
-        this.collectedQualities.push(nfiq);
+        if (scan.reader_serial) {
+          readerSerial = scan.reader_serial;
+        }
         if (scan.image_base64) {
           this.lastPreviewImageBase64 = `data:image/bmp;base64,${scan.image_base64}`;
         }
+        const nfiq = scan.nfiq_score ?? 1;
+        this.collectedScans.push(`step-${scan.step ?? this.collectedScans.length + 1}`);
+        this.collectedQualities.push(nfiq);
 
-        if (step < this.requiredScans) {
-          this.biometricStatusText = `Scan ${step} captured (NFIQ ${nfiq}: ${this.biometricService.nfiqLabel(nfiq)}). Lift and place the same finger again...`;
-          await new Promise((r) => setTimeout(r, 700));
+        if (scan.consolidated_fmd || scan.fmd_base64) {
+          consolidatedFmd = scan.consolidated_fmd || scan.fmd_base64;
+          break;
         }
+
+        this.biometricErrorText = '';
+        this.biometricStatusText = `Scan ${this.collectedScans.length} captured (NFIQ ${nfiq}: ${this.biometricService.nfiqLabel(nfiq)}). Lift and place the same finger again...`;
+        await new Promise((r) => setTimeout(r, 700));
+      }
+
+      if (!consolidatedFmd) {
+        throw new Error('Enrollment did not complete — try again with a clean sensor.');
       }
 
       this.isCapturingScan = false;
       this.isSubmittingEnrollment = true;
-      this.biometricStatusText = 'Consolidating 4 scans and checking organization-wide 1:N duplicates...';
+      this.biometricStatusText =
+        'Saving consolidated template and checking organization-wide duplicates...';
 
       const avgQuality = Math.round(
         this.collectedQualities.reduce((a, b) => a + b, 0) /
           (this.collectedQualities.length || 1)
       );
-      const storeIdStr = localStorage.getItem('store_id');
-      const storeId = storeIdStr ? parseInt(storeIdStr, 10) : undefined;
 
-      await this.biometricService.enrollFinger(
-        this.user.id,
-        this.selectedFingerIndex,
-        this.collectedScans,
-        avgQuality,
-        storeId
-      );
+      await this.biometricService.enrollFinger(this.user.id, this.selectedFingerIndex, {
+        fmdBase64: consolidatedFmd,
+        qualityScore: avgQuality,
+        readerSerial,
+      });
 
       this.toasty.success(
         `${this.getFingerName(this.selectedFingerIndex)} enrolled successfully!`
       );
       this.biometricStatusText = `${this.getFingerName(this.selectedFingerIndex)} enrolled and synced!`;
       await this.loadEnrolledBiometrics();
-    } catch (err: any) {
+    } catch (err: unknown) {
       const serverMsg =
-        err?.error?.message ||
-        err?.message ||
+        (err as { error?: { message?: string } })?.error?.message ||
+        (err instanceof Error ? err.message : null) ||
         'Fingerprint enrollment failed.';
       this.biometricErrorText = serverMsg;
       this.toasty.error(serverMsg);
     } finally {
       this.isCapturingScan = false;
       this.isSubmittingEnrollment = false;
+      void this.biometricService.cancelEnrollmentSession();
     }
   }
 
