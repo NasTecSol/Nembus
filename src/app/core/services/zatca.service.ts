@@ -93,6 +93,41 @@ export interface ZatcaSetupStatus {
   is_active?: boolean;
 }
 
+export interface ZatcaDeviceItem {
+  id?: number;
+  organization_id?: number;
+  store_id?: number;
+  store_name?: string;
+  pos_terminal_id?: number;
+  terminal_id?: number;
+  terminal_name?: string;
+  terminal_code?: string;
+  device_serial?: string;
+  device_type?: string;
+  zatca_env?: 'sandbox' | 'simulation' | 'production' | string;
+  environment?: string;
+  is_active?: boolean;
+  is_revoked?: boolean;
+  revoked?: boolean;
+  organization_zatca_enabled?: boolean;
+  reporting_ready?: boolean;
+  csid_expiry?: string;
+  credential_expiry?: string;
+  created_at?: string;
+  updated_at?: string;
+  [key: string]: any;
+}
+
+export interface ZatcaDevicesResponse {
+  statusCode?: number;
+  message?: string;
+  data?: {
+    devices: ZatcaDeviceItem[];
+    total: number;
+  } | ZatcaDeviceItem[];
+  devices?: ZatcaDeviceItem[];
+  total?: number;
+}
 
 @Injectable({
   providedIn: 'root'
@@ -272,5 +307,42 @@ export class ZatcaService {
         params,
       })
     );
+  }
+
+  /**
+   * Fetch registered ZATCA devices by store and optional terminal (GET /api/zatca/devices)
+   */
+  async getDevices(storeId: number, posTerminalId?: number): Promise<ZatcaDeviceItem[]> {
+    const url = `${this.apiUrl}/api/zatca/devices`;
+    let params = new HttpParams().set('store_id', storeId.toString());
+    if (posTerminalId !== undefined && posTerminalId !== null) {
+      params = params.set('pos_terminal_id', posTerminalId.toString());
+    }
+
+    try {
+      const res = await firstValueFrom(
+        this.http.get<any>(url, {
+          headers: this.getHeaders(),
+          params,
+        })
+      );
+
+      if (res && res.data && Array.isArray(res.data.devices)) {
+        return res.data.devices;
+      }
+      if (res && Array.isArray(res.data)) {
+        return res.data;
+      }
+      if (res && Array.isArray(res.devices)) {
+        return res.devices;
+      }
+      if (Array.isArray(res)) {
+        return res;
+      }
+      return [];
+    } catch (err) {
+      console.error(`Error loading ZATCA devices for store ${storeId}:`, err);
+      return [];
+    }
   }
 }

@@ -18,8 +18,17 @@ export class ZatcaDashboardService {
     filters: DashboardFilters,
     progress?: (value: DocumentsLoadProgress) => void,
     isCurrent?: () => boolean,
+    storeId?: number,
   ): Promise<ComplianceSnapshot> {
     dateBoundaries(filters);
+    const storeToQuery =
+      storeId !== undefined && storeId > 0
+        ? storeId
+        : filters.branchId &&
+            Number.isFinite(Number(filters.branchId)) &&
+            Number(filters.branchId) > 0
+          ? Number(filters.branchId)
+          : undefined;
     const documents = await fetchAllDocuments(
       (query) =>
         firstValueFrom(
@@ -27,6 +36,7 @@ export class ZatcaDashboardService {
         ),
       progress,
       isCurrent,
+      storeToQuery,
     );
     return documentsSnapshot(documents, Date.now());
   }
