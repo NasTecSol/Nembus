@@ -25,6 +25,16 @@ describe('ZATCA onboarding recovery', () => {
     localStorage.removeItem('zatca_settings');
   });
 
+  it('checks the selected organization and physical serial using authenticated status requests', async () => {
+    const pending = service.getSetupStatus(1, ' POS-08 ');
+    const call = http.expectOne(req => req.url === `${environment.baseUrl}/api/zatca/status`);
+    expect(call.request.params.get('organization_id')).toBe('1');
+    expect(call.request.params.get('device_serial')).toBe('POS-08');
+    expect(call.request.headers.get('Authorization')).toBe('Bearer test-token');
+    call.flush({ data: { enabled: true, device_id: 3, reporting_ready: true } });
+    expect((await pending).reporting_ready).toBeTrue();
+  });
+
   it('keeps an incomplete registration pending and resumes using the same action without an OTP', async () => {
     localStorage.setItem('zatca_settings', JSON.stringify({ onboarded: true, is_active: true }));
     const first = service.onboard({ ...request, otp: '654321' });

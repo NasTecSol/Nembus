@@ -30,6 +30,17 @@ export interface ZatcaDeviceConfig {
   vat_id?: string;
 }
 
+export interface ZatcaSetupStatus {
+  enabled: boolean;
+  device_id?: number;
+  device_serial?: string;
+  store_id?: number;
+  pos_terminal_id?: number;
+  env?: 'simulation' | 'production';
+  reporting_ready?: boolean;
+  is_active?: boolean;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -37,6 +48,24 @@ export class ZatcaService {
   private apiUrl = environment.baseUrl;
 
   constructor(private http: HttpClient, private m2mTokenService: M2mTokenService) {}
+
+  async getSetupStatus(organizationId: number, serial?: string): Promise<ZatcaSetupStatus> {
+    const token = this.m2mTokenService.getToken();
+    if (!token) throw new Error('Organization access token is missing. Select the organization again.');
+    const params: Record<string, string> = { organization_id: String(organizationId) };
+    if (serial?.trim()) params['device_serial'] = serial.trim();
+    const response = await firstValueFrom(this.http.get<{ data: ZatcaSetupStatus }>(
+      `${this.apiUrl}/api/zatca/status`,
+      { params, headers: { Authorization: `Bearer ${token}` } }
+    ));
+    if (typeof response?.data?.enabled !== 'boolean') {
+      throw new Error('The API did not return the organization ZATCA setting.');
+    }
+    if (serial?.trim() && (!Number.isInteger(response.data.device_id) || Number(response.data.device_id) <= 0)) {
+      throw new Error('The API did not return a device registration status. Please retry or contact support.');
+    }
+    return response.data;
+  }
 
   /**
    * Check if running inside Wails desktop environment

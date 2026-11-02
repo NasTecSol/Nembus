@@ -371,12 +371,16 @@
                         </div>
 
                         <label class="relative inline-flex items-center cursor-pointer">
-                            <input type="checkbox" [(ngModel)]="enableZatca" class="sr-only peer">
+                            <input type="checkbox" [ngModel]="enableZatca" (ngModelChange)="onZatcaToggle($event)" [disabled]="loadingZatcaPolicy || !organizationZatcaAllowed || zatcaStatus === 'onboarding'" aria-label="Enable ZATCA onboarding for this device" class="sr-only peer">
                             <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
                         </label>
                     </div>
 
-                    <div *ngIf="enableZatca" class="p-4 space-y-4 animate-fadeIn">
+                    <div class="px-4 py-2 text-xs text-gray-600" aria-live="polite">
+                        {{ zatcaPolicyMessage }}
+                        <button *ngIf="selectedOrganization && !loadingZatcaPolicy && !organizationZatcaAllowed" type="button" (click)="retryZatcaPolicy()" class="ml-2 text-indigo-700 underline">Recheck setting</button>
+                    </div>
+                    <div *ngIf="enableZatca && organizationZatcaAllowed" class="p-4 space-y-4 animate-fadeIn">
                         <div class="grid grid-cols-2 gap-3">
                             <div>
                                 <label class="text-[11px] font-medium text-gray-600 block mb-1">Environment</label>
@@ -386,12 +390,17 @@
                             </div>
                             <div>
                                 <label class="text-[11px] font-medium text-gray-600 block mb-1">Device EGS Serial</label>
-                                <input [(ngModel)]="zatcaSerial" placeholder="Physical device serial number" class="login-input-field w-full text-xs p-2 rounded-lg border border-gray-200">
+                                <input [(ngModel)]="zatcaSerial" (ngModelChange)="scheduleZatcaDeviceCheck()" [disabled]="zatcaStatus === 'onboarding'" placeholder="Physical device serial number" class="login-input-field w-full text-xs p-2 rounded-lg border border-gray-200">
                             </div>
                         </div>
 
                         <!-- OTP Input & Onboard Action -->
-                        <div class="space-y-1.5">
+                        <div class="text-xs text-gray-600" aria-live="polite">
+                            <span *ngIf="checkingZatcaDevice"><i class="fas fa-spinner fa-spin mr-1"></i> Checking device registration...</span>
+                            <span *ngIf="!checkingZatcaDevice">{{ zatcaDeviceMessage }}</span>
+                            <button *ngIf="zatcaDeviceCheckFailed && !checkingZatcaDevice" type="button" (click)="checkZatcaDevice()" class="ml-2 text-indigo-700 underline">Retry check</button>
+                        </div>
+                        <div *ngIf="zatcaStatus !== 'success'" class="space-y-1.5">
                             <label class="text-[11px] font-medium text-gray-600 block">ZATCA 1-Hour OTP Code</label>
                             <div class="flex gap-2">
                                 <input
@@ -403,7 +412,7 @@
                                 <button
                                     type="button"
                                     (click)="onboardZatca()"
-                                    [disabled]="zatcaStatus === 'onboarding' || !zatcaSerial.trim() || !selectedOrganization || !selectedStore || !selectedTerminal"
+                                    [disabled]="loadingZatcaPolicy || !organizationZatcaAllowed || checkingZatcaDevice || zatcaDeviceCheckFailed || zatcaStatus === 'onboarding' || !zatcaSerial.trim() || !selectedOrganization || !selectedStore || !selectedTerminal"
                                     class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm disabled:bg-gray-300 disabled:cursor-not-allowed"
                                 >
                                     <i *ngIf="zatcaStatus === 'onboarding'" class="fas fa-spinner fa-spin"></i>
@@ -418,8 +427,8 @@
                         <div *ngIf="zatcaStatus === 'success'" class="p-2.5 rounded-lg bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 flex items-center gap-2">
                             <i class="fas fa-check-circle text-indigo-600 text-sm"></i>
                             <div>
-                                <span class="font-bold block">Production CSID Active</span>
-                                <span class="text-[10px] text-indigo-700">Valid until: {{ zatcaResult?.csid_expiry | date:'mediumDate' }}</span>
+                                <span class="font-bold block">{{ zatcaMessage }}</span>
+                                <span *ngIf="zatcaResult?.csid_expiry" class="text-[10px] text-indigo-700">Valid until: {{ zatcaResult?.csid_expiry | date:'mediumDate' }}</span>
                             </div>
                         </div>
                         <div *ngIf="zatcaStatus === 'pending'" class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
@@ -446,7 +455,7 @@
                     <button
                         type="button"
                         (click)="saveDeviceSetup()"
-                        [disabled]="!selectedStore || !selectedTerminal"
+                        [disabled]="!selectedStore || !selectedTerminal || loadingZatcaPolicy || checkingZatcaDevice || zatcaStatus === 'onboarding'"
                         [class]="'flex-[2] font-bold py-3.5 rounded-xl transition-all duration-200 shadow-md text-xs flex items-center justify-center gap-2 ' +
                             (selectedStore && selectedTerminal ? 'bg-primary text-white hover:bg-primary-hover active:scale-[0.99]' : 'bg-gray-200 text-gray-400 cursor-not-allowed')"
                     >
