@@ -90,10 +90,10 @@
         <span>{{ "USER_ROLES.DELETE_USER" | translate }}</span>
       </button>
 
-      <!-- <button *ngIf="!isEditing" class="flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-semibold text-white shadow-sm hover:bg-primary/90 transition-all">
+      <button *ngIf="!isEditing" class="flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-semibold text-white shadow-sm hover:bg-primary/90 transition-all" (click)="openBiometricModal()">
         <i class="fa fa-fingerprint text-lg"></i>
         <span>{{ "USER_ROLES.ADD_FINGERPRINTS" | translate }}</span>
-      </button> -->
+      </button>
 
       <button *ngIf="!isEditing && hasResetPasswordPermission" class="flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-semibold text-white shadow-sm hover:bg-primary/90 transition-all" (click)="openUpdatePasswordModal()">
         <i class="fa fa-key text-lg"></i>
@@ -125,6 +125,149 @@
     </div>
   </div>
 </ng-container>
+<!-- Biometric Fingerprint Enrollment & Management Modal -->
+<div *ngIf="showBiometricModal && user" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-fade-in-bg">
+  <div class="w-full max-w-2xl rounded-2xl bg-white shadow-2xl overflow-hidden border border-slate-100">
+    <!-- Modal Header -->
+    <div class="bg-gradient-to-r from-slate-900 to-teal-800 px-6 py-4 flex items-center justify-between text-white">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-emerald-300 text-xl">
+          <i class="fa fa-fingerprint"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold leading-tight">Biometric Fingerprint Enrollment</h3>
+          <p class="text-xs text-slate-200">{{ user.first_name }} {{ user.last_name }} ({{ user.username }})</p>
+        </div>
+      </div>
+      <button type="button" (click)="closeBiometricModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+        <i class="fa fa-times"></i>
+      </button>
+    </div>
+
+    <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+      <!-- Hardware Scanner Status Bar -->
+      <div class="flex items-center justify-between p-3 rounded-xl border"
+           [ngClass]="readerStatus?.connected ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'">
+        <div class="flex items-center gap-2.5 text-xs font-semibold">
+          <i class="fa" [ngClass]="readerStatus?.connected ? 'fa-check-circle text-emerald-600' : 'fa-exclamation-triangle text-amber-600'"></i>
+          <span *ngIf="readerStatus?.connected">
+            DigitalPersona Reader Ready ({{ readerStatus?.device || 'Connected' }})
+          </span>
+          <span *ngIf="!readerStatus?.connected">
+            {{ readerStatus?.error || 'DigitalPersona USB reader not detected on 127.0.0.1:5050' }}
+          </span>
+        </div>
+        <button type="button" (click)="refreshReaderStatus()" class="px-2.5 py-1 rounded-md bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+          Refresh Scanner
+        </button>
+      </div>
+
+      <!-- Finger Selector Grid (NIST 1..10) -->
+      <div>
+        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+          Select Finger to Enroll or Manage (ISO 19794-2:2005)
+        </label>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <button
+            *ngFor="let finger of fingersList"
+            type="button"
+            (click)="selectFingerForEnrollment(finger.index)"
+            class="p-2.5 rounded-xl border text-left transition-all relative"
+            [ngClass]="{
+              'border-teal-600 bg-teal-50 ring-2 ring-teal-500/30': selectedFingerIndex === finger.index,
+              'border-emerald-300 bg-emerald-50/50': selectedFingerIndex !== finger.index && isFingerEnrolled(finger.index),
+              'border-slate-200 bg-white hover:border-slate-300': selectedFingerIndex !== finger.index && !isFingerEnrolled(finger.index)
+            }"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold text-slate-400">#{{ finger.index }}</span>
+              <span *ngIf="isFingerEnrolled(finger.index)" class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold">
+                Enrolled
+              </span>
+            </div>
+            <div class="text-xs font-bold text-slate-800 mt-1">{{ finger.name }}</div>
+            <div *ngIf="getFingerTemplate(finger.index) as tpl" class="mt-1 flex items-center justify-between text-[10px] text-slate-500">
+              <span>Q: {{ tpl.quality_score || 90 }}%</span>
+              <span
+                (click)="$event.stopPropagation(); deleteEnrolledFinger(finger.index)"
+                class="text-red-600 hover:underline cursor-pointer font-semibold"
+              >
+                Remove
+              </span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4-Scan Consolidation Progress Panel -->
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-center gap-5">
+        <!-- Fingerprint Preview Box -->
+        <div class="w-28 h-32 rounded-xl bg-white border border-slate-200 flex flex-col items-center justify-center overflow-hidden shrink-0 shadow-inner">
+          <img *ngIf="lastPreviewImageBase64" [src]="lastPreviewImageBase64" alt="Fingerprint Scan" class="w-full h-full object-contain" />
+          <div *ngIf="!lastPreviewImageBase64" class="text-center p-2 text-slate-400">
+            <i class="fa fa-fingerprint text-4xl" [class.animate-pulse]="isCapturingScan" [class.text-teal-600]="isCapturingScan"></i>
+            <p class="text-[10px] mt-1 font-semibold">Live Sensor</p>
+          </div>
+        </div>
+
+        <!-- Step Indicators & Status -->
+        <div class="flex-1 w-full space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-slate-900">
+              Target: {{ getFingerName(selectedFingerIndex) }}
+            </span>
+            <span class="text-xs font-bold text-teal-700">
+              {{ collectedScans.length }} / {{ requiredScans }} Scans Captured
+            </span>
+          </div>
+
+          <!-- 4 Progress Bars -->
+          <div class="grid grid-cols-4 gap-2">
+            <div *ngFor="let s of [1,2,3,4]"
+                 class="h-2.5 rounded-full transition-all"
+                 [ngClass]="collectedScans.length >= s ? 'bg-emerald-500' : (isCapturingScan && collectedScans.length + 1 === s ? 'bg-teal-500 animate-pulse' : 'bg-slate-200')">
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-600 font-medium">
+            {{ biometricStatusText }}
+          </p>
+
+          <div *ngIf="biometricErrorText" class="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
+            <i class="fa fa-exclamation-circle mr-1"></i>
+            {{ biometricErrorText }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer Actions -->
+      <div class="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
+        <button
+          type="button"
+          (click)="closeBiometricModal()"
+          class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
+        >
+          Close
+        </button>
+        <button
+          type="button"
+          (click)="startFourScanEnrollment()"
+          [disabled]="isCapturingScan || isSubmittingEnrollment"
+          class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-2 shadow-md transition-all"
+        >
+          <i class="fa" [ngClass]="(isCapturingScan || isSubmittingEnrollment) ? 'fa-spinner fa-spin' : 'fa-fingerprint'"></i>
+          <span *ngIf="!isCapturingScan && !isSubmittingEnrollment">
+            {{ isFingerEnrolled(selectedFingerIndex) ? 'Re-Enroll Selected Finger (4 Scans)' : 'Start 4-Scan Enrollment' }}
+          </span>
+          <span *ngIf="isCapturingScan">Scanning ({{ collectedScans.length + 1 }}/{{ requiredScans }})...</span>
+          <span *ngIf="isSubmittingEnrollment">Consolidating & Saving...</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
 <!-- Delete User Modal -->
 <div *ngIf="showDeleteModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in-bg">
   <div class="w-full max-w-md rounded-2xl bg-white-snow p-6 custom-shadow animate-slide-down">

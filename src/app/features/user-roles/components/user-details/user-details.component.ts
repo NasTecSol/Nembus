@@ -13,6 +13,13 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { FormsModule } from '@angular/forms';
+import {
+  BiometricScannerService,
+  BiometricTemplateMeta,
+  BiometricReaderStatus,
+  NIST_FINGERS,
+  FingerOption,
+} from '../../../../core/services/biometric-scanner.service';
 
 interface UserDetails {
   id: number;
@@ -74,9 +81,25 @@ export class UserDetailsComponent implements OnInit, OnChanges {
   hasUpdatePermission = false;
   hasResetPasswordPermission = false;
 
+  // Fingerprint enrollment state
+  showBiometricModal = false;
+  readerStatus: BiometricReaderStatus | null = null;
+  enrolledTemplates: BiometricTemplateMeta[] = [];
+  fingersList: FingerOption[] = NIST_FINGERS;
+  selectedFingerIndex = 2;
+  collectedScans: string[] = [];
+  collectedQualities: number[] = [];
+  lastPreviewImageBase64 = '';
+  isCapturingScan = false;
+  isSubmittingEnrollment = false;
+  biometricStatusText = '';
+  biometricErrorText = '';
+  readonly requiredScans = 4;
+
   constructor(
     private http: HttpClient,
     private toasty: ToastyService,
+    private biometricService: BiometricScannerService,
   ) {}
 
   ngOnInit(): void {
@@ -126,6 +149,140 @@ export class UserDetailsComponent implements OnInit, OnChanges {
 
   closeDeleteModal(): void {
     this.showDeleteModal = false;
+  }
+
+  async openBiometricModal(): Promise<void> {
+    if (!this.user) return;
+    this.showBiometricModal = true;
+    this.resetEnrollmentScans();
+    await Promise.all([this.refreshReaderStatus(), this.loadEnrolledBiometrics()]);
+  }
+
+  closeBiometricModal(): void {
+    void this.biometricService.cancelCapture();
+    void this.biometricService.cancelEnrollmentSession();
+    this.showBiometricModal = false;
+    this.isCapturingScan = false;
+    this.resetEnrollmentScans();
+  }
+
+  async refreshReaderStatus(): Promise<void> {
+    this.readerStatus = await this.biometricService.getReaderStatus();
+  }
+
+  async loadEnrolledBiometrics(): Promise<void> {
+    if (!this.user) return;
+    try {
+      this.enrolledTemplates = await this.biometricService.listUserBiometrics(this.user.id);
+    } catch (err) {
+      console.error('Failed to load enrolled biometrics:', err);
+      this.enrolledTemplates = [];
+      this.biometricErrorText = this.errorMessage(err, 'Could not load enrolled fingerprints.');
+    }
+  }
+
+  isFingerEnrolled(fingerIndex: number): boolean {
+    return this.enrolledTemplates.some((t) => t.finger_index === fingerIndex && t.is_active);
+  }
+
+  getFingerTemplate(fingerIndex: number): BiometricTemplateMeta | undefined {
+    return this.enrolledTemplates.find((t) => t.finger_index === fingerIndex && t.is_active);
+  }
+
+  getFingerName(fingerIndex: number): string {
+    return this.biometricService.getFingerName(fingerIndex);
+  }
+
+  selectFingerForEnrollment(fingerIndex: number): void {
+    if (this.isCapturingScan || this.isSubmittingEnrollment) return;
+    this.selectedFingerIndex = fingerIndex;
+    this.resetEnrollmentScans();
+  }
+
+  resetEnrollmentScans(): void {
+    this.collectedScans = [];
+    this.collectedQualities = [];
+    this.lastPreviewImageBase64 = '';
+    this.biometricErrorText = '';
+    this.biometricStatusText = `Ready to capture ${this.getFingerName(this.selectedFingerIndex)} (4 scans required for consolidated ISO template).`;
+  }
+
+  async startFourScanEnrollment(): Promise<void> {
+    if (!this.user || this.isCapturingScan || this.isSubmittingEnrollment) return;
+    this.biometricErrorText = '';
+    this.isCapturingScan = true;
+    let readerSerial: string | undefined;
+    try {
+      await this.refreshReaderStatus();
+      if (!this.readerStatus?.connected) {
+        throw new Error(this.readerStatus?.error || 'DigitalPersona fingerprint scanner is not connected.');
+      }
+      this.resetEnrollmentScans();
+      this.isCapturingScan = true;
+      await this.biometricService.startEnrollmentSession();
+      let consolidatedFmd: string | undefined;
+      let attempts = 0;
+      while (!consolidatedFmd && attempts < 12) {
+        if (!this.showBiometricModal) return;
+        attempts++;
+        const stepNum = Math.min(this.collectedScans.length + 1, this.requiredScans);
+        this.biometricStatusText = `Scan ${stepNum} of ${this.requiredScans}: Place ${this.getFingerName(this.selectedFingerIndex)} firmly on the DigitalPersona sensor...`;
+        const scan = await this.biometricService.captureEnrollmentStep(30000);
+        if (scan.poorQuality) {
+          this.biometricErrorText = scan.message || 'Scan quality too low. Clean the sensor and try again.';
+          if (scan.image_base64) this.lastPreviewImageBase64 = `data:image/bmp;base64,${scan.image_base64}`;
+          continue;
+        }
+        if (!scan.success) throw new Error(scan.message || `Scan ${stepNum} failed. Please try again.`);
+        if (scan.reader_serial) readerSerial = scan.reader_serial;
+        if (scan.image_base64) this.lastPreviewImageBase64 = `data:image/bmp;base64,${scan.image_base64}`;
+        const nfiq = scan.nfiq_score ?? 1;
+        this.collectedScans.push(`step-${scan.step ?? this.collectedScans.length + 1}`);
+        this.collectedQualities.push(nfiq);
+        if (scan.consolidated_fmd || scan.fmd_base64) {
+          consolidatedFmd = scan.consolidated_fmd || scan.fmd_base64;
+          break;
+        }
+        this.biometricErrorText = '';
+        this.biometricStatusText = `Scan ${this.collectedScans.length} captured (NFIQ ${nfiq}: ${this.biometricService.nfiqLabel(nfiq)}). Lift and place the same finger again...`;
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      }
+      if (!consolidatedFmd) throw new Error('Enrollment did not complete. Please try again with a clean sensor.');
+      this.isCapturingScan = false;
+      this.isSubmittingEnrollment = true;
+      this.biometricStatusText = 'Saving fingerprint template and checking for duplicates...';
+      const avgQuality = Math.round(this.collectedQualities.reduce((a, b) => a + b, 0) / (this.collectedQualities.length || 1));
+      await this.biometricService.enrollFinger(this.user.id, this.selectedFingerIndex, {
+        fmdBase64: consolidatedFmd,
+        qualityScore: avgQuality,
+        readerSerial,
+      });
+      this.toasty.success(`${this.getFingerName(this.selectedFingerIndex)} enrolled successfully!`);
+      this.biometricStatusText = `${this.getFingerName(this.selectedFingerIndex)} enrolled and synced!`;
+      await this.loadEnrolledBiometrics();
+    } catch (err) {
+      this.biometricErrorText = this.errorMessage(err, 'Fingerprint enrollment failed.');
+      this.toasty.error(this.biometricErrorText);
+    } finally {
+      this.isCapturingScan = false;
+      this.isSubmittingEnrollment = false;
+      void this.biometricService.cancelEnrollmentSession();
+    }
+  }
+
+  async deleteEnrolledFinger(fingerIndex: number): Promise<void> {
+    if (!this.user) return;
+    try {
+      await this.biometricService.deleteUserBiometric(this.user.id, fingerIndex);
+      this.toasty.success(`${this.getFingerName(fingerIndex)} removed.`);
+      await this.loadEnrolledBiometrics();
+    } catch (err) {
+      this.toasty.error(this.errorMessage(err, 'Failed to delete fingerprint template.'));
+    }
+  }
+
+  private errorMessage(err: any, fallback: string): string {
+    return err?.error?.message || err?.message || fallback;
   }
 
   openUpdatePasswordModal(): void {

@@ -9,6 +9,7 @@ import { HttpClient } from '@angular/common/http';
 import { jwtDecode } from 'jwt-decode';
 import { environment } from "../../../../../environments/environment";
 import { TenantService, Tenant } from "../../../../core/services/tenant.service";
+import { BiometricScannerService } from "../../../../core/services/biometric-scanner.service";
 
 @Component({
   selector: "app-auth",
@@ -30,13 +31,16 @@ export class SignInComponent implements OnInit {
   public searchKeyword = "";
   public isLoadingTenants = false;
   public isLoggingIn = false;
+  public isScanningBiometric = false;
+  public biometricStatus = "";
 
   constructor(
     private authService: AuthService,
     private router: Router,
     private toasty: ToastyService,
     private http: HttpClient,
-    private tenantService: TenantService
+    private tenantService: TenantService,
+    private biometricService: BiometricScannerService
   ) { }
 
   async ngOnInit() {
@@ -146,5 +150,50 @@ export class SignInComponent implements OnInit {
         this.isLoggingIn = false;
       }
     });
+  }
+
+  async onBiometricLogin(): Promise<void> {
+    if (this.isScanningBiometric || this.isLoggingIn) return;
+    if (!this.selectedTenant) {
+      this.errorMsg = 'Select an organization before using fingerprint sign-in.';
+      return;
+    }
+    this.isScanningBiometric = true;
+    this.errorMsg = '';
+    this.biometricStatus = 'Checking fingerprint reader...';
+    try {
+      const reader = await this.biometricService.getReaderStatus();
+      if (!reader.connected) throw new Error(reader.error || 'Fingerprint reader not available.');
+      this.biometricStatus = 'Place your finger on the scanner...';
+      const capture = await this.biometricService.captureScan(15000);
+      if (!capture.success || !capture.fmd_base64) {
+        throw new Error(capture.message || 'Fingerprint capture failed.');
+      }
+      this.biometricStatus = 'Verifying fingerprint...';
+      const result = await this.biometricService.loginWithBiometric(
+        capture.fmd_base64,
+        this.email.trim() || undefined
+      );
+      const decoded: any = jwtDecode(result.token);
+      const userId = decoded?.user_id || result.user_id;
+      if (!userId) throw new Error('The biometric login response did not include a user ID.');
+      this.authService.login(result.token, decoded);
+      const organizationId = result.organization_id ?? decoded?.organization_id ?? decoded?.organizationId ?? decoded?.org_id ?? decoded?.orgId;
+      if (organizationId !== undefined && organizationId !== null) {
+        localStorage.setItem('organization_id', String(organizationId));
+      }
+      const navRes = await new Promise<any>((resolve, reject) => {
+        this.http.get<any>(`${this.apiUrl}/api/navigation/user/${userId}`).subscribe({ next: resolve, error: reject });
+      });
+      sessionStorage.setItem('UI-navigations', JSON.stringify(navRes));
+      this.toasty.success('Fingerprint sign-in successful');
+      await this.router.navigateByUrl(environment.pos ? '/backoffice/dashboard' : '/dashboard');
+    } catch (err: any) {
+      this.errorMsg = err?.error?.message || err?.message || 'Fingerprint sign-in failed.';
+      this.toasty.error(this.errorMsg);
+    } finally {
+      this.isScanningBiometric = false;
+      this.biometricStatus = '';
+    }
   }
 }
