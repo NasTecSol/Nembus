@@ -12,9 +12,12 @@ import {
   ViewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpErrorResponse } from '@angular/common/http';
+import { firstValueFrom, Subscription } from 'rxjs';
+import { environment } from '../../../../../environments/environment';
+import { StoreService, StoreData } from '../../../../core/services/store.service';
+import { ZatcaService, ZatcaDeviceItem } from '../../../../core/services/zatca.service';
 import { ComplianceChartComponent } from '../../dashboard/compliance-chart.component';
-import { ComplianceKpiComponent } from '../../dashboard/compliance-kpi.component';
 import { ZatcaDashboardService } from '../../dashboard/zatca-dashboard.service';
 import { DocumentsLoadProgress } from '../../dashboard/zatca-dashboard.documents';
 import {
@@ -32,6 +35,14 @@ import {
   WorklistFilter,
 } from '../../dashboard/zatca-dashboard.models';
 
+export interface StoreItem {
+  id: number;
+  name: string;
+  code?: string;
+  store_type?: string;
+  [key: string]: any;
+}
+
 @Component({
   selector: 'app-zatca-dashboard',
   standalone: true,
@@ -39,17 +50,27 @@ import {
     CommonModule,
     FormsModule,
     ComplianceChartComponent,
-    ComplianceKpiComponent,
   ],
   templateUrl: './zatca-dashboard.component.html',
   styleUrl: './zatca-dashboard.component.scss',
 })
 export class ZatcaDashboardComponent implements OnInit, OnDestroy {
   private readonly service = inject(ZatcaDashboardService);
+  private readonly storeService = inject(StoreService);
+  private readonly zatcaService = inject(ZatcaService);
+  private readonly http = inject(HttpClient);
   private readonly zone = inject(NgZone);
+  private storeSub?: Subscription;
   @ViewChild('invoiceDialog') invoiceDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('worklist') worklist?: ElementRef<HTMLElement>;
   readonly development = isDevMode();
+  readonly stores = signal<StoreItem[]>([]);
+  readonly isLoadingStores = signal<boolean>(false);
+  readonly selectedStoreId = signal<number | null>(null);
+  readonly currentStore = signal<StoreData | null>(null);
+  readonly devices = signal<ZatcaDeviceItem[]>([]);
+  readonly isLoadingDevices = signal<boolean>(false);
+  readonly loadDevicesError = signal<string>('');
   readonly loading = signal(true);
   readonly error = signal('');
   readonly loadProgress = signal<DocumentsLoadProgress | null>(null);
@@ -143,7 +164,136 @@ export class ZatcaDashboardComponent implements OnInit, OnDestroy {
       attributeFilter: ['class', 'data-theme'],
     });
     this.timer = setInterval(() => this.now.set(Date.now()), 60_000);
+
+    // Fetch dynamic store list for dropdown (matching failed-pending and submission-history screens)
+    void this.loadStores();
+
+    // Initialize current store from StoreService / localStorage
+    const initialStore = this.storeService.getCurrentStore();
+    if (initialStore && initialStore.id && String(initialStore.id) !== 'all' && Number(initialStore.id) > 0) {
+      this.currentStore.set(initialStore);
+      this.selectedStoreId.set(Number(initialStore.id));
+      this.filters.update((f) => ({ ...f, branchId: String(initialStore.id) }));
+    } else {
+      const storedId = localStorage.getItem('store_id');
+      if (storedId && storedId !== 'all' && Number(storedId) > 0) {
+        this.selectedStoreId.set(Number(storedId));
+        this.filters.update((f) => ({ ...f, branchId: storedId }));
+      } else {
+        this.selectedStoreId.set(null);
+        this.filters.update((f) => ({ ...f, branchId: '' }));
+      }
+    }
+
+    // Subscribe to header store selector changes
+    this.storeSub = this.storeService.storeData$.subscribe((store) => {
+      if (!this.destroyed) {
+        this.currentStore.set(store);
+        const storeId =
+          store?.id && String(store.id) !== 'all' && Number(store.id) > 0
+            ? Number(store.id)
+            : null;
+        this.selectedStoreId.set(storeId);
+        const strId = storeId ? String(storeId) : '';
+        const previousId = this.filters().branchId;
+        if (previousId !== strId) {
+          this.filters.update((f) => ({ ...f, branchId: strId }));
+          this.worklistPage.set(1);
+          this.closeDetails();
+          void this.refresh();
+          void this.loadZatcaDevices();
+        }
+      }
+    });
+
     void this.refresh();
+  }
+
+  public async loadStores(): Promise<void> {
+    this.isLoadingStores.set(true);
+    try {
+      const url = `${environment.baseUrl}/api/stores`;
+      const token = localStorage.getItem('token');
+      const tenantId =
+        localStorage.getItem('last_cloned_tenant') ||
+        localStorage.getItem('tenantId') ||
+        'qitaf';
+
+      const headers = new HttpHeaders({
+        'Content-Type': 'application/json',
+        'x-tenant-id': tenantId,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      });
+
+      const res = await firstValueFrom(this.http.get<any>(url, { headers }));
+
+      let storeList: StoreItem[] = [];
+      if (res && res.statusCode === 200 && Array.isArray(res.data)) {
+        storeList = res.data;
+      } else if (Array.isArray(res)) {
+        storeList = res;
+      } else if (res && Array.isArray(res.data)) {
+        storeList = res.data;
+      }
+
+      this.stores.set(storeList || []);
+      void this.loadZatcaDevices();
+    } catch (err) {
+      console.error('Error loading stores in zatca dashboard:', err);
+      this.stores.set([]);
+    } finally {
+      this.isLoadingStores.set(false);
+    }
+  }
+
+  public async loadZatcaDevices(): Promise<void> {
+    this.isLoadingDevices.set(true);
+    this.loadDevicesError.set('');
+    try {
+      const selectedStore = this.selectedStoreId();
+      let deviceList: ZatcaDeviceItem[] = [];
+
+      if (selectedStore !== null && selectedStore > 0) {
+        deviceList = await this.zatcaService.getDevices(selectedStore);
+      } else {
+        const storeList = this.stores();
+        if (storeList.length > 0) {
+          const promises = storeList.map((s) => this.zatcaService.getDevices(s.id));
+          const results = await Promise.allSettled(promises);
+          for (const res of results) {
+            if (res.status === 'fulfilled' && Array.isArray(res.value)) {
+              deviceList.push(...res.value);
+            }
+          }
+        }
+      }
+
+      this.devices.set(deviceList);
+    } catch (err) {
+      console.error('Error loading registered ZATCA devices:', err);
+      this.loadDevicesError.set('Failed to load registered ZATCA devices');
+      this.devices.set([]);
+    } finally {
+      this.isLoadingDevices.set(false);
+    }
+  }
+
+  getStoreName(storeId?: number | null): string {
+    if (!storeId) return 'All Stores';
+    const s = this.stores().find((item) => item.id === storeId);
+    return s?.name || `Store #${storeId}`;
+  }
+
+  public onStoreChange(event: Event): void {
+    const val = (event.target as HTMLSelectElement).value;
+    const storeId = val ? Number(val) : null;
+    this.selectedStoreId.set(storeId);
+    const branchId = storeId ? String(storeId) : '';
+    this.filters.update((f) => ({ ...f, branchId }));
+    this.worklistPage.set(1);
+    this.closeDetails();
+    void this.refresh();
+    void this.loadZatcaDevices();
   }
 
   async refresh(): Promise<void> {
@@ -153,6 +303,11 @@ export class ZatcaDashboardComponent implements OnInit, OnDestroy {
     this.loadProgress.set(null);
     this.closeDetails();
     try {
+      const branchVal = this.filters().branchId;
+      const storeIdNum =
+        branchVal && branchVal !== 'all' && Number(branchVal) > 0
+          ? Number(branchVal)
+          : undefined;
       const snapshot = this.preview()
         ? (
             await import('../../dashboard/zatca-dashboard.mock')
@@ -164,6 +319,7 @@ export class ZatcaDashboardComponent implements OnInit, OnDestroy {
                 this.loadProgress.set(progress);
             },
             () => request === this.requestId && !this.destroyed,
+            Number.isFinite(storeIdNum) ? storeIdNum : undefined,
           );
       if (request !== this.requestId || this.destroyed) return;
       this.snapshot.set(snapshot);
@@ -203,10 +359,49 @@ export class ZatcaDashboardComponent implements OnInit, OnDestroy {
     this.filters.set(next);
     void this.refresh();
   }
-  changeBranch(branchId: string): void {
-    this.filters.update((f) => ({ ...f, branchId }));
+  resetFilters(): void {
+    const today = saudiDate(Date.now());
+    const monthStart = `${today.slice(0, 7)}-01`;
+    this.draftFrom = monthStart;
+    this.draftTo = today;
+    this.filterError.set('');
+    this.selectedStoreId.set(null);
+    this.filters.set({
+      from: monthStart,
+      to: today,
+      branchId: '',
+      invoiceType: 'ALL',
+    });
     this.worklistPage.set(1);
     this.closeDetails();
+    void this.refresh();
+    void this.loadZatcaDevices();
+  }
+  changeBranch(branchId: string): void {
+    if (this.filters().branchId !== branchId) {
+      this.filters.update((f) => ({ ...f, branchId }));
+      this.worklistPage.set(1);
+      this.closeDetails();
+      void this.refresh();
+    }
+  }
+  setAllStores(): void {
+    if (this.filters().branchId !== '') {
+      this.filters.update((f) => ({ ...f, branchId: '' }));
+      this.worklistPage.set(1);
+      this.closeDetails();
+      void this.refresh();
+    }
+  }
+  selectCurrentStore(): void {
+    const store = this.currentStore() || this.storeService.getCurrentStore();
+    const storeId = store?.id && String(store.id) !== 'all' ? String(store.id) : '';
+    if (storeId && this.filters().branchId !== storeId) {
+      this.filters.update((f) => ({ ...f, branchId: storeId }));
+      this.worklistPage.set(1);
+      this.closeDetails();
+      void this.refresh();
+    }
   }
   changeType(invoiceType: DashboardFilters['invoiceType']): void {
     this.filters.update((f) => ({ ...f, invoiceType }));
@@ -244,7 +439,16 @@ export class ZatcaDashboardComponent implements OnInit, OnDestroy {
     this.selectedInvoice.set(null);
   }
   branchName(id: string): string {
-    return this.snapshot()?.branches.find((b) => b.id === id)?.name || id;
+    if (!id || id === 'all') return 'All stores';
+    const found = this.stores().find((s) => String(s.id) === id);
+    if (found) return found.name;
+    if (this.currentStore() && String(this.currentStore()?.id) === id) {
+      return this.currentStore()!.name;
+    }
+    return (
+      this.snapshot()?.branches.find((b) => b.id === id)?.name ||
+      `Store #${id}`
+    );
   }
   count(value: number | undefined): string {
     return value === undefined ? '—' : value.toLocaleString('en-SA');
@@ -311,6 +515,7 @@ export class ZatcaDashboardComponent implements OnInit, OnDestroy {
     this.destroyed = true;
     this.requestId++;
     this.observer?.disconnect();
+    this.storeSub?.unsubscribe();
     if (this.timer) clearInterval(this.timer);
   }
 }
