@@ -24,11 +24,21 @@ export async function fetchAllDocuments(
   fetchPage: FetchDocumentsPage,
   progress: (value: DocumentsLoadProgress) => void = () => {},
   isCurrent: () => boolean = () => true,
+  storeId?: number,
 ): Promise<ZatcaDocumentItem[]> {
   const documents = new Map<number, ZatcaDocumentItem>();
   for (let page = 1; page <= 5000; page++) {
     if (!isCurrent()) throw new Error('Document loading cancelled.');
-    const response = await fetchPage({ page, limit: 100 });
+    const query: ZatcaDocumentsQuery = { page, limit: 100 };
+    if (
+      storeId !== undefined &&
+      storeId !== null &&
+      Number.isFinite(storeId) &&
+      storeId > 0
+    ) {
+      query.store_id = storeId;
+    }
+    const response = await fetchPage(query);
     if (!isCurrent()) throw new Error('Document loading cancelled.');
     const data = response?.data;
     if (

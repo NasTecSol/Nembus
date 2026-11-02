@@ -76,6 +76,24 @@ describe('ZATCA documents dashboard integration', () => {
       total: 3,
     });
   });
+  it('forwards store_id in pagination queries when provided', async () => {
+    const fetchPage = jasmine
+      .createSpy('fetchPage')
+      .and.callFake(async (query: { page: number; store_id?: number }) =>
+        page(1, [document(1, 'reported', { store_id: 42 })], 1, 1),
+      );
+    const records = await fetchAllDocuments(
+      fetchPage,
+      undefined,
+      undefined,
+      42,
+    );
+    expect(fetchPage.calls.allArgs()).toEqual([
+      [{ page: 1, limit: 100, store_id: 42 }],
+    ]);
+    expect(records.length).toBe(1);
+    expect(records[0].store_id).toBe(42);
+  });
   it('accepts an empty listing', async () => {
     expect(await fetchAllDocuments(async () => page(1, [], 0, 0))).toEqual([]);
   });
