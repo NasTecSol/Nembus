@@ -95,6 +95,21 @@ export class UserDetailsComponent implements OnInit, OnChanges {
   hasUpdatePermission = false;
   hasResetPasswordPermission = false;
 
+  // Fingerprint enrollment state
+  showBiometricModal = false;
+  readerStatus: BiometricReaderStatus | null = null;
+  enrolledTemplates: BiometricTemplateMeta[] = [];
+  fingersList: FingerOption[] = NIST_FINGERS;
+  selectedFingerIndex = 2;
+  collectedScans: string[] = [];
+  collectedQualities: number[] = [];
+  lastPreviewImageBase64 = '';
+  isCapturingScan = false;
+  isSubmittingEnrollment = false;
+  biometricStatusText = '';
+  biometricErrorText = '';
+  readonly requiredScans = 4;
+
   constructor(
     private http: HttpClient,
     private toasty: ToastyService,
@@ -183,6 +198,7 @@ export class UserDetailsComponent implements OnInit, OnChanges {
   }
 
   isFingerEnrolled(fingerIndex: number): boolean {
+
     return this.enrolledTemplates.some(
       (t) => t.finger_index === fingerIndex && t.is_active
     );
@@ -192,6 +208,7 @@ export class UserDetailsComponent implements OnInit, OnChanges {
     return this.enrolledTemplates.find(
       (t) => t.finger_index === fingerIndex && t.is_active
     );
+
   }
 
   getFingerName(fingerIndex: number): string {
@@ -285,30 +302,21 @@ this.openBiometricModal
       this.isSubmittingEnrollment = true;
       this.biometricStatusText =
         'Saving consolidated template and checking organization-wide duplicates...';
-
       const avgQuality = Math.round(
         this.collectedQualities.reduce((a, b) => a + b, 0) /
           (this.collectedQualities.length || 1)
       );
 
+
       await this.biometricService.enrollFinger(this.user.id, this.selectedFingerIndex, {
         fmdBase64: consolidatedFmd,
         qualityScore: avgQuality,
         readerSerial,
-      });
-
-      this.toasty.success(
-        `${this.getFingerName(this.selectedFingerIndex)} enrolled successfully!`
-      );
-      this.biometricStatusText = `${this.getFingerName(this.selectedFingerIndex)} enrolled and synced!`;
-      await this.loadEnrolledBiometrics();
-    } catch (err: unknown) {
-      const serverMsg =
-        (err as { error?: { message?: string } })?.error?.message ||
         (err instanceof Error ? err.message : null) ||
         'Fingerprint enrollment failed.';
       this.biometricErrorText = serverMsg;
       this.toasty.error(serverMsg);
+
     } finally {
       this.isCapturingScan = false;
       this.isSubmittingEnrollment = false;
@@ -322,10 +330,12 @@ this.openBiometricModal
       await this.biometricService.deleteUserBiometric(this.user.id, fingerIndex);
       this.toasty.success(`${this.getFingerName(fingerIndex)} removed.`);
       await this.loadEnrolledBiometrics();
+
     } catch (err: any) {
       this.toasty.error(err?.error?.message || 'Failed to delete fingerprint template.');
     }
   }
+
   openUpdatePasswordModal(): void {
     this.newPassword = '';
     this.confirmPassword = '';

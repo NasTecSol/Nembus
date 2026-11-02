@@ -154,6 +154,10 @@ export class SignInComponent implements OnInit {
 
   async onBiometricLogin(): Promise<void> {
     if (this.isScanningBiometric || this.isLoggingIn) return;
+    if (!this.selectedTenant) {
+      this.errorMsg = 'Select an organization before using fingerprint sign-in.';
+      return;
+    }
     this.isScanningBiometric = true;
     this.errorMsg = '';
     this.biometricStatus = 'Checking fingerprint reader...';
