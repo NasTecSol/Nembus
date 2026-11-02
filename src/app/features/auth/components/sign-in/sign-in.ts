@@ -33,6 +33,16 @@ export class SignInComponent implements OnInit {
   public isLoggingIn = false;
   public isScanningBiometric = false;
   public biometricStatus = "";
+  public biometricStage: 'reader' | 'capture' | 'verify' | '' = '';
+
+  get biometricProgress(): number {
+    switch (this.biometricStage) {
+      case 'reader': return 25;
+      case 'capture': return 60;
+      case 'verify': return 88;
+      default: return 0;
+    }
+  }
 
   constructor(
     private authService: AuthService,
@@ -159,16 +169,19 @@ export class SignInComponent implements OnInit {
       return;
     }
     this.isScanningBiometric = true;
+    this.biometricStage = 'reader';
     this.errorMsg = '';
     this.biometricStatus = 'Checking fingerprint reader...';
     try {
       const reader = await this.biometricService.getReaderStatus();
       if (!reader.connected) throw new Error(reader.error || 'Fingerprint reader not available.');
+      this.biometricStage = 'capture';
       this.biometricStatus = 'Place your finger on the scanner...';
       const capture = await this.biometricService.captureScan(15000);
       if (!capture.success || !capture.fmd_base64) {
         throw new Error(capture.message || 'Fingerprint capture failed.');
       }
+      this.biometricStage = 'verify';
       this.biometricStatus = 'Verifying fingerprint...';
       const result = await this.biometricService.loginWithBiometric(
         capture.fmd_base64,
@@ -194,6 +207,7 @@ export class SignInComponent implements OnInit {
     } finally {
       this.isScanningBiometric = false;
       this.biometricStatus = '';
+      this.biometricStage = '';
     }
   }
 }
