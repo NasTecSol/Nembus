@@ -1,82 +1,15 @@
 <section class="animate-fade-in">
   <div class="container px-3 py-1">
-    <!-- Page Title -->
-    <div class="mb-3">
+    <!-- Page Header: Title and Add User Button -->
+    <div class="mb-3 flex items-center justify-between">
       <h2>{{ "USER_ROLES.TITLE" | translate }}</h2>
-    </div>
-
-    <!-- Tabs and Add User Button -->
-    <div class="flex-responsive mb-3 gap-3">
-      <!-- Role Tab Buttons -->
-      <div class="tabs-container"
-  role="tablist"
->
-  <!-- Visible Tabs -->
-  <button
-    *ngFor="let tab of visibleRoleTabs"
-    (click)="setActiveTab(tab)"
-    class="btn-tab"
-    [ngClass]="{
-      'btn-tab-active': roleActiveTab === tab,
-      'btn-tab-not-active': roleActiveTab !== tab
-    }"
-  >
-    {{ roleTabTranslateMap[tab] | translate }}
-  </button>
-
-  <!-- More Dropdown -->
-  <div class="relative" *ngIf="moreRoleTabs.length > 0">
-
-    <button
-      type="button"
-      class="btn-tab flex items-center gap-1"
-      [ngClass]="{
-        'btn-tab-active': showMoreMenu,
-        'btn-tab-not-active': !showMoreMenu
-      }"
-      (click)="showMoreMenu = !showMoreMenu"
-    >
-      {{ "USER_ROLES.MORE" | translate }}
-      <svg
-        class="w-4 h-4"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          d="M19 9l-7 7-7-7"
-        />
-      </svg>
-    </button>
-
-    <div
-      *ngIf="showMoreMenu"
-      class="absolute left-0 mt-2 w-56 bg-white border border-gray-200 rounded-lg shadow-lg z-50"
-    >
-      <button
-        *ngFor="let tab of moreRoleTabs"
-        type="button"
-        class="block w-full px-4 py-2 text-left text-sm hover:bg-gray-100 transition-colors"
-        (click)="setActiveTab(tab); showMoreMenu = false"
-      >
-        {{ roleTabTranslateMap[tab] | translate }}
-      </button>
-    </div>
-
-  </div>
-</div>
 
       <!-- Add User Button -->
-      <div class="px-3 text-lg text-white" *ngIf="hasManagePermission">
-        <div class="flex justify-end">
-          <button (click)="navigateToAddUser()" class="btn-submit" role="tab">
-            <i class="fa fa-circle-plus plus-icon"></i>
-            {{ "USER_ROLES.ADD_NEW_USER" | translate }}
-          </button>
-        </div>
+      <div *ngIf="hasManagePermission">
+        <button (click)="navigateToAddUser()" class="btn-submit" role="tab">
+          <i class="fa fa-circle-plus plus-icon"></i>
+          {{ "USER_ROLES.ADD_NEW_USER" | translate }}
+        </button>
       </div>
     </div>
 
@@ -86,6 +19,65 @@
     >
       <!-- User Table Section -->
       <div class="dashboard-card border-0 bg-white shadow-none md:col-span-2">
+        <!-- Search & Role Filter Toolbar -->
+        <div class="mb-3 flex flex-col gap-2 sm:flex-row">
+          <!-- Search Input -->
+          <div class="relative flex-1">
+            <i class="fa fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-light"></i>
+            <input
+              type="text"
+              name="searchUsers"
+              autocomplete="off"
+              [(ngModel)]="searchQuery"
+              (ngModelChange)="onSearchChange($event)"
+              [placeholder]="'USER_ROLES.SEARCH_USERS_PLACEHOLDER' | translate"
+              class="h-10 w-full rounded-lg border border-white-light bg-gray-light3 pl-9 pr-8 text-sm text-dark-bold outline-none transition-colors placeholder:text-gray-light focus:border-selectedobj"
+            />
+            <button
+              *ngIf="searchQuery"
+              type="button"
+              (click)="clearSearch()"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1"
+              aria-label="Clear search"
+            >
+              <i class="fa fa-times text-xs"></i>
+            </button>
+          </div>
+
+          <!-- Role Dropdown Selector -->
+          <div class="relative w-full sm:w-44">
+            <select
+              id="role-select"
+              [(ngModel)]="selectedRoleId"
+              (ngModelChange)="onRoleChange($event)"
+              class="h-10 w-full appearance-none rounded-lg border border-white-light bg-gray-light3 px-3 pr-8 text-sm font-medium text-dark-bold outline-none transition-colors focus:border-selectedobj cursor-pointer"
+            >
+              <option value="ALL">{{ "USER_ROLES.ALL" | translate }} ({{ "USER_ROLES.ROLE" | translate }})</option>
+              <option *ngFor="let role of roles" [value]="role.id">
+                {{ (roleTabTranslateMap[role.name] ? (roleTabTranslateMap[role.name] | translate) : role.name) }}
+              </option>
+            </select>
+            <div class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Role Filter Tab with Cross Sign -->
+        <div *ngIf="selectedRoleId !== 'ALL'" class="mb-3 flex items-center gap-2">
+          <button
+            type="button"
+            (click)="clearRoleFilter()"
+            class="btn-tab btn-tab-active inline-flex items-center gap-2 !h-8 !px-3 !py-0 !text-xs font-semibold cursor-pointer shadow-xs hover:opacity-90 transition-opacity"
+            [title]="'USER_ROLES.ALL' | translate"
+          >
+            <span>{{ (getSelectedRoleName() | translate) || getSelectedRoleName() }}</span>
+            <i class="fa fa-times text-xs text-white"></i>
+          </button>
+        </div>
+
         <div class="overflow-x-auto">
           <table class="data-table">
             <thead>
@@ -120,6 +112,11 @@
                   </label>
                 </td>
               </tr>
+              <tr *ngIf="users.length === 0">
+                <td colspan="4" class="text-center py-6 text-gray-400 text-sm">
+                  {{ isSearching ? ('USER_ROLES.SEARCHING' | translate) : ('USER_ROLES.NO_USERS_FOUND' | translate) }}
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -147,6 +144,7 @@
           <user-details [userId]="selectedUser?.id ?? null" 
           (userDeleted)="refreshUsers()"
           (userUpdated)="refreshUsers()"
+          (roleLoaded)="onUserRoleLoaded($event)"
           ></user-details>
         </ng-container>
         <ng-container *ngIf="formActiveTab === 'Permissions'">
@@ -160,6 +158,9 @@
         </ng-container>
         <ng-container *ngIf="formActiveTab === 'Employees'">
           <employees></employees>
+        </ng-container>
+        <ng-container *ngIf="formActiveTab === 'Stores'">
+          <user-stores [userId]="selectedUser?.id ?? null"></user-stores>
         </ng-container>
       </div>
     </div>

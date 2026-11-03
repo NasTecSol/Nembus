@@ -150,12 +150,15 @@
            [ngClass]="readerStatus?.connected ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'">
         <div class="flex items-center gap-2.5 text-xs font-semibold">
           <i class="fa" [ngClass]="readerStatus?.connected ? 'fa-check-circle text-emerald-600' : 'fa-exclamation-triangle text-amber-600'"></i>
-          <span *ngIf="readerStatus?.connected">
-            DigitalPersona Reader Ready ({{ readerStatus?.device || 'Connected' }})
-          </span>
-          <span *ngIf="!readerStatus?.connected">
-            {{ readerStatus?.error || 'DigitalPersona USB reader not detected on 127.0.0.1:5050' }}
-          </span>
+          @if (readerStatus && readerStatus.connected) {
+            <span>
+              DigitalPersona Reader Ready ({{ readerStatus.device || 'Connected' }})
+            </span>
+          } @else {
+            <span>
+              {{ readerStatus?.error || 'DigitalPersona USB reader not detected on 127.0.0.1:5050' }}
+            </span>
+          }
         </div>
         <button type="button" (click)="refreshReaderStatus()" class="px-2.5 py-1 rounded-md bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">
           Refresh Scanner
@@ -343,7 +346,7 @@
           {{ "USER_ROLES.NEW_PASSWORD" | translate }}
         </label>
         <div class="relative">
-          <input [type]="showPassword ? 'text' : 'password'" [(ngModel)]="newPassword" class="input-style w-full pr-10" placeholder="********" />
+          <input [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" [(ngModel)]="newPassword" class="input-style w-full pr-10" placeholder="********" />
           <button type="button" class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700" (click)="togglePasswordVisibility()">
             <i class="fa" [ngClass]="showPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
           </button>
@@ -354,7 +357,7 @@
           {{ "USER_ROLES.CONFIRM_PASSWORD" | translate }}
         </label>
         <div class="relative">
-          <input [type]="showConfirmPassword ? 'text' : 'password'" [(ngModel)]="confirmPassword" class="input-style w-full pr-10" placeholder="********" />
+          <input [type]="showConfirmPassword ? 'text' : 'password'" autocomplete="new-password" [(ngModel)]="confirmPassword" class="input-style w-full pr-10" placeholder="********" />
           <button type="button" class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700" (click)="toggleConfirmPasswordVisibility()">
             <i class="fa" [ngClass]="showConfirmPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
           </button>

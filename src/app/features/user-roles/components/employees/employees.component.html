@@ -1,6 +1,7 @@
 <div class="mt-4 grid grid-cols-1">
   <div class="flex justify-end">
-    <button (click)="openModal()" class="btn-add min-h-11">
+    <!-- Create Employee button disabled -->
+    <button disabled [disabled]="true" class="btn-add min-h-11 opacity-50 cursor-not-allowed">
       <i class="fa fa-plus-circle plus-icon"></i>
       {{ "USER_ROLES.CREATE_EMPLOYEE" | translate }}
     </button>
@@ -22,6 +23,11 @@
           <td>{{ item.name }}</td>
           <td>{{ item.role }}</td>
           <td>{{ item.counterId }}</td>
+        </tr>
+        <tr *ngIf="tableData.length === 0">
+          <td colspan="4" class="text-center py-8 text-gray-400 text-sm">
+            {{ "COMMON.NO_DATA" | translate }}
+          </td>
         </tr>
       </tbody>
     </table>
