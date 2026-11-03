@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, OnInit, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -16,6 +16,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { StoreService } from '../../../../core/services/store.service';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { HeaderService } from '../../../../core/services/header.service';
+import { countries } from '../../../../utils/country-codes';
 
 @Component({
     selector: 'app-add-customer',
@@ -35,6 +36,11 @@ export class AddCustomerComponent implements OnInit {
     public isLoading: boolean = false;         // cart creation loading
     public isCustomersLoading: boolean = false; // customer list loading
     public isGuestLoading: boolean = false;
+    public readonly countries = countries;
+    public selectedPhoneCountry = countries.find(country => country.code === 'PK') || countries[0];
+    public countrySearchTerm = '';
+    public isCountrySelectorOpen = false;
+    public guestPhoneNumber = '';
 
     public searchTerm: string = '';
     public customersList: Customer[] = [];
@@ -120,11 +126,53 @@ export class AddCustomerComponent implements OnInit {
         this.showCustomers = false;
         this.isAddCustomer = false;
         this.guestForm = { name: '', phone: '', email: '', address: '' };
+        this.guestPhoneNumber = '';
+        this.countrySearchTerm = '';
+        this.isCountrySelectorOpen = false;
     }
 
     cancelGuestForm() {
         this.showGuestForm = false;
         this.showCustomers = true;
+        this.isCountrySelectorOpen = false;
+    }
+
+    get filteredPhoneCountries() {
+        const term = this.countrySearchTerm.trim().toLowerCase();
+        if (!term) return this.countries;
+        return this.countries.filter(country =>
+            country.name.toLowerCase().includes(term) ||
+            country.code.toLowerCase().includes(term) ||
+            country.dial_code.includes(term)
+        );
+    }
+
+    get maxGuestPhoneDigits(): number {
+        return Math.max(1, 15 - this.selectedPhoneCountry.dial_code.replace(/\D/g, '').length);
+    }
+
+    onGuestPhoneChange(value: string): void {
+        this.guestPhoneNumber = value.replace(/\D/g, '').slice(0, this.maxGuestPhoneDigits);
+    }
+
+    onGuestPhoneInput(event: Event): void {
+        const input = event.target as HTMLInputElement;
+        this.onGuestPhoneChange(input.value);
+        input.value = this.guestPhoneNumber;
+    }
+
+    selectPhoneCountry(country: typeof countries[number]): void {
+        this.selectedPhoneCountry = country;
+        this.isCountrySelectorOpen = false;
+        this.countrySearchTerm = '';
+    }
+
+    @HostListener('document:click', ['$event'])
+    closePhoneCountrySelectorOnOutsideClick(event: MouseEvent): void {
+        const target = event.target;
+        if (target instanceof Element && !target.closest('.phone-country-selector')) {
+            this.isCountrySelectorOpen = false;
+        }
     }
 
     /**
@@ -147,6 +195,12 @@ export class AddCustomerComponent implements OnInit {
 
         this.isGuestLoading = true;
         try {
+            const localPhone = this.guestPhoneNumber.trim().replace(/[\s()-]/g, '');
+            this.guestForm.phone = localPhone
+                ? (localPhone.startsWith('+')
+                    ? localPhone
+                    : `${this.selectedPhoneCountry.dial_code}${localPhone.replace(/^0+/, '')}`)
+                : '';
             // 1. Create guest customer via API
             const guest = await this.customerService.createGuestCustomer(
                 this.guestForm.name.trim(),
