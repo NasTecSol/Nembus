@@ -57,6 +57,7 @@ export class UserDetailsComponent implements OnInit, OnChanges {
   @Input() userId: number | null = null;
   @Output() userDeleted = new EventEmitter<void>();
   @Output() userUpdated = new EventEmitter<void>();
+  @Output() roleLoaded = new EventEmitter<string>();
 
   public user: UserDetails | null = null;
   public roleName: string = '';
@@ -394,6 +395,7 @@ this.openBiometricModal
         this.user = user;
 
         this.roleName = user.roles[0]?.name ?? '';
+        this.roleLoaded.emit(this.roleName);
         
         try {
           if (user.metadata) {
