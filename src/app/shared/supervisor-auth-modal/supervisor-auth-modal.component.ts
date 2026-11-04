@@ -158,8 +158,14 @@ export class SupervisorAuthModalComponent {
       })();
 
       const cashierId = parseInt(localStorage.getItem('cashier_id') || decoded?.user_id || '1', 10);
-      const tenantId = localStorage.getItem('tenant_id') || localStorage.getItem('x-tenant-id') || decoded?.tenant_id || '1';
+      // Tenant header expects the selected tenant slug (for example "qitaf"),
+      // not the numeric organization_id claim from the user's JWT.
+      const tenantId = localStorage.getItem('last_cloned_tenant') || localStorage.getItem('tenantId');
       const token = localStorage.getItem('token') || '';
+
+      if (!tenantId) {
+        throw new Error('The active organization is missing. Select your organization again and retry.');
+      }
 
       const targetPermissionCode = this.permissionCode || 'pos:void_transactions';
       const targetSupervisorLogin = (this.supervisorLogin && this.supervisorLogin.trim()) ? this.supervisorLogin.trim() : 'supervisor_jane';
