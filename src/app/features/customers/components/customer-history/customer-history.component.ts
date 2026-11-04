@@ -181,6 +181,10 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
   pageSize: number = 10;
   pageSizeOptions: number[] = [5, 10, 20, 50];
 
+  // API Fetch limit for transactions
+  transactionLimit: number = 20;
+  readonly transactionLimitOptions: number[] = [20, 50, 100];
+
   private readonly apiUrl = environment.baseUrl;
 
   constructor(
@@ -418,7 +422,7 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
       },
     ];
 
-    return this.getCustomerTransactions(customerId)
+    return this.getCustomerTransactions(customerId, 1, this.transactionLimit)
       .then(async (txns: PosTransaction[]) => {
         if (this.selectedCustomer?.id !== customerId) return;
 
@@ -437,8 +441,14 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
       });
   }
 
-  async getCustomerTransactions(customerId: number): Promise<PosTransaction[]> {
-    const url = `${this.apiUrl}/api/pos/transactions/customer/${customerId}`;
+  onTransactionLimitChange(): void {
+    if (this.selectedCustomer) {
+      this.loadTransactionsForSelectedCustomer();
+    }
+  }
+
+  async getCustomerTransactions(customerId: number, page: number = 1, limit: number = this.transactionLimit): Promise<PosTransaction[]> {
+    const url = `${this.apiUrl}/api/pos/transactions/customer/${customerId}?page=${page}&limit=${limit}`;
     console.log('🔵 Fetching POS transactions for customer:', customerId, 'URL:', url);
 
     try {

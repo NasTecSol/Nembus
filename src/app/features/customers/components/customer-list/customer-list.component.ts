@@ -15,8 +15,8 @@ export interface Customer {
   email: string | null;
   phone: string | null;
   address: string | null;
-  customer_type: string;
-  price_list_id: number;
+  customer_type: string | null;
+  price_list_id: number | null;
   credit_limit: number;
   outstanding_balance: number;
   loyalty_points: number;
@@ -49,6 +49,7 @@ export class CustomerListComponent implements OnInit {
   priceLists: PriceList[] = [];
 
   readonly customerTypes = [
+    { label: 'CUSTOMERS.REGULAR',      value: 'regular'      },
     { label: 'CUSTOMERS.RETAIL',      value: 'retail'      },
     { label: 'CUSTOMERS.WHOLESALE',   value: 'wholesale'   },
     { label: 'CUSTOMERS.PROMOTIONAL', value: 'promotional' },
@@ -301,7 +302,7 @@ export class CustomerListComponent implements OnInit {
     this.filteredCustomers = this.customers.filter(customer => {
       const status        = customer.is_active ? 'active' : 'inactive';
       const matchesStatus = !this.selectedStatuses.length || this.selectedStatuses.includes(status);
-      const matchesType   = !this.selectedTypes.length   || this.selectedTypes.includes(customer.customer_type);
+      const matchesType   = !this.selectedTypes.length   || (customer.customer_type ? this.selectedTypes.includes(customer.customer_type) : false);
       return matchesStatus && matchesType;
     });
   }
@@ -388,7 +389,6 @@ export class CustomerListComponent implements OnInit {
       is_active:     customer.is_active,
     });
 
-    this.updatePriceList(customer.customer_type);
     this.originalFormValue = this.customerForm.getRawValue();
 
     this.customerForm.markAsPristine();
@@ -406,22 +406,7 @@ export class CustomerListComponent implements OnInit {
 
   selectCustomerType(type: string): void {
     this.customerForm.patchValue({ customer_type: type });
-    this.updatePriceList(type);
     this.customerForm.get('customer_type')?.markAsDirty();
-    this.customerForm.get('price_list_id')?.markAsDirty();
-  }
-
-  updatePriceList(type: string): void {
-    const lookupType = type === 'guest' ? 'retail' : type;
-    const priceList  = this.priceLists.find(p => p.price_list_type === lookupType);
-
-    if (priceList) {
-      this.customerForm.patchValue({ price_list_id: priceList.id });
-      this.selectedPriceListName = priceList.name;
-    } else {
-      this.customerForm.patchValue({ price_list_id: null });
-      this.selectedPriceListName = '';
-    }
   }
 
   
