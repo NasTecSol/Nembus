@@ -12,11 +12,12 @@ import { GeideaPaymentService, GeideaTerminalConfig } from '../../../../core/ser
 import { ZatcaService } from '../../../../core/services/zatca.service';
 import { TenantService } from '../../../../core/services/tenant.service';
 import { M2mTokenService } from '../../../../core/services/m2m-token.service';
+import { BiometricFingerprintPanelComponent } from '../../../settings/components/fingerprint-settings/biometric-fingerprint-panel.component';
 
 @Component({
     selector: 'app-setup',
     standalone: true,
-    imports: [CommonModule, FormsModule, TranslateModule],
+    imports: [CommonModule, FormsModule, TranslateModule, BiometricFingerprintPanelComponent],
     templateUrl: './setup.component.html',
 })
 export class SetupComponent implements OnInit, OnDestroy {
@@ -84,6 +85,10 @@ export class SetupComponent implements OnInit, OnDestroy {
     geideaTestStatus: 'idle' | 'testing' | 'success' | 'failed' = 'idle';
     geideaTestMessage = '';
 
+    // Stage 3: DigitalPersona fingerprint scanner
+    enableBiometric = true;
+    biometricReaderReady = false;
+
     // Stage 3 Compliance: ZATCA Phase 2 E-Invoicing
     enableZatca = false;
     organizationZatcaAllowed = false;
@@ -145,7 +150,10 @@ export class SetupComponent implements OnInit, OnDestroy {
         }
 
         // Initialize Geidea config from saved or default
-        this.geideaConfig = this.geideaService.getSettings();
+        this.enableGeidea = this.geideaService.isEnabled();
+        if (this.enableGeidea) {
+            this.geideaConfig = { ...this.geideaService.getSettings(), enabled: true };
+        }
 
         // Register Wails clone progress event listener
         this.initWailsEvents();
@@ -635,19 +643,25 @@ export class SetupComponent implements OnInit, OnDestroy {
         this.geideaTestMessage = 'Testing physical connection to terminal...';
 
         try {
-            await this.geideaService.configure(this.geideaConfig);
-            const isAlive = await this.geideaService.testConnection();
+            await this.geideaService.configure({ ...this.geideaConfig, enabled: true });
+            const probe = await this.geideaService.testConnection();
 
-            if (isAlive) {
-                this.geideaTestStatus = 'success';
-                this.geideaTestMessage = 'Terminal connection established (Online & Ready)';
-            } else {
-                this.geideaTestStatus = 'failed';
-                this.geideaTestMessage = 'Connection failed. Verify IP, port, or serial cable.';
+            if (probe.terminal_id) {
+                this.geideaConfig.terminal_id = probe.terminal_id;
             }
+            if (probe.merchant_id) {
+                this.geideaConfig.merchant_id = probe.merchant_id;
+            }
+
+            this.geideaTestStatus = 'success';
+            let msg = probe.message || 'Terminal connection established (Online & Ready)';
+            if (probe.merchant_info) {
+                msg += ` — ${probe.merchant_info}`;
+            }
+            this.geideaTestMessage = msg;
         } catch (err: any) {
             this.geideaTestStatus = 'failed';
-            this.geideaTestMessage = 'Error: ' + (err?.message || err);
+            this.geideaTestMessage = err?.message || String(err);
         }
     }
 
@@ -703,10 +717,19 @@ export class SetupComponent implements OnInit, OnDestroy {
         }
     }
 
+    onBiometricReadiness(ready: boolean) {
+        this.biometricReaderReady = ready;
+    }
+
     // Save Complete Device Setup
     async saveDeviceSetup() {
         if (this.enableZatca && this.zatcaStatus !== 'success') {
             this.statusMessage = 'Complete ZATCA onboarding on this POS, or switch ZATCA off before finishing setup.';
+            return;
+        }
+        if (this.enableBiometric && !this.biometricReaderReady) {
+            this.statusMessage =
+                'Fingerprint scanner is not ready. Install drivers, run a test scan, or turn off fingerprint sign-in to continue with PIN only.';
             return;
         }
         if (!this.selectedStore || !this.selectedTerminal || this.loadingZatcaPolicy || this.checkingZatcaDevice || this.zatcaStatus === 'onboarding') return;
@@ -715,8 +738,15 @@ export class SetupComponent implements OnInit, OnDestroy {
 
         // 1. Save Geidea Settings
         if (this.enableGeidea) {
-            await this.geideaService.saveSettings(this.geideaConfig);
+            await this.geideaService.saveSettings({ ...this.geideaConfig, enabled: true });
+        } else {
+            await this.geideaService.saveDisabled();
         }
+
+        localStorage.setItem(
+            'biometric_settings',
+            JSON.stringify({ enabled: this.enableBiometric })
+        );
 
         // 2. Save ZATCA Device Settings if onboarded
         if (this.enableZatca && this.zatcaResult) {

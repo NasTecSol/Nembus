@@ -168,17 +168,19 @@ export class AddTerminalComponent implements OnInit, OnDestroy {
         baud_rate: Number(this.eftBaudRate),
         terminal_id: this.eftTid,
         merchant_id: this.eftMid,
-        timeout_seconds: 5
+        timeout_seconds: 5,
+        enabled: true
       });
 
-      const isOnline = await this.geideaService.testConnection();
-      if (isOnline) {
-        this.connectionStatus = 'connected';
-        this.toastyService.success('Geidea Terminal Connected Successfully! الجهاز متصل وجاهز للعمل');
-      } else {
-        this.connectionStatus = 'disconnected';
-        this.toastyService.error('Cannot reach terminal. Check network IP or serial COM cable.');
+      const probe = await this.geideaService.testConnection();
+      if (probe.terminal_id) {
+        this.eftTid = probe.terminal_id;
       }
+      if (probe.merchant_id) {
+        this.eftMid = probe.merchant_id;
+      }
+      this.connectionStatus = 'connected';
+      this.toastyService.success(probe.message || 'Geidea Terminal Connected Successfully! الجهاز متصل وجاهز للعمل');
     } catch (err: any) {
       this.connectionStatus = 'disconnected';
       this.toastyService.error('Connection test failed: ' + (err.message || err));

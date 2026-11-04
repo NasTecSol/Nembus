@@ -357,7 +357,38 @@
                     </div>
                 </div>
 
-                <!-- 3. ZATCA Phase 2 E-Invoicing Card -->
+                <!-- 3. Fingerprint scanner (DigitalPersona) -->
+                <div class="border border-gray-200 rounded-xl overflow-hidden bg-white shadow-sm">
+                    <div class="p-4 bg-gray-50/80 border-b border-gray-200 flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-cyan-100 text-cyan-800 flex items-center justify-center text-sm font-bold">
+                                <i class="fas fa-fingerprint"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-bold text-gray-900">Fingerprint scanner (cashier sign-in)</h3>
+                                <p class="text-[11px] text-gray-500">Install drivers, verify USB reader, and test capture before go-live</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" [(ngModel)]="enableBiometric" class="sr-only peer">
+                            <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-600"></div>
+                        </label>
+                    </div>
+                    <div *ngIf="enableBiometric" class="p-4 animate-fadeIn">
+                        <app-biometric-fingerprint-panel
+                            [autoRefreshMs]="8000"
+                            (readinessChange)="onBiometricReadiness($event)"
+                        ></app-biometric-fingerprint-panel>
+                        <p *ngIf="!biometricReaderReady" class="text-[10px] text-gray-500 mt-3">
+                            Approve UAC when installing drivers. Unplug and replug the USB cable if the reader is not detected.
+                        </p>
+                    </div>
+                    <div *ngIf="!enableBiometric" class="px-4 py-3 text-xs text-gray-500">
+                        Cashiers will sign in with PIN or password only. You can enable the scanner later under Settings → Fingerprint.
+                    </div>
+                </div>
+
+                <!-- 4. ZATCA Phase 2 E-Invoicing Card -->
                 <div class="border border-gray-200 rounded-xl overflow-hidden bg-white shadow-sm">
                     <div class="p-4 bg-gray-50/80 border-b border-gray-200 flex items-center justify-between">
                         <div class="flex items-center gap-2.5">
@@ -455,7 +486,7 @@
                     <button
                         type="button"
                         (click)="saveDeviceSetup()"
-                        [disabled]="!selectedStore || !selectedTerminal || loadingZatcaPolicy || (enableZatca && zatcaStatus !== 'success') || checkingZatcaDevice || zatcaStatus === 'onboarding'"
+                        [disabled]="!selectedStore || !selectedTerminal || loadingZatcaPolicy || (enableZatca && zatcaStatus !== 'success') || (enableBiometric && !biometricReaderReady) || checkingZatcaDevice || zatcaStatus === 'onboarding'"
                         [class]="'flex-[2] font-bold py-3.5 rounded-xl transition-all duration-200 shadow-md text-xs flex items-center justify-center gap-2 ' +
                             (selectedStore && selectedTerminal ? 'bg-primary text-white hover:bg-primary-hover active:scale-[0.99]' : 'bg-gray-200 text-gray-400 cursor-not-allowed')"
                     >
@@ -499,6 +530,12 @@
                             <i class="fas fa-check text-emerald-600"></i> Payment Terminal
                         </span>
                         <span class="font-bold text-gray-900">{{ enableGeidea ? (geideaTestStatus === 'success' ? 'Connected' : 'Configured') : 'Skipped' }}</span>
+                    </div>
+                    <div class="flex items-center justify-between text-gray-700">
+                        <span class="flex items-center gap-2 font-medium">
+                            <i class="fas fa-check text-emerald-600"></i> Fingerprint scanner
+                        </span>
+                        <span class="font-bold text-gray-900">{{ enableBiometric ? (biometricReaderReady ? 'Ready' : 'Pending') : 'PIN only' }}</span>
                     </div>
                     <div class="flex items-center justify-between text-gray-700">
                         <span class="flex items-center gap-2 font-medium">

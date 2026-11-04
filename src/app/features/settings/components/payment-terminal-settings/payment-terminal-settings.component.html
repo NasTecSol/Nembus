@@ -29,6 +29,19 @@
     </div>
   </div>
 
+  <div class="flex items-center justify-between p-4 rounded-xl border border-gray-200 bg-gray-50">
+    <div>
+      <p class="text-sm font-semibold text-gray-900">Enable Geidea / mada on this device</p>
+      <p class="text-xs text-gray-500">Saved locally and restored after restart (no server schema changes).</p>
+    </div>
+    <label class="relative inline-flex items-center cursor-pointer">
+      <input type="checkbox" [(ngModel)]="geideaEnabled" class="sr-only peer">
+      <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+    </label>
+  </div>
+
+  <ng-container *ngIf="geideaEnabled">
+
   <!-- Connection Status Banner -->
   <div *ngIf="testStatus === 'success'" class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2.5">
     <i class="fas fa-check-circle text-emerald-600 text-base"></i>
@@ -182,4 +195,6 @@
       </div>
     </div>
   </div>
+
+  </ng-container>
 </div>
