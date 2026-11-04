@@ -7,7 +7,7 @@
           <th>{{ "USER_ROLES.SHIFTS" | translate }}</th>
           <th>
             <div class="flex justify-end">
-              <button (click)="openAssignShiftModal()" class="btn-submit">
+              <button disabled (click)="openAssignShiftModal()" class="btn-submit opacity-50 cursor-not-allowed">
                 <i class="fa fa-circle-plus plus-icon"></i>
                 <span class="font-normal">
                   {{ "USER_ROLES.ASSIGN_SHIFT" | translate }}
@@ -17,7 +17,7 @@
           </th>
         </tr>
       </thead>
-      <tbody>
+      <!-- <tbody>
         <tr class="text-left text-wrap text-[#444658]">
           <td>{{ "Midnight" | translate }}</td>
           <td>12am - 8am</td>
@@ -30,7 +30,7 @@
             </div>
           </td>
         </tr>
-      </tbody>
+      </tbody> -->
     </table>
   </div>
 </div>
