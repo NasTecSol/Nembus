@@ -1,6 +1,5 @@
 import { Injectable, NgZone } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
-import * as WailsApp from '../../../../wailsjs/go/main/App';
 
 export interface TerminalStatusEvent {
   code: number;
@@ -98,6 +97,15 @@ export class GeideaPaymentService {
     }
   }
 
+  /** Access Wails-generated Go bindings only when running inside the desktop app. */
+  private getWailsApp(): any {
+    const app = (window as any).go?.main?.App;
+    if (!app) {
+      throw new Error('Geidea hardware is only available in the Wails desktop app.');
+    }
+    return app;
+  }
+
   /**
    * Check if running inside Wails desktop environment
    */
@@ -139,7 +147,7 @@ export class GeideaPaymentService {
       localStorage.setItem('geidea_settings', JSON.stringify(cfg));
       return 'OK (Browser Dev)';
     }
-    return WailsApp.GeideaConfigure(cfg);
+    return this.getWailsApp().GeideaConfigure(cfg);
   }
 
   /**
@@ -150,7 +158,7 @@ export class GeideaPaymentService {
       return true; // Simulating pass in browser
     }
     try {
-      return await WailsApp.GeideaCheckStatus();
+      return await this.getWailsApp().GeideaCheckStatus();
     } catch (err) {
       console.warn('GeideaCheckStatus error:', err);
       return false;
@@ -197,7 +205,7 @@ export class GeideaPaymentService {
         };
       }
 
-      const res = await WailsApp.GeideaPurchase(req);
+      const res = await this.getWailsApp().GeideaPurchase(req);
       return res;
     } finally {
       this.isProcessingSubject.next(false);
@@ -239,7 +247,7 @@ export class GeideaPaymentService {
           cryptogram: ''
         };
       }
-      return await WailsApp.GeideaRefund(req);
+      return await this.getWailsApp().GeideaRefund(req);
     } finally {
       this.isProcessingSubject.next(false);
     }
@@ -250,7 +258,7 @@ export class GeideaPaymentService {
    */
   public async cancel(): Promise<void> {
     if (this.isWails()) {
-      await WailsApp.GeideaCancel();
+      await this.getWailsApp().GeideaCancel();
     }
   }
 
@@ -261,7 +269,7 @@ export class GeideaPaymentService {
     if (!this.isWails()) {
       throw new Error('RepeatLast only supported on hardware');
     }
-    return await WailsApp.GeideaRepeatLast();
+    return await this.getWailsApp().GeideaRepeatLast();
   }
 
   /**
@@ -271,7 +279,7 @@ export class GeideaPaymentService {
     if (!this.isWails()) {
       throw new Error('Reconciliation only supported on hardware');
     }
-    return await WailsApp.GeideaReconcile();
+    return await this.getWailsApp().GeideaReconcile();
   }
 
   /**
@@ -293,7 +301,7 @@ export class GeideaPaymentService {
     }
 
     if (this.isWails()) {
-      await WailsApp.PrintMadaReceipt(receiptData, printerConfig);
+      await this.getWailsApp().PrintMadaReceipt(receiptData, printerConfig);
     } else {
       console.log('🖨️ [Browser Mock] Printed mada receipt:', receiptData);
     }
