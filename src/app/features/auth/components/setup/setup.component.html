@@ -376,9 +376,9 @@
                         </label>
                     </div>
 
-                    <div class="px-4 py-2 text-xs text-gray-600" aria-live="polite">
+                    <div class="px-4 py-2 text-xs text-gray-600">
                         {{ zatcaPolicyMessage }}
-                        <button *ngIf="selectedOrganization && !loadingZatcaPolicy && !organizationZatcaAllowed" type="button" (click)="retryZatcaPolicy()" class="ml-2 text-indigo-700 underline">Recheck setting</button>
+                        <button *ngIf="selectedOrganization && !loadingZatcaPolicy && zatcaStatus !== 'onboarding'" type="button" (click)="retryZatcaPolicy()" class="ml-2 text-indigo-700 underline">Recheck setting</button>
                     </div>
                     <div *ngIf="enableZatca && organizationZatcaAllowed" class="p-4 space-y-4 animate-fadeIn">
                         <div class="grid grid-cols-2 gap-3">
@@ -417,7 +417,7 @@
                                 >
                                     <i *ngIf="zatcaStatus === 'onboarding'" class="fas fa-spinner fa-spin"></i>
                                     <i *ngIf="zatcaStatus !== 'onboarding'" class="fas fa-shield-alt"></i>
-                                    <span>{{ zatcaStatus === 'onboarding' ? 'Onboarding...' : zatcaStatus === 'pending' ? 'Resume onboarding' : 'Onboard / Resume' }}</span>
+                                    <span>{{ zatcaStatus === 'onboarding' ? 'Onboarding...' : zatcaStatus === 'pending' ? 'Restore / Resume on this POS' : 'Onboard on this POS' }}</span>
                                 </button>
                             </div>
                             <p class="text-[10px] text-gray-400">Enter a FATOORA OTP for a new registration. Leave it blank to resume a device already registered here.</p>
@@ -455,7 +455,7 @@
                     <button
                         type="button"
                         (click)="saveDeviceSetup()"
-                        [disabled]="!selectedStore || !selectedTerminal || loadingZatcaPolicy || checkingZatcaDevice || zatcaStatus === 'onboarding'"
+                        [disabled]="!selectedStore || !selectedTerminal || loadingZatcaPolicy || (enableZatca && zatcaStatus !== 'success') || checkingZatcaDevice || zatcaStatus === 'onboarding'"
                         [class]="'flex-[2] font-bold py-3.5 rounded-xl transition-all duration-200 shadow-md text-xs flex items-center justify-center gap-2 ' +
                             (selectedStore && selectedTerminal ? 'bg-primary text-white hover:bg-primary-hover active:scale-[0.99]' : 'bg-gray-200 text-gray-400 cursor-not-allowed')"
                     >

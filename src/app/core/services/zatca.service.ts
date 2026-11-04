@@ -46,6 +46,7 @@ export interface ZatcaSetupStatus {
 })
 export class ZatcaService {
   private apiUrl = environment.baseUrl;
+  private readonly cloudApiUrl = 'https://nembus.nashrms.com';
 
   constructor(private http: HttpClient, private m2mTokenService: M2mTokenService) {}
 
@@ -55,13 +56,13 @@ export class ZatcaService {
     const params: Record<string, string> = { organization_id: String(organizationId) };
     if (serial?.trim()) params['device_serial'] = serial.trim();
     const response = await firstValueFrom(this.http.get<{ data: ZatcaSetupStatus }>(
-      `${this.apiUrl}/api/zatca/status`,
+      `${this.cloudApiUrl}/api/zatca/status`,
       { params, headers: { Authorization: `Bearer ${token}` } }
     ));
     if (typeof response?.data?.enabled !== 'boolean') {
-      throw new Error('The API did not return the organization ZATCA setting.');
+      throw new Error('The cloud API did not return the organization ZATCA setting.');
     }
-    if (serial?.trim() && (!Number.isInteger(response.data.device_id) || Number(response.data.device_id) <= 0)) {
+    if (serial?.trim() && (!Number.isInteger(response?.data?.device_id) || Number(response.data.device_id) <= 0)) {
       throw new Error('The API did not return a device registration status. Please retry or contact support.');
     }
     return response.data;
@@ -79,12 +80,12 @@ export class ZatcaService {
    */
   async onboard(req: ZatcaOnboardRequest): Promise<{ success: boolean; pending?: boolean; data?: ZatcaDeviceConfig; message?: string }> {
     try {
-      const url = `${this.apiUrl}/api/zatca/onboard`;
+      const url = `${this.m2mTokenService.localApiUrl}/api/zatca/onboard`;
       const zatcaEnv: 'simulation' = 'simulation';
       // Production onboarding is intentionally disabled for now:
       // const zatcaEnv = req.zatca_env || (req.env === 'sandbox' ? 'simulation' : req.env) || 'simulation';
-      const token = this.m2mTokenService.getToken();
-      if (!token) throw new Error('Organization access token is missing. Select the organization again before onboarding.');
+      const tenantId = this.m2mTokenService.getSelectedTenantId();
+      let token = await this.m2mTokenService.ensureLocalToken(tenantId);
       const requestBody = {
         ...(req.organization_id !== undefined ? { organization_id: req.organization_id } : {}),
         ...(req.store_id !== undefined ? { store_id: req.store_id } : {}),
@@ -94,11 +95,19 @@ export class ZatcaService {
         otp: req.otp?.trim() || '',
         zatca_env: zatcaEnv
       };
-      const response: any = await firstValueFrom(
-        this.http.post<any>(url, requestBody, {
-          headers: { Authorization: `Bearer ${token}` }
-        })
-      );
+      const send = () => firstValueFrom(this.http.post<any>(url, requestBody, {
+        headers: { Authorization: `Bearer ${token}`, 'x-tenant-id': tenantId }
+      }));
+      let response: any;
+      try { response = await send(); }
+      catch (err: any) {
+        if (err?.status !== 401) throw err;
+        token = await this.m2mTokenService.ensureLocalToken(tenantId, true);
+        response = await send();
+      }
+      if (this.m2mTokenService.getSelectedTenantId() !== tenantId) {
+        throw new Error('The selected tenant changed. Please retry onboarding.');
+      }
 
       const payload = response?.data || response;
       if (payload?.reporting_ready !== true || !Number.isInteger(payload?.id) || payload.id <= 0) {

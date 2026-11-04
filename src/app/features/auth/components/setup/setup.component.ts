@@ -89,10 +89,10 @@ export class SetupComponent implements OnInit, OnDestroy {
     organizationZatcaAllowed = false;
     loadingZatcaPolicy = false;
     zatcaPolicyMessage = 'Select an organization to check ZATCA availability.';
+    private zatcaPolicyVersion = 0;
     checkingZatcaDevice = false;
     zatcaDeviceMessage = '';
     zatcaDeviceCheckFailed = false;
-    private zatcaPolicyVersion = 0;
     private zatcaCheckVersion = 0;
     private zatcaCheckTimer?: ReturnType<typeof setTimeout>;
     readonly zatcaEnv: 'simulation' = 'simulation';
@@ -242,9 +242,9 @@ export class SetupComponent implements OnInit, OnDestroy {
     async selectTenant(tenant: any) {
         this.zatcaPolicyVersion++;
         this.organizationZatcaAllowed = false;
-        this.enableZatca = false;
         this.loadingZatcaPolicy = false;
         this.zatcaPolicyMessage = 'Select an organization to check ZATCA availability.';
+        this.enableZatca = false;
         this.resetZatcaDeviceCheck();
         this.selectedTenant = tenant;
         this.isM2mTokenReady = false;
@@ -332,7 +332,7 @@ export class SetupComponent implements OnInit, OnDestroy {
             if (this.cloneSimInterval) clearInterval(this.cloneSimInterval);
             this.clonePercent = 100;
             this.cloneMessage = 'Setup verified! Transitioning to device configuration...';
-            localStorage.setItem('last_cloned_tenant', this.selectedTenant.slug);
+            localStorage.setItem('last_cloned_tenant', tenantId);
 
             setTimeout(async () => {
                 this.step = 3; // Go to Store, Terminal & Hardware settings
@@ -421,35 +421,29 @@ export class SetupComponent implements OnInit, OnDestroy {
         const version = ++this.zatcaPolicyVersion;
         this.organizationZatcaAllowed = false;
         this.enableZatca = false;
-        this.loadingZatcaPolicy = true;
-        this.zatcaPolicyMessage = 'Checking organization ZATCA setting...';
         this.resetZatcaDeviceCheck();
-        if (!this.selectedOrganization?.id) {
-            this.loadingZatcaPolicy = false;
-            this.zatcaPolicyMessage = 'Select an organization to check ZATCA availability.';
-            return;
-        }
+        this.loadingZatcaPolicy = !!this.selectedOrganization?.id;
+        this.zatcaPolicyMessage = this.loadingZatcaPolicy
+            ? 'Checking organization ZATCA setting...'
+            : 'Select an organization to check ZATCA availability.';
+        if (!this.loadingZatcaPolicy) return;
         try {
             const status = await this.zatcaService.getSetupStatus(Number(this.selectedOrganization.id));
             if (version !== this.zatcaPolicyVersion) return;
             this.organizationZatcaAllowed = status.enabled;
-            this.enableZatca = status.enabled;
             this.zatcaPolicyMessage = status.enabled
-                ? 'ZATCA is enabled by your organization. You can switch it off to skip onboarding this device.'
-                : 'ZATCA is disabled by your organization. An organization administrator must enable it before you can onboard this device.';
-        } catch (err: any) {
+                ? 'Your organization allows ZATCA. Switch it on to onboard or restore this device locally.'
+                : 'ZATCA is disabled by your organization. Ask an administrator to enable it.';
+        } catch (err) {
             if (version !== this.zatcaPolicyVersion) return;
             this.zatcaPolicyMessage = 'Could not check organization ZATCA availability: ' + this.getApiErrorMessage(err, 'Please retry.');
         } finally {
-            if (version === this.zatcaPolicyVersion) {
-                this.loadingZatcaPolicy = false;
-                this.scheduleZatcaDeviceCheck();
-            }
+            if (version === this.zatcaPolicyVersion) this.loadingZatcaPolicy = false;
         }
     }
 
     retryZatcaPolicy() {
-        if (this.selectedOrganization && !this.loadingZatcaPolicy) void this.loadOrganizationZatcaPolicy();
+        if (!this.loadingZatcaPolicy && this.zatcaStatus !== 'onboarding') void this.loadOrganizationZatcaPolicy();
     }
 
     onZatcaToggle(enabled: boolean) {
@@ -471,7 +465,7 @@ export class SetupComponent implements OnInit, OnDestroy {
 
     scheduleZatcaDeviceCheck() {
         this.resetZatcaDeviceCheck();
-        if (!this.enableZatca || !this.organizationZatcaAllowed || !this.zatcaSerial.trim() || !this.selectedOrganization) return;
+        if (!this.enableZatca || !this.organizationZatcaAllowed || this.loadingZatcaPolicy || !this.zatcaSerial.trim() || !this.selectedOrganization) return;
         this.checkingZatcaDevice = true;
         this.zatcaCheckTimer = setTimeout(() => void this.checkZatcaDevice(), 500);
     }
@@ -480,7 +474,7 @@ export class SetupComponent implements OnInit, OnDestroy {
         clearTimeout(this.zatcaCheckTimer);
         const version = ++this.zatcaCheckVersion;
         const serial = this.zatcaSerial.trim();
-        if (!this.enableZatca || !this.organizationZatcaAllowed || !serial || !this.selectedOrganization) return;
+        if (!this.enableZatca || !this.organizationZatcaAllowed || this.loadingZatcaPolicy || !serial || !this.selectedOrganization) return;
         this.checkingZatcaDevice = true;
         this.zatcaDeviceCheckFailed = false;
         try {
@@ -499,13 +493,12 @@ export class SetupComponent implements OnInit, OnDestroy {
                 this.zatcaDeviceCheckFailed = true;
                 this.zatcaDeviceMessage = 'This device is already registered with a different store, terminal, or ZATCA environment. Select its matching configuration before continuing.';
             } else if (status.reporting_ready === true && status.is_active === true) {
-                this.zatcaStatus = 'success';
-                this.zatcaResult = { id: status.device_id, device_serial: serial, device_type: 'pos', zatca_env: status.env, is_active: true, onboarded: true };
-                this.zatcaMessage = 'This device is already registered with ZATCA and ready for reporting. No new OTP or onboarding is required.';
+                this.zatcaStatus = 'pending';
+                this.zatcaMessage = 'This device is registered on the cloud. Select Restore / Resume on this POS to verify or recover its local credentials. No new OTP is needed.';
                 this.zatcaDeviceMessage = '';
             } else {
                 this.zatcaStatus = 'pending';
-                this.zatcaMessage = 'This device has a saved ZATCA registration but is not ready for reporting. Resume onboarding or review its credentials.';
+                this.zatcaMessage = 'This device has a saved cloud registration. Restore / Resume on this POS to recover and complete its local onboarding.';
             }
         } catch (err: any) {
             if (version !== this.zatcaCheckVersion) return;
@@ -692,7 +685,9 @@ export class SetupComponent implements OnInit, OnDestroy {
                 zatca_env: this.zatcaEnv
             };
 
+            const version = this.zatcaCheckVersion;
             const result = await this.zatcaService.onboard(req);
+            if (version !== this.zatcaCheckVersion) return;
             if (result.success) {
                 this.zatcaStatus = 'success';
                 this.zatcaResult = result.data;
@@ -710,6 +705,10 @@ export class SetupComponent implements OnInit, OnDestroy {
 
     // Save Complete Device Setup
     async saveDeviceSetup() {
+        if (this.enableZatca && this.zatcaStatus !== 'success') {
+            this.statusMessage = 'Complete ZATCA onboarding on this POS, or switch ZATCA off before finishing setup.';
+            return;
+        }
         if (!this.selectedStore || !this.selectedTerminal || this.loadingZatcaPolicy || this.checkingZatcaDevice || this.zatcaStatus === 'onboarding') return;
 
         this.statusMessage = 'Registering device configurations...';

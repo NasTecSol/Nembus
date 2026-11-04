@@ -1,7 +1,7 @@
 import { fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { SetupComponent } from './setup.component';
 
-describe('Setup ZATCA organization policy and device checks', () => {
+describe('Setup ZATCA device checks', () => {
     let component: SetupComponent;
     let service: { getSetupStatus: jasmine.Spy; onboard: jasmine.Spy };
 
@@ -13,29 +13,36 @@ describe('Setup ZATCA organization policy and device checks', () => {
 
     afterEach(() => component.ngOnDestroy());
 
-    it('defaults to organization enablement, allows opting out, and blocks a disabled organization', fakeAsync(() => {
+    it('checks cloud organization enablement before allowing the toggle', fakeAsync(() => {
         service.getSetupStatus.and.returnValue(Promise.resolve({ enabled: true }));
         component.selectOrganization({ id: 1 });
+        component.onZatcaToggle(true);
+        expect(component.enableZatca).toBeFalse();
         flushMicrotasks();
+        expect(service.getSetupStatus).toHaveBeenCalledWith(1);
+        component.onZatcaToggle(true);
         expect(component.enableZatca).toBeTrue();
         component.onZatcaToggle(false);
         expect(component.enableZatca).toBeFalse();
-
         service.getSetupStatus.and.returnValue(Promise.resolve({ enabled: false }));
         component.selectOrganization({ id: 2 });
         flushMicrotasks();
         component.onZatcaToggle(true);
         expect(component.enableZatca).toBeFalse();
-        void component.onboardZatca();
-        flushMicrotasks();
-        expect(service.onboard).not.toHaveBeenCalled();
+        expect(component.organizationZatcaAllowed).toBeFalse();
     }));
 
-    it('keeps onboarding disabled when the organization setting cannot be verified', fakeAsync(() => {
-        service.getSetupStatus.and.returnValue(Promise.reject(new Error('offline')));
+    it('blocks the toggle on a failed policy request and ignores an old organization response', fakeAsync(() => {
+        let resolve: (value: any) => void = () => {};
+        service.getSetupStatus.and.returnValue(new Promise(r => resolve = r));
         component.selectOrganization({ id: 1 });
+        service.getSetupStatus.and.returnValue(Promise.reject(new Error('offline')));
+        component.selectOrganization({ id: 2 });
         flushMicrotasks();
-        expect(component.enableZatca).toBeFalse();
+        resolve({ enabled: true });
+        flushMicrotasks();
+        expect(component.organizationZatcaAllowed).toBeFalse();
+        expect(component.loadingZatcaPolicy).toBeFalse();
         expect(component.zatcaPolicyMessage).toContain('Could not check');
     }));
 
@@ -47,7 +54,7 @@ describe('Setup ZATCA organization policy and device checks', () => {
         component.zatcaSerial = 'POS-08';
     }
 
-    it('recognizes a ready registration without submitting another onboarding request', fakeAsync(() => {
+    it('requires local onboarding or recovery even for a ready cloud registration', fakeAsync(() => {
         prepareDevice();
         service.getSetupStatus.and.returnValue(Promise.resolve({ enabled: true, device_id: 3,
             env: 'simulation', reporting_ready: true, is_active: true, store_id: 2, pos_terminal_id: 8 }));
@@ -55,12 +62,28 @@ describe('Setup ZATCA organization policy and device checks', () => {
         tick(500);
         flushMicrotasks();
         expect(service.getSetupStatus).toHaveBeenCalledWith(1, 'POS-08');
-        expect(component.zatcaStatus).toBe('success');
-        expect(component.zatcaMessage).toContain('already registered');
-        expect(component.zatcaResult.id).toBe(3);
+        expect(component.zatcaStatus).toBe('pending');
+        expect(component.zatcaMessage).toContain('local credentials');
+        expect(component.zatcaResult).toBeNull();
+        void component.saveDeviceSetup();
+        expect(component.step).toBe(1);
+        expect(component.statusMessage).toContain('Complete ZATCA onboarding');
+        service.onboard.and.returnValue(Promise.resolve({ success: true, data: { id: 9, onboarded: true } }));
         void component.onboardZatca();
         flushMicrotasks();
-        expect(service.onboard).not.toHaveBeenCalled();
+        expect(service.onboard).toHaveBeenCalledWith(jasmine.objectContaining({ device_serial: 'POS-08', otp: '' }));
+        expect(component.zatcaStatus).toBe('success');
+        expect(component.zatcaResult.id).toBe(9);
+    }));
+
+    it('disables ZATCA if the cloud device response says the organization is disabled', fakeAsync(() => {
+        prepareDevice();
+        service.getSetupStatus.and.returnValue(Promise.resolve({ enabled: false, device_id: 3 }));
+        void component.checkZatcaDevice();
+        flushMicrotasks();
+        expect(component.enableZatca).toBeFalse();
+        expect(component.organizationZatcaAllowed).toBeFalse();
+        expect(component.zatcaResult).toBeNull();
     }));
 
     it('distinguishes a missing device from a failed status request', fakeAsync(() => {

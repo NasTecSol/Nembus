@@ -3,6 +3,8 @@ import { StoreService } from './store.service';
 
 /** Keys that belong to device-level setup (not per-session auth). */
 const DEVICE_KEYS = [
+  'last_cloned_tenant',
+  'tenantId',
   'store_id',
   'store_data',
   'terminal_id',
@@ -16,6 +18,8 @@ const DEVICE_KEYS = [
 ] as const;
 
 export interface DeviceConfig {
+  last_cloned_tenant?: string;
+  tenantId?: string;
   store_id?: string;
   store_data?: string;       // JSON string of the full store object
   terminal_id?: string;
@@ -60,6 +64,15 @@ export class DeviceConfigService {
         if (value !== undefined && value !== null && value !== '') {
           localStorage.setItem(key, value);
         }
+      }
+
+      // Keep both legacy tenant keys consistent before making unauthenticated login requests.
+      const tenantId = config.last_cloned_tenant || config.tenantId ||
+        localStorage.getItem('last_cloned_tenant') || localStorage.getItem('tenantId') ||
+        localStorage.getItem('pos_m2m_tenant_id');
+      if (tenantId) {
+        localStorage.setItem('last_cloned_tenant', tenantId);
+        localStorage.setItem('tenantId', tenantId);
       }
 
       // Also restore the reactive StoreService state so the rest of the

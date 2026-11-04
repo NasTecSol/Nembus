@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.spec.json",
+  "include": [
+    "src/app/core/interceptors/auth.interceptor.spec.ts",
+    "src/app/features/auth/components/sign-in/pos-sign-in.spec.ts",
+    "src/app/core/services/device-config.service.spec.ts",
+    "src/**/*.d.ts"
+  ]
+}

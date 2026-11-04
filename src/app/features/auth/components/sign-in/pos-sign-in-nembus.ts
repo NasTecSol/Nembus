@@ -393,6 +393,7 @@ export class PosSignInNembusComponent implements OnInit {
       ? body
       : body?.message || body?.error || err?.message || fallback;
     const request = err?.url ? `Request ${err.url}: ` : '';
+    if (typeof err?.status !== 'number') return request + detail;
     return status ? `${request}${detail} (HTTP ${status})` : `${request}${detail} (network/CORS or API unavailable)`;
   }
 
@@ -688,11 +689,17 @@ export class PosSignInNembusComponent implements OnInit {
     this.errorMsg = "";
 
     try {
-      const headers = { Authorization: `Bearer ${this.getM2mToken()}` };
+      const tenantId = this.m2mTokenService.getSelectedTenantId();
+      if (!tenantId) {
+        throw new Error('The setup tenant is missing. Open setup and select the cloned tenant again.');
+      }
+      const headers = { Authorization: `Bearer ${this.getM2mToken()}`, 'x-tenant-id': tenantId };
 
+      // Pre-login lookups use the cloud M2M token; password login stays local.
+      const lookupApiUrl = 'https://nembus.nashrms.com';
       const cashierResponse: any = await firstValueFrom(
         this.http.get(
-          `${this.apiUrl}/api/cashiers/user/${this.selectedCashier.user_id}?store_id=${this.selectedCashier.store_id}`,
+          `${lookupApiUrl}/api/cashiers/user/${this.selectedCashier.user_id}?store_id=${this.selectedCashier.store_id}`,
           { headers }
         )
       );
@@ -706,7 +713,7 @@ export class PosSignInNembusComponent implements OnInit {
       }
 
       const userResponse: any = await firstValueFrom(
-        this.http.get(`${this.apiUrl}/api/users/${userId}`, { headers })
+        this.http.get(`${lookupApiUrl}/api/users/${userId}`, { headers })
       );
 
       const username =
@@ -719,7 +726,7 @@ export class PosSignInNembusComponent implements OnInit {
 
       const payload = { user_login: username, password: this.cashierPin };
 
-      this.http.post<any>(this.loginUrl, payload).subscribe({
+      this.http.post<any>(this.loginUrl, payload, { headers: { 'x-tenant-id': tenantId } }).subscribe({
         next: async (res) => {
           const token = res?.data;
           if (!token) {
@@ -765,16 +772,18 @@ export class PosSignInNembusComponent implements OnInit {
             },
           });
         },
-        error: () => {
-          this.errorMsg = "Invalid password/PIN";
-          this.toasty.error("Invalid credentials");
+        error: (err) => {
+          this.errorMsg = this.getLoadError(err, 'Cashier login failed.');
+          this.toasty.error(this.errorMsg);
           this.cashierPin = "";
           this.isLoggingInCashier = false;
         },
       });
-    } catch {
-      this.errorMsg = "Failed to login. Please try again.";
-      this.toasty.error("Login failed");
+    } catch (err) {
+      this.errorMsg = err instanceof Error && !('status' in err)
+        ? err.message
+        : this.getLoadError(err, 'Could not prepare cashier login.');
+      this.toasty.error(this.errorMsg);
       this.isLoggingInCashier = false;
     }
   }

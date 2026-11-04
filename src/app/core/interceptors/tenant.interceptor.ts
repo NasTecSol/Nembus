@@ -10,12 +10,12 @@ import { Observable } from 'rxjs';
 export class TenantInterceptor implements HttpInterceptor {
 
   intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
-    const tenantId = localStorage.getItem('last_cloned_tenant') || localStorage.getItem('tenantId') || 'qitaf2';
+    const tenantId = localStorage.getItem('last_cloned_tenant') || localStorage.getItem('tenantId') || localStorage.getItem('pos_m2m_tenant_id') || '';
 
     if (req.url.includes('/api/auth/login')) {
       const loginRequest = req.clone({
         setHeaders: {
-          ...(!req.headers.has('x-tenant-id') ? { 'x-tenant-id': tenantId } : {}),
+          ...(tenantId && !req.headers.has('x-tenant-id') ? { 'x-tenant-id': tenantId } : {}),
           'Content-Type': 'application/json',
         }
       });
@@ -25,7 +25,7 @@ export class TenantInterceptor implements HttpInterceptor {
     const isM2mTokenRequest = req.url.includes('/api/m2m/tokens');
     const authRequest = req.clone({
       setHeaders: {
-        ...(!req.headers.has('x-tenant-id') ? { 'x-tenant-id': tenantId } : {}),
+        ...(tenantId && !req.headers.has('x-tenant-id') ? { 'x-tenant-id': tenantId } : {}),
         'Content-Type': 'application/json',
         ...(token && !isM2mTokenRequest && !req.headers.has('Authorization') ? { Authorization: `Bearer ${token}` } : {})
       }
