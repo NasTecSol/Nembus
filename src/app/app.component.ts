@@ -124,7 +124,7 @@ export class AppComponent implements OnInit {
    * Polls IsBackendReady() every 500 ms until it returns true or the timeout
    * (10 seconds) is reached.
    */
-  private waitForBackend(timeoutMs = 10000): Promise<void> {
+  private waitForBackend(timeoutMs = 120000): Promise<void> {
     return new Promise((resolve) => {
       const interval = 500;
       let elapsed = 0;

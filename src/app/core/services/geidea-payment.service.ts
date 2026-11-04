@@ -1,5 +1,6 @@
-import { Injectable, NgZone } from '@angular/core';
+import { Injectable, NgZone, inject } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
+import { DeviceConfigService } from './device-config.service';
 
 export interface TerminalStatusEvent {
   code: number;
@@ -96,6 +97,8 @@ const DEFAULT_CONFIG: GeideaTerminalConfig = {
   providedIn: 'root'
 })
 export class GeideaPaymentService {
+  private readonly deviceConfig = inject(DeviceConfigService);
+
   private statusSubject = new BehaviorSubject<TerminalStatusEvent | null>(null);
   public status$: Observable<TerminalStatusEvent | null> = this.statusSubject.asObservable();
 
@@ -161,6 +164,7 @@ export class GeideaPaymentService {
     const payload: GeideaTerminalConfig = { ...cfg, enabled: true };
     localStorage.setItem('geidea_settings', JSON.stringify(payload));
     await this.configure(payload);
+    await this.deviceConfig.save();
   }
 
   /** Persist Geidea as disabled without applying hardware configuration. */
@@ -169,6 +173,7 @@ export class GeideaPaymentService {
     if (this.isWails()) {
       await this.getWailsApp().GeideaConfigure({ enabled: false, mode: 'network' });
     }
+    await this.deviceConfig.save();
   }
 
   public async configure(cfg: GeideaTerminalConfig): Promise<string> {
@@ -176,10 +181,14 @@ export class GeideaPaymentService {
     if (!this.isWails()) {
       throw new Error('Geidea hardware configuration requires the Nembus POS desktop app (Wails).');
     }
+    let result: string;
     if (cfg.enabled === false) {
-      return this.getWailsApp().GeideaConfigure({ enabled: false, mode: cfg.mode || 'network' });
+      result = await this.getWailsApp().GeideaConfigure({ enabled: false, mode: cfg.mode || 'network' });
+    } else {
+      result = await this.getWailsApp().GeideaConfigure(cfg);
     }
-    return this.getWailsApp().GeideaConfigure(cfg);
+    await this.deviceConfig.save();
+    return result;
   }
 
   /**

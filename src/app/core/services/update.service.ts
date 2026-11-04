@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, signal, inject } from '@angular/core';
+import { DeviceConfigService } from './device-config.service';
 
 export interface UpdateInfo {
   hasUpdate: boolean;
@@ -18,6 +19,8 @@ export interface UpdateInfo {
   providedIn: 'root'
 })
 export class UpdateService {
+  private readonly deviceConfig = inject(DeviceConfigService);
+
   public currentVersion = signal<string>('v1.0.0');
   public updateInfo = signal<UpdateInfo | null>(null);
   public isChecking = signal<boolean>(false);
@@ -92,6 +95,10 @@ export class UpdateService {
     try {
       const wailsApp = await this.getWailsApp();
       if (wailsApp && typeof wailsApp.ApplyUpdate === 'function') {
+        await this.deviceConfig.save();
+        if (typeof wailsApp.PrepareForUpdate === 'function') {
+          await wailsApp.PrepareForUpdate();
+        }
         await wailsApp.ApplyUpdate(info.downloadUrl, info.checksumSha256 || '');
       } else {
         throw new Error('Update mechanism is only available in the desktop POS application.');

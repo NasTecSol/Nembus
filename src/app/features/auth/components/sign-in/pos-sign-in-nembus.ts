@@ -217,6 +217,7 @@ export class PosSignInNembusComponent implements OnInit {
       mac = '00:1A:2B:3C:4D:5E';
       localStorage.setItem('local_mac_address', mac);
     }
+    void this.deviceConfig.save();
     return { deviceId: devId, macAddress: mac };
   }
 
