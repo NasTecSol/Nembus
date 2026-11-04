@@ -28,6 +28,7 @@ interface PriceList {
 
 
 const CUSTOMER_TYPES = [
+  { label: 'CUSTOMERS.REGULAR',     value: 'regular' },
   { label: 'CUSTOMERS.RETAIL',      value: 'retail' },
   { label: 'CUSTOMERS.WHOLESALE',   value: 'wholesale' },
   { label: 'CUSTOMERS.PROMOTIONAL', value: 'promotional' },
@@ -51,7 +52,6 @@ const DEFAULT_FORM_STATE = {
 
 @Component({
   selector: 'app-add-customer',
-  standalone: true,
   imports: [CommonModule, TranslateModule, FormsModule],
   templateUrl: './add-customer.component.html',
   styleUrl: './add-customer.component.scss',
@@ -97,7 +97,13 @@ export class AddCustomerComponent implements OnInit {
 
   selectCustomerType(type: string): void {
     this.customer_type = type;
-    this.syncPriceListToType();
+    delete this.errors.customerType;
+  }
+
+  onPriceListChange(id: number | null): void {
+    this.price_list_id = id ? Number(id) : null;
+    const match = this.priceLists.find(pl => pl.id === this.price_list_id);
+    this.selectedPriceListName = match ? match.name : '';
   }
 
   cancel(): void {
@@ -124,12 +130,7 @@ export class AddCustomerComponent implements OnInit {
   private loadPriceLists(): void {
     this.http.get<any>(`${this.baseUrl}/api/price-lists/active`).subscribe({
       next: (res) => {
-        this.priceLists = res.data ?? res;
-
-        // Auto-select price list if a type is already chosen
-        if (this.customer_type) {
-          this.syncPriceListToType();
-        }
+        this.priceLists = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
       },
       error: (err) => {
         console.error('Error loading price lists:', err);
@@ -138,35 +139,14 @@ export class AddCustomerComponent implements OnInit {
   }
 
 
-  /**
-   * Finds and applies the matching price list for the selected customer type.
-   * Guest customers share the 'retail' price list.
-   */
-  private syncPriceListToType(): void {
-    const lookupType = this.customer_type === 'guest'
-      ? 'retail'
-      : this.customer_type;
-
-    const match = this.priceLists.find(pl => pl.price_list_type === lookupType);
-
-    if (match) {
-      this.price_list_id        = match.id;
-      this.selectedPriceListName = match.name;
-    } else {
-      this.price_list_id        = null;
-      this.selectedPriceListName = '';
-    }
-  }
-
-
   private validate(): boolean {
     this.errors = {};
 
-    if (!this.customer_code.trim()) {
+    if (!this.customer_code?.trim()) {
       this.errors.customerCode = 'Customer code is required';
     }
 
-    if (!this.name.trim()) {
+    if (!this.name?.trim()) {
       this.errors.name = 'Customer name is required';
     }
 
@@ -174,12 +154,14 @@ export class AddCustomerComponent implements OnInit {
       this.errors.customerType = 'Customer type is required';
     }
 
-    if (!this.price_list_id) {
-      this.errors.priceList = 'Price list is required';
-    }
-
-    if (!this.credit_limit || Number(this.credit_limit) <= 0) {
-      this.errors.creditLimit = 'Credit limit is required';
+    if (
+      this.credit_limit === null ||
+      this.credit_limit === undefined ||
+      this.credit_limit.toString().trim() === '' ||
+      isNaN(Number(this.credit_limit)) ||
+      Number(this.credit_limit) < 0
+    ) {
+      this.errors.creditLimit = 'Credit limit is required and cannot be negative';
     }
 
     return Object.keys(this.errors).length === 0;
