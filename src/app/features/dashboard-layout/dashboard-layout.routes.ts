@@ -257,6 +257,13 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
           ),
       },
       {
+        path: "notifications",
+        loadChildren: () =>
+          import("../notifications/notifications.module").then(
+            (m) => m.NotificationsModule
+          ),
+      },
+      {
         path: "**",
         redirectTo: "dashboard",
       },
