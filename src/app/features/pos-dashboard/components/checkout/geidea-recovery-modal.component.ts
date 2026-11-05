@@ -137,6 +137,20 @@ export class GeideaRecoveryModalComponent {
   }
 
   resolveManualSlip() {
+    if (!this.manualRrn || this.manualRrn.trim().length === 0) {
+      this.errorMessage = 'Please enter a valid RRN from the paper slip.';
+      return;
+    }
+    if ((window as any).go?.main?.App) {
+      this.resolved.emit({
+        status: 'approved',
+        success: true,
+        resolution_type: 'manual_slip',
+        rrn: this.manualRrn.trim(),
+        auth_code: this.manualAuthCode ? this.manualAuthCode.trim() : ''
+      });
+      return;
+    }
     this.executeResolution({
       payment_id: this.paymentId,
       resolution_type: 'manual_slip',

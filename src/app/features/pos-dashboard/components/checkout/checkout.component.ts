@@ -554,7 +554,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     let cardTxResult: GeideaTransactionResult | null = null;
     const posTransactionId = Number(localStorage.getItem('pos_transaction_id'));
 
-    if (needsCardPayment && !this.isRefundMode && (!Number.isInteger(posTransactionId) || posTransactionId <= 0)) {
+    if (needsCardPayment && !this.isRefundMode && !this.geideaService.isWails() && (!Number.isInteger(posTransactionId) || posTransactionId <= 0)) {
       this.toasty.error('No valid POS transaction ID was returned by checkout. Please restart checkout before taking card payment.');
       return;
     }
@@ -579,6 +579,12 @@ export class CheckoutComponent implements OnInit, OnDestroy {
             amount: cardAmount,
             invoice_number: String(orderId),
             rrn: origRrn
+          });
+        } else if (this.geideaService.isWails()) {
+          // Direct communication to physical terminal connected to this PC (COM / TCP)
+          cardTxResult = await this.geideaService.purchase({
+            amount: cardAmount,
+            invoice_number: String(posTransactionId || orderId)
           });
         } else {
           const terminalId = Number(localStorage.getItem('terminal_id'));
