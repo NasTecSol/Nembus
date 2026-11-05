@@ -32,6 +32,10 @@
       <payment-terminal-settings></payment-terminal-settings>
     </ng-container>
 
+    <ng-container *ngIf="activeTab === 'Fingerprint'">
+      <fingerprint-settings></fingerprint-settings>
+    </ng-container>
+
     <ng-container *ngIf="activeTab === 'ZATCA Compliance'">
       <zatca-settings></zatca-settings>
     </ng-container>

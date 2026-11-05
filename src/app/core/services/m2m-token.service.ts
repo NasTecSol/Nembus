@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { DeviceConfigService } from './device-config.service';
 
 interface M2mTokenResponse {
   token?: string;
@@ -20,7 +21,10 @@ export class M2mTokenService {
   private readonly localTokens = new Map<string, string>();
   private readonly pendingLocalTokens = new Map<string, Promise<string>>();
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private deviceConfig: DeviceConfigService,
+  ) {}
 
   async ensureLocalToken(tenantId = this.getSelectedTenantId(), refresh = false): Promise<string> {
     tenantId = tenantId.trim();
@@ -104,6 +108,7 @@ export class M2mTokenService {
 
     localStorage.setItem(this.tokenKey, token);
     localStorage.setItem(this.tenantKey, tenantId);
+    void this.deviceConfig.save();
     return token;
   }
 

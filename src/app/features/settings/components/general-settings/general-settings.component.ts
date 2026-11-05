@@ -7,6 +7,7 @@ import { StoreSettingsComponent } from "../store-settings/store-settings.compone
 import { EmployeeSettingsComponent } from "../employee-settings/employee-settings.component";
 import { PrintSettingsComponent } from "../print-settings/print-settings.component";
 import { PaymentTerminalSettingsComponent } from "../payment-terminal-settings/payment-terminal-settings.component";
+import { FingerprintSettingsComponent } from "../fingerprint-settings/fingerprint-settings.component";
 import { ZatcaSettingsComponent } from "../zatca-settings/zatca-settings.component";
 
 @Component({
@@ -20,6 +21,7 @@ import { ZatcaSettingsComponent } from "../zatca-settings/zatca-settings.compone
     CartSettingsComponent,
     PrintSettingsComponent,
     PaymentTerminalSettingsComponent,
+    FingerprintSettingsComponent,
     ZatcaSettingsComponent,
   ],
   templateUrl: "./general-settings.component.html",
@@ -29,6 +31,7 @@ export class GeneralSettingsComponent {
   public tabs: string[] = [
     "General",
     "Payment Terminal",
+    "Fingerprint",
     "ZATCA Compliance",
     "Store Settings",
     "Employee Settings",

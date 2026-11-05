@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { M2mTokenService } from './m2m-token.service';
+import { DeviceConfigService } from './device-config.service';
 
 export interface ZatcaOnboardRequest {
   organization_id?: number;
@@ -48,7 +49,11 @@ export class ZatcaService {
   private apiUrl = environment.baseUrl;
   private readonly cloudApiUrl = 'https://nembus.nashrms.com';
 
-  constructor(private http: HttpClient, private m2mTokenService: M2mTokenService) {}
+  constructor(
+    private http: HttpClient,
+    private m2mTokenService: M2mTokenService,
+    private deviceConfig: DeviceConfigService,
+  ) {}
 
   async getSetupStatus(organizationId: number, serial?: string): Promise<ZatcaSetupStatus> {
     const token = this.m2mTokenService.getToken();
@@ -178,6 +183,7 @@ export class ZatcaService {
    */
   saveSettings(cfg: ZatcaDeviceConfig): void {
     localStorage.setItem('zatca_settings', JSON.stringify(cfg));
+    void this.deviceConfig.save();
   }
 
   /**

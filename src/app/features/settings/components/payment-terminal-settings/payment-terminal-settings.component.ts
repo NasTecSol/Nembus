@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { GeideaPaymentService, GeideaTerminalConfig } from '../../../../core/services/geidea-payment.service';
+import { GeideaPaymentService, GeideaTerminalConfig, GeideaConnectionCheckResult } from '../../../../core/services/geidea-payment.service';
 import { DeviceConfigService } from '../../../../core/services/device-config.service';
 
 @Component({
@@ -13,7 +13,9 @@ import { DeviceConfigService } from '../../../../core/services/device-config.ser
   templateUrl: './payment-terminal-settings.component.html'
 })
 export class PaymentTerminalSettingsComponent implements OnInit {
+  public geideaEnabled = true;
   public config: GeideaTerminalConfig = {
+    enabled: true,
     mode: 'network',
     ip: '192.168.1.50',
     port: '80',
@@ -21,6 +23,8 @@ export class PaymentTerminalSettingsComponent implements OnInit {
     baud_rate: 38400,
     timeout_seconds: 120
   };
+
+  public lastProbe: GeideaConnectionCheckResult | null = null;
 
   public testStatus: 'idle' | 'testing' | 'success' | 'failed' = 'idle';
   public testMessage: string = '';
@@ -37,26 +41,36 @@ export class PaymentTerminalSettingsComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.geideaEnabled = this.geideaService.isEnabled();
     this.config = this.geideaService.getSettings();
+    if (this.geideaEnabled) {
+      this.config.enabled = true;
+    }
   }
 
   async testConnection(): Promise<void> {
     this.testStatus = 'testing';
     this.testMessage = 'Testing physical connection to payment terminal...';
+    this.lastProbe = null;
 
     try {
-      await this.geideaService.configure(this.config);
-      const isAlive = await this.geideaService.testConnection();
-
-      if (isAlive) {
-        this.testStatus = 'success';
-        this.testMessage = 'Terminal is online and ready for transactions.';
-        this.toastr.success('Payment terminal connected successfully!');
-      } else {
-        this.testStatus = 'failed';
-        this.testMessage = 'Terminal unreachable. Check network IP or serial cable.';
-        this.toastr.error('Payment terminal not responding');
+      if (!this.geideaEnabled) {
+        throw new Error('Enable Geidea payments before testing the connection.');
       }
+      await this.geideaService.configure({ ...this.config, enabled: true });
+      const probe = await this.geideaService.testConnection();
+      this.lastProbe = probe;
+
+      if (probe.terminal_id) {
+        this.config.terminal_id = probe.terminal_id;
+      }
+      if (probe.merchant_id) {
+        this.config.merchant_id = probe.merchant_id;
+      }
+
+      this.testStatus = 'success';
+      this.testMessage = probe.message || 'Terminal is online and ready for transactions.';
+      this.toastr.success(this.testMessage);
     } catch (err: any) {
       this.testStatus = 'failed';
       this.testMessage = err?.message || 'Connection test failed';
@@ -87,7 +101,11 @@ export class PaymentTerminalSettingsComponent implements OnInit {
   async save(): Promise<void> {
     this.isSaving = true;
     try {
-      await this.geideaService.saveSettings(this.config);
+      if (this.geideaEnabled) {
+        await this.geideaService.saveSettings({ ...this.config, enabled: true });
+      } else {
+        await this.geideaService.saveDisabled();
+      }
       await this.deviceConfig.save();
       this.toastr.success('Payment terminal settings saved to device config.');
     } catch (err: any) {

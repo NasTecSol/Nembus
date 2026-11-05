@@ -13,8 +13,13 @@ const DEVICE_KEYS = [
   'cashier_mode',
   'printer_settings',
   'geidea_settings',
+  'biometric_settings',
   'zatca_settings',
   'app_language',
+  'pos_m2m_token',
+  'pos_m2m_tenant_id',
+  'local_device_id',
+  'local_mac_address',
 ] as const;
 
 export interface DeviceConfig {
@@ -28,8 +33,13 @@ export interface DeviceConfig {
   cashier_mode?: string;
   printer_settings?: string; // JSON string  e.g. '{"mode":"usb","printer_name":"POS-Receipt"}'
   geidea_settings?: string;  // JSON string  e.g. '{"mode":"network","ip":"192.168.1.50","port":"80"}'
+  biometric_settings?: string; // JSON e.g. '{"enabled":true}'
   zatca_settings?: string;   // JSON string  e.g. '{"enabled":true,"env":"sandbox","onboarded":true,...}'
   app_language?: string;
+  pos_m2m_token?: string;
+  pos_m2m_tenant_id?: string;
+  local_device_id?: string;
+  local_mac_address?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -88,11 +98,16 @@ export class DeviceConfigService {
         }
       }
 
-      // Re-configure local Geidea payment terminal if settings exist
+      // Re-configure local Geidea payment terminal if settings exist and enabled
       if (config.geidea_settings) {
         try {
           const geideaCfg = JSON.parse(config.geidea_settings);
-          if (typeof wailsApp.GeideaConfigure === 'function') {
+          if (geideaCfg.enabled === false) {
+            console.log('DeviceConfigService: Geidea disabled — skipping hardware configure');
+            if (typeof wailsApp.GeideaConfigure === 'function') {
+              await wailsApp.GeideaConfigure({ enabled: false, mode: 'network' });
+            }
+          } else if (typeof wailsApp.GeideaConfigure === 'function') {
             await wailsApp.GeideaConfigure(geideaCfg);
             console.log('✅ DeviceConfigService: Geidea terminal configured from disk');
           }

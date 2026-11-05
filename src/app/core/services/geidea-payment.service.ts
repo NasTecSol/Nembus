@@ -1,5 +1,6 @@
-import { Injectable, NgZone } from '@angular/core';
+import { Injectable, NgZone, inject } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
+import { DeviceConfigService } from './device-config.service';
 
 export interface TerminalStatusEvent {
   code: number;
@@ -9,6 +10,7 @@ export interface TerminalStatusEvent {
 }
 
 export interface GeideaTerminalConfig {
+  enabled?: boolean;
   mode: 'network' | 'serial';
   ip?: string;
   port?: string;
@@ -17,6 +19,14 @@ export interface GeideaTerminalConfig {
   timeout_seconds?: number;
   terminal_id?: string;
   merchant_id?: string;
+}
+
+export interface GeideaConnectionCheckResult {
+  ok: boolean;
+  message: string;
+  terminal_id?: string;
+  merchant_id?: string;
+  merchant_info?: string;
 }
 
 export interface GeideaPurchaseRequest {
@@ -73,10 +83,22 @@ export interface GeideaReconciliationResult {
   raw_hex_response?: string;
 }
 
+const DEFAULT_CONFIG: GeideaTerminalConfig = {
+  enabled: true,
+  mode: 'network',
+  ip: '192.168.1.50',
+  port: '80',
+  serial_port: 'COM1',
+  baud_rate: 38400,
+  timeout_seconds: 120
+};
+
 @Injectable({
   providedIn: 'root'
 })
 export class GeideaPaymentService {
+  private readonly deviceConfig = inject(DeviceConfigService);
+
   private statusSubject = new BehaviorSubject<TerminalStatusEvent | null>(null);
   public status$: Observable<TerminalStatusEvent | null> = this.statusSubject.asObservable();
 
@@ -101,108 +123,101 @@ export class GeideaPaymentService {
   private getWailsApp(): any {
     const app = (window as any).go?.main?.App;
     if (!app) {
-      throw new Error('Geidea hardware is only available in the Wails desktop app.');
+      throw new Error('Geidea hardware is only available in the Nembus POS desktop app.');
     }
     return app;
   }
 
-  /**
-   * Check if running inside Wails desktop environment
-   */
   public isWails(): boolean {
     return !!((window as any).go?.main?.App);
   }
 
-  /**
-   * Read saved Geidea terminal configuration
-   */
+  /** Whether Geidea EFT is enabled on this device (persisted in geidea_settings). */
+  public isEnabled(): boolean {
+    try {
+      const raw = localStorage.getItem('geidea_settings');
+      if (!raw) {
+        return true;
+      }
+      const parsed = JSON.parse(raw);
+      return parsed.enabled !== false;
+    } catch {
+      return true;
+    }
+  }
+
   public getSettings(): GeideaTerminalConfig {
     try {
       const raw = localStorage.getItem('geidea_settings');
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw) as GeideaTerminalConfig;
+        if (parsed.enabled === false) {
+          return { ...DEFAULT_CONFIG, enabled: false };
+        }
+        return { ...DEFAULT_CONFIG, ...parsed, enabled: parsed.enabled !== false };
+      }
     } catch {}
-    return {
-      mode: 'network',
-      ip: '127.0.0.1',
-      port: '80',
-      serial_port: 'COM1',
-      baud_rate: 38400,
-      timeout_seconds: 120
-    };
+    return { ...DEFAULT_CONFIG };
   }
 
-  /**
-   * Save configuration to localStorage and apply to hardware
-   */
   public async saveSettings(cfg: GeideaTerminalConfig): Promise<void> {
-    localStorage.setItem('geidea_settings', JSON.stringify(cfg));
-    await this.configure(cfg);
+    const payload: GeideaTerminalConfig = { ...cfg, enabled: true };
+    localStorage.setItem('geidea_settings', JSON.stringify(payload));
+    await this.configure(payload);
+    await this.deviceConfig.save();
   }
 
-  /**
-   * Configure or update terminal connection parameters
-   */
+  /** Persist Geidea as disabled without applying hardware configuration. */
+  public async saveDisabled(): Promise<void> {
+    localStorage.setItem('geidea_settings', JSON.stringify({ enabled: false }));
+    if (this.isWails()) {
+      await this.getWailsApp().GeideaConfigure({ enabled: false, mode: 'network' });
+    }
+    await this.deviceConfig.save();
+  }
+
   public async configure(cfg: GeideaTerminalConfig): Promise<string> {
+    localStorage.setItem('geidea_settings', JSON.stringify(cfg));
     if (!this.isWails()) {
-      localStorage.setItem('geidea_settings', JSON.stringify(cfg));
-      return 'OK (Browser Dev)';
+      throw new Error('Geidea hardware configuration requires the Nembus POS desktop app (Wails).');
     }
-    return this.getWailsApp().GeideaConfigure(cfg);
+    let result: string;
+    if (cfg.enabled === false) {
+      result = await this.getWailsApp().GeideaConfigure({ enabled: false, mode: cfg.mode || 'network' });
+    } else {
+      result = await this.getWailsApp().GeideaConfigure(cfg);
+    }
+    await this.deviceConfig.save();
+    return result;
   }
 
   /**
-   * Test physical connection to terminal
+   * Test physical connection; throws with the underlying Go/Wails error message on failure.
    */
-  public async testConnection(): Promise<boolean> {
+  public async testConnection(): Promise<GeideaConnectionCheckResult> {
     if (!this.isWails()) {
-      return true; // Simulating pass in browser
+      throw new Error('Geidea terminal connection tests require the Nembus POS desktop app (Wails).');
     }
-    try {
-      return await this.getWailsApp().GeideaCheckStatus();
-    } catch (err) {
-      console.warn('GeideaCheckStatus error:', err);
-      return false;
+    if (!this.isEnabled()) {
+      throw new Error('Geidea payments are disabled on this device.');
     }
+    const res: GeideaConnectionCheckResult = await this.getWailsApp().GeideaCheckStatus();
+    if (!res?.ok) {
+      throw new Error(res?.message || 'Terminal did not respond to check status');
+    }
+    return res;
   }
 
-  /**
-   * Execute purchase on terminal with real-time status streaming
-   */
   public async purchase(req: GeideaPurchaseRequest): Promise<GeideaTransactionResult> {
     this.statusSubject.next(null);
     this.isProcessingSubject.next(true);
 
     try {
       if (!this.isWails()) {
-        // Mock fallback for browser development testing
-        await new Promise(r => setTimeout(r, 1200));
-        return {
-          success: true,
-          response_code: '000',
-          response_message_en: 'Approved (Simulated)',
-          response_message_ar: 'مقبولة (محاكاة)',
-          card_number: '5888********3225',
-          card_scheme: 'mada',
-          card_scheme_code: 'P1',
-          amount: req.amount,
-          cashback_amount: req.cashback_amount || 0,
-          stan: '000123',
-          date_time: new Date().toISOString(),
-          expiry_date: '28/12',
-          rrn: '123456789012',
-          auth_code: '123456',
-          terminal_id: '63450001',
-          merchant_id: '450109003680',
-          ecr_number: req.invoice_number,
-          bank_id: 'BSFB',
-          mcc: '5411',
-          card_entry_mode: 'CONTACTLESS',
-          aid: 'A0000002281010',
-          tvr: '0000000000',
-          tsi: '0000',
-          cvr: '00',
-          cryptogram: '1234ABCD'
-        };
+        throw new Error('Card payments on the physical terminal require the Nembus POS desktop app (Wails).');
+      }
+      if (!this.isEnabled()) {
+        throw new Error('Geidea payments are disabled on this device.');
       }
 
       const res = await this.getWailsApp().GeideaPurchase(req);
@@ -212,40 +227,14 @@ export class GeideaPaymentService {
     }
   }
 
-  /**
-   * Execute refund on terminal
-   */
   public async refund(req: GeideaRefundRequest): Promise<GeideaTransactionResult> {
     this.isProcessingSubject.next(true);
     try {
       if (!this.isWails()) {
-        return {
-          success: true,
-          response_code: '000',
-          response_message_en: 'Refund Approved',
-          response_message_ar: 'تمت الموافقة على الاسترجاع',
-          card_number: req.masked_card_number || '****',
-          card_scheme: 'mada',
-          card_scheme_code: 'P1',
-          amount: req.amount,
-          cashback_amount: 0,
-          stan: '000124',
-          date_time: new Date().toISOString(),
-          expiry_date: '',
-          rrn: req.rrn,
-          auth_code: '654321',
-          terminal_id: '63450001',
-          merchant_id: '450109003680',
-          ecr_number: req.invoice_number,
-          bank_id: 'BSFB',
-          mcc: '5411',
-          card_entry_mode: 'DIPPED',
-          aid: '',
-          tvr: '',
-          tsi: '',
-          cvr: '',
-          cryptogram: ''
-        };
+        throw new Error('Card refunds on the physical terminal require the Nembus POS desktop app (Wails).');
+      }
+      if (!this.isEnabled()) {
+        throw new Error('Geidea payments are disabled on this device.');
       }
       return await this.getWailsApp().GeideaRefund(req);
     } finally {
@@ -253,18 +242,12 @@ export class GeideaPaymentService {
     }
   }
 
-  /**
-   * Cancel an in-progress transaction
-   */
   public async cancel(): Promise<void> {
     if (this.isWails()) {
       await this.getWailsApp().GeideaCancel();
     }
   }
 
-  /**
-   * Retrieve last completed transaction from terminal
-   */
   public async repeatLast(): Promise<GeideaTransactionResult> {
     if (!this.isWails()) {
       throw new Error('RepeatLast only supported on hardware');
@@ -272,9 +255,6 @@ export class GeideaPaymentService {
     return await this.getWailsApp().GeideaRepeatLast();
   }
 
-  /**
-   * Trigger End of Day reconciliation
-   */
   public async reconcile(): Promise<GeideaReconciliationResult> {
     if (!this.isWails()) {
       throw new Error('Reconciliation only supported on hardware');
@@ -282,9 +262,6 @@ export class GeideaPaymentService {
     return await this.getWailsApp().GeideaReconcile();
   }
 
-  /**
-   * Print SAMA mada compliant bilingual receipt via ESC/POS thermal printer
-   */
   public async printMadaReceipt(receiptData: any, printerConfig?: any): Promise<void> {
     if (!printerConfig) {
       const printerSettings = (() => {
