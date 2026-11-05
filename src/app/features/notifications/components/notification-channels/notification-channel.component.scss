@@ -1,0 +1,9 @@
+.notification-channels-container {
+  /* Smooth focus and transition styling */
+  input,
+  select,
+  button {
+    transition: all 0.15s ease-in-out;
+  }
+}
+
