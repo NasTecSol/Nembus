@@ -154,7 +154,7 @@ export class GeideaPaymentService {
         if (parsed.enabled === false) {
           return { ...DEFAULT_CONFIG, enabled: false };
         }
-        return { ...DEFAULT_CONFIG, ...parsed, enabled: parsed.enabled !== false };
+        return { ...DEFAULT_CONFIG, ...parsed, enabled: true };
       }
     } catch {}
     return { ...DEFAULT_CONFIG };
