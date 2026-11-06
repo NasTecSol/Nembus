@@ -46,7 +46,7 @@ export class CustomerService {
       name: apiCustomer.name,
       mobileNo: apiCustomer.phone ?? apiCustomer.mobileNo ?? '',
       avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(apiCustomer.name)}&background=7c3aed&color=fff`,
-      taxNumber: apiCustomer.tax_number ?? apiCustomer.taxNumber ?? '',
+      taxNumber: apiCustomer.tax_number ?? apiCustomer.taxNumber ?? apiCustomer.metadata?.tax_number ?? '',
       email: apiCustomer.email ?? '',
       priceListId: apiCustomer.price_list_id,
       customerType: apiCustomer.customer_type ?? apiCustomer.customerType ?? '',
@@ -106,9 +106,20 @@ export class CustomerService {
     }
   }
 
-  // Add a new customer locally (used for guest)
-  addCustomer(customer: Customer): Customer {
-    return customer;
+  /** Persist a regular POS customer locally; the database outbox syncs it upstream. */
+  async createPosCustomer(customer: Customer): Promise<Customer> {
+    const response = await firstValueFrom(this.http.post<any>(`${this.apiUrl}/api/customers`, {
+      organization_id: this.getOrganizationId(),
+      customer_code: `POS-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+      name: customer.name.trim(),
+      phone: customer.mobileNo.trim(),
+      email: customer.email?.trim() || '',
+      customer_type: 'regular',
+      is_active: true,
+      ...(customer.priceListId ? { price_list_id: customer.priceListId } : {}),
+      metadata: customer.taxNumber?.trim() ? { tax_number: customer.taxNumber.trim() } : {},
+    }));
+    return this.mapApiCustomer(response?.data ?? response);
   }
 
   /**
@@ -130,7 +141,7 @@ export class CustomerService {
       phone,
       email,
       address,
-      customer_code: `GUEST-${Date.now()}`,
+      customer_code: `GUEST-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
       customer_type: 'guest',
       organization_id: orgId,
       is_active: true,

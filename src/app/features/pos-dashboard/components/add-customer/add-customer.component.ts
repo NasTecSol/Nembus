@@ -261,8 +261,9 @@ export class AddCustomerComponent implements OnInit {
 
         this.isLoading = true;
         try {
-            // 1. Persist locally
-            const saved = this.customerService.addCustomer(payload);
+            // Save through the local API so the customer has a real database ID
+            // and can enter the POS-to-cloud sync queue.
+            const saved = await this.customerService.createPosCustomer(payload);
 
             // 2. Update NGXS customer info
             this.store.dispatch(new UpdateCustomerInfo(saved));
@@ -282,6 +283,7 @@ export class AddCustomerComponent implements OnInit {
                     name: saved.name,
                     phone: saved.mobileNo,
                     email: saved.email,
+                    customerId: saved.id,
                 });
                 this.store.dispatch(new SetCartId(cartId));
                 await this.refreshCustomerFromCart(cartId, saved);
