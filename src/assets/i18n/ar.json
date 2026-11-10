@@ -4578,6 +4578,18 @@
     }
   },
   "APPROVALS": {
+    "CATALOG": "الكتالوج",
+    "CATALOG_DESCRIPTION": "قواعد الموافقة على أسعار المنتجات والتكلفة",
+    "SAP_INVOICE": "فاتورة SAP",
+    "SAP_INVOICE_DESCRIPTION": "قواعد تعليق الفواتير والتحقق من المخزون",
+    "DOMAIN_RULES": "قواعد المجال",
+    "COST_INCREASE_THRESHOLD_PCT": "حد زيادة التكلفة",
+    "BELOW_COST_REQUIRES_APPROVAL": "طلب الموافقة على الأسعار الأقل من التكلفة",
+    "PRICE_DROP_REQUIRES_APPROVAL": "طلب الموافقة على تخفيض الأسعار",
+    "HOLD_ON_ZERO_STOCK": "تعليق الفواتير عند نفاد المخزون",
+    "ALLOW_MANUAL_REVERIFY": "السماح بإعادة التحقق يدوياً",
+    "ALLOW_ADJUSTMENT_FORCE": "السماح بفرض التسويات",
+    "DOMAIN_RULES_ERROR": "أدخل حداً صالحاً وغير سالب لزيادة التكلفة وخيارات قواعد صالحة.",
     "LOADING_REQUESTS": "جارٍ تحميل طلبات الموافقة…",
     "REFRESH_REQUESTS": "تحديث",
     "LOAD_FAILED": "تعذر تحميل طلبات الموافقة. يرجى إعادة المحاولة.",

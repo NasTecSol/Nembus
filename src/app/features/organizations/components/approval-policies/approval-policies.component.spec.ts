@@ -33,6 +33,93 @@ describe('Approval policy API integration', () => {
 
   afterEach(() => http.verify());
 
+  function selectDomain(domain: string): void {
+    component.draft!.domain = domain;
+    component.changeDomain(domain);
+  }
+
+  it('saves user-entered catalog rules, including false flags and a zero threshold', () => {
+    selectDomain('catalog');
+    expect(component.draft!.action).toBe('price_change');
+    expect(component.draft!.rules).toEqual({
+      cost_increase_threshold_pct: 10,
+      below_cost_requires_approval: true,
+      price_drop_requires_approval: true,
+    });
+    Object.assign(component.draft!.rules, {
+      cost_increase_threshold_pct: 0,
+      below_cost_requires_approval: false,
+      price_drop_requires_approval: false,
+    });
+    component.savePolicy();
+    const request = http.expectOne(
+      `${environment.baseUrl}/api/approvals/policies/catalog`,
+    );
+    expect(request.request.body.action).toBe('price_change');
+    expect(request.request.body.rules).toEqual(component.draft!.rules);
+    request.flush({});
+    component.openEditor(component.policies[0]);
+    expect(component.draft!.rules['cost_increase_threshold_pct']).toBe(0);
+    expect(component.draft!.rules['below_cost_requires_approval']).toBeFalse();
+    component.draft!.rules['below_cost_requires_approval'] = true;
+    component.closeEditor();
+    expect(
+      component.policies[0].rules['below_cost_requires_approval'],
+    ).toBeFalse();
+  });
+
+  it('switches domain rules and actions without losing edits or mixing rule keys', () => {
+    selectDomain('catalog');
+    component.draft!.rules['cost_increase_threshold_pct'] = 25;
+    selectDomain('sap_invoice');
+    expect(component.draft!.action).toBe('stock_hold');
+    expect(component.draft!.rules).toEqual({
+      hold_on_zero_stock: true,
+      allow_manual_reverify: true,
+      allow_adjustment_force: true,
+    });
+    component.draft!.rules['allow_manual_reverify'] = false;
+    selectDomain('catalog');
+    expect(component.draft!.rules['cost_increase_threshold_pct']).toBe(25);
+    selectDomain('sap_invoice');
+    component.savePolicy();
+    const request = http.expectOne(
+      `${environment.baseUrl}/api/approvals/policies/sap_invoice`,
+    );
+    expect(request.request.body.action).toBe('stock_hold');
+    expect(request.request.body.rules).toEqual({
+      hold_on_zero_stock: true,
+      allow_manual_reverify: false,
+      allow_adjustment_force: true,
+    });
+    request.flush({});
+  });
+
+  it('rejects missing or invalid catalog thresholds before saving', () => {
+    selectDomain('catalog');
+    for (const value of [null, -1, NaN, Infinity, '10']) {
+      component.draft!.rules['cost_increase_threshold_pct'] = value;
+      component.savePolicy();
+      expect(component.formError).toBe('APPROVALS.DOMAIN_RULES_ERROR');
+    }
+    http.expectNone(`${environment.baseUrl}/api/approvals/policies/catalog`);
+  });
+
+  it('initializes rules for a filtered domain and preserves additional saved keys on edit', () => {
+    component.domainFilter = 'catalog';
+    component.openEditor();
+    expect(component.draft!.action).toBe('price_change');
+    expect(component.draft!.rules['cost_increase_threshold_pct']).toBe(10);
+    component.draft!.requiredPermission = 'price_changes:approve';
+    component.draft!.rules['future_rule'] = { limit: 5 };
+    component.savePolicy();
+    http
+      .expectOne(`${environment.baseUrl}/api/approvals/policies/catalog`)
+      .flush({});
+    component.openEditor(component.policies[0]);
+    expect(component.draft!.rules['future_rule']).toEqual({ limit: 5 });
+  });
+
   it('sends exactly the documented payload and waits for success before adding a row', () => {
     component.draft!.name = 'Local display name';
     component.draft!.mode = 'threshold';
