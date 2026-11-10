@@ -30,6 +30,14 @@ interface ApprovalDomain {
   thresholdLabel: string;
   unit: string;
   outcome: string;
+  action?: string;
+  rules?: PolicyRule[];
+}
+interface PolicyRule {
+  key: string;
+  label: string;
+  type: 'number' | 'boolean';
+  defaultValue: number | boolean;
 }
 interface ApprovalPolicy {
   id: number;
@@ -63,6 +71,8 @@ export class ApprovalPoliciesComponent {
   saving = false;
   saveError = '';
   rulesJson = '{}';
+  private editorDomain = '';
+  private domainRuleDrafts = new Map<string, string>();
   private localized(value: string): string {
     return this.translate.instant(approvalTranslationKey(value));
   }
@@ -111,6 +121,66 @@ export class ApprovalPoliciesComponent {
   permissionError = '';
   permissionNotice = '';
   readonly domains: ApprovalDomain[] = [
+    {
+      code: 'catalog',
+      name: 'APPROVALS.CATALOG',
+      icon: 'fa-tags',
+      description: 'APPROVALS.CATALOG_DESCRIPTION',
+      thresholdLabel: 'Absolute price change exceeds',
+      unit: '%',
+      outcome: 'Approved product prices can take effect.',
+      action: 'price_change',
+      rules: [
+        {
+          key: 'cost_increase_threshold_pct',
+          label: 'APPROVALS.COST_INCREASE_THRESHOLD_PCT',
+          type: 'number',
+          defaultValue: 10,
+        },
+        {
+          key: 'below_cost_requires_approval',
+          label: 'APPROVALS.BELOW_COST_REQUIRES_APPROVAL',
+          type: 'boolean',
+          defaultValue: true,
+        },
+        {
+          key: 'price_drop_requires_approval',
+          label: 'APPROVALS.PRICE_DROP_REQUIRES_APPROVAL',
+          type: 'boolean',
+          defaultValue: true,
+        },
+      ],
+    },
+    {
+      code: 'sap_invoice',
+      name: 'APPROVALS.SAP_INVOICE',
+      icon: 'fa-file-invoice',
+      description: 'APPROVALS.SAP_INVOICE_DESCRIPTION',
+      thresholdLabel: 'Shortage quantity exceeds',
+      unit: 'units',
+      outcome: 'The stock override can be applied to the sale.',
+      action: 'stock_hold',
+      rules: [
+        {
+          key: 'hold_on_zero_stock',
+          label: 'APPROVALS.HOLD_ON_ZERO_STOCK',
+          type: 'boolean',
+          defaultValue: true,
+        },
+        {
+          key: 'allow_manual_reverify',
+          label: 'APPROVALS.ALLOW_MANUAL_REVERIFY',
+          type: 'boolean',
+          defaultValue: true,
+        },
+        {
+          key: 'allow_adjustment_force',
+          label: 'APPROVALS.ALLOW_ADJUSTMENT_FORCE',
+          type: 'boolean',
+          defaultValue: true,
+        },
+      ],
+    },
     {
       code: 'transfer',
       name: 'Transfer Requests',
@@ -203,11 +273,13 @@ export class ApprovalPoliciesComponent {
   domainFor(code: string): ApprovalDomain {
     return (
       this.domains.find((domain) => domain.code === code) ?? {
-        ...this.domains[0],
+        ...this.domains.find((domain) => domain.code === 'transfer')!,
         code,
         name: code,
         description: '',
         outcome: '',
+        action: undefined,
+        rules: undefined,
       }
     );
   }
@@ -219,7 +291,11 @@ export class ApprovalPoliciesComponent {
   openEditor(policy?: ApprovalPolicy): void {
     if (this.saving) return;
     this.draft = policy
-      ? { ...policy, permissionIds: [...policy.permissionIds] }
+      ? {
+          ...policy,
+          permissionIds: [...policy.permissionIds],
+          rules: { ...policy.rules },
+        }
       : {
           id: 0,
           name: '',
@@ -236,6 +312,11 @@ export class ApprovalPoliciesComponent {
           rules: {},
         };
     this.rulesJson = JSON.stringify(this.draft.rules, null, 2);
+    this.domainRuleDrafts.clear();
+    this.editorDomain = this.draft.domain.trim();
+    if (!policy)
+      this.draft.action = this.domainFor(this.editorDomain).action ?? 'post';
+    this.initializeDomainRules();
     this.saveError = '';
     this.formError = '';
     this.permissionSearch = '';
@@ -247,6 +328,38 @@ export class ApprovalPoliciesComponent {
     this.draft = null;
     this.formError = '';
     this.cancelPermission();
+  }
+  get domainRules(): PolicyRule[] {
+    return this.domainFor(this.draft?.domain.trim() ?? '').rules ?? [];
+  }
+  changeDomain(code: string): void {
+    if (!this.draft || this.saving || this.draft.id) return;
+    const domain = code.trim();
+    if (domain === this.editorDomain) return;
+    this.domainRuleDrafts.set(
+      this.editorDomain,
+      this.domainFor(this.editorDomain).rules
+        ? JSON.stringify(this.draft.rules)
+        : this.rulesJson,
+    );
+    const previousAction = this.domainFor(this.editorDomain).action;
+    this.editorDomain = domain;
+    this.draft.threshold = 0;
+    const suggestedAction = this.domainFor(domain).action;
+    if (suggestedAction) this.draft.action = suggestedAction;
+    else if (previousAction === this.draft.action) this.draft.action = 'post';
+    this.rulesJson = this.domainRuleDrafts.get(domain) ?? '{}';
+    this.initializeDomainRules();
+    this.formError = '';
+  }
+  private initializeDomainRules(): void {
+    if (!this.draft || !this.domainRules.length) return;
+    const rules = JSON.parse(this.rulesJson) as Record<string, unknown>;
+    this.draft.rules = { ...rules };
+    for (const rule of this.domainRules) {
+      if (!(rule.key in this.draft.rules))
+        this.draft.rules[rule.key] = rule.defaultValue;
+    }
   }
   get filteredPermissions(): PolicyPermission[] {
     const query = this.permissionSearch.trim().toLowerCase();
@@ -359,7 +472,9 @@ export class ApprovalPoliciesComponent {
     }
     let rules: unknown;
     try {
-      rules = JSON.parse(this.rulesJson);
+      rules = this.domainRules.length
+        ? { ...this.draft.rules }
+        : JSON.parse(this.rulesJson);
     } catch {
       this.formError = 'APPROVALS.RULES_OBJECT_ERROR';
       return;
@@ -367,6 +482,17 @@ export class ApprovalPoliciesComponent {
     if (!rules || typeof rules !== 'object' || Array.isArray(rules)) {
       this.formError = 'APPROVALS.RULES_OBJECT_ERROR';
       return;
+    }
+    for (const rule of this.domainRules) {
+      const value = (rules as Record<string, unknown>)[rule.key];
+      if (
+        rule.type === 'number'
+          ? typeof value !== 'number' || !Number.isFinite(value) || value < 0
+          : typeof value !== 'boolean'
+      ) {
+        this.formError = 'APPROVALS.DOMAIN_RULES_ERROR';
+        return;
+      }
     }
     const policy: ApprovalPolicy = {
       ...this.draft,

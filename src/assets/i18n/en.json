@@ -5037,6 +5037,18 @@
     }
   },
   "APPROVALS": {
+    "CATALOG": "Catalog",
+    "CATALOG_DESCRIPTION": "Product pricing and cost approval rules",
+    "SAP_INVOICE": "SAP Invoice",
+    "SAP_INVOICE_DESCRIPTION": "Invoice stock holds and verification rules",
+    "DOMAIN_RULES": "Domain rules",
+    "COST_INCREASE_THRESHOLD_PCT": "Cost increase threshold",
+    "BELOW_COST_REQUIRES_APPROVAL": "Require approval for prices below cost",
+    "PRICE_DROP_REQUIRES_APPROVAL": "Require approval for price drops",
+    "HOLD_ON_ZERO_STOCK": "Hold invoices when stock is zero",
+    "ALLOW_MANUAL_REVERIFY": "Allow manual reverification",
+    "ALLOW_ADJUSTMENT_FORCE": "Allow forced adjustments",
+    "DOMAIN_RULES_ERROR": "Enter a valid non-negative cost increase threshold and valid rule options.",
     "LOADING_REQUESTS": "Loading approval requests…",
     "REFRESH_REQUESTS": "Refresh",
     "LOAD_FAILED": "Could not load approval requests. Please try again.",

@@ -1,5 +1,17 @@
 :host { display: block; --accent: var(--color-selectedobj, #2563eb); --line: #e6eaf0; --muted: #64748b; }
 .policy-form-fields { min-inline-size: 0; }
+.domain-rules { padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
+.domain-rule + .domain-rule { margin-top: 16px; }
+.domain-rule label { font-size: 12px; font-weight: 600; }
+.rule-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 28px; cursor: pointer; }
+.rule-toggle input { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.rule-toggle-track { position: relative; flex-shrink: 0; width: 40px; height: 24px; border-radius: 999px; background: #64748b; transition: background .18s ease; }
+.rule-toggle-track::after { content: ''; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; width: 18px; height: 18px; border-radius: 50%; background: white; box-shadow: 0 1px 3px #17203333; transition: inset-inline-start .18s ease; }
+.rule-toggle input:checked + .rule-toggle-track { background: var(--accent); }
+.rule-toggle input:checked + .rule-toggle-track::after { inset-inline-start: 19px; }
+.rule-toggle input:focus-visible + .rule-toggle-track { outline: 2px solid var(--accent); outline-offset: 3px; }
+.rule-toggle input:disabled + .rule-toggle-track { opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .rule-toggle-track, .rule-toggle-track::after { transition: none; } }
 button:disabled { cursor: wait; opacity: .65; }
 .api-error { margin-bottom: 16px; }
 .policy-page { padding: 8px 12px 28px; color: #172033; }
