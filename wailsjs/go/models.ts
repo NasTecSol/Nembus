@@ -325,6 +325,93 @@ export namespace printing {
 
 }
 
+export namespace sync {
+	
+	export class QuarantinedOutboxItem {
+	    id: number;
+	    entity_type: string;
+	    entity_id: number;
+	    action: string;
+	    last_error: string;
+	    error_class: string;
+	    retry_count: number;
+	    // Go type: time
+	    created_at: any;
+	    // Go type: time
+	    quarantined_at?: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new QuarantinedOutboxItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.entity_type = source["entity_type"];
+	        this.entity_id = source["entity_id"];
+	        this.action = source["action"];
+	        this.last_error = source["last_error"];
+	        this.error_class = source["error_class"];
+	        this.retry_count = source["retry_count"];
+	        this.created_at = this.convertValues(source["created_at"], null);
+	        this.quarantined_at = this.convertValues(source["quarantined_at"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class SyncQueueStatus {
+	    pending_count: number;
+	    quarantined_count: number;
+	    quarantined_items: QuarantinedOutboxItem[];
+	
+	    static createFrom(source: any = {}) {
+	        return new SyncQueueStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pending_count = source["pending_count"];
+	        this.quarantined_count = source["quarantined_count"];
+	        this.quarantined_items = this.convertValues(source["quarantined_items"], QuarantinedOutboxItem);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace updater {
 	
 	export class UpdateInfo {

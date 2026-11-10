@@ -70,6 +70,10 @@ export function GetDevToken() {
   return window['go']['main']['App']['GetDevToken']();
 }
 
+export function GetSyncQueueStatus() {
+  return window['go']['main']['App']['GetSyncQueueStatus']();
+}
+
 export function InitializeSync() {
   return window['go']['main']['App']['InitializeSync']();
 }
@@ -92,6 +96,10 @@ export function PrepareForUpdate() {
 
 export function PrintMadaReceipt(arg1, arg2) {
   return window['go']['main']['App']['PrintMadaReceipt'](arg1, arg2);
+}
+
+export function RetryQuarantinedSyncItems(arg1) {
+  return window['go']['main']['App']['RetryQuarantinedSyncItems'](arg1);
 }
 
 export function SaveDeviceConfig(arg1) {
