@@ -425,7 +425,7 @@
                   list="approval-domain-codes"
                   required
                   dir="ltr"
-                  (ngModelChange)="model.threshold = 0"
+                  (ngModelChange)="changeDomain($event)"
                 />
                 <datalist id="approval-domain-codes">
                   <option *ngFor="let domain of domains" [value]="domain.code">
@@ -439,7 +439,10 @@
             </div>
           </section>
           <section class="editor-card">
-            <h2>{{ "APPROVALS.POLICY_API_SETTINGS" | approvalTranslate }}</h2>
+            <h2>
+              <i class="fas fa-sliders-h" aria-hidden="true"></i>
+              {{ "APPROVALS.APPROVAL_RULES" | approvalTranslate }}
+            </h2>
             <div class="editor-fields single-column">
               <label
                 >{{ "APPROVALS.POLICY_ACTION" | approvalTranslate }}
@@ -448,9 +451,15 @@
                   name="action"
                   type="text"
                   [(ngModel)]="model.action"
+                  list="approval-action-codes"
                   required
                   placeholder="post"
                 />
+                <datalist id="approval-action-codes">
+                  <option value="post"></option>
+                  <option value="price_change"></option>
+                  <option value="stock_hold"></option>
+                </datalist>
               </label>
               <label class="checkbox-option"
                 ><input
@@ -482,90 +491,63 @@
                   "APPROVALS.SINGLE_PERMISSION_HELP" | approvalTranslate
                 }}</small>
               </label>
-              <label
-                >{{ "APPROVALS.POLICY_RULES" | approvalTranslate }}
-                <textarea
-                  name="rules"
-                  [(ngModel)]="rulesJson"
-                  rows="6"
-                  spellcheck="false"
-                  dir="ltr"
-                  placeholder="{}"
-                ></textarea>
-                <small>{{
-                  "APPROVALS.POLICY_RULES_HELP" | approvalTranslate
-                }}</small>
-              </label>
-            </div>
-          </section>
-          <section class="editor-card">
-            <h2>
-              <i class="fas fa-sliders-h" aria-hidden="true"></i>
-              {{ "APPROVALS.APPROVAL_RULES" | approvalTranslate }}
-            </h2>
-            <div class="editor-fields single-column">
-              <fieldset>
+              <fieldset
+                *ngIf="domainRules.length; else customRules"
+                class="domain-rules"
+              >
                 <legend>
-                  {{
-                    "APPROVALS.WHEN_IS_APPROVAL_REQUIRED" | approvalTranslate
-                  }}
+                  {{ "APPROVALS.APPROVAL_RULES" | approvalTranslate }}
                 </legend>
-                <div class="mode-grid">
+                <div *ngFor="let rule of domainRules" class="domain-rule">
                   <label
-                    class="mode-option"
-                    [class.selected]="model.mode === 'mandatory'"
-                    ><input
-                      type="radio"
-                      name="mode"
-                      value="mandatory"
-                      [(ngModel)]="model.mode"
-                    /><span
-                      ><strong>{{
-                        "APPROVALS.EVERY_REQUEST" | approvalTranslate
-                      }}</strong
-                      ><small>{{
-                        "APPROVALS.REQUIRE_REVIEW_FOR_ALL_ACTIONS_IN_THIS_DOMAIN"
-                          | approvalTranslate
-                      }}</small></span
-                    ></label
-                  ><label
-                    class="mode-option"
-                    [class.selected]="model.mode === 'threshold'"
-                    ><input
-                      type="radio"
-                      name="mode"
-                      value="threshold"
-                      [(ngModel)]="model.mode"
-                    /><span
-                      ><strong>{{
-                        "APPROVALS.WHEN_A_THRESHOLD_IS_MET" | approvalTranslate
-                      }}</strong
-                      ><small>{{
-                        "APPROVALS.ALLOW_ACTIONS_BELOW_THE_CONFIGURED_LIMIT"
-                          | approvalTranslate
-                      }}</small></span
-                    ></label
+                    *ngIf="rule.type === 'number'"
+                    [for]="'rule-' + rule.key"
                   >
+                    {{ rule.label | approvalTranslate }}
+                    <div class="threshold-input">
+                      <input
+                        [id]="'rule-' + rule.key"
+                        [name]="'rule-' + rule.key"
+                        type="number"
+                        min="0"
+                        step="any"
+                        required
+                        [(ngModel)]="model.rules[rule.key]"
+                      />
+                      <span>%</span>
+                    </div>
+                  </label>
+                  <label
+                    *ngIf="rule.type === 'boolean'"
+                    class="rule-toggle"
+                  >
+                    <strong>{{ rule.label | approvalTranslate }}</strong>
+                    <input
+                      [name]="'rule-' + rule.key"
+                      type="checkbox"
+                      role="switch"
+                      [(ngModel)]="model.rules[rule.key]"
+                    />
+                    <span class="rule-toggle-track" aria-hidden="true"></span>
+                  </label>
                 </div>
               </fieldset>
-              <label *ngIf="model.mode === 'threshold'"
-                >{{
-                  domainFor(model.domain).thresholdLabel | approvalTranslate
-                }}
-                <span class="required">*</span>
-                <div class="threshold-input">
-                  <input
-                    name="threshold"
-                    type="number"
-                    [(ngModel)]="model.threshold"
-                    min="0"
-                    step="any"
-                    required
-                  /><span>{{
-                    domainFor(model.domain).unit | approvalTranslate
-                  }}</span>
-                </div></label
-              >
+              <ng-template #customRules>
+                <label
+                  >{{ "APPROVALS.POLICY_RULES" | approvalTranslate }}
+                  <textarea
+                    name="rules"
+                    [(ngModel)]="rulesJson"
+                    rows="6"
+                    spellcheck="false"
+                    dir="ltr"
+                    placeholder="{}"
+                  ></textarea>
+                  <small>{{
+                    "APPROVALS.POLICY_RULES_HELP" | approvalTranslate
+                  }}</small>
+                </label>
+              </ng-template>
             </div>
           </section>
           <section class="editor-card">
