@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { BillSidebarComponent } from '../bill-sidebar/bill-sidebar.component';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -19,8 +20,10 @@ export class BillsListComponent implements OnInit {
     public transactions: PosTransaction[] = [];
     public isLoading: boolean = false;
     public errorMessage: string = '';
+    public errorDetail: string = '';
+    public errorStatus: number | null = null;
     public currentPage: number = 1;
-    public readonly pageSize: number = 100;
+    public readonly pageSize: number = 50;
     public totalTransactions: number | null = null;
     public hasNextPage: boolean = false;
 
@@ -35,9 +38,12 @@ export class BillsListComponent implements OnInit {
     }
 
     async loadTransactions(page: number = this.currentPage): Promise<void> {
+        if (this.isLoading) return;
         this.currentPage = Math.max(1, page);
         this.isLoading = true;
         this.errorMessage = '';
+        this.errorDetail = '';
+        this.errorStatus = null;
         try {
             const cashierId = this.cashierSessionService.getCashierId();
             if (!cashierId) {
@@ -70,10 +76,50 @@ export class BillsListComponent implements OnInit {
             }
         } catch (err: any) {
             console.error('❌ Failed to load transactions:', err);
-            this.errorMessage = this.translate.instant('POS.BILLS.LOAD_ERROR');
+            this.errorStatus = typeof err?.status === 'number' && err.status > 0 ? err.status : null;
+            this.errorMessage = this.getLoadErrorMessage(err);
+            this.errorDetail = this.getBackendErrorDetail(err);
         } finally {
             this.isLoading = false;
         }
+    }
+
+    private getLoadErrorMessage(error: any): string {
+        const status = error?.status;
+        if (status === 0 || error?.name === 'TimeoutError') {
+            return this.translate.instant('POS.BILLS.NETWORK_ERROR');
+        }
+        if (status === 408 || status === 504) {
+            return this.translate.instant('POS.BILLS.TIMEOUT_ERROR');
+        }
+        if (status === 401) {
+            return this.translate.instant('POS.BILLS.AUTH_ERROR');
+        }
+        if (status === 403) {
+            return this.translate.instant('POS.BILLS.FORBIDDEN_ERROR');
+        }
+        if (status >= 500) {
+            return this.translate.instant('POS.BILLS.SERVER_ERROR');
+        }
+        if (error?.status === 200 && error?.error) {
+            return this.translate.instant('POS.BILLS.INVALID_RESPONSE_ERROR');
+        }
+        if (status >= 400) {
+            return this.translate.instant('POS.BILLS.REQUEST_ERROR', { status });
+        }
+        return this.translate.instant('POS.BILLS.LOAD_ERROR');
+    }
+
+    private getBackendErrorDetail(error: any): string {
+        const body = error instanceof HttpErrorResponse ? error.error : error?.error;
+        if (typeof body === 'string') return body.slice(0, 300);
+        const detail = body?.message ?? body?.error ?? body?.detail ?? body?.details;
+        if (typeof detail === 'string') return detail.slice(0, 300);
+        if (Array.isArray(detail)) return detail.map(item => String(item)).join(', ').slice(0, 300);
+        if (typeof error?.message === 'string' && !(error instanceof HttpErrorResponse)) {
+            return error.message.slice(0, 300);
+        }
+        return '';
     }
 
     goToPreviousPage(): void {

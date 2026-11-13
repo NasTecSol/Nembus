@@ -31,6 +31,7 @@ import { ToastrService } from 'ngx-toastr';
 import { RestaurantOrderState } from '../../../core/store/restaurant/restaurant-order.state';
 import { KitchenDisplayService } from '../../../core/services/kitchen-display.service';
 import { CustomerDisplayService } from '../../../core/services/customer-display.service';
+import { ZatcaService } from '../../../core/services/zatca.service';
 
 @Component({
   selector: 'app-header',
@@ -70,6 +71,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   public canCloseSession: boolean = true;
   public canAccessCashRegister: boolean = true;
   public canAccessBills: boolean = true;
+  public canAccessZatca: boolean = false;
   public hamburgerMenuItems: NavMenuItem[] = [];
   public isRestaurantMode: boolean = false;
   @ViewChild('searchInput') private searchInputRef?: ElementRef<HTMLInputElement>;
@@ -91,12 +93,14 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     private toasty: ToastrService,
     private kitchenDisplayService: KitchenDisplayService,
     private customerDisplayService: CustomerDisplayService,
+    private zatcaService: ZatcaService,
     @Inject(DOCUMENT) private document: Document
   ) {}
 
   ngOnInit(): void {
     this.initializeLanguage();
     this.loadPermissions();
+    void this.loadZatcaAvailability();
     this.syncHeaderStateWithRoute(this.router.url);
     this.isCashierMode = this.authService.isCashierMode() && !!this.authService.getToken();
     this.hasActiveSession = this.sessionService.hasActiveSession();
@@ -400,6 +404,8 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
         this.headerService.setItemViewMode('list');
       }
       this.focusSearchInput(true);
+    } else if (cleanUrl.includes('/zatca-documents')) {
+      this.headerService.setActiveTab('zatca');
     } else if (cleanUrl.includes('/bills')) {
       this.headerService.setActiveTab('bills');
     } else if (cleanUrl.includes('/kitchen-orders') || cleanUrl.includes('/active-orders')) {
@@ -410,6 +416,26 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
       this.headerService.setActiveTab('scan');
     } else {
       this.headerService.setActiveTab('');
+    }
+  }
+
+  private async loadZatcaAvailability(): Promise<void> {
+    const decoded = this.authService.getDecodedToken();
+    const organizationId = Number(
+      decoded?.organization_id ?? decoded?.organizationId ?? decoded?.org_id ?? decoded?.orgId ??
+      localStorage.getItem('organization_id')
+    );
+    if (!Number.isInteger(organizationId) || organizationId <= 0) {
+      this.canAccessZatca = false;
+      return;
+    }
+
+    try {
+      const status = await this.zatcaService.getSetupStatus(organizationId);
+      this.canAccessZatca = status.enabled === true;
+    } catch (error) {
+      console.warn('Could not confirm whether ZATCA is enabled for this organization:', error);
+      this.canAccessZatca = false;
     }
   }
 

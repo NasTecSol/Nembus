@@ -63,6 +63,13 @@ export const POS_DASHBOARD_ROUTES: Routes = [
       import("./bills/bills.module").then((m) => m.BillsModule),
   },
   {
+    path: "zatca-documents",
+    loadComponent: () =>
+      import("./components/zatca-documents/zatca-documents.component").then(
+        (m) => m.ZatcaDocumentsComponent
+      ),
+  },
+  {
     path: "cashcollection",
     loadChildren: () =>
       import("./cash-collection/cash-collection.module").then(

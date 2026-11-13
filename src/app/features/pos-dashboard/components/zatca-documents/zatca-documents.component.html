@@ -1,0 +1,154 @@
+<main class="min-h-[calc(100vh-110px)] bg-slate-50/70 p-4 sm:p-6">
+  <section class="mx-auto flex max-w-full flex-col gap-5">
+    <header class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <div class="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-teal-700">
+          <i class="fa fa-shield-alt"></i><span>Cashier tools</span>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">ZATCA invoices</h1>
+        <p class="mt-1 text-sm text-slate-500">Invoices issued by this store and terminal.</p>
+      </div>
+      <button type="button" (click)="loadPage()" [disabled]="isLoading"
+        class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-teal-300 hover:text-teal-800 disabled:opacity-50">
+        <i class="fa fa-refresh" [class.fa-spin]="isLoading"></i>{{ isLoading ? 'Refreshing…' : 'Refresh' }}
+      </button>
+    </header>
+
+    <section class="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Invoice totals">
+      <button type="button" (click)="view = 'all'" class="rounded-xl border bg-white p-4 text-left shadow-sm transition hover:border-teal-300" [ngClass]="view === 'all' ? 'border-teal-600 ring-1 ring-teal-600/20' : 'border-slate-200'">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Loaded records</span>
+        <span class="mt-2 block text-2xl font-bold text-slate-900">{{ total }}</span>
+        <span class="text-xs text-slate-500">From this terminal</span>
+      </button>
+      <button type="button" (click)="view = 'reported'" class="rounded-xl border bg-white p-4 text-left shadow-sm transition hover:border-emerald-300" [ngClass]="view === 'reported' ? 'border-emerald-600 ring-1 ring-emerald-600/20' : 'border-slate-200'">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Reported on this page</span>
+        <span class="mt-2 block text-2xl font-bold text-emerald-700">{{ documents.length - attentionCount }}</span>
+        <span class="text-xs text-slate-500">ZATCA accepted and reported</span>
+      </button>
+      <button type="button" (click)="view = 'attention'" class="rounded-xl border bg-white p-4 text-left shadow-sm transition hover:border-amber-300" [ngClass]="view === 'attention' ? 'border-amber-500 ring-1 ring-amber-500/20' : 'border-slate-200'">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Needs review on this page</span>
+        <span class="mt-2 block text-2xl font-bold text-amber-700">{{ attentionCount }}</span>
+        <span class="text-xs text-slate-500">Pending, rejected, or other status</span>
+      </button>
+    </section>
+
+    <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+    <section class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-7">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
+        <div>
+          <h2 class="font-bold text-slate-900">Invoice history</h2>
+          <p class="mt-0.5 text-xs text-slate-500">{{ view === 'reported' ? 'Reported invoices' : view === 'attention' ? 'Invoices not marked reported' : 'All invoices' }}</p>
+        </div>
+        <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        <button type="button" (click)="downloadCsv()" [disabled]="visibleDocuments.length === 0" class="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"><i class="fa fa-download me-1"></i>Export page CSV</button>
+        <label class="relative block w-full sm:w-80">
+          <i class="fa fa-search absolute start-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+          <input [(ngModel)]="search" type="search" placeholder="Search UUID, counter, or source…"
+            class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pe-3 ps-9 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/10" />
+        </label>
+        </div>
+      </div>
+
+      <div *ngIf="errorMessage" class="m-4 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800" role="alert">
+        <i class="fa fa-exclamation-circle mt-0.5"></i>
+        <div class="flex-1"><p class="font-semibold">Couldn’t load ZATCA invoices</p><p class="mt-1">{{ errorMessage }}</p></div>
+        <button type="button" (click)="loadPage()" [disabled]="isLoading" class="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold hover:bg-rose-100">Retry</button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[740px] text-start">
+          <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+            <tr><th class="px-5 py-3 font-bold">Document / ICV</th><th class="px-4 py-3 font-bold">Source</th><th class="px-4 py-3 font-bold">Status</th><th class="px-4 py-3 font-bold">Validation</th><th class="px-4 py-3 font-bold">Submitted</th><th class="px-5 py-3"></th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngIf="isLoading" class="animate-pulse"><td colspan="6" class="px-5 py-12 text-center text-sm text-slate-400"><i class="fa fa-circle-notch fa-spin me-2"></i>Loading terminal invoices…</td></tr>
+            <tr *ngIf="!isLoading && !errorMessage && visibleDocuments.length === 0"><td colspan="6" class="px-5 py-16 text-center">
+              <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500"><i class="fa fa-file-invoice"></i></div>
+              <p class="font-semibold text-slate-700">{{ search ? 'No matching invoices' : 'No ZATCA invoices found' }}</p>
+              <p class="mt-1 text-xs text-slate-500">{{ search ? 'Try a different search.' : 'Invoices from this terminal will appear here after submission.' }}</p>
+            </td></tr>
+            <tr *ngFor="let doc of visibleDocuments" (click)="select(doc)" class="cursor-pointer transition hover:bg-teal-50/40" [ngClass]="selectedDocument?.id === doc.id ? 'bg-teal-50/60' : ''">
+              <td class="px-5 py-3.5"><div class="font-semibold text-slate-900">#{{ doc.id }}</div><div class="mt-1 text-xs text-slate-500">ICV {{ doc.icv ?? '—' }}</div></td>
+              <td class="px-4 py-3.5"><div class="text-sm font-medium text-slate-800">{{ doc.entity_type || '—' }}</div><div class="mt-1 text-xs text-slate-500">ID {{ doc.entity_id ?? '—' }}</div></td>
+              <td class="px-4 py-3.5"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold capitalize" [ngClass]="status(doc) === 'reported' ? 'bg-emerald-50 text-emerald-700' : status(doc) === 'rejected' || status(doc) === 'failed' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800'">{{ status(doc) }}</span></td>
+              <td class="px-4 py-3.5"><span class="inline-flex items-center gap-1.5 text-xs font-semibold" [ngClass]="doc.zatca_status?.valid === true ? 'text-emerald-700' : doc.zatca_status?.valid === false ? 'text-rose-700' : 'text-slate-500'"><i class="fa" [ngClass]="doc.zatca_status?.valid === true ? 'fa-check-circle' : doc.zatca_status?.valid === false ? 'fa-times-circle' : 'fa-minus-circle'"></i>{{ doc.zatca_status?.valid === true ? 'Valid' : doc.zatca_status?.valid === false ? 'Invalid' : 'Unknown' }}</span></td>
+              <td class="px-4 py-3.5 text-xs text-slate-600">{{ date(doc.submitted_at || doc.created_at) }}</td>
+              <td class="px-5 py-3.5 text-end"><button type="button" (click)="$event.stopPropagation(); select(doc)" class="rounded-lg px-3 py-1.5 text-xs font-bold text-teal-800 hover:bg-teal-100">Details <i class="fa fa-chevron-right ms-1"></i></button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+        <span>Page {{ page }} of {{ totalPages }} <span class="mx-1 text-slate-300">·</span> {{ total }} total records</span>
+        <div class="flex gap-2">
+          <button type="button" (click)="loadPage(page - 1)" [disabled]="isLoading || page <= 1" class="rounded-lg border border-slate-200 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
+          <button type="button" (click)="loadPage(page + 1)" [disabled]="isLoading || !hasNextPage" class="rounded-lg border border-slate-200 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
+        </div>
+      </footer>
+    </section>
+
+    <section *ngIf="selectedDocument as doc" class="min-w-0 overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-sm lg:sticky lg:top-4 lg:col-span-5 lg:max-h-[calc(100vh-140px)]">
+      <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
+        <div class="flex items-center gap-3">
+          <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><i class="fa fa-file-invoice text-lg"></i></span>
+          <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">ZATCA e-invoice</p>
+            <h2 class="mt-0.5 text-lg font-bold text-slate-900">Invoice counter {{ doc.icv ?? '—' }}</h2>
+            <p class="text-xs text-slate-500">Document record #{{ doc.id }}</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold capitalize" [ngClass]="status(doc) === 'reported' ? 'bg-emerald-50 text-emerald-700' : status(doc) === 'rejected' || status(doc) === 'failed' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800'"><i class="fa" [ngClass]="status(doc) === 'reported' ? 'fa-check-circle' : 'fa-clock'"></i>{{ status(doc) }}</span>
+          <button type="button" (click)="downloadJson(doc)" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><i class="fa fa-download me-1"></i>Save invoice data</button>
+          <button type="button" (click)="downloadXml(doc)" [disabled]="!doc.signed_xml" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"><i class="fa fa-file-code me-1"></i>Signed XML</button>
+          <button type="button" (click)="selectedDocument = null" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50" aria-label="Close details"><i class="fa fa-times"></i></button>
+        </div>
+      </header>
+
+      <div class="grid gap-5 p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_240px]">
+        <div class="space-y-5">
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="rounded-xl bg-slate-50 p-4"><p class="text-xs font-bold uppercase tracking-wider text-slate-400">Submitted</p><p class="mt-2 text-sm font-semibold text-slate-800">{{ date(doc.submitted_at || doc.created_at) }}</p></div>
+            <div class="rounded-xl bg-slate-50 p-4"><p class="text-xs font-bold uppercase tracking-wider text-slate-400">ZATCA validation</p><p class="mt-2 flex items-center gap-2 text-sm font-semibold" [ngClass]="doc.zatca_status?.valid === true ? 'text-emerald-700' : doc.zatca_status?.valid === false ? 'text-rose-700' : 'text-slate-600'"><i class="fa" [ngClass]="doc.zatca_status?.valid === true ? 'fa-check-circle' : doc.zatca_status?.valid === false ? 'fa-times-circle' : 'fa-minus-circle'"></i>{{ doc.zatca_status?.valid === true ? 'Valid' : doc.zatca_status?.valid === false ? 'Invalid' : 'Not provided' }}</p></div>
+            <div class="rounded-xl bg-slate-50 p-4"><p class="text-xs font-bold uppercase tracking-wider text-slate-400">Store</p><p class="mt-2 text-sm font-semibold text-slate-800">{{ doc.store_id ? 'Store ' + doc.store_id : 'This POS store' }}</p></div>
+            <div class="rounded-xl bg-slate-50 p-4"><p class="text-xs font-bold uppercase tracking-wider text-slate-400">Terminal</p><p class="mt-2 text-sm font-semibold text-slate-800">{{ doc.pos_terminal_id ? 'Terminal ' + doc.pos_terminal_id : 'This POS terminal' }}</p></div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 p-4">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">ZATCA invoice ID</p>
+            <div class="mt-2 flex items-start gap-2">
+              <code class="min-w-0 flex-1 break-all text-sm text-slate-800">{{ doc.zatca_uuid || 'Not provided' }}</code>
+              <button *ngIf="doc.zatca_uuid" type="button" (click)="copy(doc.zatca_uuid, 'uuid')" class="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"><i class="fa me-1" [ngClass]="copiedField === 'uuid' ? 'fa-check text-emerald-600' : 'fa-copy'"></i>{{ copiedField === 'uuid' ? 'Copied' : 'Copy' }}</button>
+            </div>
+            <p class="mt-3 text-xs text-slate-500">Source reference: {{ doc.entity_type || 'Transaction' }} {{ doc.entity_id ?? '—' }}</p>
+          </div>
+
+          <p class="rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-xs leading-relaxed text-sky-800"><i class="fa fa-info-circle me-1.5"></i>Sales totals and customer details are not included in the ZATCA document record returned by the server.</p>
+
+          <details *ngIf="doc.xml_hash || doc.pih || doc.zatca_response || doc.qr_code_base64" class="rounded-xl border border-slate-200">
+            <summary class="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-slate-700"><i class="fa fa-chevron-right me-2 text-xs text-slate-400"></i>Technical information</summary>
+            <div class="space-y-4 border-t border-slate-100 p-4">
+              <div *ngIf="doc.xml_hash"><div class="flex items-center justify-between gap-2"><p class="text-xs font-bold uppercase text-slate-400">XML hash</p><button type="button" (click)="copy(doc.xml_hash, 'hash')" class="text-xs font-semibold text-teal-700">{{ copiedField === 'hash' ? 'Copied' : 'Copy' }}</button></div><code class="mt-1 block break-all text-xs text-slate-600">{{ doc.xml_hash }}</code></div>
+              <div *ngIf="doc.pih"><p class="text-xs font-bold uppercase text-slate-400">Previous invoice hash</p><code class="mt-1 block break-all text-xs text-slate-600">{{ doc.pih }}</code></div>
+              <div *ngIf="doc.qr_code_base64"><p class="text-xs font-bold uppercase text-slate-400">QR payload</p><code class="mt-1 block max-h-20 overflow-auto break-all rounded-lg bg-slate-50 p-3 text-[11px] text-slate-600">{{ doc.qr_code_base64 }}</code></div>
+              <div *ngIf="doc.zatca_response"><p class="text-xs font-bold uppercase text-slate-400">Gateway response</p><pre class="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-950 p-3 text-xs text-slate-100">{{ doc.zatca_response | json }}</pre></div>
+            </div>
+          </details>
+        </div>
+
+        <aside class="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center">
+          <p class="text-sm font-bold text-slate-800">ZATCA invoice QR</p>
+          <p class="mt-1 text-xs text-slate-500">Scan to read the encoded invoice information</p>
+          <div class="mt-4 flex min-h-[220px] w-full max-w-[240px] items-center justify-center rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+            <img *ngIf="qrCodeDataUrl" [src]="qrCodeDataUrl" alt="ZATCA invoice QR code" class="h-52 w-52" style="image-rendering: pixelated" />
+            <div *ngIf="isGeneratingQr" class="text-sm text-slate-500"><i class="fa fa-circle-notch fa-spin me-2 text-teal-700"></i>Preparing QR code…</div>
+            <div *ngIf="!isGeneratingQr && !qrCodeDataUrl" class="px-3 text-xs text-slate-500">{{ qrCodeError || 'No QR code was returned for this invoice.' }}</div>
+          </div>
+          <p class="mt-3 max-w-[240px] text-[11px] leading-relaxed text-slate-500">The QR is generated from the Base64 TLV value returned by ZATCA.</p>
+        </aside>
+      </div>
+    </section>
+    </div>
+  </section>
+</main>

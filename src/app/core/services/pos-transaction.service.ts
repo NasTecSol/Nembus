@@ -166,9 +166,9 @@ export class PosTransactionService {
   async getTransactionsByCashierSessionPage(
     cashierId: number,
     page: number = 1,
-    requestedLimit: number = 100
+    requestedLimit: number = 50
   ): Promise<PosTransactionPage> {
-    const limit = Math.min(100, Math.max(1, Math.floor(requestedLimit) || 100));
+    const limit = Math.min(50, Math.max(1, Math.floor(requestedLimit) || 50));
     const safePage = Math.max(1, Math.floor(page) || 1);
     const params = new URLSearchParams({
       cashier_id: String(cashierId),
@@ -183,6 +183,7 @@ export class PosTransactionService {
       const containers = [
         response?.data,
         response?.data?.data,
+        response?.data?.meta,
         response?.data?.pagination,
         response?.pagination,
         response?.meta?.pagination,
@@ -192,8 +193,10 @@ export class PosTransactionService {
 
       if (Array.isArray(response?.data?.data)) transactions = response.data.data;
       else if (Array.isArray(response?.data?.transactions)) transactions = response.data.transactions;
+      else if (Array.isArray(response?.data?.items)) transactions = response.data.items;
       else if (Array.isArray(response?.data)) transactions = response.data;
       else if (Array.isArray(response?.transactions)) transactions = response.transactions;
+      else if (Array.isArray(response?.items)) transactions = response.items;
       else if (Array.isArray(response)) transactions = response;
 
       const totalValue = containers

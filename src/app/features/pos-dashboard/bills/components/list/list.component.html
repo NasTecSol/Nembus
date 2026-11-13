@@ -47,14 +47,17 @@
             </ng-container>
 
             <!-- Error Row -->
-            <tr *ngIf="!isLoading && errorMessage">
+            <tr *ngIf="!isLoading && errorMessage" role="alert">
               <td colspan="5" class="py-12">
                 <div class="flex flex-col items-center justify-center gap-3">
                   <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center text-xl">
                     <i class="fa fa-exclamation-circle"></i>
                   </div>
-                  <p class="text-rose-500 text-sm font-semibold">{{ errorMessage }}</p>
-                  <button class="mt-2 px-5 py-2 bg-rose-600 text-white rounded-xl text-xs font-bold hover:bg-rose-700 transition-colors shadow-sm" (click)="loadTransactions()">
+                  <p class="text-rose-700 text-sm font-semibold text-center">{{ errorMessage }}</p>
+                  <p *ngIf="errorStatus" class="text-slate-500 text-xs">{{ 'POS.BILLS.ERROR_CONTEXT' | translate: { status: errorStatus, page: currentPage, limit: pageSize } }}</p>
+                  <p *ngIf="errorDetail" class="max-w-xl text-center text-slate-600 text-xs break-words">{{ errorDetail }}</p>
+                  <p *ngIf="transactions.length" class="text-slate-500 text-xs">{{ 'POS.BILLS.STALE_DATA_NOTICE' | translate }}</p>
+                  <button class="mt-2 px-5 py-2 bg-rose-600 text-white rounded-xl text-xs font-bold hover:bg-rose-700 disabled:opacity-60 transition-colors shadow-sm" [disabled]="isLoading" (click)="loadTransactions()">
                     {{ 'POS.BILLS.RETRY' | translate }}
                   </button>
                 </div>

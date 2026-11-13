@@ -205,6 +205,18 @@
         >
           <span>{{ 'POS.HEADER.BILLS' | translate }}</span>
         </a>
+
+          <a
+            *ngIf="canAccessBills && canAccessZatca"
+            routerLink="/dashboard/zatca-documents"
+            role="tab"
+            class="h-full px-2.5 sm:px-3 flex items-center justify-center gap-1.5 cursor-pointer transition-colors border-s border-primary/20"
+            [ngClass]="activeTab === 'zatca' ? 'bg-primary text-white' : 'text-primary hover:bg-gray-100'"
+            (click)="setActiveTab('zatca')"
+            title="ZATCA invoices">
+            <i class="fa fa-file-invoice"></i>
+            <span>ZATCA</span>
+          </a>
       </div>
 
 
