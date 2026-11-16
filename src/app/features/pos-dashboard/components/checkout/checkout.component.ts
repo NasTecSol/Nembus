@@ -879,6 +879,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       receipt: {
         receipt_number: orderId,
         sales_order_id: orderId,
+        store_id: Number(localStorage.getItem('store_id') || 0),
         cashier: cashierName,
         terminal: terminalName,
         customer: customerName,

@@ -250,6 +250,7 @@ export class BillSidebarComponent implements OnChanges {
                 printer: { mode: 'usb', printer_name: 'POS-Receipt' },
                 receipt: {
                     receipt_number: t.transaction_number || `TXN-${t.id}`,
+                    store_id: Number(t.store_id || localStorage.getItem('store_id') || 0),
                     sales_order_id: t.sales_order_id || '',
                     cashier: localStorage.getItem('cashier_name') || 'Cashier',
                     terminal: t.terminal_name || t.pos_terminal_id || localStorage.getItem('terminal_name') || 'T-01',

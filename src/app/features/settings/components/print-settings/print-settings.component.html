@@ -1,1 +1,17 @@
-<p>print-settings works!</p>
+<section class="receipt-settings">
+  <header><div><h2>Receipt templates</h2><p>Templates belong to this organization. Each store can use its own default or inherit the organization default.</p></div><button type="button" (click)="newTemplate()">New template</button></header>
+  <div class="template-layout" *ngIf="templates.length || draft">
+    <aside><button class="template-choice" *ngFor="let item of templates" [class.active]="selectedId===item.id" (click)="select(item)">{{item.name}} <small>{{item.type}} · {{item.language}}</small><small *ngIf="item.is_default">Organization default</small><small *ngIf="!item.is_active">Inactive</small></button></aside>
+    <main>
+      <label>Template name<input [(ngModel)]="draft.name" maxlength="120"></label>
+      <label>Type<input [(ngModel)]="draft.type" maxlength="32" placeholder="receipt, return, z_report"></label>
+      <label>Language<input [(ngModel)]="draft.language" maxlength="16" placeholder="en, ar"></label>
+      <label>Paper width<select [(ngModel)]="config().paper_width_mm"><option [ngValue]="58">58 mm</option><option [ngValue]="80">80 mm</option></select></label>
+      <label>Additional header lines<textarea rows="3" [ngModel]="lineList('header_lines')" (ngModelChange)="setLineList('header_lines',$event)" placeholder="One line per row"></textarea></label>
+      <fieldset><legend>Receipt sections</legend><label class="toggle" *ngFor="let option of options"><input type="checkbox" [(ngModel)]="config()[option.key]">{{option.label}}</label></fieldset>
+      <label>Footer lines<textarea rows="3" [ngModel]="lineList('footer_lines')" (ngModelChange)="setLineList('footer_lines',$event)" placeholder="One line per row"></textarea></label>
+      <div class="actions"><button type="button" [disabled]="saving" (click)="save()">{{saving?'Saving…':'Save template'}}</button><button type="button" [disabled]="!selectedId" (click)="setOrganizationDefault()">Set organization default</button><button type="button" [disabled]="!selectedId" (click)="setStoreDefault()">Set this store default</button><button type="button" (click)="inheritOrganizationDefault()">Use organization default</button></div>
+      <p class="hint">Current effective source: {{effectiveSource || 'loading'}}</p>
+    </main>
+  </div>
+</section>

@@ -514,6 +514,7 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
       printer: { mode: 'usb', printer_name: 'POS-Receipt' },
       receipt: {
         receipt_number: receiptNumber,
+        store_id: Number(localStorage.getItem('store_id') || 0),
         cashier: session?.cashier_name || localStorage.getItem('cashier_name') || '',
         terminal: session?.terminal_name || localStorage.getItem('terminal_name') || '',
         customer: order.customer?.name || 'Walk-in Guest',

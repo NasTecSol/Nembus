@@ -6,6 +6,7 @@ import { NavPermissionService } from './nav-permission.service';
 
 export interface StoreData {
   id: number;
+  organization_id?: number;
   name: string;
   code: string;
   store_type: string;

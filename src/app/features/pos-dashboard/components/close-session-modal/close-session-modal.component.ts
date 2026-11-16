@@ -971,6 +971,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
         printer,
         receipt: {
           type: 'Z-REPORT',
+          store_id: Number(localStorage.getItem('store_id') || 0),
           receipt_number: s.session_number || '',
           cashier: cashier,
           terminal: terminal,
