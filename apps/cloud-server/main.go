@@ -4,13 +4,10 @@ import (
 	"context"
 	"log"
 	"net"
+	"net/http"
 	"os"
-	"path/filepath"
-	"strconv"
-	"strings"
 	"time"
 
-	"github.com/NasTecSol/nembus-core/biometrics"
 	"github.com/NasTecSol/nembus-core/config"
 	"github.com/NasTecSol/nembus-core/grpc/backuppb"
 	"github.com/NasTecSol/nembus-core/grpc/syncpb"
@@ -19,11 +16,10 @@ import (
 	"github.com/NasTecSol/nembus-core/middleware/manager"
 	"github.com/NasTecSol/nembus-core/repository"
 	router "github.com/NasTecSol/nembus-core/routing"
-	"github.com/NasTecSol/nembus-core/telemetry"
 	"github.com/NasTecSol/nembus-core/usecase"
-	cloudzatca "github.com/NasTecSol/nembus-core/zatca"
 	grpcbackup "github.com/NasTecSol/nembus-server/internal/grpc"
 	"github.com/NasTecSol/nembus-server/internal/notification"
+	cloudzatca "github.com/NasTecSol/nembus-server/internal/zatca"
 
 	_ "github.com/NasTecSol/nembus-server/docs/swagger" // Swagger generated docs
 
@@ -31,11 +27,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/reflection"
 )
 
@@ -65,23 +57,13 @@ func setupDatabase(ctx context.Context, cfg *config.Config) (*pgxpool.Pool, *rep
 		log.Fatal("MASTER_DB_URL is not set")
 	}
 
-	poolCfg, err := pgxpool.ParseConfig(cfg.MasterDBURL)
+	pool, err := pgxpool.New(ctx, cfg.MasterDBURL)
 	if err != nil {
 		return nil, nil, err
 	}
-	telemetry.AttachPoolTracer(poolCfg, "master")
-
-	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
-	if err != nil {
-		return nil, nil, err
-	}
-	telemetry.RegisterPoolMetrics(pool, "master")
 
 	// Ensure required columns / schema patches exist
-	if err := manager.PatchDatabase(ctx, pool); err != nil {
-		pool.Close()
-		return nil, nil, err
-	}
+	manager.PatchDatabase(ctx, pool)
 
 	// Initialize SQLC repository
 	queries := repository.New(pool)
@@ -105,8 +87,8 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 			c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
 		}
 		c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-		c.Writer.Header().Set("Access-Control-Allow-Headers", "Origin, Content-Type, Authorization, x-tenant-id, x-m2m-key, x-authorization-token, X-Authorization-Token, ngrok-skip-browser-warning, Accept, X-Requested-With, Cache-Control, Pragma, Access-Control-Request-Headers, Access-Control-Request-Method, traceparent, tracestate")
-		c.Writer.Header().Set("Access-Control-Expose-Headers", "Content-Length, X-Trace-ID")
+		c.Writer.Header().Set("Access-Control-Allow-Headers", "Origin, Content-Type, Authorization, x-tenant-id, x-m2m-key, x-authorization-token, X-Authorization-Token, ngrok-skip-browser-warning, Accept, X-Requested-With, Cache-Control, Pragma, Access-Control-Request-Headers, Access-Control-Request-Method")
+		c.Writer.Header().Set("Access-Control-Expose-Headers", "Content-Length")
 		c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
 
 		if c.Request.Method == "OPTIONS" {
@@ -116,9 +98,41 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		c.Next()
 	})
 
-	r.Use(middleware.OTelGinMiddleware("nembus-cloud-server"))
+	r.Use(middleware.LoggerMiddleware())
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	r.GET("/health", healthCheck)
+
+	// Digital Asset Links for Android App Links & Google Play Instant
+	r.GET("/.well-known/assetlinks.json", func(c *gin.Context) {
+		c.Header("Content-Type", "application/json")
+		c.String(http.StatusOK, `[{"relation":["delegate_permission/common.handle_all_urls","delegate_permission/common.get_login_creds"],"target":{"namespace":"android_app","package_name":"com.nastecsol.nembus","sha256_cert_fingerprints":["04:B0:22:CD:0F:94:51:38:41:EB:EB:E4:DB:BC:52:0A:51:7B:7E:D8:35:95:25:8D:71:D0:B3:77:48:43:5E:79"]}}]`)
+	})
+
+	// Apple App Site Association for iOS Universal Links & App Clip
+	r.GET("/.well-known/apple-app-site-association", func(c *gin.Context) {
+		c.Header("Content-Type", "application/json")
+		c.String(http.StatusOK, `{"applinks":{"apps":[],"details":[{"appIDs":["com.nastecsol.nembus"],"components":[{"/":"/o/*"}]}]},"appclips":{"apps":["com.nastecsol.nembus.Clip"]}}`)
+	})
+
+	// Public Order Status API for App Clips, Instant Apps & Order Tracking
+	r.GET("/v1/orders/:orderId", func(c *gin.Context) {
+		orderId := c.Param("orderId")
+		c.Header("Content-Type", "application/json")
+		c.JSON(http.StatusOK, gin.H{
+			"orderNumber": orderId,
+			"shopName":    "Demo Coffee",
+			"status":      "preparing",
+			"etaMinutes":  25,
+			"updatedAt":   time.Now().UnixMilli(),
+		})
+	})
+
+	// Fallback Order Tracking Web Redirect
+	r.GET("/o/:orderId", func(c *gin.Context) {
+		orderId := c.Param("orderId")
+		c.Header("Content-Type", "text/html; charset=utf-8")
+		c.String(http.StatusOK, `<!DOCTYPE html><html><head><title>Nembus Order Tracking</title><meta name="viewport" content="width=device-width, initial-scale=1.0"><script>window.location.href="nembus://order?orderId=`+orderId+`";</script></head><body style="background:#141924;color:white;font-family:sans-serif;text-align:center;padding:50px 20px;"><h2>Demo Coffee</h2><p>Order #`+orderId+`</p><a href="nembus://order?orderId=`+orderId+`" style="background:#FF8A00;color:white;padding:12px 24px;border-radius:24px;text-decoration:none;font-weight:bold;display:inline-block;margin-top:20px;">Open in Nembus App</a></body></html>`)
+	})
 
 	devHandler := handler.NewDevHandler()
 	r.GET("/api/dev/token", devHandler.GetDevToken)
@@ -128,12 +142,10 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 	{
 		authHandler := handler.NewAuthHandler(authUC)
 		auth.POST("/login", authHandler.Login)
-		auth.POST("/login/biometric", authHandler.LoginWithBiometric)
 		// Supervisor override: authenticate a supervisor and obtain a short-lived
 		// authorization token for a restricted action (e.g. sales return).
 		// Does NOT require the cashier's JWT — the supervisor credentials are self-authenticating.
 		auth.POST("/authorize-action", authHandler.AuthorizeAction)
-		auth.POST("/authorize-action/biometric", authHandler.AuthorizeActionWithBiometric)
 	}
 
 	publicTenants := r.Group("/api/tenants")
@@ -151,7 +163,7 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 
 	// SAP Migration Batch Ingestion (agent -> cloud) - Secured with AgentAPIKeyMiddleware
 	sapMigrationUC := usecase.NewSAPMigrationUseCase(masterPool)
-	sapMigrationHandler := handler.NewSAPMigrationHandler(sapMigrationUC, tenantManager, masterPool)
+	sapMigrationHandler := handler.NewSAPMigrationHandler(sapMigrationUC)
 	apiV1 := r.Group("/api/v1")
 	apiV1.Use(middleware.AgentAPIKeyMiddleware())
 	router.RegisterSAPMigrationRoutes(apiV1, sapMigrationHandler)
@@ -165,8 +177,6 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 	{
 		userHandler := handler.NewUserHandler(userUC)
 		router.RegisterUserRoutes(api, userHandler)
-		biometricHandler := handler.NewBiometricHandler(usecase.NewBiometricUseCase())
-		router.RegisterBiometricRoutes(api, biometricHandler)
 		moduleHandler := handler.NewModuleHandler(moduleUC)
 		router.RegisterModuleRoutes(api, moduleHandler)
 		imageHandler := handler.NewImageHandler(imageUC)
@@ -256,7 +266,6 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		// [NEW] Product Catalog module (admin: products + embedded variants)
 		productCatalogHandler := handler.NewProductCatalogHandler(productCatalogUC)
 		router.RegisterProductCatalogRoutes(api, productCatalogHandler)
-		router.RegisterReceiptTemplateRoutes(api, handler.NewReceiptTemplateHandler())
 
 		productCategoryHandler := handler.NewProductCategoryHandler(productCategoryUC)
 		router.RegisterProductCategoryRoutes(api, productCategoryHandler)
@@ -302,12 +311,6 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		zatcaHandler.SetOnboarder(zatcaService.GetOnboardingService())
 		zatcaHandler.SetSubmitter(zatcaService)
 		router.RegisterZatcaRoutes(api, zatcaHandler)
-		// This endpoint only returns static capability flags. Authenticate its
-		// JWT but avoid tenant pool setup so recovery checks cannot hang on a DB
-		// migration or schema patch.
-		capabilityAPI := r.Group("/api")
-		capabilityAPI.Use(middleware.JWTAuthMiddleware())
-		router.RegisterZatcaSyncStatusRoute(capabilityAPI, zatcaHandler)
 
 		// Notification Center & Outbox Routes
 		notifUC := usecase.NewNotificationUseCase(masterRepo)
@@ -326,12 +329,14 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 					c.JSON(401, gin.H{"error": "user claim missing"})
 					return
 				}
-				parsedUID, parseErr := strconv.ParseInt(strings.TrimSpace(uid), 10, 32)
-				if parseErr != nil || parsedUID <= 0 {
-					c.JSON(401, gin.H{"error": "invalid user claim"})
-					return
+				var n int
+				_, _ = os.Stdout.WriteString("")
+				for _, ch := range uid {
+					if ch >= '0' && ch <= '9' {
+						n = n*10 + int(ch-'0')
+					}
 				}
-				wsHub.ServeWs(c, orgID, int32(parsedUID))
+				wsHub.ServeWs(c, orgID, int32(n))
 			})
 		}
 	}
@@ -364,43 +369,7 @@ func main() {
 	}
 
 	cfg := config.LoadConfig(env)
-
-	appVersion := os.Getenv("APP_VERSION")
-	if appVersion == "" {
-		appVersion = "1.0.0"
-	}
-	otelShutdown, otelErr := telemetry.Init(context.Background(), telemetry.Config{
-		ServiceName:    "nembus-cloud-server",
-		ServiceVersion: appVersion,
-		Environment:    cfg.Env,
-		OTLPEndpoint:   cfg.OTelEndpoint,
-		IngestToken:    cfg.OTelIngestToken,
-		SpoolDir:       filepath.Join(os.TempDir(), "nembus-otel-cloud"),
-		MaxSpoolBytes:  50 * 1024 * 1024,
-	})
-	if otelErr != nil {
-		log.Printf("[Telemetry] Warning: OpenTelemetry init failed: %v", otelErr)
-	}
-	defer func() {
-		if otelShutdown != nil {
-			shutCtx, shutCancel := context.WithTimeout(context.Background(), 5*time.Second)
-			_ = otelShutdown(shutCtx)
-			shutCancel()
-		}
-	}()
-
 	log.Printf("Starting NEMBUS in %s mode on port %s", cfg.Env, cfg.Port)
-
-	if err := biometrics.InitRuntime(); err != nil {
-		log.Printf("[Biometrics] Warning: embedded runtime extraction failed: %v", err)
-	} else {
-		log.Printf("[Biometrics] Embedded DigitalPersona runtime initialized at %s", biometrics.RuntimeDir())
-	}
-	if biometrics.IsEngineAvailable() {
-		log.Printf("[Biometrics] Matching engine available")
-	} else {
-		log.Printf("[Biometrics] Warning: matching engine UNAVAILABLE; biometric login/enrollment will fail on this server")
-	}
 
 	ctx := context.Background()
 	masterPool, masterRepo, err := setupDatabase(ctx, cfg)
@@ -410,53 +379,6 @@ func main() {
 	defer masterPool.Close()
 
 	tenantManager := manager.NewManager(masterRepo)
-	// Orders and lines can arrive through separate sync events. Persist a job on
-	// each committed change and submit once the complete order validates.
-	go func() {
-		submit := cloudzatca.NewService(masterRepo, &usecase.ZatcaConfig{
-			Env: cfg.ZatcaEnv, BaseURL: cfg.ZatcaBaseURL, OrgVATID: cfg.ZatcaOrgVATID,
-		})
-		run := func() {
-			cycleCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
-			defer cancel()
-			tenants, err := masterRepo.ListActiveTenants(cycleCtx)
-			if err != nil {
-				log.Printf("[ZATCA ORDER] List tenants failed: %v", err)
-				return
-			}
-			for _, tenant := range tenants {
-				pool, err := tenantManager.GetPool(cycleCtx, tenant.Slug)
-				if err != nil {
-					log.Printf("[ZATCA ORDER] Open tenant %s failed: %v", tenant.Slug, err)
-					continue
-				}
-				zatcaStart := time.Now()
-				zatcaCtx := telemetry.WithTenantSlug(cycleCtx, tenant.Slug)
-				zatcaCtx, zatcaSpan := telemetry.Tracer("nembus/zatca-order").Start(
-					zatcaCtx,
-					"zatca.order_automation",
-					trace.WithAttributes(attribute.String("nembus.tenant.slug", tenant.Slug)),
-				)
-				err = cloudzatca.ProcessOrderAutomationBatch(zatcaCtx, pool, submit)
-				zatcaDurMs := float64(time.Since(zatcaStart).Microseconds()) / 1000.0
-				if err != nil && cycleCtx.Err() == nil {
-					zatcaSpan.RecordError(err)
-					zatcaSpan.SetStatus(codes.Error, err.Error())
-					telemetry.RecordZatcaSubmission(zatcaCtx, "nembus-cloud-server", tenant.Slug, "error", zatcaDurMs)
-					log.Printf("[ZATCA ORDER] Tenant %s: %v", tenant.Slug, err)
-				} else if err == nil {
-					telemetry.RecordZatcaSubmission(zatcaCtx, "nembus-cloud-server", tenant.Slug, "batch_ok", zatcaDurMs)
-				}
-				zatcaSpan.End()
-			}
-		}
-		run()
-		ticker := time.NewTicker(15 * time.Second)
-		defer ticker.Stop()
-		for range ticker.C {
-			run()
-		}
-	}()
 
 	// Initialize Use Cases
 	userUC := usecase.NewUserUseCase()
@@ -516,22 +438,8 @@ func main() {
 	wsHub := notification.NewWebSocketHub()
 	go wsHub.Run(ctx.Done())
 
-	dispatcher := notification.NewDispatcher(func(c context.Context) ([]*pgxpool.Pool, error) {
-		tenants, err := masterRepo.ListActiveTenants(c)
-		if err != nil {
-			return nil, err
-		}
-		pools := make([]*pgxpool.Pool, 0, len(tenants))
-		for _, tenant := range tenants {
-			pool, err := tenantManager.GetPool(c, tenant.Slug)
-			if err != nil {
-				log.Printf("[NotificationDispatcher] Open tenant %s failed: %v", tenant.Slug, err)
-				continue
-			}
-			pools = append(pools, pool)
-		}
-		return pools, nil
-	}, wsHub)
+	notifUC := usecase.NewNotificationUseCase(masterRepo)
+	dispatcher := notification.NewDispatcher(masterPool, notifUC, wsHub)
 	go dispatcher.Start(ctx)
 
 	// Setup Router
@@ -539,33 +447,18 @@ func main() {
 	// Serve the images folder under /images URL path
 	r.Static("/images", "./images") // <-- this makes /images/* accessible
 
-	// ── gRPC Backup & Sync Service ─────────────────────────────────────────
+	// ── gRPC Backup Service ────────────────────────────────────────────────
 	go func() {
 		grpcAddr := ":" + cfg.GRPCPort
 		lis, err := net.Listen("tcp", grpcAddr)
 		if err != nil {
 			log.Fatalf("gRPC: failed to listen on %s: %v", grpcAddr, err)
 		}
-		serverOpts := []grpc.ServerOption{
-			grpc.StatsHandler(telemetry.GRPCServerStatsHandler()),
-		}
-		certFile := os.Getenv("GRPC_TLS_CERT_FILE")
-		keyFile := os.Getenv("GRPC_TLS_KEY_FILE")
-		if certFile != "" && keyFile != "" {
-			creds, tlsErr := credentials.NewServerTLSFromFile(certFile, keyFile)
-			if tlsErr != nil {
-				log.Fatalf("gRPC: failed to load TLS credentials: %v", tlsErr)
-			}
-			serverOpts = append(serverOpts, grpc.Creds(creds))
-		}
-		grpcServer := grpc.NewServer(serverOpts...)
+		grpcServer := grpc.NewServer()
 		backupSrv := grpcbackup.NewBackupServer(tenantManager, cfg.JWTSecret, cfg.PGDumpPath)
 		backuppb.RegisterBackupServiceServer(grpcServer, backupSrv)
 
 		syncSrv := grpcbackup.NewSyncServer(tenantManager, masterPool)
-		if os.Getenv("NEMBUS_REQUIRE_SYNC_TOKEN") == "true" {
-			syncSrv.SetRequireTokenAuth(true)
-		}
 		syncpb.RegisterSyncServiceServer(grpcServer, syncSrv)
 
 		// Enable reflection so grpcurl/Postman can discover services at runtime
@@ -576,32 +469,7 @@ func main() {
 		}
 	}()
 
-	// ── Periodic change_log compaction & sync_inbox retention worker ───────
-	go func() {
-		ticker := time.NewTicker(6 * time.Hour)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				maintCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-				tenants, err := masterRepo.ListActiveTenants(maintCtx)
-				if err == nil {
-					for _, t := range tenants {
-						if tPool, err := tenantManager.GetPool(maintCtx, t.Slug); err == nil && tPool != nil {
-							_, _ = grpcbackup.CompactChangeLog(maintCtx, tPool, 30*24*time.Hour)
-							_, _ = grpcbackup.CleanupSyncInbox(maintCtx, tPool, 30*24*time.Hour)
-						}
-					}
-				}
-				cancel()
-			}
-		}
-	}()
-
 	// Start HTTP Server
-	log.Printf("Starting HTTP server on :%s", cfg.Port)
 	if err := r.Run(":" + cfg.Port); err != nil {
 		log.Fatal("failed to run server:", err)
 	}
