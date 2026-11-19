@@ -23,13 +23,18 @@
     </button>
   </div>
 
-  <div class="preview-banner">
-    <i class="fas fa-info-circle" aria-hidden="true"></i
-    ><span>{{ "APPROVALS.POLICY_API_INFO" | approvalTranslate }}</span>
+  <div *ngIf="loadError || saveError" class="form-error api-error" role="alert">
+    <span>{{ (loadError || saveError) | approvalTranslate }}</span>
+    <button
+      *ngIf="loadError"
+      type="button"
+      class="secondary-button"
+      (click)="loadPolicies()"
+      [disabled]="loading"
+    >
+      {{ "APPROVALS.RETRY" | approvalTranslate }}
+    </button>
   </div>
-  <p *ngIf="saveError" class="form-error api-error" role="alert">
-    {{ saveError | approvalTranslate }}
-  </p>
   <div *ngIf="notice" class="notice" role="status">
     <span>{{ notice | approvalTranslate: noticeParams }}</span
     ><button
@@ -88,8 +93,7 @@
       </article>
     </div>
 
-    <div class="content-grid">
-      <div class="policy-panel">
+    <div class="policy-panel">
         <div class="panel-heading">
           <div>
             <h2>{{ "APPROVALS.POLICY_LIBRARY" | approvalTranslate }}</h2>
@@ -100,10 +104,25 @@
               }}
             </p>
           </div>
-          <span class="count-badge">{{
-            "APPROVALS.POLICY_COUNT"
-              | approvalTranslate: { count: policies.length }
-          }}</span>
+          <div class="panel-actions">
+            <button
+              type="button"
+              class="icon-button"
+              [attr.aria-label]="'APPROVALS.REFRESH' | approvalTranslate"
+              (click)="loadPolicies()"
+              [disabled]="loading || saving"
+            >
+              <i
+                class="fas fa-sync-alt"
+                [class.fa-spin]="loading"
+                aria-hidden="true"
+              ></i>
+            </button>
+            <span class="count-badge">{{
+              "APPROVALS.POLICY_COUNT"
+                | approvalTranslate: { count: policies.length }
+            }}</span>
+          </div>
         </div>
         <div class="filters">
           <div class="search-field">
@@ -151,9 +170,9 @@
               <tr>
                 <th>{{ "APPROVALS.POLICY_DOMAIN" | approvalTranslate }}</th>
                 <th>{{ "APPROVALS.APPROVAL_RULE" | approvalTranslate }}</th>
-                <th>{{ "APPROVALS.REVIEWER" | approvalTranslate }}</th>
+                <th>{{ "APPROVALS.REQUIRED_PERMISSION" | approvalTranslate }}</th>
                 <th>{{ "APPROVALS.STATUS" | approvalTranslate }}</th>
-                <th>
+                <th class="actions-col">
                   <span class="sr-only">{{
                     "APPROVALS.ACTIONS" | approvalTranslate
                   }}</span>
@@ -175,10 +194,10 @@
                       <strong>{{
                         policy.name || domainFor(policy.domain).name
                           | approvalTranslate
-                      }}</strong
-                      ><small>{{
-                        domainFor(policy.domain).name | approvalTranslate
-                      }}</small>
+                      }}</strong>
+                      <small class="policy-meta"
+                        >{{ policy.domain }} · {{ policy.action }}</small
+                      >
                     </div>
                   </div>
                 </td>
@@ -192,26 +211,26 @@
                         : "APPROVALS.APPROVAL_NOT_REQUIRED"
                       ) | approvalTranslate
                     }}</span
-                  ><small class="rule-text">{{
-                    ruleFor(policy) | approvalTranslate
-                  }}</small>
+                  >
+                  <div *ngIf="ruleChips(policy) as chips" class="rule-chips">
+                    <span *ngFor="let chip of chips" class="rule-chip">{{
+                      chip
+                    }}</span>
+                    <small *ngIf="!chips.length" class="rule-text">{{
+                      ruleFor(policy) | approvalTranslate
+                    }}</small>
+                  </div>
                 </td>
                 <td>
-                  <span class="reviewer">{{
-                    policy.approver | approvalTranslate
-                  }}</span
-                  ><small>{{
-                    "APPROVALS.REVIEWER_PERMISSION_COUNT"
-                      | approvalTranslate
-                        : { count: policy.requiredPermission ? 1 : 0 }
-                  }}</small
-                  ><small *ngIf="policy.preventSelfApproval">{{
-                    "APPROVALS.NO_SELF_APPROVAL" | approvalTranslate
-                  }}</small>
+                  <code *ngIf="policy.requiredPermission" class="permission-code">{{
+                    policy.requiredPermission
+                  }}</code>
+                  <span *ngIf="!policy.requiredPermission" class="reviewer">—</span>
                 </td>
                 <td>
                   <button
                     type="button"
+                    role="switch"
                     class="status-button"
                     [class.active]="policy.active"
                     [attr.aria-label]="
@@ -222,34 +241,57 @@
                         | approvalTranslate
                           : { name: (policy.name | approvalTranslate) }
                     "
-                    [attr.aria-pressed]="policy.active"
+                    [attr.aria-checked]="policy.active"
                     (click)="togglePolicy(policy)"
-                    [disabled]="saving"
+                    [disabled]="saving || loading"
                   >
-                    <span></span
-                    >{{
+                    <span class="status-track" aria-hidden="true"></span>
+                    {{
                       (policy.active ? "Active" : "Inactive")
                         | approvalTranslate
                     }}
                   </button>
                 </td>
-                <td>
-                  <button
-                    type="button"
-                    class="edit-button"
-                    [attr.aria-label]="
-                      'APPROVALS.EDIT_POLICY'
-                        | approvalTranslate
-                          : { name: (policy.name | approvalTranslate) }
-                    "
-                    (click)="openEditor(policy)"
-                    [disabled]="saving"
-                  >
-                    <i class="fas fa-pen" aria-hidden="true"></i>
-                  </button>
+                <td class="actions-col">
+                  <div class="row-actions">
+                    <button
+                      type="button"
+                      class="edit-button"
+                      [attr.aria-label]="
+                        'APPROVALS.EDIT_POLICY'
+                          | approvalTranslate
+                            : { name: (policy.name | approvalTranslate) }
+                      "
+                      (click)="openEditor(policy)"
+                      [disabled]="saving || loading"
+                    >
+                      <i class="fas fa-pen" aria-hidden="true"></i>
+                    </button>
+                    <button
+                      type="button"
+                      class="edit-button delete-button"
+                      [attr.aria-label]="
+                        'APPROVALS.DELETE_POLICY'
+                          | approvalTranslate
+                            : { name: (policy.name | approvalTranslate) }
+                      "
+                      (click)="confirmDelete(policy)"
+                      [disabled]="saving || loading"
+                    >
+                      <i class="fas fa-trash" aria-hidden="true"></i>
+                    </button>
+                  </div>
                 </td>
               </tr>
-              <tr *ngIf="!filteredPolicies.length">
+              <tr *ngIf="loading">
+                <td colspan="5" class="empty-state">
+                  <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+                  <h3>
+                    {{ "APPROVALS.LOADING_POLICIES" | approvalTranslate }}
+                  </h3>
+                </td>
+              </tr>
+              <tr *ngIf="!loading && !filteredPolicies.length">
                 <td colspan="5" class="empty-state">
                   <i class="fas fa-search" aria-hidden="true"></i>
                   <h3>
@@ -262,6 +304,7 @@
                     }}
                   </p>
                   <button
+                    *ngIf="hasActiveFilters"
                     class="secondary-button"
                     type="button"
                     (click)="clearFilters()"
@@ -284,66 +327,6 @@
           }}</span>
         </div>
       </div>
-      <aside class="workflow-panel">
-        <span class="workflow-icon"
-          ><i class="fas fa-shield-alt" aria-hidden="true"></i
-        ></span>
-        <h2>{{ "APPROVALS.REVIEW_BEFORE_ACTION" | approvalTranslate }}</h2>
-        <p>
-          {{
-            "APPROVALS.KEEP_OPERATIONAL_CHANGES_UNDER_CONTROL_WITH_A_CONSISTENT_APPROVAL_PROCESS"
-              | approvalTranslate
-          }}
-        </p>
-        <ol class="workflow-steps">
-          <li>
-            <span>1</span>
-            <div>
-              <strong>{{ "APPROVALS.PROPOSE" | approvalTranslate }}</strong>
-              <p>
-                {{
-                  "APPROVALS.STAFF_SUBMIT_A_CHANGE_FOR_REVIEW"
-                    | approvalTranslate
-                }}
-              </p>
-            </div>
-          </li>
-          <li>
-            <span>2</span>
-            <div>
-              <strong>{{ "APPROVALS.REVIEW" | approvalTranslate }}</strong>
-              <p>
-                {{
-                  "APPROVALS.THE_ASSIGNED_REVIEWER_APPROVES_OR_REJECTS_IT"
-                    | approvalTranslate
-                }}
-              </p>
-            </div>
-          </li>
-          <li>
-            <span>3</span>
-            <div>
-              <strong>{{ "APPROVALS.APPLY" | approvalTranslate }}</strong>
-              <p>
-                {{
-                  "APPROVALS.APPROVED_CHANGES_TAKE_EFFECT_REJECTED_CHANGES_LEAVE_LIVE_DATA_UNTOUCHED"
-                    | approvalTranslate
-                }}
-              </p>
-            </div>
-          </li>
-        </ol>
-        <div class="workflow-note">
-          <i class="fas fa-layer-group" aria-hidden="true"></i>
-          <p>
-            {{
-              "APPROVALS.ONE_POLICY_FRAMEWORK_FOR_TRANSFERS_PURCHASING_RECEIPTS_PRICING_AND_OVERSELLING"
-                | approvalTranslate
-            }}
-          </p>
-        </div>
-      </aside>
-    </div>
   </ng-container>
 
   <form
@@ -361,13 +344,17 @@
           </button>
           <h1>
             {{
-              (model.id ? "Edit Policy" : "Create Policy") | approvalTranslate
+              (model.id ? "APPROVALS.EDIT_POLICY" : "Create Policy")
+                | approvalTranslate
+                  : { name: (domainFor(model.domain).name | approvalTranslate) }
             }}
           </h1>
           <p class="subtitle">
             {{
-              "APPROVALS.CONFIGURE_APPROVAL_RULES_AND_REVIEWER_RESPONSIBILITIES_FOR_YOUR_ORGANIZATION"
-                | approvalTranslate
+              (model.id
+                ? domainFor(model.domain).description
+                : "APPROVALS.CONFIGURE_APPROVAL_RULES_AND_REVIEWER_RESPONSIBILITIES_FOR_YOUR_ORGANIZATION"
+              ) | approvalTranslate
             }}
           </p>
         </div>
@@ -391,29 +378,14 @@
           </button>
         </div>
       </div>
-      <p class="preview-banner">
-        {{ "APPROVALS.LOCAL_POLICY_FIELDS_HELP" | approvalTranslate }}
-      </p>
       <div class="editor-grid">
         <div class="editor-sections">
           <section class="editor-card">
             <h2>
-              <i class="fas fa-info-circle" aria-hidden="true"></i>
-              {{ "APPROVALS.GENERAL_INFORMATION" | approvalTranslate }}
+              <i class="fas fa-sliders-h" aria-hidden="true"></i>
+              {{ "APPROVALS.POLICY_API_SETTINGS" | approvalTranslate }}
             </h2>
             <div class="editor-fields">
-              <label
-                >{{ "APPROVALS.POLICY_NAME" | approvalTranslate }}
-                <input
-                  name="name"
-                  type="text"
-                  [(ngModel)]="model.name"
-                  [placeholder]="
-                    'APPROVALS.E_G_PURCHASE_ORDER_SPENDING_LIMIT'
-                      | approvalTranslate
-                  "
-                  maxlength="120"
-              /></label>
               <label
                 >{{ "APPROVALS.DOMAIN" | approvalTranslate }}
                 <span class="required">*</span
@@ -424,6 +396,7 @@
                   [(ngModel)]="model.domain"
                   list="approval-domain-codes"
                   required
+                  placeholder="catalog"
                   dir="ltr"
                   (ngModelChange)="changeDomain($event)"
                 />
@@ -436,14 +409,6 @@
                   domainFor(model.domain).description | approvalTranslate
                 }}</small></label
               >
-            </div>
-          </section>
-          <section class="editor-card">
-            <h2>
-              <i class="fas fa-sliders-h" aria-hidden="true"></i>
-              {{ "APPROVALS.APPROVAL_RULES" | approvalTranslate }}
-            </h2>
-            <div class="editor-fields single-column">
               <label
                 >{{ "APPROVALS.POLICY_ACTION" | approvalTranslate }}
                 <span class="required">*</span>
@@ -454,6 +419,7 @@
                   list="approval-action-codes"
                   required
                   placeholder="post"
+                  dir="ltr"
                 />
                 <datalist id="approval-action-codes">
                   <option value="post"></option>
@@ -461,21 +427,7 @@
                   <option value="stock_hold"></option>
                 </datalist>
               </label>
-              <label class="checkbox-option"
-                ><input
-                  name="requiresApproval"
-                  type="checkbox"
-                  [(ngModel)]="model.requiresApproval"
-                /><span
-                  ><strong>{{
-                    "APPROVALS.REQUIRES_APPROVAL" | approvalTranslate
-                  }}</strong
-                  ><small>{{
-                    "APPROVALS.REQUIRES_APPROVAL_HELP" | approvalTranslate
-                  }}</small></span
-                ></label
-              >
-              <label
+              <label class="full-span"
                 >{{ "APPROVALS.REQUIRED_PERMISSION" | approvalTranslate }}
                 <span class="required">*</span>
                 <input
@@ -484,20 +436,76 @@
                   [(ngModel)]="model.requiredPermission"
                   (ngModelChange)="updateRequiredPermission($event)"
                   required
-                  placeholder="goods_receipt_notes:approve"
+                  placeholder="catalog:pricing:approve"
                   dir="ltr"
                 />
+                <div class="quick-permissions">
+                  <button
+                    *ngFor="let permission of permissions"
+                    type="button"
+                    class="quick-chip"
+                    [class.selected]="
+                      model.requiredPermission === permission.code
+                    "
+                    (click)="togglePermission(permission.id)"
+                  >
+                    {{ permission.code }}
+                  </button>
+                </div>
                 <small>{{
                   "APPROVALS.SINGLE_PERMISSION_HELP" | approvalTranslate
                 }}</small>
               </label>
+              <div class="full-span toggle-list">
+                <label class="rule-toggle">
+                  <span>
+                    <strong>{{
+                      "APPROVALS.REQUIRES_APPROVAL" | approvalTranslate
+                    }}</strong>
+                    <small>{{
+                      "APPROVALS.REQUIRES_APPROVAL_HELP" | approvalTranslate
+                    }}</small>
+                  </span>
+                  <input
+                    name="requiresApproval"
+                    type="checkbox"
+                    role="switch"
+                    [(ngModel)]="model.requiresApproval"
+                  />
+                  <span class="rule-toggle-track" aria-hidden="true"></span>
+                </label>
+                <label class="rule-toggle">
+                  <span>
+                    <strong>{{
+                      "APPROVALS.ENABLE_THIS_POLICY" | approvalTranslate
+                    }}</strong>
+                    <small>{{
+                      "APPROVALS.APPLY_THIS_RULE_TO_NEW_REQUESTS"
+                        | approvalTranslate
+                    }}</small>
+                  </span>
+                  <input
+                    name="active"
+                    type="checkbox"
+                    role="switch"
+                    [(ngModel)]="model.active"
+                  />
+                  <span class="rule-toggle-track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <section class="editor-card">
+            <h2>
+              <i class="fas fa-shield-alt" aria-hidden="true"></i>
+              {{ "APPROVALS.APPROVAL_RULES" | approvalTranslate }}
+            </h2>
+            <div class="editor-fields single-column">
               <fieldset
                 *ngIf="domainRules.length; else customRules"
                 class="domain-rules"
               >
-                <legend>
-                  {{ "APPROVALS.APPROVAL_RULES" | approvalTranslate }}
-                </legend>
                 <div *ngFor="let rule of domainRules" class="domain-rule">
                   <label
                     *ngIf="rule.type === 'number'"
@@ -517,10 +525,7 @@
                       <span>%</span>
                     </div>
                   </label>
-                  <label
-                    *ngIf="rule.type === 'boolean'"
-                    class="rule-toggle"
-                  >
+                  <label *ngIf="rule.type === 'boolean'" class="rule-toggle">
                     <strong>{{ rule.label | approvalTranslate }}</strong>
                     <input
                       [name]="'rule-' + rule.key"
@@ -533,295 +538,114 @@
                 </div>
               </fieldset>
               <ng-template #customRules>
-                <label
-                  >{{ "APPROVALS.POLICY_RULES" | approvalTranslate }}
-                  <textarea
-                    name="rules"
-                    [(ngModel)]="rulesJson"
-                    rows="6"
-                    spellcheck="false"
-                    dir="ltr"
-                    placeholder="{}"
-                  ></textarea>
-                  <small>{{
-                    "APPROVALS.POLICY_RULES_HELP" | approvalTranslate
-                  }}</small>
-                </label>
-              </ng-template>
-            </div>
-          </section>
-          <section class="editor-card">
-            <h2>
-              <i class="fas fa-user-check" aria-hidden="true"></i>
-              {{ "APPROVALS.REVIEWER_CONTROLS" | approvalTranslate }}
-            </h2>
-            <div class="editor-fields single-column">
-              <label
-                >{{ "APPROVALS.REVIEWER_ROLE" | approvalTranslate }}
-                <span class="required">*</span
-                ><select name="approver" [(ngModel)]="model.approver">
-                  <option *ngFor="let approver of approvers" [value]="approver">
-                    {{ approver | approvalTranslate }}
-                  </option>
-                </select></label
-              >
-              <div class="permission-section">
-                <div class="permission-heading">
-                  <div>
-                    <h3>
-                      {{ "APPROVALS.REVIEWER_PERMISSIONS" | approvalTranslate }}
-                      <span class="required">*</span>
-                    </h3>
-                    <small>{{
-                      "APPROVALS.SINGLE_PERMISSION_HELP" | approvalTranslate
-                    }}</small>
-                  </div>
-                  <button
-                    type="button"
-                    class="secondary-button"
-                    (click)="startPermission()"
-                    [disabled]="!!permissionDraft"
-                  >
-                    <i class="fas fa-plus" aria-hidden="true"></i>
-                    {{ "APPROVALS.CREATE_PERMISSION" | approvalTranslate }}
-                  </button>
-                </div>
-                <p class="permission-help">
-                  {{ "APPROVALS.SINGLE_PERMISSION_HELP" | approvalTranslate }}
-                </p>
-                <div
-                  *ngIf="permissionsFor(model).length"
-                  class="permission-chips"
-                >
-                  <span
-                    *ngFor="let permission of permissionsFor(model)"
-                    class="permission-chip"
-                    >{{ permission.name | approvalTranslate
-                    }}<button
-                      type="button"
-                      [attr.aria-label]="
-                        'APPROVALS.REMOVE_PERMISSION'
-                          | approvalTranslate
-                            : { name: (permission.name | approvalTranslate) }
-                      "
-                      (click)="togglePermission(permission.id)"
-                    >
-                      <i class="fas fa-times" aria-hidden="true"></i></button
-                  ></span>
-                </div>
-                <div class="permission-search">
-                  <i class="fas fa-search" aria-hidden="true"></i
-                  ><input
-                    type="search"
-                    name="permissionSearch"
-                    [(ngModel)]="permissionSearch"
-                    [placeholder]="
-                      'APPROVALS.SEARCH_PERMISSIONS_BY_NAME_OR_CODE'
-                        | approvalTranslate
-                    "
-                    [attr.aria-label]="
-                      'APPROVALS.SEARCH_REVIEWER_PERMISSIONS'
-                        | approvalTranslate
-                    "
-                  />
-                </div>
-                <div class="permission-list">
-                  <label
-                    *ngFor="let permission of filteredPermissions"
-                    class="permission-option"
-                    [class.selected]="
-                      model.requiredPermission === permission.code
-                    "
-                  >
-                    <input
-                      type="radio"
-                      name="reviewerPermission"
-                      [checked]="model.requiredPermission === permission.code"
-                      (change)="togglePermission(permission.id)"
-                    />
-                    <span
-                      ><strong>{{ permission.name | approvalTranslate }}</strong
-                      ><code>{{ permission.code }}</code
-                      ><small>{{
-                        permission.description | approvalTranslate
-                      }}</small></span
-                    >
-                  </label>
-                  <p
-                    *ngIf="!filteredPermissions.length"
-                    class="permission-empty"
-                  >
-                    {{
-                      "APPROVALS.NO_MATCHING_PERMISSIONS_TRY_ANOTHER_SEARCH_OR_CREATE_A_PERMISSION"
-                        | approvalTranslate
-                    }}
-                  </p>
-                </div>
-                <small class="selection-count">{{
-                  "APPROVALS.SELECTED_PERMISSION_COUNT"
-                    | approvalTranslate: { count: model.permissionIds.length }
-                }}</small>
-                <p
-                  *ngIf="permissionNotice"
-                  class="permission-notice"
-                  role="status"
-                >
-                  {{
-                    permissionNotice | approvalTranslate: permissionNoticeParams
-                  }}
-                </p>
-                <section
-                  *ngIf="permissionDraft as permission"
-                  class="permission-create"
-                  aria-labelledby="create-permission-title"
-                >
-                  <h3 id="create-permission-title">
-                    <i class="fas fa-key" aria-hidden="true"></i>
-                    {{
-                      "APPROVALS.CREATE_REVIEWER_PERMISSION" | approvalTranslate
-                    }}
-                  </h3>
-                  <p class="permission-help">
-                    {{ "APPROVALS.LOCAL_PERMISSION_HELP" | approvalTranslate }}
-                  </p>
-                  <div class="editor-fields">
-                    <label
-                      >{{ "APPROVALS.PERMISSION_NAME" | approvalTranslate }}
-                      <span class="required">*</span
-                      ><input
-                        type="text"
-                        [(ngModel)]="permission.name"
-                        [ngModelOptions]="{ standalone: true }"
-                        [placeholder]="
-                          'APPROVALS.E_G_APPROVE_HIGH_VALUE_PURCHASE_ORDERS'
-                            | approvalTranslate
-                        "
-                        maxlength="120"
-                    /></label>
-                    <label
-                      >{{ "APPROVALS.PERMISSION_CODE" | approvalTranslate }}
-                      <span class="required">*</span
-                      ><input
-                        type="text"
-                        [(ngModel)]="permission.code"
-                        [ngModelOptions]="{ standalone: true }"
-                        [placeholder]="
-                          'APPROVALS.E_G_PURCHASE_ORDERS_APPROVE'
-                            | approvalTranslate
-                        "
-                        maxlength="120"
-                      /><small>{{
-                        "APPROVALS.USE_A_UNIQUE_DOMAIN_ACTION_CODE"
-                          | approvalTranslate
-                      }}</small></label
-                    >
-                    <label class="permission-description"
-                      >{{ "APPROVALS.DESCRIPTION" | approvalTranslate
-                      }}<textarea
-                        [(ngModel)]="permission.description"
-                        [ngModelOptions]="{ standalone: true }"
-                        rows="3"
-                        maxlength="500"
-                        [placeholder]="
-                          'APPROVALS.DESCRIBE_WHAT_THIS_PERMISSION_ALLOWS'
-                            | approvalTranslate
-                        "
-                      ></textarea>
-                    </label>
-                  </div>
-                  <p *ngIf="permissionError" class="form-error" role="alert">
-                    {{ permissionError | approvalTranslate }}
-                  </p>
-                  <div class="permission-create-actions">
+                <div class="custom-rules">
+                  <div class="custom-rules-header">
+                    <span>{{ "APPROVALS.POLICY_RULES" | approvalTranslate }}</span>
                     <button
                       type="button"
-                      class="secondary-button"
-                      (click)="cancelPermission()"
+                      class="secondary-button add-rule-btn"
+                      (click)="addCustomRule()"
                     >
-                      {{
-                        "APPROVALS.CANCEL_PERMISSION" | approvalTranslate
-                      }}</button
-                    ><button
-                      type="button"
-                      class="primary-button"
-                      (click)="createPermission()"
-                    >
-                      {{ "APPROVALS.CREATE_SELECT" | approvalTranslate }}
+                      <i class="fas fa-plus" aria-hidden="true"></i>
+                      {{ "Add rule" | approvalTranslate }}
                     </button>
                   </div>
-                </section>
-              </div>
-              <label class="checkbox-option"
-                ><input
-                  type="checkbox"
-                  name="selfApproval"
-                  [(ngModel)]="model.preventSelfApproval"
-                /><span
-                  ><strong>{{
-                    "APPROVALS.PREVENT_SELF_APPROVAL" | approvalTranslate
-                  }}</strong
-                  ><small>{{
-                    "APPROVALS.THE_REQUESTER_MUST_BE_DIFFERENT_FROM_THE_REVIEWER"
-                      | approvalTranslate
-                  }}</small></span
-                ></label
-              >
-              <label class="checkbox-option"
-                ><input
-                  type="checkbox"
-                  name="active"
-                  [(ngModel)]="model.active"
-                /><span
-                  ><strong>{{
-                    "APPROVALS.ENABLE_THIS_POLICY" | approvalTranslate
-                  }}</strong
-                  ><small>{{
-                    "APPROVALS.APPLY_THIS_RULE_TO_NEW_REQUESTS"
-                      | approvalTranslate
-                  }}</small></span
-                ></label
-              >
+                  <div
+                    *ngFor="let row of customRuleRows; let i = index"
+                    class="custom-rule-row"
+                  >
+                    <input
+                      type="text"
+                      [name]="'custom-rule-key-' + i"
+                      [(ngModel)]="row.key"
+                      (ngModelChange)="syncRulesJsonFromRows()"
+                      placeholder="rule_key"
+                      dir="ltr"
+                    />
+                    <select
+                      [name]="'custom-rule-type-' + i"
+                      [ngModel]="row.type"
+                      (ngModelChange)="changeCustomRuleType(row, $event)"
+                    >
+                      <option value="number">Number</option>
+                      <option value="boolean">Yes / No</option>
+                      <option value="text">Text</option>
+                    </select>
+                    <input
+                      *ngIf="row.type === 'number'"
+                      type="number"
+                      step="any"
+                      [name]="'custom-rule-val-' + i"
+                      [(ngModel)]="row.value"
+                      (ngModelChange)="syncRulesJsonFromRows()"
+                    />
+                    <input
+                      *ngIf="row.type === 'text'"
+                      type="text"
+                      [name]="'custom-rule-val-' + i"
+                      [(ngModel)]="row.value"
+                      (ngModelChange)="syncRulesJsonFromRows()"
+                      placeholder="value"
+                    />
+                    <label *ngIf="row.type === 'boolean'" class="rule-toggle">
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        [name]="'custom-rule-val-' + i"
+                        [(ngModel)]="row.value"
+                        (ngModelChange)="syncRulesJsonFromRows()"
+                      />
+                      <span class="rule-toggle-track" aria-hidden="true"></span>
+                    </label>
+                    <button
+                      type="button"
+                      class="edit-button delete-button"
+                      [attr.aria-label]="'Remove rule'"
+                      (click)="removeCustomRule(i)"
+                    >
+                      <i class="fas fa-trash" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                  <p *ngIf="!customRuleRows.length" class="custom-rules-empty">
+                    No rules added yet. Click <strong>Add rule</strong> to define one, or leave empty.
+                  </p>
+                </div>
+              </ng-template>
             </div>
           </section>
           <p *ngIf="formError" class="form-error" role="alert">
             {{ formError | approvalTranslate }}
           </p>
         </div>
+
         <aside class="editor-card preview-card">
           <h2>
-            <i class="fas fa-shield-alt" aria-hidden="true"></i>
+            <i class="fas fa-eye" aria-hidden="true"></i>
             {{ "APPROVALS.POLICY_PREVIEW" | approvalTranslate }}
           </h2>
-          <p class="preview-description">
-            {{
-              "APPROVALS.REVIEW_HOW_THIS_POLICY_WILL_APPLY_BEFORE_SAVING"
-                | approvalTranslate
-            }}
-          </p>
           <dl class="preview-details">
             <div>
-              <dt>{{ "APPROVALS.POLICY_NAME" | approvalTranslate }}</dt>
-              <dd>{{ model.name || "Untitled policy" | approvalTranslate }}</dd>
-            </div>
-            <div>
               <dt>{{ "APPROVALS.DOMAIN" | approvalTranslate }}</dt>
-              <dd>{{ domainFor(model.domain).name | approvalTranslate }}</dd>
-            </div>
-            <div>
-              <dt>{{ "APPROVALS.REVIEWER" | approvalTranslate }}</dt>
-              <dd>{{ model.approver | approvalTranslate }}</dd>
-            </div>
-            <div>
-              <dt>
-                {{ "APPROVALS.REQUIRED_PERMISSION" | approvalTranslate }}
-              </dt>
               <dd>
+                {{
+                  (model.domain ? domainFor(model.domain).name : "—")
+                    | approvalTranslate
+                }}
+              </dd>
+            </div>
+            <div>
+              <dt>{{ "APPROVALS.POLICY_ACTION" | approvalTranslate }}</dt>
+              <dd>
+                <code>{{ model.action || "—" }}</code>
+              </dd>
+            </div>
+            <div>
+              <dt>{{ "APPROVALS.REQUIRED_PERMISSION" | approvalTranslate }}</dt>
+              <dd>
+                <code *ngIf="model.requiredPermission">{{
+                  model.requiredPermission
+                }}</code>
                 <span
-                  *ngFor="let permission of permissionsFor(model)"
-                  class="preview-permission"
-                  >{{ permission.name | approvalTranslate
-                  }}<code>{{ permission.code }}</code></span
-                ><span
                   *ngIf="!model.requiredPermission"
                   class="unselected-permission"
                   >{{
@@ -829,18 +653,6 @@
                   }}</span
                 >
               </dd>
-            </div>
-            <div
-              *ngIf="model.requiredPermission && !permissionsFor(model).length"
-            >
-              <dt>{{ "APPROVALS.REQUIRED_PERMISSION" | approvalTranslate }}</dt>
-              <dd>
-                <code>{{ model.requiredPermission }}</code>
-              </dd>
-            </div>
-            <div>
-              <dt>{{ "APPROVALS.POLICY_ACTION" | approvalTranslate }}</dt>
-              <dd>{{ model.action }}</dd>
             </div>
             <div>
               <dt>{{ "APPROVALS.REQUIRES_APPROVAL" | approvalTranslate }}</dt>
@@ -861,11 +673,8 @@
           <div class="rule-preview">
             <strong>{{ "APPROVALS.APPROVAL_RULE" | approvalTranslate }}</strong>
             <p>{{ ruleFor(model) | approvalTranslate }}.</p>
-            <small *ngIf="model.preventSelfApproval">{{
-              "APPROVALS.SELF_APPROVAL_IS_NOT_PERMITTED" | approvalTranslate
-            }}</small>
           </div>
-          <div class="outcome-note">
+          <div *ngIf="domainFor(model.domain).outcome" class="outcome-note">
             <strong>{{
               "APPROVALS.AFTER_APPROVAL" | approvalTranslate
             }}</strong>
@@ -875,4 +684,51 @@
       </div>
     </fieldset>
   </form>
+
+  <div
+    *ngIf="pendingDelete as target"
+    class="modal-backdrop"
+    (click)="cancelDelete()"
+  >
+    <div
+      class="confirm-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-policy-title"
+      (click)="$event.stopPropagation()"
+    >
+      <h2 id="delete-policy-title">
+        {{ "APPROVALS.DELETE_POLICY_TITLE" | approvalTranslate }}
+      </h2>
+      <p>
+        {{
+          "APPROVALS.DELETE_POLICY_CONFIRM"
+            | approvalTranslate
+              : {
+                  name:
+                    (target.name || domainFor(target.domain).name
+                    | approvalTranslate),
+                }
+        }}
+      </p>
+      <div class="modal-actions">
+        <button
+          type="button"
+          class="secondary-button"
+          (click)="cancelDelete()"
+          [disabled]="saving"
+        >
+          {{ "APPROVALS.CANCEL" | approvalTranslate }}
+        </button>
+        <button
+          type="button"
+          class="danger-button"
+          (click)="deletePolicy(target)"
+          [disabled]="saving"
+        >
+          {{ "APPROVALS.DELETE" | approvalTranslate }}
+        </button>
+      </div>
+    </div>
+  </div>
 </section>

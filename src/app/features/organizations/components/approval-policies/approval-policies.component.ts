@@ -1,8 +1,9 @@
-import { DestroyRef, inject } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  ApiApprovalPolicy,
   ApprovalPolicyService,
   toApprovalPolicyPayload,
 } from '../../../../core/services/approval-policy.service';
@@ -11,11 +12,16 @@ import {
   ApprovalTranslatePipe,
   approvalTranslationKey,
 } from '../approvals/approval-translate.pipe';
-import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 type ApprovalMode = 'mandatory' | 'threshold';
+type CustomRuleType = 'number' | 'boolean' | 'text';
+interface CustomRuleRow {
+  key: string;
+  type: CustomRuleType;
+  value: number | boolean | string;
+}
 interface PolicyPermission {
   id: number;
   name: string;
@@ -62,15 +68,19 @@ interface ApprovalPolicy {
   templateUrl: './approval-policies.component.html',
   styleUrl: './approval-policies.component.scss',
 })
-export class ApprovalPoliciesComponent {
+export class ApprovalPoliciesComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   constructor(
     private readonly translate: TranslateService,
     private readonly policyApi: ApprovalPolicyService,
   ) {}
+  loading = false;
+  loadError = '';
   saving = false;
   saveError = '';
+  pendingDelete: ApprovalPolicy | null = null;
   rulesJson = '{}';
+  customRuleRows: CustomRuleRow[] = [];
   private editorDomain = '';
   private domainRuleDrafts = new Map<string, string>();
   private localized(value: string): string {
@@ -235,7 +245,6 @@ export class ApprovalPoliciesComponent {
     'Sales Supervisor',
     'Organization Administrator',
   ];
-  // No list endpoint has been provided; show policies saved during this visit.
   policies: ApprovalPolicy[] = [];
   search = '';
   domainFilter = '';
@@ -243,6 +252,62 @@ export class ApprovalPoliciesComponent {
   draft: ApprovalPolicy | null = null;
   formError = '';
   notice = '';
+
+  ngOnInit(): void {
+    this.loadPolicies();
+  }
+
+  loadPolicies(): void {
+    if (this.loading) return;
+    this.loading = true;
+    this.loadError = '';
+    this.policyApi
+      .list()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.loading = false;
+        }),
+      )
+      .subscribe({
+        next: (rows) => {
+          this.policies = rows.map((row, index) =>
+            this.mapApiPolicy(row, index),
+          );
+        },
+        error: (error: HttpErrorResponse) => {
+          this.loadError =
+            typeof error.error?.message === 'string'
+              ? error.error.message
+              : 'APPROVALS.POLICY_LOAD_FAILED';
+        },
+      });
+  }
+
+  private mapApiPolicy(row: ApiApprovalPolicy, index: number): ApprovalPolicy {
+    const requiredPermission = (row.required_permission ?? '').trim();
+    const matchedPermission = this.permissions.find(
+      (item) => item.code === requiredPermission,
+    );
+    return {
+      id: typeof row.id === 'number' && row.id > 0 ? row.id : index + 1,
+      name: '',
+      domain: (row.domain ?? '').trim(),
+      mode: 'mandatory',
+      threshold: 0,
+      approver: 'Organization Administrator',
+      active: Boolean(row.is_enabled),
+      preventSelfApproval: true,
+      permissionIds: matchedPermission ? [matchedPermission.id] : [],
+      action: (row.action ?? '').trim(),
+      requiredPermission,
+      requiresApproval: Boolean(row.requires_approval),
+      rules:
+        row.rules && typeof row.rules === 'object' && !Array.isArray(row.rules)
+          ? { ...row.rules }
+          : {},
+    };
+  }
 
   get activeCount(): number {
     return this.policies.filter((policy) => policy.active).length;
@@ -257,12 +322,15 @@ export class ApprovalPoliciesComponent {
       (policy) => policy.active && !policy.requiresApproval,
     ).length;
   }
+  get hasActiveFilters(): boolean {
+    return Boolean(this.search.trim() || this.domainFilter || this.statusFilter);
+  }
   get filteredPolicies(): ApprovalPolicy[] {
     const query = this.search.trim().toLowerCase();
     return this.policies.filter(
       (policy) =>
         (!query ||
-          `${policy.name} ${this.localized(policy.name)} ${this.localized(this.domainFor(policy.domain).name)} ${this.localized(policy.approver)}`
+          `${policy.name} ${policy.domain} ${policy.action} ${policy.requiredPermission} ${this.localized(policy.name)} ${this.localized(this.domainFor(policy.domain).name)}`
             .toLowerCase()
             .includes(query)) &&
         (!this.domainFilter || policy.domain === this.domainFilter) &&
@@ -283,10 +351,30 @@ export class ApprovalPoliciesComponent {
       }
     );
   }
+  ruleChips(policy: ApprovalPolicy): string[] {
+    if (!policy.requiresApproval) return [];
+    const domainRules = this.domainFor(policy.domain).rules ?? [];
+    return Object.entries(policy.rules ?? {})
+      .filter(
+        ([, value]) =>
+          value !== false && value !== null && value !== undefined,
+      )
+      .map(([key, value]) => {
+        const def = domainRules.find((r) => r.key === key);
+        const label = def ? this.localized(def.label) : key;
+        if (typeof value !== 'number') return label;
+        const unit = key.endsWith('_pct') ? '%' : '';
+        return `${label}: ${value}${unit}`;
+      });
+  }
   ruleFor(policy: ApprovalPolicy): string {
-    if (!policy.requiresApproval)
+    if (!policy.requiresApproval) {
       return this.localized('APPROVALS.APPROVAL_NOT_REQUIRED');
-    return this.localized('Every request requires approval');
+    }
+    const chips = this.ruleChips(policy);
+    return chips.length
+      ? chips.join(' · ')
+      : this.localized('Every request requires approval');
   }
   openEditor(policy?: ApprovalPolicy): void {
     if (this.saving) return;
@@ -312,6 +400,7 @@ export class ApprovalPoliciesComponent {
           rules: {},
         };
     this.rulesJson = JSON.stringify(this.draft.rules, null, 2);
+    this.syncCustomRuleRows(this.draft.rules);
     this.domainRuleDrafts.clear();
     this.editorDomain = this.draft.domain.trim();
     if (!policy)
@@ -350,7 +439,57 @@ export class ApprovalPoliciesComponent {
     else if (previousAction === this.draft.action) this.draft.action = 'post';
     this.rulesJson = this.domainRuleDrafts.get(domain) ?? '{}';
     this.initializeDomainRules();
+    if (!this.domainRules.length) {
+      try {
+        this.syncCustomRuleRows(
+          JSON.parse(this.rulesJson) as Record<string, unknown>,
+        );
+      } catch {
+        this.customRuleRows = [];
+      }
+    }
     this.formError = '';
+  }
+  addCustomRule(): void {
+    this.customRuleRows = [
+      ...this.customRuleRows,
+      { key: '', type: 'number', value: 0 },
+    ];
+    this.syncRulesJsonFromRows();
+  }
+  removeCustomRule(index: number): void {
+    this.customRuleRows = this.customRuleRows.filter((_, i) => i !== index);
+    this.syncRulesJsonFromRows();
+  }
+  changeCustomRuleType(row: CustomRuleRow, type: CustomRuleType): void {
+    row.type = type;
+    row.value = type === 'boolean' ? true : type === 'number' ? 0 : '';
+    this.syncRulesJsonFromRows();
+  }
+  syncRulesJsonFromRows(): void {
+    const obj: Record<string, unknown> = {};
+    for (const row of this.customRuleRows) {
+      const key = row.key.trim();
+      if (!key) continue;
+      obj[key] =
+        row.type === 'number'
+          ? Number(row.value)
+          : row.type === 'boolean'
+            ? Boolean(row.value)
+            : String(row.value);
+    }
+    this.rulesJson = JSON.stringify(obj, null, 2);
+  }
+  private syncCustomRuleRows(rules: Record<string, unknown>): void {
+    this.customRuleRows = Object.entries(rules ?? {}).map(([key, value]) => {
+      if (typeof value === 'boolean') return { key, type: 'boolean', value };
+      if (typeof value === 'number') return { key, type: 'number', value };
+      return {
+        key,
+        type: 'text',
+        value: typeof value === 'string' ? value : JSON.stringify(value),
+      };
+    });
   }
   private initializeDomainRules(): void {
     if (!this.draft || !this.domainRules.length) return;
@@ -508,6 +647,41 @@ export class ApprovalPoliciesComponent {
   togglePolicy(policy: ApprovalPolicy): void {
     if (this.saving) return;
     this.persistPolicy({ ...policy, active: !policy.active });
+  }
+  confirmDelete(policy: ApprovalPolicy): void {
+    if (this.saving || this.loading) return;
+    this.pendingDelete = policy;
+  }
+  cancelDelete(): void {
+    if (this.saving) return;
+    this.pendingDelete = null;
+  }
+  deletePolicy(policy: ApprovalPolicy): void {
+    if (this.saving || this.loading) return;
+    this.saving = true;
+    this.saveError = '';
+    this.notice = '';
+    this.policyApi
+      .delete(policy.domain, policy.action)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.saving = false;
+        }),
+      )
+      .subscribe({
+        next: () => {
+          this.policies = this.policies.filter((item) => item.id !== policy.id);
+          if (this.draft?.id === policy.id) this.draft = null;
+          this.pendingDelete = null;
+        },
+        error: (error: HttpErrorResponse) => {
+          this.saveError =
+            typeof error.error?.message === 'string'
+              ? error.error.message
+              : 'APPROVALS.POLICY_DELETE_FAILED';
+        },
+      });
   }
   private persistPolicy(policy: ApprovalPolicy, afterSave?: () => void): void {
     this.saving = true;

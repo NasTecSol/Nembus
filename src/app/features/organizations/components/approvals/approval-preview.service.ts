@@ -6,6 +6,7 @@ export type ExecutionStatus = 'not_applied' | 'queued' | 'applied' | 'failed';
 export interface ApprovalRequest {
   apiId?: number;
   requesterId?: number;
+  reviewerId?: number;
   id: string;
   title: string;
   domain: string;

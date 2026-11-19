@@ -7,7 +7,7 @@ import {
 } from './approval-translate.pipe';
 import { Component, DestroyRef, inject, Input, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
+import { finalize, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import {
   ApprovalRequestService,
   ApiApprovalRequest,
@@ -25,6 +25,13 @@ import {
 
 registerLocaleData(arabicLocale);
 
+function toUtcIso(value: string | null | undefined): string {
+  const trimmed = value?.trim();
+  if (!trimmed) return '';
+  const iso = trimmed.replace(' ', 'T');
+  return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso) ? iso : `${iso}Z`;
+}
+
 @Component({
   selector: 'app-approval-workspace',
   standalone: true,
@@ -36,6 +43,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
   private readonly api = inject(ApprovalRequestService);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly userNames = new Map<number, string>();
   liveRequests: ApprovalRequest[] = [];
   usingFallback = false;
   loading = false;
@@ -62,10 +70,10 @@ export class ApprovalWorkspaceComponent implements OnInit {
     private readonly translate: TranslateService,
   ) {}
   ngOnInit(): void {
-    if (this.view === 'pending') this.loadRequests();
+    this.loadRequests();
   }
   get isPreview(): boolean {
-    return this.view !== 'pending' || this.usingFallback;
+    return this.usingFallback;
   }
   get currentUser(): string {
     if (this.isPreview) return this.preview.currentUser;
@@ -77,6 +85,46 @@ export class ApprovalWorkspaceComponent implements OnInit {
   get domains(): string[] {
     return [...new Set(this.entries.map((request) => request.domain))];
   }
+  private readonly allDomains: { domain: string; label?: string; icon: string }[] = [
+    { domain: 'catalog', label: 'APPROVALS.CATALOG', icon: 'fa-tags' },
+    { domain: 'sap_invoice', label: 'APPROVALS.SAP_INVOICE', icon: 'fa-file-invoice' },
+    { domain: 'Transfer Requests', icon: 'fa-exchange-alt' },
+    { domain: 'Purchase Orders', icon: 'fa-shopping-cart' },
+    { domain: 'Goods Receipts', icon: 'fa-box-open' },
+    { domain: 'Price Changes', icon: 'fa-tags' },
+    { domain: 'Oversell Invoices', icon: 'fa-file-invoice' },
+  ];
+  get domainCards(): { domain: string; label: string; count: number; icon: string }[] {
+    const counts = new Map<string, number>(
+      this.allDomains.map((item) => [item.domain, 0]),
+    );
+    for (const row of this.entries) {
+      counts.set(row.domain, (counts.get(row.domain) ?? 0) + 1);
+    }
+    const meta = new Map(this.allDomains.map((item) => [item.domain, item]));
+    return [...counts.entries()].map(([domain, count]) => ({
+      domain,
+      label: meta.get(domain)?.label ?? domain,
+      count,
+      icon: meta.get(domain)?.icon ?? 'fa-layer-group',
+    }));
+  }
+  selectDomain(domain: string): void {
+    this.domainFilter = this.domainFilter === domain ? '' : domain;
+  }
+  selectMetric(status?: RequestStatus): void {
+    if (!status) {
+      this.domainFilter = '';
+      this.statusFilter = '';
+      return;
+    }
+    this.statusFilter = this.statusFilter === status ? '' : status;
+  }
+  isMetricActive(status?: RequestStatus): boolean {
+    return status
+      ? this.statusFilter === status
+      : !this.domainFilter && !this.statusFilter;
+  }
   isOwnRequest(request: ApprovalRequest): boolean {
     if (!request.apiId) return request.requester === this.preview.currentUser;
     const user = this.auth.getDecodedToken();
@@ -84,7 +132,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
     return id != null && String(id) === String(request.requesterId);
   }
   loadRequests(): void {
-    if (this.loading || this.saving || this.view !== 'pending') return;
+    if (this.loading || this.saving) return;
     this.loading = true;
     this.loadError = '';
     this.usingFallback = false;
@@ -92,6 +140,9 @@ export class ApprovalWorkspaceComponent implements OnInit {
     this.api
       .list()
       .pipe(
+        switchMap((rows) =>
+          this.resolveUserNames(rows).pipe(map(() => rows)),
+        ),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => (this.loading = false)),
       )
@@ -124,13 +175,15 @@ export class ApprovalWorkspaceComponent implements OnInit {
     return {
       apiId: row.id,
       requesterId: row.requested_by,
+      reviewerId: row.reviewed_by ?? undefined,
       id: String(row.id),
       title: row.summary || `${row.action} ${row.entity_type}`,
       domain: domains[row.domain] || row.domain,
       reference: `${row.entity_type} #${row.entity_id}`,
-      requester: `User #${row.requested_by}`,
+      requester:
+        this.userNames.get(row.requested_by) ?? `User #${row.requested_by}`,
       location: display(row.metadata?.['location']),
-      submitted: row.created_at,
+      submitted: toUtcIso(row.created_at),
       priority: row.metadata?.['priority'] === 'High' ? 'High' : 'Normal',
       status: row.status,
       execution: 'not_applied',
@@ -143,10 +196,34 @@ export class ApprovalWorkspaceComponent implements OnInit {
         proposed: display(value),
       })),
       reviewer:
-        row.reviewed_by == null ? undefined : `User #${row.reviewed_by}`,
-      decided: row.reviewed_at || undefined,
+        row.reviewed_by == null
+          ? undefined
+          : (this.userNames.get(row.reviewed_by) ?? `User #${row.reviewed_by}`),
+      decided: row.reviewed_at ? toUtcIso(row.reviewed_at) : undefined,
       decisionNote: row.decision_notes || undefined,
     };
+  }
+  private resolveUserNames(rows: ApiApprovalRequest[]): Observable<void> {
+    const ids = [
+      ...new Set(
+        rows
+          .flatMap((row) => [row.requested_by, row.reviewed_by])
+          .filter(
+            (id): id is number =>
+              typeof id === 'number' && !this.userNames.has(id),
+          ),
+      ),
+    ];
+    if (!ids.length) return of(undefined);
+    return forkJoin(
+      ids.map((id) =>
+        this.api.getUserName(id).pipe(map((name) => [id, name] as const)),
+      ),
+    ).pipe(
+      map((entries) => {
+        for (const [id, name] of entries) this.userNames.set(id, name);
+      }),
+    );
   }
   get locale(): string {
     return this.translate.currentLang?.startsWith('ar') ? 'ar' : 'en';
@@ -174,7 +251,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
         this.view === 'pending'
           ? request.status === 'pending'
           : this.view === 'requests'
-            ? request.requester === this.preview.currentUser
+            ? this.isOwnRequest(request)
             : request.status !== 'pending',
     );
   }
@@ -197,6 +274,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
     caption: string;
     icon: string;
     tone: string;
+    status?: RequestStatus;
   }[] {
     const rows = this.entries;
     if (this.view === 'pending')
@@ -209,10 +287,10 @@ export class ApprovalWorkspaceComponent implements OnInit {
           tone: 'blue',
         },
         {
-          label: 'High priority',
-          value: rows.filter((row) => row.priority === 'High').length,
-          caption: 'Requests marked for urgent review',
-          icon: 'fa-exclamation-circle',
+          label: 'APPROVALS.SUBMITTED_TODAY',
+          value: rows.filter((row) => this.isToday(row.submitted)).length,
+          caption: 'APPROVALS.REQUESTS_CREATED_TODAY',
+          icon: 'fa-calendar-day',
           tone: 'amber',
         },
         {
@@ -247,22 +325,30 @@ export class ApprovalWorkspaceComponent implements OnInit {
             : 'Decision recorded by a reviewer',
         icon: 'fa-user-check',
         tone: 'purple',
+        status: this.view === 'requests' ? 'pending' : 'approved',
       },
       {
-        label: this.view === 'requests' ? 'Rejected' : 'Application failures',
-        value: rows.filter((row) =>
-          this.view === 'requests'
-            ? row.status === 'rejected'
-            : row.execution === 'failed',
-        ).length,
+        label: 'Rejected',
+        value: rows.filter((row) => row.status === 'rejected').length,
         caption:
           this.view === 'requests'
             ? 'Open a request to read feedback'
-            : 'Approved changes needing attention',
+            : 'Declined by a reviewer',
         icon: 'fa-exclamation-circle',
         tone: 'amber',
+        status: 'rejected',
       },
     ];
+  }
+  private isToday(iso: string): boolean {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return false;
+    const now = new Date();
+    return (
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth() &&
+      date.getDate() === now.getDate()
+    );
   }
   open(request: ApprovalRequest): void {
     this.selected = request;

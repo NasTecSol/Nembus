@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { map, Observable } from 'rxjs';
+import { catchError, map, Observable, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export interface ApiApprovalRequest {
@@ -73,6 +73,23 @@ export class ApprovalRequestService {
           checkResponse(response);
           return response;
         }),
+      );
+  }
+
+  getUserName(id: number): Observable<string> {
+    return this.http
+      .get<unknown>(`${environment.baseUrl}/api/users/${id}`)
+      .pipe(
+        map((response) => {
+          const body = response as any;
+          const user = body?.data?.user ?? body?.data ?? body?.user ?? body;
+          const fullName = [user?.first_name, user?.last_name]
+            .filter(Boolean)
+            .join(' ')
+            .trim();
+          return fullName || user?.name || user?.username || `User #${id}`;
+        }),
+        catchError(() => of(`User #${id}`)),
       );
   }
 }
