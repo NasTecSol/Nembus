@@ -19,6 +19,8 @@ import { ReceiptPrinterService } from '../../../../core/services/receipt-printer
 import { CustomerDisplayService } from '../../../../core/services/customer-display.service';
 import { GeideaRecoveryModalComponent } from './geidea-recovery-modal.component';
 import { GeideaPaymentService, GeideaTransactionResult } from '../../../../core/services/geidea-payment.service';
+import { HeaderService } from '../../../../core/services/header.service';
+import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 
 @Component({
   selector: 'app-checkout',
@@ -82,7 +84,9 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     private translate: TranslateService,
     private printerService: ReceiptPrinterService,
     private customerDisplayService: CustomerDisplayService,
-    private geideaService: GeideaPaymentService
+    private geideaService: GeideaPaymentService,
+    private headerService: HeaderService,
+    private navPermission: NavPermissionService
   ) {}
 
   get isRefundMode(): boolean {
@@ -479,6 +483,40 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   }
 
   async completeOrder(): Promise<void> {
+    if (this.isCompletingOrder) return;
+    this.isCompletingOrder = true;
+    try {
+      if (!this.navPermission.canProcessSales()) {
+        this.toasty.error('You do not have permission to process sales. Contact your supervisor.');
+        return;
+      }
+
+      let validatedSession: any = null;
+      try {
+        // Recheck with the server immediately before charging; local storage
+        // and a session confirmed earlier in this app lifetime are not enough.
+        validatedSession = await this.sessionService.fetchActiveSession();
+      } catch (error) {
+        console.error('Could not validate cashier session before checkout:', error);
+      }
+
+      if (!validatedSession?.id || !this.sessionService.hasActiveSession()) {
+        if (this.navPermission.canOpenSession()) {
+          this.toasty.warning('A valid cashier session is required before completing a transaction.');
+          this.headerService.requestOpenSessionModal();
+        } else {
+          this.toasty.error('No valid cashier session is open, and you do not have permission to open one. Contact your supervisor.');
+        }
+        return;
+      }
+
+      await this.completeOrderAfterSessionValidation();
+    } finally {
+      this.isCompletingOrder = false;
+    }
+  }
+
+  private async completeOrderAfterSessionValidation(): Promise<void> {
     if (!this.selectedPaymentMethod) {
       this.toasty.warning(this.translate.instant('POS.TOAST.SELECT_PAYMENT_METHOD'));
       return;
@@ -530,18 +568,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
     const orderId = this.cart?.orderId;
     if (!orderId) {
-      console.warn('⚠️ No order ID found in cart state — skipping status updates');
-      const msg = this.isRefundMode
-        ? this.translate.instant('POS.TOAST.REFUND_SUCCESS')
-        : this.translate.instant('POS.TOAST.ORDER_SUCCESS');
-      this.toasty.success(msg);
-      
-      if (this.cart) {
-        this.customerDisplayService.broadcastOrderCompleted({ ...this.cart });
-      }
-
-      this.store.dispatch(new ClearCart());
-      this.navigateAfterCheckout();
+      console.error('Cannot complete transaction: no persisted order ID is present in cart state.');
+      this.toasty.error('This order has not been saved by the server. No transaction was completed.');
       return;
     }
 
@@ -659,7 +687,6 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       this.toasty.success(cardTxResult.response_message_en || 'Payment Approved / تمت العملية بنجاح');
     }
 
-    this.isCompletingOrder = true;
     try {
       console.log(`🚀 Completing order #${orderId}...`);
 
@@ -819,8 +846,6 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     } catch (err: any) {
       console.error('❌ Complete order failed:', err);
       this.toasty.error(this.getErrorMessage(err, 'POS.TOAST.FAIL_COMPLETE_ORDER'));
-    } finally {
-      this.isCompletingOrder = false;
     }
   }
 

@@ -62,6 +62,7 @@ export class DashboardHomeComponent implements OnInit {
   public sessionStartTime: string = '';
   public sessionDuration: string = '0h 0m';
   public hasActiveSession: boolean = false;
+  public isCheckingSession: boolean = true;
 
   // Permissions
   public canAccessSessionHistory: boolean = false;
@@ -119,7 +120,7 @@ export class DashboardHomeComponent implements OnInit {
     this.canAccessBills = this.navPermission.canAccessBills();
     this.canAccessCashRegister = this.navPermission.canAccessCashRegister();
     this.canCloseSession = this.navPermission.canAccessCloseSession();
-    this.canViewActiveSession = this.navPermission.hasAccess('active-session');
+    this.canViewActiveSession = this.navPermission.canViewActiveSession();
     this.isRestaurantMode = this.storeService.isRestaurantMode();
     this.subscriptions.push(
       this.storeService.isRestaurantMode$.subscribe(isRest => {
@@ -145,16 +146,15 @@ export class DashboardHomeComponent implements OnInit {
 
     try {
       // 1. Load session info immediately
-      await this.loadSessionInfo();
+      // Session validation runs in the background so an unavailable session
+      // endpoint cannot leave the dashboard skeleton spinning indefinitely.
+      void this.loadSessionInfo();
 
       // 2. Initialize stats, top selling items & alerts
       this.loadStatistics();
       this.loadTopSellingItems();
       this.loadLowStockAlerts();
       this.initializeQuickStats();
-
-      // 3. Keep session duration updated
-      this.startSessionDurationUpdate();
 
     } catch (error) {
       console.error('Error loading dashboard data:', error);
@@ -173,21 +173,29 @@ export class DashboardHomeComponent implements OnInit {
    * Load session information
    */
   async loadSessionInfo(): Promise<void> {
-    if (!this.authService.isCashierMode()) {
-      console.log('Not in cashier mode');
-      return;
-    }
+    this.isCheckingSession = true;
+    this.hasActiveSession = false;
+    this.sessionNumber = '';
+    this.sessionStartTime = '';
+    this.sessionDuration = '0h 0m';
 
-    let session = this.sessionService.getActiveSession();
-    if (!session && this.sessionService.getCashierId()) {
-      try {
-        session = await this.sessionService.fetchActiveSession();
-      } catch (err) {
-        console.warn('No active session found on server:', err);
+    try {
+      if (!this.authService.isCashierMode()) {
+        console.log('Not in cashier mode');
+        return;
       }
-    }
-    
-    if (session) {
+
+      let session = this.sessionService.getActiveSession();
+      if (!session && this.sessionService.getCashierId()) {
+        session = await this.sessionService.fetchActiveSession();
+      }
+
+      if (!session) {
+        this.hasActiveSession = false;
+        this.currentCash = 0;
+        return;
+      }
+
       this.hasActiveSession = true;
       this.sessionNumber = session.session_number || 'N/A';
       
@@ -229,9 +237,14 @@ export class DashboardHomeComponent implements OnInit {
       this.terminalName = session.terminal_name || `Terminal ${this.sessionService.getTerminalId()}`;
 
       console.log('✅ Session loaded:', session);
-    } else {
+    } catch (err) {
+      console.warn('No valid active session could be confirmed:', err);
+      this.sessionService.clearSession();
       this.hasActiveSession = false;
-      console.log('⚠️ No active session');
+      this.currentCash = 0;
+    } finally {
+      this.isCheckingSession = false;
+      this.startSessionDurationUpdate();
     }
   }
 
@@ -640,10 +653,18 @@ export class DashboardHomeComponent implements OnInit {
    * Session management
    */
   openStartSessionModal(): void {
+    if (!this.canActivateSession) {
+      this.toasty.warning('You do not have permission to open a cashier session. Contact your supervisor.');
+      return;
+    }
     this.showSessionModal = true;
   }
 
   openCloseSessionModal(): void {
+    if (!this.canCloseSession) {
+      this.toasty.warning('You do not have permission to close this cashier session. Contact your supervisor.');
+      return;
+    }
     this.showCloseSessionModal = true;
   }
 

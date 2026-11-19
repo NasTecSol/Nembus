@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { BehaviorSubject, firstValueFrom } from 'rxjs';
+import { timeout } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
 export interface CashierSession {
@@ -30,6 +31,7 @@ export interface CashierSession {
 export class CashierSessionService {
   private apiUrl = environment.baseUrl;
   private readonly drawerAmountStorageKey = 'cashier_drawer_amount';
+  private activeSessionFetch: Promise<CashierSession | null> | null = null;
   
   // Track active session
   private activeSessionSubject = new BehaviorSubject<CashierSession | null>(null);
@@ -51,30 +53,18 @@ export class CashierSessionService {
    * Load session from localStorage on init
    */
   private loadSessionFromStorage(): void {
-    const sessionStr = localStorage.getItem('cashier_session');
-    if (sessionStr) {
-      try {
-        const session = JSON.parse(sessionStr) as CashierSession;
-        this.activeSessionSubject.next(session);
-        this.initializeDrawerAmount(session);
-        console.log('✅ Loaded active session from storage:', session);
-        return;
-      } catch (error) {
-        console.error('❌ Failed to parse stored session:', error);
-        localStorage.removeItem('cashier_session');
-        this.clearDrawerAmount();
-      }
+    // Storage is only a cache. It must not authorize sales or populate the
+    // drawer until the server confirms that this cashier still has an open session.
+    if (localStorage.getItem('cashier_session')) {
+      console.log('🔒 Cached cashier session found; validating it with the server before use.');
     }
-
+    this.clearSession();
     const cashierId = this.getCashierId();
     if (this.isCashierMode() && cashierId) {
       this.fetchActiveSession(cashierId).catch(() => {
-        this.clearDrawerAmount();
+        this.clearSession();
       });
-      return;
     }
-
-    this.clearDrawerAmount();
   }
 
   /**
@@ -105,14 +95,20 @@ export class CashierSessionService {
    */
   hasActiveSession(): boolean {
     const session = this.activeSessionSubject.value;
-    return session !== null && (session.status === 'open' || session.status === 'active');
+    if (!session || !Number.isInteger(Number(session.id)) || Number(session.id) <= 0) return false;
+    const status = String(session.status || '').toLowerCase();
+    if (status !== 'open' && status !== 'active') return false;
+    const cashierId = this.getCashierId();
+    return Number.isInteger(cashierId)
+      && Number(cashierId) > 0
+      && Number(session.cashier_id) === Number(cashierId);
   }
 
   /**
    * Get current active session
    */
   getActiveSession(): CashierSession | null {
-    return this.activeSessionSubject.value;
+    return this.hasActiveSession() ? this.activeSessionSubject.value : null;
   }
 
   /**
@@ -134,11 +130,20 @@ export class CashierSessionService {
    * Fetch active session from API
    * GET /api/cashier-sessions/active/{cashier_id}
    */
-  async fetchActiveSession(cashierId?: number): Promise<CashierSession | null> {
+  fetchActiveSession(cashierId?: number): Promise<CashierSession | null> {
+    if (this.activeSessionFetch) return this.activeSessionFetch;
+    this.activeSessionFetch = this.fetchActiveSessionFromServer(cashierId).finally(() => {
+      this.activeSessionFetch = null;
+    });
+    return this.activeSessionFetch;
+  }
+
+  private async fetchActiveSessionFromServer(cashierId?: number): Promise<CashierSession | null> {
     const targetCashierId = cashierId || this.getCashierId();
     
     if (!targetCashierId) {
       console.error('❌ No cashier ID available');
+      this.clearSession();
       return null;
     }
 
@@ -148,17 +153,27 @@ export class CashierSessionService {
       console.log('🔵 Fetching active session for cashier:', targetCashierId);
       console.log('🔵 URL:', url);
 
-      const response = await firstValueFrom(this.http.get<any>(url));
+      const response = await firstValueFrom(this.http.get<any>(url).pipe(timeout({ first: 8000 })));
 
-      let session: CashierSession | null = null;
+      const candidate = response?.data?.session
+        ?? response?.data?.data?.session
+        ?? response?.data?.data
+        ?? response?.data
+        ?? response?.session
+        ?? response;
+      const session = candidate && Number(candidate.id) > 0 ? candidate as CashierSession : null;
+      const status = String(session?.status || '').toLowerCase();
+      const sessionCashierId = Number(session?.cashier_id);
+      const responseHasCashierId = session?.cashier_id !== null
+        && session?.cashier_id !== undefined
+        && String(session.cashier_id).trim() !== '';
+      const isForRequestedCashier = responseHasCashierId
+        ? Number.isInteger(sessionCashierId) && sessionCashierId === targetCashierId
+        : true;
 
-      if (response && response.data) {
-        session = response.data;
-      } else if (response && response.id) {
-        session = response;
-      }
-
-      if (session) {
+      if (session && (status === 'open' || status === 'active') && isForRequestedCashier) {
+        session.status = status as CashierSession['status'];
+        session.cashier_id = responseHasCashierId ? sessionCashierId : targetCashierId;
         // Save to state and storage
         this.activeSessionSubject.next(session);
         localStorage.setItem('cashier_session', JSON.stringify(session));
@@ -170,8 +185,13 @@ export class CashierSessionService {
           console.warn('⚠️ Could not fetch session summary on active session fetch:', err);
         });
       } else {
-        console.log('ℹ️ No active session found for cashier:', targetCashierId);
+        console.log('ℹ️ No valid active session found for cashier:', targetCashierId, {
+          sessionId: session?.id,
+          status: session?.status,
+          sessionCashierId
+        });
         this.clearSession();
+        return null;
       }
 
       return session;
@@ -185,6 +205,8 @@ export class CashierSessionService {
         return null;
       }
 
+      // A failed or timed-out validation must never leave a cached session usable.
+      this.clearSession();
       throw error;
     }
   }
@@ -245,6 +267,12 @@ export class CashierSessionService {
       // Save to state and storage
       if (session.opening_balance === undefined || session.opening_balance === null || isNaN(parseFloat(String(session.opening_balance)))) {
         session.opening_balance = formattedBalance;
+      }
+      session.status = String(session.status || 'open').toLowerCase() as CashierSession['status'];
+      session.cashier_id = Number(session.cashier_id) || cashierId;
+      session.pos_terminal_id = Number(session.pos_terminal_id) || terminalId;
+      if (session.status !== 'open' && session.status !== 'active') {
+        throw new Error('The server did not confirm that the cashier session is open.');
       }
 
       this.activeSessionSubject.next(session);

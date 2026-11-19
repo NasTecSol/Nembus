@@ -60,20 +60,25 @@ export class NavPermissionService {
     if (!submenuCode) return false;
     const modules = this.parse();
     const target = submenuCode.toLowerCase().replace(/_/g, '-');
-    for (const mod of modules) {
-      for (const menu of mod.menus ?? []) {
-        for (const sub of menu.submenus ?? []) {
-          const code = (sub.submenu_code ?? '').toLowerCase().replace(/_/g, '-');
-          if (code === target) {
-            return sub.has_access === true;
+    const findExactAccess = (codeToFind: string): boolean | undefined => {
+      for (const mod of modules) {
+        for (const menu of mod.menus ?? []) {
+          for (const sub of menu.submenus ?? []) {
+            const code = (sub.submenu_code ?? '').toLowerCase().replace(/_/g, '-');
+            if (code === codeToFind) return sub.has_access === true;
           }
         }
       }
-    }
+      return undefined;
+    };
 
-    // Specific custom mapping for legacy/plural/combination checks:
-    if (target === 'active-sessions' || target === 'active-session') {
-      return this.hasAccess('active-session') || this.hasAccess('open-session');
+    const exactAccess = findExactAccess(target);
+    if (exactAccess !== undefined) return exactAccess;
+
+    // The plural route may use the singular permission code, but opening a
+    // session must never grant permission to view an already active session.
+    if (target === 'active-sessions') {
+      return findExactAccess('active-session') === true;
     }
     return false;
   }
@@ -127,12 +132,29 @@ export class NavPermissionService {
 
   /** Close Shift in hamburger */
   canAccessCloseSession(): boolean {
-    return this.hasPermission('sale:close_session');
+    return this.hasPermission('sale:close_session')
+      || this.hasPermission('pos:close_session')
+      || this.hasPermission('cashiers:manage_sessions');
   }
 
   /** Start / Open session */
   canOpenSession(): boolean {
-    return this.hasPermission('sale:open_session');
+    return this.hasPermission('sale:open_session')
+      || this.hasPermission('pos:open_session')
+      || this.hasPermission('cashiers:manage_sessions');
+  }
+
+  /** View the current cashier session and its drawer details. */
+  canViewActiveSession(): boolean {
+    return this.hasAccess('active-sessions') || this.hasPermission('cashiers:view_sessions');
+  }
+
+  /** Complete a retail or restaurant sale. */
+  canProcessSales(): boolean {
+    return this.hasAccess('process_sale')
+      || this.hasPermission('sale:process_sale')
+      || this.hasPermission('pos:process_sales')
+      || this.hasPermission('sale:process_sales');
   }
 
   /** View session summary / history */

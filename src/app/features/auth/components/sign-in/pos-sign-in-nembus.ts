@@ -393,9 +393,8 @@ export class PosSignInNembusComponent implements OnInit {
     const detail = typeof body === 'string'
       ? body
       : body?.message || body?.error || err?.message || fallback;
-    const request = err?.url ? `Request ${err.url}: ` : '';
-    if (typeof err?.status !== 'number') return request + detail;
-    return status ? `${request}${detail} (HTTP ${status})` : `${request}${detail} (network/CORS or API unavailable)`;
+    if (typeof err?.status !== 'number') return detail;
+    return status ? `${detail} (HTTP ${status})` : `${detail} (network/CORS or API unavailable)`;
   }
 
   selectCashier(cashier: any) {

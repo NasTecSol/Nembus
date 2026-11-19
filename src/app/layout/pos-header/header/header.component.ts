@@ -124,6 +124,10 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.subscription.push(
       this.headerService.openSessionModalRequest$.subscribe(() => {
+        if (!this.navPermission.canOpenSession()) {
+          this.toasty.warning('You do not have permission to open a cashier session. Contact your supervisor.');
+          return;
+        }
         this.showSessionModal = true;
       })
     );
@@ -329,6 +333,10 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   openCloseSessionModal(): void {
+    if (!this.navPermission.canAccessCloseSession()) {
+      this.toasty.warning('You do not have permission to close this cashier session. Contact your supervisor.');
+      return;
+    }
     this.showCloseSessionModal = true;
     this.isDropdownOpen = false;
   }

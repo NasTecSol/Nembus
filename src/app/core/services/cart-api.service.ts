@@ -6,6 +6,8 @@ import { Store } from '@ngxs/store';
 import { RefreshCartTotals, LoadCartItems, SetCartNotes } from '../store/cart/cart.actions';
 import { CartState } from '../store/cart/cart.state';
 import { CartStateModel } from '../store/cart/cart.model';
+import { CashierSessionService } from './cashier-session.service';
+import { NavPermissionService } from './nav-permission.service';
 
 @Injectable({
   providedIn: 'root',
@@ -16,7 +18,12 @@ export class CartApiService {
   /** Debounce timer for cart refresh — avoids hammering GET /api/carts/{id} */
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private http: HttpClient, private ngZone: NgZone) {}
+  constructor(
+    private http: HttpClient,
+    private ngZone: NgZone,
+    private cashierSessionService: CashierSessionService,
+    private navPermission: NavPermissionService
+  ) {}
 
   // ─── Private helpers ───────────────────────────────────────────────────────
 
@@ -536,6 +543,16 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
     amountTendered?: number,
     changeGiven?: number
   ): Promise<void> {
+    if (!this.navPermission.canProcessSales()) {
+      throw new Error('You do not have permission to process sales.');
+    }
+    if (!this.cashierSessionService.hasActiveSession()) {
+      throw new Error('A valid open cashier session is required to complete this transaction.');
+    }
+    if (orderId === null || orderId === undefined || String(orderId).trim() === '') {
+      throw new Error('A valid saved order is required to complete this transaction.');
+    }
+
     await this.updatePaymentStatus(orderId, paymentStatus, paidAmount, paymentMethod, paymentGateway, amountTendered, changeGiven);
     await this.updateFulfillmentStatus(orderId);
     await this.updateOrderStatus(orderId);

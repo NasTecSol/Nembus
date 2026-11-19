@@ -222,7 +222,9 @@
                 </div>
                 <div>
                   <p class="text-sm font-semibold text-slate-800">{{ 'POS.DASHBOARD_HOME.START_SALE' | translate }}</p>
-                  <p class="text-xs text-slate-500">{{ 'POS.DASHBOARD_HOME.START_SALE_DESC' | translate }}</p>
+                  <p class="text-xs text-slate-500" *ngIf="hasActiveSession">{{ 'POS.DASHBOARD_HOME.START_SALE_DESC' | translate }}</p>
+                  <p class="text-xs text-rose-600" *ngIf="!hasActiveSession && !isCheckingSession && !canActivateSession">No permission to open a cashier session.</p>
+                  <p class="text-xs text-amber-700" *ngIf="!hasActiveSession && (isCheckingSession || canActivateSession)">{{ isCheckingSession ? 'Verifying cashier session…' : 'A cashier session must be opened before starting a sale.' }}</p>
                 </div>
               </div>
               <i class="fas fa-chevron-right rtl:rotate-180 text-xs text-slate-400"></i>
@@ -305,11 +307,16 @@
                 </div>
               </div>
 
+              <div *ngIf="hasActiveSession && !canCloseSession" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                This cashier session is open, but you do not have permission to close it. Contact your supervisor.
+              </div>
+
               <!-- No Active Session -->
               <div *ngIf="!hasActiveSession" class="py-10 text-center">
                 <i class="fas fa-exclamation-circle mb-4 text-5xl text-amber-400"></i>
-                <p class="mb-1 font-semibold text-gray-600">{{ 'POS.DASHBOARD_HOME.NO_ACTIVE_SESSION' | translate }}</p>
-                <p class="text-sm text-slate-500">{{ 'POS.DASHBOARD_HOME.NO_ACTIVE_SESSION_DESC' | translate }}</p>
+                <p class="mb-1 font-semibold text-gray-600">{{ isCheckingSession ? 'Verifying cashier session…' : ('POS.DASHBOARD_HOME.NO_ACTIVE_SESSION' | translate) }}</p>
+                <p class="text-sm text-slate-500" *ngIf="!isCheckingSession && canActivateSession">{{ 'POS.DASHBOARD_HOME.NO_ACTIVE_SESSION_DESC' | translate }}</p>
+                <p class="text-sm text-rose-700" *ngIf="!isCheckingSession && !canActivateSession">You do not have permission to open a cashier session. Contact your supervisor.</p>
               </div>
             </ng-container>
 
@@ -318,6 +325,7 @@
                 <i class="fas fa-lock mb-3 text-4xl text-slate-300"></i>
                 <p class="mb-1 font-semibold text-slate-600">Access Restricted</p>
                 <p class="text-xs text-slate-500">You do not have permission to view active cashier session details.</p>
+                <p *ngIf="hasActiveSession && !canCloseSession" class="mt-2 text-xs text-amber-700">A valid session is open, but you do not have permission to close it. Contact your supervisor.</p>
               </div>
             </ng-template>
           </div>
