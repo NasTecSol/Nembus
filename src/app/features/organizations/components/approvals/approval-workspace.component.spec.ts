@@ -60,10 +60,19 @@ describe('Pending approval API integration', () => {
         ),
     );
   });
-  afterEach(() => http.verify());
+  const flushUserLookups = () => {
+    for (const req of http.match((r) => r.url.includes('/api/users/'))) {
+      req.flush({});
+    }
+  };
+  afterEach(() => {
+    flushUserLookups();
+    http.verify();
+  });
   const load = (records = [record()]) => {
     component.ngOnInit();
     http.expectOne(url).flush(records);
+    flushUserLookups();
   };
 
   it('maps the supplied bare-array response to the review screen without sample values', () => {
@@ -205,27 +214,112 @@ describe('Pending approval API integration', () => {
     expect(component.error).toBe('Already reviewed');
   });
 
-  it('keeps the other workspace views local', () => {
-    component.view = 'history';
+  it('loads and displays only current user requests in requests view', () => {
+    component.view = 'requests';
     component.ngOnInit();
-    http.expectNone(url);
-    expect(component.isPreview).toBeTrue();
-    expect(component.entries.length).toBeGreaterThan(0);
+    http.expectOne(url).flush([
+      record({ id: 101, requested_by: 12 }),
+      record({ id: 102, requested_by: 99, status: 'approved' }),
+    ]);
+    flushUserLookups();
+    expect(component.isPreview).toBeFalse();
+    expect(component.entries.map((entry) => entry.apiId)).toEqual([102]);
   });
 
   it('renders the live listing and review controls', () => {
     const fixture = TestBed.createComponent(ApprovalWorkspaceComponent);
     fixture.detectChanges();
     http.expectOne(url).flush([record()]);
+    flushUserLookups();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain(
       'Post goods receipt note',
     );
     expect(fixture.nativeElement.querySelector('.preview-banner')).toBeNull();
-    fixture.nativeElement.querySelector('.row-action').click();
+    fixture.nativeElement.querySelector('.clickable-row').click();
     fixture.detectChanges();
     expect(
       fixture.nativeElement.querySelectorAll('.decision-actions button').length,
     ).toBe(2);
+  });
+
+  it('normalizes naive UTC timestamps from the API before local display', () => {
+    component.view = 'history';
+    component.ngOnInit();
+    http.expectOne(url).flush([
+      record({
+        id: 105,
+        status: 'approved',
+        created_at: '2026-11-01T23:23:42.416427',
+        reviewed_at: '2026-11-02T00:10:00.000000',
+      }),
+    ]);
+    flushUserLookups();
+    expect(component.entries[0].submitted).toBe('2026-11-01T23:23:42.416427Z');
+    expect(component.entries[0].decided).toBe('2026-11-02T00:10:00.000000Z');
+  });
+
+  it('resolves requester and reviewer first and last names via GET /api/users/{id}', () => {
+    component.view = 'history';
+    component.ngOnInit();
+    http.expectOne(url).flush([
+      record({
+        id: 106,
+        status: 'approved',
+        requested_by: 12,
+        reviewed_by: 99,
+      }),
+    ]);
+    http
+      .expectOne(`${environment.baseUrl}/api/users/12`)
+      .flush({ data: { first_name: 'Adil', last_name: 'Farooq' } });
+    http
+      .expectOne(`${environment.baseUrl}/api/users/99`)
+      .flush({ first_name: 'Sara', last_name: 'Ahmed' });
+    expect(component.entries[0].requester).toBe('Adil Farooq');
+    expect(component.entries[0].reviewer).toBe('Sara Ahmed');
+  });
+
+  it('builds domainCards with all domains and toggles domainFilter on click', () => {
+    load([
+      record({ id: 101, domain: 'catalog' }),
+      record({ id: 102, domain: 'catalog' }),
+      record({ id: 103, domain: 'goods_receipt_note' }),
+    ]);
+    expect(component.domainCards.length).toBe(7);
+    expect(component.domainCards.find((c) => c.domain === 'catalog')).toEqual({
+      domain: 'catalog',
+      label: 'APPROVALS.CATALOG',
+      count: 2,
+      icon: 'fa-tags',
+    });
+    expect(
+      component.domainCards.find((c) => c.domain === 'Goods Receipts')?.count,
+    ).toBe(1);
+    expect(
+      component.domainCards.find((c) => c.domain === 'sap_invoice')?.count,
+    ).toBe(0);
+    component.selectDomain('catalog');
+    expect(component.domainFilter).toBe('catalog');
+    expect(component.filteredEntries.length).toBe(2);
+    component.selectDomain('catalog');
+    expect(component.domainFilter).toBe('');
+  });
+
+  it('toggles approved status filter and resets filters via summary metrics', () => {
+    component.view = 'history';
+    load([
+      record({ id: 101, status: 'approved', domain: 'catalog' }),
+      record({ id: 102, status: 'rejected', domain: 'sap_invoice' }),
+    ]);
+    component.selectDomain('catalog');
+    component.selectMetric('approved');
+    expect(component.statusFilter).toBe('approved');
+    expect(component.isMetricActive('approved')).toBeTrue();
+    expect(component.filteredEntries.map((e) => e.apiId)).toEqual([101]);
+    component.selectMetric();
+    expect(component.domainFilter).toBe('');
+    expect(component.statusFilter).toBe('');
+    expect(component.isMetricActive()).toBeTrue();
   });
 });
