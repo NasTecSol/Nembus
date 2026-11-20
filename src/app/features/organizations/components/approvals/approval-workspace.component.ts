@@ -50,6 +50,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly referenceResolver = inject(ApprovalReferenceResolverService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly userNames = new Map<number, string>();
   liveRequests: ApprovalRequest[] = [];
   usingFallback = false;
   loading = false;
@@ -80,7 +81,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
     private readonly translate: TranslateService,
   ) {}
   ngOnInit(): void {
-    if (this.view === 'pending') this.loadRequests();
+    this.loadRequests();
   }
   get isPreview(): boolean {
     return this.usingFallback;
@@ -167,7 +168,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
     return id != null && String(id) === String(request.requesterId);
   }
   loadRequests(): void {
-    if (this.loading || this.saving || this.view !== 'pending') return;
+    if (this.loading || this.saving) return;
     this.loading = true;
     this.loadError = '';
     this.usingFallback = false;
@@ -232,6 +233,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
     return {
       apiId: row.id,
       requesterId: row.requested_by,
+      reviewerId: row.reviewed_by ?? undefined,
       id: String(row.id),
       title: row.summary || `${row.action} ${row.entity_type}`,
       domain: domainKey,
@@ -260,6 +262,28 @@ export class ApprovalWorkspaceComponent implements OnInit {
       decided: row.reviewed_at ? toUtcIso(row.reviewed_at) : undefined,
       decisionNote: row.decision_notes || undefined,
     };
+  }
+  private resolveUserNames(rows: ApiApprovalRequest[]): Observable<void> {
+    const ids = [
+      ...new Set(
+        rows
+          .flatMap((row) => [row.requested_by, row.reviewed_by])
+          .filter(
+            (id): id is number =>
+              typeof id === 'number' && !this.userNames.has(id),
+          ),
+      ),
+    ];
+    if (!ids.length) return of(undefined);
+    return forkJoin(
+      ids.map((id) =>
+        this.api.getUserName(id).pipe(map((name) => [id, name] as const)),
+      ),
+    ).pipe(
+      map((entries) => {
+        for (const [id, name] of entries) this.userNames.set(id, name);
+      }),
+    );
   }
   get locale(): string {
     return this.translate.currentLang?.startsWith('ar') ? 'ar' : 'en';
@@ -290,7 +314,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
         this.view === 'pending'
           ? request.status === 'pending'
           : this.view === 'requests'
-            ? request.requester === this.preview.currentUser
+            ? this.isOwnRequest(request)
             : request.status !== 'pending',
     );
   }
@@ -327,10 +351,10 @@ export class ApprovalWorkspaceComponent implements OnInit {
           status: undefined,
         },
         {
-          label: 'High priority',
-          value: rows.filter((row) => row.priority === 'High').length,
-          caption: 'Requests marked for urgent review',
-          icon: 'fa-exclamation-circle',
+          label: 'APPROVALS.SUBMITTED_TODAY',
+          value: rows.filter((row) => this.isToday(row.submitted)).length,
+          caption: 'APPROVALS.REQUESTS_CREATED_TODAY',
+          icon: 'fa-calendar-day',
           tone: 'amber',
         },
         {
@@ -368,21 +392,27 @@ export class ApprovalWorkspaceComponent implements OnInit {
         status: this.view === 'requests' ? 'pending' : 'approved',
       },
       {
-        label: this.view === 'requests' ? 'Rejected' : 'Application failures',
-        value: rows.filter((row) =>
-          this.view === 'requests'
-            ? row.status === 'rejected'
-            : row.execution === 'failed',
-        ).length,
+        label: 'Rejected',
+        value: rows.filter((row) => row.status === 'rejected').length,
         caption:
           this.view === 'requests'
             ? 'Open a request to read feedback'
-            : 'Approved changes needing attention',
+            : 'Declined by a reviewer',
         icon: 'fa-exclamation-circle',
         tone: 'amber',
         status: 'rejected',
       },
     ];
+  }
+  private isToday(iso: string): boolean {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return false;
+    const now = new Date();
+    return (
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth() &&
+      date.getDate() === now.getDate()
+    );
   }
   open(request: ApprovalRequest): void {
     this.note = '';

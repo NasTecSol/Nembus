@@ -8,6 +8,7 @@ import type { ApprovalStructuredDetail } from './approval-payload.parser';
 export interface ApprovalRequest {
   apiId?: number;
   requesterId?: number;
+  reviewerId?: number;
   id: string;
   title: string;
   domain: string;

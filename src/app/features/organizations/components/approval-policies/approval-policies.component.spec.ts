@@ -217,4 +217,49 @@ describe('Approval policy API integration', () => {
     expect(component.policies.length).toBe(1);
     expect(component.policies[0].rules).toEqual({ limit: 10 });
   });
+
+  it('confirms before deleting a policy and sends DELETE on confirm', () => {
+    localStorage.setItem('tenantId', 'tenant-123');
+    component.savePolicy();
+    http.expectOne(url).flush({});
+    const policy = component.policies[0];
+    component.confirmDelete(policy);
+    expect(component.pendingDelete).toBe(policy);
+    component.cancelDelete();
+    expect(component.pendingDelete).toBeNull();
+    component.confirmDelete(policy);
+    component.deletePolicy(policy);
+    const request = http.expectOne(`${url}?action=post`);
+    expect(request.request.method).toBe('DELETE');
+    expect(request.request.headers.get('x-tenant-id')).toBe('tenant-123');
+    request.flush({});
+    expect(component.policies).toEqual([]);
+    expect(component.pendingDelete).toBeNull();
+    expect(component.saving).toBeFalse();
+    localStorage.removeItem('tenantId');
+  });
+
+  it('builds dynamic custom rules via add/edit/remove and syncs rulesJson', () => {
+    component.addCustomRule();
+    component.customRuleRows[0].key = 'min_amount';
+    component.customRuleRows[0].value = 250;
+    component.syncRulesJsonFromRows();
+    component.addCustomRule();
+    component.customRuleRows[1].key = 'require_manager';
+    component.changeCustomRuleType(component.customRuleRows[1], 'boolean');
+    component.savePolicy();
+    const request = http.expectOne(url);
+    expect(request.request.body.rules).toEqual({
+      min_amount: 250,
+      require_manager: true,
+    });
+    request.flush({});
+    component.openEditor(component.policies[0]);
+    expect(component.customRuleRows).toEqual([
+      { key: 'min_amount', type: 'number', value: 250 },
+      { key: 'require_manager', type: 'boolean', value: true },
+    ]);
+    component.removeCustomRule(0);
+    expect(JSON.parse(component.rulesJson)).toEqual({ require_manager: true });
+  });
 });
