@@ -35,6 +35,9 @@ html.bofc-theme {
   --app-color-purple: #9747ff;
   --app-color-teal: #2d9596;
   --app-color-sidebar: #e6e6e6;
+  --app-color-header: #0d1520;
+  --app-color-surface: #f4f6f8;
+  --app-color-surface-card: #ffffff;
 
   --app-text-vsm: 12px;
 }
