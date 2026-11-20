@@ -22,9 +22,7 @@
       <button class="btn-submit">Save</button>
     </div>
     <ng-container *ngIf="activeTab === 'General'">
-      <div>
-        <h2>General settings</h2>
-      </div>
+      <app-appearance-settings></app-appearance-settings>
     </ng-container>
 
     <ng-container *ngIf="activeTab === 'ZATCA Compliance'">

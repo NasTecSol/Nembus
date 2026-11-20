@@ -5,11 +5,13 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Router } from '@angular/router';
 import { OrganizationService, Organization } from '../../../../core/services/organization.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { PageHeaderComponent } from '../../../../shared/page-header/page-header.component';
+import { ModuleSubNavComponent } from '../../../../shared/module-sub-nav/module-sub-nav.component';
 
 @Component({
   selector: 'app-org-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, PageHeaderComponent, ModuleSubNavComponent],
   templateUrl: './org-list.component.html'
 })
 export class OrgListComponent implements OnInit {

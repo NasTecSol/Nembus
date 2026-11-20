@@ -32,6 +32,53 @@ export const ORGANIZATIONS_ROUTES: Routes = [
       ),
   },
   {
+    path: "template-settings",
+    loadComponent: () =>
+      import("./components/template-settings/template-settings.component").then(
+        (m) => m.TemplateSettingsComponent,
+      ),
+  },
+  {
+    path: "templates",
+    children: [
+      {
+        path: "settings/:id",
+        loadComponent: () =>
+          import("./components/template-settings/template-detail.component").then(
+            (m) => m.TemplateDetailComponent,
+          ),
+      },
+      {
+        path: "settings",
+        loadComponent: () =>
+          import("./components/template-settings/template-settings.component").then(
+            (m) => m.TemplateSettingsComponent,
+          ),
+      },
+    ],
+  },
+  {
+    // Accept the route segment commonly used by the template_settings submenu.
+    path: "template",
+    redirectTo: "template-settings",
+    pathMatch: "full",
+  },
+  {
+    path: "setting",
+    redirectTo: "template-settings",
+    pathMatch: "full",
+  },
+  {
+    path: "settings",
+    redirectTo: "template-settings",
+    pathMatch: "full",
+  },
+  {
+    path: "template_settings",
+    redirectTo: "template-settings",
+    pathMatch: "full",
+  },
+  {
     path: "",
     redirectTo: "list",
     pathMatch: "full",

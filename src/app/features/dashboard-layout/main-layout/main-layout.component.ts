@@ -1,11 +1,37 @@
-import { Component } from "@angular/core";
-import { SidebarComponent } from "../../../layout/sidebar/sidebar.component";
-import { HeaderComponent } from "../../../layout/header/header.component";
-import { RouterOutlet } from "@angular/router";
+import { CommonModule } from '@angular/common';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { BofcLayoutService } from '../../../core/services/bofc-layout.service';
+import { HeaderComponent } from '../../../layout/header/header.component';
+import { HeaderLegacyComponent } from '../../../layout/header/header-legacy.component';
+import { SidebarComponent } from '../../../layout/sidebar/sidebar.component';
 
 @Component({
-  selector: "app-main-layout",
-  imports: [SidebarComponent, HeaderComponent, RouterOutlet],
-  templateUrl: "./main-layout.component.html",
+  selector: 'app-main-layout',
+  imports: [
+    CommonModule,
+    HeaderComponent,
+    HeaderLegacyComponent,
+    SidebarComponent,
+    RouterOutlet,
+  ],
+  templateUrl: './main-layout.component.html',
 })
-export class MainLayoutComponent {}
+export class MainLayoutComponent implements OnInit, OnDestroy {
+  isModern = false;
+  private sub?: Subscription;
+
+  constructor(private layout: BofcLayoutService) {}
+
+  ngOnInit(): void {
+    this.isModern = this.layout.isModern;
+    this.sub = this.layout.layout$.subscribe(mode => {
+      this.isModern = mode === 'modern';
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.sub?.unsubscribe();
+  }
+}

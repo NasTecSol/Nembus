@@ -7,7 +7,7 @@ import {
 } from './approval-translate.pipe';
 import { Component, DestroyRef, inject, Input, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
+import { finalize, map, of, switchMap } from 'rxjs';
 import {
   ApprovalRequestService,
   ApiApprovalRequest,
@@ -22,8 +22,21 @@ import {
   ApprovalView,
   RequestStatus,
 } from './approval-preview.service';
+import {
+  CatalogPriceLine,
+  parseApprovalPayload,
+  priceDeltaPercent,
+} from './approval-payload.parser';
+import { ApprovalReferenceResolverService } from './approval-reference-resolver.service';
 
 registerLocaleData(arabicLocale);
+
+function toUtcIso(value: string | null | undefined): string {
+  const trimmed = value?.trim();
+  if (!trimmed) return '';
+  const iso = trimmed.replace(' ', 'T');
+  return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso) ? iso : `${iso}Z`;
+}
 
 @Component({
   selector: 'app-approval-workspace',
@@ -35,6 +48,7 @@ registerLocaleData(arabicLocale);
 export class ApprovalWorkspaceComponent implements OnInit {
   private readonly api = inject(ApprovalRequestService);
   private readonly auth = inject(AuthService);
+  private readonly referenceResolver = inject(ApprovalReferenceResolverService);
   private readonly destroyRef = inject(DestroyRef);
   liveRequests: ApprovalRequest[] = [];
   usingFallback = false;
@@ -51,6 +65,10 @@ export class ApprovalWorkspaceComponent implements OnInit {
   error = '';
   notice = '';
   noticeParams: Record<string, string> = {};
+  /** Inline reject note for grid cards */
+  rejectingCardId: string | null = null;
+  cardRejectNote = '';
+  readonly informationDomains = new Set(['catalog', 'sap_invoice']);
   readonly statuses: RequestStatus[] = [
     'pending',
     'approved',
@@ -65,7 +83,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
     if (this.view === 'pending') this.loadRequests();
   }
   get isPreview(): boolean {
-    return this.view !== 'pending' || this.usingFallback;
+    return this.usingFallback;
   }
   get currentUser(): string {
     if (this.isPreview) return this.preview.currentUser;
@@ -76,6 +94,71 @@ export class ApprovalWorkspaceComponent implements OnInit {
   }
   get domains(): string[] {
     return [...new Set(this.entries.map((request) => request.domain))];
+  }
+  private readonly allDomains: { domain: string; label?: string; icon: string }[] = [
+    { domain: 'catalog', label: 'APPROVALS.CATALOG', icon: 'fa-tags' },
+    { domain: 'sap_invoice', label: 'APPROVALS.SAP_INVOICE', icon: 'fa-file-invoice' },
+    { domain: 'Transfer Requests', icon: 'fa-exchange-alt' },
+    { domain: 'Purchase Orders', icon: 'fa-shopping-cart' },
+    { domain: 'Goods Receipts', icon: 'fa-box-open' },
+    { domain: 'Price Changes', icon: 'fa-tags' },
+    { domain: 'Oversell Invoices', icon: 'fa-file-invoice' },
+  ];
+  get domainCardGroups(): {
+    title: string;
+    hint: string;
+    cards: { domain: string; label: string; count: number; icon: string }[];
+  }[] {
+    const information: typeof this.domainCards = [];
+    const operational: typeof this.domainCards = [];
+    for (const card of this.domainCards) {
+      (this.informationDomains.has(card.domain) ? information : operational).push(
+        card,
+      );
+    }
+    return [
+      {
+        title: 'Operational approvals',
+        hint: 'Inventory, purchasing, and transfers that change live stock.',
+        cards: operational,
+      },
+      {
+        title: 'Catalog & billing information',
+        hint: 'Product master and SAP postings — review data before applying.',
+        cards: information,
+      },
+    ];
+  }
+  get domainCards(): { domain: string; label: string; count: number; icon: string }[] {
+    const counts = new Map<string, number>(
+      this.allDomains.map((item) => [item.domain, 0]),
+    );
+    for (const row of this.entries) {
+      counts.set(row.domain, (counts.get(row.domain) ?? 0) + 1);
+    }
+    const meta = new Map(this.allDomains.map((item) => [item.domain, item]));
+    return [...counts.entries()].map(([domain, count]) => ({
+      domain,
+      label: meta.get(domain)?.label ?? domain,
+      count,
+      icon: meta.get(domain)?.icon ?? 'fa-layer-group',
+    }));
+  }
+  selectDomain(domain: string): void {
+    this.domainFilter = this.domainFilter === domain ? '' : domain;
+  }
+  selectMetric(status?: RequestStatus): void {
+    if (!status) {
+      this.domainFilter = '';
+      this.statusFilter = '';
+      return;
+    }
+    this.statusFilter = this.statusFilter === status ? '' : status;
+  }
+  isMetricActive(status?: RequestStatus): boolean {
+    return status
+      ? this.statusFilter === status
+      : !this.domainFilter && !this.statusFilter;
   }
   isOwnRequest(request: ApprovalRequest): boolean {
     if (!request.apiId) return request.requester === this.preview.currentUser;
@@ -92,13 +175,25 @@ export class ApprovalWorkspaceComponent implements OnInit {
     this.api
       .list()
       .pipe(
+        switchMap((rows: ApiApprovalRequest[]) => {
+          this.usingFallback = rows.length === 0;
+          const mapped = rows.map((row) => this.mapRequest(row));
+          if (!rows.length) return of(mapped);
+          return this.referenceResolver.enrichRequests(mapped).pipe(
+            map((requests) => {
+              for (const request of requests) {
+                this.syncChangesFromStructured(request);
+              }
+              return requests;
+            }),
+          );
+        }),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => (this.loading = false)),
       )
       .subscribe({
-        next: (rows) => {
-          this.usingFallback = rows.length === 0;
-          this.liveRequests = rows.map((row) => this.mapRequest(row));
+        next: (mapped) => {
+          this.liveRequests = mapped;
         },
         error: (error) =>
           (this.loadError =
@@ -114,37 +209,55 @@ export class ApprovalWorkspaceComponent implements OnInit {
       transfer_request: 'Transfer Requests',
       price_change: 'Price Changes',
       oversell_invoice: 'Oversell Invoices',
+      catalog: 'catalog',
+      sap_invoice: 'sap_invoice',
     };
+    const payload = row.payload ?? null;
+    const domainKey = domains[row.domain] || row.domain;
+    const structuredDetail = parseApprovalPayload(domainKey, payload);
     const display = (value: unknown): string =>
       value == null
         ? '—'
         : typeof value === 'object'
           ? JSON.stringify(value)
           : String(value);
+    const txn = payload?.['transaction_number'];
+    const warehouse = payload?.['warehouse_code'];
+    const locationFromPayload =
+      warehouse != null
+        ? `Warehouse ${warehouse}`
+        : payload?.['location'] != null
+          ? String(payload['location'])
+          : '';
     return {
       apiId: row.id,
       requesterId: row.requested_by,
       id: String(row.id),
       title: row.summary || `${row.action} ${row.entity_type}`,
-      domain: domains[row.domain] || row.domain,
-      reference: `${row.entity_type} #${row.entity_id}`,
+      domain: domainKey,
+      reference: txn
+        ? String(txn)
+        : `${row.entity_type} #${row.entity_id}`,
       requester: `User #${row.requested_by}`,
-      location: display(row.metadata?.['location']),
-      submitted: row.created_at,
+      location:
+        locationFromPayload ||
+        display(row.metadata?.['location']) ||
+        (warehouse != null ? `Warehouse ${warehouse}` : '—'),
+      submitted: toUtcIso(row.created_at),
       priority: row.metadata?.['priority'] === 'High' ? 'High' : 'Normal',
       status: row.status,
       execution: 'not_applied',
       policy: '—',
       reviewerRole: row.required_permission || '—',
-      reason: row.submission_notes || '—',
-      changes: Object.entries(row.payload || {}).map(([label, value]) => ({
-        label,
-        current: '—',
-        proposed: display(value),
-      })),
+      reason:
+        row.submission_notes ||
+        (payload?.['reason'] != null ? String(payload['reason']) : '—'),
+      structuredDetail,
+      rawPayload: payload,
+      changes: this.buildFallbackChanges(structuredDetail, payload, display),
       reviewer:
         row.reviewed_by == null ? undefined : `User #${row.reviewed_by}`,
-      decided: row.reviewed_at || undefined,
+      decided: row.reviewed_at ? toUtcIso(row.reviewed_at) : undefined,
       decisionNote: row.decision_notes || undefined,
     };
   }
@@ -169,7 +282,10 @@ export class ApprovalWorkspaceComponent implements OnInit {
         : 'Explore past decisions and the outcome of approved changes.';
   }
   get entries(): ApprovalRequest[] {
-    return (this.isPreview ? this.preview.requests : this.liveRequests).filter(
+    const source = this.isPreview
+      ? this.preview.requests.map((r) => this.enrichPreviewRequest(r))
+      : this.liveRequests;
+    return source.filter(
       (request) =>
         this.view === 'pending'
           ? request.status === 'pending'
@@ -197,6 +313,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
     caption: string;
     icon: string;
     tone: string;
+    status?: RequestStatus;
   }[] {
     const rows = this.entries;
     if (this.view === 'pending')
@@ -207,6 +324,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
           caption: 'Proposals awaiting a decision',
           icon: 'fa-clock',
           tone: 'blue',
+          status: undefined,
         },
         {
           label: 'High priority',
@@ -247,6 +365,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
             : 'Decision recorded by a reviewer',
         icon: 'fa-user-check',
         tone: 'purple',
+        status: this.view === 'requests' ? 'pending' : 'approved',
       },
       {
         label: this.view === 'requests' ? 'Rejected' : 'Application failures',
@@ -261,13 +380,50 @@ export class ApprovalWorkspaceComponent implements OnInit {
             : 'Approved changes needing attention',
         icon: 'fa-exclamation-circle',
         tone: 'amber',
+        status: 'rejected',
       },
     ];
   }
   open(request: ApprovalRequest): void {
-    this.selected = request;
     this.note = '';
     this.error = '';
+    const prepared = this.enrichPreviewRequest(request);
+    this.selected = prepared;
+    if (prepared.apiId && !this.isPreview) {
+      this.referenceResolver
+        .enrichRequests([prepared])
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((enriched) => {
+          const resolved = enriched[0];
+          this.syncChangesFromStructured(resolved);
+          this.patchLiveRequest(resolved);
+        });
+      return;
+    }
+  }
+
+  private patchLiveRequest(request: ApprovalRequest): void {
+    const idx = this.liveRequests.findIndex(
+      (r) => r.id === request.id || r.apiId === request.apiId,
+    );
+    if (idx < 0) return;
+    this.liveRequests[idx] = { ...request };
+    this.liveRequests = [...this.liveRequests];
+  }
+
+  private syncChangesFromStructured(request: ApprovalRequest): void {
+    if (!request.structuredDetail) return;
+    const display = (value: unknown): string =>
+      value == null
+        ? '—'
+        : typeof value === 'object'
+          ? JSON.stringify(value)
+          : String(value);
+    request.changes = this.buildFallbackChanges(
+      request.structuredDetail,
+      request.rawPayload ?? null,
+      display,
+    );
   }
   back(): void {
     if (this.saving) return;
@@ -344,5 +500,215 @@ export class ApprovalWorkspaceComponent implements OnInit {
     this.domainFilter = '';
     this.statusFilter = '';
     this.executionFilter = '';
+  }
+
+  isInformationDomain(domain: string): boolean {
+    return this.informationDomains.has(domain);
+  }
+
+  cardLayout(request: ApprovalRequest): 'catalog' | 'sap' | 'transfer' | 'generic' {
+    if (request.domain === 'catalog' || request.domain === 'Price Changes') {
+      return 'catalog';
+    }
+    if (request.domain === 'sap_invoice' || request.domain === 'Oversell Invoices') {
+      return 'sap';
+    }
+    if (request.domain === 'Transfer Requests') {
+      return 'transfer';
+    }
+    return 'generic';
+  }
+
+  catalogDetails(request: ApprovalRequest): {
+    sku: string;
+    product: string;
+    fromPrice: string;
+    toPrice: string;
+    delta: string;
+    uom: string;
+    direction: 'up' | 'down' | 'flat';
+  } {
+    const line = request.structuredDetail?.catalogPrices?.[0];
+    if (line) {
+      const pct = priceDeltaPercent(line.oldPrice, line.newPrice);
+      return {
+        sku: line.sku ?? request.reference,
+        product: line.productName,
+        fromPrice: this.formatAmount(line.oldPrice),
+        toPrice: this.formatAmount(line.newPrice),
+        delta: pct == null ? '' : `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`,
+        uom: line.uom,
+        direction: this.priceDirection(line),
+      };
+    }
+    const skuChange = request.changes.find((c) => /sku|product/i.test(c.label));
+    const priceChange = request.changes.find((c) => /price|selling/i.test(c.label));
+    const titleSku = request.title.match(/SKU\s+(\S+)/i);
+    const priceMatch =
+      `${priceChange?.current ?? ''} ${priceChange?.proposed ?? ''} ${request.title}`.match(
+        /(\d+(?:\.\d+)?)\s*(?:SAR)?[^0-9]{0,12}(?:to|→)\s*(\d+(?:\.\d+)?)/i,
+      );
+    const pctMatch = `${priceChange?.proposed ?? ''} ${request.title}`.match(
+      /\+?(-?\d+(?:\.\d+)?)\s*%/,
+    );
+    return {
+      sku: (skuChange?.current || titleSku?.[1] || request.reference).toString(),
+      product: (skuChange?.proposed || request.title).toString(),
+      fromPrice: priceMatch?.[1] ?? priceChange?.current ?? '—',
+      toPrice: priceMatch?.[2] ?? priceChange?.proposed ?? '—',
+      delta: pctMatch ? `${Number(pctMatch[1]) > 0 ? '+' : ''}${pctMatch[1]}%` : '',
+      uom: '—',
+      direction: 'flat',
+    };
+  }
+
+  priceDirection(line: CatalogPriceLine): 'up' | 'down' | 'flat' {
+    if (line.oldPrice == null || line.newPrice == null) return 'flat';
+    if (line.newPrice > line.oldPrice) return 'up';
+    if (line.newPrice < line.oldPrice) return 'down';
+    return 'flat';
+  }
+
+  formatAmount(value: number | null | undefined): string {
+    if (value == null || !Number.isFinite(value)) return '—';
+    return value.toLocaleString(this.locale, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
+
+  priceDeltaLabel(line: CatalogPriceLine): string {
+    const pct = priceDeltaPercent(line.oldPrice, line.newPrice);
+    if (pct == null) return '';
+    const sign = pct > 0 ? '+' : '';
+    return `${sign}${pct.toFixed(1)}%`;
+  }
+
+  private enrichPreviewRequest(request: ApprovalRequest): ApprovalRequest {
+    if (request.structuredDetail) return request;
+    const payload = request.rawPayload;
+    if (!payload) return request;
+    const structuredDetail = parseApprovalPayload(request.domain, payload);
+  const display = (value: unknown): string =>
+      value == null
+        ? '—'
+        : typeof value === 'object'
+          ? JSON.stringify(value)
+          : String(value);
+    return {
+      ...request,
+      structuredDetail,
+      changes: request.changes.length
+        ? request.changes
+        : this.buildFallbackChanges(structuredDetail, payload, display),
+    };
+  }
+
+  private buildFallbackChanges(
+    structured: ReturnType<typeof parseApprovalPayload>,
+    payload: Record<string, unknown> | null,
+    display: (value: unknown) => string,
+  ): { label: string; current: string; proposed: string }[] {
+    if (structured.kind === 'catalog_prices' && structured.catalogPrices.length) {
+      return structured.catalogPrices.map((line) => ({
+        label: line.productName,
+        current: this.formatAmount(line.oldPrice),
+        proposed: `${this.formatAmount(line.newPrice)} · ${line.uom}`,
+      }));
+    }
+    if (structured.kind === 'sap_shortage' && structured.sapShortage?.items.length) {
+      return structured.sapShortage.items.map((item) => ({
+        label: item.productName,
+        current: `On hand: ${item.sapOnHand} ${item.uom}`,
+        proposed: `Required: ${item.quantity} ${item.uom}`,
+      }));
+    }
+    if (structured.contextFields.length) {
+      return structured.contextFields.map((f) => ({
+        label: f.label,
+        current: '—',
+        proposed: f.value,
+      }));
+    }
+    return Object.entries(payload || {})
+      .filter(
+        ([key, value]) =>
+          !Array.isArray(value) && key !== 'uom_id' && key !== 'product_id',
+      )
+      .map(([label, value]) => ({
+        label,
+        current: '—',
+        proposed: display(value),
+      }));
+  }
+
+  transferDetails(request: ApprovalRequest): {
+    route: string;
+    item: string;
+    quantity: string;
+  } {
+    const qty = request.changes.find((c) =>
+      /qty|quantity|units|transfer/i.test(c.label + c.proposed),
+    );
+    const item = request.changes[0];
+    return {
+      route: request.location || '—',
+      item: item?.label ?? request.title,
+      quantity: qty?.proposed ?? item?.proposed ?? '—',
+    };
+  }
+
+  cardHighlights(request: ApprovalRequest): { label: string; value: string }[] {
+    if (this.cardLayout(request) === 'catalog') {
+      const c = this.catalogDetails(request);
+      return [
+        { label: 'SKU', value: c.sku },
+        { label: 'Requested by', value: request.requester },
+      ];
+    }
+    if (this.cardLayout(request) === 'transfer') {
+      const t = this.transferDetails(request);
+      return [
+        { label: 'Route', value: t.route },
+        { label: 'Quantity', value: t.quantity },
+      ];
+    }
+    return [
+      { label: 'Reference', value: request.reference },
+      { label: 'Location', value: request.location || '—' },
+    ];
+  }
+
+  approveFromCard(request: ApprovalRequest, event?: Event): void {
+    event?.stopPropagation();
+    this.rejectingCardId = null;
+    this.cardRejectNote = '';
+    this.selected = request;
+    this.note = '';
+    this.error = '';
+    this.decide('approved');
+  }
+
+  startRejectFromCard(request: ApprovalRequest, event?: Event): void {
+    event?.stopPropagation();
+    this.rejectingCardId = request.id;
+    this.cardRejectNote = '';
+    this.error = '';
+  }
+
+  cancelCardReject(event?: Event): void {
+    event?.stopPropagation();
+    this.rejectingCardId = null;
+    this.cardRejectNote = '';
+  }
+
+  confirmRejectFromCard(request: ApprovalRequest, event?: Event): void {
+    event?.stopPropagation();
+    this.selected = request;
+    this.note = this.cardRejectNote;
+    this.error = '';
+    this.decide('rejected');
+    this.rejectingCardId = null;
+    this.cardRejectNote = '';
   }
 }
