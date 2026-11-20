@@ -19,8 +19,13 @@
       <div class="grid grid-cols-1 gap-3 lg:grid-cols-12">
         <div class="relative lg:col-span-4">
           <i class="fa fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#98a2b3]"></i>
-          <input type="text" [(ngModel)]="searchTerm" [placeholder]="'ITEMS_LIST.SEARCH_PLACEHOLDER' | translate"
-            class="h-11 w-full rounded-lg border border-[#e4e7ec] bg-[#f9fafb] pl-9 pr-3 text-sm text-[#344054] outline-none transition-all placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]" />
+          <input
+            type="text"
+            [(ngModel)]="searchTerm"
+            (ngModelChange)="onSearchTermChange()"
+            [placeholder]="'ITEMS_LIST.SEARCH_PLACEHOLDER' | translate"
+            class="h-11 w-full rounded-lg border border-[#e4e7ec] bg-[#f9fafb] pl-9 pr-3 text-sm text-[#344054] outline-none transition-all placeholder:text-[#98a2b3] focus:border-[var(--color-selectedobj)]"
+          />
         </div>
 
         <div class="lg:col-span-2">

@@ -215,6 +215,8 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   private readonly apiUrl = environment.baseUrl;
   private storeSub?: Subscription;
   private productsSub?: Subscription;
+  private searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly searchDebounceMs = 350;
   private readonly lowStockThreshold = 20;
 
   get organizationId(): number {
@@ -389,6 +391,19 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.storeSub?.unsubscribe();
     this.productsSub?.unsubscribe();
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
+    }
+  }
+
+  public onSearchTermChange(): void {
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
+    }
+    this.searchDebounceTimer = setTimeout(() => {
+      this.currentPage = 1;
+      this.fetchProducts();
+    }, this.searchDebounceMs);
   }
 
   private getStoreId(): number | null {
@@ -460,10 +475,12 @@ export class ItemslistComponent implements OnInit, OnDestroy {
 
   public get allFilteredProducts(): ProductRow[] {
     const query = this.searchTerm.trim().toLowerCase();
+    const serverSearch = query.length > 0;
     const selectedCategoryId = this.getSelectedCategoryId();
 
     return this.products.filter((product) => {
       const matchesSearch =
+        serverSearch ||
         query.length === 0 ||
         product.sku.toLowerCase().includes(query) ||
         product.name.toLowerCase().includes(query) ||
@@ -471,14 +488,21 @@ export class ItemslistComponent implements OnInit, OnDestroy {
 
       const matchesCategory =
         this.selectedCategory === "All" ||
-        selectedCategoryId !== undefined ||
-        product.category === this.selectedCategory ||
-        (product.categoryId !== null && product.categoryId === selectedCategoryId);
+        (selectedCategoryId !== undefined &&
+          product.categoryId !== null &&
+          product.categoryId === selectedCategoryId) ||
+        product.category === this.selectedCategory;
 
       const matchesType =
         this.selectedType === "All" || product.type === this.selectedType;
 
-      return matchesSearch && matchesCategory && matchesType;
+      const matchesStock =
+        this.selectedStockStatus === "all" ||
+        !serverSearch ||
+        (this.selectedStockStatus === "low" && this.isLowStock(product)) ||
+        (this.selectedStockStatus === "non_low" && !this.isLowStock(product));
+
+      return matchesSearch && matchesCategory && matchesType && matchesStock;
     });
   }
 
@@ -735,6 +759,10 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   public clearFilters(): void {
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
+      this.searchDebounceTimer = null;
+    }
     this.searchTerm = "";
     this.selectedCategory = "All";
     this.selectedStockStatus = "all";
@@ -1271,6 +1299,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     this.errorMessage = "";
 
     const selectedCategoryId = this.getSelectedCategoryId();
+    const searchQuery = this.searchTerm.trim();
 
     let params = new HttpParams()
       .set("organization_id", String(this.organizationId))
@@ -1278,20 +1307,27 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       .set("offset", String(this.offset))
       .set("page", String(this.currentPage));
 
-    const isStockFiltered = this.selectedStockStatus !== "all";
-    const url = isStockFiltered
-      ? `${this.apiUrl}/api/products/master-catalog/stock`
-      : selectedCategoryId !== undefined
-        ? `${this.apiUrl}/api/products/master-catalog/category/${selectedCategoryId}`
-        : `${this.apiUrl}/api/products/master-catalog`;
-
-    if (isStockFiltered) {
+    const isStockFiltered =
+      this.selectedStockStatus !== "all" && searchQuery.length === 0;
+    let url: string;
+    if (searchQuery.length > 0) {
+      url = `${this.apiUrl}/api/products/master-catalog/search`;
+      params = params.set("q", searchQuery);
+      if (selectedCategoryId !== undefined) {
+        params = params.set("category_id", String(selectedCategoryId));
+      }
+    } else if (isStockFiltered) {
+      url = `${this.apiUrl}/api/products/master-catalog/stock`;
       params = params
         .set("low_stock_threshold", this.lowStockThreshold)
         .set("stock_status", this.selectedStockStatus);
       if (selectedCategoryId !== undefined) {
         params = params.set("category_id", selectedCategoryId);
       }
+    } else if (selectedCategoryId !== undefined) {
+      url = `${this.apiUrl}/api/products/master-catalog/category/${selectedCategoryId}`;
+    } else {
+      url = `${this.apiUrl}/api/products/master-catalog`;
     }
 
     this.productsSub = this.http

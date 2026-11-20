@@ -7,7 +7,7 @@ import {
 } from './approval-translate.pipe';
 import { Component, DestroyRef, inject, Input, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, map, of, switchMap } from 'rxjs';
+import { finalize, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import {
   ApprovalRequestService,
   ApiApprovalRequest,
@@ -176,12 +176,15 @@ export class ApprovalWorkspaceComponent implements OnInit {
     this.api
       .list()
       .pipe(
+        switchMap((rows: ApiApprovalRequest[]) =>
+          this.resolveUserNames(rows).pipe(map(() => rows)),
+        ),
         switchMap((rows: ApiApprovalRequest[]) => {
           this.usingFallback = rows.length === 0;
           const mapped = rows.map((row) => this.mapRequest(row));
           if (!rows.length) return of(mapped);
           return this.referenceResolver.enrichRequests(mapped).pipe(
-            map((requests) => {
+            map((requests: ApprovalRequest[]) => {
               for (const request of requests) {
                 this.syncChangesFromStructured(request);
               }
@@ -240,7 +243,8 @@ export class ApprovalWorkspaceComponent implements OnInit {
       reference: txn
         ? String(txn)
         : `${row.entity_type} #${row.entity_id}`,
-      requester: `User #${row.requested_by}`,
+      requester:
+        this.userNames.get(row.requested_by) ?? `User #${row.requested_by}`,
       location:
         locationFromPayload ||
         display(row.metadata?.['location']) ||
@@ -258,7 +262,10 @@ export class ApprovalWorkspaceComponent implements OnInit {
       rawPayload: payload,
       changes: this.buildFallbackChanges(structuredDetail, payload, display),
       reviewer:
-        row.reviewed_by == null ? undefined : `User #${row.reviewed_by}`,
+        row.reviewed_by == null
+          ? undefined
+          : (this.userNames.get(row.reviewed_by) ??
+            `User #${row.reviewed_by}`),
       decided: row.reviewed_at ? toUtcIso(row.reviewed_at) : undefined,
       decisionNote: row.decision_notes || undefined,
     };
@@ -280,8 +287,10 @@ export class ApprovalWorkspaceComponent implements OnInit {
         this.api.getUserName(id).pipe(map((name) => [id, name] as const)),
       ),
     ).pipe(
-      map((entries) => {
-        for (const [id, name] of entries) this.userNames.set(id, name);
+      map((entries: readonly (readonly [number, string])[]) => {
+        for (const [id, name] of entries) {
+          this.userNames.set(id, name);
+        }
       }),
     );
   }
