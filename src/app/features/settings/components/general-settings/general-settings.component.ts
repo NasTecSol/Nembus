@@ -8,6 +8,7 @@ import { EmployeeSettingsComponent } from "../employee-settings/employee-setting
 import { PrintSettingsComponent } from "../print-settings/print-settings.component";
 import { NotificationSettingsComponent } from "../notification-settings/notification-settings.component";
 import { ZatcaSettingsComponent } from "../zatca-settings/zatca-settings.component";
+import { AppearanceSettingsComponent } from "../appearance-settings/appearance-settings.component";
 
 @Component({
   selector: "app-general-settings",
@@ -21,6 +22,7 @@ import { ZatcaSettingsComponent } from "../zatca-settings/zatca-settings.compone
     PrintSettingsComponent,
     NotificationSettingsComponent,
     ZatcaSettingsComponent,
+    AppearanceSettingsComponent,
   ],
   templateUrl: "./general-settings.component.html",
 })

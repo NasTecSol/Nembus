@@ -2,7 +2,9 @@ import { CommonModule } from "@angular/common";
 import { Component, ElementRef, HostListener, ViewChild, OnInit, OnDestroy } from "@angular/core";
 import { TranslateService, TranslateModule } from "@ngx-translate/core";
 import { AuthService } from "../../core/services/auth.service";
-import { Router } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
+import { TopNavComponent } from "../top-nav/top-nav.component";
+import { LayoutThemeToggleComponent } from "../../shared/layout-theme-toggle/layout-theme-toggle.component";
 import { HttpClient } from "@angular/common/http";
 import { StoreService, StoreData } from "../../core/services/store.service";
 import { NotificationService, AppNotification } from "../../core/services/notification.service";
@@ -12,7 +14,7 @@ import { Observable, Subscription } from "rxjs";
 @Component({
   selector: "app-header",
   standalone: true,
-  imports: [TranslateModule, CommonModule],
+  imports: [TranslateModule, CommonModule, RouterLink, TopNavComponent, LayoutThemeToggleComponent],
   templateUrl: "./header.component.html",
 })
 export class HeaderComponent implements OnInit, OnDestroy {

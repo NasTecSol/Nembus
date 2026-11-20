@@ -3,6 +3,8 @@ import { Injectable } from '@angular/core';
 export type ApprovalView = 'pending' | 'requests' | 'history';
 export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 export type ExecutionStatus = 'not_applied' | 'queued' | 'applied' | 'failed';
+import type { ApprovalStructuredDetail } from './approval-payload.parser';
+
 export interface ApprovalRequest {
   apiId?: number;
   requesterId?: number;
@@ -21,6 +23,8 @@ export interface ApprovalRequest {
   reviewerRole: string;
   reason: string;
   changes: { label: string; current: string; proposed: string }[];
+  structuredDetail?: ApprovalStructuredDetail;
+  rawPayload?: Record<string, unknown> | null;
   reviewer?: string;
   decided?: string;
   decisionNote?: string;
@@ -34,6 +38,67 @@ export class ApprovalPreviewService {
   readonly statusLabels: Record<RequestStatus, string> = { pending: 'Pending review', approved: 'Approved', rejected: 'Rejected', cancelled: 'Cancelled' };
   readonly executionLabels: Record<ExecutionStatus, string> = { not_applied: 'Not applied', queued: 'Awaiting application', applied: 'Applied', failed: 'Application failed' };
   requests: ApprovalRequest[] = [
+    {
+      id: 'APR-1044',
+      title: 'Price revision for SKU INV00006',
+      domain: 'catalog',
+      reference: 'CAT-2026-118',
+      requester: 'Sara Ahmed',
+      location: 'All retail branches',
+      submitted: '2026-11-20T08:30:00+05:00',
+      priority: 'Normal',
+      status: 'pending',
+      execution: 'not_applied',
+      policy: 'Catalog pricing review',
+      reviewerRole: 'Pricing Manager',
+      reason: 'Selling price increased within policy threshold.',
+      changes: [],
+      rawPayload: {
+        price_changes: [
+          {
+            product_sku: 'INV00006',
+            product_name: 'Premium roasted beans 1 kg',
+            uom_code: 'PCS',
+            old_price: 12.3,
+            new_price: 12.6,
+          },
+        ],
+      },
+    },
+    {
+      id: 'APR-1043',
+      title: 'SAP Stock Shortage on TXN-ORD-2026-992',
+      domain: 'sap_invoice',
+      reference: 'SAP-INV-992',
+      requester: 'Hassan Ali',
+      location: 'Dammam Branch',
+      submitted: '2026-11-20T07:15:00+05:00',
+      priority: 'High',
+      status: 'pending',
+      execution: 'not_applied',
+      policy: 'SAP invoice shortage review',
+      reviewerRole: 'Sales Supervisor',
+      reason: '1 item(s) below required quantity on posted invoice.',
+      changes: [],
+      rawPayload: {
+        reason: 'SAP Stock Shortage on TXN-ORD-2026-992: 1 item(s) below required quantity in warehouse 03',
+        store_id: 3,
+        total_amount: 1.75,
+        shortage_items: [
+          {
+            quantity: 1,
+            product_id: 33125,
+            product_sku: 'INV16086',
+            sap_on_hand: 0,
+            product_name: 'Indomie fried noodles hot chicken 8×5×83g',
+            uom_code: 'CTN',
+          },
+        ],
+        transaction_id: 653869,
+        warehouse_code: '03',
+        transaction_number: 'TXN-ORD-2026-992',
+      },
+    },
     { id: 'APR-1042', title: 'Replenish Riyadh branch stock', domain: 'Transfer Requests', reference: 'TR-2026-084', requester: 'Omar Farooq', location: 'Central Warehouse → Riyadh', submitted: '2026-10-13T09:15:00+05:00', priority: 'High', status: 'pending', execution: 'not_applied', policy: 'Stock transfer review', reviewerRole: 'Inventory Manager', reason: 'The branch needs additional stock for the weekend promotion.', changes: [{ label: 'Arabica coffee beans', current: 'No stock reserved', proposed: 'Transfer 120 units' }, { label: 'Dispatch', current: 'Not scheduled', proposed: 'Central Warehouse to Riyadh branch' }] },
     { id: 'APR-1041', title: 'Packaging supplier order', domain: 'Purchase Orders', reference: 'PO-2026-218', requester: 'Aisha Khan', location: 'Head Office', submitted: '2026-10-13T08:40:00+05:00', priority: 'Normal', status: 'pending', execution: 'not_applied', policy: 'Purchase order spending limit', reviewerRole: 'Procurement Manager', reason: 'Restock packaging materials. The order exceeds the 500 SAR approval limit.', changes: [{ label: 'Supplier', current: 'No order issued', proposed: 'Al Noor Packaging' }, { label: 'Order total', current: '0 SAR committed', proposed: '4,850 SAR' }, { label: 'Items', current: 'None ordered', proposed: '1,000 takeaway boxes; 2,000 paper cups' }] },
     { id: 'APR-1040', title: 'Review damaged delivery', domain: 'Goods Receipts', reference: 'GRN-2026-116', requester: 'Bilal Hassan', location: 'Jeddah Warehouse', submitted: '2026-10-12T16:20:00+05:00', priority: 'High', status: 'pending', execution: 'not_applied', policy: 'Goods receipt verification', reviewerRole: 'Warehouse Supervisor', reason: 'Six cartons arrived damaged. Please confirm the accepted quantity before posting.', changes: [{ label: 'Expected delivery', current: '100 cartons ordered', proposed: '100 cartons received' }, { label: 'Accepted quantity', current: 'No receipt posted', proposed: '94 cartons' }, { label: 'Damaged quantity', current: 'Not recorded', proposed: '6 cartons excluded from stock' }] },
