@@ -12,8 +12,8 @@ import { ReceiptPrinterService } from '../../../../core/services/receipt-printer
 import { SupervisorAuthModalComponent } from '../../../../shared/supervisor-auth-modal/supervisor-auth-modal.component';
 
 interface SessionSummary {
-  session_id?: number;
-  id?: number;
+  session_id?: string;
+  id?: string;
   session_number: string;
   cashier_name?: string;
   user_name?: string;
@@ -912,7 +912,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
     }
   }
 
-  async fetchSessionSummary(sessionId: number): Promise<void> {
+  async fetchSessionSummary(sessionId: string): Promise<void> {
     try {
       this.summary = await this.sessionService.fetchSessionSummary(sessionId);
       console.log('✅ Session summary loaded:', this.summary);
@@ -1186,7 +1186,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
     return v >= 0 ? '+' : '';
   }
 
-  private async refreshExpectedBalanceFromSummary(sessionId: number): Promise<void> {
+  private async refreshExpectedBalanceFromSummary(sessionId: string): Promise<void> {
     try {
       const summary = await this.sessionService.fetchSessionSummary(sessionId);
       if (summary) {

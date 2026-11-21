@@ -19,7 +19,7 @@ interface CustomerFormErrors {
 }
 
 interface PriceList {
-  id: number;
+  id: string;
   name: string;
   code: string;
   price_list_type: string;

@@ -119,10 +119,10 @@ export interface StockMovementMetadata {
 }
 
 export interface StockMovement {
-  id: number;
+  id: string;
   movement_type: string;
   reference_type?: string | null;
-  reference_id?: number | null;
+  reference_id?: string | null;
   product_id: number;
   product_name?: string;
   product_sku?: string;
@@ -1591,7 +1591,8 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
   }
 
   getReferenceRoute(movement: StockMovement): string | null {
-    if (!movement.reference_id || movement.reference_id <= 0) return null;
+    const refId = movement.reference_id != null ? String(movement.reference_id).trim() : '';
+    if (!refId || refId === '0') return null;
 
     switch ((movement.reference_type || '').trim().toLowerCase()) {
       case 'invoice':
@@ -1609,7 +1610,7 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
     return ['goods_receipt_note', 'goods_receipt', 'grn'].includes((movement.reference_type || '').trim().toLowerCase());
   }
 
-  getReferenceQueryParams(movement: StockMovement): Record<string, number | null | undefined> {
+  getReferenceQueryParams(movement: StockMovement): Record<string, string | null | undefined> {
     return this.isGoodsReceiptReference(movement) ? { grnId: movement.reference_id } : { invoiceId: movement.reference_id };
   }
 

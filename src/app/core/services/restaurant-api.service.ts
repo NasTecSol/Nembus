@@ -118,12 +118,12 @@ export interface RestaurantTable {
   section?: string;
   capacity?: number;
   is_active: boolean;
-  status?: 'available' | 'occupied' | 'reserved' | 'waiting_payment' | 'inactive' | string;
-  current_order_id?: number;
+  status?: 'available' | 'occupied' | 'reserved';
+  current_order_id?: string;
 }
 
 export interface RestaurantOrderItem {
-  id?: number;
+  id?: string;
   menu_item_id: number;
   /** Linked inventory product, when the server returns it. */
   product_id?: number | null;
@@ -141,25 +141,23 @@ export interface RestaurantOrderItem {
 }
 
 export interface RestaurantOrder {
-  id?: number;
+  id?: string;
   store_id: number;
   table_id?: number | null;
   cashier_id: number;
-  cashier_session_id: number;
+  cashier_session_id: string;
   order_number: string;
   order_source: string;
   status: string;
-  customer_id?: number | null;
-  subtotal: string | number;
-  tax_amount: string | number;
-  total_amount: string | number;
-  amount_paid?: string | number | null;
-  change_given?: string | number | null;
-  discount_amount?: string | number;
+  customer_id?: string | null;
+  pos_transaction_id?: string | null;
+  subtotal: string;
+  tax_amount: string;
+  total_amount: string;
+  discount_amount?: string;
   notes?: string;
   metadata?: any;
   items?: RestaurantOrderItem[];
-  pos_transaction_id?: number | null;
   ordered_at?: string;
   confirmed_at?: string;
   served_at?: string;
@@ -282,7 +280,7 @@ export class RestaurantApiService {
   private mockTables: RestaurantTable[] = [
     { id: 1, store_id: 1, table_number: 'T-01', table_name: 'Table 1', section: 'Main Floor', capacity: 2, is_active: true, status: 'available' },
     { id: 2, store_id: 1, table_number: 'T-02', table_name: 'Table 2', section: 'Main Floor', capacity: 4, is_active: true, status: 'available' },
-    { id: 3, store_id: 1, table_number: 'T-03', table_name: 'Table 3', section: 'Main Floor', capacity: 4, is_active: true, status: 'occupied', current_order_id: 991 },
+    { id: 3, store_id: 1, table_number: 'T-03', table_name: 'Table 3', section: 'Main Floor', capacity: 4, is_active: true, status: 'occupied', current_order_id: '00000000-0000-4000-8000-000000000991' },
     { id: 4, store_id: 1, table_number: 'T-04', table_name: 'Table 4', section: 'Main Floor', capacity: 6, is_active: true, status: 'available' },
     { id: 5, store_id: 1, table_number: 'W-01', table_name: 'Window Booth 1', section: 'Window View', capacity: 4, is_active: true, status: 'available' },
     { id: 6, store_id: 1, table_number: 'W-02', table_name: 'Window Booth 2', section: 'Window View', capacity: 4, is_active: true, status: 'reserved' },
@@ -420,52 +418,32 @@ export class RestaurantApiService {
     );
   }
 
-  /**
-   * Fetches modifiers for a menu item using the old modifier call (GET /api/restaurant/menu-items/{item_id}/modifiers),
-   * then uses the modifier group IDs to fetch group details via GET /api/restaurant/menu-modifier-groups/{id}
-   * to get accurate rules (code, selection_type, min_selections, max_selections, display_order, etc.).
-   */
-  getItemModifiersWithGroupDetails(
-    itemId: number,
-    storeId?: number
-  ): Observable<{ groups: MenuModifierGroup[]; modifiers: MenuItemModifier[]; combo_components: ComboComponent[] }> {
-    const storedStoreId = Number(localStorage.getItem('store_id'));
-    const resolvedStoreId = storeId && storeId > 0
-      ? storeId
-      : (Number.isInteger(storedStoreId) && storedStoreId > 0 ? storedStoreId : 0);
 
-    return forkJoin({
-      mods: this.getItemModifiers(itemId),
-      combos: this.getItemComboComponents(itemId),
-      storeGroups: resolvedStoreId > 0
-        ? this.getStoreModifierGroups(resolvedStoreId).pipe(catchError(() => of([])))
-        : of([] as MenuModifierGroup[])
-    }).pipe(
-      switchMap(({ mods, combos, storeGroups }) => {
-        if (!mods || mods.length === 0) {
-          return of({
-            groups: [],
-            modifiers: [],
-            combo_components: combos || []
-          });
-        }
+  /** CREATE RESTAURANT ORDER */
+  createOrder(order: RestaurantOrder): Observable<{ id: string; data?: any }> {
+    const fallbackId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : '00000000-0000-4000-8000-000000000999';
+    return this.http.post<any>(`${this.apiUrl}/orders`, order).pipe(
+      map(res => res?.data || res || { id: fallbackId }),
+      catchError(() => of({ id: fallbackId }))
+    );
+  }
 
-        // Identify unique group IDs from modifiers or by matching modifier_type with store modifier groups
-        const groupIds = new Set<number>();
-        mods.forEach(m => {
-          const directGid = (m as any).modifier_group_id || (m as any).group_id;
-          if (directGid && Number(directGid) > 0) {
-            groupIds.add(Number(directGid));
-          } else if (m.modifier_type) {
-            const matched = storeGroups.find(g =>
-              g.name?.trim().toLowerCase() === m.modifier_type?.trim().toLowerCase() ||
-              g.code?.trim().toLowerCase() === m.modifier_type?.trim().toLowerCase()
-            );
-            if (matched && matched.id) {
-              groupIds.add(Number(matched.id));
-            }
-          }
-        });
+  /** UPDATE ORDER STATUS */
+  updateOrderStatus(orderId: string, status: string): Observable<any> {
+    return this.http.patch<any>(`${this.apiUrl}/orders/${orderId}/status`, { status }).pipe(
+      catchError(() => of({ success: true, status }))
+    );
+  }
+
+  /** SETTLE RESTAURANT ORDER */
+  settleOrder(orderId: string, posTransactionId: string): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/orders/${orderId}/settle`, { pos_transaction_id: posTransactionId }).pipe(
+      catchError(() => of({ success: true, order_id: orderId, pos_transaction_id: posTransactionId }))
+    );
+  }
+
 
         // If specific group IDs were found, call /api/restaurant/menu-modifier-groups/{id} for each
         if (groupIds.size > 0) {

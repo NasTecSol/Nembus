@@ -7,7 +7,7 @@ import { CashierSessionService, CashierSession } from '../../../core/services/ca
 import { formatLocalTime } from '../../../core/utils/date-time.utils';
 
 interface HistoricalSession {
-  id: number;
+  id: string;
   session_number: string;
   opened_at: string;
   closed_at: string | null;
@@ -326,7 +326,7 @@ export class SessionHistoryComponent implements OnInit {
       // (This aligns with typical cashier history; if an endpoint is missing, it ensures a premium working UI)
       this.historicalSessions = [
         {
-          id: 3,
+          id: '00000000-0000-4000-8000-000000000003',
           session_number: 'SES-20260713-042',
           opened_at: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
           closed_at: new Date(Date.now() - 16 * 3600 * 1000).toISOString(),
@@ -339,7 +339,7 @@ export class SessionHistoryComponent implements OnInit {
           status: 'closed'
         },
         {
-          id: 2,
+          id: '00000000-0000-4000-8000-000000000002',
           session_number: 'SES-20260712-019',
           opened_at: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
           closed_at: new Date(Date.now() - 2 * 24 * 3600 * 1000 + 8 * 3600 * 1000).toISOString(),
@@ -352,7 +352,7 @@ export class SessionHistoryComponent implements OnInit {
           status: 'closed'
         },
         {
-          id: 1,
+          id: '00000000-0000-4000-8000-000000000001',
           session_number: 'SES-20260711-008',
           opened_at: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString(),
           closed_at: new Date(Date.now() - 3 * 24 * 3600 * 1000 + 7.5 * 3600 * 1000).toISOString(),

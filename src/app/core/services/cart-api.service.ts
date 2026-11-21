@@ -59,12 +59,33 @@ export class CartApiService {
     return parseInt(decoded?.user_id ?? '1', 10);
   }
 
-  /** Generate a simple unique cart number */
+  private getTerminalCode(): string {
+    const raw =
+      localStorage.getItem('terminal_code') ||
+      localStorage.getItem('terminal_name') ||
+      (localStorage.getItem('terminal_id') ? `T${localStorage.getItem('terminal_id')}` : 'POS');
+    return (raw || 'POS').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'POS';
+  }
+
+  private generateRandomHex6(): string {
+    const bytes = new Uint8Array(3);
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < 3; i++) {
+        bytes[i] = Math.floor(Math.random() * 256);
+      }
+    }
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+
+  /** Generate a terminal-scoped unique cart number */
   private buildCartNumber(): string {
     const now = new Date();
     const date = now.toISOString().split('T')[0].replace(/-/g, '');
-    const seq = String(Math.floor(Math.random() * 9999)).padStart(4, '0');
-    return `CART-${date}-${seq}`;
+    const terminalCode = this.getTerminalCode();
+    const hex = this.generateRandomHex6();
+    return `CART-${terminalCode}-${date}-${hex}`;
   }
 
   // ─── Public API ────────────────────────────────────────────────────────────

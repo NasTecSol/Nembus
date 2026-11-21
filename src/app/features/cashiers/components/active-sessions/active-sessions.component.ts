@@ -16,7 +16,7 @@ interface ActiveSessionRow {
   userId: number;
   username: string;
   email: string;
-  sessionId: number;
+  sessionId: string;
   sessionNumber: string;
   openingTime: string;
   openingBalance: number;

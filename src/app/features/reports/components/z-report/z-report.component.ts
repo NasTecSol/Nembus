@@ -17,7 +17,7 @@ interface Cashier {
 }
 
 interface CashierSession {
-  id: number;
+  id: string;
   session_number: string;
   status: string;
   opened_at: string;
@@ -40,7 +40,7 @@ interface ZReportData {
   store?: { id: number; name: string; timezone: string };
   terminal?: { id: number; code: string; name: string };
   cashier?: { id: number; code: string; name: string };
-  session?: { id: number; number: string; status: string; opened_at: string; closed_at: string };
+  session?: { id: string; number: string; status: string; opened_at: string; closed_at: string };
   sales?: { transaction_count: number; before_discount_excluding_tax: string; discounts: string; after_discount_excluding_tax: string; tax: string; total_including_tax: string };
   voids?: { transaction_count: number; total_including_tax: string };
   returns?: { return_count: number; excluding_tax: string; tax: string; total_refunded: string };
@@ -78,7 +78,7 @@ export class ZReportComponent implements OnInit, OnDestroy {
   isLoadingTransactions = false;
   transactionsError: string | null = null;
   sessionTransactions: any[] = [];
-  expandedTransactionId: number | null = null;
+  expandedTransactionId: string | null = null;
 
   txPage = 1;
   txLimit = 10;
@@ -90,7 +90,7 @@ export class ZReportComponent implements OnInit, OnDestroy {
   selectedCashierId: number | null = null;
   allSessionsRaw: CashierSession[] = [];
 
-  targetSessionId: number | null = null;
+  targetSessionId: string | null = null;
   targetCashierId: number | null = null;
 
   private subs = new Subscription();
@@ -107,7 +107,7 @@ export class ZReportComponent implements OnInit, OnDestroy {
     // Read from router navigation state (clean URL without query search string)
     const navState = history.state;
     if (navState?.session_id) {
-      this.targetSessionId = Number(navState.session_id);
+      this.targetSessionId = String(navState.session_id).trim() || null;
     }
     if (navState?.cashier_id) {
       this.targetCashierId = Number(navState.cashier_id);
@@ -116,7 +116,7 @@ export class ZReportComponent implements OnInit, OnDestroy {
     this.subs.add(
       this.route.queryParams.subscribe(params => {
         if (params['session_id']) {
-          this.targetSessionId = Number(params['session_id']);
+          this.targetSessionId = String(params['session_id']).trim() || null;
         }
         if (params['cashier_id']) {
           this.targetCashierId = Number(params['cashier_id']);
@@ -289,7 +289,7 @@ export class ZReportComponent implements OnInit, OnDestroy {
       );
 
       const rawList = (sessions || []).map((s: any) => ({
-        id: s.id || s.session_id,
+        id: String(s.id || s.session_id || ''),
         session_number: s.session_number || `SES-${s.id}`,
         status: s.status || 'closed',
         opened_at: s.opening_time || s.opened_at || s.created_at || '',
@@ -316,8 +316,8 @@ export class ZReportComponent implements OnInit, OnDestroy {
 
       // Auto-select session if targetSessionId query param was provided
       if (this.targetSessionId) {
-        const targetId = this.targetSessionId;
-        const matched = this.sessions.find(s => s.id === targetId);
+        const targetId = String(this.targetSessionId).trim();
+        const matched = this.sessions.find(s => String(s.id ?? '').trim() === targetId);
         if (matched) {
           this.onSelectSession(matched);
         }
@@ -636,7 +636,7 @@ export class ZReportComponent implements OnInit, OnDestroy {
       }
 
       const matchingBySession = list.filter(
-        t => t?.cashier_session_id !== undefined && t?.cashier_session_id !== null && Number(t.cashier_session_id) === Number(session.id)
+        t => t?.cashier_session_id !== undefined && t?.cashier_session_id !== null && String(t.cashier_session_id ?? '').trim() === String(session.id ?? '').trim()
       );
       this.sessionTransactions = matchingBySession.length > 0 || list.some(t => t?.cashier_session_id != null)
         ? matchingBySession

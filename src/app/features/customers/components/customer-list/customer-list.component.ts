@@ -8,7 +8,7 @@ import { environment } from '../../../../../environments/environment';
 import { ToastyService } from '../../../../core/services/toasty.service';
 
 export interface Customer {
-  id: number;
+  id: string;
   organization_id: number;
   customer_code: string;
   name: string;
@@ -28,7 +28,7 @@ export interface Customer {
 }
 
 interface PriceList {
-  id: number;
+  id: string;
   name: string;
   price_list_type: string;
   is_default: boolean;

@@ -12,14 +12,41 @@ import {
   MenuItem
 } from "../../../../core/services/restaurant-api.service";
 
-export interface RestaurantOrderItemUI {
-  name: string;
-  quantity: number | string;
-  modifiers?: string[];
-  notes?: string;
+export type OrderStatus =
+  | "pending"
+  | "preparing"
+  | "ready"
+  | "served";
+
+export interface ApiOrder {
+  id: string;
+  store_id: number;
+  table_id: number | null;
+  cashier_id: number;
+  cashier_session_id: string;
+  customer_id: string | null;
+  order_number: string;
+  order_source: string;
+  status: string;
+  subtotal: number | string;
+  discount_amount: number | string | null;
+  tax_amount: number | string;
+  total_amount: number | string;
+  amount_paid: number | string | null;
+  change_given: number | string | null;
+  notes: string | null;
+  pos_transaction_id: string | null;
+  ordered_at: string;
+  confirmed_at: string | null;
+  served_at: string | null;
+  paid_at: string | null;
+  metadata?: any;
+  created_at: string;
+  updated_at: string;
 }
 
-export interface RestaurantOrderUI {
+export interface RestaurantOrder {
+  rawId: string;
   id: string;
   rawId: number;
   table: string;

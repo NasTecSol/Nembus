@@ -137,7 +137,7 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
   }
 
   clearCustomer(): void {
-    this.store.dispatch(new UpdateRestaurantCustomer({ id: 0, name: '', mobileNo: '', avatar: '', taxNumber: '' }));
+    this.store.dispatch(new UpdateRestaurantCustomer({ id: '', name: '', mobileNo: '', avatar: '', taxNumber: '' }));
   }
 
   openTableModal(): void {
@@ -276,9 +276,62 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
       return;
     }
 
-    // Prevent repeated clicks if already sent and no unsent modifications
-    if (this.isSentToKitchen && !this.hasUnsentChanges) {
-      return;
+    this.isSubmitting = true;
+    const storeData = this.storeService.getStoreData();
+    const cashierId = parseInt(localStorage.getItem('cashier_id') || '1');
+    const sessionId = String(this.sessionService.getActiveSession()?.id || '');
+
+    const payload: RestaurantOrder = {
+      store_id: storeData?.id || 1,
+      table_id: this.orderState.tableId,
+      cashier_id: cashierId,
+      cashier_session_id: sessionId,
+      customer_id: this.orderState.customer?.id ? String(this.orderState.customer.id) : null,
+      order_number: this.orderState.orderNumber || `RO-${Date.now().toString().slice(-6)}`,
+      order_source: 'pos',
+      status: 'confirmed',
+      subtotal: this.orderState.subTotal.toFixed(2),
+      tax_amount: this.orderState.taxAmount.toFixed(2),
+      total_amount: this.orderState.totalAmount.toFixed(2),
+      items: this.orderState.items.map((i: RestaurantCartItem, idx: number) => ({
+        menu_item_id: i.menuItemId,
+        quantity: i.quantity.toString(),
+        unit_price: i.unitPrice.toFixed(2),
+        subtotal: i.subtotal.toFixed(2),
+        modifiers_snapshot: JSON.stringify(i.selectedModifiers),
+        notes: i.notes || '',
+        line_number: idx + 1
+      }))
+    };
+
+    if (this.orderState.orderId) {
+      // Update existing order status to confirmed
+      this.restaurantApi.updateOrderStatus(this.orderState.orderId, 'confirmed').subscribe({
+        next: () => {
+          this.store.dispatch(new SetRestaurantOrderStatus('confirmed'));
+          this.toastr.success('Order sent to kitchen!');
+          this.isSubmitting = false;
+        },
+        error: () => {
+          this.toastr.error('Failed to send order to kitchen.');
+          this.isSubmitting = false;
+        }
+      });
+    } else {
+      // Create order first
+      this.restaurantApi.createOrder(payload).subscribe({
+        next: (res: any) => {
+          const newId = String(res.id || res.data?.id || '');
+          this.store.dispatch(new SetRestaurantOrderId(newId || null, payload.order_number));
+          this.store.dispatch(new SetRestaurantOrderStatus('confirmed'));
+          this.toastr.success(`Order ${payload.order_number} sent to kitchen!`);
+          this.isSubmitting = false;
+        },
+        error: () => {
+          this.toastr.error('Failed to create restaurant order.');
+          this.isSubmitting = false;
+        }
+      });
     }
 
     this.isSubmitting = true;
@@ -305,12 +358,52 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
         return;
       }
 
-      let payload: RestaurantOrder;
-      try {
-        payload = this.buildOrderPayload();
-      } catch (err: any) {
-        reject(err);
-        return;
+
+      const storeData = this.storeService.getStoreData();
+      const cashierId = parseInt(localStorage.getItem('cashier_id') || '1');
+      const sessionId = String(this.sessionService.getActiveSession()?.id || '');
+
+      const payload: RestaurantOrder = {
+        store_id: storeData?.id || 1,
+        table_id: this.orderState!.tableId,
+        cashier_id: cashierId,
+        cashier_session_id: sessionId,
+        customer_id: this.orderState!.customer?.id ? String(this.orderState!.customer.id) : null,
+        order_number: this.orderState!.orderNumber || `RO-${Date.now().toString().slice(-6)}`,
+        order_source: 'pos',
+        status: 'confirmed',
+        subtotal: this.orderState!.subTotal.toFixed(2),
+        tax_amount: this.orderState!.taxAmount.toFixed(2),
+        total_amount: this.orderState!.totalAmount.toFixed(2),
+        items: this.orderState!.items.map((i: RestaurantCartItem, idx: number) => ({
+          menu_item_id: i.menuItemId,
+          quantity: i.quantity.toString(),
+          unit_price: i.unitPrice.toFixed(2),
+          subtotal: i.subtotal.toFixed(2),
+          modifiers_snapshot: JSON.stringify(i.selectedModifiers),
+          notes: i.notes || '',
+          line_number: idx + 1
+        }))
+      };
+
+      if (this.orderState!.orderId) {
+        this.restaurantApi.updateOrderStatus(this.orderState!.orderId, 'confirmed').subscribe({
+          next: () => {
+            this.store.dispatch(new SetRestaurantOrderStatus('confirmed'));
+            resolve();
+          },
+          error: (err) => reject(err)
+        });
+      } else {
+        this.restaurantApi.createOrder(payload).subscribe({
+          next: (res: any) => {
+            const newId = String(res.id || res.data?.id || '');
+            this.store.dispatch(new SetRestaurantOrderId(newId || null, payload.order_number));
+            this.store.dispatch(new SetRestaurantOrderStatus('confirmed'));
+            resolve();
+          },
+          error: (err) => reject(err)
+        });
       }
 
       // Capture what was actually sent. If the cashier edits the order while

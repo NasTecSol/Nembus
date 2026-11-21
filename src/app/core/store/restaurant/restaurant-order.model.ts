@@ -38,12 +38,12 @@ export interface RestaurantCartItem {
   selectedComboComponents?: SelectedComboComponent[];
   notes?: string;
   status?: string; // 'pending', 'confirmed', 'preparing', 'ready', 'served'
-  backendLineId?: number;
+  backendLineId?: string;
   cartItemId?: string;
 }
 
 export interface RestaurantOrderStateModel {
-  orderId: number | null;
+  orderId: string | null;
   orderNumber: string | null;
   orderType: 'dine-in' | 'takeaway';
   tableId: number | null;

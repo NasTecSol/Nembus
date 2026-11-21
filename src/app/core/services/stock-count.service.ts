@@ -5,7 +5,7 @@ import { map, catchError } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
 export interface StockCountLine {
-  id?: number;
+  id?: string;
   product_id: number;
   product_name?: string;
   product_sku?: string;
@@ -28,7 +28,7 @@ export interface StockCountLine {
 }
 
 export interface StockCountItem {
-  id: number;
+  id: string;
   count_number: string;
   store_id: number;
   store_name?: string;

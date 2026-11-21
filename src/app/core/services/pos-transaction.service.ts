@@ -4,9 +4,9 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export interface PosTransactionLine {
-  id: number;
-  line_id?: number;
-  transaction_id: number;
+  id: string;
+  line_id?: string;
+  transaction_id: string;
   product_id: number;
   product_name: string;
   product_sku: string;
@@ -30,8 +30,8 @@ export interface PosTransactionLine {
 }
 
 export interface PosPaymentDetail {
-  id?: number;
-  transaction_id?: number;
+  id?: string;
+  transaction_id?: string;
   payment_method: string;
   amount: number;
   currency?: string;
@@ -42,11 +42,11 @@ export interface PosPaymentDetail {
 }
 
 export interface PosTransaction {
-  id: number;
+  id: string;
   store_id: number;
   cashier_id: number;
-  cashier_session_id: number;
-  customer_id: number | null;
+  cashier_session_id: string;
+  customer_id: string | null;
   pos_terminal_id: number;
   transaction_number: string;
   transaction_date: string;
@@ -234,7 +234,7 @@ export class PosTransactionService {
    * GET /api/pos/transactions/{id}/full
    * Get POS transaction with lines
    */
-  async getTransactionFull(id: number): Promise<PosTransaction | null> {
+  async getTransactionFull(id: string): Promise<PosTransaction | null> {
     const url = `${this.apiUrl}/api/pos/transactions/${id}/full`;
     try {
       const response = await firstValueFrom(this.http.get<any>(url));
@@ -290,14 +290,10 @@ export class PosTransactionService {
       const lineTax = parseFloat(item.tax_amount) || Math.max(0, lineTotal - lineSub + disc);
 
       return {
-        id: item.line_id || item.id || idx + 1,
-        line_id: item.line_id || item.id || idx + 1,
-        transaction_id: first.transaction_id || first.id || headerData.id,
-        product_id: item.product_id,
+
         product_name: item.product_name || `Product #${item.product_id}`,
         product_sku: item.sku || item.product_sku || '',
         product_variant_id: item.product_variant_id || null,
-        quantity: qty,
         returned_quantity: returnedQty,
         unit_price: unitPrice,
         subtotal: lineSub,
@@ -327,15 +323,15 @@ export class PosTransactionService {
     }
 
     const transaction: PosTransaction = {
-      id: first.transaction_id || first.id || headerData.id,
-      store_id: first.store_id || headerData.store_id || 1,
-      cashier_id: first.cashier_id || headerData.cashier_id || 1,
-      cashier_session_id: first.cashier_session_id || headerData.cashier_session_id || 1,
-      customer_id: first.customer_id || headerData.customer_id || null,
-      pos_terminal_id: first.pos_terminal_id || headerData.pos_terminal_id || 1,
-      transaction_number: first.transaction_number || headerData.transaction_number,
-      transaction_date: first.transaction_date || headerData.transaction_date,
-      transaction_type: first.transaction_type || headerData.transaction_type || 'retail',
+      id: String(first.id || ''),
+      store_id: first.store_id || 1,
+      cashier_id: first.cashier_id || 1,
+      cashier_session_id: String(first.cashier_session_id || ''),
+      customer_id: first.customer_id ? String(first.customer_id) : null,
+      pos_terminal_id: first.pos_terminal_id || 1,
+      transaction_number: first.transaction_number,
+      transaction_date: first.transaction_date,
+      transaction_type: first.transaction_type || 'retail',
       subtotal: parseFloat(subtotal.toFixed(2)),
       discount_amount: parseFloat(discountAmount.toFixed(2)),
       tax_amount: parseFloat(taxAmount.toFixed(2)),
@@ -369,7 +365,8 @@ export class PosTransactionService {
   /**
    * GET /api/pos/transactions/{id}/payment-summary
    */
-  async getTransactionPaymentSummary(id: number): Promise<any> {
+  async getTransactionPaymentSummary(id: string): Promise<any> {
+
     const url = `${this.apiUrl}/api/pos/transactions/${id}/payment-summary`;
     try {
       return await firstValueFrom(this.http.get<any>(url));
@@ -382,13 +379,13 @@ export class PosTransactionService {
   /**
    * GET /api/pos/transactions/{id}/payments
    */
-  async getTransactionPayments(id: number): Promise<PosPaymentDetail[]> {
+
+  async getTransactionPayments(id: string): Promise<PosPaymentDetail[]> {
     const url = `${this.apiUrl}/api/pos/transactions/${id}/payments`;
     try {
       const response = await firstValueFrom(this.http.get<any>(url));
-      if (response?.data?.data && Array.isArray(response.data.data)) return response.data.data;
       if (response && Array.isArray(response.data)) return response.data;
-      if (response && Array.isArray(response.payments)) return response.payments;
+
       if (Array.isArray(response)) return response;
       return [];
     } catch (error) {
@@ -401,13 +398,15 @@ export class PosTransactionService {
    * POST /api/pos/transactions/{id}/void
    * Void a POS transaction
    */
-  async voidTransaction(id: number, reason?: string, voidedBy: number = 1): Promise<any> {
-    const url = `${this.apiUrl}/api/pos/transactions/${id}/void`;
-    const payload = {
-      void_reason: reason || 'Voided by manager from Backoffice',
-      voided_by: voidedBy,
-      voided_at: new Date().toISOString()
-    };
+
+  async voidTransaction(id: string, reason?: string, voidedBy: number = 1): Promise<any> {
+    const url = `${this.apiUrl}/api/pos/transactions/${id}/void`;
+    const payload = {
+      void_reason: reason || 'Voided by manager from Backoffice',
+      voided_by: voidedBy,
+      voided_at: new Date().toISOString()
+    };
+
 
     console.log('🔵 Voiding POS transaction:', id, 'Payload:', payload);
     const response = await firstValueFrom(this.http.post<any>(url, payload));

@@ -438,7 +438,13 @@ export class AbandonedOrdersComponent implements OnInit, OnDestroy {
         const customerName = this.getCartCustomerName(cart);
 
         const customerInfo: CustomerInfo = {
-          id: cart.customer?.id || cart.customer_id || Date.now(),
+          id: String(
+            cart.customer?.id ||
+              cart.customer_id ||
+              (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+                ? crypto.randomUUID()
+                : '')
+          ),
           name: customerName,
           mobileNo: cart.customer?.phone || cart.guest_phone || cart.customer_phone || '',
           email: cart.customer?.email || cart.guest_email || '',

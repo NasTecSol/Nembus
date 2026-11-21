@@ -143,7 +143,7 @@ export class GoodsReceiptService {
    * Get Goods Receipt Note by ID
    * GET /api/goods-receipt-notes/{id}
    */
-  getGoodsReceiptById(id: number): Observable<any> {
+  getGoodsReceiptById(id: number | string): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}/${id}`).pipe(
       map(res => res?.data || res),
       catchError(err => {
