@@ -29,7 +29,7 @@ export interface CreateInvoicePayload {
   created_by_user_id: number;
   currency_code: string;
   customer_email: string;
-  customer_id: number;
+  customer_id: string;
   customer_name: string;
   customer_phone: string;
   customer_tax_id: string;

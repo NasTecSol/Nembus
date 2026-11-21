@@ -112,8 +112,12 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
     }
 
     this.isProcessing = true;
-    const orderId = this.orderState.orderId || Math.floor(Math.random() * 1000) + 100;
-    const mockPosTxId = Math.floor(Math.random() * 90000) + 10000;
+    const generateUuid = () =>
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : '00000000-0000-4000-8000-000000000999';
+    const orderId = this.orderState.orderId || generateUuid();
+    const mockPosTxId = generateUuid();
 
     // 1. Settle Order API
     this.restaurantApi.settleOrder(orderId, mockPosTxId).subscribe({
@@ -141,7 +145,7 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
     });
   }
 
-  private async printReceipt(txId: number): Promise<void> {
+  private async printReceipt(txId: string): Promise<void> {
     const payload = {
       org_id: 1,
       printer: { mode: 'usb', printer_name: 'POS-Receipt' },

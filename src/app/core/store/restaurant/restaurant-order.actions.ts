@@ -33,7 +33,7 @@ export class DecrementRestaurantItemQty {
 
 export class SetRestaurantOrderId {
   static readonly type = '[RestaurantOrder] Set Order Id';
-  constructor(public orderId: number | null, public orderNumber: string | null) {}
+  constructor(public orderId: string | null, public orderNumber: string | null) {}
 }
 
 export class SetRestaurantOrderStatus {

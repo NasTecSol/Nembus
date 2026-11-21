@@ -94,7 +94,7 @@ export class ApprovalPreviewService {
             uom_code: 'CTN',
           },
         ],
-        transaction_id: 653869,
+        transaction_id: '00000000-0000-4000-8000-000000653869',
         warehouse_code: '03',
         transaction_number: 'TXN-ORD-2026-992',
       },

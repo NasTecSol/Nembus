@@ -10,7 +10,7 @@ import { CashierSessionService } from '../../../../core/services/cashier-session
 import { environment } from '../../../../../environments/environment';
 
 interface HistoricalSessionRow {
-  id: number;
+  id: string;
   sessionNumber: string;
   cashierId: number;
   cashierCode: string;

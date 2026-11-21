@@ -43,7 +43,9 @@ export class AddCustomerComponent implements OnInit {
     public guestForm = { name: '', phone: '', email: '', address: '' };
 
     public customer: CustomerInfo = {
-        id: Date.now(),
+        id: typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : '00000000-0000-4000-8000-000000000000',
         avatar: 'https://i.pravatar.cc/300',
         name: '',
         mobileNo: '',
@@ -127,7 +129,7 @@ export class AddCustomerComponent implements OnInit {
             // 2. Update NGXS customer info
             this.store.dispatch(new UpdateCustomerInfo(guest));
             this.store.dispatch(new UpdateRestaurantCustomer({
-                id: guest.id || 0,
+                id: String(guest.id || ''),
                 name: guest.name || '',
                 mobileNo: guest.mobileNo || '',
                 avatar: guest.avatar || '',
@@ -179,7 +181,7 @@ export class AddCustomerComponent implements OnInit {
             // 2. Update NGXS customer info
             this.store.dispatch(new UpdateCustomerInfo(saved));
             this.store.dispatch(new UpdateRestaurantCustomer({
-                id: saved.id || 0,
+                id: String(saved.id || ''),
                 name: saved.name || '',
                 mobileNo: saved.mobileNo || '',
                 avatar: saved.avatar || '',
@@ -226,7 +228,7 @@ export class AddCustomerComponent implements OnInit {
             // Update customer info in store
             this.store.dispatch(new UpdateCustomerInfo(customer));
             this.store.dispatch(new UpdateRestaurantCustomer({
-                id: customer.id || 0,
+                id: String(customer.id || ''),
                 name: customer.name || '',
                 mobileNo: customer.mobileNo || customer.phone || '',
                 avatar: customer.avatar || '',

@@ -12,7 +12,7 @@ import { PosTransaction } from '../../../../core/services/pos-transaction.servic
 import { ReceiptComponent } from '../receipt/receipt.component';
 
 export interface CustomerHistoryProfile {
-  id: number;
+  id: string;
   customer_code: string;
   name: string;
   email: string | null;
@@ -36,7 +36,7 @@ export interface CustomerHistoryProfile {
 }
 
 export interface PosTransactionLine {
-  id: number;
+  id: string;
   line_number: number | null;
   product_id: number;
   product_name: string;
@@ -51,14 +51,14 @@ export interface PosTransactionLine {
 }
 
 export interface PosTransactionItem {
-  id: number;
+  id: string;
   store_id: number;
   store_name?: string;
   cashier_id: number;
   cashier_code?: string;
   cashier_name?: string;
-  cashier_session_id: number;
-  customer_id: number | null;
+  cashier_session_id: string;
+  customer_id: string | null;
   customer_name?: string;
   pos_terminal_id: number;
   pos_terminal_name?: string;
@@ -87,7 +87,7 @@ export interface PosTransactionItem {
 }
 
 export interface ReturnItem {
-  id: number;
+  id: string;
   rmaNumber: string;
   date: string;
   originalTxn: string;
@@ -97,7 +97,7 @@ export interface ReturnItem {
 }
 
 export interface LoyaltyLedgerEntry {
-  id: number;
+  id: string;
   date: string;
   type: string;
   description: string;
@@ -156,8 +156,8 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
   showReceiptModal: boolean = false;
   isPrintingThermal: boolean = false;
   isLoadingReceiptDetails: boolean = false;
-  loadingReceiptTxnId: number | null = null;
-  printingThermalTxnId: number | null = null;
+  loadingReceiptTxnId: string | null = null;
+  printingThermalTxnId: string | null = null;
   receiptToPrint: any = null;
 
   // Quick picker state
@@ -338,7 +338,7 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
       .toUpperCase();
 
     return {
-      id: Number(c.id),
+      id: String(c.id ?? ''),
       customer_code: c.customer_code || `CUST-${String(index + 1).padStart(5, '0')}`,
       name: c.name || 'Unnamed Customer',
       email: c.email ?? null,
@@ -447,7 +447,7 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
     }
   }
 
-  async getCustomerTransactions(customerId: number, page: number = 1, limit: number = this.transactionLimit): Promise<PosTransaction[]> {
+  async getCustomerTransactions(customerId: string, page: number = 1, limit: number = this.transactionLimit): Promise<PosTransaction[]> {
     const url = `${this.apiUrl}/api/pos/transactions/customer/${customerId}?page=${page}&limit=${limit}`;
     console.log('🔵 Fetching POS transactions for customer:', customerId, 'URL:', url);
 
@@ -575,7 +575,7 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
       : countText;
 
     const mappedLines: PosTransactionLine[] = (t.lines || []).map((l: any) => ({
-      id: Number(l.id || 0),
+      id: String(l.id ?? ''),
       line_number: l.line_number ?? null,
       product_id: Number(l.product_id || 0),
       product_name: l.product_name || `Product #${l.product_id || l.id}`,
@@ -589,14 +589,14 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
     }));
 
     return {
-      id: Number(t.id),
+      id: String(t.id ?? ''),
       store_id: Number(t.store_id),
       store_name: this.storeNames.get(Number(t.store_id)),
       cashier_id: Number(t.cashier_id),
       cashier_code: this.cashierNames.get(Number(t.cashier_id)),
       cashier_name: this.cashierNames.get(Number(t.cashier_id)),
-      cashier_session_id: Number(t.cashier_session_id),
-      customer_id: t.customer_id ? Number(t.customer_id) : null,
+      cashier_session_id: String(t.cashier_session_id ?? ''),
+      customer_id: t.customer_id ? String(t.customer_id) : null,
       pos_terminal_id: Number(t.pos_terminal_id),
       pos_terminal_name: this.terminalNames.get(Number(t.pos_terminal_id)),
       transaction_number: t.transaction_number || `TXN-${t.id}`,
@@ -753,7 +753,7 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
     }
 
     const lines: PosTransactionLine[] = rows.map((row: any) => ({
-      id: Number(row.line_id || row.id),
+      id: String(row.line_id || row.id || ''),
       line_number: row.line_number !== undefined && row.line_number !== null ? Number(row.line_number) : null,
       product_id: Number(row.product_id),
       product_name: row.product_name || `Product #${row.product_id}`,
@@ -769,7 +769,7 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
     const first = rows[0];
     return {
       ...txn,
-      id: Number(first.id ?? txn.id),
+      id: String(first.id ?? txn.id ?? ''),
       transaction_number: first.transaction_number || txn.transaction_number,
       transaction_date: first.transaction_date || txn.transaction_date,
       status: first.status || txn.status,

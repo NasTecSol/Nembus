@@ -22,7 +22,7 @@ export interface CartItem {
 
 // Optional: customer info structure
 export interface CustomerInfo {
-    id: any;
+    id: string;
     name: string;
     mobileNo: string;
     avatar: string;

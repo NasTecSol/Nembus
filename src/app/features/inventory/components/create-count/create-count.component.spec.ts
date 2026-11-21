@@ -133,7 +133,7 @@ describe('CreateCount catalog integration', () => {
       expect(request.request.body.lines.length).toBe(1);
       expect(request.request.body.lines[0].product_id).toBe(12);
       expect(request.request.body.lines[0].counted_quantity).toBeNull();
-      request.flush({ data: { id: 1 } });
+      request.flush({ data: { id: '00000000-0000-4000-8000-000000000001' } });
     });
   }
 

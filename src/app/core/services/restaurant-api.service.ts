@@ -65,11 +65,11 @@ export interface RestaurantTable {
   capacity?: number;
   is_active: boolean;
   status?: 'available' | 'occupied' | 'reserved';
-  current_order_id?: number;
+  current_order_id?: string;
 }
 
 export interface RestaurantOrderItem {
-  id?: number;
+  id?: string;
   menu_item_id: number;
   quantity: string;
   unit_price: string;
@@ -85,15 +85,16 @@ export interface RestaurantOrderItem {
 }
 
 export interface RestaurantOrder {
-  id?: number;
+  id?: string;
   store_id: number;
   table_id?: number | null;
   cashier_id: number;
-  cashier_session_id: number;
+  cashier_session_id: string;
   order_number: string;
   order_source: string;
   status: string;
-  customer_id?: number | null;
+  customer_id?: string | null;
+  pos_transaction_id?: string | null;
   subtotal: string;
   tax_amount: string;
   total_amount: string;
@@ -165,7 +166,7 @@ export class RestaurantApiService {
   private mockTables: RestaurantTable[] = [
     { id: 1, store_id: 1, table_number: 'T-01', table_name: 'Table 1', section: 'Main Floor', capacity: 2, is_active: true, status: 'available' },
     { id: 2, store_id: 1, table_number: 'T-02', table_name: 'Table 2', section: 'Main Floor', capacity: 4, is_active: true, status: 'available' },
-    { id: 3, store_id: 1, table_number: 'T-03', table_name: 'Table 3', section: 'Main Floor', capacity: 4, is_active: true, status: 'occupied', current_order_id: 991 },
+    { id: 3, store_id: 1, table_number: 'T-03', table_name: 'Table 3', section: 'Main Floor', capacity: 4, is_active: true, status: 'occupied', current_order_id: '00000000-0000-4000-8000-000000000991' },
     { id: 4, store_id: 1, table_number: 'T-04', table_name: 'Table 4', section: 'Main Floor', capacity: 6, is_active: true, status: 'available' },
     { id: 5, store_id: 1, table_number: 'W-01', table_name: 'Window Booth 1', section: 'Window View', capacity: 4, is_active: true, status: 'available' },
     { id: 6, store_id: 1, table_number: 'W-02', table_name: 'Window Booth 2', section: 'Window View', capacity: 4, is_active: true, status: 'reserved' },
@@ -339,22 +340,25 @@ export class RestaurantApiService {
   }
 
   /** CREATE RESTAURANT ORDER */
-  createOrder(order: RestaurantOrder): Observable<{ id: number; data?: any }> {
+  createOrder(order: RestaurantOrder): Observable<{ id: string; data?: any }> {
+    const fallbackId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : '00000000-0000-4000-8000-000000000999';
     return this.http.post<any>(`${this.apiUrl}/orders`, order).pipe(
-      map(res => res?.data || res || { id: Math.floor(Math.random() * 1000) + 100 }),
-      catchError(() => of({ id: Math.floor(Math.random() * 1000) + 100 }))
+      map(res => res?.data || res || { id: fallbackId }),
+      catchError(() => of({ id: fallbackId }))
     );
   }
 
   /** UPDATE ORDER STATUS */
-  updateOrderStatus(orderId: number, status: string): Observable<any> {
+  updateOrderStatus(orderId: string, status: string): Observable<any> {
     return this.http.patch<any>(`${this.apiUrl}/orders/${orderId}/status`, { status }).pipe(
       catchError(() => of({ success: true, status }))
     );
   }
 
   /** SETTLE RESTAURANT ORDER */
-  settleOrder(orderId: number, posTransactionId: number): Observable<any> {
+  settleOrder(orderId: string, posTransactionId: string): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/orders/${orderId}/settle`, { pos_transaction_id: posTransactionId }).pipe(
       catchError(() => of({ success: true, order_id: orderId, pos_transaction_id: posTransactionId }))
     );

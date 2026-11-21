@@ -4,9 +4,9 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export interface PosTransactionLine {
-  id: number;
-  line_id?: number;
-  transaction_id: number;
+  id: string;
+  line_id?: string;
+  transaction_id: string;
   product_id: number;
   product_name: string;
   product_sku: string;
@@ -30,23 +30,23 @@ export interface PosTransactionLine {
 }
 
 export interface PosPaymentDetail {
-  id?: number;
-  transaction_id?: number;
-  payment_method: string;
-  amount: number;
-  currency?: string;
-  reference_code?: string;
-  card_last_four?: string;
-  status?: string;
-  created_at?: string;
+  id?: string;
+  transaction_id?: string;
+  payment_method: string;
+  amount: number;
+  currency?: string;
+  reference_code?: string;
+  card_last_four?: string;
+  status?: string;
+  created_at?: string;
 }
 
 export interface PosTransaction {
-  id: number;
+  id: string;
   store_id: number;
   cashier_id: number;
-  cashier_session_id: number;
-  customer_id: number | null;
+  cashier_session_id: string;
+  customer_id: string | null;
   pos_terminal_id: number;
   transaction_number: string;
   transaction_date: string;
@@ -186,7 +186,7 @@ export class PosTransactionService {
    * GET /api/pos/transactions/{id}/full
    * Get POS transaction with lines
    */
-  async getTransactionFull(id: number): Promise<PosTransaction | null> {
+  async getTransactionFull(id: string): Promise<PosTransaction | null> {
     const url = `${this.apiUrl}/api/pos/transactions/${id}/full`;
     try {
       const response = await firstValueFrom(this.http.get<any>(url));
@@ -256,9 +256,9 @@ export class PosTransactionService {
         : (isAlreadyReturned ? lineTotal : (qty > 0 ? (returnedQty * (lineTotal / qty)) : 0));
 
       return {
-        id: item.line_id || item.id || idx + 1,
-        line_id: item.line_id || item.id || idx + 1,
-        transaction_id: first.id,
+        id: String(item.line_id || item.id || ''),
+        line_id: String(item.line_id || item.id || ''),
+        transaction_id: String(first.id || ''),
         product_id: item.product_id,
         product_name: item.product_name || `Product #${item.product_id}`,
         product_sku: item.sku || item.product_sku || '',
@@ -302,11 +302,11 @@ export class PosTransactionService {
       : (txnStatus === 'refunded' ? totalAmount : calculatedLineRefundTotal);
 
     const transaction: PosTransaction = {
-      id: first.id,
+      id: String(first.id || ''),
       store_id: first.store_id || 1,
       cashier_id: first.cashier_id || 1,
-      cashier_session_id: first.cashier_session_id || 1,
-      customer_id: first.customer_id || null,
+      cashier_session_id: String(first.cashier_session_id || ''),
+      customer_id: first.customer_id ? String(first.customer_id) : null,
       pos_terminal_id: first.pos_terminal_id || 1,
       transaction_number: first.transaction_number,
       transaction_date: first.transaction_date,
@@ -343,40 +343,40 @@ export class PosTransactionService {
     return transaction;
   }
 
-  /**
-   * GET /api/pos/transactions/{id}/payment-summary
-   */
-  async getTransactionPaymentSummary(id: number): Promise<any> {
-    const url = `${this.apiUrl}/api/pos/transactions/${id}/payment-summary`;
-    try {
-      return await firstValueFrom(this.http.get<any>(url));
-    } catch (error) {
-      console.error('Error fetching payment summary:', error);
-      return null;
-    }
-  }
+  /**
+   * GET /api/pos/transactions/{id}/payment-summary
+   */
+  async getTransactionPaymentSummary(id: string): Promise<any> {
+    const url = `${this.apiUrl}/api/pos/transactions/${id}/payment-summary`;
+    try {
+      return await firstValueFrom(this.http.get<any>(url));
+    } catch (error) {
+      console.error('Error fetching payment summary:', error);
+      return null;
+    }
+  }
 
-  /**
-   * GET /api/pos/transactions/{id}/payments
-   */
-  async getTransactionPayments(id: number): Promise<PosPaymentDetail[]> {
-    const url = `${this.apiUrl}/api/pos/transactions/${id}/payments`;
-    try {
-      const response = await firstValueFrom(this.http.get<any>(url));
-      if (response && Array.isArray(response.data)) return response.data;
-      if (Array.isArray(response)) return response;
-      return [];
-    } catch (error) {
-      console.error('Error fetching payments:', error);
-      return [];
-    }
-  }
+  /**
+   * GET /api/pos/transactions/{id}/payments
+   */
+  async getTransactionPayments(id: string): Promise<PosPaymentDetail[]> {
+    const url = `${this.apiUrl}/api/pos/transactions/${id}/payments`;
+    try {
+      const response = await firstValueFrom(this.http.get<any>(url));
+      if (response && Array.isArray(response.data)) return response.data;
+      if (Array.isArray(response)) return response;
+      return [];
+    } catch (error) {
+      console.error('Error fetching payments:', error);
+      return [];
+    }
+  }
 
-  /**
-   * POST /api/pos/transactions/{id}/void
-   * Void a POS transaction
-   */
-  async voidTransaction(id: number, reason?: string, voidedBy: number = 1): Promise<any> {
+  /**
+   * POST /api/pos/transactions/{id}/void
+   * Void a POS transaction
+   */
+  async voidTransaction(id: string, reason?: string, voidedBy: number = 1): Promise<any> {
     const url = `${this.apiUrl}/api/pos/transactions/${id}/void`;
     const payload = {
       void_reason: reason || 'Voided by manager from Backoffice',

@@ -12,7 +12,7 @@ import { ToastyService } from '../../../../../core/services/toasty.service';
 import { environment } from '../../../../../../environments/environment';
 
 export interface InvoiceLineItem {
-  id: number;
+  id: string;
   product_id?: number;
   product_name: string;
   product_sku: string;
@@ -307,7 +307,7 @@ export class CreateInvoiceComponent implements OnInit, OnDestroy {
       created_by_user_id: Number(userId) || 1,
       currency_code: currencyCode,
       customer_email: this.customerEmail || '',
-      customer_id: 0,
+      customer_id: '',
       customer_name: this.customerName,
       customer_phone: this.customerPhone || '',
       customer_tax_id: this.customerTaxId || '',

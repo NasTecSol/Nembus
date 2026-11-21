@@ -12,9 +12,9 @@ import { ToastyService } from '../../../../../core/services/toasty.service';
 import { environment } from '../../../../../../environments/environment';
 
 export interface InvoiceRecord {
-  id: number;
+  id: number | string;
   invoice_number: string;
-  transaction_id?: number;
+  transaction_id?: string;
   invoice_date: string;
   due_date?: string;
   store_id: number;
@@ -234,9 +234,9 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
       const subtotal = qty * unitPrice;
 
       return {
-        id: Number(l.id || l.line_number || i + 1),
-        line_id: Number(l.line_id || l.id || i + 1),
-        transaction_id: Number(inv.id || index + 1),
+        id: String(l.id || l.line_number || i + 1),
+        line_id: String(l.line_id || l.id || i + 1),
+        transaction_id: String(inv.transaction_id || inv.id || ''),
         product_id: Number(l.product_id || 0),
         product_name: l.description || l.product_name || `Product #${l.product_id || (i + 1)}`,
         product_sku: l.product_sku || l.sku || `SKU-${l.product_id || (i + 1)}`,
@@ -272,9 +272,9 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     const invNum = inv.invoice_number || inv.transaction_number || `INV-2026-${String(index + 1).padStart(4, '0')}`;
 
     return {
-      id: Number(inv.id || index + 1),
+      id: inv.id ?? index + 1,
       invoice_number: invNum,
-      transaction_id: inv.id,
+      transaction_id: inv.transaction_id ? String(inv.transaction_id) : (inv.id ? String(inv.id) : undefined),
       invoice_date: inv.invoice_date || inv.transaction_date || inv.created_at || new Date().toISOString(),
       due_date: inv.due_date || inv.invoice_date || new Date().toISOString(),
       store_id: Number(inv.store_id || this.storeId),
@@ -464,7 +464,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
       {
         id: 1,
         invoice_number: 'INV-2026-0089',
-        transaction_id: 101,
+        transaction_id: '00000000-0000-4000-8000-000000000101',
         invoice_date: new Date().toISOString(),
         due_date: new Date().toISOString(),
         store_id: 1,
@@ -485,8 +485,8 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
         status: 'paid',
         lines: [
           {
-            id: 1,
-            transaction_id: 101,
+            id: '00000000-0000-4000-8000-000000001001',
+            transaction_id: '00000000-0000-4000-8000-000000000101',
             product_id: 101,
             product_name: 'Optoelectronic Transceiver Module 10Gbps',
             product_sku: 'SKU-IC-9021',
@@ -505,8 +505,8 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
             cost_price: 180.00
           },
           {
-            id: 2,
-            transaction_id: 101,
+            id: '00000000-0000-4000-8000-000000001002',
+            transaction_id: '00000000-0000-4000-8000-000000000101',
             product_id: 102,
             product_name: 'High-Speed Industrial Fiber Patchcord LC-LC 5m',
             product_sku: 'SKU-HD-1044',
@@ -529,7 +529,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
       {
         id: 2,
         invoice_number: 'INV-2026-0088',
-        transaction_id: 102,
+        transaction_id: '00000000-0000-4000-8000-000000000102',
         invoice_date: new Date(Date.now() - 3600000 * 4).toISOString(),
         due_date: new Date(Date.now() - 3600000 * 4).toISOString(),
         store_id: 1,
@@ -550,8 +550,8 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
         status: 'paid',
         lines: [
           {
-            id: 3,
-            transaction_id: 102,
+            id: '00000000-0000-4000-8000-000000001003',
+            transaction_id: '00000000-0000-4000-8000-000000000102',
             product_id: 103,
             product_name: 'Precision Ball Bearings 6205-2RS',
             product_sku: 'SKU-BRG-2209',
@@ -574,7 +574,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
       {
         id: 3,
         invoice_number: 'INV-2026-0087',
-        transaction_id: 103,
+        transaction_id: '00000000-0000-4000-8000-000000000103',
         invoice_date: new Date(Date.now() - 86400000).toISOString(),
         due_date: new Date(Date.now() + 86400000 * 14).toISOString(),
         store_id: 1,

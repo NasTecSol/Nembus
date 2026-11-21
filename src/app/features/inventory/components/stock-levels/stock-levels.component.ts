@@ -2356,28 +2356,12 @@ export class StockLevelsComponent implements OnInit {
     };
   }
 
-  private parseReferenceId(): number {
-    const direct = Number(this.transferReferenceId);
-    if (Number.isFinite(direct)) {
-      return direct;
-    }
-
-    const digitsOnly = Number(
-      String(this.transferReferenceId).replace(/\D+/g, "")
-    );
-    return Number.isFinite(digitsOnly) ? digitsOnly : 0;
+  private parseReferenceId(): string {
+    return String(this.transferReferenceId ?? '').trim();
   }
 
-  private parseAdjustmentReferenceId(): number {
-    const direct = Number(this.adjustmentReferenceId);
-    if (Number.isFinite(direct)) {
-      return direct;
-    }
-
-    const digitsOnly = Number(
-      String(this.adjustmentReferenceId).replace(/\D+/g, "")
-    );
-    return Number.isFinite(digitsOnly) ? digitsOnly : 0;
+  private parseAdjustmentReferenceId(): string {
+    return String(this.adjustmentReferenceId ?? '').trim();
   }
 
   private getLoggedInUserId(): number {

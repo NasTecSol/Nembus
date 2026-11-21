@@ -6,6 +6,7 @@ const DEVICE_KEYS = [
   'store_id',
   'store_data',
   'terminal_id',
+  'terminal_code',
   'terminal_name',
   'cashier_id',
   'cashier_mode',
@@ -18,6 +19,7 @@ export interface DeviceConfig {
   store_id?: string;
   store_data?: string;       // JSON string of the full store object
   terminal_id?: string;
+  terminal_code?: string;
   terminal_name?: string;
   cashier_id?: string;
   cashier_mode?: string;

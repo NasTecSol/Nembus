@@ -4,7 +4,7 @@ import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export interface Customer {
-  id: any;
+  id: string;
   name: string;
   mobileNo: string;
   avatar: string;
@@ -41,11 +41,31 @@ export class CustomerService {
     }
   }
 
+  private getTerminalCode(): string {
+    const raw =
+      localStorage.getItem('terminal_code') ||
+      localStorage.getItem('terminal_name') ||
+      (localStorage.getItem('terminal_id') ? `T${localStorage.getItem('terminal_id')}` : 'POS');
+    return (raw || 'POS').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'POS';
+  }
+
+  private generateRandomHex6(): string {
+    const bytes = new Uint8Array(3);
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < 3; i++) {
+        bytes[i] = Math.floor(Math.random() * 256);
+      }
+    }
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+
   /** Map the API customer shape → our internal Customer interface */
   private mapApiCustomer(apiCustomer: any): Customer {
     const tier = apiCustomer.loyalty_tier ?? apiCustomer.loyaltyTier ?? apiCustomer.metadata?.loyalty_tier ?? '';
     return {
-      id: apiCustomer.id,
+      id: String(apiCustomer.id ?? ''),
       name: apiCustomer.name,
       mobileNo: apiCustomer.phone ?? apiCustomer.mobileNo ?? '',
       avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(apiCustomer.name)}&background=7c3aed&color=fff`,
@@ -108,12 +128,16 @@ export class CustomerService {
     const orgId = this.getOrganizationId();
     const url = `${this.apiUrl}/api/customers`;
 
+    const datePart = new Date().toISOString().split('T')[0].replace(/-/g, '');
+    const terminalCode = this.getTerminalCode();
+    const hexSuffix = this.generateRandomHex6();
+
     const payload = {
       name,
       phone,
       email,
       address,
-      customer_code: `GUEST-${Date.now()}`,
+      customer_code: `CUST-${terminalCode}-${datePart}-${hexSuffix}`,
       customer_type: 'guest',
       organization_id: orgId,
       is_active: true,

@@ -126,7 +126,7 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
   }
 
   clearCustomer(): void {
-    this.store.dispatch(new UpdateRestaurantCustomer({ id: 0, name: '', mobileNo: '', avatar: '', taxNumber: '' }));
+    this.store.dispatch(new UpdateRestaurantCustomer({ id: '', name: '', mobileNo: '', avatar: '', taxNumber: '' }));
   }
 
   ngOnDestroy(): void {
@@ -196,14 +196,14 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
     this.isSubmitting = true;
     const storeData = this.storeService.getStoreData();
     const cashierId = parseInt(localStorage.getItem('cashier_id') || '1');
-    const sessionId = this.sessionService.getActiveSession()?.id || 1;
+    const sessionId = String(this.sessionService.getActiveSession()?.id || '');
 
     const payload: RestaurantOrder = {
       store_id: storeData?.id || 1,
       table_id: this.orderState.tableId,
       cashier_id: cashierId,
       cashier_session_id: sessionId,
-      customer_id: this.orderState.customer?.id ? parseInt(String(this.orderState.customer.id)) : null,
+      customer_id: this.orderState.customer?.id ? String(this.orderState.customer.id) : null,
       order_number: this.orderState.orderNumber || `RO-${Date.now().toString().slice(-6)}`,
       order_source: 'pos',
       status: 'confirmed',
@@ -238,8 +238,8 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
       // Create order first
       this.restaurantApi.createOrder(payload).subscribe({
         next: (res: any) => {
-          const newId = res.id || res.data?.id || 999;
-          this.store.dispatch(new SetRestaurantOrderId(newId, payload.order_number));
+          const newId = String(res.id || res.data?.id || '');
+          this.store.dispatch(new SetRestaurantOrderId(newId || null, payload.order_number));
           this.store.dispatch(new SetRestaurantOrderStatus('confirmed'));
           this.toastr.success(`Order ${payload.order_number} sent to kitchen!`);
           this.isSubmitting = false;
@@ -261,14 +261,14 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
 
       const storeData = this.storeService.getStoreData();
       const cashierId = parseInt(localStorage.getItem('cashier_id') || '1');
-      const sessionId = this.sessionService.getActiveSession()?.id || 1;
+      const sessionId = String(this.sessionService.getActiveSession()?.id || '');
 
       const payload: RestaurantOrder = {
         store_id: storeData?.id || 1,
         table_id: this.orderState!.tableId,
         cashier_id: cashierId,
         cashier_session_id: sessionId,
-        customer_id: this.orderState!.customer?.id ? parseInt(String(this.orderState!.customer.id)) : null,
+        customer_id: this.orderState!.customer?.id ? String(this.orderState!.customer.id) : null,
         order_number: this.orderState!.orderNumber || `RO-${Date.now().toString().slice(-6)}`,
         order_source: 'pos',
         status: 'confirmed',
@@ -297,8 +297,8 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
       } else {
         this.restaurantApi.createOrder(payload).subscribe({
           next: (res: any) => {
-            const newId = res.id || res.data?.id || 999;
-            this.store.dispatch(new SetRestaurantOrderId(newId, payload.order_number));
+            const newId = String(res.id || res.data?.id || '');
+            this.store.dispatch(new SetRestaurantOrderId(newId || null, payload.order_number));
             this.store.dispatch(new SetRestaurantOrderStatus('confirmed'));
             resolve();
           },

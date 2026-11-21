@@ -4,7 +4,7 @@ import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export interface CashierSession {
-  id: number;
+  id: string;
   cashier_id: number;
   pos_terminal_id: number;
   session_number: string;
@@ -98,6 +98,29 @@ export class CashierSessionService {
   getTerminalId(): number | null {
     const terminalId = localStorage.getItem('terminal_id');
     return terminalId ? parseInt(terminalId, 10) : null;
+  }
+
+  /**
+   * Get sanitized terminal code from localStorage for offline document numbers
+   */
+  getTerminalCode(): string {
+    const raw =
+      localStorage.getItem('terminal_code') ||
+      localStorage.getItem('terminal_name') ||
+      (localStorage.getItem('terminal_id') ? `T${localStorage.getItem('terminal_id')}` : 'POS');
+    return (raw || 'POS').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'POS';
+  }
+
+  private generateRandomHex6(): string {
+    const bytes = new Uint8Array(3);
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < 3; i++) {
+        bytes[i] = Math.floor(Math.random() * 256);
+      }
+    }
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
   }
 
   /**
@@ -209,11 +232,14 @@ export class CashierSessionService {
       // Ensure opening_balance is a string with 2 decimal places
       const formattedBalance = String(parseFloat(openingBalance).toFixed(2));
       
+      const datePart = new Date().toISOString().split('T')[0].replace(/-/g, '');
+      const terminalCode = this.getTerminalCode();
+      const hexSuffix = this.generateRandomHex6();
       const payload = {
         cashier_id: cashierId,
         pos_terminal_id: terminalId,
         opening_balance: formattedBalance, // Explicitly string "1000.00"
-        session_number: `SES-${new Date().toISOString().split('T')[0].replace(/-/g, '')}-${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`
+        session_number: `SES-${terminalCode}-${datePart}-${hexSuffix}`
       };
 
       console.log('🔵 Opening new cashier session with payload:', payload);
@@ -261,7 +287,7 @@ export class CashierSessionService {
    * PUT /api/cashier-sessions/{session_id}/close
    */
   async closeSession(
-    sessionId: number,
+    sessionId: string,
     closingBalance: string,
     expectedBalance: string,
     variance: string,
@@ -307,7 +333,7 @@ export class CashierSessionService {
    * Fetch session summary
    * GET /api/cashier-sessions/{session_id}/summary
    */
-  async fetchSessionSummary(sessionId: number): Promise<any> {
+  async fetchSessionSummary(sessionId: string): Promise<any> {
     try {
       const url = `${this.apiUrl}/api/cashier-sessions/${sessionId}/summary`;
       

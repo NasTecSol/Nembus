@@ -11,12 +11,12 @@ export type OrderStatus =
   | "served";
 
 export interface ApiOrder {
-  id: number;
+  id: string;
   store_id: number;
   table_id: number | null;
   cashier_id: number;
-  cashier_session_id: number;
-  customer_id: number | null;
+  cashier_session_id: string;
+  customer_id: string | null;
   order_number: string;
   order_source: string;
   status: string;
@@ -27,7 +27,7 @@ export interface ApiOrder {
   amount_paid: number | string | null;
   change_given: number | string | null;
   notes: string | null;
-  pos_transaction_id: number | null;
+  pos_transaction_id: string | null;
   ordered_at: string;
   confirmed_at: string | null;
   served_at: string | null;
@@ -38,7 +38,7 @@ export interface ApiOrder {
 }
 
 export interface RestaurantOrder {
-  rawId: number;
+  rawId: string;
   id: string;
   table: string;
   items: string;
