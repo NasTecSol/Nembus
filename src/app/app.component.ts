@@ -57,6 +57,9 @@ export class AppComponent implements OnInit {
       await this.router.navigate([`/${targetRoute}`]);
       return; // Stop execution here so we bypass setup & auth checks for secondary windows
     }
+    const preserveForcedLocalSetup = environment.localdev &&
+      window.location.pathname === '/auth/setup' &&
+      urlParams.get('forceSetup') === 'true';
 
     try {
       // Restore device config from disk (or localStorage) first
@@ -69,8 +72,12 @@ export class AppComponent implements OnInit {
       this.uiTheme.applyFromNavigationStorage();
       this.bofcLayout.initDocumentClass();
 
+      // Keep the local onboarding test URL on setup instead of applying the
+      // normal startup redirect to login/dashboard.
+      if (preserveForcedLocalSetup) {
+        console.log('Local forced setup requested — preserving setup route.');
       // @ts-ignore
-      if (window.go && window.go.main && window.go.main.App) {
+      } else if (window.go && window.go.main && window.go.main.App) {
         // Running inside Wails desktop app — check if already configured
         // @ts-ignore
         const isSetup = await window.go.main.App.IsAppSetup();

@@ -118,13 +118,20 @@ export class CashierSessionService {
    */
   hasActiveSession(): boolean {
     const session = this.activeSessionSubject.value;
-    if (!session || !Number.isInteger(Number(session.id)) || Number(session.id) <= 0) return false;
+    if (!session || !this.isValidSessionId(session.id)) return false;
     const status = String(session.status || '').toLowerCase();
     if (status !== 'open' && status !== 'active') return false;
     const cashierId = this.getCashierId();
     return Number.isInteger(cashierId)
       && Number(cashierId) > 0
       && Number(session.cashier_id) === Number(cashierId);
+  }
+
+  private isValidSessionId(id: unknown): boolean {
+    if (typeof id === 'number') return Number.isInteger(id) && id > 0;
+    if (typeof id !== 'string') return false;
+    const value = id.trim();
+    return value.length > 0 && value !== '0';
   }
 
   /**
@@ -184,7 +191,7 @@ export class CashierSessionService {
         ?? response?.data
         ?? response?.session
         ?? response;
-      const session = candidate && Number(candidate.id) > 0 ? candidate as CashierSession : null;
+      const session = candidate && this.isValidSessionId(candidate.id) ? candidate as CashierSession : null;
       const status = String(session?.status || '').toLowerCase();
       const sessionCashierId = Number(session?.cashier_id);
       const responseHasCashierId = session?.cashier_id !== null
@@ -220,7 +227,7 @@ export class CashierSessionService {
       return session;
     } catch (error: any) {
       console.error('❌ Error fetching active session:', error);
-      
+
       // If 404, no active session exists
       if (error.status === 404) {
         console.log('ℹ️ No active session (404)');
