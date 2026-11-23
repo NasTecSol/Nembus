@@ -330,7 +330,7 @@ export namespace sync {
 	export class QuarantinedOutboxItem {
 	    id: number;
 	    entity_type: string;
-	    entity_id: number;
+	    entity_id: string;
 	    action: string;
 	    last_error: string;
 	    error_class: string;
