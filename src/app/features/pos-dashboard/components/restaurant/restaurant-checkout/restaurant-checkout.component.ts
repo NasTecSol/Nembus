@@ -18,6 +18,7 @@ import { StoreService } from '../../../../../core/services/store.service';
 import { CashierSessionService } from '../../../../../core/services/cashier-session.service';
 import { ReceiptPrinterService } from '../../../../../core/services/receipt-printer.service';
 import { ApiEntityId } from '../../../../../core/utils/api-ids';
+import { NavPermissionService } from '../../../../../core/services/nav-permission.service';
 
 @Component({
   selector: 'app-restaurant-checkout',
@@ -54,7 +55,8 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
     private storeService: StoreService,
     private sessionService: CashierSessionService,
     private toastr: ToastrService,
-    private printerService: ReceiptPrinterService
+    private printerService: ReceiptPrinterService,
+    private navPermission: NavPermissionService
   ) {}
 
   ngOnInit(): void {
@@ -120,7 +122,17 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
     return !!this.orderState?.orderId;
   }
 
-  completeSettlement(): void {
+  async completeSettlement(): Promise<void> {
+    if (this.isProcessing) return;
+    if (String(this.orderState?.paymentStatus || '').toLowerCase() === 'paid'
+      || String(this.orderState?.status || '').toLowerCase() === 'paid') {
+      this.toastr.warning('This order has already been paid. It cannot be paid again.');
+      return;
+    }
+    if (!this.navPermission.canProcessSales()) {
+      this.toastr.error('You do not have permission to process sales. Contact your supervisor.');
+      return;
+    }
     if (!this.orderState || this.orderState.items.length === 0) {
       this.toastr.warning('Order is empty');
       return;
@@ -136,9 +148,16 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const session = this.sessionService.getActiveSession();
-    if (!session?.id) {
-      this.toastr.error('No active cashier session. Please open a session before settling.');
+    this.isProcessing = true;
+    let session: any = null;
+    try {
+      session = await this.sessionService.fetchActiveSession();
+    } catch (error) {
+      console.error('Could not validate cashier session before restaurant settlement:', error);
+    }
+    if (!session?.id || !this.sessionService.hasActiveSession()) {
+      this.toastr.error('No valid active cashier session. The order was not settled.');
+      this.isProcessing = false;
       return;
     }
 
@@ -146,23 +165,18 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
     const terminalId = Number(session.pos_terminal_id);
     if (!Number.isInteger(cashierId) || cashierId <= 0 || !Number.isInteger(terminalId) || terminalId <= 0) {
       this.toastr.error('The active cashier session is missing a cashier or POS terminal. Please re-open the session.');
+      this.isProcessing = false;
       return;
     }
 
     const storeId = Number(this.storeService.getStoreData()?.id);
     if (!Number.isInteger(storeId) || storeId <= 0) {
       this.toastr.error('Store is not available. Please reload the page.');
+      this.isProcessing = false;
       return;
     }
 
-    // const orderId = this.orderState.orderId;
-    this.isProcessing = true;
-    const generateUuid = () =>
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : '00000000-0000-4000-8000-000000000999';
-    const orderId = this.orderState.orderId || generateUuid();
-    const mockPosTxId = generateUuid();
+    const orderId = this.orderState.orderId;
 
     // The POS transaction line contract uses product_id, while the restaurant
     // order uses menu_item_id. Resolve the linked product from the menu when a

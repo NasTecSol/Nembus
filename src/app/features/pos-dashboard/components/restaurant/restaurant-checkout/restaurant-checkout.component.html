@@ -14,7 +14,7 @@
         <h1 class="text-xl font-bold text-gray-800 flex items-center gap-2">
           💳 Order Settlement & Checkout
         </h1>
-        <p class="text-xs text-gray-500">Order {{ orderState?.orderNumber || '—' }} • {{ orderState?.orderType === 'dine-in' ? (orderState?.tableName || 'Dine-In') : 'Take-Away' }} • Customer: <span class="font-bold text-gray-700">{{ orderState?.customer?.name || 'Walk-in Guest' }}</span></p>
+        <p class="text-xs text-gray-500">Order {{ orderState?.orderNumber || '—' }} • {{ orderState?.orderType === 'dine-in' ? (orderState?.tableName || 'Dine-In') : 'Take-Away' }} • Customer: <span class="font-bold text-gray-700">{{ orderState?.customer?.name || (orderState?.customer?.id ? ('Customer #' + orderState?.customer?.id) : 'Walk-in Guest') }}</span></p>
       </div>
     </div>
 

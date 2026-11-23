@@ -9,7 +9,7 @@ import {
 
 export type { ApiEntityId };
 import { Observable, of, forkJoin } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { catchError, map, switchMap, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
 export interface MenuCategory {
@@ -123,7 +123,8 @@ export interface RestaurantTable {
   capacity?: number;
   is_active: boolean;
   status?: 'available' | 'occupied' | 'reserved' | 'waiting_payment' | 'inactive' | string;
-  current_order_id?: number;
+  current_order_id?: ApiEntityId;
+  current_order_snapshot?: RestaurantOrder;
 }
 
 export interface RestaurantOrderItem {
@@ -148,12 +149,18 @@ export interface RestaurantOrder {
   id?: ApiEntityId;
   store_id: number;
   table_id?: number | null;
+  pos_terminal_id?: number | null;
   cashier_id: number;
   cashier_session_id: ApiEntityId;
+  order_type?: string;
   order_number: string;
   order_source: string;
   status: string;
+  payment_status?: string;
   customer_id?: ApiEntityId | null;
+  customer_name?: string | null;
+  customer_email?: string | null;
+  customer_phone?: string | null;
   subtotal: string | number;
   tax_amount: string | number;
   total_amount: string | number;
@@ -737,7 +744,10 @@ export class RestaurantApiService {
    * from this list and filtered by status on the client.
    */
   getStoreOrders(storeId: number): Observable<RestaurantOrder[]> {
-    return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/orders`).pipe(
+    const url = `${this.apiUrl}/stores/${storeId}/orders`;
+    console.log('[Restaurant diagnostics] GET store orders', { url, storeId });
+    return this.http.get<any>(url).pipe(
+      tap(response => console.log('[Restaurant diagnostics] store orders raw response', response)),
       map(res => {
         const data = this.extractData<any>(res, []);
         const orders = Array.isArray(data)
@@ -745,15 +755,22 @@ export class RestaurantApiService {
           : (Array.isArray(data?.orders)
             ? data.orders
             : (Array.isArray(data?.data) ? data.data : []));
-        return orders.map((o: any) => ({
+        const normalized = orders.map((o: any) => ({
           ...o,
           // Normalize both the plain order shape and the view shape.
           id: o.id ?? o.order_id,
           status: o.status ?? o.order_status,
           table_id: o.table_id ?? o.tableId,
-          order_number: o.order_number ?? o.orderNumber
+          order_number: o.order_number ?? o.orderNumber,
+          items: Array.isArray(o.items) ? o.items
+            : Array.isArray(o.order_items) ? o.order_items
+              : Array.isArray(o.order_lines) ? o.order_lines
+                : Array.isArray(o.lines) ? o.lines : []
         }));
-      })
+        console.log('[Restaurant diagnostics] store orders normalized', normalized);
+        return normalized;
+      }),
+      tap({ error: error => console.error('[Restaurant diagnostics] store orders request failed', { url, error }) })
     );
   }
 
@@ -775,29 +792,69 @@ export class RestaurantApiService {
 
   /** GET /api/restaurant/orders/{order_id} */
   getOrder(orderId: ApiEntityId): Observable<{ order: RestaurantOrder; items: RestaurantOrderItem[] } | null> {
-    return this.http.get<any>(`${this.apiUrl}/orders/${toApiPathId(orderId)}`).pipe(
+    const url = `${this.apiUrl}/orders/${toApiPathId(orderId)}`;
+    console.log('[Restaurant diagnostics] GET order details', { url, orderId });
+    return this.http.get<any>(url).pipe(
+      tap(response => console.log('[Restaurant diagnostics] order details raw response', response)),
       map(res => {
         const data = this.extractData<any>(res, null);
         if (!data) return null;
-        const orderObj = data.order || data;
-        const itemsArr = data.items || data.order_items || orderObj.items || orderObj.order_items || [];
+        const orderObj = data.order || data.data?.order || data;
+        const candidates = [
+          data.items,
+          data.order_items,
+          data.orderItems,
+          data.lines,
+          data.order_lines,
+          data.orderLines,
+          data.order_details,
+          data.restaurant_order_lines,
+          data.restaurant_order_items,
+          data.data?.items,
+          data.data?.order_items,
+          data.data?.lines,
+          data.data?.order_lines,
+          orderObj.items,
+          orderObj.order_items,
+          orderObj.orderItems,
+          orderObj.lines,
+          orderObj.order_lines,
+          orderObj.orderLines,
+          orderObj.order_details,
+          orderObj.restaurant_order_lines,
+          orderObj.restaurant_order_items
+        ];
+        const itemsArr = candidates.find(Array.isArray) || [];
+        console.log('[Restaurant diagnostics] order details extracted', {
+          order: orderObj,
+          itemsKey: candidates.findIndex(Array.isArray),
+          itemCount: itemsArr.length,
+          items: itemsArr
+        });
         return {
           order: orderObj,
           items: itemsArr
         };
       }),
-      catchError(() => of(null))
+      catchError(error => {
+        console.error('[Restaurant diagnostics] order details request failed', { url, orderId, error });
+        return of(null);
+      })
     );
   }
 
   /** POST /api/restaurant/orders */
   createOrder(order: RestaurantOrder): Observable<{ id: ApiEntityId | null; data: any }> {
-    return this.http.post<any>(`${this.apiUrl}/orders`, order).pipe(
+    const url = `${this.apiUrl}/orders`;
+    console.log('[Restaurant diagnostics] POST create order', { url, payload: order });
+    return this.http.post<any>(url, order).pipe(
+      tap(response => console.log('[Restaurant diagnostics] create order raw response', response)),
       map(res => {
         const data = this.extractData<any>(res, null);
         const id = coerceEntityId(data?.id ?? data?.order?.id, null);
         return { id, data };
-      })
+      }),
+      tap({ error: error => console.error('[Restaurant diagnostics] create order failed', { url, error }) })
     );
   }
 
@@ -808,7 +865,11 @@ export class RestaurantApiService {
 
   /** PUT /api/restaurant/orders/{order_id} */
   updateOrder(orderId: ApiEntityId, order: any): Observable<any> {
-    return this.http.put<any>(`${this.apiUrl}/orders/${toApiPathId(orderId)}`, order);
+    const url = `${this.apiUrl}/orders/${toApiPathId(orderId)}`;
+    console.log('[Restaurant diagnostics] PUT update order', { url, payload: order });
+    return this.http.put<any>(url, order).pipe(
+      tap({ next: response => console.log('[Restaurant diagnostics] update order response', response), error: error => console.error('[Restaurant diagnostics] update order failed', { url, error }) })
+    );
   }
 
   /** DELETE /api/restaurant/orders/{order_id} */

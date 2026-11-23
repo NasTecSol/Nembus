@@ -218,7 +218,8 @@ export class AddCustomerComponent implements OnInit {
                 name: guest.name || '',
                 mobileNo: guest.mobileNo || '',
                 avatar: guest.avatar || '',
-                taxNumber: guest.taxNumber || ''
+                taxNumber: guest.taxNumber || '',
+                email: guest.email || ''
             }));
 
             // Check if a cart is already active (e.g. loaded draft order)
@@ -274,7 +275,8 @@ export class AddCustomerComponent implements OnInit {
                 name: saved.name || '',
                 mobileNo: saved.mobileNo || '',
                 avatar: saved.avatar || '',
-                taxNumber: saved.taxNumber || ''
+                taxNumber: saved.taxNumber || '',
+                email: saved.email || ''
             }));
 
             const currentCart = this.store.selectSnapshot(CartState.selectCart);
@@ -324,7 +326,8 @@ export class AddCustomerComponent implements OnInit {
                 name: customer.name || '',
                 mobileNo: customer.mobileNo || customer.phone || '',
                 avatar: customer.avatar || '',
-                taxNumber: customer.taxNumber || ''
+                taxNumber: customer.taxNumber || '',
+                email: customer.email || ''
             }));
 
             const currentCart = this.store.selectSnapshot(CartState.selectCart);

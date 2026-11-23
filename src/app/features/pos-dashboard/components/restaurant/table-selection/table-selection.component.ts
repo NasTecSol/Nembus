@@ -4,12 +4,14 @@ import { Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { ToastrService } from 'ngx-toastr';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { RestaurantApiService, RestaurantOrderItem, RestaurantTable, ApiEntityId } from '../../../../../core/services/restaurant-api.service';
+import { RestaurantApiService, RestaurantOrder, RestaurantOrderItem, RestaurantTable, ApiEntityId } from '../../../../../core/services/restaurant-api.service';
 import { coerceEntityId, toApiPathId } from '../../../../../core/utils/api-ids';
 import { Subscription } from 'rxjs';
 import { StoreService } from '../../../../../core/services/store.service';
 import { SetTable, SetOrderType, SetRestaurantOrderId, LoadRestaurantOrder } from '../../../../../core/store/restaurant/restaurant-order.actions';
 import { RestaurantCartItem } from '../../../../../core/store/restaurant/restaurant-order.model';
+import { CustomerService } from '../../../../../core/services/customer.service';
+import { CustomerInfo } from '../../../../../core/store/cart/cart.model';
 
 @Component({
   selector: 'app-table-selection',
@@ -31,7 +33,8 @@ export class TableSelectionComponent implements OnInit, OnDestroy {
     private router: Router,
     private store: Store,
     private toastr: ToastrService,
-    public translate: TranslateService
+    public translate: TranslateService,
+    private customerService: CustomerService
   ) {}
 
   ngOnInit(): void {
@@ -77,9 +80,24 @@ export class TableSelectionComponent implements OnInit, OnDestroy {
 
   private loadTableOccupancy(): void {
     this.restaurantApi
-      .getKdsOrders(this.storeId, 'pending,confirmed,preparing,ready,served')
+      .getStoreOrders(this.storeId)
       .subscribe({
-        next: (activeOrders) => {
+        next: (orders) => {
+          const activeStatuses = new Set(['draft', 'pending', 'confirmed', 'preparing', 'ready', 'served', 'waiting_payment']);
+          const activeOrders = orders.filter(order => {
+            const status = String(order.status || '').toLowerCase();
+            const paymentStatus = String(order.payment_status || '').toLowerCase();
+            const isPaid = paymentStatus === 'paid' || status === 'paid' || !!order.paid_at;
+            const isCancelled = ['cancelled', 'canceled', 'voided', 'closed'].includes(status);
+            const serviceCompleted = status === 'served' && isPaid;
+            return activeStatuses.has(status) && !serviceCompleted && !isCancelled;
+          });
+
+          console.log('[Restaurant diagnostics] occupancy orders selected by status', {
+            storeId: this.storeId,
+            activeStatuses: Array.from(activeStatuses),
+            activeOrders
+          });
           const activeByTable = new Map<number, any>();
           for (const order of activeOrders) {
             const tableId = Number(order.table_id);
@@ -90,16 +108,32 @@ export class TableSelectionComponent implements OnInit, OnDestroy {
 
           this.tables = this.tables.map((table: RestaurantTable) => {
             const activeOrder = activeByTable.get(Number(table.id));
-            const activeOrderId = Number(activeOrder?.id);
-            if (activeOrder && Number.isInteger(activeOrderId) && activeOrderId > 0) {
+            const activeOrderId = coerceEntityId(activeOrder?.id, null);
+            if (activeOrder && activeOrderId !== null) {
               return {
                 ...table,
                 status: 'occupied',
-                current_order_id: activeOrderId
+                current_order_id: activeOrderId,
+                current_order_snapshot: activeOrder
+              };
+            }
+            if (table.status === 'occupied' || table.status === 'waiting_payment') {
+              return {
+                ...table,
+                status: 'available',
+                current_order_id: undefined,
+                current_order_snapshot: undefined
               };
             }
             return table;
           });
+
+          console.log('[Restaurant diagnostics] floor plan occupancy mapping', this.tables.map(table => ({
+            tableId: table.id,
+            tableName: table.table_name || table.table_number,
+            status: table.status,
+            currentOrderId: table.current_order_id
+          })));
 
           this.recomputeSections();
         },
@@ -149,10 +183,11 @@ export class TableSelectionComponent implements OnInit, OnDestroy {
   }
 
   onSelectTable(table: RestaurantTable): void {
+    console.log('[Restaurant diagnostics] table selected', table);
     this.store.dispatch(new SetTable(table.id, table.table_name || table.table_number));
 
     if (table.status === 'occupied' && table.current_order_id) {
-      this.loadExistingOrder(table.current_order_id, table);
+      this.loadExistingOrder(table.current_order_id, table, table.current_order_snapshot);
       return;
     }
 
@@ -167,10 +202,11 @@ export class TableSelectionComponent implements OnInit, OnDestroy {
     this.router.navigate(['/dashboard/restaurant-menu'], { queryParams: { type: 'takeaway' } });
   }
 
-  private loadExistingOrder(orderId: ApiEntityId, table: RestaurantTable): void {
+  private loadExistingOrder(orderId: ApiEntityId, table: RestaurantTable, orderSummary?: RestaurantOrder): void {
+    console.log('[Restaurant diagnostics] loading selected table order', { orderId, table, orderSummary });
     this.isLoading = true;
     this.restaurantApi.getOrder(orderId).subscribe({
-      next: (result) => {
+      next: async (result) => {
         this.isLoading = false;
 
         if (!result?.order) {
@@ -179,11 +215,48 @@ export class TableSelectionComponent implements OnInit, OnDestroy {
         }
 
         const order = result.order;
-        const items = (result.items || []).map(item => this.mapOrderItem(item));
+        const rawItems: RestaurantOrderItem[] = result.items?.length ? result.items : orderSummary?.items || [];
+        const items = rawItems.map(item => this.mapOrderItem(item));
+        console.log('[Restaurant diagnostics] mapped table order items', {
+          orderId,
+          rawItems: result.items,
+          summaryItems: orderSummary?.items,
+          mappedItems: items,
+          mappedItemCount: items.length
+        });
         const subTotal = Number(order.subtotal) || 0;
         const discountAmount = Number(order.discount_amount) || 0;
         const discountPercentage = subTotal > 0 ? (discountAmount / subTotal) * 100 : 0;
-        const customerId = Number(order.customer_id);
+        const orderCustomer = (order as any).customer
+          ?? (order as any).customer_info
+          ?? (order as any).customer_details;
+        const customerId = String(
+          order.customer_id
+            ?? (typeof orderCustomer === 'object' ? orderCustomer?.id : orderCustomer)
+            ?? ''
+        ).trim();
+        let customer: CustomerInfo | undefined;
+
+        if (customerId || orderCustomer?.name || (order as any).customer_name) {
+          let matchedCustomer: CustomerInfo | undefined;
+          if (customerId) {
+            try {
+              const customers = await this.customerService.getAllCustomers();
+              matchedCustomer = customers.find(item => String(item.id) === customerId);
+            } catch (error) {
+              console.warn('Could not resolve the resumed order customer; keeping the order customer reference.', error);
+            }
+          }
+
+          customer = {
+            id: customerId || String(orderCustomer?.id ?? ''),
+            name: orderCustomer?.name || (order as any).customer_name || matchedCustomer?.name || 'Customer',
+            mobileNo: orderCustomer?.mobileNo || orderCustomer?.phone || (order as any).customer_phone || matchedCustomer?.mobileNo || '',
+            avatar: orderCustomer?.avatar || matchedCustomer?.avatar || '',
+            taxNumber: orderCustomer?.taxNumber || orderCustomer?.tax_number || matchedCustomer?.taxNumber || '',
+            email: orderCustomer?.email || (order as any).customer_email || matchedCustomer?.email || ''
+          };
+        }
 
         // Load the real server order; never synthesize an order number or lines.
         this.store.dispatch(new LoadRestaurantOrder({
@@ -199,9 +272,9 @@ export class TableSelectionComponent implements OnInit, OnDestroy {
           totalQuantity: items.reduce((sum, item) => sum + item.quantity, 0),
           discountPercentage: Number(discountPercentage.toFixed(2)),
           status: order.status || 'confirmed',
-          customer: Number.isInteger(customerId) && customerId > 0
-            ? { id: String(customerId), name: '', mobileNo: '', avatar: '', taxNumber: '' }
-            : undefined
+          paymentStatus: order.payment_status || '',
+          paidAt: order.paid_at || null,
+          customer
         }));
 
         this.router.navigate(['/dashboard/restaurant-menu']);
