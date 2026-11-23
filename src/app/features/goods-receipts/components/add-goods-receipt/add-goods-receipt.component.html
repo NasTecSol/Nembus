@@ -1,0 +1,686 @@
+<section class="animate-fade-in space-y-6 px-2 md:px-6 pb-10">
+  
+  <!-- ═══ PAGE HEADER ════════════════════════════════════════════════════ -->
+  <div class="flex flex-wrap items-center mt-1 justify-between gap-3">
+    <div>
+      <h2 class="flex items-center gap-3 text-2xl font-extrabold text-slate-900">
+        {{ 'GOODS_RECEIPT.CREATE_PAGE_TITLE' | translate }}
+        <span class="px-2.5 py-0.5 text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200 rounded-md">
+          ● {{ workflowStatus === 'draft' ? ('GOODS_RECEIPT.STATUS_DRAFT_IN_PROGRESS' | translate) : ('GOODS_RECEIPT.STATUS_CONFIRMED' | translate) }}
+        </span>
+      </h2>
+      <p class="mt-0.5 text-sm text-slate-500 font-medium">
+        {{ 'GOODS_RECEIPT.CREATE_PAGE_SUBTITLE' | translate }}
+      </p>
+    </div>
+    <div class="flex items-center gap-3">
+      <div class="flex items-center border border-slate-200 rounded-lg px-3 py-1.5 bg-white h-10 shadow-sm">
+        <span class="text-xs text-slate-500 font-bold mr-2 uppercase tracking-wider">{{ 'GOODS_RECEIPT.WORKFLOW_STATUS' | translate }}</span>
+        <select [(ngModel)]="workflowStatus" class="text-sm font-bold bg-transparent border-none focus:ring-0 cursor-pointer text-slate-800 outline-none">
+          <option value="draft">{{ 'GOODS_RECEIPT.STATUS_DRAFT_STAGING' | translate }}</option>
+          <option value="confirmed">{{ 'GOODS_RECEIPT.STATUS_CONFIRMED_POSTED' | translate }}</option>
+        </select>
+      </div>
+      <button
+        type="button"
+        (click)="createGoodsReceipt('draft')"
+        [disabled]="isSaving"
+        class="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 bg-white transition-colors hover:bg-slate-50 shadow-sm disabled:opacity-50">
+        <i class="fa fa-save"></i>
+        <span>{{ isSaving ? ('GOODS_RECEIPT.SAVING' | translate) : ('GOODS_RECEIPT.SAVE_AS_DRAFT' | translate) }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══ SUMMARY METRIC CARDS ════════════════════════════════════════════ -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+    <!-- SKU Line Items -->
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm flex justify-between items-start">
+      <div>
+        <p class="text-xs text-slate-500 font-bold uppercase tracking-wider mb-1">{{ 'GOODS_RECEIPT.SKU_LINE_ITEMS' | translate }}</p>
+        <div class="flex items-baseline gap-2">
+          <span class="text-2xl font-extrabold text-slate-900">{{ totalSkuCount }}</span>
+          <span class="text-sm text-slate-500">{{ 'GOODS_RECEIPT.OF_UNITS_ORDERED' | translate:{ qty: (totalOrderedQty | number:'1.0-0') } }}</span>
+        </div>
+        <p class="text-xs font-bold mt-2 flex items-center gap-1" [ngClass]="isPoMatch ? 'text-emerald-600' : 'text-slate-600'">
+          <i class="fa" [ngClass]="isPoMatch ? 'fa-check-circle' : 'fa-box-open'"></i>
+          {{ isPoMatch ? ('GOODS_RECEIPT.PO_LINE_MATCH' | translate) : ('GOODS_RECEIPT.ACTIVE_ITEMS' | translate:{ count: totalSkuCount }) }}
+        </p>
+      </div>
+      <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+        <i class="fa fa-list text-lg"></i>
+      </div>
+    </div>
+    
+    <!-- Accepted Quantity -->
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm flex justify-between items-start">
+      <div>
+        <p class="text-xs text-slate-500 font-bold uppercase tracking-wider mb-1">{{ 'GOODS_RECEIPT.ACCEPTED_QUANTITY' | translate }}</p>
+        <div class="flex items-baseline gap-2">
+          <span class="text-2xl font-extrabold text-emerald-600">{{ totalAcceptedQty | number:'1.0-2' }}</span>
+          <span class="text-sm text-slate-500">{{ 'GOODS_RECEIPT.UNITS' | translate }}</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-2 font-medium">{{ 'GOODS_RECEIPT.NET_INWARD_PAYLOAD_CLEARED' | translate }}</p>
+      </div>
+      <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+        <i class="fa fa-check text-lg"></i>
+      </div>
+    </div>
+
+    <!-- Rejected Quantity -->
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm flex justify-between items-start" [class.border-l-4]="hasRejectedItems" [class.border-l-red-500]="hasRejectedItems">
+      <div>
+        <p class="text-xs text-slate-500 font-bold uppercase tracking-wider mb-1">{{ 'GOODS_RECEIPT.REJECTED_QUANTITY' | translate }}</p>
+        <div class="flex items-baseline gap-2">
+          <span class="text-2xl font-extrabold" [ngClass]="hasRejectedItems ? 'text-red-600' : 'text-slate-900'">{{ totalRejectedQty | number:'1.0-2' }}</span>
+          <span class="text-sm text-slate-500">{{ 'GOODS_RECEIPT.UNITS' | translate }}</span>
+        </div>
+        <p class="text-xs font-bold mt-2 flex items-center gap-1" [ngClass]="hasRejectedItems ? 'text-red-600' : 'text-emerald-600'">
+          <i class="fa" [ngClass]="hasRejectedItems ? 'fa-triangle-exclamation' : 'fa-circle-check'"></i>
+          {{ hasRejectedItems ? ('GOODS_RECEIPT.QA_REJECTION_RECORDED' | translate) : ('GOODS_RECEIPT.ZERO_QA_DEFECTS' | translate) }}
+        </p>
+      </div>
+      <div class="flex h-10 w-10 items-center justify-center rounded-lg" [ngClass]="hasRejectedItems ? 'bg-red-50 text-red-600' : 'bg-slate-50 text-slate-400'">
+        <i class="fa" [ngClass]="hasRejectedItems ? 'fa-times' : 'fa-shield-halved'"></i>
+      </div>
+    </div>
+
+    <!-- Estimated Net Value -->
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm flex justify-between items-start">
+      <div>
+        <p class="text-xs text-slate-500 font-bold uppercase tracking-wider mb-1">{{ 'GOODS_RECEIPT.ESTIMATED_NET_VALUE' | translate }}</p>
+        <div class="flex items-baseline gap-2">
+          <span class="text-2xl font-extrabold text-slate-900">{{ totalNetValue | number:'1.2-2' }}</span>
+          <span class="text-sm text-slate-500 font-bold">SAR</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-2 font-medium">{{ 'GOODS_RECEIPT.EXCL_FREIGHT_DUTY' | translate }}</p>
+      </div>
+      <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+        <i class="fa fa-coins text-lg"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ PO REFERENCE & QUICK ACTIONS BAR ═════════════════════════════ -->
+  <div class="flex flex-wrap items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div class="flex items-center gap-4 text-sm flex-wrap">
+      <div class="flex items-center gap-2">
+        <span class="text-slate-500 uppercase text-xs font-extrabold tracking-wider">{{ 'GOODS_RECEIPT.PO_REFERENCE' | translate }}</span>
+        @if (selectedPo) {
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold text-xs border border-emerald-200">
+            <i class="fa fa-file-invoice"></i> {{ selectedPo.po_number }}
+          </span>
+        } @else {
+          <span class="text-xs font-semibold text-slate-400">{{ 'GOODS_RECEIPT.NO_PO_LINKED' | translate }}</span>
+        }
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="text-slate-500 uppercase text-xs font-extrabold tracking-wider">{{ 'GOODS_RECEIPT.GRN_NO_LABEL' | translate }}</span>
+        <input
+          type="text"
+          [(ngModel)]="grnNumber"
+          name="grnNumber"
+          maxlength="50"
+          [placeholder]="'GOODS_RECEIPT.GRN_PLACEHOLDER' | translate"
+          class="bg-slate-50 border border-slate-300 font-bold text-slate-900 text-xs px-2.5 py-1 rounded-lg outline-none focus:border-slate-800 shadow-xs w-48 font-mono"
+        />
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3 mt-2 sm:mt-0">
+      <button
+        type="button"
+        (click)="autoFillFromPo()"
+        class="text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors">
+        <i class="fa fa-rotate-right text-emerald-600"></i>
+        {{ 'GOODS_RECEIPT.SYNC_WITH_PO' | translate }}
+      </button>
+      @if (purchaseOrderId) {
+        <a routerLink="/purchase-orders/list" class="text-slate-600 hover:text-slate-900 font-semibold text-xs flex items-center gap-1 transition-colors">
+          {{ 'GOODS_RECEIPT.VIEW_PO_LIST' | translate }}
+          <i class="fa fa-arrow-up-right-from-square text-[10px]"></i>
+        </a>
+      }
+    </div>
+  </div>
+
+  <!-- ═══ INWARD RECEIPT MODE SELECTOR ═══════════════════════════════════ -->
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">{{ 'GOODS_RECEIPT.INWARD_RECEIPT_MODE' | translate }}</span>
+      <div class="flex bg-slate-100 rounded-lg p-1 border border-slate-200 shadow-xs">
+        <button
+          type="button"
+          (click)="inwardReceiptMode = 'po'"
+          [ngClass]="inwardReceiptMode === 'po' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+          class="text-xs font-bold px-3.5 py-1.5 rounded-md flex items-center gap-2 transition-all">
+          <i class="fa fa-file-invoice"></i>
+          {{ 'GOODS_RECEIPT.PO_REFERENCE_MODE' | translate }}
+          <span [ngClass]="inwardReceiptMode === 'po' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-200 text-slate-700'" class="text-[10px] px-1.5 py-0.5 rounded font-bold">{{ 'GOODS_RECEIPT.STANDARD_BADGE' | translate }}</span>
+        </button>
+        <button
+          type="button"
+          (click)="inwardReceiptMode = 'direct'"
+          [ngClass]="inwardReceiptMode === 'direct' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+          class="text-xs font-bold px-3.5 py-1.5 rounded-md flex items-center gap-2 transition-all">
+          <i class="fa fa-truck-ramp-box"></i>
+          {{ 'GOODS_RECEIPT.DIRECT_ORDER_MODE' | translate }}
+          <span [ngClass]="inwardReceiptMode === 'direct' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'" class="text-[10px] px-1.5 py-0.5 rounded font-bold">{{ 'GOODS_RECEIPT.SPOT_ADHOC_BADGE' | translate }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ FORMS SECTION: ORDER CONFIG & TRANSIT TELEMATICS ════════════════ -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    
+    <!-- 1. Order & Vendor Configuration -->
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div class="border-b border-slate-200 bg-slate-50/75 px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-white">
+            <i class="fa fa-cogs text-xs"></i>
+          </div>
+          <h3 class="text-base font-extrabold text-slate-900">{{ 'GOODS_RECEIPT.ORDER_VENDOR_CONFIG' | translate }}</h3>
+        </div>
+        <span class="text-[10px] font-bold bg-slate-900 text-white px-2 py-0.5 rounded-md tracking-wider">
+          {{ inwardReceiptMode === 'po' ? ('GOODS_RECEIPT.PO_LINKED_BADGE' | translate) : ('GOODS_RECEIPT.DIRECT_MODE_BADGE' | translate) }}
+        </span>
+      </div>
+      
+      <div class="p-5 space-y-4">
+        <!-- Purchase Order Reference -->
+        <div>
+          <label class="mb-1.5 flex justify-between text-xs font-bold text-slate-700 uppercase tracking-wider">
+            <span>{{ 'GOODS_RECEIPT.PURCHASE_ORDER_REF_LABEL' | translate }} <span class="text-red-500">*</span></span>
+            @if (isLoadingPoLines) {
+              <span class="text-xs text-slate-600 font-medium"><i class="fa fa-spinner fa-spin mr-1"></i> {{ 'GOODS_RECEIPT.LOADING_PO_LINES' | translate }}</span>
+            } @else if (selectedPo) {
+              <span class="text-[10px] font-bold text-emerald-600 tracking-wider"><i class="fa fa-check-circle mr-1"></i>{{ 'GOODS_RECEIPT.VERIFIED_PO' | translate }}</span>
+            }
+          </label>
+          <div class="relative">
+            <select
+              [(ngModel)]="purchaseOrderId"
+              (ngModelChange)="onPurchaseOrderChange()"
+              name="purchaseOrderId"
+              class="h-10 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm font-semibold outline-none focus:border-slate-800 focus:bg-white transition-colors text-slate-800">
+              <option [ngValue]="null">{{ 'GOODS_RECEIPT.SELECT_PO_PLACEHOLDER' | translate }}</option>
+              @for (po of purchaseOrders; track po.id) {
+                <option [ngValue]="po.id">
+                  {{ po.po_number }} • {{ po.supplier_name || po.supplier?.name || ('Supplier #' + (po.supplier_id || '-')) }} ({{ po.status | uppercase }})
+                </option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <!-- Supplier / Vendor -->
+        <div>
+          <label class="mb-1.5 flex justify-between text-xs font-bold text-slate-700 uppercase tracking-wider">
+            <span>{{ 'GOODS_RECEIPT.SUPPLIER_VENDOR_LABEL' | translate }} <span class="text-red-500">*</span></span>
+            <span class="text-[10px] text-slate-400 font-mono">{{ supplierTaxId }}</span>
+          </label>
+          <div class="relative">
+            <input
+              type="text"
+              class="h-10 w-full rounded-lg border border-slate-200 bg-slate-100 px-3 text-sm font-bold text-slate-800 outline-none cursor-default"
+              [value]="supplierName + ' (SUP-' + supplierId + ')'"
+              readonly
+            />
+          </div>
+        </div>
+
+        <!-- Destination Store & Received By -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="mb-1.5 flex justify-between text-xs font-bold text-slate-700 uppercase tracking-wider">
+              <span>{{ 'GOODS_RECEIPT.DESTINATION_STORE_LABEL' | translate }} <span class="text-red-500">*</span></span>
+            </label>
+            <div class="relative">
+              <select
+                [(ngModel)]="storeId"
+                (ngModelChange)="onStoreChange()"
+                name="storeId"
+                class="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold outline-none focus:border-slate-800 transition-colors text-slate-800">
+                @for (store of storesList; track store.id) {
+                  <option [ngValue]="store.id">{{ store.name || store.store_name }} (STR-{{ store.id }})</option>
+                }
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="mb-1.5 block text-xs font-bold text-slate-700 uppercase tracking-wider">
+              {{ 'GOODS_RECEIPT.RECEIVED_BY_LABEL' | translate }} <span class="text-red-500">*</span>
+            </label>
+            <div class="relative">
+              <i class="fa fa-user pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input
+                type="text"
+                class="h-10 w-full rounded-lg border border-slate-200 bg-slate-100 pl-8 pr-3 text-sm font-bold text-slate-800 outline-none cursor-default"
+                [value]="receivedByName"
+                readonly
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Receipt Date & Dock Stage -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="mb-1.5 block text-xs font-bold text-slate-700 uppercase tracking-wider">
+              {{ 'GOODS_RECEIPT.RECEIPT_DATE_LABEL' | translate }} <span class="text-red-500">*</span>
+            </label>
+            <div class="relative">
+              <input
+                type="date"
+                [(ngModel)]="receiptDate"
+                name="receiptDate"
+                class="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold outline-none focus:border-slate-800 transition-colors text-slate-800"
+              />
+            </div>
+          </div>
+          <div>
+            <label class="mb-1.5 block text-xs font-bold text-slate-700 uppercase tracking-wider">{{ 'GOODS_RECEIPT.PRIMARY_DOCK_STAGE' | translate }}</label>
+            <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 h-10 text-xs font-bold px-3 rounded-lg flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              {{ dockStage }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Waybill, Telematics & Transit -->
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div class="border-b border-slate-200 px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+            <i class="fa fa-truck text-xs"></i>
+          </div>
+          <h3 class="text-base font-extrabold text-slate-900">{{ 'GOODS_RECEIPT.WAYBILL_TELEMATICS_TITLE' | translate }}</h3>
+        </div>
+        <span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md tracking-wider">{{ 'GOODS_RECEIPT.DOCK_VERIFIED' | translate }}</span>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Waybill / DN # -->
+          <div>
+            <label class="mb-1.5 flex justify-between text-xs font-bold text-slate-700 uppercase tracking-wider">
+              <span>{{ 'GOODS_RECEIPT.WAYBILL_DN_LABEL' | translate }} <span class="text-red-500">*</span></span>
+              <span class="text-[10px] font-bold text-emerald-600 tracking-wider">{{ 'GOODS_RECEIPT.CMR_VERIFIED' | translate }}</span>
+            </label>
+            <div class="flex h-10 overflow-hidden rounded-lg border border-slate-300 bg-white transition-all focus-within:border-slate-800">
+              <input
+                type="text"
+                [(ngModel)]="deliveryNoteNumber"
+                name="deliveryNoteNumber"
+                placeholder="e.g. DN-9988"
+                class="flex-1 bg-transparent px-3 text-sm font-bold text-slate-800 outline-none"
+              />
+              <button type="button" class="flex items-center border-l border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors">
+                <i class="fa fa-barcode mr-1.5 text-xs"></i> {{ 'GOODS_RECEIPT.SCAN' | translate }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Freight Carrier -->
+          <div>
+            <label class="mb-1.5 block text-xs font-bold text-slate-700 uppercase tracking-wider">{{ 'GOODS_RECEIPT.FREIGHT_CARRIER_LABEL' | translate }}</label>
+            <input
+              type="text"
+              [(ngModel)]="carrier"
+              name="carrier"
+              [placeholder]="'GOODS_RECEIPT.CARRIER_PLACEHOLDER' | translate"
+              class="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold outline-none focus:border-slate-800 transition-colors text-slate-800"
+            />
+          </div>
+        </div>
+
+        <!-- Inbound Notes -->
+        <div>
+          <label class="mb-1.5 flex justify-between text-xs font-bold text-slate-700 uppercase tracking-wider">
+            <span>{{ 'GOODS_RECEIPT.INBOUND_NOTES_LABEL' | translate }}</span>
+            <span class="text-[10px] text-slate-400">{{ 'GOODS_RECEIPT.MAX_500_CHARS' | translate }}</span>
+          </label>
+          <textarea
+            [(ngModel)]="notes"
+            name="notes"
+            rows="2"
+            [placeholder]="'GOODS_RECEIPT.INBOUND_NOTES_PLACEHOLDER' | translate"
+            class="w-full resize-none rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition-colors focus:border-slate-800 text-slate-800"
+          ></textarea>
+        </div>
+
+        <!-- Transit Telematics Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="mb-1 block text-[10px] font-bold text-slate-500 uppercase">{{ 'GOODS_RECEIPT.CONTAINER_NUMBER' | translate }}</label>
+            <input
+              type="text"
+              [(ngModel)]="containerNumber"
+              name="containerNumber"
+              class="h-8 w-full rounded border border-slate-200 bg-slate-50 px-2 text-xs font-bold text-slate-800 outline-none font-mono"
+            />
+          </div>
+          <div>
+            <label class="mb-1 block text-[10px] font-bold text-slate-500 uppercase">{{ 'GOODS_RECEIPT.SEAL_NUMBER' | translate }}</label>
+            <input
+              type="text"
+              [(ngModel)]="sealNumber"
+              name="sealNumber"
+              class="h-8 w-full rounded border border-slate-200 bg-slate-50 px-2 text-xs font-bold text-slate-800 outline-none font-mono"
+            />
+          </div>
+          <div>
+            <label class="mb-1 block text-[10px] font-bold text-slate-500 uppercase">{{ 'GOODS_RECEIPT.DRIVER_NAME' | translate }}</label>
+            <input
+              type="text"
+              [(ngModel)]="driverName"
+              name="driverName"
+              class="h-8 w-full rounded border border-slate-200 bg-slate-50 px-2 text-xs font-bold text-slate-800 outline-none"
+            />
+          </div>
+          <div>
+            <label class="mb-1 block text-[10px] font-bold text-slate-500 uppercase">{{ 'GOODS_RECEIPT.TEMPERATURE' | translate }}</label>
+            <div class="flex h-8 overflow-hidden rounded border border-slate-200 bg-slate-50">
+               <input
+                type="text"
+                [(ngModel)]="temperature"
+                name="temperature"
+                class="flex-1 bg-transparent px-2 text-xs font-bold text-slate-800 outline-none"
+               />
+               <span class="flex items-center bg-emerald-500 text-white font-bold text-[10px] px-2">{{ 'GOODS_RECEIPT.TEMP_OK' | translate }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ ADDITIONAL METADATA ACCORDION ═══════════════════════════════════ -->
+  <div class="rounded-xl border border-slate-200 bg-white custom-shadow transition-colors">
+    <div
+      (click)="toggleMetadata()"
+      class="px-5 py-3.5 flex items-center justify-between text-sm text-slate-900 font-bold cursor-pointer hover:bg-slate-50 transition-colors">
+      <div class="flex items-center gap-2.5">
+        <i class="fa fa-code text-slate-400 text-xs"></i>
+        <span>{{ 'GOODS_RECEIPT.TRANSPORT_METADATA_ACCORDION' | translate }}</span>
+        <span class="text-[10px] bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded-md ml-2 border border-slate-200">
+          {{ 'GOODS_RECEIPT.DOCK_TELEMATICS_ACTIVE' | translate }}
+        </span>
+      </div>
+      <i class="fa text-slate-400 text-xs transition-transform" [ngClass]="isMetadataExpanded ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+    </div>
+
+    @if (isMetadataExpanded) {
+      <div class="p-5 border-t border-slate-100 bg-slate-50/50">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <div>
+            <span class="text-slate-500 font-bold block mb-1">{{ 'GOODS_RECEIPT.ORGANIZATION_ID' | translate }}</span>
+            <span class="font-mono font-bold text-slate-800">{{ organizationId }}</span>
+          </div>
+          <div>
+            <span class="text-slate-500 font-bold block mb-1">{{ 'GOODS_RECEIPT.STORE_ID' | translate }}</span>
+            <span class="font-mono font-bold text-slate-800">{{ storeId }} ({{ storeName }})</span>
+          </div>
+          <div>
+            <span class="text-slate-500 font-bold block mb-1">{{ 'GOODS_RECEIPT.RECEIVED_BY_USER_ID' | translate }}</span>
+            <span class="font-mono font-bold text-slate-800">{{ receivedById }}</span>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- ═══ RECEIPT LEDGER LINES TABLE ═══════════════════════════════════════ -->
+  <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm mb-6">
+    <!-- Ledger Header Actions -->
+    <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4 bg-slate-50/75">
+      <div class="flex items-center gap-3 flex-wrap">
+        <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+          <i class="fa fa-list-alt text-xs"></i>
+        </div>
+        <h3 class="text-base font-extrabold text-slate-900 mr-2">{{ 'GOODS_RECEIPT.PO_ALLOCATED_LINES' | translate:{ count: items.length } }}</h3>
+        
+        <button
+          type="button"
+          (click)="autoFillFromPo()"
+          class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 shadow-xs">
+          <i class="fa fa-rotate-right text-emerald-600"></i> {{ 'GOODS_RECEIPT.RESET_TO_PO_QTY' | translate }}
+        </button>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="relative">
+          <i class="fa fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input
+            type="text"
+            [(ngModel)]="lineSearchTerm"
+            [placeholder]="'GOODS_RECEIPT.FILTER_LINES_PLACEHOLDER' | translate"
+            class="h-8 w-56 rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs outline-none transition-colors focus:border-slate-800 shadow-sm"
+          />
+        </div>
+        <button
+          type="button"
+          (click)="clearAllLines()"
+          class="text-xs text-slate-400 font-semibold hover:text-red-600 transition-colors">
+          {{ 'GOODS_RECEIPT.CLEAR_ALL' | translate }}
+        </button>
+      </div>
+    </div>
+    
+    <!-- Table Layout -->
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm whitespace-nowrap">
+        <thead class="bg-slate-100 text-[10px] font-extrabold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+          <tr>
+            <th class="px-4 py-3">{{ 'GOODS_RECEIPT.TH_PRODUCT' | translate }}</th>
+            <th class="px-4 py-3">{{ 'GOODS_RECEIPT.TH_STORAGE_LOCATION' | translate }}</th>
+            <th class="px-4 py-3 text-center">{{ 'GOODS_RECEIPT.TH_UOM' | translate }}</th>
+            <th class="px-4 py-3 text-right">{{ 'GOODS_RECEIPT.TH_PO_QTY' | translate }}</th>
+            <th class="px-4 py-3 text-right text-slate-900">{{ 'GOODS_RECEIPT.TH_QTY_RECV' | translate }}</th>
+            <th class="px-4 py-3 text-right text-red-600">{{ 'GOODS_RECEIPT.TH_QTY_REJ' | translate }}</th>
+            <th class="px-4 py-3 text-right">{{ 'GOODS_RECEIPT.TH_LINE_TOTAL' | translate }}</th>
+            <th class="px-4 py-3">{{ 'GOODS_RECEIPT.TH_BATCH_EXPIRY' | translate }}</th>
+            <th class="px-4 py-3 text-center">{{ 'GOODS_RECEIPT.TH_ACTIONS' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          
+          @for (item of filteredItems; track (item.purchase_order_line_id || $index)) {
+            <tr class="hover:bg-slate-50/80 transition-colors" [ngClass]="item.quantity_rejected > 0 ? 'bg-red-50/20' : ''">
+              <!-- Line / Product -->
+              <td class="px-4 py-3">
+                <div class="flex items-center gap-3">
+                  <span class="text-[10px] bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded border border-slate-200">
+                    L{{ item.line_number < 10 ? '0' + item.line_number : item.line_number }}
+                  </span>
+                  <div>
+                    <p class="font-bold text-slate-900">{{ item.product_name }}</p>
+                    <p class="text-[11px] text-slate-500 font-medium mt-0.5">
+                      {{ item.product_sku }}
+                      @if (item.variant_name) {
+                        <span class="text-slate-500 ml-1">• {{ item.variant_name }}</span>
+                      }
+                    </p>
+                  </div>
+                </div>
+              </td>
+
+              <!-- Storage Location Selection -->
+              <td class="px-4 py-3">
+                <select
+                  [(ngModel)]="item.storage_location_id"
+                  class="h-8 w-48 rounded border border-slate-300 bg-white px-2 text-xs font-semibold outline-none focus:border-slate-800 text-slate-800 shadow-sm">
+                  @for (loc of storageLocations; track loc.id) {
+                    <option [ngValue]="loc.id">{{ loc.name || loc.code }}</option>
+                  }
+                </select>
+              </td>
+
+              <!-- UOM -->
+              <td class="px-4 py-3 text-center">
+                <span class="bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[10px] px-2 py-1 rounded">
+                  {{ item.uom_name }}
+                </span>
+              </td>
+
+              <!-- PO Quantity -->
+              <td class="px-4 py-3 text-right text-slate-500 font-semibold">
+                {{ item.po_quantity | number:'1.0-2' }}
+              </td>
+
+              <!-- Quantity Received (Editable) -->
+              <td class="px-4 py-3 text-right">
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  [(ngModel)]="item.quantity_received"
+                  (ngModelChange)="onQuantityReceivedChange(item)"
+                  class="h-8 w-24 rounded border-2 border-slate-400 bg-white px-2 text-xs font-bold text-right outline-none shadow-sm text-slate-900 focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
+                />
+              </td>
+
+              <!-- Quantity Rejected (Editable) -->
+              <td class="px-4 py-3 text-right">
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  [(ngModel)]="item.quantity_rejected"
+                  (ngModelChange)="onQuantityRejectedChange(item)"
+                  [ngClass]="item.quantity_rejected > 0 ? 'border-2 border-red-500 bg-red-50 text-red-700' : 'border border-slate-200 bg-slate-50 text-slate-400'"
+                  class="h-8 w-20 rounded px-2 text-xs font-bold text-right outline-none"
+                />
+              </td>
+
+              <!-- Line Total -->
+              <td class="px-4 py-3 text-right">
+                <p class="font-extrabold text-slate-900">{{ item.line_total | number:'1.2-2' }} SAR</p>
+                <p class="text-[10px] text-slate-400 font-medium">{{ item.unit_cost | number:'1.2-2' }} SAR / unit</p>
+              </td>
+
+              <!-- Lot/Batch & Expiry -->
+              <td class="px-4 py-3">
+                <div class="flex flex-col gap-1 w-36">
+                  <input
+                    type="text"
+                    [(ngModel)]="item.batch_number"
+                    [placeholder]="'GOODS_RECEIPT.BATCH_PLACEHOLDER' | translate"
+                    class="h-7 rounded border border-slate-200 bg-white px-2 text-[10px] uppercase font-mono outline-none focus:border-slate-800"
+                  />
+                  @if (item.quantity_rejected > 0) {
+                    <input
+                      type="text"
+                      [(ngModel)]="item.rejection_reason"
+                      [placeholder]="'GOODS_RECEIPT.REJECTION_REASON_PLACEHOLDER' | translate"
+                      class="h-7 rounded border border-red-300 bg-red-50 text-red-700 px-2 text-[10px] outline-none font-medium"
+                    />
+                  }
+                </div>
+              </td>
+
+              <!-- Actions -->
+              <td class="px-4 py-3 text-center">
+                <button
+                  type="button"
+                  (click)="removeLine($index)"
+                  class="text-slate-400 hover:text-red-600 transition-colors p-1"
+                  [title]="'GOODS_RECEIPT.REMOVE_LINE' | translate">
+                  <i class="fa fa-trash text-sm"></i>
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="9" class="text-center py-10 text-slate-400">
+                <i class="fa fa-box-open text-4xl text-slate-300 mb-2 block"></i>
+                <p class="text-sm font-semibold text-slate-600">{{ 'GOODS_RECEIPT.NO_LINES_LOADED' | translate }}</p>
+                <p class="text-xs text-slate-400 mt-1">{{ 'GOODS_RECEIPT.NO_LINES_LOADED_DESC' | translate }}</p>
+              </td>
+            </tr>
+          }
+          
+        </tbody>
+      </table>
+    </div>
+    
+    <!-- Table Footer Stats -->
+    <div class="bg-slate-100 border-t border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between text-xs font-semibold text-slate-600">
+      <div class="flex items-center gap-4">
+        <span>{{ 'GOODS_RECEIPT.DISPLAYING_LINE_RECORDS' | translate:{ count: items.length } }}</span>
+        <span class="text-slate-300 border-r h-3"></span>
+        <span>{{ 'GOODS_RECEIPT.ACCEPTED_LABEL' | translate }} <strong class="text-emerald-700">{{ totalAcceptedQty | number:'1.0-2' }}</strong> {{ 'GOODS_RECEIPT.UNITS' | translate }}</span>
+        <span class="text-slate-300 border-r h-3"></span>
+        <span>{{ 'GOODS_RECEIPT.REJECTED_LABEL' | translate }} <strong class="text-red-700">{{ totalRejectedQty | number:'1.0-2' }}</strong> {{ 'GOODS_RECEIPT.UNITS' | translate }}</span>
+      </div>
+      <div class="flex items-center gap-1.5 text-emerald-700 font-bold">
+        <i class="fa fa-shield-halved"></i>
+        {{ 'GOODS_RECEIPT.STORAGE_VALUATION_READY' | translate }}
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ BOTTOM ACTION BAR & PRE-POSTING CHECKPOINTS ═══════════════════════ -->
+  <div class="flex flex-col gap-5">
+    
+    <!-- Checkpoints -->
+    <div class="flex flex-wrap items-center gap-3 border-b border-slate-200 pb-4">
+      <span class="text-xs font-bold text-slate-500 uppercase tracking-wider mr-2">
+        <i class="fa fa-tasks mr-1.5"></i>{{ 'GOODS_RECEIPT.PRE_POSTING_CHECKPOINTS' | translate }}
+      </span>
+      <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-md text-[10px] font-bold flex items-center gap-1.5">
+        <i class="fa fa-check text-emerald-600"></i> {{ items.length > 0 ? ('GOODS_RECEIPT.PO_LINES_ACCOUNTED' | translate) : ('GOODS_RECEIPT.NO_LINES' | translate) }}
+      </span>
+      <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-md text-[10px] font-bold flex items-center gap-1.5">
+        <i class="fa fa-check text-emerald-600"></i> {{ 'GOODS_RECEIPT.STORAGE_LOCATIONS_ASSIGNED' | translate }}
+      </span>
+      @if (hasRejectedItems) {
+        <span class="bg-red-50 text-red-700 border border-red-200 px-2.5 py-1 rounded-md text-[10px] font-bold flex items-center gap-1.5">
+          <i class="fa fa-triangle-exclamation"></i> {{ 'GOODS_RECEIPT.QA_REJECTION_LOGGED' | translate }}
+        </span>
+      } @else {
+        <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-md text-[10px] font-bold flex items-center gap-1.5">
+          <i class="fa fa-check text-emerald-600"></i> {{ 'GOODS_RECEIPT.ZERO_DEFECTS' | translate }}
+        </span>
+      }
+    </div>
+    
+    <!-- Bottom Buttons -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          (click)="cancel()"
+          class="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-50 shadow-sm">
+          {{ 'GOODS_RECEIPT.CANCEL' | translate }}
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          (click)="createGoodsReceipt('draft')"
+          [disabled]="isSaving"
+          class="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 shadow-xs disabled:opacity-50">
+          <i class="fa fa-save"></i>
+          {{ 'GOODS_RECEIPT.SAVE_DRAFT' | translate }}
+        </button>
+
+        <button
+          type="button"
+          (click)="createGoodsReceipt('confirmed')"
+          [disabled]="isSaving"
+          class="inline-flex h-11 min-w-[240px] items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 text-sm font-bold text-white shadow-sm hover:bg-slate-800 transition-all disabled:opacity-50 cursor-pointer">
+          <i class="fa" [ngClass]="isSaving ? 'fa-spinner fa-spin' : 'fa-circle-check'"></i>
+          <span>{{ isSaving ? ('GOODS_RECEIPT.SUBMITTING_RECEIPT' | translate) : ('GOODS_RECEIPT.CONFIRM_POST_GRN' | translate) }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+</section>

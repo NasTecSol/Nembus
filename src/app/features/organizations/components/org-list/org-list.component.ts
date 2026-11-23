@@ -5,11 +5,13 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Router } from '@angular/router';
 import { OrganizationService, Organization } from '../../../../core/services/organization.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { PageHeaderComponent } from '../../../../shared/page-header/page-header.component';
+import { ModuleSubNavComponent } from '../../../../shared/module-sub-nav/module-sub-nav.component';
 
 @Component({
   selector: 'app-org-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, PageHeaderComponent, ModuleSubNavComponent],
   templateUrl: './org-list.component.html'
 })
 export class OrgListComponent implements OnInit {
@@ -22,6 +24,7 @@ export class OrgListComponent implements OnInit {
   searchQuery: string = '';
   filterStatus: string = 'all';
   actionMenuOpen: number | null = null;
+  updatingZatcaOrgIds = new Set<number>();
 
   constructor(
     private router: Router,
@@ -140,5 +143,41 @@ deleteOrganization(org: Organization): void {
       'Oct-Sep': 'October - September'
     };
     return variant ? variants[variant] || variant : 'Default';
+  }
+
+  isZatcaEnabled(org: Organization): boolean {
+    return !!org.metadata?.zatca?.enabled;
+  }
+
+  isZatcaUpdating(id: number): boolean {
+    return this.updatingZatcaOrgIds.has(id);
+  }
+
+  toggleZatca(org: Organization): void {
+    if (!org.id || this.isZatcaUpdating(org.id)) return;
+
+    const currentStatus = this.isZatcaEnabled(org);
+    const newStatus = !currentStatus;
+
+    this.updatingZatcaOrgIds.add(org.id);
+
+    this.organizationService.updateZatcaConfig(org.id, { enabled: newStatus }).subscribe({
+      next: () => {
+        if (!org.metadata) {
+          org.metadata = {};
+        }
+        if (!org.metadata.zatca) {
+          org.metadata.zatca = {};
+        }
+        org.metadata.zatca.enabled = newStatus;
+        this.updatingZatcaOrgIds.delete(org.id!);
+        this.toasty.success(`ZATCA ${newStatus ? 'enabled' : 'disabled'} for ${org.name}`);
+      },
+      error: (error) => {
+        console.error('Failed to update ZATCA configuration:', error);
+        this.updatingZatcaOrgIds.delete(org.id!);
+        this.toasty.error(error?.error?.message || 'Failed to update ZATCA configuration');
+      }
+    });
   }
 }

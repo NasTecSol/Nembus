@@ -4,7 +4,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
-import { Subscription } from 'rxjs';
+import { Subscription, firstValueFrom } from 'rxjs';
 import { StoreService, StoreData } from '../../../../core/services/store.service';
 import { PosTerminalService, PosTerminal } from '../../../../core/services/pos-terminal.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
@@ -59,6 +59,14 @@ export class TerminalListComponent implements OnInit, OnDestroy {
   public editIsActive: boolean = true;
   public editPaymentOptions: DynamicPaymentOption[] = [];
   public isUpdating: boolean = false;
+
+  // Assign Cashier Modal State
+  public assigningTerminal: PosTerminal | null = null;
+  public storeCashiers: any[] = [];
+  public selectedCashierIds: number[] = [];
+  public initialSelectedCashierIds: number[] = [];
+  public isAssigning: boolean = false;
+  public isLoadingCashiers: boolean = false;
 
   private storeSub: Subscription | null = null;
 
@@ -382,5 +390,88 @@ export class TerminalListComponent implements OnInit, OnDestroy {
       day: 'numeric',
       year: 'numeric'
     });
+  }
+
+  // --- Assign Cashiers ---
+
+  async openAssignCashiers(terminal: PosTerminal, event?: Event): Promise<void> {
+    if (event) event.stopPropagation();
+    this.assigningTerminal = terminal;
+    this.selectedCashierIds = [];
+    
+    // Parse metadata to get existing assigned cashiers if stored there
+    if (terminal.metadata) {
+       let meta: any = terminal.metadata;
+       if (typeof meta === 'string') {
+         try { meta = JSON.parse(meta); } catch(e){}
+       }
+       if (meta && Array.isArray(meta.cashier_ids)) {
+         this.selectedCashierIds = [...meta.cashier_ids];
+       } else if (meta && Array.isArray(meta.assigned_cashier_ids)) {
+         this.selectedCashierIds = [...meta.assigned_cashier_ids];
+       }
+    }
+    this.initialSelectedCashierIds = [...this.selectedCashierIds];
+
+    this.isLoadingCashiers = true;
+    try {
+      const url = `${environment.baseUrl}/api/cashiers/store/${terminal.store_id}`;
+      const response: any = await firstValueFrom(this.http.get(url));
+      let data: any[] = [];
+      if (Array.isArray(response)) data = response;
+      else if (response && response.data && Array.isArray(response.data)) data = response.data;
+      
+      this.storeCashiers = data;
+    } catch (e) {
+      this.toastyService.error('Failed to load cashiers for store.');
+      this.storeCashiers = [];
+    } finally {
+      this.isLoadingCashiers = false;
+    }
+  }
+
+  closeAssignCashiersModal(): void {
+    this.assigningTerminal = null;
+  }
+
+  navigateToCreateCashier(): void {
+    this.closeAssignCashiersModal();
+    this.router.navigate(['/cashiers/new']);
+  }
+
+  toggleCashierSelection(cashierId: number): void {
+    const idx = this.selectedCashierIds.indexOf(cashierId);
+    if (idx > -1) {
+      this.selectedCashierIds.splice(idx, 1);
+    } else {
+      this.selectedCashierIds.push(cashierId);
+    }
+  }
+
+  async saveAssignedCashiers(): Promise<void> {
+    if (!this.assigningTerminal) return;
+    this.isAssigning = true;
+    try {
+      const terminalId = this.assigningTerminal.id;
+      
+      const toUnassign = this.initialSelectedCashierIds.filter(id => !this.selectedCashierIds.includes(id));
+
+      if (this.selectedCashierIds.length > 0) {
+        await this.posTerminalService.assignCashiers(terminalId, this.selectedCashierIds);
+      }
+
+      for (const unassignId of toUnassign) {
+        await this.posTerminalService.unassignCashier(terminalId, unassignId);
+      }
+
+      this.toastyService.success('Cashier assignments updated successfully.');
+      this.closeAssignCashiersModal();
+      this.loadTerminals(); // Reload to refresh metadata
+    } catch (e) {
+      console.error('Error updating cashier assignments:', e);
+      this.toastyService.error('Failed to update cashier assignments.');
+    } finally {
+      this.isAssigning = false;
+    }
   }
 }

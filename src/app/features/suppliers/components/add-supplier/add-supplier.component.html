@@ -1,188 +1,1168 @@
-<section class="mb-5">
-  <div class="container px-3 py-1">
-    <div class="mb-3 flex items-center gap-3">
-      <div>
-        <button (click)="goBack()">
-          <i class="fa fa-circle-chevron-left btn-back"></i>
-        </button>
+<section class="animate-fade-in space-y-6 px-2 md:px-6 pb-10">
+  <!-- ═══ PAGE HEADER ════════════════════════════════════════════════════ -->
+  <div class="flex flex-col flex-wrap mt-1 justify-between">
+    <h2>
+      {{ "BUSINESS_PARTNER.CREATE_NEW_BUSINESS_PARTNER" | translate }}
+    </h2>
+    <p class="text-sm text-secondary-normal">
+      {{ "BUSINESS_PARTNER.ONBOARD_DESCRIPTION" | translate }}
+    </p>
+  </div>
+
+  <!-- ═══ STEPPER INDICATOR ══════════════════════════════════════════════ -->
+  <div
+    class="overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow"
+  >
+    <div class="flex items-center px-5 py-4">
+      <div class="flex flex-1 items-center justify-center">
+        <!-- Step 1 -->
+        <div class="flex items-center cursor-pointer group" (click)="goToStep(1)">
+          <div
+            class="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold transition-colors border-2"
+            [ngClass]="
+              currentStep > 1
+                ? 'bg-[var(--app-color-selectedobj)] border-[var(--app-color-selectedobj)] text-white'
+                : currentStep === 1
+                  ? 'border-[var(--app-color-selectedobj)] text-[var(--app-color-selectedobj)] bg-white'
+                  : 'bg-gray-light3 border-gray-light3 text-gray'
+            "
+          >
+            <i *ngIf="currentStep > 1" class="fa fa-check"></i>
+            <span *ngIf="currentStep <= 1">1</span>
+          </div>
+          <span
+            class="ml-2 text-sm font-semibold transition-colors"
+            [ngClass]="
+              currentStep === 1
+                ? 'text-[var(--app-color-selectedobj)]'
+                : 'text-dark-bold'
+            "
+            >{{ "BUSINESS_PARTNER.BASIC_INFO_STEP" | translate }}</span
+          >
+        </div>
+        <div
+          class="h-px w-16 mx-4 transition-colors"
+          [ngClass]="currentStep > 1 ? 'bg-[var(--app-color-selectedobj)]' : 'bg-white-light'"
+        ></div>
+
+        <!-- Step 2 -->
+        <div class="flex items-center cursor-pointer group" (click)="goToStep(2)">
+          <div
+            class="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold transition-colors border-2"
+            [ngClass]="
+              currentStep > 2
+                ? 'bg-[var(--app-color-selectedobj)] border-[var(--app-color-selectedobj)] text-white'
+                : currentStep === 2
+                  ? 'border-[var(--app-color-selectedobj)] text-[var(--app-color-selectedobj)] bg-white'
+                  : 'bg-gray-light3 border-gray-light3 text-gray group-hover:border-[var(--app-color-selectedobj)] group-hover:text-[var(--app-color-selectedobj)]'
+            "
+          >
+            <i *ngIf="currentStep > 2" class="fa fa-check"></i>
+            <span *ngIf="currentStep <= 2">2</span>
+          </div>
+          <span
+            class="ml-2 text-sm font-semibold transition-colors"
+            [ngClass]="
+              currentStep === 2
+                ? 'text-[var(--app-color-selectedobj)]'
+                : currentStep > 2 ? 'text-dark-bold' : 'text-gray group-hover:text-dark-bold'
+            "
+            >{{ "BUSINESS_PARTNER.CONTACT_ADDRESSES_STEP" | translate }}</span
+          >
+        </div>
+        <div
+          class="h-px w-16 mx-4 transition-colors"
+          [ngClass]="currentStep > 2 ? 'bg-[var(--app-color-selectedobj)]' : 'bg-white-light'"
+        ></div>
+
+        <!-- Step 3 -->
+        <div
+          class="flex items-center cursor-pointer group"
+          (click)="goToStep(3)"
+        >
+          <div
+            class="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold transition-colors border-2"
+            [ngClass]="
+              currentStep === 3
+                ? 'border-[var(--app-color-selectedobj)] text-[var(--app-color-selectedobj)] bg-white'
+                : partnerId
+                  ? 'bg-gray-light3 border-gray-light3 text-gray group-hover:border-[var(--app-color-selectedobj)] group-hover:text-[var(--app-color-selectedobj)]'
+                  : 'bg-gray-light3 border-gray-light3 text-gray'
+            "
+          >
+            <i *ngIf="!partnerId && currentStep !== 3" class="fa fa-lock text-xs"></i>
+            <span *ngIf="partnerId || currentStep === 3">3</span>
+          </div>
+          <span
+            class="ml-2 text-sm font-semibold transition-colors"
+            [ngClass]="
+              currentStep === 3
+                ? 'text-[var(--app-color-selectedobj)]'
+                : partnerId ? 'text-gray group-hover:text-dark-bold' : 'text-gray'
+            "
+            >{{ "BUSINESS_PARTNER.PRICE_CONTRACTS_STEP" | translate }}</span
+          >
+        </div>
       </div>
-      <h2 translate>SUPPLIERS.ADD_NEW_SUPPLIER</h2>
+    </div>
+  </div>
+
+  <!-- ═══ STEP 1: BASIC & FINANCIAL INFORMATION ═══════════════════════════ -->
+  <div *ngIf="currentStep === 1" class="space-y-6">
+    <div
+      class="animate-fade-in overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow"
+    >
+      <div class="border-b border-white-light px-5 py-4">
+        <div class="flex items-center gap-2">
+          <div
+            class="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--app-color-selectedobj)]/10 text-[var(--app-color-selectedobj)]"
+          >
+            <i class="fa fa-info-circle text-xs"></i>
+          </div>
+          <h3 class="text-dark-bold-lg">
+            {{ "BUSINESS_PARTNER.BASIC_INFORMATION" | translate }}
+          </h3>
+        </div>
+      </div>
+
+      <div class="p-5">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <!-- Partner Name -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.PARTNER_NAME" | translate }}
+              <span class="text-red-crimson">*</span>
+            </label>
+            <input
+              type="text"
+              name="partnerName"
+              [(ngModel)]="partnerName"
+              [placeholder]="
+                'BUSINESS_PARTNER.PARTNER_NAME_PLACEHOLDER' | translate
+              "
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+              [ngClass]="{ 'border-red-400': errors.partnerName }"
+            />
+            <p *ngIf="errors.partnerName" class="mt-1 text-xs text-red-crimson">
+              {{ errors.partnerName | translate }}
+            </p>
+          </div>
+
+          <!-- Organization ID -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.ORGANIZATION_ID" | translate }}
+            </label>
+            <input
+              type="text"
+              name="orgId"
+              [(ngModel)]="orgId"
+              disabled
+              class="h-10 w-full rounded-lg border border-white-light bg-gray-light3 px-3 text-sm text-dark-bold cursor-not-allowed outline-none"
+            />
+          </div>
+
+          <!-- Partner Role -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.PARTNER_ROLE" | translate }}
+              <span class="text-red-crimson">*</span>
+            </label>
+            <select
+              name="partnerRole"
+              [(ngModel)]="partnerRole"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+              [ngClass]="{ 'border-red-400': errors.partnerRole }"
+            >
+              <option value="" disabled>
+                {{ "BUSINESS_PARTNER.SELECT_ROLE" | translate }}
+              </option>
+              <option *ngFor="let role of availableRoles" [value]="role">
+                {{ "BUSINESS_PARTNER." + role | translate }}
+              </option>
+            </select>
+            <p *ngIf="errors.partnerRole" class="mt-1 text-xs text-red-crimson">
+              {{ errors.partnerRole | translate }}
+            </p>
+          </div>
+
+          <!-- Code -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.CODE" | translate }}
+              <span class="text-red-crimson">*</span>
+            </label>
+            <input
+              type="text"
+              name="code"
+              [(ngModel)]="code"
+              [placeholder]="'BUSINESS_PARTNER.CODE_PLACEHOLDER' | translate"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+              [ngClass]="{ 'border-red-400': errors.code }"
+            />
+            <p *ngIf="errors.code" class="mt-1 text-xs text-red-crimson">
+              {{ (errors.code.startsWith('BUSINESS_PARTNER.') ? (errors.code | translate) : errors.code) }}
+            </p>
+          </div>
+
+          <!-- Tax ID -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.TAX_ID" | translate }}
+            </label>
+            <div class="relative">
+              <i
+                class="fa fa-id-card pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs"
+              ></i>
+              <input
+                type="text"
+                name="taxId"
+                [(ngModel)]="taxId"
+                [placeholder]="'BUSINESS_PARTNER.OPTIONAL' | translate"
+                class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] pl-8 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+              />
+            </div>
+          </div>
+
+          <!-- Sales Representative -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.ASSIGNED_SALES_REP" | translate }}
+            </label>
+            <select
+              name="salesRepUserId"
+              [(ngModel)]="salesRepUserId"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            >
+              <option [ngValue]="null">
+                {{ "BUSINESS_PARTNER.SELECT_SALES_REP" | translate }}
+              </option>
+              <option *ngFor="let user of usersList" [ngValue]="user.id">
+                {{ user.name }}
+              </option>
+            </select>
+          </div>
+        </div>
+      </div>
     </div>
 
+    <!-- Financial Details -->
     <div
-      class="dashboard-card custom-shadow border-white-light mb-3 flex min-h-screen flex-col justify-between px-5 py-3"
+      class="animate-fade-in overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow"
     >
-      <form>
-        <!-- Row 1 -->
-        <div class="form-row">
-          <div class="form-group">
-            <label translate>SUPPLIERS.FIRST_NAME</label>
-            <input
-              class="input border-white-light"
-              type="text"
-              placeholder="{{ 'SUPPLIERS.ENTER' | translate }}"
-              required
-            />
+      <div class="border-b border-white-light px-5 py-4">
+        <div class="flex items-center gap-2">
+          <div
+            class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#fef3f2] text-red-crimson"
+          >
+            <i class="fa fa-money text-xs"></i>
           </div>
-          <div class="form-group">
-            <label translate>SUPPLIERS.SURNAME</label>
-            <input
-              class="input border-white-light"
-              type="text"
-              placeholder="{{ 'SUPPLIERS.ENTER' | translate }}"
-              required
-            />
+          <h3 class="text-dark-bold-lg">
+            {{ "BUSINESS_PARTNER.FINANCIAL_DETAILS" | translate }}
+          </h3>
+        </div>
+      </div>
+
+      <div class="p-5">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <!-- Base Currency -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.BASE_CURRENCY" | translate }}
+            </label>
+            <select
+              name="baseCurrency"
+              [(ngModel)]="baseCurrency"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+              [ngClass]="{ 'border-red-400': errors.baseCurrency }"
+            >
+              <option [value]="currencyCode">
+                {{ currencyCode }}
+              </option>
+            </select>
+            <p *ngIf="errors.baseCurrency" class="mt-1 text-xs text-red-crimson">
+              {{ errors.baseCurrency | translate }}
+            </p>
           </div>
-          <div class="form-group">
-            <label translate>SUPPLIERS.EMAIL</label>
-            <input
-              class="input border-white-light"
-              type="email"
-              placeholder="{{ 'SUPPLIERS.EMAIL_PLACEHOLDER' | translate }}"
-              required
-            />
+
+          <!-- Credit Limit -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.CREDIT_LIMIT" | translate }}
+            </label>
+            <div
+              class="flex h-10 overflow-hidden rounded-lg border border-white-light bg-[#f9fafb] transition-all focus-within:border-[var(--app-color-selectedobj)] focus-within:bg-white"
+            >
+              <span
+                class="flex items-center border-r border-white-light bg-gray-light3 px-3 text-sm text-slate-gray"
+                >{{ currencyCode }}</span
+              >
+              <input
+                type="number"
+                name="creditLimit"
+                [(ngModel)]="creditLimit"
+                placeholder="0.00"
+                class="flex-1 bg-transparent px-3 text-sm outline-none"
+              />
+            </div>
+          </div>
+
+          <!-- Payment Terms -->
+          <div class="form-group mt-0">
+            <label class="mb-1.5 block text-sm">
+              {{ "BUSINESS_PARTNER.PAYMENT_TERMS" | translate }}
+            </label>
+            <select
+              name="paymentTermsId"
+              [(ngModel)]="paymentTermsId"
+              (ngModelChange)="onPaymentTermChange($event)"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            >
+              <option [ngValue]="null">
+                {{ "BUSINESS_PARTNER.SELECT_PAYMENT_TERMS" | translate }}
+              </option>
+              <option *ngFor="let term of paymentTermsList" [ngValue]="term.id">
+                {{ term.name }} ({{ term.code }})
+              </option>
+              <option disabled>────────────────────</option>
+              <option [ngValue]="'add_new'">
+                {{ "BUSINESS_PARTNER.ADD_PAYMENT_TERM_OPTION" | translate }}
+              </option>
+            </select>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
 
-        <!-- Row 2 -->
-        <div class="form-row">
-          <div class="form-group">
-            <label translate>SUPPLIERS.PHONE_NUMBER</label>
-            <div
-              class="border-white-light mt-2 flex items-center rounded border"
-            >
-              <select
-                class="border-white-light block bg-white px-2 py-2 outline-none"
+  <!-- ═══ STEP 2: CONTACT & ADDRESSES ══════════════════════════════════════ -->
+  <div
+    *ngIf="currentStep === 2"
+    class="animate-fade-in overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow"
+  >
+    <div class="border-b border-white-light px-5 py-4">
+      <div class="flex items-center gap-2">
+        <div
+          class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-light text-blue"
+        >
+          <i class="fa fa-address-book text-xs"></i>
+        </div>
+        <h3 class="text-dark-bold-lg">
+          2. {{ "BUSINESS_PARTNER.CONTACT_ADDRESSES" | translate }}
+        </h3>
+      </div>
+    </div>
+
+    <div class="p-5 space-y-6">
+      <!-- Primary Contact -->
+      <div>
+        <h4 class="mb-3 text-sm font-bold text-dark-bold">
+          {{ "BUSINESS_PARTNER.PRIMARY_CONTACT" | translate }}
+        </h4>
+        <div class="rounded-xl border border-white-light bg-[#fcfcfd] p-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm"
+                >{{ "BUSINESS_PARTNER.FIRST_NAME" | translate }}
+                <span class="text-red-crimson">*</span></label
               >
-                <option
-                  *ngFor="let country of countries"
-                  [value]="country.dial_code"
+              <input
+                type="text"
+                name="firstName"
+                [(ngModel)]="firstName"
+                [placeholder]="'BUSINESS_PARTNER.FIRST_NAME_PLACEHOLDER' | translate"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+                [ngClass]="{ 'border-red-400': errors.firstName }"
+              />
+              <p *ngIf="errors.firstName" class="mt-1 text-xs text-red-crimson">
+                {{ errors.firstName | translate }}
+              </p>
+            </div>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm">{{
+                "BUSINESS_PARTNER.LAST_NAME" | translate
+              }}</label>
+              <input
+                type="text"
+                name="lastName"
+                [(ngModel)]="lastName"
+                [placeholder]="'BUSINESS_PARTNER.LAST_NAME_PLACEHOLDER' | translate"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+              />
+            </div>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm">{{
+                "BUSINESS_PARTNER.EMAIL" | translate
+              }}</label>
+              <div class="relative">
+                <i
+                  class="fa fa-envelope pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs"
+                ></i>
+                <input
+                  type="email"
+                  name="email"
+                  [(ngModel)]="email"
+                  placeholder="jane.doe@example.com"
+                  class="h-10 w-full rounded-lg border border-white-light bg-white pl-8 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+                />
+              </div>
+            </div>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm"
+                >{{ "BUSINESS_PARTNER.PHONE" | translate }}
+                </label
+              >
+              <div
+                class="flex h-10 overflow-hidden rounded-lg border border-white-light bg-white transition-all focus-within:border-[var(--app-color-selectedobj)]"
+                [ngClass]="{ 'border-red-400': errors.phone }"
+              >
+                <select
+                  name="dialCode"
+                  [(ngModel)]="selectedDialCode"
+                  class="w-24 border-r border-white-light bg-transparent px-3 text-sm outline-none"
                 >
-                  {{ country.flag }} &nbsp; {{ country.code }}
+                  <option
+                    *ngFor="let country of countries"
+                    [value]="country.dial_code"
+                  >
+                    {{ country.flag }} {{ country.code }}
+                  </option>
+                </select>
+                <div class="flex items-center px-3 text-sm text-slate-gray">
+                  {{ selectedDialCode }}
+                </div>
+                <input
+                  type="number"
+                  name="phone"
+                  [(ngModel)]="phone"
+                  [placeholder]="'BUSINESS_PARTNER.PHONE_PLACEHOLDER' | translate"
+                  class="flex-1 bg-transparent px-3 text-sm outline-none"
+                />
+              </div>
+              <p *ngIf="errors.phone" class="mt-1 text-xs text-red-crimson">
+                {{ errors.phone | translate }}
+              </p>
+            </div>
+            <div class="form-group mt-0 md:col-span-2 lg:col-span-2">
+              <label class="mb-1.5 block text-sm">{{
+                "BUSINESS_PARTNER.POSITION" | translate
+              }}</label>
+              <input
+                type="text"
+                name="position"
+                [(ngModel)]="position"
+                [placeholder]="'BUSINESS_PARTNER.POSITION_PLACEHOLDER' | translate"
+                class="h-10 w-full lg:w-1/2 rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+              />
+            </div>
+          </div>
+          <div class="mt-4 flex items-center gap-3">
+            <button
+              type="button"
+              (click)="isPrimaryContact = !isPrimaryContact"
+              class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-200 focus:outline-none"
+              [ngClass]="
+                isPrimaryContact
+                  ? 'bg-[var(--app-color-selectedobj)]'
+                  : 'bg-gray-300'
+              "
+            >
+              <span
+                class="inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200"
+                [ngClass]="
+                  isPrimaryContact ? 'translate-x-4' : 'translate-x-0.5'
+                "
+              ></span>
+            </button>
+            <label
+              class="text-sm font-semibold text-dark-bold cursor-pointer"
+              (click)="isPrimaryContact = !isPrimaryContact"
+              >{{ "BUSINESS_PARTNER.SET_AS_PRIMARY" | translate }}</label
+            >
+          </div>
+        </div>
+      </div>
+
+      <!-- Address Details -->
+      <div>
+        <h4 class="mb-3 text-sm font-bold text-dark-bold">
+          {{ "BUSINESS_PARTNER.ADDRESS_DETAILS" | translate }}
+        </h4>
+        <div class="rounded-xl border border-white-light bg-[#fcfcfd] p-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm"
+                >{{ "BUSINESS_PARTNER.ADDRESS_NAME" | translate }}
+                <span class="text-red-crimson">*</span></label
+              >
+              <input
+                type="text"
+                name="addressName"
+                [(ngModel)]="addressName"
+                [placeholder]="'BUSINESS_PARTNER.ADDRESS_NAME_PLACEHOLDER' | translate"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+                [ngClass]="{ 'border-red-400': errors.addressName }"
+              />
+              <p
+                *ngIf="errors.addressName"
+                class="mt-1 text-xs text-red-crimson"
+              >
+                {{ errors.addressName | translate }}
+              </p>
+            </div>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm">{{
+                "BUSINESS_PARTNER.ADDRESS_TYPE" | translate
+              }}</label>
+              <select
+                name="addressType"
+                [(ngModel)]="addressType"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+              >
+                <option value="Both (Billing & Shipping)">
+                  {{ "BUSINESS_PARTNER.ADDRESS_TYPE_BOTH" | translate }}
+                </option>
+                <option value="Shipping">
+                  {{ "BUSINESS_PARTNER.ADDRESS_TYPE_SHIPPING" | translate }}
+                </option>
+                <option value="Billing">
+                  {{ "BUSINESS_PARTNER.ADDRESS_TYPE_BILLING" | translate }}
                 </option>
               </select>
-              <span class="text-slate-gray ml-3 flex items-center font-medium">
-                {{ selectedDialCode }}
-              </span>
+            </div>
+            <div class="form-group mt-0 md:col-span-2 lg:col-span-3">
+              <label class="mb-1.5 block text-sm"
+                >{{ "BUSINESS_PARTNER.STREET" | translate }}
+                </label
+              >
               <input
-                class="ml-2 block rounded px-2 py-2 outline-none"
-                type="tel"
-                placeholder="{{ 'SUPPLIERS.ENTER' | translate }}"
+                type="text"
+                name="street"
+                [(ngModel)]="street"
+                [placeholder]="'BUSINESS_PARTNER.STREET_PLACEHOLDER' | translate"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+                [ngClass]="{ 'border-red-400': errors.street }"
+              />
+              <p *ngIf="errors.street" class="mt-1 text-xs text-red-crimson">
+                {{ errors.street | translate }}
+              </p>
+            </div>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm"
+                >{{ "BUSINESS_PARTNER.CITY" | translate }}
+                </label
+              >
+              <input
+                type="text"
+                name="city"
+                [(ngModel)]="city"
+                [placeholder]="'BUSINESS_PARTNER.CITY_PLACEHOLDER' | translate"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+                [ngClass]="{ 'border-red-400': errors.city }"
+              />
+              <p *ngIf="errors.city" class="mt-1 text-xs text-red-crimson">
+                {{ errors.city | translate }}
+              </p>
+            </div>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm">{{
+                "BUSINESS_PARTNER.STATE_REGION" | translate
+              }}</label>
+              <input
+                type="text"
+                name="stateRegion"
+                [(ngModel)]="stateRegion"
+                [placeholder]="'BUSINESS_PARTNER.STATE_REGION_PLACEHOLDER' | translate"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
               />
             </div>
-          </div>
-          <div class="form-group">
-            <label translate>SUPPLIERS.LOGIN_ID</label>
-            <input
-              class="input border-white-light"
-              type="text"
-              placeholder="{{ 'SUPPLIERS.LOGIN_ID_PLACEHOLDER' | translate }}"
-            />
-          </div>
-          <div class="form-group">
-            <label translate>SUPPLIERS.PASSWORD</label>
-            <input
-              class="input border-white-light"
-              type="password"
-              placeholder="{{ 'SUPPLIERS.PASSWORD_PLACEHOLDER' | translate }}"
-              required
-            />
-          </div>
-        </div>
-
-        <!-- Row 3 -->
-        <div class="form-row">
-          <div class="form-group md:col-span-2">
-            <label translate>SUPPLIERS.ADDRESS</label>
-            <input
-              class="input border-white-light"
-              type="text"
-              placeholder="{{ 'SUPPLIERS.ADDRESS_PLACEHOLDER' | translate }}"
-            />
-          </div>
-          <div class="form-group">
-            <label translate>SUPPLIERS.CITY</label>
-            <input
-              class="input border-white-light"
-              type="text"
-              placeholder="{{ 'SUPPLIERS.CITY_PLACEHOLDER' | translate }}"
-            />
-          </div>
-        </div>
-
-        <!-- Row 4 -->
-        <div class="form-row">
-          <div class="form-group md:col-span-2">
-            <label translate>SUPPLIERS.ADDRESS2</label>
-            <input
-              class="input border-white-light"
-              type="text"
-              placeholder="{{ 'SUPPLIERS.ADDRESS2_PLACEHOLDER' | translate }}"
-            />
-          </div>
-          <div class="form-group flex w-full gap-5">
-            <div class="w-1/2">
-              <label translate>SUPPLIERS.STATE</label>
-              <select class="input border-white-light">
-                <option value="" translate>SUPPLIERS.SELECT</option>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm">{{
+                "BUSINESS_PARTNER.ZIP_CODE" | translate
+              }}</label>
+              <input
+                type="text"
+                name="zipCode"
+                [(ngModel)]="zipCode"
+                placeholder="12345"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+              />
+            </div>
+            <div class="form-group mt-0">
+              <label class="mb-1.5 block text-sm">{{
+                "BUSINESS_PARTNER.COUNTRY" | translate
+              }}</label>
+              <select
+                name="country"
+                [(ngModel)]="country"
+                class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)]"
+              >
+              <option *ngFor="let c of countries" [value]="c.code">
+                {{ c.flag }} {{ c.name }}
+              </option>
               </select>
             </div>
-            <div class="w-1/2">
-              <label translate>SUPPLIERS.ZIP</label>
+          </div>
+          <div class="mt-4 flex items-center gap-3">
+            <button
+              type="button"
+              (click)="isDefaultAddress = !isDefaultAddress"
+              class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-200 focus:outline-none"
+              [ngClass]="
+                isDefaultAddress
+                  ? 'bg-[var(--app-color-selectedobj)]'
+                  : 'bg-gray-300'
+              "
+            >
+              <span
+                class="inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200"
+                [ngClass]="
+                  isDefaultAddress ? 'translate-x-4' : 'translate-x-0.5'
+                "
+              ></span>
+            </button>
+            <label
+              class="text-sm font-semibold text-dark-bold cursor-pointer"
+              (click)="isDefaultAddress = !isDefaultAddress"
+              >{{ "BUSINESS_PARTNER.SET_AS_DEFAULT" | translate }}</label
+            >
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ STEP 3: PRICE CONTRACTS ══════════════════════════════════════════ -->
+  <div
+    *ngIf="currentStep === 3"
+    class="animate-fade-in overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow"
+  >
+    <div class="border-b border-white-light px-5 py-4">
+      <div class="flex items-center gap-2">
+        <div
+          class="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--app-color-selectedobj)]/10 text-[var(--app-color-selectedobj)]"
+        >
+          <i class="fa fa-file-contract text-xs"></i>
+        </div>
+        <h3 class="text-dark-bold-lg">
+          {{ "PRICE_CONTRACT.TITLE" | translate }}
+        </h3>
+      </div>
+    </div>
+
+    <!-- BP Context -->
+    <div class="px-5 py-4 bg-gray-light3/20 border-b border-white-light flex flex-col">
+      <h3 class="text-[11px] font-bold text-gray uppercase tracking-wider mb-1">{{ "PRICE_CONTRACT.SUPPLIER" | translate }}</h3>
+      <p class="text-lg font-bold text-dark-bold">{{ partnerName || ('PRICE_CONTRACT.NEW_SUPPLIER' | translate) }} <span class="text-gray text-sm ml-2 font-normal">· {{ code || ('PRICE_CONTRACT.DRAFT' | translate) }}</span></p>
+      <p class="text-xs text-secondary-normal mt-1">{{ "PRICE_CONTRACT.ADD_PRODUCTS_DEFINE_PRICING" | translate }}</p>
+    </div>
+
+    <div class="p-5">
+      <!-- Section Title: Add New -->
+      <div class="mb-4 flex items-center gap-2">
+        <div class="flex h-6 w-6 items-center justify-center rounded-md bg-[#eef4ff] text-[var(--app-color-primary)]">
+          <i class="fa fa-plus text-[10px]"></i>
+        </div>
+        <h4 class="font-bold text-gray-border uppercase tracking-wider text-[11px]">{{ "PRICE_CONTRACT.ADD_NEW_CONTRACT" | translate }}</h4>
+      </div>
+
+      <!-- Contract Type Toggle -->
+      <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-gray-50/70 rounded-xl border border-white-light">
+        <div>
+          <label class="text-xs font-bold text-dark-bold block">{{ "PRICE_CONTRACT.CONTRACT_TYPE" | translate }}</label>
+          <span class="text-[11px] text-secondary-normal">{{ "PRICE_CONTRACT.CONTRACT_TYPE_DESC" | translate }}</span>
+        </div>
+        <div class="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-white-light shadow-sm self-start sm:self-auto">
+          <button
+            type="button"
+            (click)="setContractType('ITEM')"
+            class="px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2"
+            [class.bg-[var(--app-color-primary)]]="formModel.contractType === 'ITEM'"
+            [class.text-white]="formModel.contractType === 'ITEM'"
+            [class.text-dark-bold]="formModel.contractType !== 'ITEM'"
+            [class.hover:bg-gray-light3]="formModel.contractType !== 'ITEM'"
+          >
+            <i class="fa fa-cube"></i>
+            <span>{{ "PRICE_CONTRACT.ITEM_CONTRACT" | translate }}</span>
+          </button>
+          <button
+            type="button"
+            (click)="setContractType('ORDER_TOTAL')"
+            class="px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2"
+            [class.bg-[var(--app-color-primary)]]="formModel.contractType === 'ORDER_TOTAL'"
+            [class.text-white]="formModel.contractType === 'ORDER_TOTAL'"
+            [class.text-dark-bold]="formModel.contractType !== 'ORDER_TOTAL'"
+            [class.hover:bg-gray-light3]="formModel.contractType !== 'ORDER_TOTAL'"
+          >
+            <i class="fa fa-shopping-cart"></i>
+            <span>{{ "PRICE_CONTRACT.ORDER_TOTAL_CONTRACT" | translate }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Entry Form -->
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
+
+        @if (formModel.contractType === 'ORDER_TOTAL') {
+          <!-- Order Total Banner Info -->
+          <div class="col-span-1 md:col-span-2 rounded-xl bg-blue-50/70 border border-blue-200 p-4 flex items-start gap-3">
+            <i class="fa fa-info-circle text-[var(--app-color-selectedobj)] mt-0.5 text-base"></i>
+            <div class="text-xs">
+              <div class="font-bold text-dark-bold">{{ 'PRICE_CONTRACT.ORDER_TOTAL_CONTRACT' | translate }}</div>
+              <div class="text-secondary-normal mt-0.5">
+                {{ 'PRICE_CONTRACT.ORDER_TOTAL_DESC' | translate }}
+              </div>
+            </div>
+          </div>
+
+          <!-- Minimum Order Amount (Spend Threshold) -->
+          <div>
+            <label class="mb-1.5 block text-sm">
+              {{ 'PRICE_CONTRACT.MIN_ORDER_AMOUNT' | translate }} ({{ currencyCode }}) <span class="text-red-crimson">*</span>
+            </label>
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs">{{ currencyCode }}</span>
               <input
-                class="input border-white-light"
                 type="number"
-                placeholder="{{ 'SUPPLIERS.ZIP_PLACEHOLDER' | translate }}"
+                step="0.01"
+                min="0"
+                [(ngModel)]="formModel.minOrderAmount"
+                [placeholder]="'PRICE_CONTRACT.MIN_ORDER_AMOUNT_PLACEHOLDER' | translate"
+                class="h-10 w-full rounded-lg border border-white-light bg-white pl-12 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
               />
             </div>
           </div>
+        } @else {
+          <!-- Product Select -->
+          <div class="relative md:col-span-2">
+            <label class="mb-1.5 block text-sm">
+              {{ "PRICE_CONTRACT.PRODUCT" | translate }} <span class="text-red-crimson">*</span>
+            </label>
+            <div class="relative group">
+              <i class="fa fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs"></i>
+              <input
+                type="text"
+                [(ngModel)]="productSearchTerm"
+                (input)="onProductSearchChange($any($event.target).value)"
+                (focus)="onProductInputFocus()"
+                (blur)="hideProductDropdown()"
+                (click)="$any($event.target).select()"
+                [placeholder]="'PRICE_CONTRACT.SEARCH_PRODUCT_PLACEHOLDER' | translate"
+                class="h-10 w-full rounded-lg border border-white-light bg-white pl-8 pr-8 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:ring-1 focus:ring-[var(--app-color-selectedobj)] text-dark-bold"
+                [class.border-[var(--app-color-selectedobj)]]="formModel.productId"
+                [class.bg-[#eef4ff]]="formModel.productId"
+              />
+              <button
+                *ngIf="productSearchTerm"
+                (click)="clearProductSearch()"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-gray hover:text-red-crimson transition-colors h-6 w-6 flex items-center justify-center rounded-full hover:bg-gray-light3"
+                [title]="'PRICE_CONTRACT.CLEAR_SELECTION' | translate"
+              >
+                <i class="fa fa-times text-xs"></i>
+              </button>
+            </div>
+
+            <div *ngIf="showProductDropdown" class="absolute z-10 w-full mt-1.5 bg-white border border-white-light rounded-xl shadow-xl max-h-64 overflow-y-auto custom-scrollbar overflow-hidden">
+              @if (isSearchingProducts) {
+                <div class="px-4 py-6 text-center text-xs text-gray-500 flex items-center justify-center gap-2">
+                  <i class="fa fa-circle-notch fa-spin text-sm text-[var(--app-color-selectedobj)]"></i>
+                  <span>{{ 'PRICE_CONTRACT.SEARCHING_PRODUCTS' | translate }}</span>
+                </div>
+              } @else {
+                <div
+                  *ngFor="let prod of displayedProducts"
+                  (mousedown)="selectProduct(prod)"
+                  class="px-4 py-2.5 cursor-pointer hover:bg-[#eef4ff] transition-colors border-b border-white-light last:border-b-0 flex justify-between items-center group"
+                  [class.bg-[#f9fafb]]="formModel.productId === (prod.id || prod.product_id)"
+                >
+                  <div>
+                    <div class="text-sm font-bold text-dark-bold group-hover:text-[var(--app-color-primary)] transition-colors">{{ prod.name || prod.product_name }}</div>
+                    <div class="text-xs text-secondary-normal mt-0.5"><i class="fa fa-barcode mr-1 opacity-50"></i>{{ prod.sku || prod.itemNo || ('ID:' + (prod.id || prod.product_id)) }}</div>
+                  </div>
+                  <div *ngIf="formModel.productId === (prod.id || prod.product_id)" class="h-6 w-6 rounded-full bg-[var(--app-color-selectedobj)] text-white flex items-center justify-center">
+                    <i class="fa fa-check text-[10px]"></i>
+                  </div>
+                </div>
+                <div *ngIf="displayedProducts.length === 0" class="px-4 py-8 text-sm text-center text-gray-border flex flex-col items-center">
+                  <i class="fa fa-search text-2xl mb-2 opacity-50"></i>
+                  {{ 'PRICE_CONTRACT.NO_PRODUCTS_MATCHING' | translate }} "{{ productSearchTerm }}"
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Variant Select -->
+          <div>
+            <label class="mb-1.5 block text-sm">
+              {{ "PRICE_CONTRACT.PRODUCT_VARIANT" | translate }}
+            </label>
+            <select
+              [(ngModel)]="formModel.variantId"
+              (ngModelChange)="onVariantSelect($event)"
+              [disabled]="!availableVariants.length"
+              class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold disabled:bg-gray-light3/50 disabled:cursor-not-allowed disabled:text-gray-400"
+            >
+              <option [ngValue]="null" *ngIf="!availableVariants.length">{{ "PRICE_CONTRACT.NO_VARIANTS" | translate }}</option>
+              <option [ngValue]="null" *ngIf="availableVariants.length > 0">{{ "PRICE_CONTRACT.SELECT_VARIANT" | translate }}</option>
+              <option *ngFor="let v of availableVariants" [ngValue]="v.id || v.variant_id">{{ v.name || v.variant_name }}</option>
+            </select>
+          </div>
+
+          <!-- UOM Dropdown -->
+          <div>
+            <label class="mb-1.5 block text-sm">
+              {{ 'PRICE_CONTRACT.UOM' | translate }}
+            </label>
+            <select
+              [(ngModel)]="formModel.uomId"
+              (ngModelChange)="onUomSelect($event)"
+              [disabled]="!availableUoms.length"
+              class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold cursor-pointer disabled:bg-gray-light3/50 disabled:cursor-not-allowed disabled:text-gray-400"
+            >
+              <option [ngValue]="null" *ngIf="!availableUoms.length">{{ 'PRICE_CONTRACT.NO_UOMS' | translate }}</option>
+              <option *ngFor="let uom of availableUoms" [ngValue]="uom.id">
+                {{ uom.name || uom.code }} <span *ngIf="uom.code && uom.code !== uom.name">({{ uom.code }})</span>
+              </option>
+            </select>
+          </div>
+
+          <!-- Contract Price -->
+          <div>
+            <label class="mb-1.5 block text-sm">
+              {{ "PRICE_CONTRACT.CONTRACT_PRICE" | translate }} ({{ currencyCode }}) <span class="text-red-crimson">*</span>
+            </label>
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs">{{ currencyCode }}</span>
+              <input
+                type="number"
+                step="0.01"
+                [(ngModel)]="formModel.contractPrice"
+                placeholder="0.00"
+                class="h-10 w-full rounded-lg border border-white-light bg-white pl-10 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+              />
+            </div>
+          </div>
+
+          <!-- Minimum Quantity -->
+          <div>
+            <label class="mb-1.5 block text-sm">
+              {{ "PRICE_CONTRACT.MIN_QUANTITY" | translate }}
+            </label>
+            <input
+              type="number"
+              step="1"
+              [(ngModel)]="formModel.minQty"
+              placeholder="e.g. 10"
+              class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+            />
+          </div>
+        }
+
+        <!-- Discount Type -->
+        <div>
+          <label class="mb-1.5 block text-sm">
+            {{ 'PRICE_CONTRACT.DISCOUNT_TYPE' | translate }}
+          </label>
+          <select
+            [(ngModel)]="formModel.discountType"
+            class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold cursor-pointer"
+          >
+            <option value="percentage">{{ 'PRICE_CONTRACT.DISCOUNT_PERCENTAGE' | translate }}</option>
+            <option value="fixed">{{ 'PRICE_CONTRACT.DISCOUNT_FIXED' | translate }}</option>
+          </select>
         </div>
 
-        <!-- Row 5 -->
-        <div class="form-row">
-          <div class="form-group">
-            <label translate>SUPPLIERS.ITEM_CODE</label>
+        <!-- Discount -->
+        <div>
+          <label class="mb-1.5 block text-sm">
+            {{ 'PRICE_CONTRACT.DISCOUNT' | translate }}
+            <span class="text-xs text-secondary-normal">({{ formModel.discountType === 'percentage' ? '%' : currencyCode }})</span>
+          </label>
+          <div class="relative">
             <input
-              class="input border-white-light"
-              type="text"
-              placeholder="{{ 'SUPPLIERS.ENTER' | translate }}"
-              required
-            />
-          </div>
-          <div class="form-group">
-            <label translate>SUPPLIERS.ITEMS_FOR_DISCOUNT</label>
-            <input
-              class="input border-white-light"
               type="number"
-              placeholder="{{ 'SUPPLIERS.ENTER' | translate }}"
-              required
+              step="0.01"
+              [(ngModel)]="formModel.discountPct"
+              [placeholder]="formModel.discountType === 'percentage' ? 'e.g. 5' : 'e.g. 10.00'"
+              class="h-10 w-full rounded-lg border border-white-light bg-white pl-3 pr-10 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
             />
-          </div>
-          <div class="form-group">
-            <label translate>SUPPLIERS.DISCOUNT_ON_ITEMS</label>
-            <input
-              class="input border-white-light"
-              type="number"
-              min="0"
-              max="100"
-              placeholder="{{ 'SUPPLIERS.ENTER_PERCENT' | translate }}"
-              required
-            />
-          </div>
-          <div class="form-group md:mt-11">
-            <button class="btn-add min-h-11">
-              <i class="fa fa-circle-plus plus-icon"></i>
-              <span translate>SUPPLIERS.ADD</span>
-            </button>
+            <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-border text-xs font-semibold">
+              {{ formModel.discountType === 'percentage' ? '%' : currencyCode }}
+            </span>
           </div>
         </div>
-      </form>
 
-      <div class="form-group my-5 flex justify-center">
-        <button class="btn-submit h-12 md:w-30" translate>
-          SUPPLIERS.SAVE_SUPPLIER
-        </button>
+        <!-- Valid From -->
+        <div>
+          <label class="mb-1.5 block text-sm">
+            {{ "PRICE_CONTRACT.VALID_FROM" | translate }} <span class="text-red-crimson">*</span>
+          </label>
+          <input
+            type="date"
+            [(ngModel)]="formModel.validFrom"
+            class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+          />
+        </div>
+
+        <!-- Valid To -->
+        <div>
+          <label class="mb-1.5 block text-sm">
+            {{ "PRICE_CONTRACT.VALID_TO" | translate }} <span class="text-red-crimson">*</span>
+          </label>
+          <input
+            type="date"
+            [(ngModel)]="formModel.validTo"
+            class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+          />
+        </div>
+
+        <!-- Active Status -->
+        <div>
+          <label class="mb-1.5 block text-sm">
+            {{ "PRICE_CONTRACT.ACTIVE_STATUS" | translate }}
+          </label>
+          <div class="flex items-center h-10">
+            <label class="flex items-center gap-3 cursor-pointer group">
+              <div class="relative flex items-center">
+                <input
+                  type="checkbox"
+                  [checked]="formModel.status === 'ACTIVE'"
+                  (change)="formModel.status = $any($event.target).checked ? 'ACTIVE' : 'INACTIVE'"
+                  class="peer sr-only"
+                />
+                <div class="w-11 h-6 bg-gray-light3 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-white-light after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-selectedobj"></div>
+              </div>
+              <span class="text-sm font-semibold text-dark-bold">{{ formModel.status === 'ACTIVE' ? ('PRICE_CONTRACT.ACTIVE' | translate) : ('PRICE_CONTRACT.INACTIVE' | translate) }}</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Notes -->
+        <div class="md:col-span-2">
+          <label class="mb-1.5 block text-sm">
+            {{ "PRICE_CONTRACT.NOTES" | translate }}
+          </label>
+          <input
+            type="text"
+            [(ngModel)]="formModel.validityNote"
+            [placeholder]="'PRICE_CONTRACT.NOTES_PLACEHOLDER' | translate"
+            class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] text-dark-bold"
+          />
+        </div>
+
+        <!-- Add Button -->
+        <div class="flex items-end md:col-span-4 lg:col-span-4 gap-2">
+          <button
+            *ngIf="editingIndex >= 0"
+            type="button"
+            (click)="resetContractForm()"
+            class="h-10 w-1/2 rounded-lg font-semibold text-gray border border-white-light hover:bg-gray-light3 transition-colors flex items-center justify-center gap-2"
+          >
+            <i class="fa fa-times"></i>
+            <span>{{ "PRICE_CONTRACT.CANCEL" | translate }}</span>
+          </button>
+          
+          <button
+            type="button"
+            (click)="addToList()"
+            class="h-10 rounded-lg font-semibold text-[var(--app-color-selectedobj)] border border-[var(--app-color-selectedobj)] hover:bg-[#eef4ff] transition-colors flex items-center justify-center gap-2"
+            [ngClass]="editingIndex >= 0 ? 'w-1/2' : 'w-full'"
+          >
+            <i [class]="editingIndex >= 0 ? 'fa fa-check' : 'fa fa-plus'"></i>
+            <span>{{ editingIndex >= 0 ? ('PRICE_CONTRACT.UPDATE_ITEM' | translate) : ('PRICE_CONTRACT.ADD_TO_LIST' | translate) }}</span>
+          </button>
+        </div>
+
       </div>
+    </div>
+
+    <!-- Section Title: Table -->
+    <div class="border-y border-white-light px-5 py-4 bg-gray-light3/30" *ngIf="pendingContracts.length > 0">
+      <div class="flex items-center gap-2">
+        <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#eef4ff] text-[var(--app-color-primary)]">
+          <i class="fa fa-list text-xs"></i>
+        </div>
+        <h3 class="text-dark-bold-lg">
+          {{ "PRICE_CONTRACT.PENDING_CONTRACTS" | translate }} ({{ pendingContracts.length }})
+        </h3>
+      </div>
+    </div>
+
+    <!-- Table Body -->
+    <div *ngIf="pendingContracts.length > 0" class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-white border-b border-white-light text-gray-border uppercase text-[11px] font-bold tracking-wider">
+          <tr>
+            <th class="px-5 py-3 text-left">{{ "PRICE_CONTRACT.TH_PRODUCT_NAME" | translate }}</th>
+            <th class="px-5 py-3 text-left">{{ "PRICE_CONTRACT.TH_UOM" | translate }}</th>
+            <th class="px-5 py-3 text-left">{{ "PRICE_CONTRACT.TH_CONTRACT_PRICE" | translate }}</th>
+            <th class="px-5 py-3 text-left">{{ "PRICE_CONTRACT.TH_VALID_UNTIL" | translate }}</th>
+            <th class="px-5 py-3 text-center">{{ "PRICE_CONTRACT.TH_STATUS" | translate }}</th>
+            <th class="px-5 py-3 text-right">{{ "PRICE_CONTRACT.TH_ACTIONS" | translate }}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white-light">
+          <tr *ngFor="let item of pendingContracts; let i = index" class="hover:bg-gray-light3/20 transition-colors" [class.bg-[#eef4ff]]="editingIndex === i">
+            <td class="px-5 py-3">
+              @if (item.contractType === 'ORDER_TOTAL') {
+                <div class="flex items-center gap-1.5">
+                  <span class="inline-flex items-center gap-1 rounded bg-indigo-50 text-indigo-700 px-2 py-0.5 text-[10px] font-bold border border-indigo-200">
+                    <i class="fa fa-shopping-cart text-[9px]"></i> {{ 'PRICE_CONTRACT.ORDER_TOTAL' | translate }}
+                  </span>
+                  <span class="font-bold text-dark-bold">{{ 'PRICE_CONTRACT.ALL_PRODUCTS_ORDER_TOTAL' | translate }}</span>
+                </div>
+                <div class="text-[11px] text-secondary-normal mt-0.5">
+                  {{ 'PRICE_CONTRACT.MIN_SPEND' | translate }}: {{ currencyCode }} {{ item.minOrderAmount | number:'1.2-2' }}
+                  <span *ngIf="item.id" class="ml-1 rounded bg-gray-light3 px-1 text-[9px]">{{ 'PRICE_CONTRACT.EXISTING' | translate }}</span>
+                </div>
+              } @else {
+                <div class="flex items-center gap-1.5">
+                  <span class="inline-flex items-center gap-1 rounded bg-blue-50 text-blue-700 px-2 py-0.5 text-[10px] font-bold border border-blue-200">
+                    <i class="fa fa-cube text-[9px]"></i> {{ 'PRICE_CONTRACT.ITEM' | translate }}
+                  </span>
+                  <span class="font-bold text-dark-bold">{{ item.productName }}</span>
+                </div>
+                <div class="text-[11px] text-secondary-normal mt-0.5">
+                  {{ item.sku }} <span *ngIf="item.variantId" class="ml-1 text-[var(--app-color-selectedobj)]">({{ item.variant }})</span>
+                  <span *ngIf="item.id" class="ml-1 rounded bg-gray-light3 px-1 text-[9px]">{{ 'PRICE_CONTRACT.EXISTING' | translate }}</span>
+                </div>
+              }
+            </td>
+            <td class="px-5 py-3">
+              @if (item.contractType === 'ORDER_TOTAL') {
+                <span class="text-xs text-gray-400 italic">-</span>
+              } @else {
+                <span *ngIf="item.uomName || item.uomCode" class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+                  {{ item.uomName || item.uomCode }}
+                </span>
+                <span *ngIf="!item.uomName && !item.uomCode && item.uomId" class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+                  {{ 'PRICE_CONTRACT.TH_UOM' | translate }} #{{ item.uomId }}
+                </span>
+                <span *ngIf="!item.uomName && !item.uomCode && !item.uomId" class="text-xs text-gray-400 italic">
+                  -
+                </span>
+              }
+            </td>
+            <td class="px-5 py-3">
+              @if (item.contractType === 'ORDER_TOTAL') {
+                <div class="font-bold text-dark-bold text-xs">{{ 'PRICE_CONTRACT.MIN_SPEND' | translate }}: {{ currencyCode }} {{ item.minOrderAmount | number:'1.2-2' }}</div>
+                <div class="text-[11px] text-secondary-normal mt-0.5">
+                  <span *ngIf="item.discountPct" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <i class="fa fa-tag mr-0.5 text-[8px]"></i>
+                    {{ item.discountPct }}{{ item.discountType === 'fixed' ? (' ' + currencyCode) : '%' }}
+                  </span>
+                </div>
+              } @else {
+                <div class="font-bold text-dark-bold">{{ currencyCode }} {{ item.contractPrice | number:'1.2-2' }}</div>
+                <div class="text-[11px] text-secondary-normal mt-0.5">
+                  {{ 'PRICE_CONTRACT.MIN_QUANTITY' | translate }}: {{ item.minQty }}
+                  <span *ngIf="item.discountPct" class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <i class="fa fa-tag mr-0.5 text-[8px]"></i>
+                    {{ item.discountPct }}{{ item.discountType === 'fixed' ? (' ' + currencyCode) : '%' }}
+                  </span>
+                </div>
+              }
+            </td>
+            <td class="px-5 py-3 text-xs">
+              <div class="text-dark-bold">{{ item.validFrom }}</div>
+              <div class="text-secondary-normal">{{ 'PRICE_CONTRACT.TO' | translate }} {{ item.validTo }}</div>
+            </td>
+            <td class="px-5 py-3 text-center">
+              <span
+                class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                [ngClass]="{
+                  'bg-[#dcfae6] text-[#067647]': item.status === 'ACTIVE',
+                  'bg-[#fefce8] text-[#ca8a04]': item.status === 'EXPIRING',
+                  'bg-[#fef2f2] text-[#dc2626]': item.status === 'INACTIVE'
+                }"
+              >
+                {{ item.status === 'ACTIVE' ? ('PRICE_CONTRACT.ACTIVE' | translate) : (item.status === 'EXPIRING' ? ('PRICE_CONTRACT.EXPIRING' | translate) : ('PRICE_CONTRACT.INACTIVE' | translate)) }}
+              </span>
+            </td>
+            <td class="px-5 py-3 text-right">
+              <button (click)="editListItem(i)" class="h-8 w-8 rounded text-gray hover:text-[var(--app-color-selectedobj)] hover:bg-gray-light3 transition-colors mx-1" [title]="'PRICE_CONTRACT.EDIT' | translate">
+                <i class="fa fa-pencil"></i>
+              </button>
+              <button (click)="removeListItem(i)" class="h-8 w-8 rounded text-gray hover:text-red-crimson hover:bg-[#fef2f2] transition-colors" [title]="'PRICE_CONTRACT.REMOVE' | translate">
+                <i class="fa fa-trash"></i>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Empty Table State -->
+    <div *ngIf="pendingContracts.length === 0" class="p-8 text-center border-t border-white-light">
+      <div class="inline-flex h-12 w-12 items-center justify-center rounded-full bg-gray-light3 text-gray-border mb-3">
+        <i class="fa fa-shopping-cart text-xl"></i>
+      </div>
+      <p class="text-dark-bold font-semibold">{{ "PRICE_CONTRACT.NO_PENDING_CONTRACTS" | translate }}</p>
+      <p class="text-sm text-secondary-normal mt-1">{{ "PRICE_CONTRACT.NO_PENDING_CONTRACTS_DESC" | translate }}</p>
+    </div>
+  </div>
+  <!-- ═══ FOOTER ACTIONS ══════════════════════════════════════════════════ -->
+  <div
+    class="flex-box-row-between rounded-2xl border border-white-light bg-white px-5 py-4"
+  >
+    <div>
+      <!-- Back / Previous Step Button -->
+      <button
+        *ngIf="currentStep > 1"
+        type="button"
+        (click)="prevStep()"
+        class="inline-flex h-10 items-center rounded-lg border border-white-light px-4 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3"
+      >
+        {{ "BUSINESS_PARTNER.BACK" | translate }}
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- Cancel -->
+      <button
+        *ngIf="currentStep !== 3"
+        type="button"
+        (click)="cancel()"
+        class="inline-flex h-10 items-center rounded-lg border border-white-light px-4 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3"
+      >
+        {{ "BUSINESS_PARTNER.CANCEL" | translate }}
+      </button>
+
+      <!-- Next Step -->
+      <button
+        *ngIf="currentStep < 3"
+        type="button"
+        (click)="nextStep()"
+        class="btn-submit min-w-[120px] gap-2 rounded-xl shadow-sm hover:-translate-y-0.5 hover:shadow-xl"
+      >
+        <span>{{ "BUSINESS_PARTNER.NEXT" | translate }}</span>
+        <i class="fa fa-arrow-right"></i>
+      </button>
+
+      <!-- Skip Contract -->
+      <button
+        *ngIf="currentStep === 3"
+        type="button"
+        (click)="finishWithoutContract()"
+        [disabled]="isSubmitting"
+        class="inline-flex h-10 items-center rounded-lg border border-white-light px-4 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3"
+      >
+        {{ "BUSINESS_PARTNER.FINISH_SKIP_CONTRACT" | translate }}
+      </button>
+
+      <!-- Save Contract -->
+      <button
+        *ngIf="currentStep === 3"
+        type="button"
+        (click)="saveSupplier()"
+        [disabled]="isSubmitting || pendingContracts.length === 0"
+        class="btn-submit min-w-[180px] gap-2 rounded-xl shadow-sm hover:-translate-y-0.5 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <i [class]="isSubmitting ? 'fa fa-spinner fa-spin' : 'fa fa-save'"></i>
+        <span>
+          {{ isSubmitting ? ('BUSINESS_PARTNER.SAVING_CONTRACTS' | translate) : ('BUSINESS_PARTNER.SAVE_PRICE_CONTRACTS' | translate) }}
+        </span>
+      </button>
     </div>
   </div>
 </section>

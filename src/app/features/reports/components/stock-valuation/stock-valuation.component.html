@@ -1,10 +1,1091 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>STOCK VALUATIONS</h2>
+<section class="animate-fade-in space-y-6 px-2 md:px-6 py-4 pb-12 bofc-theme font-sans">
+
+  <!-- ═══ TOP HEADER & PRIMARY ACTIONS ═════════════════════════════════════ -->
+  <div class="relative flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between rounded-2xl border border-white-light bg-white p-5 custom-shadow">
+    <!-- Left: Title, Scope Badge & Valuation Method Indicator -->
+    <div class="space-y-1.5">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex-box-row h-10 w-10 shrink-0 rounded-xl bg-selectedobj text-white shadow-2xs">
+          <i class="fa fa-boxes-stacked text-base" aria-hidden="true"></i>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-xl font-bold text-primary">Enterprise Stock Valuation</h1>
+
+            @if (scopeMode() === 'all_stores') {
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-0.5 text-xs font-semibold text-indigo-700">
+                <i class="fa fa-network-wired text-[10px]" aria-hidden="true"></i>
+                Consolidated (All Stores)
+              </span>
+            } @else {
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-0.5 text-xs font-semibold text-emerald-700">
+                <i class="fa fa-store text-[10px]" aria-hidden="true"></i>
+                {{ currentStore()?.name || 'Single Store' }}
+              </span>
+            }
+
+            <span class="inline-flex items-center gap-1 rounded-lg border border-white-light bg-gray-light3/60 px-2.5 py-0.5 font-mono text-xs font-medium text-slate-700">
+              <i class="fa fa-calculator text-[10px] text-selectedobj" aria-hidden="true"></i>
+              Unit Cost Valuation
+            </span>
+          </div>
+          <p class="text-xs md:text-sm text-secondary-normal mt-0.5">
+            Real-time inventory asset valuation across all store networks or granular location-level audits for warehouse bins, sales floors, and cold storage.
+          </p>
+        </div>
+      </div>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Stock Valuations Component - Submenu ID: </p>
+
+    <!-- Right: Export & Reporting Action Buttons -->
+    <div class="flex flex-wrap items-center gap-2 xl:justify-end">
+      <button
+        type="button"
+        (click)="loadInitialData()"
+        class="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-white-light bg-white px-3 text-xs font-semibold text-dark-bold transition hover:bg-gray-50 active:scale-95 cursor-pointer"
+        title="Refresh valuation data"
+      >
+        <i class="fa fa-arrows-rotate text-slate-500" [class.animate-spin]="isLoading()" aria-hidden="true"></i>
+        <span>Refresh</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="exportToCsv()"
+        class="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-white-light bg-white px-3 text-xs font-semibold text-dark-bold transition hover:bg-gray-50 active:scale-95 cursor-pointer"
+        title="Export CSV data"
+      >
+        <i class="fa fa-file-csv text-emerald-600" aria-hidden="true"></i>
+        <span>Export CSV</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="exportToExcel()"
+        class="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 active:scale-95 shadow-xs cursor-pointer"
+        title="Export Excel workbook with summaries and item lines"
+      >
+        <i class="fa fa-file-excel text-emerald-600" aria-hidden="true"></i>
+        <span>Export Excel</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="printReport()"
+        class="btn-submit inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold uppercase tracking-wider text-white shadow-xs transition active:scale-95 cursor-pointer"
+      >
+        <i class="fa fa-print text-xs" aria-hidden="true"></i>
+        <span>Print Audit</span>
+      </button>
     </div>
   </div>
+
+  <!-- ═══ VALUATION SCOPE SWITCHER & LOCATION SELECTOR ═════════════════════ -->
+  <div class="rounded-2xl border border-white-light bg-white p-4 custom-shadow space-y-4">
+    <!-- Top Row: Scope Segmented Toggle -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-3.5">
+      <!-- Scope Tabs -->
+      <div class="flex items-center gap-1.5 rounded-xl bg-gray-100/90 p-1 w-full sm:w-auto">
+        <button
+          type="button"
+          (click)="setScope('all_stores')"
+          [class.bg-white]="scopeMode() === 'all_stores'"
+          [class.shadow-xs]="scopeMode() === 'all_stores'"
+          [class.text-primary]="scopeMode() === 'all_stores'"
+          [class.text-slate-600]="scopeMode() !== 'all_stores'"
+          class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all cursor-pointer"
+        >
+          <i class="fa fa-globe text-xs" aria-hidden="true"></i>
+          <span>All Stores (Consolidated)</span>
+          <span class="rounded-full bg-gray-200/80 px-2 py-0.2 text-[10px] font-bold text-slate-700">
+            {{ stores().length }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          (click)="setScope('single_store')"
+          [class.bg-white]="scopeMode() === 'single_store'"
+          [class.shadow-xs]="scopeMode() === 'single_store'"
+          [class.text-primary]="scopeMode() === 'single_store'"
+          [class.text-slate-600]="scopeMode() !== 'single_store'"
+          class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all cursor-pointer"
+        >
+          <i class="fa fa-warehouse text-xs" aria-hidden="true"></i>
+          <span>Single Store &amp; Storage Locations</span>
+        </button>
+      </div>
+
+      <!-- Visual Analytics Toggle Button (Scope Bar Integration) -->
+      <button
+        type="button"
+        (click)="toggleCharts()"
+        [class.bg-indigo-50]="showCharts()"
+        [class.text-indigo-700]="showCharts()"
+        [class.border-indigo-200]="showCharts()"
+        [class.bg-gray-50]="!showCharts()"
+        [class.text-slate-600]="!showCharts()"
+        [class.border-gray-200]="!showCharts()"
+        class="inline-flex h-9 items-center justify-center gap-2 rounded-xl border px-3 text-xs font-bold transition hover:border-selectedobj/40 active:scale-95 cursor-pointer shrink-0"
+        [title]="showCharts() ? 'Hide visual analytics charts' : 'Show visual analytics charts'"
+      >
+        <i class="fa fa-chart-pie text-xs" [class.text-indigo-600]="showCharts()" [class.text-slate-400]="!showCharts()" aria-hidden="true"></i>
+        <span>{{ showCharts() ? 'Hide Charts' : 'Visual Analytics' }}</span>
+        <span
+          class="rounded-full px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wider"
+          [class.bg-indigo-200]="showCharts()"
+          [class.text-indigo-900]="showCharts()"
+          [class.bg-gray-200]="!showCharts()"
+          [class.text-slate-700]="!showCharts()"
+        >
+          {{ showCharts() ? 'ON' : 'OFF' }}
+        </span>
+      </button>
+    </div>
+
+    <!-- Store & Storage Location Sub-Selectors (Single Store Scope) -->
+    @if (scopeMode() === 'single_store') {
+      <div class="space-y-3 pt-1">
+        <div class="flex flex-col md:flex-row md:items-center gap-3">
+          <!-- Store Picker -->
+          <div class="flex items-center gap-2 shrink-0">
+            <label for="store-select" class="text-xs font-bold uppercase tracking-wider text-slate-600 whitespace-nowrap">
+              Store:
+            </label>
+            <select
+              id="store-select"
+              [value]="selectedStoreId()"
+              (change)="selectStore($event)"
+              class="h-9 rounded-xl border border-gray-300 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-selectedobj focus:outline-hidden"
+            >
+              @for (store of stores(); track store.id) {
+                <option [value]="store.id">
+                  {{ store.name }} - {{ store.city }}
+                </option>
+              }
+            </select>
+          </div>
+
+          <div class="text-xs text-secondary-normal hidden md:block">
+            Showing locations for <span class="font-bold text-primary">{{ currentStore()?.name }}</span>
+          </div>
+        </div>
+
+        <!-- Storage Location Filter Chips -->
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500 shrink-0">
+            Storage Locations:
+          </span>
+
+          <!-- "All Locations" chip -->
+          <button
+            type="button"
+            (click)="selectStorageLocation('all')"
+            [class.bg-selectedobj]="selectedStorageLocationId() === 'all'"
+            [class.text-white]="selectedStorageLocationId() === 'all'"
+            [class.border-selectedobj]="selectedStorageLocationId() === 'all'"
+            [class.bg-gray-50]="selectedStorageLocationId() !== 'all'"
+            [class.text-slate-700]="selectedStorageLocationId() !== 'all'"
+            [class.border-gray-200]="selectedStorageLocationId() !== 'all'"
+            class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition hover:opacity-90"
+          >
+            <i class="fa fa-cubes text-[11px]" aria-hidden="true"></i>
+            <span>All Locations</span>
+            <span
+              [class.bg-white]="selectedStorageLocationId() === 'all'"
+              [class.text-selectedobj]="selectedStorageLocationId() === 'all'"
+              [class.bg-gray-200]="selectedStorageLocationId() !== 'all'"
+              [class.text-slate-700]="selectedStorageLocationId() !== 'all'"
+              class="rounded-full px-1.5 py-0.2 text-[10px]"
+            >
+              {{ activeLocationsForCurrentStore().length }}
+            </span>
+          </button>
+
+          <!-- Individual Location chips -->
+          @for (loc of activeLocationsForCurrentStore(); track loc.id) {
+            <button
+              type="button"
+              (click)="selectStorageLocation(loc.id)"
+              [class.bg-selectedobj]="selectedStorageLocationId() === loc.id"
+              [class.text-white]="selectedStorageLocationId() === loc.id"
+              [class.border-selectedobj]="selectedStorageLocationId() === loc.id"
+              [class.bg-gray-50]="selectedStorageLocationId() !== loc.id"
+              [class.text-slate-700]="selectedStorageLocationId() !== loc.id"
+              [class.border-gray-200]="selectedStorageLocationId() !== loc.id"
+              class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition hover:border-selectedobj"
+            >
+              <span
+                class="h-2 w-2 rounded-full"
+                [class.bg-indigo-500]="loc.type === 'warehouse'"
+                [class.bg-sky-500]="loc.type === 'cold_storage'"
+                [class.bg-emerald-500]="loc.type === 'sales_floor'"
+                [class.bg-amber-500]="loc.type === 'quarantine'"
+                [class.bg-purple-500]="loc.type === 'bulk' || loc.type === 'shelf'"
+              ></span>
+              <span>{{ loc.name }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- ═══ EXECUTIVE KPI SUMMARY CARDS ══════════════════════════════════════ -->
+  <div
+    class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 transition-opacity"
+    [class.opacity-60]="isTotalsLoading()"
+    [attr.aria-busy]="isTotalsLoading()"
+  >
+    <!-- Card 1: Total Valuation at Cost -->
+    <div class="relative overflow-hidden rounded-2xl border border-white-light bg-white p-5 custom-shadow">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Inventory Value (Cost)</span>
+        <div class="flex-box-row h-8 w-8 rounded-lg bg-indigo-50 text-indigo-600">
+          <i class="fa fa-vault text-sm" aria-hidden="true"></i>
+        </div>
+      </div>
+      <div class="mt-3 flex items-baseline gap-2">
+        <span class="text-2xl font-black text-primary">
+          {{ kpiSummary().totalCostValuation | number:'1.2-2' }}
+        </span>
+        <span class="text-xs font-bold text-slate-500">SAR</span>
+      </div>
+      <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
+        <span>Capital asset basis</span>
+        <span class="font-semibold text-indigo-600">Unit Cost</span>
+      </div>
+      @if (kpiSummary().unitsMissingCostPrice > 0) {
+        <div class="mt-1.5 inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+          <i class="fa fa-triangle-exclamation text-[9px]" aria-hidden="true"></i>
+          {{ kpiSummary().unitsMissingCostPrice | number:'1.0-0' }} units missing cost price
+        </div>
+      }
+      <div class="absolute inset-x-0 bottom-0 h-1 bg-indigo-500"></div>
+    </div>
+
+    <!-- Card 2: Total Retail / Sales Value -->
+    <div class="relative overflow-hidden rounded-2xl border border-white-light bg-white p-5 custom-shadow">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Retail / Sales Value</span>
+        <div class="flex-box-row h-8 w-8 rounded-lg bg-emerald-50 text-emerald-600">
+          <i class="fa fa-tags text-sm" aria-hidden="true"></i>
+        </div>
+      </div>
+      <div class="mt-3 flex items-baseline gap-2">
+        <span class="text-2xl font-black text-emerald-700">
+          {{ kpiSummary().totalRetailValuation | number:'1.2-2' }}
+        </span>
+        <span class="text-xs font-bold text-slate-500">SAR</span>
+      </div>
+      <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
+        <span>Gross revenue potential</span>
+        <span class="font-semibold text-emerald-600">100% Sellout</span>
+      </div>
+      @if (kpiSummary().unitsMissingSalePrice > 0) {
+        <div class="mt-1.5 inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+          <i class="fa fa-triangle-exclamation text-[9px]" aria-hidden="true"></i>
+          {{ kpiSummary().unitsMissingSalePrice | number:'1.0-0' }} units missing sale price
+        </div>
+      }
+      <div class="absolute inset-x-0 bottom-0 h-1 bg-emerald-500"></div>
+    </div>
+
+    <!-- Card 3: Potential Gross Profit & Margin -->
+    <div class="relative overflow-hidden rounded-2xl border border-white-light bg-white p-5 custom-shadow">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Unrealized Gross Margin</span>
+        <div class="flex-box-row h-8 w-8 rounded-lg bg-amber-50 text-amber-600">
+          <i class="fa fa-chart-line text-sm" aria-hidden="true"></i>
+        </div>
+      </div>
+      <div class="mt-3 flex items-baseline gap-2">
+        <span class="text-2xl font-black text-amber-800">
+          {{ kpiSummary().potentialGrossProfit | number:'1.2-2' }}
+        </span>
+        <span class="text-xs font-bold text-slate-500">SAR</span>
+      </div>
+      <div class="mt-2 flex items-center justify-between text-xs">
+        <span class="text-slate-500">Spread margin</span>
+        <span class="inline-flex items-center gap-1 rounded-md bg-amber-100/70 px-1.5 py-0.5 font-bold text-amber-800">
+          <i class="fa fa-arrow-trend-up text-[10px]" aria-hidden="true"></i>
+          {{ kpiSummary().averageMarginPercent | number:'1.2-2' }}%
+        </span>
+      </div>
+      <div class="absolute inset-x-0 bottom-0 h-1 bg-amber-500"></div>
+    </div>
+
+    <!-- Card 4: Total Units & Health Status -->
+    <div class="relative overflow-hidden rounded-2xl border border-white-light bg-white p-5 custom-shadow">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Units &amp; Stock Health</span>
+        <div class="flex-box-row h-8 w-8 rounded-lg bg-sky-50 text-sky-600">
+          <i class="fa fa-boxes-packing text-sm" aria-hidden="true"></i>
+        </div>
+      </div>
+      <div class="mt-3 flex items-baseline gap-2">
+        <span class="text-2xl font-black text-slate-800">
+          {{ kpiSummary().totalUnits | number:'1.0-0' }}
+        </span>
+        <span class="text-xs font-bold text-slate-500">
+          Units ({{ kpiSummary().totalSkus | number }} SKUs)
+        </span>
+      </div>
+      <div class="mt-2 flex items-center gap-3 text-[11px]">
+        <span class="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+          <i class="fa fa-circle-check text-[9px]" aria-hidden="true"></i>
+          {{ kpiSummary().availableUnits | number:'1.0-0' }} Available
+        </span>
+        @if (kpiSummary().lowStockCount > 0) {
+          <span class="inline-flex items-center gap-1 text-amber-700 font-semibold">
+            <i class="fa fa-triangle-exclamation text-[9px]" aria-hidden="true"></i>
+            {{ kpiSummary().lowStockCount }} Low Stock
+          </span>
+        }
+        @if (kpiSummary().deadStockCount > 0) {
+          <span class="inline-flex items-center gap-1 text-purple-700 font-semibold" [title]="'Stock >180 days: SAR ' + (kpiSummary().deadStockValuation | number:'1.0-0')">
+            <i class="fa fa-skull-crossbones text-[9px]" aria-hidden="true"></i>
+            {{ kpiSummary().deadStockCount }} Dead
+          </span>
+        }
+      </div>
+      <div class="absolute inset-x-0 bottom-0 h-1 bg-sky-500"></div>
+    </div>
+  </div>
+
+  <!-- ═══ VISUAL CAPITAL ANALYTICS (APEXCHARTS) ════════════════════════════ -->
+  @if (showCharts()) {
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 animate-fade-in">
+      <!-- Left: Capital Allocation by Store / Location (Donut Chart) -->
+      <div class="lg:col-span-6 rounded-2xl border border-white-light bg-white p-5 custom-shadow flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between border-b border-gray-100 pb-3 mb-2">
+            <div>
+              <h3 class="text-sm font-bold text-primary flex items-center gap-2">
+                <i class="fa fa-chart-pie text-selectedobj" aria-hidden="true"></i>
+                <span>{{ selectedStorageLocationId() !== 'all' ? 'Location Share of Store' : 'Store Capital Distribution' }}</span>
+              </h3>
+              <p class="text-[11px] text-secondary-normal">Share of total inventory asset valuation</p>
+            </div>
+            <span class="rounded-md bg-gray-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-600">
+              {{ selectedStorageLocationId() !== 'all' ? (currentStorageLocation()?.name || '1 Location') : stores().length + ' Stores' }}
+            </span>
+          </div>
+
+          <div class="py-2">
+            <apx-chart
+              [series]="storeChartSeries()"
+              [chart]="storeDonutChartOptions.chart"
+              [labels]="storeChartLabels()"
+              [colors]="storeDonutChartOptions.colors"
+              [plotOptions]="storeDonutChartOptions.plotOptions"
+              [legend]="storeDonutChartOptions.legend"
+              [dataLabels]="storeDonutChartOptions.dataLabels"
+              [tooltip]="storeDonutChartOptions.tooltip"
+              [responsive]="storeDonutChartOptions.responsive"
+            ></apx-chart>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Category Valuation Breakdown (Horizontal Bar Chart) -->
+      <div class="lg:col-span-6 rounded-2xl border border-white-light bg-white p-5 custom-shadow flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between border-b border-gray-100 pb-3 mb-2">
+            <div>
+              <h3 class="text-sm font-bold text-primary flex items-center gap-2">
+                <i class="fa fa-chart-simple text-selectedobj" aria-hidden="true"></i>
+                <span>Capital Allocation by Top Categories</span>
+              </h3>
+              <p class="text-[11px] text-secondary-normal">Highest capital-consuming inventory product lines (SAR)</p>
+            </div>
+            <span class="rounded-md bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700 border border-sky-200">
+              Top Categories
+            </span>
+          </div>
+
+          <div class="py-2">
+            <apx-chart
+              [series]="categoryChartSeries()"
+              [chart]="categoryBarChartOptions.chart"
+              [xaxis]="categoryChartXAxis()"
+              [colors]="categoryBarChartOptions.colors"
+              [plotOptions]="categoryBarChartOptions.plotOptions"
+              [grid]="categoryBarChartOptions.grid"
+              [dataLabels]="categoryBarChartOptions.dataLabels"
+              [tooltip]="categoryBarChartOptions.tooltip"
+            ></apx-chart>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ═══ COMPARATIVE BREAKDOWN PANELS ═════════════════════════════════════ -->
+
+  <!-- A. ALL STORES COMPARISON GRID (Visible when in All Stores Scope) -->
+  @if (scopeMode() === 'all_stores') {
+    <div class="rounded-2xl border border-white-light bg-white p-5 custom-shadow space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-3">
+        <div>
+          <h2 class="text-sm md:text-base font-bold text-primary flex items-center gap-2">
+            <i class="fa fa-network-wired text-selectedobj" aria-hidden="true"></i>
+            Store Valuation Distribution &amp; Comparison
+          </h2>
+          <p class="text-xs text-secondary-normal">
+            Comparative capital allocation, unit counts, and gross margins across all operational branches.
+          </p>
+        </div>
+        <span class="text-xs font-semibold text-slate-500">
+          {{ storeBreakdowns().length }} Stores Evaluated
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        @for (storeCard of storeBreakdowns(); track storeCard.store_id) {
+          <div class="rounded-xl border border-gray-200/80 bg-gray-50/50 p-4 transition hover:border-selectedobj/60 hover:bg-white hover:shadow-xs flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-bold text-primary line-clamp-1" [title]="storeCard.store_name">
+                    {{ storeCard.store_name }}
+                  </h3>
+                  <div class="mt-0.5 text-[11px] text-slate-500">
+                    <span>{{ storeCard.city }}</span>
+                  </div>
+                </div>
+                <span class="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700 border border-gray-200">
+                  {{ storeCard.storage_location_count }} Locs
+                </span>
+              </div>
+
+              <!-- Capital & Valuation Numbers -->
+              <div class="mt-4 space-y-2">
+                <div class="flex justify-between items-baseline text-xs">
+                  <span class="text-slate-500">Cost Valuation:</span>
+                  <span class="font-bold text-slate-900">
+                    SAR {{ storeCard.cost_valuation | number:'1.2-2' }}
+                  </span>
+                </div>
+
+                <div class="flex justify-between items-baseline text-xs">
+                  <span class="text-slate-500">Retail Value:</span>
+                  <span class="font-bold text-emerald-700">
+                    SAR {{ storeCard.retail_valuation | number:'1.2-2' }}
+                  </span>
+                </div>
+
+                <div class="flex justify-between items-baseline text-xs">
+                  <span class="text-slate-500">Gross Margin:</span>
+                  <span class="font-semibold text-amber-700">
+                    {{ storeCard.margin_percent | number:'1.1-1' }}% (SAR {{ storeCard.unrealized_profit | number:'1.0-0' }})
+                  </span>
+                </div>
+
+                <div class="flex justify-between items-baseline text-xs">
+                  <span class="text-slate-500">Total Units:</span>
+                  <span class="font-medium text-slate-700">
+                    {{ storeCard.total_units | number:'1.0-0' }} pcs ({{ storeCard.total_skus }} SKUs)
+                  </span>
+                </div>
+
+                <!-- Valuation Share Progress Bar -->
+                <div class="pt-2">
+                  <div class="flex justify-between text-[11px] text-slate-500 mb-1">
+                    <span>Valuation Share</span>
+                    <span class="font-bold text-selectedobj">{{ storeCard.valuation_share_percent | number:'1.1-1' }}%</span>
+                  </div>
+                  <div class="h-2 w-full rounded-full bg-gray-200 overflow-hidden">
+                    <div
+                      class="h-full rounded-full bg-selectedobj transition-all duration-500"
+                      [style.width.%]="storeCard.valuation_share_percent"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Drill-Down Action Button -->
+            <button
+              type="button"
+              (click)="drillIntoStore(storeCard.store_id)"
+              class="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white py-2 text-xs font-bold text-primary transition hover:border-selectedobj hover:bg-selectedobj/5 hover:text-selectedobj"
+            >
+              <span>Audit Storage Locations</span>
+              <i class="fa fa-arrow-right text-[10px]" aria-hidden="true"></i>
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+
+
+  <!-- ═══ ITEM-LEVEL VALUATION TABLE & SEARCH FILTER BAR (Single Store Scope Only) ═══════════════════ -->
+  @if (scopeMode() === 'single_store') {
+    <div class="rounded-2xl border border-white-light bg-white custom-shadow overflow-hidden">
+    <!-- Filter Toolbar -->
+    <div class="p-4 border-b border-gray-100 bg-gray-50/40 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <!-- Search Input (GET /api/products/master-catalog/search) -->
+      <div class="relative w-full lg:w-96">
+        @if (isSearchLoading()) {
+          <i class="fa fa-circle-notch fa-spin absolute left-3.5 top-1/2 -translate-y-1/2 text-selectedobj text-xs" aria-hidden="true"></i>
+        } @else {
+          <i class="fa fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true"></i>
+        }
+        <input
+          type="text"
+          id="product-master-catalog-search"
+          [value]="searchQuery()"
+          (input)="onSearchChange($event)"
+          (keydown.enter)="triggerSearch()"
+          placeholder="Search by SKU, name, barcode, brand, category..."
+          aria-label="Search master product catalog"
+          class="h-9 w-full rounded-xl border border-gray-300 bg-white pl-9 pr-8 text-xs text-slate-800 placeholder-slate-400 focus:border-selectedobj focus:outline-hidden"
+        />
+        @if (searchQuery()) {
+          <button
+            type="button"
+            (click)="clearSearch()"
+            class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+            title="Clear search"
+            aria-label="Clear search"
+          >
+            <i class="fa fa-xmark text-xs" aria-hidden="true"></i>
+          </button>
+        }
+      </div>
+
+      <!-- Filters: Category, Status, Sort & Page Size -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Category Filter -->
+        <select
+          [value]="selectedCategory()"
+          (change)="onCategoryChange($event)"
+          class="h-9 rounded-xl border border-gray-300 bg-white px-3 text-xs text-slate-700 focus:border-selectedobj focus:outline-hidden"
+          title="Filter by product category"
+        >
+          <option value="all">All Categories</option>
+          @for (cat of categories(); track cat) {
+            <option [value]="cat">{{ cat }}</option>
+          }
+        </select>
+
+        <!-- Stock Health Filter (Backend Aligned: all | non_low | low) -->
+        <div class="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 text-xs">
+          <button
+            type="button"
+            (click)="setStatusFilter('all')"
+            [class.bg-gray-100]="stockStatusFilter() === 'all'"
+            [class.font-bold]="stockStatusFilter() === 'all'"
+            class="rounded-md px-2.5 py-1 text-slate-600 transition"
+          >
+            All
+          </button>
+          <button
+            type="button"
+            (click)="setStatusFilter('non_low')"
+            [class.bg-emerald-50]="stockStatusFilter() === 'non_low'"
+            [class.text-emerald-700]="stockStatusFilter() === 'non_low'"
+            [class.font-bold]="stockStatusFilter() === 'non_low'"
+            class="rounded-md px-2.5 py-1 text-slate-600 transition"
+          >
+            In Stock
+          </button>
+          <button
+            type="button"
+            (click)="setStatusFilter('low')"
+            [class.bg-amber-50]="stockStatusFilter() === 'low'"
+            [class.text-amber-700]="stockStatusFilter() === 'low'"
+            [class.font-bold]="stockStatusFilter() === 'low'"
+            class="rounded-md px-2.5 py-1 text-slate-600 transition"
+          >
+            Low Stock
+          </button>
+        </div>
+
+        <!-- Aging Filter Segmented Control -->
+        <div class="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 text-xs">
+          <button
+            type="button"
+            (click)="setAgingFilter('all')"
+            [class.bg-gray-100]="activeAgingFilter() === 'all'"
+            [class.font-bold]="activeAgingFilter() === 'all'"
+            class="rounded-md px-2 py-1 text-slate-600 transition"
+            title="All inventory aging periods"
+          >
+            All Aging
+          </button>
+          <button
+            type="button"
+            (click)="setAgingFilter('fresh')"
+            [class.bg-emerald-50]="activeAgingFilter() === 'fresh'"
+            [class.text-emerald-700]="activeAgingFilter() === 'fresh'"
+            [class.font-bold]="activeAgingFilter() === 'fresh'"
+            class="rounded-md px-2 py-1 text-slate-600 transition"
+            title="Received within 30 days"
+          >
+            &lt;30d Fresh
+          </button>
+          <button
+            type="button"
+            (click)="setAgingFilter('slow_moving')"
+            [class.bg-amber-50]="activeAgingFilter() === 'slow_moving'"
+            [class.text-amber-700]="activeAgingFilter() === 'slow_moving'"
+            [class.font-bold]="activeAgingFilter() === 'slow_moving'"
+            class="rounded-md px-2 py-1 text-slate-600 transition"
+            title="Received 61-180 days ago"
+          >
+            61-180d Slow
+          </button>
+          <button
+            type="button"
+            (click)="setAgingFilter('dead_stock')"
+            [class.bg-purple-100]="activeAgingFilter() === 'dead_stock'"
+            [class.text-purple-800]="activeAgingFilter() === 'dead_stock'"
+            [class.font-bold]="activeAgingFilter() === 'dead_stock'"
+            class="rounded-md px-2 py-1 text-purple-700 transition"
+            title="Received over 180 days ago (Capital Impairment Risk)"
+          >
+            &gt;180d Dead Stock
+          </button>
+        </div>
+
+        <!-- Page Size -->
+        <select
+          [value]="pageSize()"
+          (change)="onPageSizeChange($event)"
+          class="h-9 rounded-xl border border-gray-300 bg-white px-2.5 text-xs text-slate-700 focus:border-selectedobj focus:outline-hidden"
+          title="Rows per page"
+        >
+          @for (size of pageSizeOptions; track size) {
+            <option [value]="size">{{ size }} rows</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <!-- Valuation Table -->
+    <div class="overflow-x-auto relative">
+      @if (isPageLoading()) {
+        <div class="absolute inset-0 bg-white/70 backdrop-blur-xs flex items-center justify-center z-20">
+          <div class="inline-flex items-center gap-2.5 rounded-xl bg-white px-4 py-2.5 shadow-lg border border-gray-200 text-xs font-bold text-primary">
+            <i class="fa fa-spinner fa-spin text-selectedobj text-sm" aria-hidden="true"></i>
+            <span>Loading page {{ currentPage() }} of {{ totalPages() }}...</span>
+          </div>
+        </div>
+      }
+      <table class="w-full text-left text-xs text-slate-700">
+        <thead class="border-b border-gray-200 bg-gray-50/75 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <tr>
+            <th class="px-4 py-3">Product / SKU</th>
+            <th class="px-3 py-3">Storage Location</th>
+            <th class="px-3 py-3 text-center">UOM</th>
+            <th class="px-3 py-3 text-right">On-Hand Qty</th>
+            <th class="px-3 py-3 text-right">Available</th>
+            <th class="px-3 py-3 text-right">Unit Cost</th>
+            <th class="px-3 py-3 text-right">Unit Retail</th>
+            <th class="px-4 py-3 text-right font-extrabold text-slate-800">Total Valuation (Cost)</th>
+            <th class="px-3 py-3 text-right font-semibold text-emerald-800">Retail Value</th>
+            <th class="px-3 py-3 text-right">Gross Margin</th>
+            <th class="px-3 py-3 text-center">Aging / Days</th>
+            <th class="px-3 py-3 text-center">Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100 bg-white">
+          @for (item of paginatedProducts(); track item.id) {
+            <tr
+              (click)="openItemModal(item)"
+              class="hover:bg-gray-50/80 transition-colors cursor-pointer group"
+              title="Click to view detailed valuation &amp; inventory"
+            >
+              <!-- Product info -->
+              <td class="px-4 py-3">
+                <div class="flex items-center gap-2">
+                  <div class="font-bold text-slate-900 leading-tight group-hover:text-selectedobj transition">
+                    {{ item.name }}
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500">
+                  <span class="font-mono">{{ item.sku }}</span>
+                  <span>&bull;</span>
+                  <span>{{ item.category }}</span>
+                </div>
+              </td>
+
+              <!-- Storage Location -->
+              <td class="px-3 py-3 whitespace-nowrap">
+                <div class="flex items-center gap-1.5">
+                  <span
+                    class="h-2 w-2 rounded-full shrink-0"
+                    [class.bg-indigo-500]="item.storage_location_type === 'warehouse'"
+                    [class.bg-sky-500]="item.storage_location_type === 'cold_storage'"
+                    [class.bg-emerald-500]="item.storage_location_type === 'sales_floor'"
+                    [class.bg-amber-500]="item.storage_location_type === 'quarantine'"
+                    [class.bg-purple-500]="item.storage_location_type === 'bulk' || item.storage_location_type === 'shelf'"
+                  ></span>
+                  <div>
+                    <span class="font-medium text-slate-800">{{ item.storage_location_name }}</span>
+                  </div>
+                </div>
+              </td>
+
+              <!-- UOM -->
+              <td class="px-3 py-3 text-center">
+                <span class="rounded-sm bg-gray-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                  {{ item.uom }}
+                </span>
+              </td>
+
+              <!-- On-Hand Qty -->
+              <td class="px-3 py-3 text-right whitespace-nowrap">
+                <span class="font-bold text-slate-900 text-sm">
+                  {{ item.quantity_on_hand | number:'1.0-2' }}
+                </span>
+                <span class="text-[10px] text-slate-400 block">
+                  Reorder: {{ item.reorder_level }}
+                </span>
+              </td>
+
+              <!-- Available Stock -->
+              <td class="px-3 py-3 text-right whitespace-nowrap">
+                <span
+                  class="font-bold font-mono text-sm"
+                  [class.text-emerald-700]="item.available_stock > 0"
+                  [class.text-amber-600]="item.available_stock === 0"
+                  [class.text-rose-600]="item.available_stock < 0"
+                >
+                  {{ item.available_stock | number:'1.0-2' }}
+                </span>
+                <span class="text-[10px] text-slate-400 block">
+                  Available
+                </span>
+              </td>
+
+              <!-- Unit Cost -->
+              <td class="px-3 py-3 text-right whitespace-nowrap font-mono">
+                SAR {{ item.effective_unit_cost | number:'1.2-2' }}
+              </td>
+
+              <!-- Unit Retail -->
+              <td class="px-3 py-3 text-right whitespace-nowrap font-mono text-slate-600">
+                SAR {{ item.retail_price | number:'1.2-2' }}
+              </td>
+
+              <!-- Total Valuation (Cost) -->
+              <td class="px-4 py-3 text-right whitespace-nowrap font-mono font-black text-slate-900 bg-indigo-50/20">
+                SAR {{ item.total_cost_valuation | number:'1.2-2' }}
+              </td>
+
+              <!-- Total Retail Value -->
+              <td class="px-3 py-3 text-right whitespace-nowrap font-mono font-bold text-emerald-700 bg-emerald-50/15">
+                SAR {{ item.total_retail_valuation | number:'1.2-2' }}
+              </td>
+
+              <!-- Gross Margin -->
+              <td class="px-3 py-3 text-right whitespace-nowrap font-mono">
+                <span
+                  class="font-bold"
+                  [class.text-emerald-700]="item.gross_margin_percent >= 30"
+                  [class.text-amber-700]="item.gross_margin_percent >= 15 && item.gross_margin_percent < 30"
+                  [class.text-rose-700]="item.gross_margin_percent < 15"
+                >
+                  {{ item.gross_margin_percent | number:'1.1-1' }}%
+                </span>
+                <span class="text-[10px] text-slate-400 block">
+                  +SAR {{ item.potential_gross_profit | number:'1.0-0' }}
+                </span>
+              </td>
+
+              <!-- Aging / Days in Stock -->
+              <td class="px-3 py-3 text-center whitespace-nowrap">
+                @switch (item.aging_bucket) {
+                  @case ('fresh') {
+                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 border border-emerald-200">
+                      {{ item.aging_days }}d &bull; Fresh
+                    </span>
+                  }
+                  @case ('normal') {
+                    <span class="inline-flex items-center gap-1 rounded-full bg-gray-50 px-2 py-0.5 text-[10px] font-medium text-slate-600 border border-gray-200">
+                      {{ item.aging_days }}d
+                    </span>
+                  }
+                  @case ('slow_moving') {
+                    <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 border border-amber-200">
+                      {{ item.aging_days }}d &bull; Slow
+                    </span>
+                  }
+                  @case ('dead_stock') {
+                    <span class="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700 border border-purple-300">
+                      <i class="fa fa-skull-crossbones text-[9px]" aria-hidden="true"></i>
+                      {{ item.aging_days }}d &bull; Dead
+                    </span>
+                  }
+                }
+              </td>
+
+              <!-- Health Status (Backend Aligned: In Stock | Low Stock) -->
+              <td class="px-3 py-3 text-center whitespace-nowrap">
+                @if (item.status === 'low') {
+                  <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 border border-amber-200">
+                    <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+                    Low Stock
+                  </span>
+                } @else {
+                  <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                    In Stock
+                  </span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="12" class="py-12 text-center text-slate-500">
+                <div class="flex flex-col items-center gap-2">
+                  <i class="fa fa-boxes-stacked text-3xl text-gray-300" aria-hidden="true"></i>
+                  <span class="text-sm font-semibold">No stock items match your filter criteria</span>
+                  <p class="text-xs text-slate-400">Try adjusting your search terms, store selection, or stock health filters.</p>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table Footer / Pagination -->
+    <div class="p-4 border-t border-gray-100 bg-gray-50/50 flex flex-col xl:flex-row xl:items-center justify-between gap-4 text-xs text-slate-600">
+      <div class="flex flex-wrap items-center gap-3">
+        <div>
+          Showing
+          <span class="font-bold text-slate-800">
+            {{ totalProductsCount() > 0 ? (currentPage() - 1) * pageSize() + 1 : (filteredProducts().length > 0 ? 1 : 0) }}
+          </span>
+          to
+          <span class="font-bold text-slate-800">
+            {{ Math.min(currentPage() * pageSize(), totalProductsCount() > 0 ? totalProductsCount() : filteredProducts().length) }}
+          </span>
+          of
+          <span class="font-bold text-slate-800">{{ totalProductsCount() > 0 ? (totalProductsCount() | number) : filteredProducts().length }}</span>
+          total products
+        </div>
+
+        <div class="flex items-center gap-1.5 pl-3 border-l border-gray-300">
+          <label for="footerPageSizeSelect" class="text-slate-500 font-medium">Rows per page:</label>
+          <select
+            id="footerPageSizeSelect"
+            [value]="pageSize()"
+            (change)="onPageSizeChange($event)"
+            class="h-7 rounded-md border border-gray-300 bg-white px-2 text-xs font-semibold text-slate-800 focus:border-selectedobj focus:outline-hidden"
+          >
+            @for (size of pageSizeOptions; track size) {
+              <option [value]="size">{{ size }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <!-- Pagination Buttons & Quick Jump -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            (click)="goToPage(1)"
+            [disabled]="currentPage() === 1 || isPageLoading()"
+            class="h-8 w-8 rounded-lg border border-gray-200 bg-white text-slate-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition"
+            title="First page"
+          >
+            <i class="fa fa-angles-left text-[10px]" aria-hidden="true"></i>
+          </button>
+
+          <button
+            type="button"
+            (click)="goToPreviousPage()"
+            [disabled]="!canGoPrev() || isPageLoading()"
+            class="h-8 w-8 rounded-lg border border-gray-200 bg-white text-slate-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition"
+            title="Previous page"
+          >
+            <i class="fa fa-chevron-left text-[10px]" aria-hidden="true"></i>
+          </button>
+
+          <!-- Numbered Page Pills -->
+          @for (token of visiblePageTokens(); track $index) {
+            @if (token === '...') {
+              <span class="px-1 text-slate-400 font-bold select-none">&hellip;</span>
+            } @else {
+              <button
+                type="button"
+                (click)="goToPage(+token)"
+                [disabled]="isPageLoading()"
+                [class.bg-selectedobj]="currentPage() === +token"
+                [class.text-white]="currentPage() === +token"
+                [class.border-selectedobj]="currentPage() === +token"
+                [class.bg-white]="currentPage() !== +token"
+                [class.text-slate-700]="currentPage() !== +token"
+                class="h-8 min-w-[32px] px-2 rounded-lg border text-xs font-bold transition hover:opacity-90 inline-flex items-center justify-center"
+              >
+                {{ token }}
+              </button>
+            }
+          }
+
+          <button
+            type="button"
+            (click)="goToNextPage()"
+            [disabled]="!canGoNext() || isPageLoading()"
+            class="h-8 w-8 rounded-lg border border-gray-200 bg-white text-slate-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition"
+            title="Next page"
+          >
+            <i class="fa fa-chevron-right text-[10px]" aria-hidden="true"></i>
+          </button>
+
+          <button
+            type="button"
+            (click)="goToPage(totalPages())"
+            [disabled]="currentPage() >= totalPages() || isPageLoading()"
+            class="h-8 w-8 rounded-lg border border-gray-200 bg-white text-slate-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition"
+            title="Last page"
+          >
+            <i class="fa fa-angles-right text-[10px]" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <!-- Jump to Page Input -->
+        <div class="flex items-center gap-1.5 pl-2 border-l border-gray-200">
+          <span class="text-slate-500 font-medium">Go to:</span>
+          <input
+            #jumpInput
+            type="number"
+            min="1"
+            [max]="totalPages()"
+            [value]="currentPage()"
+            (keydown.enter)="jumpToPage(jumpInput.value)"
+            class="h-8 w-14 rounded-md border border-gray-300 bg-white px-2 text-center text-xs font-semibold text-slate-800 focus:border-selectedobj focus:outline-hidden"
+          />
+          <button
+            type="button"
+            (click)="jumpToPage(jumpInput.value)"
+            class="h-8 px-2.5 rounded-md bg-gray-100 hover:bg-gray-200 text-slate-700 text-xs font-semibold transition"
+          >
+            Go
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+  <!-- ═══ ITEM VALUATION AUDIT MODAL / DETAIL DRAWER ═══════════════════════ -->
+  @if (activeDetailItem(); as item) {
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs animate-fade-in"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div class="relative w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+        <!-- Modal Header -->
+        <div class="flex items-start justify-between border-b border-gray-100 pb-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="rounded-md bg-selectedobj/10 px-2 py-0.5 font-mono text-xs font-bold text-selectedobj">
+                {{ item.sku }}
+              </span>
+              <span class="text-xs text-slate-400 font-mono">Barcode: {{ item.barcode }}</span>
+            </div>
+            <h3 class="text-lg font-bold text-primary mt-1">{{ item.name }}</h3>
+            <p class="text-xs text-secondary-normal">
+              {{ item.category }} &bull; Brand: {{ item.brand }} &bull; {{ item.store_name }}
+            </p>
+          </div>
+          <button
+            type="button"
+            (click)="closeItemModal()"
+            class="h-8 w-8 rounded-lg text-slate-400 hover:bg-gray-100 hover:text-slate-600 inline-flex items-center justify-center cursor-pointer"
+            title="Close modal"
+          >
+            <i class="fa fa-xmark text-sm" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <!-- Inventory Status & Location Details -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div class="rounded-xl border border-gray-100 bg-gray-50 p-3">
+            <span class="text-[11px] font-semibold text-slate-500 uppercase">On-Hand Qty</span>
+            <div class="text-lg font-extrabold text-slate-900 mt-0.5">
+              {{ item.quantity_on_hand | number:'1.0-2' }} {{ item.uom }}
+            </div>
+          </div>
+          <div class="rounded-xl border border-gray-100 bg-gray-50 p-3">
+            <span class="text-[11px] font-semibold text-slate-500 uppercase">Available Stock</span>
+            <div
+              class="text-lg font-extrabold mt-0.5 font-mono"
+              [class.text-emerald-700]="item.available_stock > 0"
+              [class.text-amber-600]="item.available_stock === 0"
+              [class.text-rose-600]="item.available_stock < 0"
+            >
+              {{ item.available_stock | number:'1.0-2' }} {{ item.uom }}
+            </div>
+          </div>
+          <div class="rounded-xl border border-gray-100 bg-gray-50 p-3">
+            <span class="text-[11px] font-semibold text-slate-500 uppercase">Storage Location</span>
+            <div class="text-sm font-bold text-slate-900 mt-0.5 line-clamp-1" [title]="item.storage_location_name">
+              {{ item.storage_location_name }}
+            </div>
+          </div>
+          <div class="rounded-xl border border-gray-100 bg-gray-50 p-3">
+            <span class="text-[11px] font-semibold text-slate-500 uppercase">Unit Selling Price</span>
+            <div class="text-lg font-extrabold text-emerald-700 mt-0.5">
+              SAR {{ item.retail_price | number:'1.2-2' }}
+            </div>
+          </div>
+          <div class="rounded-xl border border-gray-100 bg-gray-50 p-3">
+            <span class="text-[11px] font-semibold text-slate-500 uppercase">Stock Health</span>
+            <div class="mt-1">
+              <span class="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-slate-700 border border-gray-200">
+                {{ item.status.replace('_', ' ').toUpperCase() }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Unit Financial Valuation Breakdown Card -->
+        <div class="space-y-2">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">
+            Financial Valuation Breakdown
+          </h4>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3 text-center">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Unit Cost</span>
+              <div class="mt-1 font-mono text-sm font-bold text-slate-800">SAR {{ item.effective_unit_cost | number:'1.2-2' }}</div>
+            </div>
+            <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3 text-center">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Retail Price</span>
+              <div class="mt-1 font-mono text-sm font-bold text-slate-800">SAR {{ item.retail_price | number:'1.2-2' }}</div>
+            </div>
+            <div class="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 text-center">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-700">Total Cost Value</span>
+              <div class="mt-1 font-mono text-sm font-black text-indigo-700">SAR {{ item.total_cost_valuation | number:'1.2-2' }}</div>
+            </div>
+            <div class="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3 text-center">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Unrealized Margin</span>
+              <div class="mt-1 font-mono text-sm font-black text-emerald-700">{{ item.gross_margin_percent | number:'1.1-1' }}%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="flex items-center justify-end gap-2 border-t border-gray-100 pt-3">
+          <button
+            type="button"
+            (click)="closeItemModal()"
+            class="rounded-xl border border-gray-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-gray-50 cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
 </section>

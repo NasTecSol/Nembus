@@ -63,7 +63,7 @@
           </select>
 
           <!-- Location Type Filter -->
-          <label class="text-sm font-medium text-gray-700" translate>STORAGE_LOCATIONS.TYPE</label>
+          <!-- <label class="text-sm font-medium text-gray-700" translate>STORAGE_LOCATIONS.TYPE</label>
           <select
             [(ngModel)]="filterLocationType"
             (change)="applyFilters()"
@@ -75,7 +75,7 @@
             <option value="rack" translate>STORAGE_LOCATIONS.RACK</option>
             <option value="zone" translate>STORAGE_LOCATIONS.ZONE</option>
             <option value="pallet" translate>STORAGE_LOCATIONS.PALLET</option>
-          </select>
+          </select> -->
 
           <button class="btn-secondary flex items-center gap-2">
             <i class="fa fa-filter"></i>
@@ -93,7 +93,7 @@
             <tr>
               <th class="px-6 py-4 text-left text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.LOCATION</th>
               <th class="px-6 py-4 text-left text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.STORE</th>
-              <th class="px-6 py-4 text-left text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.LOCATION_DETAILS</th>
+              <!-- <th class="px-6 py-4 text-left text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.LOCATION_DETAILS</th> -->
               <th class="px-6 py-4 text-left text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.TYPE</th>
               <th class="px-6 py-4 text-left text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.STATUS</th>
               <th class="px-6 py-4 text-right text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.ACTIONS</th>
@@ -155,7 +155,7 @@
               </td>
 
               <!-- Location Details (Aisle, Shelf, Bin) -->
-              <td class="px-6 py-4">
+              <!-- <td class="px-6 py-4">
                 <div class="flex flex-col gap-1">
                   <div *ngIf="location.aisle" class="flex items-center gap-1.5 text-xs text-gray-600">
                     <i class="fa fa-arrows-alt-h text-gray-400"></i>
@@ -173,7 +173,7 @@
                     —
                   </div>
                 </div>
-              </td>
+              </td> -->
 
               <!-- Location Type -->
               <td class="px-6 py-4">

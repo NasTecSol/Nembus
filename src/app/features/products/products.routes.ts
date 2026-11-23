@@ -22,6 +22,7 @@ export const PRODUCTS_ROUTES: Routes = [
   },
   {
     path: "import",
+    canDeactivate: [(component: { canLeave(): boolean }) => component.canLeave()],
     loadComponent: () =>
       import("./components/product-import/product-import.component").then(
         (m) => m.ProductImportComponent
@@ -113,6 +114,13 @@ export const PRODUCTS_ROUTES: Routes = [
       },
       {
         path: "new",
+        loadComponent: () =>
+          import("./components/add-price-list/add-price-list.component").then(
+            (m) => m.AddPriceListComponent
+          ),
+      },
+      {
+        path: "edit/:id",
         loadComponent: () =>
           import("./components/add-price-list/add-price-list.component").then(
             (m) => m.AddPriceListComponent

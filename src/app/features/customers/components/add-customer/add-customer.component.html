@@ -44,9 +44,11 @@
             [placeholder]="'CUSTOMERS.CUSTOMER_CODE_PLACEHOLDER' | translate"
             class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
           />
-          <p *ngIf="errors.customerCode" class="mt-1 text-xs text-red-crimson">
-            {{ errors.customerCode }}
-          </p>
+          @if (errors.customerCode) {
+            <p class="mt-1 text-xs text-red-crimson">
+              {{ errors.customerCode }}
+            </p>
+          }
         </div>
 
         <!-- Full Name -->
@@ -62,9 +64,11 @@
             [placeholder]="'CUSTOMERS.FULL_NAME_PLACEHOLDER' | translate"
             class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
           />
-          <p *ngIf="errors.name" class="mt-1 text-xs text-red-crimson">
-            {{ errors.name }}
-          </p>
+          @if (errors.name) {
+            <p class="mt-1 text-xs text-red-crimson">
+              {{ errors.name }}
+            </p>
+          }
         </div>
 
         <!-- Email -->
@@ -97,9 +101,11 @@
               [(ngModel)]="selectedDialCode"
               class="w-24 border-r border-white-light bg-transparent px-3 text-sm outline-none"
             >
-              <option *ngFor="let country of countries" [value]="country.dial_code">
-                {{ country.flag }} {{ country.code }}
-              </option>
+              @for (country of countries; track country.code) {
+                <option [value]="country.dial_code">
+                  {{ country.flag }} {{ country.code }}
+                </option>
+              }
             </select>
 
             <!-- Selected Dial Code Display -->
@@ -116,6 +122,23 @@
               class="flex-1 bg-transparent px-3 text-sm outline-none"
             />
 
+          </div>
+        </div>
+
+        <!-- Tax ID -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ 'CUSTOMERS.TAX_ID' | translate }}
+          </label>
+          <div class="relative">
+            <i class="fa fa-id-card pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs"></i>
+            <input
+              type="text"
+              name="tax_number"
+              [(ngModel)]="tax_id"
+              [placeholder]="'CUSTOMERS.TAX_ID_PLACEHOLDER' | translate"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] pl-8 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            />
           </div>
         </div>
 
@@ -164,39 +187,48 @@
           </label>
 
           <div class="flex flex-wrap gap-3">
-            <button
-              *ngFor="let type of customerTypes"
-              type="button"
-              (click)="selectCustomerType(type.value)"
-              [ngClass]="customer_type === type.value
-                ? 'border-[var(--app-color-selectedobj)] bg-selectedobj text-white'
-                : 'border-white-light bg-white text-dark-bold'"
-              class="rounded-lg border px-4 py-2 text-sm font-medium transition-all"
-            >
-              {{ type.label | translate }}
-            </button>
+            @for (type of customerTypes; track type.value) {
+              <button
+                type="button"
+                (click)="selectCustomerType(type.value)"
+                [class]="customer_type === type.value
+                  ? 'rounded-lg border px-4 py-2 text-sm font-medium transition-all border-[var(--app-color-selectedobj)] bg-selectedobj text-white'
+                  : 'rounded-lg border px-4 py-2 text-sm font-medium transition-all border-white-light bg-white text-dark-bold hover:border-[var(--app-color-selectedobj)]'"
+              >
+                {{ type.label | translate }}
+              </button>
+            }
           </div>
 
-          <p *ngIf="errors.customerType" class="mt-2 text-xs text-red-crimson">
-            {{ errors.customerType }}
-          </p>
+          @if (errors.customerType) {
+            <p class="mt-2 text-xs text-red-crimson">
+              {{ errors.customerType }}
+            </p>
+          }
         </div>
 
-        <!-- Price List (auto-resolved, read-only) -->
+        <!-- Dynamic Price List Dropdown -->
         <div class="form-group mt-0">
           <label class="mb-2 block text-sm font-medium">
             {{ 'CUSTOMERS.PRICE_LIST' | translate }}
           </label>
 
-          <input
-            type="text"
-            [value]="selectedPriceListName"
-            readonly
-            class="h-10 w-full cursor-not-allowed rounded-lg border border-white-light bg-gray-light3 px-3 text-sm text-dark-bold"
-          />
-
-          <!-- Hidden binding to persist the ID in the form model -->
-          <input type="hidden" name="price_list_id" [(ngModel)]="price_list_id" />
+          <div class="relative">
+            <select
+              name="price_list_id"
+              [ngModel]="price_list_id"
+              (ngModelChange)="onPriceListChange($event)"
+              class="h-10 w-full appearance-none rounded-lg border border-white-light bg-[#f9fafb] px-3 pr-8 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white cursor-pointer"
+            >
+              <option [ngValue]="null">{{ 'CUSTOMERS.SELECT_PRICE_LIST' | translate }}</option>
+              @for (pl of priceLists; track pl.id) {
+                <option [ngValue]="pl.id">
+                  {{ pl.name }}{{ pl.price_list_type ? ' (' + (pl.price_list_type | titlecase) + ')' : '' }}
+                </option>
+              }
+            </select>
+            <i class="fa fa-chevron-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-border"></i>
+          </div>
         </div>
 
       </div>
@@ -239,9 +271,11 @@
               class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] pl-7 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
             />
           </div>
-          <p *ngIf="errors.creditLimit" class="mt-1 text-xs text-red-crimson">
-            {{ errors.creditLimit }}
-          </p>
+          @if (errors.creditLimit) {
+            <p class="mt-1 text-xs text-red-crimson">
+              {{ errors.creditLimit }}
+            </p>
+          }
         </div>
 
         <!-- Outstanding Balance (display only — editable after creation) -->

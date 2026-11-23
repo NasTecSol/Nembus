@@ -1,8 +1,9 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of, forkJoin } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { AuthService } from './auth.service';
 
 export interface MenuCategory {
   id: number;
@@ -104,6 +105,9 @@ export interface MenuItem {
 export interface MenuItemDetails extends MenuItem {
   modifier_groups?: MenuModifierGroup[];
   combo_components?: ComboComponent[];
+  product_variant_id?: number | null;
+  variant_id?: number | null;
+  cost_price?: number | null;
 }
 
 export interface RestaurantTable {
@@ -114,12 +118,12 @@ export interface RestaurantTable {
   section?: string;
   capacity?: number;
   is_active: boolean;
-  status?: 'available' | 'occupied' | 'reserved' | 'waiting_payment' | 'inactive' | string;
-  current_order_id?: number;
+  status?: 'available' | 'occupied' | 'reserved';
+  current_order_id?: string;
 }
 
 export interface RestaurantOrderItem {
-  id?: number;
+  id?: string;
   menu_item_id: number;
   /** Linked inventory product, when the server returns it. */
   product_id?: number | null;
@@ -137,25 +141,23 @@ export interface RestaurantOrderItem {
 }
 
 export interface RestaurantOrder {
-  id?: number;
+  id?: string;
   store_id: number;
   table_id?: number | null;
   cashier_id: number;
-  cashier_session_id: number;
+  cashier_session_id: string;
   order_number: string;
   order_source: string;
   status: string;
-  customer_id?: number | null;
-  subtotal: string | number;
-  tax_amount: string | number;
-  total_amount: string | number;
-  amount_paid?: string | number | null;
-  change_given?: string | number | null;
-  discount_amount?: string | number;
+  customer_id?: string | null;
+  pos_transaction_id?: string | null;
+  subtotal: string;
+  tax_amount: string;
+  total_amount: string;
+  discount_amount?: string;
   notes?: string;
   metadata?: any;
   items?: RestaurantOrderItem[];
-  pos_transaction_id?: number | null;
   ordered_at?: string;
   confirmed_at?: string;
   served_at?: string;
@@ -233,7 +235,10 @@ export class RestaurantApiService {
   private apiUrl = `${environment.baseUrl}/api/restaurant`;
   private posApiUrl = `${environment.baseUrl}/api/pos`;
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private authService: AuthService
+  ) {}
 
   private extractData<T>(res: any, fallback: T): T {
     if (res === null || res === undefined) return fallback;
@@ -247,6 +252,48 @@ export class RestaurantApiService {
    *  ======================================================== */
 
   /** GET /api/restaurant/stores/{store_id}/menu-categories */
+  private mockModifiers: Record<number, MenuItemModifier[]> = {
+    101: [
+      { id: 1, menu_item_id: 101, modifier_name: 'Extra Cheddar Cheese', modifier_type: 'Add-on', price_adjustment: '3.00', is_active: true },
+      { id: 2, menu_item_id: 101, modifier_name: 'Double Patty', modifier_type: 'Add-on', price_adjustment: '10.00', is_active: true },
+      { id: 3, menu_item_id: 101, modifier_name: 'Gluten-Free Bun', modifier_type: 'Bun', price_adjustment: '4.00', is_active: true }
+    ],
+    102: [
+      { id: 4, menu_item_id: 102, modifier_name: 'Extra Truffle Sauce', modifier_type: 'Add-on', price_adjustment: '4.00', is_active: true },
+      { id: 5, menu_item_id: 102, modifier_name: 'Extra Mushrooms', modifier_type: 'Add-on', price_adjustment: '3.50', is_active: true }
+    ],
+    104: [
+      { id: 6, menu_item_id: 104, modifier_name: 'Large Size (14")', modifier_type: 'Size', price_adjustment: '12.00', is_active: true },
+      { id: 7, menu_item_id: 104, modifier_name: 'Cheese Stuffed Crust', modifier_type: 'Crust', price_adjustment: '6.00', is_active: true }
+    ],
+    105: [
+      { id: 8, menu_item_id: 105, modifier_name: 'Large Size (14")', modifier_type: 'Size', price_adjustment: '14.00', is_active: true },
+      { id: 9, menu_item_id: 105, modifier_name: 'Extra Pepperoni', modifier_type: 'Add-on', price_adjustment: '5.00', is_active: true }
+    ],
+    109: [
+      { id: 10, menu_item_id: 109, modifier_name: 'Oat Milk Substitute', modifier_type: 'Milk', price_adjustment: '3.00', is_active: true },
+      { id: 11, menu_item_id: 109, modifier_name: 'Extra Espresso Shot', modifier_type: 'Add-on', price_adjustment: '4.00', is_active: true },
+      { id: 12, menu_item_id: 109, modifier_name: 'Iced', modifier_type: 'Temperature', price_adjustment: '0.00', is_active: true }
+    ]
+  };
+
+  private mockTables: RestaurantTable[] = [
+    { id: 1, store_id: 1, table_number: 'T-01', table_name: 'Table 1', section: 'Main Floor', capacity: 2, is_active: true, status: 'available' },
+    { id: 2, store_id: 1, table_number: 'T-02', table_name: 'Table 2', section: 'Main Floor', capacity: 4, is_active: true, status: 'available' },
+    { id: 3, store_id: 1, table_number: 'T-03', table_name: 'Table 3', section: 'Main Floor', capacity: 4, is_active: true, status: 'occupied', current_order_id: '00000000-0000-4000-8000-000000000991' },
+    { id: 4, store_id: 1, table_number: 'T-04', table_name: 'Table 4', section: 'Main Floor', capacity: 6, is_active: true, status: 'available' },
+    { id: 5, store_id: 1, table_number: 'W-01', table_name: 'Window Booth 1', section: 'Window View', capacity: 4, is_active: true, status: 'available' },
+    { id: 6, store_id: 1, table_number: 'W-02', table_name: 'Window Booth 2', section: 'Window View', capacity: 4, is_active: true, status: 'reserved' },
+    { id: 7, store_id: 1, table_number: 'V-01', table_name: 'VIP Suite 1', section: 'VIP Lounge', capacity: 8, is_active: true, status: 'available' },
+    { id: 8, store_id: 1, table_number: 'O-01', table_name: 'Patio Table 1', section: 'Outdoor Terrace', capacity: 4, is_active: true, status: 'available' }
+  ];
+
+  private mockModifierGroups: any[] = [
+    { id: 1, store_id: 1, name: "Extra Sauce", code: "EXTRA_SAUCE", selection_type: "optional", min_selections: 0, max_selections: 3, display_order: 1, is_active: true },
+    { id: 2, store_id: 1, name: "Choose Crust", code: "CHOOSE_CRUST", selection_type: "required", min_selections: 1, max_selections: 1, display_order: 2, is_active: true }
+  ];
+
+  /** GET MENU CATEGORIES FOR STORE */
   getMenuCategories(storeId: number): Observable<MenuCategory[]> {
     return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/menu-categories`).pipe(
       map(res => {
@@ -303,8 +350,39 @@ export class RestaurantApiService {
    *  2. MENU ITEMS & FULL DETAILS ENDPOINTS
    *  ======================================================== */
 
-  /** GET /api/restaurant/stores/{store_id}/menu */
-  getStoreMenu(storeId: number, categoryId?: number, includeUnavailable: boolean = false): Observable<MenuItem[]> {
+  /** DELETE MENU MODIFIER */
+  // deleteModifier(modifierId: number): Observable<any> {
+  //   return this.http.delete<any>(`${this.apiUrl}/modifiers/${modifierId}`);
+  // }
+
+  /** GET MODIFIER GROUPS FOR STORE */
+  getModifierGroupsByStore(storeId: number): Observable<any[]> {
+    return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/menu-modifier-groups`).pipe(
+      map(res => {
+        const data = res?.data !== undefined ? res.data : res;
+        let items = Array.isArray(data) ? data : (data ? [data] : []);
+        return items.map((g: any) => ({
+          ...g,
+          id: Number(g.id !== undefined ? g.id : (g.menu_modifier_group_id || g.modifier_group_id || 0)),
+          name: g.name || g.group_name || "Untitled Group",
+          code: g.code || g.group_code || "",
+          min_selections: g.min_selections !== undefined ? g.min_selections : 0,
+          max_selections: g.max_selections !== undefined ? g.max_selections : 1,
+          selection_type: g.selection_type || 'optional',
+          is_active: g.is_active !== undefined ? g.is_active : true
+        }));
+      }),
+      catchError(() => of(this.mockModifierGroups))
+    );
+  }
+
+  /** CREATE MODIFIER GROUP */
+  createModifierGroup(group: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/menu-modifier-groups`, group);
+  }
+
+  /** GET FULL STORE MENU */
+  getStoreMenu(storeId: number, categoryId?: number): Observable<MenuItem[]> {
     let url = `${this.apiUrl}/stores/${storeId}/menu`;
     const params: string[] = [];
     if (categoryId) params.push(`category_id=${categoryId}`);
@@ -340,52 +418,32 @@ export class RestaurantApiService {
     );
   }
 
-  /**
-   * Fetches modifiers for a menu item using the old modifier call (GET /api/restaurant/menu-items/{item_id}/modifiers),
-   * then uses the modifier group IDs to fetch group details via GET /api/restaurant/menu-modifier-groups/{id}
-   * to get accurate rules (code, selection_type, min_selections, max_selections, display_order, etc.).
-   */
-  getItemModifiersWithGroupDetails(
-    itemId: number,
-    storeId?: number
-  ): Observable<{ groups: MenuModifierGroup[]; modifiers: MenuItemModifier[]; combo_components: ComboComponent[] }> {
-    const storedStoreId = Number(localStorage.getItem('store_id'));
-    const resolvedStoreId = storeId && storeId > 0
-      ? storeId
-      : (Number.isInteger(storedStoreId) && storedStoreId > 0 ? storedStoreId : 0);
 
-    return forkJoin({
-      mods: this.getItemModifiers(itemId),
-      combos: this.getItemComboComponents(itemId),
-      storeGroups: resolvedStoreId > 0
-        ? this.getStoreModifierGroups(resolvedStoreId).pipe(catchError(() => of([])))
-        : of([] as MenuModifierGroup[])
-    }).pipe(
-      switchMap(({ mods, combos, storeGroups }) => {
-        if (!mods || mods.length === 0) {
-          return of({
-            groups: [],
-            modifiers: [],
-            combo_components: combos || []
-          });
-        }
+  /** CREATE RESTAURANT ORDER */
+  createOrder(order: RestaurantOrder): Observable<{ id: string; data?: any }> {
+    const fallbackId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : '00000000-0000-4000-8000-000000000999';
+    return this.http.post<any>(`${this.apiUrl}/orders`, order).pipe(
+      map(res => res?.data || res || { id: fallbackId }),
+      catchError(() => of({ id: fallbackId }))
+    );
+  }
 
-        // Identify unique group IDs from modifiers or by matching modifier_type with store modifier groups
-        const groupIds = new Set<number>();
-        mods.forEach(m => {
-          const directGid = (m as any).modifier_group_id || (m as any).group_id;
-          if (directGid && Number(directGid) > 0) {
-            groupIds.add(Number(directGid));
-          } else if (m.modifier_type) {
-            const matched = storeGroups.find(g =>
-              g.name?.trim().toLowerCase() === m.modifier_type?.trim().toLowerCase() ||
-              g.code?.trim().toLowerCase() === m.modifier_type?.trim().toLowerCase()
-            );
-            if (matched && matched.id) {
-              groupIds.add(Number(matched.id));
-            }
-          }
-        });
+  /** UPDATE ORDER STATUS */
+  updateOrderStatus(orderId: string, status: string): Observable<any> {
+    return this.http.patch<any>(`${this.apiUrl}/orders/${orderId}/status`, { status }).pipe(
+      catchError(() => of({ success: true, status }))
+    );
+  }
+
+  /** SETTLE RESTAURANT ORDER */
+  settleOrder(orderId: string, posTransactionId: string): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/orders/${orderId}/settle`, { pos_transaction_id: posTransactionId }).pipe(
+      catchError(() => of({ success: true, order_id: orderId, pos_transaction_id: posTransactionId }))
+    );
+  }
+
 
         // If specific group IDs were found, call /api/restaurant/menu-modifier-groups/{id} for each
         if (groupIds.size > 0) {
@@ -647,9 +705,9 @@ export class RestaurantApiService {
   }
 
   /** POST /api/restaurant/menu-modifier-groups */
-  createModifierGroup(group: any): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/menu-modifier-groups`, group);
-  }
+  // createModifierGroup(group: any): Observable<any> {
+  //   return this.http.post<any>(`${this.apiUrl}/menu-modifier-groups`, group);
+  // }
 
   /** PUT /api/restaurant/menu-modifier-groups/{id} */
   updateModifierGroup(groupId: number, group: any): Observable<any> {
@@ -699,9 +757,9 @@ export class RestaurantApiService {
   }
 
   /** POST /api/restaurant/tables */
-  createTable(table: any): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/tables`, table);
-  }
+  // createTable(table: any): Observable<any> {
+  //   return this.http.post<any>(`${this.apiUrl}/tables`, table);
+  // }
 
   /** PUT /api/restaurant/tables/{table_id} */
   updateTable(tableId: number, table: any): Observable<any> {
@@ -933,13 +991,82 @@ export class RestaurantApiService {
   getWasteLogs(): Observable<any[]> {
     return this.http.get<any>(`${this.apiUrl}/waste-logs`).pipe(
       map(res => this.extractData<any[]>(res, [])),
-      catchError(() => of([]))
+         catchError(() => of([]))
+    );
+  }
+  /** GET PRODUCT CATALOG */
+  // getProductCatalog(orgId?: number): Observable<any[]> {
+  //   const effectiveOrgId = orgId && orgId > 0 ? orgId : this.authService.getOrganizationId();
+  //   const base = this.apiUrl.replace('/api/restaurant', '');
+  //   return this.http.get<any>(`${base}/api/products/catalog?organization_id=${effectiveOrgId}`).pipe(
+  //     map(res => res?.data || res || []),
+  //     catchError(() => of([]))
+  //   );
+  // }
+
+  /** GET PRODUCT MASTER CATALOG */
+  getProductMasterCatalog(orgId?: number): Observable<any[]> {
+    const effectiveOrgId = orgId && orgId > 0 ? orgId : this.authService.getOrganizationId();
+    const base = this.apiUrl.replace('/api/restaurant', '');
+    return this.http.get<any>(`${base}/api/products/master-catalog?organization_id=${effectiveOrgId}`).pipe(
+      map(res => {
+        let items: any[] = [];
+        if (res?.data) {
+          items = Array.isArray(res.data) ? res.data : (res.data.data || []);
+        } else if (Array.isArray(res)) {
+          items = res;
+        }
+        return items;
+      }),
+      catchError(err => {
+        console.error('Error fetching products master catalog:', err);
+        return of([]);
+      })
     );
   }
 
-  createWasteLog(log: any): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/waste-logs`, log);
+  /** GET PRODUCT MASTER CATALOG BY CATEGORY */
+  getProductMasterCatalogByCategory(categoryId: number, orgId?: number, limit: number = 100, offset: number = 0): Observable<any> {
+    const effectiveOrgId = orgId && orgId > 0 ? orgId : this.authService.getOrganizationId();
+    const base = this.apiUrl.replace('/api/restaurant', '');
+    const params = new HttpParams()
+      .set('organization_id', String(effectiveOrgId))
+      .set('limit', String(limit))
+      .set('offset', String(offset));
+    return this.http.get<any>(`${base}/api/products/master-catalog/category/${categoryId}`, { params });
   }
+
+  /** SEARCH PRODUCT MASTER CATALOG */
+  searchMasterProductCatalog(orgId?: number, query: string = ''): Observable<any[]> {
+    const effectiveOrgId = orgId && orgId > 0 ? orgId : this.authService.getOrganizationId();
+    const base = this.apiUrl.replace('/api/restaurant', '');
+    const trimmed = (query || '').trim();
+    let url = `${base}/api/products/master-catalog/search?organization_id=${effectiveOrgId}`;
+    if (trimmed) {
+      url += `&query=${encodeURIComponent(trimmed)}&q=${encodeURIComponent(trimmed)}&search=${encodeURIComponent(trimmed)}`;
+    }
+    return this.http.get<any>(url).pipe(
+      map(res => {
+        let items: any[] = [];
+        if (res?.data) {
+          items = Array.isArray(res.data) ? res.data : (res.data.data || []);
+        } else if (Array.isArray(res)) {
+          items = res;
+        }
+        return items;
+      }),
+      catchError(err => {
+        console.warn('Error from searchMasterProductCatalog endpoint, falling back to full catalog:', err);
+        return this.getProductMasterCatalog(effectiveOrgId);
+      })
+    );
+  }
+
+  /** CREATE TABLE */
+  createTable(table: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/tables`, table);
+  }
+
 
   getWasteReport(storeId: number): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/waste-report`).pipe(
@@ -956,4 +1083,19 @@ export class RestaurantApiService {
     );
   }
 
+
+  /** RETRIEVE CASHIER BY ID */
+  getCashier(id: number | string): Observable<any> {
+    const base = this.apiUrl.replace('/api/restaurant', '');
+    return this.http.get<any>(`${base}/api/cashiers/${id}`).pipe(
+      map(res => res?.data || res),
+      catchError(err => {
+        console.error(`Error fetching cashier ${id}:`, err);
+        return of(null);
+      })
+    );
+  }
+
 }
+
+

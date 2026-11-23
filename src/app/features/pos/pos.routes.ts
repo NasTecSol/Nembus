@@ -57,6 +57,30 @@ export const POS_ROUTES: Routes = [
     ],
   },
   {
+    path: "invoices",
+    children: [
+      {
+        path: "",
+        redirectTo: "list",
+        pathMatch: "full",
+      },
+      {
+        path: "list",
+        loadComponent: () =>
+          import("./components/invoices/invoice-list/invoice-list.component").then(
+            (m) => m.InvoiceListComponent
+          ),
+      },
+      {
+        path: "create",
+        loadComponent: () =>
+          import("./components/invoices/create-invoice/create-invoice.component").then(
+            (m) => m.CreateInvoiceComponent
+          ),
+      },
+    ],
+  },
+  {
     path: "reports",
     children: [
       {

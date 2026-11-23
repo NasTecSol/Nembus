@@ -181,7 +181,7 @@
 
 .po-lines {
     padding: 0;
-    overflow: hidden;
+    overflow: visible;
 }
 
 .po-lines-header {
@@ -206,6 +206,9 @@
 
 .po-table-wrap {
     overflow-x: auto;
+    overflow-y: visible;
+    min-height: 260px;
+    padding-bottom: 70px;
 }
 
 .po-table {
@@ -231,19 +234,61 @@
     font-weight: 600;
 }
 
+.po-product-search-cell {
+    position: relative;
+    min-width: 260px;
+}
+
+.po-search-input {
+    background-color: #f8fafc;
+    border-color: #e2e8f0;
+}
+
+.po-product-dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    width: 380px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.15);
+    z-index: 999;
+}
+
 .po-table-input {
     width: 100%;
-    min-width: 72px;
-    border: 0;
+    min-width: 60px;
+    height: 36px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 0 8px;
     background: transparent;
     outline: none;
     color: inherit;
-    font-size: 14px;
+    font-size: 13px;
+    transition: all 0.2s ease;
+
+    &:hover, &:focus {
+        border-color: #d0d7e2;
+        background: #f8fafc;
+    }
+
+    &.has-diff {
+        border-color: #f59e0b;
+        background-color: #fffbeb;
+    }
+}
+
+.po-table-select {
+    cursor: pointer;
+    background-color: #f8fafc;
+    border-color: #e2e8f0;
 }
 
 .po-subtotal {
-    font-size: 30px;
-    font-weight: 800;
+    font-size: 14px;
+    font-weight: 700;
     color: #1f2937;
 }
 
@@ -255,27 +300,42 @@
     border: 0;
     background: transparent;
     color: #a0aec0;
-    font-size: 16px;
+    font-size: 15px;
+    cursor: pointer;
+    padding: 4px;
+    transition: color 0.2s;
+
+    &:hover {
+        color: #ef4444;
+    }
 }
 
 .po-search-btn {
     width: calc(100% - 24px);
     margin: 12px;
-    height: 48px;
+    height: 42px;
     border: 2px dashed #d7deea;
     border-radius: 10px;
     background: #f9fbfd;
-    color: #8390a6;
-    font-size: 26px;
-    font-weight: 700;
+    color: #5b677e;
+    font-size: 14px;
+    font-weight: 600;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+
+    &:hover {
+        background: #f1f5f9;
+        border-color: var(--color-selectedobj);
+        color: var(--color-selectedobj);
+    }
 }
 
 .po-search-btn i {
-    font-size: 18px;
+    font-size: 15px;
 }
 
 .po-bottom-grid {

@@ -80,6 +80,7 @@ submit() {
     last_name: this.lastName,
     password: this.password,
     username: `${this.firstName}${this.lastName}`.toLowerCase(),
+    metadata: { phone_number: `${this.selectedDialCode}${this.phoneNumber}` }
   };
   this.http.post<any>(`${this.baseUrl}/api/users`, payload).subscribe({
     next: (res) => {

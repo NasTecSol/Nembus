@@ -10,6 +10,11 @@ import { PaymentTerminalSettingsComponent } from "../payment-terminal-settings/p
 import { FingerprintSettingsComponent } from "../fingerprint-settings/fingerprint-settings.component";
 import { ZatcaSettingsComponent } from "../zatca-settings/zatca-settings.component";
 
+import { NotificationSettingsComponent } from "../notification-settings/notification-settings.component";
+
+import { AppearanceSettingsComponent } from "../appearance-settings/appearance-settings.component";
+
+
 @Component({
   selector: "app-general-settings",
   imports: [
@@ -23,6 +28,10 @@ import { ZatcaSettingsComponent } from "../zatca-settings/zatca-settings.compone
     PaymentTerminalSettingsComponent,
     FingerprintSettingsComponent,
     ZatcaSettingsComponent,
+
+    NotificationSettingsComponent,
+    ZatcaSettingsComponent,
+    AppearanceSettingsComponent,
   ],
   templateUrl: "./general-settings.component.html",
 })

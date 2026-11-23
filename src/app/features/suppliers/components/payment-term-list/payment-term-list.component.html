@@ -1,0 +1,210 @@
+<section class="animate-fade-in space-y-6 px-2 md:px-6 pb-10 bofc-theme font-sans">
+  <!-- ═══ PAGE HEADER ════════════════════════════════════════════════════ -->
+  <div class="flex flex-col md:flex-row flex-wrap mt-1 justify-between items-start md:items-center gap-4">
+    <div>
+      <h2 class="text-primary-lg !text-3xl mb-1">
+        {{ "PAYMENT_TERMS_PAGE.TITLE" | translate }}
+      </h2>
+      <p class="text-sm text-secondary-normal">
+        {{ "PAYMENT_TERMS_PAGE.SUBTITLE" | translate }}
+      </p>
+    </div>
+    <button class="btn-submit !md:min-w-0 !w-auto flex items-center gap-2" (click)="newPaymentTerm()">
+      <i class="fa fa-plus plus-icon text-lg"></i> <span>{{ "PAYMENT_TERMS_PAGE.CREATE_BTN" | translate }}</span>
+    </button>
+  </div>
+
+  <!-- ═══ MAIN CONTENT ═══════════════════════════════════════════════════ -->
+  <div class="dashboard-card bg-white p-0 custom-shadow overflow-hidden">
+    
+    <!-- Action Bar -->
+    <div class="p-5 flex flex-col md:flex-row justify-between items-center border-b border-white-light gap-4 bg-white">
+      <div class="relative w-full md:w-80">
+        <i class="fa fa-search absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-light"></i>
+        <input 
+          type="text" 
+          [placeholder]="'PAYMENT_TERMS_PAGE.SEARCH_PLACEHOLDER' | translate" 
+          class="h-10 w-full pl-10 pr-4 rounded-lg border border-white-light bg-gray-light3 text-sm text-dark-bold outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+        >
+      </div>
+      <div class="flex items-center gap-3 w-full md:w-auto">
+        <label class="text-sm text-secondary-normal font-semibold">{{ "PAYMENT_TERMS_PAGE.STATUS" | translate }}</label>
+        <select class="h-10 w-full md:w-40 rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm text-dark-bold outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white">
+          <option>{{ "PAYMENT_TERMS_PAGE.ALL_STATUSES" | translate }}</option>
+          <option>{{ "PAYMENT_TERMS_PAGE.ACTIVE" | translate }}</option>
+          <option>{{ "PAYMENT_TERMS_PAGE.INACTIVE" | translate }}</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="overflow-x-auto px-2 md:px-3">
+      <table class="data-table w-full">
+        <thead class="bg-gray-light3">
+          <tr class="text-left text-[11px] uppercase tracking-[0.06em] text-slate-gray">
+            <th>{{ "PAYMENT_TERMS_PAGE.CODE" | translate }}</th>
+            <th>{{ "PAYMENT_TERMS_PAGE.NAME" | translate }}</th>
+            <th class="text-center">{{ "PAYMENT_TERMS_PAGE.DUE_DAYS" | translate }}</th>
+            <th class="text-center">{{ "PAYMENT_TERMS_PAGE.DISCOUNT" | translate }}</th>
+            <th class="text-center">{{ "PAYMENT_TERMS_PAGE.LATE_FEE" | translate }}</th>
+            <th>{{ "PAYMENT_TERMS_PAGE.STATUS" | translate }}</th>
+            <th>{{ "PAYMENT_TERMS_PAGE.ACTIONS" | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let term of paymentTerms" class="text-sm text-dark-bold hoverable-row transition-colors" [ngClass]="{'opacity-60': !term.is_active}">
+            <td>
+              <span class="inline-flex rounded-md bg-gray-light3 px-2 py-1 text-[11px] font-semibold text-slate-gray">
+                {{ term.code || '-' }}
+              </span>
+            </td>
+            <td>
+              <p class="font-semibold text-primary">{{ term.name }}</p>
+            </td>
+            <td class="text-center">
+               <p class="font-semibold text-dark-bold">
+                 {{ term.due_days || 0 }} {{ "PAYMENT_TERMS_PAGE.DAYS" | translate }}
+               </p>
+            </td>
+            <td class="text-center font-semibold text-dark-bold">
+              <ng-container *ngIf="term.discount_percentage && term.discount_days; else noDiscount">
+                {{ term.discount_days }} {{ "PAYMENT_TERMS_PAGE.DAYS" | translate }} / {{ term.discount_percentage }}%
+              </ng-container>
+              <ng-template #noDiscount>
+                <span class="text-gray-light">-</span>
+              </ng-template>
+            </td>
+            <td class="text-center font-semibold text-dark-bold">
+              {{ term.late_fee_percentage ? (term.late_fee_percentage + '%') : '0.00%' }}
+            </td>
+            <td>
+              <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                    [ngClass]="term.is_active ? 'bg-[#dcfae6] text-[#067647]' : 'bg-gray-light3 text-gray'">
+                <span class="h-1.5 w-1.5 rounded-full" [ngClass]="term.is_active ? 'bg-emerald' : 'bg-gray-light'"></span>
+                {{ term.is_active ? ("PAYMENT_TERMS_PAGE.ACTIVE" | translate) : ("PAYMENT_TERMS_PAGE.INACTIVE" | translate) }}
+              </span>
+            </td>
+            <td>
+              <div class="flex-box-row gap-3">
+                <button (click)="editPaymentTerm(term)" class="text-gray-light transition-colors hover:text-selectedobj" [title]="'PAYMENT_TERMS_PAGE.EDIT_TITLE' | translate">
+                  <i class="fa fa-edit"></i>
+                </button>
+                <button (click)="openDeleteModal(term)" class="text-gray-light transition-colors hover:text-red" [title]="'PAYMENT_TERMS_PAGE.DELETE' | translate">
+                  <i class="fa fa-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+          <tr *ngIf="paymentTerms.length === 0">
+            <td colspan="7" class="py-8 text-center text-sm text-slate-gray">
+              {{ "PAYMENT_TERMS_PAGE.NO_TERMS" | translate }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Footer / Pagination section removed as requested -->
+    
+  </div>
+
+  <!-- Update Payment Term Modal -->
+  <div *ngIf="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-slide-up">
+      <!-- Modal Header -->
+      <div class="flex justify-between items-center p-6 border-b border-white-light bg-gray-light3/50">
+        <h3 class="text-xl font-bold text-dark-bold">{{ "PAYMENT_TERMS_PAGE.EDIT_TITLE" | translate }}</h3>
+        <button (click)="closeModal()" class="text-gray-border hover:text-red-crimson transition-colors">
+          <i class="fa fa-times text-xl"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 overflow-y-auto flex-1 custom-scrollbar">
+        <div *ngIf="selectedTerm" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          
+          <div class="col-span-full">
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">{{ "PAYMENT_TERMS_PAGE.NAME" | translate }}</label>
+            <input type="text" [(ngModel)]="selectedTerm.name" class="w-full px-4 py-2 border border-white-light rounded-lg bg-[#f9fafb] focus:bg-white focus:border-selectedobj outline-none text-dark-bold font-medium transition-colors">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">{{ "PAYMENT_TERMS_PAGE.CODE" | translate }}</label>
+            <input type="text" [(ngModel)]="selectedTerm.code" class="w-full px-4 py-2 border border-white-light rounded-lg bg-gray-light3 cursor-not-allowed text-gray-border font-medium" disabled>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">{{ "PAYMENT_TERMS_PAGE.DUE_DAYS" | translate }}</label>
+            <input type="number" [(ngModel)]="selectedTerm.due_days" class="w-full px-4 py-2 border border-white-light rounded-lg bg-[#f9fafb] focus:bg-white focus:border-selectedobj outline-none text-dark-bold font-medium transition-colors">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">{{ "PAYMENT_TERMS_PAGE.DISCOUNT_DAYS" | translate }}</label>
+            <input type="number" [(ngModel)]="selectedTerm.discount_days" class="w-full px-4 py-2 border border-white-light rounded-lg bg-[#f9fafb] focus:bg-white focus:border-selectedobj outline-none text-dark-bold font-medium transition-colors">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">{{ "PAYMENT_TERMS_PAGE.DISCOUNT_PERCENTAGE_LABEL" | translate }}</label>
+            <input type="number" [(ngModel)]="selectedTerm.discount_percentage" step="0.01" class="w-full px-4 py-2 border border-white-light rounded-lg bg-[#f9fafb] focus:bg-white focus:border-selectedobj outline-none text-dark-bold font-medium transition-colors">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-border uppercase tracking-wide mb-2">{{ "PAYMENT_TERMS_PAGE.LATE_FEE" | translate }}</label>
+            <input type="number" [(ngModel)]="selectedTerm.late_fee_percentage" step="0.01" class="w-full px-4 py-2 border border-white-light rounded-lg bg-[#f9fafb] focus:bg-white focus:border-selectedobj outline-none text-dark-bold font-medium transition-colors">
+          </div>
+
+          <div class="col-span-full flex items-center gap-6 mt-2">
+            <label class="flex items-center gap-3 cursor-pointer group">
+              <div class="relative flex items-center">
+                <input type="checkbox" [(ngModel)]="selectedTerm.is_active" class="peer sr-only">
+                <div class="w-11 h-6 bg-gray-light3 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-white-light after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-selectedobj"></div>
+              </div>
+              <span class="text-sm font-bold text-dark-bold group-hover:text-selectedobj transition-colors">{{ "PAYMENT_TERMS_PAGE.ACTIVE_STATUS" | translate }}</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="p-6 border-t border-white-light bg-gray-light3/50 flex justify-end gap-3">
+        <button (click)="closeModal()" class="px-6 py-2 rounded-lg font-bold text-dark-bold bg-white border border-white-light hover:bg-gray-light3 transition-colors">{{ "PAYMENT_TERMS_PAGE.CANCEL" | translate }}</button>
+        <button (click)="updatePaymentTerm()" class="btn-submit px-6 py-2 !w-auto !md:min-w-0 flex items-center gap-2">
+          <i class="fa fa-save"></i> {{ "PAYMENT_TERMS_PAGE.SAVE" | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div *ngIf="showDeleteModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in-bg">
+    <div class="w-full max-w-md rounded-2xl bg-white-snow p-6 custom-shadow animate-slide-down">
+      
+      <!-- Icon + Message -->
+      <div class="flex-box-col text-center gap-2 items-center justify-center">
+        <div class="flex items-center justify-center mb-4 h-16 w-16 rounded-full bg-[#fef3f2] text-red-crimson">
+          <i class="fa fa-trash text-2xl"></i>
+        </div>
+        <h2 class="text-primary-lg">{{ "PAYMENT_TERMS_PAGE.DELETE_TITLE" | translate }}</h2>
+        <p class="mt-2 text-sm text-slate-gray">
+          {{ "PAYMENT_TERMS_PAGE.DELETE_CONFIRM" | translate }} 
+          <strong class="text-primary">{{ termToDelete?.name }}</strong>?
+        </p>
+        <p class="mt-1 text-xs text-red-crimson">
+          {{ "PAYMENT_TERMS_PAGE.DELETE_WARNING" | translate }}
+        </p>
+      </div>
+
+      <!-- Footer Actions -->
+      <div class="mt-6 flex justify-end gap-3">
+        <button type="button" (click)="closeDeleteModal()" class="rounded-lg border border-white-light px-4 py-2 font-semibold text-gray hover:bg-gray-light3 transition-colors">
+          {{ "PAYMENT_TERMS_PAGE.CANCEL" | translate }}
+        </button>
+        <button type="button" (click)="confirmDeletePaymentTerm()" [disabled]="isDeleting" class="rounded-lg bg-red px-4 py-2 font-semibold text-white hover:bg-red-bright disabled:opacity-60 transition-colors flex items-center gap-2">
+          <i *ngIf="isDeleting" class="fa fa-spinner fa-spin"></i>
+          {{ isDeleting ? ("PAYMENT_TERMS_PAGE.DELETING" | translate) : ("PAYMENT_TERMS_PAGE.DELETE" | translate) }}
+        </button>
+      </div>
+      
+    </div>
+  </div>
+</section>

@@ -154,8 +154,14 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const orderId = this.orderState.orderId;
+    // const orderId = this.orderState.orderId;
     this.isProcessing = true;
+    const generateUuid = () =>
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : '00000000-0000-4000-8000-000000000999';
+    const orderId = this.orderState.orderId || generateUuid();
+    const mockPosTxId = generateUuid();
 
     // The POS transaction line contract uses product_id, while the restaurant
     // order uses menu_item_id. Resolve the linked product from the menu when a
@@ -167,6 +173,7 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
       }
     });
   }
+
 
   private resolveItemsWithProducts(
     items: RestaurantCartItem[],
@@ -508,6 +515,7 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
     const taxableAmount = Math.max(order.subTotal - discountAmount, 0);
     const taxRate = taxableAmount > 0 ? order.taxAmount / taxableAmount : 0;
     const receiptNumber = txNumber || String(txId);
+
 
     const payload = {
       org_id: Number.isInteger(orgId) && orgId > 0 ? orgId : undefined,

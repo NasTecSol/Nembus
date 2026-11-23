@@ -1,10 +1,301 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>PURCHASE_ORDERS.PO_LIST</h2>
+<div class="po-list-wrapper">
+  <!-- Top Header -->
+  <header class="po-header">
+    <div class="po-header-left">
+      <h1 class="po-page-title">{{ "PURCHASE_ORDERS.PURCHASE_ORDERS" | translate }}</h1>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Purchase Order List Component - Submenu ID: {{ submenuId }}, Code: {{ submenuCode }}</p>
+
+    <div class="po-header-right">
+      <!-- Create PO Action Button -->
+      <button type="button" class="po-btn-new" (click)="navigateToCreate()">
+        <i class="fa fa-plus"></i>
+        <span>{{ "PURCHASE_ORDERS.NEW_PURCHASE_ORDER" | translate }}</span>
+      </button>
     </div>
+  </header>
+
+  <!-- Status Tabs Filter Row -->
+  <div class="po-tabs-bar">
+    <button type="button" class="po-tab-btn" [class.active]="activeTab === 'all'" (click)="setTab('all')">
+      {{ "PURCHASE_ORDERS.ALL_POS" | translate }} ({{ allPosCount }})
+    </button>
+    <button type="button" class="po-tab-btn" [class.active]="activeTab === 'draft'" (click)="setTab('draft')">
+      {{ "PURCHASE_ORDERS.DRAFT" | translate }} ({{ draftCount }})
+    </button>
+    <button type="button" class="po-tab-btn" [class.active]="activeTab === 'approved'" (click)="setTab('approved')">
+      <span class="po-dot po-dot-emerald"></span>
+      {{ "PURCHASE_ORDERS.APPROVED" | translate }} ({{ approvedCount }})
+    </button>
+    <button type="button" class="po-tab-btn" [class.active]="activeTab === 'partially_received'" (click)="setTab('partially_received')">
+      {{ "PURCHASE_ORDERS.PARTIALLY_RECEIVED" | translate }} ({{ partiallyReceivedCount }})
+    </button>
+    <button type="button" class="po-tab-btn" [class.active]="activeTab === 'completed'" (click)="setTab('completed')">
+      {{ "PURCHASE_ORDERS.COMPLETED" | translate }}
+    </button>
   </div>
-</section>
+
+  <!-- Main View Area (Full Width) -->
+  <div class="po-content-layout">
+    
+    <div class="po-main-column">
+      
+      <!-- Metrics Row -->
+      <div class="po-metrics-grid">
+        <!-- Active POs Card -->
+        <div class="po-metric-card">
+          <div class="po-metric-header">
+            <span class="po-metric-label">{{ "PURCHASE_ORDERS.ACTIVE_POS" | translate }}</span>
+            <div class="po-metric-icon-box">
+              <i class="fa fa-file-invoice"></i>
+            </div>
+          </div>
+          <div class="po-metric-body">
+            <span class="po-metric-num">{{ activePosCount }}</span>
+            <span class="po-metric-sublabel">{{ "PURCHASE_ORDERS.IN_PIPELINE" | translate }}</span>
+          </div>
+          <div class="po-metric-footer text-emerald-600">
+            <i class="fa fa-arrow-trend-up"></i>
+            <span>{{ "PURCHASE_ORDERS.VS_LAST_CYCLE" | translate }}</span>
+          </div>
+        </div>
+
+        <!-- Pending GRN Card -->
+        <div class="po-metric-card">
+          <div class="po-metric-header">
+            <span class="po-metric-label">{{ "PURCHASE_ORDERS.PENDING_GRN" | translate }}</span>
+            <div class="po-metric-icon-box po-icon-amber">
+              <i class="fa fa-truck-ramp-box"></i>
+            </div>
+          </div>
+          <div class="po-metric-body">
+            <span class="po-metric-num">{{ pendingGrnCount }}</span>
+            <span class="po-metric-sublabel">{{ "PURCHASE_ORDERS.AT_DOCK" | translate }}</span>
+          </div>
+          <div class="po-metric-footer text-amber-700">
+            <i class="fa fa-clock"></i>
+            <span>{{ "PURCHASE_ORDERS.SHIPMENTS_TODAY" | translate }}</span>
+          </div>
+        </div>
+
+        <!-- Total Pipeline Volume Card -->
+        <div class="po-metric-card">
+          <div class="po-metric-header">
+            <span class="po-metric-label">{{ "PURCHASE_ORDERS.ALL_POS" | translate }}</span>
+            <div class="po-metric-icon-box bg-indigo-50 text-indigo-600">
+              <i class="fa fa-boxes-stacked"></i>
+            </div>
+          </div>
+          <div class="po-metric-body">
+            <span class="po-metric-num">{{ allPosCount }}</span>
+            <span class="po-metric-sublabel">Total recorded orders</span>
+          </div>
+          <div class="po-metric-footer text-indigo-600">
+            <i class="fa fa-check-double"></i>
+            <span>{{ approvedCount }} Authorized & Dispatched</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Procurement Ledger Card (Full Width) -->
+      <div class="po-ledger-card">
+        <div class="po-ledger-header">
+          <div class="po-ledger-title-wrap">
+            <h2 class="po-ledger-title">{{ "PURCHASE_ORDERS.PROCUREMENT_LEDGER" | translate }}</h2>
+            <span class="po-ledger-subtitle">{{ "PURCHASE_ORDERS.DISPLAYING_RECORDS" | translate:{ count: filteredOrders.length } }}</span>
+          </div>
+
+          <div class="po-ledger-actions">
+            <!-- Search Box -->
+            <div class="po-search-input-box">
+              <i class="fa fa-search text-slate-400"></i>
+              <input
+                type="text"
+                [(ngModel)]="searchTerm"
+                (ngModelChange)="applyFilter()"
+                [placeholder]="'PURCHASE_ORDERS.SEARCH_PLACEHOLDER' | translate"
+                class="po-search-input"
+              />
+              @if (searchTerm) {
+                <button type="button" class="po-clear-search" (click)="searchTerm = ''; applyFilter()">
+                  <i class="fa fa-times"></i>
+                </button>
+              }
+            </div>
+
+            <!-- Refresh Action -->
+            <button type="button" class="po-refresh-btn" (click)="loadPurchaseOrders()" [title]="'PURCHASE_ORDERS.REFRESH_LIST' | translate">
+              <i class="fa fa-rotate-right" [class.fa-spin]="isLoading"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Table Container -->
+        <div class="po-table-container">
+          <table class="po-ledger-table">
+            <thead>
+              <tr>
+                <th class="th-po">{{ "PURCHASE_ORDERS.TH_PO_NUMBER" | translate }}</th>
+                <th class="th-rfq">{{ "PURCHASE_ORDERS.TH_LINKED_RFQ" | translate }}</th>
+                <th class="th-supplier">{{ "PURCHASE_ORDERS.TH_SUPPLIER_NAME" | translate }}</th>
+                <th class="th-branch">{{ "PURCHASE_ORDERS.DESTINATION_BRANCH" | translate }}</th>
+                <th class="th-date">{{ "PURCHASE_ORDERS.TH_DATE_ISSUED" | translate }}</th>
+                <th class="th-date">{{ "PURCHASE_ORDERS.TH_EXPECTED_DATE" | translate }}</th>
+                <th class="th-amount text-right">{{ "PURCHASE_ORDERS.PO_AMOUNT" | translate }}</th>
+                <th class="th-status text-center">{{ "PURCHASE_ORDERS.TH_STATUS" | translate }}</th>
+                <th class="th-actions text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (order of filteredOrders; track order.id) {
+                <tr
+                  class="po-table-row clickable-row"
+                  (click)="viewOrderDetails(order)"
+                >
+                  <!-- PO Number & Doc Reference -->
+                  <td class="td-po">
+                    <div class="po-number-cell">
+                      <div class="po-title-row">
+                        <span class="po-no-text">{{ order.po_number }}</span>
+                        @if (order.status === 'partially_received') {
+                          <span class="po-flag-dot bg-amber-500" [title]="'PURCHASE_ORDERS.PARTIALLY_RECEIVED' | translate"></span>
+                        } @else if (order.status === 'approved') {
+                          <span class="po-flag-dot bg-emerald-500" [title]="'PURCHASE_ORDERS.APPROVED' | translate"></span>
+                        }
+                      </div>
+                      <span class="po-doc-ref">{{ order.doc_ref }}</span>
+                    </div>
+                  </td>
+
+                  <!-- Linked RFQ -->
+                  <td class="td-rfq">
+                    <span class="po-rfq-chip">{{ order.linked_rfq }}</span>
+                  </td>
+
+                  <!-- Supplier Info -->
+                  <td class="td-supplier">
+                    <div class="po-supplier-cell">
+                      <span class="po-supplier-name">{{ order.supplier_name }}</span>
+                      <span class="po-supplier-cr">{{ order.supplier_cr }}</span>
+                    </div>
+                  </td>
+
+                  <!-- Destination Branch -->
+                  <td class="td-branch">
+                    <span class="po-branch-val">{{ order.destination_branch }}</span>
+                  </td>
+
+                  <!-- Date Issued -->
+                  <td class="td-date">
+                    <span class="po-date-val">{{ order.date_issued }}</span>
+                  </td>
+
+                  <!-- Expected Delivery Date -->
+                  <td class="td-date">
+                    <span class="po-date-val font-semibold text-slate-800">{{ order.expected_delivery_date }}</span>
+                  </td>
+
+                  <!-- Total Amount -->
+                  <td class="td-amount text-right">
+                    <strong class="po-amount-val">{{ (order.grand_total || order.po_amount || 0) | number:'1.2-2' }}</strong>
+                    <span class="po-curr-label">SAR</span>
+                  </td>
+
+                  <!-- Status -->
+                  <td class="td-status text-center">
+                    <span class="po-status-badge" [ngClass]="getStatusClass(order.status)">
+                      {{ order.status === 'draft' ? ('PURCHASE_ORDERS.DRAFT' | translate) : (order.status === 'approved' ? ('PURCHASE_ORDERS.APPROVED' | translate) : (order.status === 'partially_received' ? ('PURCHASE_ORDERS.PARTIALLY_RECEIVED' | translate) : (order.status === 'completed' ? ('PURCHASE_ORDERS.COMPLETED' | translate) : (order.status === 'received' ? ('PURCHASE_ORDERS.RECEIVED' | translate) : order.status_label)))) }}
+                    </span>
+                  </td>
+
+                  <!-- Actions (View Details) -->
+                  <td class="td-actions text-center" (click)="$event.stopPropagation()">
+                    <button 
+                      type="button" 
+                      class="po-btn-action-view" 
+                      (click)="viewOrderDetails(order)"
+                      title="View Full Purchase Order Details"
+                    >
+                      <i class="fa fa-eye"></i>
+                      <span>View</span>
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="9" class="po-empty-state">
+                    <i class="fa fa-folder-open text-4xl text-slate-300 block mb-3"></i>
+                    <p class="text-sm font-semibold text-slate-600">{{ "PURCHASE_ORDERS.NO_ORDERS_FOUND" | translate }}</p>
+                    <button type="button" class="po-btn-new mt-3 inline-flex" (click)="navigateToCreate()">
+                      <i class="fa fa-plus mr-1.5"></i> {{ "PURCHASE_ORDERS.CREATE_FIRST_PO" | translate }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Table Footer / Pagination -->
+        <div class="po-ledger-footer">
+          <div class="flex items-center gap-4 flex-wrap">
+            <span class="po-pagination-info">
+              Showing <strong>{{ showingFrom }}</strong> to <strong>{{ showingTo }}</strong> of <strong>{{ totalCount }}</strong> entries
+            </span>
+
+            <div class="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
+              <span>Rows:</span>
+              <select 
+                [(ngModel)]="pageSize" 
+                (ngModelChange)="onPageSizeChange($event)"
+                class="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer"
+              >
+                @for (size of pageSizeOptions; track size) {
+                  <option [value]="size">{{ size }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="po-pagination-controls">
+            <button 
+              type="button" 
+              class="po-page-nav-btn" 
+              (click)="setPage(currentPage - 1)"
+              [disabled]="currentPage === 1 || isLoading"
+              [title]="'COMMON.PREVIOUS' | translate"
+            >
+              <i class="fa fa-chevron-left"></i>
+            </button>
+
+            @for (page of pageTokens; track $index) {
+              @if (page !== '...') {
+                <button 
+                  type="button" 
+                  class="po-page-num" 
+                  [class.active]="currentPage === page"
+                  (click)="setPage(+page)"
+                  [disabled]="isLoading"
+                >
+                  {{ page }}
+                </button>
+              } @else {
+                <span class="px-1 text-slate-400 font-bold select-none">&hellip;</span>
+              }
+            }
+
+            <button 
+              type="button" 
+              class="po-page-nav-btn" 
+              (click)="setPage(currentPage + 1)"
+              [disabled]="currentPage === totalPages || isLoading"
+              [title]="'COMMON.NEXT' | translate"
+            >
+              <i class="fa fa-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>

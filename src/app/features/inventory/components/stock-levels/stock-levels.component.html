@@ -8,15 +8,15 @@
         </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2 xl:flex-1 xl:justify-center xl:px-4">
+      <div class="flex items-center gap-2 xl:flex-1 xl:justify-center xl:px-4 max-w-full overflow-hidden">
         <div
-          class="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-[#e4e7ec] bg-[#f9fafb] p-1">
+          class="inline-flex max-w-[320px] sm:max-w-[420px] md:max-w-[500px] xl:max-w-[580px] items-center gap-1 overflow-x-auto whitespace-nowrap flex-nowrap rounded-xl border border-[#e4e7ec] bg-[#f9fafb] p-1 scrollbar-thin">
           <button *ngFor="let storeTab of storeTabs" type="button" (click)="setStoreTab(storeTab.id)"
             [title]="storeTab.id === 'all' ? ('STOCK_LEVELS.TABS.ALL_STORES' | translate) : storeTab.fullName"
-            class="max-w-[170px] truncate rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors"
+            class="shrink-0 max-w-[170px] truncate rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors"
             [disabled]="isLoadingStores || isLoadingProducts" [ngClass]="
               selectedStoreId === storeTab.id
-                ? 'bg-[var(--color-selectedobj)] text-white'
+                ? 'bg-[var(--color-selectedobj)] text-white shadow-sm'
                 : 'text-[#667085] hover:bg-white'
             ">
             {{ storeTab.id === 'all' ? ('STOCK_LEVELS.TABS.ALL_STORES' | translate) : storeTab.name }}
@@ -30,7 +30,7 @@
           <i class="fa fa-sliders"></i>
           {{ 'STOCK_LEVELS.OVERVIEW.FILTER' | translate }}
         </button>
-        <button type="button"
+        <button type="button" (click)="exportToExcel()"
           class="inline-flex items-center gap-2 rounded-lg border border-[#e4e7ec] bg-white px-4 py-2 text-sm font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb]">
           <i class="fa fa-download"></i>
           {{ 'STOCK_LEVELS.OVERVIEW.EXPORT' | translate }}
@@ -72,7 +72,13 @@
     </div>
 
     <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-      <div *ngFor="let card of kpiCards" class="rounded-xl border border-[#e4e7ec] bg-white px-4 py-4">
+      <div *ngFor="let card of kpiCards" (click)="onKpiClick(card)"
+        class="cursor-pointer rounded-xl border border-[#e4e7ec] bg-white px-4 py-4 transition-all hover:border-[var(--color-selectedobj)] hover:shadow-sm"
+        [ngClass]="{
+          'border-[var(--color-selectedobj)] ring-2 ring-[var(--color-selectedobj)]/20':
+            (card.label === 'STOCK_LEVELS.KPI.LOW_STOCK' && selectedStatus === 'Low Stock') ||
+            (card.label === 'STOCK_LEVELS.KPI.OUT_OF_STOCK' && selectedStatus === 'Out of Stock')
+        }">
         <div class="flex items-start justify-between">
           <p class="text-[11px] font-semibold text-[#667085]">{{ card.label | translate }}</p>
           <div class="flex h-9 w-9 items-center justify-center rounded-lg text-base" [ngClass]="card.iconBgClass">
@@ -117,7 +123,7 @@
         <div class="flex items-center justify-between border-b border-[#eaecf0] px-4 py-3">
           <h4 class="text-base font-bold text-[#101828]">{{ 'STOCK_LEVELS.OVERVIEW.STOCK_LEVELS_TITLE' | translate }}</h4>
           <p class="text-xs font-medium text-[#667085]">
-            {{ 'STOCK_LEVELS.OVERVIEW.SHOWING_ITEMS' | translate:{from: showingFrom, to: showingTo, total: filteredRows.length} }}
+            {{ 'STOCK_LEVELS.OVERVIEW.SHOWING_ITEMS' | translate:{from: showingFrom, to: showingTo, total: totalProducts} }}
           </p>
         </div>
 
@@ -130,27 +136,27 @@
                 <th class="px-4 py-3 font-semibold">{{ 'STOCK_LEVELS.OVERVIEW.TABLE.LOCATION' | translate }}</th>
                 <th class="px-4 py-3 text-right font-semibold">{{ 'STOCK_LEVELS.OVERVIEW.TABLE.IN_STOCK' | translate }}</th>
                 <th class="px-4 py-3 font-semibold">{{ 'STOCK_LEVELS.OVERVIEW.TABLE.STATUS' | translate }}</th>
-                <th class="px-4 py-3 text-right font-semibold">{{ 'STOCK_LEVELS.OVERVIEW.TABLE.ACTIONS' | translate }}</th>
               </tr>
             </thead>
 
             <tbody class="divide-y divide-[#eaecf0]">
               <tr *ngIf="isLoadingProducts || isLoadingStores">
-                <td colspan="6" class="px-4 py-8 text-center text-sm font-medium text-[#98a2b3]">
+                <td colspan="5" class="px-4 py-8 text-center text-sm font-medium text-[#98a2b3]">
                   {{ 'STOCK_LEVELS.OVERVIEW.TABLE.LOADING' | translate }}
                 </td>
               </tr>
 
               <tr *ngIf="!isLoadingProducts && !isLoadingStores && overviewErrorMessage">
-                <td colspan="6" class="px-4 py-8 text-center text-sm font-medium text-[#d92d20]">
+                <td colspan="5" class="px-4 py-8 text-center text-sm font-medium text-[#d92d20]">
                   {{ overviewErrorMessage }}
                 </td>
               </tr>
 
               <tr *ngFor="let row of paginatedRows; trackBy: trackBySku"
-                class="text-sm text-[#344054] transition-colors hover:bg-[#f9fafb]">
+                (click)="openProductDetails(row)"
+                class="cursor-pointer text-sm text-[#344054] transition-all hover:bg-[#f0f9ff]/70 group">
                 <td class="px-4 py-3">
-                  <p class="font-semibold text-[#101828]">{{ row.sku }}</p>
+                  <p class="font-semibold text-[#101828] group-hover:text-[var(--color-selectedobj)] transition-colors">{{ row.sku }}</p>
                   <p class="text-xs text-[#667085]">{{ row.itemName }}</p>
                 </td>
                 <td class="px-4 py-3">
@@ -170,15 +176,10 @@
                     {{ row.status }}
                   </span>
                 </td>
-                <td class="px-4 py-3 text-right">
-                  <button type="button" class="text-[#98a2b3] transition-colors hover:text-[var(--color-selectedobj)]">
-                    <i class="fa fa-ellipsis-v"></i>
-                  </button>
-                </td>
               </tr>
 
               <tr *ngIf="!isLoadingProducts && !isLoadingStores && !overviewErrorMessage && filteredRows.length === 0">
-                <td colspan="6" class="px-4 py-8 text-center text-sm font-medium text-[#98a2b3]">
+                <td colspan="5" class="px-4 py-8 text-center text-sm font-medium text-[#98a2b3]">
                   {{ 'STOCK_LEVELS.OVERVIEW.TABLE.NO_ITEMS' | translate }}
                 </td>
               </tr>
@@ -189,7 +190,7 @@
         <div
           class="flex flex-col gap-2 border-t border-[#eaecf0] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <p class="text-xs font-medium text-[#98a2b3]">
-            {{ 'STOCK_LEVELS.OVERVIEW.SHOWING_ITEMS' | translate:{from: showingFrom, to: showingTo, total: filteredRows.length} }}
+            {{ 'STOCK_LEVELS.OVERVIEW.SHOWING_ITEMS' | translate:{from: showingFrom, to: showingTo, total: totalProducts} }}
           </p>
           <div class="flex items-center gap-2">
             <select [(ngModel)]="pageSize" (ngModelChange)="onPageSizeChange()"
@@ -217,7 +218,7 @@
 
             <button type="button" (click)="goToNextPage()"
               class="h-7 min-w-7 rounded border border-[#eaecf0] px-2 text-xs font-semibold text-[#667085] disabled:opacity-50"
-              [disabled]="currentPage >= totalPages">
+              [disabled]="!canGoNext">
               <i class="fa fa-angle-right"></i>
             </button>
           </div>
@@ -795,16 +796,27 @@
             </p>
 
             <div *ngFor="let row of filteredTransferProductOptions; trackBy: trackByTransferProduct"
-              class="flex items-center justify-between rounded-lg border border-[#eaecf0] bg-[#f9fafb] px-3 py-2">
-              <div>
-                <p class="text-sm font-semibold text-[#101828]">{{ row.itemName }}</p>
-                <p class="text-xs text-[#667085]">{{ row.sku }} - {{ row.category }}</p>
+              class="flex flex-col gap-2 rounded-lg border border-[#eaecf0] bg-[#f9fafb] px-3 py-2.5">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-sm font-semibold text-[#101828]">{{ row.itemName }}</p>
+                  <p class="text-xs text-[#667085]">{{ row.sku }} - {{ row.category }}</p>
+                </div>
+                <div class="flex items-center gap-3">
+                  <span class="text-xs font-semibold text-[#475467]">{{ row.inStock }} {{ 'STOCK_LEVELS.TRANSFER.UNITS' | translate }}</span>
+                  <button *ngIf="!row.variants || row.variants.length === 0" type="button" (click)="addTransferItemFromProduct(row)"
+                    class="rounded-lg bg-[var(--color-selectedobj)] px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer">
+                    {{ 'STOCK_LEVELS.TRANSFER.ADD' | translate }}
+                  </button>
+                </div>
               </div>
-              <div class="flex items-center gap-3">
-                <span class="text-xs font-semibold text-[#475467]">{{ row.inStock }} {{ 'STOCK_LEVELS.TRANSFER.UNITS' | translate }}</span>
-                <button type="button" (click)="addTransferItemFromProduct(row)"
-                  class="rounded-lg bg-[var(--color-selectedobj)] px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90">
-                  {{ 'STOCK_LEVELS.TRANSFER.ADD' | translate }}
+              <div *ngIf="row.variants && row.variants.length > 0" class="flex flex-wrap items-center gap-2 pt-2 border-t border-[#eaecf0]">
+                <span class="text-[11px] font-bold text-[#667085] uppercase tracking-wider">{{ 'STOCK_LEVELS.TRANSFER.TABLE.VARIANT' | translate }}:</span>
+                <button *ngFor="let v of row.variants" type="button" (click)="addTransferItemFromProduct(row, v.id)"
+                  class="inline-flex items-center gap-1.5 rounded-lg bg-white border border-[#d0d5dd] px-2.5 py-1 text-xs font-semibold text-[#344054] hover:border-[var(--color-selectedobj)] hover:text-[var(--color-selectedobj)] transition-colors shadow-xs cursor-pointer">
+                  <span>{{ v.variant_name || v.name }}</span>
+                  <span class="text-[10px] text-[#98a2b3] font-mono" *ngIf="v.sku">({{ v.sku }})</span>
+                  <i class="fa fa-plus text-[10px] text-[var(--color-selectedobj)] ml-0.5"></i>
                 </button>
               </div>
             </div>
@@ -821,6 +833,7 @@
                 <tr class="text-left text-[10px] uppercase tracking-[0.06em] text-[#98a2b3]">
                   <th class="px-4 py-3 font-semibold">{{ 'STOCK_LEVELS.TRANSFER.TABLE.ITEM_DETAILS' | translate }}</th>
                   <th class="px-4 py-3 font-semibold">{{ 'STOCK_LEVELS.TRANSFER.TABLE.SKU_BARCODE' | translate }}</th>
+                  <th class="px-4 py-3 font-semibold">{{ 'STOCK_LEVELS.TRANSFER.TABLE.VARIANT' | translate }}</th>
                   <th class="px-4 py-3 font-semibold">{{ 'STOCK_LEVELS.TRANSFER.TABLE.AVAILABLE_STOCK' | translate }}</th>
                   <th class="px-4 py-3 font-semibold">{{ 'STOCK_LEVELS.TRANSFER.TABLE.UOM' | translate }}</th>
                   <th class="px-4 py-3 font-semibold">{{ 'STOCK_LEVELS.TRANSFER.TABLE.TRANSFER_QTY' | translate }}</th>
@@ -835,6 +848,20 @@
                     <p class="text-xs text-[#667085]">{{ item.categoryPath }}</p>
                   </td>
                   <td class="px-4 py-3 text-xs font-semibold text-[#475467]">{{ item.sku }}</td>
+                  <td class="px-4 py-3">
+                    <div *ngIf="item.variants && item.variants.length > 0; else noVariantsTpl">
+                      <select [(ngModel)]="item.productVariantId" (ngModelChange)="onTransferItemVariantChange(item)"
+                        class="h-9 w-36 rounded-md border border-[#d0d5dd] px-2 text-xs text-[#344054] outline-none focus:border-[var(--color-selectedobj)] bg-white font-medium">
+                        <option [ngValue]="null">{{ 'STOCK_LEVELS.TRANSFER.TABLE.SELECT_VARIANT' | translate }}</option>
+                        <option *ngFor="let v of item.variants" [ngValue]="v.id">
+                          {{ v.variant_name || v.name || ('Variant #' + v.id) }} {{ v.sku ? '(' + v.sku + ')' : '' }}
+                        </option>
+                      </select>
+                    </div>
+                    <ng-template #noVariantsTpl>
+                      <span class="text-xs text-gray-400 font-mono">—</span>
+                    </ng-template>
+                  </td>
                   <td class="px-4 py-3">
                     <span class="inline-flex rounded px-2 py-1 text-xs font-semibold"
                       [ngClass]="getTransferStockClass(item.availableStock)">
@@ -861,7 +888,7 @@
                 </tr>
 
                 <tr *ngIf="filteredTransferItems.length === 0">
-                  <td colspan="6" class="px-4 py-8 text-center text-sm font-medium text-[#98a2b3]">
+                  <td colspan="7" class="px-4 py-8 text-center text-sm font-medium text-[#98a2b3]">
                     {{ 'STOCK_LEVELS.TRANSFER.TABLE.NO_ITEMS' | translate }}
                   </td>
                 </tr>
@@ -914,7 +941,12 @@
                   <tr *ngFor="let item of transferItems; trackBy: trackByTransferItem" class="text-sm text-[#344054]">
                     <td class="px-4 py-3">
                       <p class="font-semibold text-[#101828]">{{ item.sku }}</p>
-                      <p class="text-xs text-[#667085]">{{ item.name }}</p>
+                      <p class="text-xs text-[#667085]">
+                        {{ item.name }}
+                        <span *ngIf="getTransferItemVariantName(item)" class="ml-1 inline-flex items-center rounded bg-purple-50 px-1.5 py-0.5 text-[11px] font-semibold text-purple-700 border border-purple-200">
+                          {{ getTransferItemVariantName(item) }}
+                        </span>
+                      </p>
                     </td>
                     <td class="px-4 py-3 text-right font-semibold text-[#101828]">{{ item.transferQty }}</td>
                     <td class="px-4 py-3 text-right text-[#667085]">{{ getUomName(item.uomId) }}</td>
@@ -1032,5 +1064,499 @@
         No, Leave Draft
       </button>
     </div>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- Product Details Slide-over Drawer                                         -->
+<!-- ========================================================================= -->
+<div *ngIf="isDetailDrawerOpen && selectedProductRow" class="fixed inset-0 z-50 flex overflow-hidden">
+  
+  <!-- Backdrop overlay -->
+  <div 
+    class="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity duration-300 cursor-pointer"
+    (click)="closeProductDetails()">
+  </div>
+
+  <!-- Sliding panel -->
+  <div class="relative ms-auto w-full max-w-2xl bg-white shadow-2xl flex flex-col h-full z-10 animate-drawer-slide font-sans">
+    
+    <!-- Drawer Header -->
+    <div class="sticky top-0 z-20 bg-white border-b border-[#eaecf0] px-6 py-4 flex items-start justify-between gap-4">
+      <div class="flex-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2 mb-1">
+          <span class="inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider"
+            [ngClass]="getCategoryClass(selectedProductRow.category)">
+            {{ selectedProductRow.category }}
+          </span>
+          <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+            [ngClass]="getStatusClass(selectedProductRow.status)">
+            <span class="h-1.5 w-1.5 rounded-full" [ngClass]="getStatusDotClass(selectedProductRow.status)"></span>
+            {{ selectedProductRow.status }}
+          </span>
+          <span *ngIf="selectedProductRow.brandName"
+            class="inline-flex rounded-full bg-[#f4f3ff] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-selectedobj)] border border-[var(--color-selectedobj)]/20">
+            {{ selectedProductRow.brandName }}
+          </span>
+        </div>
+        
+        <h3 class="text-xl font-bold text-[#101828] truncate" [title]="selectedProductRow.itemName">
+          {{ selectedProductRow.itemName }}
+        </h3>
+        
+        <div class="mt-1 flex flex-wrap items-center gap-3 text-xs text-[#667085]">
+          <span class="inline-flex items-center gap-1">
+            <span class="font-medium text-[#98a2b3]">SKU:</span>
+            <span class="font-mono font-semibold text-[#344054]">{{ selectedProductRow.sku }}</span>
+          </span>
+          <span *ngIf="selectedProductRow.barcode" class="inline-flex items-center gap-1">
+            <span class="font-medium text-[#98a2b3]">Barcode:</span>
+            <span class="font-mono text-[#344054]">{{ selectedProductRow.barcode }}</span>
+          </span>
+          <span class="inline-flex items-center gap-1">
+            <i class="fa fa-map-marker text-[#98a2b3]"></i>
+            <span>{{ selectedProductRow.storeName }}</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Close Button -->
+      <button 
+        type="button" 
+        (click)="closeProductDetails()"
+        class="h-9 w-9 rounded-xl border border-[#eaecf0] bg-white text-[#667085] hover:bg-[#f9fafb] hover:text-[#101828] flex items-center justify-center transition-colors shadow-xs cursor-pointer"
+        title="Close (Esc)">
+        <i class="fa fa-times text-sm"></i>
+      </button>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="border-b border-[#eaecf0] bg-[#f9fafb] px-6 pt-2">
+      <div class="flex gap-2 overflow-x-auto scrollbar-thin">
+        <button 
+          type="button" 
+          (click)="activeDetailTab = 'overview'"
+          class="pb-2.5 px-3 text-xs font-semibold border-b-2 transition-all cursor-pointer"
+          [ngClass]="activeDetailTab === 'overview' ? 'border-[var(--color-selectedobj)] text-[var(--color-selectedobj)]' : 'border-transparent text-[#667085] hover:text-[#101828]'">
+          <i class="fa fa-cubes mr-1.5"></i>
+          {{ 'STOCK_LEVELS.DRAWER.STOCK_INVENTORY' | translate }}
+        </button>
+        <button 
+          type="button" 
+          (click)="activeDetailTab = 'pricing'"
+          class="pb-2.5 px-3 text-xs font-semibold border-b-2 transition-all cursor-pointer"
+          [ngClass]="activeDetailTab === 'pricing' ? 'border-[var(--color-selectedobj)] text-[var(--color-selectedobj)]' : 'border-transparent text-[#667085] hover:text-[#101828]'">
+          <i class="fa fa-tag mr-1.5"></i>
+          {{ 'STOCK_LEVELS.DRAWER.PRICING_PACKAGING' | translate }}
+        </button>
+        <button 
+          type="button" 
+          (click)="activeDetailTab = 'specs'"
+          class="pb-2.5 px-3 text-xs font-semibold border-b-2 transition-all cursor-pointer"
+          [ngClass]="activeDetailTab === 'specs' ? 'border-[var(--color-selectedobj)] text-[var(--color-selectedobj)]' : 'border-transparent text-[#667085] hover:text-[#101828]'">
+          <i class="fa fa-sliders mr-1.5"></i>
+          {{ 'STOCK_LEVELS.DRAWER.ATTRIBUTES_SPECS' | translate }}
+        </button>
+        <button 
+          type="button" 
+          (click)="activeDetailTab = 'stores'"
+          class="pb-2.5 px-3 text-xs font-semibold border-b-2 transition-all cursor-pointer"
+          [ngClass]="activeDetailTab === 'stores' ? 'border-[var(--color-selectedobj)] text-[var(--color-selectedobj)]' : 'border-transparent text-[#667085] hover:text-[#101828]'">
+          <i class="fa fa-building mr-1.5"></i>
+          {{ 'STOCK_LEVELS.DRAWER.CROSS_STORE_STOCK' | translate }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Drawer Body Scrollable Content -->
+    <div class="flex-1 overflow-y-auto p-6 space-y-6">
+      
+      <!-- Tab 1: Overview & Stock -->
+      <div *ngIf="activeDetailTab === 'overview'" class="space-y-5">
+        <!-- KPI Cards Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="rounded-xl border border-[#eaecf0] bg-white p-3.5 shadow-xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">
+              {{ 'STOCK_LEVELS.DRAWER.AVAILABLE_STOCK' | translate }}
+            </span>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span class="text-2xl font-bold text-[#101828]">{{ selectedProductRow.inStock | number:'1.0-2' }}</span>
+              <span class="text-xs font-semibold text-[#667085]">Units</span>
+            </div>
+            <span class="mt-1 inline-flex items-center gap-1 text-[11px] font-medium" [ngClass]="getStatusClass(selectedProductRow.status)">
+              <span class="h-1.5 w-1.5 rounded-full" [ngClass]="getStatusDotClass(selectedProductRow.status)"></span>
+              {{ selectedProductRow.status }}
+            </span>
+          </div>
+
+          <div class="rounded-xl border border-[#eaecf0] bg-white p-3.5 shadow-xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">
+              {{ 'STOCK_LEVELS.DRAWER.ON_HAND' | translate }}
+            </span>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span class="text-2xl font-bold text-[#344054]">{{ (selectedProductRow.quantityOnHand ?? selectedProductRow.inStock) | number:'1.0-2' }}</span>
+            </div>
+            <span class="mt-1 text-[11px] text-[#98a2b3] block">
+              Allocated: {{ (selectedProductRow.quantityAllocated ?? 0) | number:'1.0-2' }}
+            </span>
+          </div>
+
+          <div class="rounded-xl border border-[#eaecf0] bg-white p-3.5 shadow-xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">
+              {{ 'STOCK_LEVELS.DRAWER.REORDER_LEVEL' | translate }}
+            </span>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span class="text-2xl font-bold" [ngClass]="selectedProductRow.reorderLevel && selectedProductRow.inStock <= selectedProductRow.reorderLevel ? 'text-[#f59e0b]' : 'text-[#344054]'">
+                {{ selectedProductRow.reorderLevel !== undefined ? (selectedProductRow.reorderLevel | number:'1.0-0') : '—' }}
+              </span>
+            </div>
+            <span class="mt-1 text-[11px] text-[#98a2b3] block">
+              Min: {{ selectedProductRow.minStockLevel !== undefined ? (selectedProductRow.minStockLevel | number:'1.0-0') : '—' }}
+            </span>
+          </div>
+
+          <div class="rounded-xl border border-[#eaecf0] bg-white p-3.5 shadow-xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">
+              {{ 'STOCK_LEVELS.DRAWER.TOTAL_VALUE' | translate }}
+            </span>
+            <div class="mt-1">
+              <span class="text-lg font-bold text-[var(--color-selectedobj)] block truncate">
+                {{ formatCurrency(selectedProductRow.inStock * selectedProductRow.unitValue, selectedProductRow.currencyCode) }}
+              </span>
+            </div>
+            <span class="mt-1 text-[11px] text-[#98a2b3] block">
+              &#64; {{ formatCurrency(selectedProductRow.unitValue, selectedProductRow.currencyCode) }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Store & Location Details Box -->
+        <div class="rounded-xl border border-[#eaecf0] bg-[#f9fafb] p-4 space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-[#667085] flex items-center gap-2">
+            <i class="fa fa-map-marker text-[var(--color-selectedobj)]"></i>
+            {{ 'STOCK_LEVELS.DRAWER.STORE' | translate }} & {{ 'STOCK_LEVELS.DRAWER.LOCATION' | translate }}
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+            <div class="bg-white rounded-lg p-3 border border-[#eaecf0]">
+              <span class="text-[10px] font-semibold text-[#98a2b3] uppercase tracking-wider block">Assigned Store</span>
+              <p class="font-bold text-[#101828] mt-0.5">{{ selectedProductRow.storeName }}</p>
+              <span class="text-xs text-[#667085]">Store ID: #{{ selectedProductRow.storeId }}</span>
+            </div>
+            <div class="bg-white rounded-lg p-3 border border-[#eaecf0]">
+              <span class="text-[10px] font-semibold text-[#98a2b3] uppercase tracking-wider block">Storage Location</span>
+              <p class="font-bold text-[#101828] mt-0.5">{{ selectedProductRow.location }}</p>
+              <span class="text-xs text-[#667085]" *ngIf="selectedProductRow.storageLocationId">Loc ID: #{{ selectedProductRow.storageLocationId }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Description Box if present -->
+        <div *ngIf="selectedProductRow.description" class="rounded-xl border border-[#eaecf0] bg-white p-4">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-[#98a2b3] mb-1.5">
+            {{ 'STOCK_LEVELS.DRAWER.DESCRIPTION' | translate }}
+          </h4>
+          <p class="text-sm text-[#344054] leading-relaxed">
+            {{ selectedProductRow.description }}
+          </p>
+        </div>
+
+        <!-- Product Variants Section if present -->
+        <div *ngIf="selectedProductRow.variants && selectedProductRow.variants.length > 0" class="rounded-xl border border-[#eaecf0] bg-white p-4 space-y-3">
+          <div class="flex items-center justify-between border-b border-[#eaecf0] pb-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-[#667085] flex items-center gap-2">
+              <i class="fa fa-cubes text-[var(--color-selectedobj)]"></i>
+              Product Variants ({{ selectedProductRow.variants.length }})
+            </h4>
+          </div>
+          <div class="space-y-2">
+            <div *ngFor="let v of selectedProductRow.variants" class="flex items-center justify-between p-2.5 rounded-lg bg-[#f9fafb] border border-[#eaecf0]">
+              <div>
+                <span class="text-xs font-bold text-[#101828]">{{ v.variant_name || v.name }}</span>
+                <p class="text-[11px] text-[#667085] font-mono">
+                  SKU: {{ v.variant_sku || v.sku || '—' }} 
+                  <span *ngIf="v.barcode"> | Barcode: {{ v.barcode }}</span>
+                </p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-[var(--color-selectedobj)]" *ngIf="v.price">
+                  {{ formatCurrency(v.price, selectedProductRow.currencyCode) }}
+                </span>
+                <button 
+                  type="button" 
+                  (click)="initiateTransferForProduct(selectedProductRow, v.id)"
+                  class="inline-flex items-center gap-1 rounded bg-[var(--color-selectedobj)] px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90 transition-opacity cursor-pointer">
+                  <i class="fa fa-random text-[10px]"></i>
+                  Transfer
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fast Action Banner -->
+        <div class="rounded-xl bg-gradient-to-r from-[#f4f3ff] to-[#f8f9fc] border border-[var(--color-selectedobj)]/20 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div>
+            <h5 class="text-sm font-bold text-[#101828]">Quick Stock Actions</h5>
+            <p class="text-xs text-[#667085] mt-0.5">Need to move this inventory or correct the physical count?</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button 
+              type="button" 
+              (click)="initiateTransferForProduct(selectedProductRow)"
+              class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-selectedobj)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 transition-opacity cursor-pointer">
+              <i class="fa fa-random"></i>
+              Transfer
+            </button>
+            <button 
+              type="button" 
+              (click)="initiateAdjustmentForProduct(selectedProductRow)"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-[#d0d5dd] bg-white px-3 py-1.5 text-xs font-semibold text-[#344054] hover:bg-[#f9fafb] transition-colors cursor-pointer">
+              <i class="fa fa-pencil"></i>
+              Adjust
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Pricing & Packaging -->
+      <div *ngIf="activeDetailTab === 'pricing'" class="space-y-5">
+        <!-- Main Price Breakdown Card -->
+        <div class="rounded-xl border border-[#eaecf0] bg-white p-4 space-y-4">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-[#98a2b3] border-b border-[#eaecf0] pb-2">
+            Price Configuration
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="rounded-lg bg-[#f9fafb] p-3 border border-[#eaecf0]">
+              <span class="text-[10px] font-semibold text-[#98a2b3] uppercase tracking-wider block">Effective / Selling Price</span>
+              <p class="text-xl font-bold text-[var(--color-selectedobj)] mt-1">
+                {{ formatCurrency(selectedProductRow.unitValue, selectedProductRow.currencyCode) }}
+              </p>
+            </div>
+            <div class="rounded-lg bg-[#f9fafb] p-3 border border-[#eaecf0]">
+              <span class="text-[10px] font-semibold text-[#98a2b3] uppercase tracking-wider block">Retail Price</span>
+              <p class="text-xl font-bold text-[#344054] mt-1">
+                {{ selectedProductRow.retailPrice ? formatCurrency(selectedProductRow.retailPrice, selectedProductRow.currencyCode) : formatCurrency(selectedProductRow.unitValue, selectedProductRow.currencyCode) }}
+              </p>
+            </div>
+            <div class="rounded-lg bg-[#f9fafb] p-3 border border-[#eaecf0]">
+              <span class="text-[10px] font-semibold text-[#98a2b3] uppercase tracking-wider block">Tax Information</span>
+              <p class="text-base font-bold text-[#344054] mt-1">
+                {{ selectedProductRow.taxRate !== undefined ? selectedProductRow.taxRate + '%' : '0%' }}
+                <span class="text-xs font-normal text-[#667085]">({{ selectedProductRow.taxIsInclusive ? 'Tax Incl.' : 'Tax Excl.' }})</span>
+              </p>
+            </div>
+          </div>
+
+          <!-- Promotion Tag if active -->
+          <div *ngIf="selectedProductRow.hasPromotion || selectedProductRow.promoPrice" class="rounded-lg bg-orange-50 border border-orange-200 p-3 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i class="fa fa-bolt text-orange-600"></i>
+              <div>
+                <span class="text-xs font-bold text-orange-900">{{ selectedProductRow.promotionName || 'Active Promotion' }}</span>
+                <p class="text-[11px] text-orange-700">Special Promo Price: {{ formatCurrency(selectedProductRow.promoPrice || selectedProductRow.unitValue, selectedProductRow.currencyCode) }}</p>
+              </div>
+            </div>
+            <span *ngIf="selectedProductRow.discountPercent" class="rounded-full bg-orange-600 px-2 py-0.5 text-xs font-bold text-white">
+              -{{ selectedProductRow.discountPercent }}%
+            </span>
+          </div>
+        </div>
+
+        <!-- Packaging & UOM Packages Table -->
+        <div class="rounded-xl border border-[#eaecf0] bg-white overflow-hidden">
+          <div class="px-4 py-3 border-b border-[#eaecf0] flex items-center justify-between bg-[#f9fafb]">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-[#667085]">
+              Packaging & Pricing Packages ({{ selectedProductRow.packages?.length || 0 }})
+            </h4>
+          </div>
+          
+          <div *ngIf="selectedProductRow.packages && selectedProductRow.packages.length > 0; else noPackagesTpl" class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-[#eaecf0] text-xs">
+              <thead class="bg-[#f9fafb]">
+                <tr class="text-left font-semibold uppercase tracking-wider text-[#98a2b3]">
+                  <th class="px-4 py-2.5">UOM</th>
+                  <th class="px-4 py-2.5">Price List</th>
+                  <th class="px-4 py-2.5 text-right">Price</th>
+                  <th class="px-4 py-2.5">Min Qty</th>
+                  <th class="px-4 py-2.5">Barcode</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#eaecf0] text-[#344054]">
+                <tr *ngFor="let pkg of selectedProductRow.packages" class="hover:bg-[#f9fafb]">
+                  <td class="px-4 py-2.5 font-bold text-[#101828]">
+                    {{ pkg.uom_name || pkg.uom_code || pkg.uom || 'Unit' }}
+                  </td>
+                  <td class="px-4 py-2.5 text-[#667085]">{{ pkg.price_list_name || pkg.price_list || 'Standard' }}</td>
+                  <td class="px-4 py-2.5 text-right font-bold text-[var(--color-selectedobj)]">
+                    {{ formatCurrency(pkg.price, pkg.currency_code || selectedProductRow.currencyCode) }}
+                  </td>
+                  <td class="px-4 py-2.5">{{ pkg.min_quantity ?? '1' }}</td>
+                  <td class="px-4 py-2.5 font-mono text-[#667085]">{{ (pkg.barcodes && pkg.barcodes[0]) ? pkg.barcodes[0] : '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <ng-template #noPackagesTpl>
+            <div class="px-4 py-6 text-center text-xs text-[#98a2b3]">
+              <i class="fa fa-info-circle mr-1"></i>
+              {{ 'STOCK_LEVELS.DRAWER.NO_PACKAGES' | translate }}
+            </div>
+          </ng-template>
+        </div>
+      </div>
+
+      <!-- Tab 3: Specifications & System Flags -->
+      <div *ngIf="activeDetailTab === 'specs'" class="space-y-5">
+        <!-- Feature Flags Cards -->
+        <div class="rounded-xl border border-[#eaecf0] bg-white p-4 space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-[#98a2b3]">
+            Inventory & Tracking Controls
+          </h4>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div class="flex items-center gap-2 p-2.5 rounded-lg border"
+                 [ngClass]="selectedProductRow.isSerialized ? 'bg-blue-50 border-blue-200 text-blue-800' : 'bg-gray-50 border-gray-200 text-gray-500'">
+              <i class="fa" [ngClass]="selectedProductRow.isSerialized ? 'fa-check-circle text-blue-600' : 'fa-times-circle text-gray-400'"></i>
+              <span class="text-xs font-semibold">{{ 'STOCK_LEVELS.DRAWER.SERIALIZED' | translate }}</span>
+            </div>
+
+            <div class="flex items-center gap-2 p-2.5 rounded-lg border"
+                 [ngClass]="selectedProductRow.isBatchManaged ? 'bg-purple-50 border-purple-200 text-purple-800' : 'bg-gray-50 border-gray-200 text-gray-500'">
+              <i class="fa" [ngClass]="selectedProductRow.isBatchManaged ? 'fa-check-circle text-purple-600' : 'fa-times-circle text-gray-400'"></i>
+              <span class="text-xs font-semibold">{{ 'STOCK_LEVELS.DRAWER.BATCH_MANAGED' | translate }}</span>
+            </div>
+
+            <div class="flex items-center gap-2 p-2.5 rounded-lg border"
+                 [ngClass]="selectedProductRow.allowDecimalQuantity ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-gray-50 border-gray-200 text-gray-500'">
+              <i class="fa" [ngClass]="selectedProductRow.allowDecimalQuantity ? 'fa-check-circle text-emerald-600' : 'fa-times-circle text-gray-400'"></i>
+              <span class="text-xs font-semibold">{{ 'STOCK_LEVELS.DRAWER.DECIMAL_QTY' | translate }}</span>
+            </div>
+
+            <div class="flex items-center gap-2 p-2.5 rounded-lg border"
+                 [ngClass]="selectedProductRow.taxIsInclusive ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-gray-50 border-gray-200 text-gray-500'">
+              <i class="fa" [ngClass]="selectedProductRow.taxIsInclusive ? 'fa-check-circle text-amber-600' : 'fa-times-circle text-gray-400'"></i>
+              <span class="text-xs font-semibold">{{ 'STOCK_LEVELS.DRAWER.TAX_INCLUSIVE' | translate }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Technical Metadata -->
+        <div class="rounded-xl border border-[#eaecf0] bg-white p-4">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-[#98a2b3] mb-3">
+            Product Identifiers & Units
+          </h4>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+            <div>
+              <span class="text-[#98a2b3] uppercase tracking-wider font-semibold block">Product ID</span>
+              <p class="font-bold text-[#101828] mt-0.5 font-mono">#{{ selectedProductRow.productId || '—' }}</p>
+            </div>
+            <div>
+              <span class="text-[#98a2b3] uppercase tracking-wider font-semibold block">Base UOM</span>
+              <p class="font-bold text-[#101828] mt-0.5">{{ getUomName(selectedProductRow.uomId) }}</p>
+            </div>
+            <div>
+              <span class="text-[#98a2b3] uppercase tracking-wider font-semibold block">Decimal Places</span>
+              <p class="font-bold text-[#101828] mt-0.5">{{ selectedProductRow.decimalPlaces ?? 0 }}</p>
+            </div>
+            <div>
+              <span class="text-[#98a2b3] uppercase tracking-wider font-semibold block">Batch Number</span>
+              <p class="font-mono text-[#344054] mt-0.5">{{ selectedProductRow.batchNumber || 'N/A' }}</p>
+            </div>
+            <div>
+              <span class="text-[#98a2b3] uppercase tracking-wider font-semibold block">Serial Number</span>
+              <p class="font-mono text-[#344054] mt-0.5">{{ selectedProductRow.serialNumber || 'N/A' }}</p>
+            </div>
+            <div>
+              <span class="text-[#98a2b3] uppercase tracking-wider font-semibold block">Currency</span>
+              <p class="font-bold text-[#101828] mt-0.5">{{ selectedProductRow.currencyCode || defaultCurrencyCode }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 4: Cross-Store Stock Availability -->
+      <div *ngIf="activeDetailTab === 'stores'" class="space-y-4">
+        <div class="rounded-xl border border-[#eaecf0] bg-[#f9fafb] p-4 flex items-center justify-between">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3]">Current Store</span>
+            <p class="text-sm font-bold text-[#101828]">{{ selectedProductRow.storeName }} ({{ selectedProductRow.location }})</p>
+          </div>
+          <div class="text-right">
+            <span class="text-base font-bold text-[var(--color-selectedobj)]">{{ selectedProductRow.inStock | number:'1.0-0' }} Units</span>
+            <p class="text-[11px] font-medium" [ngClass]="getStatusClass(selectedProductRow.status)">{{ selectedProductRow.status }}</p>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-[#eaecf0] bg-white overflow-hidden">
+          <div class="px-4 py-3 border-b border-[#eaecf0] bg-[#f9fafb]">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-[#667085]">
+              {{ 'STOCK_LEVELS.DRAWER.CROSS_STORE_STOCK' | translate }}
+            </h4>
+          </div>
+
+          <div *ngIf="getOtherStoresStock(selectedProductRow).length > 0; else noOtherStoresTpl" class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-[#eaecf0] text-xs">
+              <thead class="bg-[#f9fafb]">
+                <tr class="text-left font-semibold uppercase tracking-wider text-[#98a2b3]">
+                  <th class="px-4 py-2.5">Store</th>
+                  <th class="px-4 py-2.5">Location</th>
+                  <th class="px-4 py-2.5 text-right">In Stock</th>
+                  <th class="px-4 py-2.5 text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#eaecf0] text-[#344054]">
+                <tr *ngFor="let other of getOtherStoresStock(selectedProductRow)" class="hover:bg-[#f9fafb]">
+                  <td class="px-4 py-2.5 font-bold text-[#101828]">{{ other.storeName }}</td>
+                  <td class="px-4 py-2.5 text-[#667085]">{{ other.location }}</td>
+                  <td class="px-4 py-2.5 text-right font-bold text-[#101828]">{{ other.inStock | number:'1.0-0' }}</td>
+                  <td class="px-4 py-2.5 text-center">
+                    <span class="inline-flex items-center gap-1 text-[11px] font-semibold" [ngClass]="getStatusClass(other.status)">
+                      <span class="h-1.5 w-1.5 rounded-full" [ngClass]="getStatusDotClass(other.status)"></span>
+                      {{ other.status }}
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <ng-template #noOtherStoresTpl>
+            <div class="px-4 py-8 text-center text-xs text-[#98a2b3]">
+              <i class="fa fa-info-circle mr-1"></i>
+              {{ 'STOCK_LEVELS.DRAWER.NO_OTHER_STORES' | translate }}
+            </div>
+          </ng-template>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Drawer Sticky Footer Actions -->
+    <div class="sticky bottom-0 bg-white border-t border-[#eaecf0] px-6 py-4 flex items-center justify-between gap-3 shadow-lg z-20">
+      <button 
+        type="button" 
+        (click)="closeProductDetails()"
+        class="rounded-lg border border-[#d0d5dd] bg-white px-4 py-2 text-xs font-semibold text-[#344054] hover:bg-[#f9fafb] transition-colors cursor-pointer">
+        {{ 'STOCK_LEVELS.DRAWER.CLOSE' | translate }}
+      </button>
+
+      <div class="flex items-center gap-2">
+        <button 
+          type="button" 
+          (click)="initiateAdjustmentForProduct(selectedProductRow)"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-[#d0d5dd] bg-white px-3.5 py-2 text-xs font-semibold text-[#344054] hover:bg-[#f9fafb] transition-colors cursor-pointer">
+          <i class="fa fa-pencil text-[var(--color-selectedobj)]"></i>
+          {{ 'STOCK_LEVELS.DRAWER.ADJUST_BTN' | translate }}
+        </button>
+        <button 
+          type="button" 
+          (click)="initiateTransferForProduct(selectedProductRow)"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-selectedobj)] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 transition-opacity shadow-xs cursor-pointer">
+          <i class="fa fa-random"></i>
+          {{ 'STOCK_LEVELS.DRAWER.TRANSFER_BTN' | translate }}
+        </button>
+      </div>
+    </div>
+
   </div>
 </div>

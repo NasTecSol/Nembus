@@ -38,7 +38,7 @@ export interface BiometricEnrollmentStepResult {
 }
 
 export interface BiometricTemplateMeta {
-  id: number;
+  id: string;
   finger_index: number;
   finger_name?: string;
   quality_score?: number;

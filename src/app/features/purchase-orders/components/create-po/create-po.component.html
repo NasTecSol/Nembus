@@ -10,10 +10,12 @@
       </div>
 
       <div class="po-actions">
-        <button type="button" class="po-btn po-btn-ghost">{{ "USER_ROLES.CANCEL" | translate }}</button>
-        <button type="button" class="po-btn po-btn-primary">
-          <i class="fa fa-check"></i>
-          {{ "PURCHASING.SAVE_ORDER" | translate }}
+        <button type="button" class="po-btn po-btn-ghost" (click)="cancel()">
+          {{ "USER_ROLES.CANCEL" | translate }}
+        </button>
+        <button type="button" class="po-btn po-btn-primary" (click)="saveOrder()" [disabled]="isSaving">
+          <i class="fa" [ngClass]="isSaving ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+          {{ isSaving ? ('COMMON.SAVING' | translate) : ('PURCHASING.SAVE_ORDER' | translate) }}
         </button>
       </div>
     </header>
@@ -26,33 +28,58 @@
         </h3>
 
         <div class="po-form-grid">
+          <!-- Supplier Selection -->
           <div>
-            <label class="po-label">{{ "PURCHASING.SUPPLIER_NAME" | translate }}</label>
-            <select class="po-input" [(ngModel)]="po.supplierId" name="supplierId">
-              <option value="">{{ "PURCHASING.SELECT_SUPPLIER" | translate }}</option>
-              <option *ngFor="let supplier of supplierOptions" [value]="supplier.id">
-                {{ supplier.name }}
-              </option>
+            <label class="po-label">{{ "PURCHASING.SUPPLIER_NAME" | translate }} *</label>
+            <select class="po-input" [(ngModel)]="po.supplierId" (ngModelChange)="onSupplierChange()" name="supplierId">
+              <option [ngValue]="null" disabled>{{ "PURCHASING.SELECT_SUPPLIER" | translate }}</option>
+              @for (supplier of supplierOptions; track supplier.id) {
+                <option [ngValue]="supplier.id">{{ supplier.name }}</option>
+              }
             </select>
           </div>
 
+          <!-- Destination Store / Warehouse -->
           <div>
             <label class="po-label">{{ "PURCHASING.DESTINATION_WAREHOUSE" | translate }}</label>
-            <select class="po-input" [(ngModel)]="po.warehouseId" name="warehouseId">
-              <option value="">{{ "PURCHASING.SELECT_WAREHOUSE" | translate }}</option>
-              <option *ngFor="let warehouse of warehouseOptions" [value]="warehouse.id">
-                {{ warehouse.name }}
-              </option>
+            <select class="po-input" [(ngModel)]="po.storeId" name="storeId">
+              @for (warehouse of warehouseOptions; track warehouse.id) {
+                <option [ngValue]="warehouse.id">{{ warehouse.name }}</option>
+              }
             </select>
           </div>
 
+          <!-- PO Number -->
+          <div>
+            <label class="po-label">{{ "PURCHASING.REFERENCE_NO" | translate }} (PO #)</label>
+            <input class="po-input" type="text" [(ngModel)]="po.poNumber" name="poNumber" placeholder="PO-20260908-0001" />
+          </div>
+
+          <!-- Price List -->
+          <div>
+            <label class="po-label">{{ "PURCHASE_ORDERS.PRICE_LIST" | translate }}</label>
+            <select class="po-input" [(ngModel)]="po.priceListId" name="priceListId">
+              @for (pl of priceListOptions; track pl.id) {
+                <option [ngValue]="pl.id">{{ pl.name }}</option>
+              }
+            </select>
+          </div>
+
+          <!-- PO Date / Order Date -->
+          <div>
+            <label class="po-label">{{ "PURCHASE_ORDERS.ORDER_DATE" | translate }}</label>
+            <input class="po-input" type="date" [(ngModel)]="po.poDate" name="poDate" />
+          </div>
+
+          <!-- Expected Delivery Date -->
           <div>
             <label class="po-label">{{ "PURCHASING.DELIVERY_DATE" | translate }}</label>
             <input class="po-input" type="date" [(ngModel)]="po.expectedDate" name="expectedDate" />
           </div>
 
+          <!-- Reference Number -->
           <div>
-            <label class="po-label">{{ "PURCHASING.REFERENCE_NO" | translate }}</label>
+            <label class="po-label">{{ "PURCHASE_ORDERS.EXTERNAL_REF_NO" | translate }}</label>
             <input class="po-input" type="text" [placeholder]="'PURCHASING.REFERENCE_EXAMPLE' | translate"
               [(ngModel)]="po.referenceNumber" name="referenceNumber" />
           </div>
@@ -64,7 +91,7 @@
           <h3 class="po-card-title po-card-title-muted">{{ "PURCHASING.ORDER_STATUS" | translate }}</h3>
           <div class="po-status-chip">
             <span></span>
-            {{ "PURCHASING.DRAFT" | translate }}
+            {{ po.status | uppercase }}
           </div>
           <p class="po-note">{{ "PURCHASING.DRAFT_MODE_NOTE" | translate }}</p>
         </div>
@@ -81,7 +108,7 @@
       <div class="po-lines-header">
         <h3 class="po-card-title">
           <i class="fa fa-table-list"></i>
-          {{ "PURCHASING.PRODUCT_LINES" | translate }}
+          {{ "PURCHASING.PRODUCT_LINES" | translate }} ({{ lines.length }})
         </h3>
         <button type="button" class="po-link-btn" (click)="addLine()">
           <i class="fa fa-plus"></i>
@@ -93,43 +120,306 @@
         <table class="po-table">
           <thead>
             <tr>
-              <th>{{ "PURCHASING.SKU_CODE" | translate }}</th>
-              <th>{{ "PURCHASING.PRODUCT_NAME" | translate }}</th>
-              <th>{{ "PURCHASING.QTY" | translate }}</th>
-              <th>{{ "PURCHASING.UOM" | translate }}</th>
-              <th>{{ "PURCHASING.PRICE_PER_UNIT" | translate }}</th>
-              <th>{{ "PURCHASING.TAX_PERCENT" | translate }}</th>
-              <th>{{ "PURCHASING.SUBTOTAL" | translate }}</th>
-              <th></th>
+              <th style="min-width: 230px;">{{ "PURCHASING.PRODUCT_NAME" | translate }} *</th>
+              <th style="min-width: 140px;">{{ "PURCHASE_ORDERS.TH_ITEM_VARIANT" | translate }}</th>
+              <th style="min-width: 100px;">{{ "PURCHASING.SKU_CODE" | translate }}</th>
+              <th style="min-width: 80px;">{{ "PURCHASING.QTY" | translate }}</th>
+              <th style="min-width: 105px;">{{ "PURCHASING.UOM" | translate }}</th>
+              <th style="min-width: 105px;">{{ "PURCHASING.PRICE_PER_UNIT" | translate }}</th>
+              <th style="min-width: 90px;">{{ "PURCHASE_ORDERS.DISCOUNT" | translate }}</th>
+              <th style="min-width: 95px;" class="text-right">{{ "PURCHASE_ORDERS.AVG_COST" | translate }}</th>
+              <th style="min-width: 140px;" class="text-right">{{ "PURCHASE_ORDERS.SUBTOTAL" | translate }}</th>
+              <th style="min-width: 75px;">{{ "PURCHASING.TAX_PERCENT" | translate }}</th>
+              <th style="min-width: 90px;">{{ "PURCHASE_ORDERS.TAX_AMT" | translate }}</th>
+              <th style="min-width: 110px;">{{ "PURCHASE_ORDERS.LINE_TOTAL" | translate }}</th>
+              <th class="po-action-cell"></th>
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let line of lines; let i = index">
-              <td><input class="po-table-input" type="text" [(ngModel)]="line.sku" [name]="'sku' + i" /></td>
-              <td><input class="po-table-input" type="text" [(ngModel)]="line.productName" [name]="'productName' + i" />
-              </td>
-              <td><input class="po-table-input" type="number" min="0" [(ngModel)]="line.qty" [name]="'qty' + i" /></td>
-              <td>
-                <select class="po-table-input" [(ngModel)]="line.uom" [name]="'uom' + i">
-                  <option *ngFor="let uom of uomOptions" [value]="uom">{{ uom }}</option>
-                </select>
-              </td>
-              <td><input class="po-table-input" type="number" min="0" step="0.01" [(ngModel)]="line.unitPrice"
-                  [name]="'unitPrice' + i" /></td>
-              <td><input class="po-table-input" type="number" min="0" step="0.01" [(ngModel)]="line.taxPercent"
-                  [name]="'taxPercent' + i" /></td>
-              <td class="po-subtotal">{{ lineSubtotal(line) | number: "1.2-2" }}</td>
-              <td class="po-action-cell">
-                <button type="button" class="po-delete-btn" (click)="removeLine(i)">
-                  <i class="fa fa-trash"></i>
-                </button>
-              </td>
-            </tr>
+            @for (line of lines; track $index; let i = $index) {
+              <tr>
+                <!-- Product Master Catalog Search -->
+                <td class="po-product-search-cell relative">
+                  <div class="relative w-full">
+                    <div class="flex items-center relative">
+                      <input
+                        type="text"
+                        class="po-table-input po-search-input pr-7"
+                        [placeholder]="'PURCHASE_ORDERS.SELECT_PRODUCT_PLACEHOLDER' | translate"
+                        [ngModel]="line.searchTerm"
+                        (ngModelChange)="onProductSearchInput(line, $event)"
+                        (focus)="onProductInputFocus(line)"
+                        [name]="'productSearch' + i"
+                        autocomplete="off"
+                      />
+                      @if (line.isSearching) {
+                        <i class="fa fa-spinner fa-spin absolute right-2.5 text-slate-400 text-xs pointer-events-none"></i>
+                      } @else if (line.productId) {
+                        <button type="button" class="absolute right-2 text-slate-400 hover:text-red-500 text-xs p-1" (click)="clearProduct(line)" title="Clear Product">
+                          <i class="fa fa-times"></i>
+                        </button>
+                      } @else {
+                        <i class="fa fa-search absolute right-2.5 text-slate-400 text-xs pointer-events-none"></i>
+                      }
+                    </div>
+
+                    <!-- Search Autocomplete Results Dropdown -->
+                    @if (line.isDropdownOpen) {
+                      <div class="po-product-dropdown divide-y divide-slate-100">
+                        <div class="p-2.5 bg-slate-50 flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+                          <span class="flex items-center gap-1.5">
+                            <i class="fa fa-boxes-stacked text-teal-600"></i>
+                            Master Catalog ({{ (line.searchResults?.length || 0) }})
+                          </span>
+                          <button type="button" (click)="line.isDropdownOpen = false" class="text-slate-400 hover:text-slate-600 text-xs">
+                            <i class="fa fa-times"></i>
+                          </button>
+                        </div>
+
+                        <div class="max-h-64 overflow-y-auto divide-y divide-slate-100">
+                          @for (prod of (line.searchResults || []); track prod.id) {
+                            <div
+                              class="p-2.5 hover:bg-teal-50/70 cursor-pointer flex items-center justify-between gap-3 transition-colors group"
+                              (click)="selectProduct(line, prod)"
+                            >
+                              <div class="min-w-0 flex-1">
+                                <div class="font-bold text-xs text-slate-800 group-hover:text-teal-700 truncate">
+                                  {{ prod.name || prod.product_name }}
+                                </div>
+                                <div class="text-[10px] text-slate-400 flex items-center gap-1.5 mt-1 flex-wrap">
+                                  @if (prod.sku || prod.product_sku) {
+                                    <span class="font-mono bg-slate-100 px-1 py-0.2 rounded font-semibold text-slate-600">
+                                      {{ prod.sku || prod.product_sku }}
+                                    </span>
+                                  }
+                                  <!-- Base Unit Pill in Dropdown -->
+                                  <span class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.2 rounded text-[9px] font-semibold inline-flex items-center gap-0.5">
+                                    <i class="fa fa-scale-balanced text-[8px]"></i>
+                                    Base: {{ getBaseUomCode(prod) }}
+                                  </span>
+                                  @if (hasMultipleUomPrices(prod)) {
+                                    <span class="bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.2 rounded text-[9px] font-semibold inline-flex items-center gap-0.5">
+                                      <i class="fa fa-tags text-[8px]"></i>
+                                      {{ "PURCHASE_ORDERS.MULTI_UOM" | translate }}
+                                    </span>
+                                  }
+                                  @if (prod.variants && prod.variants.length > 0) {
+                                    <span class="text-teal-800 bg-teal-50 border border-teal-200 px-1.5 py-0.2 rounded-full text-[9px] font-bold">
+                                      {{ prod.variants.length }} {{ prod.variants.length === 1 ? 'Variant' : 'Variants' }}
+                                    </span>
+                                  }
+                                </div>
+                              </div>
+                              <div class="text-right shrink-0">
+                                <div class="text-xs font-bold text-slate-800">
+                                  SAR {{ (prod.cost_price ?? prod.effective_price ?? prod.retail_price ?? prod.base_price ?? 0) | number:'1.2-2' }}
+                                </div>
+                                <div class="text-[9px] text-slate-400 font-medium">
+                                  / {{ getBaseUomCode(prod) }}
+                                </div>
+                              </div>
+                            </div>
+                          } @empty {
+                            <div class="p-5 text-center text-xs text-slate-400">
+                              <i class="fa fa-search text-base text-slate-300 block mb-1"></i>
+                              No products found matching "{{ line.searchTerm }}"
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </td>
+
+                <!-- Variant Selection -->
+                <td>
+                  @if (line.variants && line.variants.length > 0) {
+                    <select class="po-table-input po-table-select" [(ngModel)]="line.productVariantId" (ngModelChange)="onVariantChange(line)" [name]="'variantId' + i">
+                      <option [ngValue]="null">{{ "PURCHASE_ORDERS.NO_VARIANT_BASE" | translate }}</option>
+                      @for (v of line.variants; track v.id) {
+                        <option [ngValue]="v.id">{{ v.variant_name || v.name }}</option>
+                      }
+                    </select>
+                  } @else {
+                    <span class="text-xs text-slate-400">{{ "PURCHASE_ORDERS.NONE" | translate }}</span>
+                  }
+                </td>
+
+                <!-- SKU -->
+                <td>
+                  <input class="po-table-input" type="text" [(ngModel)]="line.sku" [name]="'sku' + i" placeholder="SKU" />
+                </td>
+
+                <!-- Quantity -->
+                <td>
+                  <input class="po-table-input text-right font-bold" type="number" min="1" step="1" [(ngModel)]="line.qty" (ngModelChange)="onQtyOrPriceChange(line)" [name]="'qty' + i" />
+                </td>
+
+                <!-- UOM Selection with automatic price matching -->
+                <td>
+                  <select class="po-table-input po-table-select" [(ngModel)]="line.uomId" (ngModelChange)="onUomChange(line)" [name]="'uomId' + i" [disabled]="!line.productId">
+                    @if (!line.productId) {
+                      <option [ngValue]="line.uomId">—</option>
+                    }
+                    @for (uom of line.uomOptions || []; track uom.id) {
+                      <option [ngValue]="uom.id">{{ uom.code || uom.name }}</option>
+                    }
+                  </select>
+                  @if (line.productId && line.baseUomCode && line.uomCode !== line.baseUomCode) {
+                    <div class="text-[9px] text-slate-400 mt-0.5 whitespace-nowrap">
+                      Base: <span class="font-medium text-slate-600">{{ line.baseUomCode }}</span>
+                    </div>
+                  }
+                </td>
+
+                <!-- Unit Price (Customizable for PO) -->
+                <td>
+                  <input class="po-table-input text-right font-semibold" type="number" min="0" step="0.01" [(ngModel)]="line.unitPrice" (ngModelChange)="refreshLinePricing(line)" [name]="'unitPrice' + i" />
+                </td>
+
+                <!-- Discount -->
+                <td>
+                  <input class="po-table-input text-right" type="number" min="0" step="0.01" 
+                    [(ngModel)]="line.discountAmount" 
+                    (ngModelChange)="onDiscountAmountChange(line)" 
+                    [name]="'discountAmount' + i" 
+                    placeholder="0.00" />
+                  @if (line.contract) {
+                    <div class="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-1 py-0.5 rounded mt-0.5 whitespace-nowrap" [title]="'PURCHASE_ORDERS.CONTRACT_PRICE_APPLIED' | translate">
+                      <i class="fa fa-file-contract mr-0.5"></i> {{ "PURCHASE_ORDERS.CONTRACT_PRICE" | translate }}
+                    </div>
+                  }
+                </td>
+
+                <!-- Average Cost Column (Calculated according to qty, price, discount without tax) -->
+                <td class="text-right">
+                  <div class="text-xs font-bold text-slate-700">
+                    {{ getAvgCost(line) | number: "1.2-2" }}
+                  </div>
+                  <div class="text-[9px] text-slate-400 font-normal tracking-tight">
+                    {{ "PURCHASE_ORDERS.EXCL_TAX" | translate }}
+                  </div>
+                </td>
+
+                <!-- Line Amount / Subtotal Column -->
+                <td class="text-right relative">
+                  <div class="relative">
+                    <input
+                      class="po-table-input text-right font-bold"
+                      [class.has-diff]="getLineAmountDiff(line) !== 0"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      placeholder="—"
+                      [(ngModel)]="line.amountInput"
+                      (ngModelChange)="onLineAmountChange(line, $event)"
+                      [name]="'lineAmount' + i"
+                      [disabled]="!line.productId || line.unitPrice <= 0"
+                    />
+                  </div>
+
+                  <div class="flex items-center justify-end text-[9px] mt-0.5 tracking-tight">
+                    @if (getLineAmountDiff(line) !== 0) {
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-1 font-semibold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100/90 border border-amber-200/80 px-1.5 py-0.5 rounded transition-colors cursor-pointer"
+                        (click)="toggleAmountSuggestions(line, $event)"
+                        [title]="'Actual: ' + (lineAmountExclTax(line) | number:'1.2-2') + ' SAR (Diff: ' + (getLineAmountDiff(line) > 0 ? '+' : '') + (getLineAmountDiff(line) | number:'1.2-2') + ' SAR)'"
+                      >
+                        <i class="fa fa-circle-exclamation text-[8px] text-amber-500"></i>
+                        <span>{{ "PURCHASE_ORDERS.ACTUAL" | translate }}: {{ lineAmountExclTax(line) | number:'1.2-2' }}</span>
+                        <span class="font-bold text-amber-800">
+                          ({{ getLineAmountDiff(line) > 0 ? '+' : '' }}{{ getLineAmountDiff(line) | number:'1.2-2' }})
+                        </span>
+                        <i class="fa fa-chevron-down text-[7px] text-amber-500"></i>
+                      </button>
+                    } @else {
+                      <span class="text-slate-400">{{ "PURCHASE_ORDERS.EXCL_TAX" | translate }}</span>
+                    }
+                  </div>
+
+                  <!-- Floating Snap Suggestions Popover -->
+                  @if (getLineAmountDiff(line) !== 0 && line.showAmountSuggestions) {
+                    <div
+                      class="absolute right-0 top-full mt-1.5 z-40 bg-white border border-slate-200 shadow-xl rounded-xl p-2.5 min-w-[220px] text-left"
+                    >
+                      <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-100">
+                        <span class="text-[10px] font-bold text-amber-600 flex items-center gap-1">
+                          <i class="fa fa-circle-exclamation text-[9px]"></i>
+                          {{ "PURCHASE_ORDERS.ACTUAL" | translate }}: SAR {{ lineAmountExclTax(line) | number:'1.2-2' }}
+                          <span class="font-normal text-amber-800 text-[9px]">
+                            ({{ getLineAmountDiff(line) > 0 ? '+' : '' }}{{ getLineAmountDiff(line) | number:'1.2-2' }})
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          class="text-slate-400 hover:text-slate-600 text-[10px] p-0.5"
+                          (click)="line.showAmountSuggestions = false"
+                        >
+                          <i class="fa fa-times"></i>
+                        </button>
+                      </div>
+
+                      <div class="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
+                        {{ "PURCHASE_ORDERS.SNAP_QUANTITY" | translate }}
+                      </div>
+
+                      <div class="flex flex-col gap-1">
+                        @for (sugg of getAmountSuggestions(line); track sugg.qty) {
+                          <button
+                            type="button"
+                            class="flex items-center justify-between w-full px-2 py-1.5 rounded-lg bg-slate-50 hover:bg-teal-50 hover:text-teal-800 border border-slate-100 hover:border-teal-200 text-xs transition-colors cursor-pointer group"
+                            (click)="applyAmountSuggestion(line, sugg)"
+                          >
+                            <div class="flex items-center gap-1.5">
+                              <span class="font-bold text-slate-700 group-hover:text-teal-700">
+                                {{ sugg.qty }} {{ line.uomCode || 'pcs' }}
+                              </span>
+                              <span class="text-[10px] font-medium text-slate-400 group-hover:text-teal-600">
+                                ({{ (sugg.amount - (line.amountInput || 0)) > 0 ? '+' : '' }}{{ (sugg.amount - (line.amountInput || 0)) | number:'1.2-2' }})
+                              </span>
+                            </div>
+                            <span class="font-bold text-slate-700 group-hover:text-teal-900 text-[11px]">
+                              SAR {{ sugg.amount | number:'1.2-2' }}
+                            </span>
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  }
+                </td>
+
+                <!-- Tax % -->
+                <td>
+                  <input class="po-table-input text-right" type="number" min="0" step="1" [(ngModel)]="line.taxPercent" (ngModelChange)="recalculateLine(line)" [name]="'taxPercent' + i" />
+                </td>
+
+                <!-- Tax Amount -->
+                <td class="text-right text-xs text-slate-500">
+                  {{ line.taxAmount | number: "1.2-3" }}
+                </td>
+
+                <!-- Line Total Including Tax -->
+                <td class="po-subtotal text-right">
+                  <div>{{ lineTotalInclTax(line) | number: "1.2-2" }}</div>
+                  <div class="text-[9px] text-slate-400 font-normal tracking-tight">
+                    {{ "PURCHASE_ORDERS.INCL_TAX" | translate }}
+                  </div>
+                </td>
+
+                <!-- Delete Action -->
+                <td class="po-action-cell">
+                  <button type="button" class="po-delete-btn" (click)="removeLine(i)" [title]="'PURCHASE_ORDERS.DELETE_ROW' | translate">
+                    <i class="fa fa-trash"></i>
+                  </button>
+                </td>
+              </tr>
+            }
           </tbody>
         </table>
       </div>
 
-      <button type="button" class="po-search-btn">
+      <button type="button" class="po-search-btn" (click)="addLine()">
         <i class="fa fa-circle-plus"></i>
         {{ "PURCHASING.SEARCH_OR_ADD_ITEM" | translate }}
       </button>
@@ -141,38 +431,84 @@
         <div class="po-form-grid">
           <div>
             <label class="po-label">{{ "PURCHASING.CARRIER" | translate }}</label>
-            <input class="po-input" type="text" [placeholder]="'PURCHASING.CARRIER_PLACEHOLDER' | translate" />
+            <input class="po-input" type="text" [(ngModel)]="po.carrier" name="carrier" [placeholder]="'PURCHASING.CARRIER_PLACEHOLDER' | translate" />
           </div>
           <div>
             <label class="po-label">{{ "PURCHASING.SHIPPING_METHOD" | translate }}</label>
-            <input class="po-input" type="text" [placeholder]="'PURCHASING.SHIPPING_METHOD_PLACEHOLDER' | translate" />
+            <input class="po-input" type="text" [(ngModel)]="po.shippingMethod" name="shippingMethod" [placeholder]="'PURCHASING.SHIPPING_METHOD_PLACEHOLDER' | translate" />
           </div>
           <div class="po-full-span">
             <label class="po-label">{{ "PURCHASING.TERMS_AND_CONDITIONS" | translate }}</label>
-            <textarea class="po-input po-textarea-sm" [placeholder]="'PURCHASING.TERMS_PLACEHOLDER' | translate"></textarea>
+            <textarea class="po-input po-textarea-sm" [(ngModel)]="po.termsAndConditions" name="termsAndConditions" [placeholder]="'PURCHASING.TERMS_PLACEHOLDER' | translate"></textarea>
           </div>
         </div>
       </div>
 
       <div class="po-summary">
         <h3><i class="fa fa-file-invoice"></i> {{ "PURCHASING.ORDER_SUMMARY" | translate }}</h3>
+
+        <!-- Supplier Contract Applied Banner -->
+        @if (appliedOrderContract) {
+          <div class="p-3 mb-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-2.5">
+            <i class="fa fa-file-contract text-emerald-400 mt-0.5 text-sm"></i>
+            <div class="text-xs">
+              <div class="font-bold text-emerald-300">
+                <i class="fa fa-check-circle mr-1"></i>
+                {{ "PURCHASE_ORDERS.CONTRACT_APPLIED_TITLE" | translate }}: {{ getContractAppliedText() }}
+              </div>
+              <div class="text-emerald-400/80 text-[11px] mt-0.5" *ngIf="appliedOrderContract.notes">
+                {{ appliedOrderContract.notes }}
+              </div>
+            </div>
+          </div>
+        } @else if (nextTierContract && remainingToUnlockThreshold > 0 && netSubtotal > 0) {
+          <!-- Progress Badge to Unlock Discount -->
+          <div class="p-2.5 mb-3 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center gap-2">
+            <i class="fa fa-bullhorn text-blue-400 text-xs"></i>
+            <div class="text-[11px] text-blue-300">
+              {{ "PURCHASE_ORDERS.ORDER_CONTRACT_PROGRESS" | translate:{ remaining: (remainingToUnlockThreshold | number:'1.2-2'), discount: getContractDiscountText(nextTierContract) } }}
+            </div>
+          </div>
+        }
+
         <div class="po-summary-row">
-          <span>{{ "PURCHASING.SUBTOTAL_ITEMS" | translate:{ count: lines.length } }}</span>
-          <strong>{{ subtotal | number: "1.2-2" }}</strong>
+          <span>{{ "PURCHASE_ORDERS.GROSS_SUBTOTAL_ITEMS" | translate:{ count: lines.length } }}</span>
+          <strong>{{ grossSubtotal | number: "1.2-2" }}</strong>
         </div>
+        @if (discountTotal > 0) {
+          <div class="po-summary-row text-emerald-400">
+            <span>{{ "PURCHASE_ORDERS.LINE_DISCOUNTS" | translate }}</span>
+            <strong>-{{ discountTotal | number: "1.2-2" }}</strong>
+          </div>
+        }
+        @if (orderContractDiscount > 0) {
+          <div class="po-summary-row text-emerald-400">
+            <span class="flex items-center gap-1.5 font-semibold">
+              <i class="fa fa-file-contract text-xs"></i>
+              {{ "PURCHASE_ORDERS.ORDER_THRESHOLD_DISCOUNT" | translate }}
+            </span>
+            <strong>-{{ orderContractDiscount | number: "1.2-2" }}</strong>
+          </div>
+        }
+        @if (discountTotal > 0 || orderContractDiscount > 0) {
+          <div class="po-summary-row">
+            <span>{{ "PURCHASE_ORDERS.NET_SUBTOTAL_EXCL_TAX" | translate }}</span>
+            <strong>{{ (netSubtotal - orderContractDiscount) | number: "1.2-2" }}</strong>
+          </div>
+        }
         <div class="po-summary-row">
-          <span>{{ "PURCHASING.TOTAL_TAX_RATE" | translate:{ rate: 8 } }}</span>
-          <strong>{{ taxTotal | number: "1.2-2" }}</strong>
+          <span>{{ "PURCHASE_ORDERS.TOTAL_TAX_AMOUNT" | translate }}</span>
+          <strong>+{{ taxTotal | number: "1.2-2" }}</strong>
         </div>
         <div class="po-summary-row">
           <span>{{ "PURCHASING.SHIPPING_COST" | translate }}</span>
           <div class="po-summary-input-wrap">
-            <span>$</span>
+            <span class="text-xs">SAR</span>
             <input type="number" min="0" step="0.01" [(ngModel)]="po.shippingCost" name="shippingCost" />
           </div>
         </div>
         <div class="po-total">
-          <span>{{ "PURCHASING.TOTAL_AMOUNT" | translate }}</span>
+          <span>{{ "PURCHASE_ORDERS.GRAND_TOTAL_INCL_TAX" | translate }} (SAR)</span>
           <p>{{ grandTotal | number: "1.2-2" }}</p>
         </div>
       </div>

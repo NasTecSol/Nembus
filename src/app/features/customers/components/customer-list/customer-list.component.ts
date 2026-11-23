@@ -8,18 +8,19 @@ import { environment } from '../../../../../environments/environment';
 import { ToastyService } from '../../../../core/services/toasty.service';
 
 export interface Customer {
-  id: number;
+  id: string;
   organization_id: number;
   customer_code: string;
   name: string;
   email: string | null;
   phone: string | null;
   address: string | null;
-  customer_type: string;
-  price_list_id: number;
+  customer_type: string | null;
+  price_list_id: number | null;
   credit_limit: number;
   outstanding_balance: number;
   loyalty_points: number;
+  loyalty_tier?: string | null;
   is_active: boolean;
   metadata: Record<string, unknown>;
   created_at: string;
@@ -27,7 +28,7 @@ export interface Customer {
 }
 
 interface PriceList {
-  id: number;
+  id: string;
   name: string;
   price_list_type: string;
   is_default: boolean;
@@ -48,6 +49,7 @@ export class CustomerListComponent implements OnInit {
   priceLists: PriceList[] = [];
 
   readonly customerTypes = [
+    { label: 'CUSTOMERS.REGULAR',      value: 'regular'      },
     { label: 'CUSTOMERS.RETAIL',      value: 'retail'      },
     { label: 'CUSTOMERS.WHOLESALE',   value: 'wholesale'   },
     { label: 'CUSTOMERS.PROMOTIONAL', value: 'promotional' },
@@ -73,6 +75,10 @@ export class CustomerListComponent implements OnInit {
   showDeleteModal   = false;
   customerToDelete!: Customer;
 
+  hasAddPermission = false;
+  hasDeletePermission = false;
+  hasUpdatePermission = false;
+
   private readonly apiUrl = environment.baseUrl;
 
   constructor(
@@ -83,9 +89,44 @@ export class CustomerListComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.checkPermissions();
     this.initForm();
     this.getCustomers();
     this.getPriceLists();
+  }
+
+  checkPermissions(): void {
+    try {
+      const navStr = sessionStorage.getItem('UI-navigations');
+      if (!navStr) return;
+      const navData = JSON.parse(navStr);
+      if (!navData || !navData.data) return;
+
+      const customersModule = navData.data.find((m: any) => m.module_code === 'customers');
+      if (!customersModule || !customersModule.menus) return;
+
+      const customersMenu = customersModule.menus.find((menu: any) => menu.menu_code === 'customers');
+      if (!customersMenu || !customersMenu.submenus) return;
+
+      // Check Add Customer submenu for add permission
+      const addCustomerSubmenu = customersMenu.submenus.find((s: any) => s.submenu_code === 'add_customer');
+      if (addCustomerSubmenu && addCustomerSubmenu.required_permissions) {
+        this.hasAddPermission = addCustomerSubmenu.required_permissions.includes('customers:add');
+      }
+
+      // Check Customer List submenu for update, delete, view
+      const customerListSubmenu = customersMenu.submenus.find((s: any) => s.submenu_code === 'customer_list');
+      const listPerms = customerListSubmenu?.required_permissions || [];
+      
+      this.hasDeletePermission = listPerms.includes('customers:delete');
+      this.hasUpdatePermission = listPerms.includes('customers:update');
+
+    } catch (e) {
+      console.error('Error checking permissions:', e);
+      this.hasAddPermission = false;
+      this.hasDeletePermission = false;
+      this.hasUpdatePermission = false;
+    }
   }
 
 
@@ -261,7 +302,7 @@ export class CustomerListComponent implements OnInit {
     this.filteredCustomers = this.customers.filter(customer => {
       const status        = customer.is_active ? 'active' : 'inactive';
       const matchesStatus = !this.selectedStatuses.length || this.selectedStatuses.includes(status);
-      const matchesType   = !this.selectedTypes.length   || this.selectedTypes.includes(customer.customer_type);
+      const matchesType   = !this.selectedTypes.length   || (customer.customer_type ? this.selectedTypes.includes(customer.customer_type) : false);
       return matchesStatus && matchesType;
     });
   }
@@ -282,6 +323,56 @@ export class CustomerListComponent implements OnInit {
     this.applyFilter();
   }
 
+  getLoyaltyTier(customer: Customer): string {
+    const tier =
+      customer?.loyalty_tier ||
+      (customer as any)?.loyaltyTier ||
+      (customer?.metadata as any)?.loyalty_tier ||
+      (customer?.metadata as any)?.loyaltyTier ||
+      (customer?.metadata as any)?.tier ||
+      '';
+    return typeof tier === 'string' ? tier.trim() : '';
+  }
+
+  getLoyaltyTierBadge(customer: Customer): { label: string; class: string; icon: string } {
+    const rawTier = this.getLoyaltyTier(customer);
+    const tier = rawTier.toLowerCase();
+    switch (tier) {
+      case 'platinum':
+        return {
+          label: 'Platinum',
+          class: 'bg-indigo-50 text-indigo-700 border border-indigo-200',
+          icon: 'fa fa-diamond',
+        };
+      case 'gold':
+        return {
+          label: 'Gold',
+          class: 'bg-amber-50 text-amber-700 border border-amber-200',
+          icon: 'fa fa-trophy',
+        };
+      case 'silver':
+        return {
+          label: 'Silver',
+          class: 'bg-slate-100 text-slate-700 border border-slate-300',
+          icon: 'fa fa-shield',
+        };
+      case 'bronze':
+        return {
+          label: 'Bronze',
+          class: 'bg-orange-50 text-orange-800 border border-orange-200',
+          icon: 'fa fa-award',
+        };
+      default:
+        if (rawTier) {
+          return {
+            label: rawTier.charAt(0).toUpperCase() + rawTier.slice(1),
+            class: 'bg-gray-light3 text-slate-gray border border-white-light',
+            icon: 'fa fa-tag',
+          };
+        }
+        return { label: '—', class: 'text-slate-400 font-normal', icon: '' };
+    }
+  }
 
   openEditModal(customer: Customer): void {
     this.selectedCustomer = customer;
@@ -298,7 +389,6 @@ export class CustomerListComponent implements OnInit {
       is_active:     customer.is_active,
     });
 
-    this.updatePriceList(customer.customer_type);
     this.originalFormValue = this.customerForm.getRawValue();
 
     this.customerForm.markAsPristine();
@@ -316,22 +406,7 @@ export class CustomerListComponent implements OnInit {
 
   selectCustomerType(type: string): void {
     this.customerForm.patchValue({ customer_type: type });
-    this.updatePriceList(type);
     this.customerForm.get('customer_type')?.markAsDirty();
-    this.customerForm.get('price_list_id')?.markAsDirty();
-  }
-
-  updatePriceList(type: string): void {
-    const lookupType = type === 'guest' ? 'retail' : type;
-    const priceList  = this.priceLists.find(p => p.price_list_type === lookupType);
-
-    if (priceList) {
-      this.customerForm.patchValue({ price_list_id: priceList.id });
-      this.selectedPriceListName = priceList.name;
-    } else {
-      this.customerForm.patchValue({ price_list_id: null });
-      this.selectedPriceListName = '';
-    }
   }
 
   

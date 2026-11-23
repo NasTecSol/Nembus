@@ -34,21 +34,16 @@
       <input class="input border-white-light" type="text" name="productName" [(ngModel)]="productName"
         (ngModelChange)="onNameChange($event)" [placeholder]="'INVENTORY.ENTER' | translate" required />
     </div>
-    <div class="form-group">
+    <div class="form-group flex flex-col justify-end">
       <label class="mb-2 block invisible">.</label>
-      <div class="custom-checkbox-wrapper">
-        <label>
-          <input type="checkbox" class="peer checkbox-teal" [checked]="isSellable"
-            (change)="onSellableChange($event)" />
-          <span class="checkbox-svg">
-            <check-icon />
-          </span>
-        </label>
-
-        <span class="checkbox-label-text" translate>
+      <label class="relative inline-flex items-center cursor-pointer select-none">
+        <input type="checkbox" class="sr-only peer" [checked]="isSellable"
+          (change)="onSellableChange($event)" />
+        <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] rtl:peer-checked:after:-translate-x-full rtl:after:right-[2px] rtl:after:left-auto after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--color-selectedobj)] shadow-sm"></div>
+        <span class="ml-3 rtl:mr-3 rtl:ml-0 text-xs font-semibold text-slate-700" translate>
           INVENTORY.IS_SALE_ITEM
         </span>
-      </div>
+      </label>
     </div>
 
   </div>
@@ -110,21 +105,16 @@
       </select>
     </div>
 
-    <div class="form-group">
+    <div class="form-group flex flex-col justify-end">
       <label class="mb-2 block invisible">.</label>
-      <div class="custom-checkbox-wrapper">
-        <label>
-          <input type="checkbox" class="peer checkbox-teal" [checked]="isPurchasable"
-            (change)="onPurchasableChange($event)" />
-          <span class="checkbox-svg">
-            <check-icon />
-          </span>
-        </label>
-
-        <span class="checkbox-label-text" translate>
+      <label class="relative inline-flex items-center cursor-pointer select-none">
+        <input type="checkbox" class="sr-only peer" [checked]="isPurchasable"
+          (change)="onPurchasableChange($event)" />
+        <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] rtl:peer-checked:after:-translate-x-full rtl:after:right-[2px] rtl:after:left-auto after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--color-selectedobj)] shadow-sm"></div>
+        <span class="ml-3 rtl:mr-3 rtl:ml-0 text-xs font-semibold text-slate-700" translate>
           INVENTORY.IS_PURCHASE_ITEM
         </span>
-      </div>
+      </label>
     </div>
 
 
@@ -155,21 +145,34 @@
 
     </div>
 
-    <div class="form-group">
+    <div class="form-group flex flex-col justify-end">
       <label class="mb-2 block invisible">.</label>
-      <div class="custom-checkbox-wrapper">
-        <label>
-          <input type="checkbox" class="peer checkbox-teal" [checked]="hasVariants"
-            (change)="onHasVariantsChange($event)" />
-          <span class="checkbox-svg">
-            <check-icon />
-          </span>
-        </label>
-        <span class="checkbox-label-text" translate>INVENTORY.HAS_PRODUCT_VARIANTS</span>
-      </div>
+      <label class="relative inline-flex items-center cursor-pointer select-none">
+        <input type="checkbox" class="sr-only peer" [checked]="hasVariants"
+          (change)="onHasVariantsChange($event)" />
+        <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] rtl:peer-checked:after:-translate-x-full rtl:after:right-[2px] rtl:after:left-auto after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--color-selectedobj)] shadow-sm"></div>
+        <span class="ml-3 rtl:mr-3 rtl:ml-0 text-xs font-semibold text-slate-700" translate>
+          INVENTORY.HAS_PRODUCT_VARIANTS
+        </span>
+      </label>
     </div>
 
-    <div class="form-group col-span-2" *ngIf="!hasVariants">
+    <div class="form-group flex flex-col justify-end">
+      <label class="mb-2 block invisible">.</label>
+      <label class="relative inline-flex items-center cursor-pointer select-none">
+        <input type="checkbox" class="sr-only peer" [checked]="trackInventory"
+          (change)="onTrackInventoryChange($event)" />
+        <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] rtl:peer-checked:after:-translate-x-full rtl:after:right-[2px] rtl:after:left-auto after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--color-selectedobj)] shadow-sm"></div>
+        <span class="ml-3 rtl:mr-3 rtl:ml-0 text-xs font-semibold text-slate-700" translate>
+          INVENTORY.TRACK_INVENTORY
+        </span>
+      </label>
+    </div>
+
+  </div>
+
+  <div class="grid w-full grid-cols-1 gap-3 md:mt-2 md:grid-cols-2 lg:grid-cols-4" *ngIf="!hasVariants">
+    <div class="form-group col-span-2">
       <label translate>INVENTORY.CODE_BAR</label>
       <div class="flex justify-between gap-3 md:justify-start">
         <input class="input border-white-light md:w-1/2" [ngClass]="{ 'bg-white-snow': isTyping }" type="text"
@@ -177,19 +180,18 @@
           (ngModelChange)="onBarcodeChange($event)" [ngModelOptions]="{ standalone: true }" />
 
         <div class="mt-1 flex gap-2">
-          <button (click)="onClickPlusIcon()" *ngIf="!isTyping">
+          <button type="button" (click)="onClickPlusIcon()" *ngIf="!isTyping">
             <i class="fa fa-plus-circle plus-icon text-primary"></i>
           </button>
-          <button *ngIf="isTyping" (click)="onConfirm()">
+          <button type="button" *ngIf="isTyping" (click)="onConfirm()">
             <i class="fa fa-check-circle plus-icon text-primary"></i>
           </button>
-          <button *ngIf="isTyping" (click)="onCancel()">
+          <button type="button" *ngIf="isTyping" (click)="onCancel()">
             <i class="fa fa-times-circle plus-icon text-red-difference"></i>
           </button>
         </div>
       </div>
     </div>
-
   </div>
 
 

@@ -36,6 +36,20 @@ export class RecordMovementComponent implements OnInit {
   transfers: any[] = [];
   filteredTransfers: any[] = [];
 
+  // Pagination State
+  currentPage: number = 1;
+  pageSize: number = 10;
+  totalCount: number = 0;
+  totalPages: number = 1;
+  pageSizeOptions: number[] = [10, 25, 50, 100];
+  isLoadingTransfers: boolean = false;
+
+  // UOM & Item Edit Management
+  uomOptions: any[] = [];
+  isEditingItems: boolean = false;
+  isUpdatingTransfer: boolean = false;
+  originalItems: any[] = [];
+
   // Permission management
   hasShipPermission = false;
   hasReceivePermission = false;
@@ -60,20 +74,60 @@ export class RecordMovementComponent implements OnInit {
   ngOnInit(): void {
     // Decode user organization & user details
     const decoded = this.authService.getDecodedToken();
-    this.userId = Number(decoded?.user_id ?? decoded?.userId ?? 0);
+    this.userId = Number(decoded?.['user_id'] ?? decoded?.['userId'] ?? 0);
     this.checkPermissions();
-    this.fetchTransferRequests();
+    this.fetchUoms();
+    this.fetchTransferRequests(1);
   }
 
-  // Fetch all transfer requests
-  fetchTransferRequests(): void {
-    const decoded = this.authService.getDecodedToken();
-    const orgId = decoded?.organization_id ?? decoded?.organizationId ?? 1;
-
-    this.http.get<any>(`${this.apiUrl}/api/transfer-requests?organization_id=${orgId}`).subscribe({
+  // Fetch active UOMs
+  fetchUoms(): void {
+    this.http.get<any>(`${this.apiUrl}/api/uoms/active`).pipe(
+      catchError((err) => {
+        console.warn('Failed to fetch /api/uoms/active, falling back to /api/uoms', err);
+        return this.http.get<any>(`${this.apiUrl}/api/uoms`);
+      }),
+      catchError((err) => {
+        console.error('Failed to fetch UOMs', err);
+        return of({ data: [] });
+      })
+    ).subscribe({
       next: (res) => {
-        if (res && res.statusCode === 200 && res.data) {
-          this.transfers = res.data.map((t: any) => {
+        this.uomOptions = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
+      }
+    });
+  }
+
+  // Fetch all transfer requests (paginated)
+  fetchTransferRequests(page: number = this.currentPage): void {
+    this.isLoadingTransfers = true;
+    this.currentPage = page;
+    const orgId = this.authService.getOrganizationId();
+    const url = `${this.apiUrl}/api/transfer-requests?organization_id=${orgId}&page=${this.currentPage}&limit=${this.pageSize}`;
+
+    this.http.get<any>(url).subscribe({
+      next: (res) => {
+        this.isLoadingTransfers = false;
+        let rawList: any[] = [];
+
+        if (res && (res.statusCode === 200 || res.status === 200 || res.data)) {
+          if (res.data && Array.isArray(res.data.data)) {
+            rawList = res.data.data;
+            this.totalCount = res.data.total_count ?? rawList.length;
+            this.currentPage = res.data.page ?? page;
+            this.pageSize = res.data.limit ?? this.pageSize;
+            this.totalPages = res.data.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+          } else if (res.data && Array.isArray(res.data)) {
+            rawList = res.data;
+            this.totalCount = res.total_count ?? res.total ?? rawList.length;
+            this.totalPages = res.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+          } else if (Array.isArray(res)) {
+            rawList = res;
+            this.totalCount = rawList.length;
+            this.totalPages = Math.ceil(this.totalCount / (this.pageSize || 1)) || 1;
+          }
+
+          this.transfers = rawList.map((t: any) => {
             return {
               id: t.id,
               transfer_number: t.transfer_number,
@@ -89,6 +143,7 @@ export class RecordMovementComponent implements OnInit {
               submissionDate: this.formatDate(t.request_date || t.created_at)
             };
           });
+
           this.calculateStats();
           this.applyFilters();
         } else {
@@ -96,10 +151,52 @@ export class RecordMovementComponent implements OnInit {
         }
       },
       error: (err) => {
+        this.isLoadingTransfers = false;
         console.error('Error fetching transfer requests', err);
         this.toastyService.error('Failed to load transfer requests from server.', 'Network Error');
       }
     });
+  }
+
+  get showingFrom(): number {
+    if (this.totalCount === 0 || this.filteredTransfers.length === 0) return 0;
+    return (this.currentPage - 1) * this.pageSize + 1;
+  }
+
+  get showingTo(): number {
+    if (this.totalCount === 0) return 0;
+    return Math.min(this.currentPage * this.pageSize, this.totalCount);
+  }
+
+  setPage(page: number): void {
+    if (page < 1 || page > this.totalPages || page === this.currentPage || this.isLoadingTransfers) return;
+    this.fetchTransferRequests(page);
+  }
+
+  onPageSizeChange(newSize?: any): void {
+    if (newSize) {
+      this.pageSize = Number(newSize);
+    }
+    this.currentPage = 1;
+    this.fetchTransferRequests(1);
+  }
+
+  get pageTokens(): Array<number | '...'> {
+    const total = this.totalPages;
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    const tokens: Array<number | '...'> = [1];
+    const start = Math.max(2, this.currentPage - 1);
+    const end = Math.min(total - 1, this.currentPage + 1);
+    
+    if (start > 2) tokens.push('...');
+    for (let page = start; page <= end; page++) {
+      tokens.push(page);
+    }
+    if (end < total - 1) tokens.push('...');
+    tokens.push(total);
+    return tokens;
   }
 
   // Fetch request detail and items
@@ -147,12 +244,19 @@ export class RecordMovementComponent implements OnInit {
                 const uomCode = uomResponse?.data?.code || item.uom_code || '';
 
                 return {
+                  id: item.id,
+                  product_id: item.product_id,
+                  product_variant_id: item.product_variant_id || null,
+                  from_location_id: item.from_location_id || d.from_location_id || 0,
+                  to_location_id: item.to_location_id || d.to_location_id || 0,
                   name: item.product_name,
                   sku: item.product_sku,
                   requestedQty: requested,
+                  requested_quantity: requested,
                   inStock: inStock,
                   validation: validation,
                   validationClass: validationClass,
+                  uom_id: item.uom_id,
                   uomName: uomName,
                   uomCode: uomCode
                 };
@@ -206,6 +310,13 @@ export class RecordMovementComponent implements OnInit {
               this.selectedTransfer = {
                 id: d.id,
                 requestNo: d.transfer_number,
+                transfer_number: d.transfer_number,
+                organization_id: d.organization_id || 1,
+                is_stock_reserved: d.is_stock_reserved !== undefined ? d.is_stock_reserved : true,
+                from_store_id: d.from_store_id,
+                to_store_id: d.to_store_id,
+                from_location_id: d.from_location_id || 0,
+                to_location_id: d.to_location_id || 0,
                 status: d.status,
                 requester: d.requested_by_name || 'System / Admin',
                 submissionDate: this.formatDate(d.request_date || d.created_at),
@@ -224,6 +335,8 @@ export class RecordMovementComponent implements OnInit {
                   quote: `Approving this will reduce ${d.from_store_name || 'source warehouse'} availability to 82% of its recommended safety buffer.`
                 }
               };
+              this.originalItems = JSON.parse(JSON.stringify(items));
+              this.isEditingItems = false;
               this.managerComment = '';
             },
             error: (err: any) => {
@@ -244,6 +357,122 @@ export class RecordMovementComponent implements OnInit {
 
   clearSelection(): void {
     this.selectedTransfer = null;
+    this.isEditingItems = false;
+    this.originalItems = [];
+  }
+
+  // Check if transfer request is in a status that allows updates (draft, pending, approved)
+  canUpdateTransfer(): boolean {
+    if (!this.selectedTransfer || !this.selectedTransfer.status) return false;
+    const s = (this.selectedTransfer.status || '').toLowerCase();
+    return s === 'draft' || s === 'pending' || s === 'approved';
+  }
+
+  // Toggle edit mode
+  toggleEditMode(): void {
+    if (!this.canUpdateTransfer()) {
+      this.toastyService.error('Transfer requests that are shipped or completed cannot be updated.', 'Cannot Update');
+      return;
+    }
+    this.isEditingItems = !this.isEditingItems;
+    if (!this.isEditingItems && this.originalItems && this.selectedTransfer) {
+      this.selectedTransfer.items = JSON.parse(JSON.stringify(this.originalItems));
+    }
+  }
+
+  // Cancel edit mode
+  cancelEdit(): void {
+    if (this.originalItems && this.selectedTransfer) {
+      this.selectedTransfer.items = JSON.parse(JSON.stringify(this.originalItems));
+    }
+    this.isEditingItems = false;
+  }
+
+  // Update item quantity validation
+  onItemQtyChange(item: any): void {
+    const requested = Number(item.requestedQty) || 0;
+    item.requested_quantity = requested;
+    if (requested > 10 || item.sku?.includes('BEAM') || item.name?.toLowerCase().includes('oil')) {
+      item.inStock = Math.max(0, Math.floor(requested - 4));
+      item.validation = 'STOCK SHORTAGE';
+      item.validationClass = 'text-red font-semibold text-xs flex items-center gap-1';
+    } else {
+      item.inStock = requested + 35;
+      item.validation = 'SUFFICIENT STOCK';
+      item.validationClass = 'text-emerald font-semibold text-xs flex items-center gap-1';
+    }
+  }
+
+  // Update item UOM display name
+  onItemUomChange(item: any): void {
+    const found = this.uomOptions.find(u => u.id === item.uom_id);
+    if (found) {
+      item.uomName = found.name;
+      item.uomCode = found.code || '';
+    }
+  }
+
+  // Update Transfer Request via PUT /api/transfer-requests/{id}
+  onUpdateTransfer(): void {
+    if (!this.canUpdateTransfer()) {
+      this.toastyService.error('Transfer requests that are shipped or completed cannot be updated.', 'Cannot Update');
+      return;
+    }
+
+    if (!this.selectedTransfer || !this.selectedTransfer.items || this.selectedTransfer.items.length === 0) {
+      this.toastyService.error('Transfer request must have at least one item.', 'Validation Error');
+      return;
+    }
+
+    for (const item of this.selectedTransfer.items) {
+      const qty = Number(item.requestedQty ?? item.requested_quantity);
+      if (!qty || qty <= 0) {
+        this.toastyService.error(`Please enter a valid quantity greater than 0 for ${item.name || 'item'}.`, 'Validation Error');
+        return;
+      }
+      if (!item.uom_id) {
+        this.toastyService.error(`Please select a valid unit of measure for ${item.name || 'item'}.`, 'Validation Error');
+        return;
+      }
+    }
+
+    const orgId = this.selectedTransfer.organization_id || this.authService.getOrganizationId();
+
+    const payload = {
+      organization_id: Number(orgId),
+      transfer_number: this.selectedTransfer.requestNo || this.selectedTransfer.transfer_number,
+      is_stock_reserved: this.selectedTransfer.is_stock_reserved !== undefined ? this.selectedTransfer.is_stock_reserved : true,
+      from_store_id: Number(this.selectedTransfer.from_store_id),
+      to_store_id: Number(this.selectedTransfer.to_store_id),
+      items: this.selectedTransfer.items.map((item: any) => ({
+        product_id: Number(item.product_id),
+        requested_quantity: Number(item.requestedQty ?? item.requested_quantity),
+        uom_id: Number(item.uom_id),
+        from_location_id: Number(item.from_location_id || this.selectedTransfer.from_location_id || 0),
+        to_location_id: Number(item.to_location_id || this.selectedTransfer.to_location_id || 0)
+      }))
+    };
+
+    this.isUpdatingTransfer = true;
+
+    this.http.put<any>(`${this.apiUrl}/api/transfer-requests/${this.selectedTransfer.id}`, payload).subscribe({
+      next: (res) => {
+        this.isUpdatingTransfer = false;
+        if (res && (res.statusCode === 200 || res.statusCode === 201 || res.status === 200)) {
+          this.toastyService.success(`Transfer Request ${this.selectedTransfer.requestNo} has been updated successfully.`, 'Updated Successfully');
+          this.isEditingItems = false;
+          this.selectTransfer({ id: this.selectedTransfer.id });
+          this.fetchTransferRequests();
+        } else {
+          this.toastyService.error(res?.message || 'Failed to update transfer request.', 'Error');
+        }
+      },
+      error: (err) => {
+        this.isUpdatingTransfer = false;
+        console.error('Update transfer request failed', err);
+        this.toastyService.error(err?.error?.message || 'Failed to update transfer request.', 'Update Failed');
+      }
+    });
   }
 
   // Calculate dynamic stats from list

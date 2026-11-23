@@ -9,6 +9,7 @@ import { StockValuationComponent } from "./components/stock-valuation/stock-valu
 import { InventoryTurnoverComponent } from "./components/inventory-turnover/inventory-turnover.component";
 import { ProfitLossComponent } from "./components/profit-loss/profit-loss.component";
 import { DiscountAnalysisComponent } from "./components/discount-analysis/discount-analysis.component";
+import { ZReportComponent } from "./components/z-report/z-report.component";
 
 export const REPORTS_ROUTES: Routes = [
   {
@@ -48,11 +49,15 @@ export const REPORTS_ROUTES: Routes = [
        path: "pl",
        component: ProfitLossComponent,
      },
-     {
-       path: "discounts",
-       component: DiscountAnalysisComponent,
-     },
-       {
+      {
+        path: "discounts",
+        component: DiscountAnalysisComponent,
+      },
+      {
+        path: "z-report",
+        component: ZReportComponent,
+      },
+        {
     path: "sales",
     children: [
       {
@@ -132,6 +137,14 @@ export const REPORTS_ROUTES: Routes = [
             (m) => m.InventoryTurnoverComponent
           ),
       },
+      {
+        path: "z-report",
+        loadComponent: () =>
+          import("./components/z-report/z-report.component").then(
+            (m) => m.ZReportComponent
+          ),
+          
+        },
    
     
     ],
@@ -161,5 +174,10 @@ export const REPORTS_ROUTES: Routes = [
    
     
     ],
+  },
+  {
+    path: "zatca",
+    loadChildren: () =>
+      import("../zatca/zatca.module").then((m) => m.ZatcaModule),
   },
 ];

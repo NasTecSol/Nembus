@@ -7,7 +7,7 @@ import { CashierSessionService, CashierSession } from '../../../core/services/ca
 import { formatLocalTime } from '../../../core/utils/date-time.utils';
 
 interface HistoricalSession {
-  id: number;
+  id: string;
   session_number: string;
   opened_at: string;
   closed_at: string | null;
@@ -40,13 +40,22 @@ interface HistoricalSession {
           </p>
         </div>
 
-        <button 
-          (click)="goBack()" 
-          class="px-4 py-2.5 border border-slate-200 bg-white text-slate-700 rounded-xl font-semibold text-sm hover:bg-slate-50 transition-colors flex items-center gap-2 self-start sm:self-auto"
-        >
-          <i class="fas fa-arrow-left"></i>
-          {{ 'POS.SESSION_HISTORY.BACK' | translate }}
-        </button>
+        <div class="flex items-center gap-2 self-start sm:self-auto">
+          <button 
+            (click)="navigateToZReport()" 
+            class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold text-sm transition-colors flex items-center gap-2 shadow-sm"
+          >
+            <i class="fas fa-file-invoice-dollar"></i>
+            {{ 'CASHIERS.GENERATE_Z_REPORT' | translate }}
+          </button>
+          <button 
+            (click)="goBack()" 
+            class="px-4 py-2.5 border border-slate-200 bg-white text-slate-700 rounded-xl font-semibold text-sm hover:bg-slate-50 transition-colors flex items-center gap-2"
+          >
+            <i class="fas fa-arrow-left"></i>
+            {{ 'POS.SESSION_HISTORY.BACK' | translate }}
+          </button>
+        </div>
       </div>
 
       <!-- Loading state -->
@@ -157,13 +166,22 @@ interface HistoricalSession {
                     </span>
                   </td>
                   <td class="px-6 py-4 text-center">
-                    <button 
-                      (click)="showDetails(item)"
-                      class="p-2 text-slate-400 hover:text-primary transition-colors hover:bg-slate-100 rounded-lg"
-                      [title]="'POS.SESSION_HISTORY.VIEW_DETAILS' | translate"
-                    >
-                      <i class="fas fa-eye text-base"></i>
-                    </button>
+                    <div class="flex items-center justify-center gap-1">
+                      <button 
+                        (click)="generateZReport(item)"
+                        class="p-2 text-slate-400 hover:text-emerald-600 transition-colors hover:bg-slate-100 rounded-lg"
+                        [title]="'CASHIERS.GENERATE_Z_REPORT' | translate"
+                      >
+                        <i class="fas fa-file-invoice-dollar text-base"></i>
+                      </button>
+                      <button 
+                        (click)="showDetails(item)"
+                        class="p-2 text-slate-400 hover:text-primary transition-colors hover:bg-slate-100 rounded-lg"
+                        [title]="'POS.SESSION_HISTORY.VIEW_DETAILS' | translate"
+                      >
+                        <i class="fas fa-eye text-base"></i>
+                      </button>
+                    </div>
                   </td>
                 </tr>
               </tbody>
@@ -260,7 +278,14 @@ interface HistoricalSession {
         </div>
 
         <!-- Footer -->
-        <div class="p-6 border-t border-slate-100 bg-slate-50 flex justify-end gap-3">
+        <div class="p-6 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-3">
+          <button 
+            (click)="generateZReport(selectedSession)" 
+            class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-xl transition-colors shadow-sm flex items-center gap-2"
+          >
+            <i class="fas fa-file-invoice-dollar"></i>
+            {{ 'CASHIERS.GENERATE_Z_REPORT' | translate }}
+          </button>
           <button (click)="closeDetails()" class="px-5 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-xl font-semibold text-sm hover:bg-slate-50 transition-colors">
             Close
           </button>
@@ -301,7 +326,7 @@ export class SessionHistoryComponent implements OnInit {
       // (This aligns with typical cashier history; if an endpoint is missing, it ensures a premium working UI)
       this.historicalSessions = [
         {
-          id: 3,
+          id: '00000000-0000-4000-8000-000000000003',
           session_number: 'SES-20260713-042',
           opened_at: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
           closed_at: new Date(Date.now() - 16 * 3600 * 1000).toISOString(),
@@ -314,7 +339,7 @@ export class SessionHistoryComponent implements OnInit {
           status: 'closed'
         },
         {
-          id: 2,
+          id: '00000000-0000-4000-8000-000000000002',
           session_number: 'SES-20260712-019',
           opened_at: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
           closed_at: new Date(Date.now() - 2 * 24 * 3600 * 1000 + 8 * 3600 * 1000).toISOString(),
@@ -327,7 +352,7 @@ export class SessionHistoryComponent implements OnInit {
           status: 'closed'
         },
         {
-          id: 1,
+          id: '00000000-0000-4000-8000-000000000001',
           session_number: 'SES-20260711-008',
           opened_at: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString(),
           closed_at: new Date(Date.now() - 3 * 24 * 3600 * 1000 + 7.5 * 3600 * 1000).toISOString(),
@@ -417,5 +442,18 @@ export class SessionHistoryComponent implements OnInit {
 
   goBack(): void {
     this.router.navigate(['/dashboard']);
+  }
+
+  navigateToZReport(): void {
+    this.router.navigate(['/reports/inventory/z-report']);
+  }
+
+  generateZReport(session: HistoricalSession | null): void {
+    if (!session) return;
+    this.router.navigate(['/reports/inventory/z-report'], {
+      state: {
+        session_id: session.id
+      }
+    });
   }
 }

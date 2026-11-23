@@ -1,9 +1,58 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { M2mTokenService } from './m2m-token.service';
 import { DeviceConfigService } from './device-config.service';
+
+
+
+export interface ZatcaDocStatus {
+  valid: boolean;
+  zatca_doc_status: 'reported' | 'cleared' | 'rejected' | 'pending' | string;
+}
+
+export interface ZatcaDocumentItem {
+  id: number;
+  icv: number;
+  zatca_uuid: string;
+  entity_type: string;
+  entity_id: string;
+  organization_id?: number;
+  store_id?: number;
+  pos_terminal_id?: number;
+  device_config_id?: number;
+  pih?: string;
+  xml_hash?: string;
+  signed_xml?: string;
+  qr_code_base64?: string;
+  zatca_response?: string;
+  zatca_status?: ZatcaDocStatus;
+  submitted_at: string;
+  cleared_at?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ZatcaDocumentsResponse {
+  statusCode: number;
+  message: string;
+  data: {
+    documents: ZatcaDocumentItem[];
+    page: number;
+    limit: number;
+    total: number;
+    total_pages: number;
+    has_next_page: boolean;
+  };
+}
+
+export interface ZatcaDocumentsQuery {
+  page?: number;
+  limit?: number;
+  store_id?: number;
+  pos_terminal_id?: number;
+}
 
 export interface ZatcaOnboardRequest {
   organization_id?: number;
@@ -15,6 +64,7 @@ export interface ZatcaOnboardRequest {
   zatca_env?: 'simulation' | 'production';
   /** Backwards compatibility for the Settings form; new callers should use zatca_env. */
   env?: 'sandbox' | 'simulation' | 'production';
+
 }
 
 export interface ZatcaDeviceConfig {
@@ -31,6 +81,7 @@ export interface ZatcaDeviceConfig {
   vat_id?: string;
 }
 
+
 export interface ZatcaSetupStatus {
   enabled: boolean;
   device_id?: number;
@@ -40,6 +91,42 @@ export interface ZatcaSetupStatus {
   env?: 'simulation' | 'production';
   reporting_ready?: boolean;
   is_active?: boolean;
+}
+
+export interface ZatcaDeviceItem {
+  id?: number;
+  organization_id?: number;
+  store_id?: number;
+  store_name?: string;
+  pos_terminal_id?: number;
+  terminal_id?: number;
+  terminal_name?: string;
+  terminal_code?: string;
+  device_serial?: string;
+  device_type?: string;
+  zatca_env?: 'sandbox' | 'simulation' | 'production' | string;
+  environment?: string;
+  is_active?: boolean;
+  is_revoked?: boolean;
+  revoked?: boolean;
+  organization_zatca_enabled?: boolean;
+  reporting_ready?: boolean;
+  csid_expiry?: string;
+  credential_expiry?: string;
+  created_at?: string;
+  updated_at?: string;
+  [key: string]: any;
+}
+
+export interface ZatcaDevicesResponse {
+  statusCode?: number;
+  message?: string;
+  data?: {
+    devices: ZatcaDeviceItem[];
+    total: number;
+  } | ZatcaDeviceItem[];
+  devices?: ZatcaDeviceItem[];
+  total?: number;
 }
 
 @Injectable({
@@ -81,6 +168,7 @@ export class ZatcaService {
   }
 
   /**
+
    * Onboard POS terminal with ZATCA Phase 2 (FATOORA portal)
    */
   async onboard(req: ZatcaOnboardRequest): Promise<{ success: boolean; pending?: boolean; data?: ZatcaDeviceConfig; message?: string }> {
@@ -120,6 +208,7 @@ export class ZatcaService {
       }
       const deviceConfig: ZatcaDeviceConfig = {
         id: payload.id,
+
         device_serial: req.device_serial,
         device_type: req.device_type || 'pos',
         compliance_csid: payload?.compliance_csid,
@@ -134,6 +223,7 @@ export class ZatcaService {
       this.saveSettings(deviceConfig);
       return { success: true, data: deviceConfig, message: response?.message || 'Device onboarded successfully' };
     } catch (err: any) {
+
       console.warn('ZATCA onboarding request failed:', err);
       const progress = err?.error?.data;
       const pending = Number(progress?.device_id || progress?.id) > 0 &&
@@ -145,6 +235,7 @@ export class ZatcaService {
         message: pending
           ? 'Device registration is saved, but onboarding is incomplete. Select Resume onboarding to retry the remaining steps. No new OTP is needed. ' + (err?.error?.message || '')
           : err?.error?.message || err?.message || 'ZATCA onboarding failed. Please verify OTP and network.'
+
       };
     }
   }
@@ -156,7 +247,9 @@ export class ZatcaService {
     try {
       const url = `${this.apiUrl}/api/zatca/status`;
       const response: any = await firstValueFrom(
+
         this.http.get<any>(url)
+
       );
       return response?.data || response;
     } catch (err) {
@@ -176,11 +269,6 @@ export class ZatcaService {
     } catch {
       return null;
     }
-  }
-
-  /**
-   * Save ZATCA device config to local storage
-   */
   saveSettings(cfg: ZatcaDeviceConfig): void {
     localStorage.setItem('zatca_settings', JSON.stringify(cfg));
     void this.deviceConfig.save();
@@ -192,5 +280,69 @@ export class ZatcaService {
   isConfigured(): boolean {
     const cfg = this.getSettings();
     return !!(cfg && cfg.onboarded && cfg.is_active);
+  }
+
+  /**
+   * Fetch paginated saved ZATCA documents (GET /api/zatca/documents)
+   */
+  async getDocuments(query?: ZatcaDocumentsQuery): Promise<ZatcaDocumentsResponse> {
+    const url = `${this.apiUrl}/api/zatca/documents`;
+    let params = new HttpParams();
+    if (query?.page) {
+      params = params.set('page', query.page.toString());
+    }
+    if (query?.limit) {
+      params = params.set('limit', query.limit.toString());
+    }
+    if (query?.store_id !== undefined && query?.store_id !== null) {
+      params = params.set('store_id', query.store_id.toString());
+    }
+    if (query?.pos_terminal_id !== undefined && query?.pos_terminal_id !== null) {
+      params = params.set('pos_terminal_id', query.pos_terminal_id.toString());
+    }
+
+    return firstValueFrom(
+      this.http.get<ZatcaDocumentsResponse>(url, {
+        headers: this.getHeaders(),
+        params,
+      })
+    );
+  }
+
+  /**
+   * Fetch registered ZATCA devices by store and optional terminal (GET /api/zatca/devices)
+   */
+  async getDevices(storeId: number, posTerminalId?: number): Promise<ZatcaDeviceItem[]> {
+    const url = `${this.apiUrl}/api/zatca/devices`;
+    let params = new HttpParams().set('store_id', storeId.toString());
+    if (posTerminalId !== undefined && posTerminalId !== null) {
+      params = params.set('pos_terminal_id', posTerminalId.toString());
+    }
+
+    try {
+      const res = await firstValueFrom(
+        this.http.get<any>(url, {
+          headers: this.getHeaders(),
+          params,
+        })
+      );
+
+      if (res && res.data && Array.isArray(res.data.devices)) {
+        return res.data.devices;
+      }
+      if (res && Array.isArray(res.data)) {
+        return res.data;
+      }
+      if (res && Array.isArray(res.devices)) {
+        return res.devices;
+      }
+      if (Array.isArray(res)) {
+        return res;
+      }
+      return [];
+    } catch (err) {
+      console.error(`Error loading ZATCA devices for store ${storeId}:`, err);
+      return [];
+    }
   }
 }

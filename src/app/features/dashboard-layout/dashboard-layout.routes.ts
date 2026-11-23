@@ -2,6 +2,7 @@ import { Routes } from "@angular/router";
 import { AuthGuard } from "../auth/guards/auth.guard";
 import { DashboardStoreComponent } from "../dashboard-store/dashboard-store.component";
 import { AddOrgComponent } from "../organizations/components/add-org/add-org.component";
+import { GoodsReceiptsModule } from "../goods-receipts/goods-receipts.module";
 
 export const DASHBOARD_LAYOUT_ROUTES: Routes = [
   {
@@ -36,6 +37,13 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
         loadChildren: () =>
           import("../inventory/inventory.module").then(
             (m) => m.InventoryModule
+          ),
+      },
+      {
+        path: "goods-receipts",
+        loadChildren: () =>
+          import("../goods-receipts/goods-receipts.module").then(
+            (m) => m.GoodsReceiptsModule
           ),
       },
       {
@@ -82,6 +90,11 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
         path: "reports",
         loadChildren: () =>
           import("../reports/reports.module").then((m) => m.ReportsModule),
+      },
+      {
+        path: "zatca",
+        loadChildren: () =>
+          import("../zatca/zatca.module").then((m) => m.ZatcaModule),
       },
       {
         path: "suppliers",
@@ -241,6 +254,13 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
         loadChildren: () =>
           import("../admin/admin.module").then(
             (m) => m.AdminModule
+          ),
+      },
+      {
+        path: "notifications",
+        loadChildren: () =>
+          import("../notifications/notifications.module").then(
+            (m) => m.NotificationsModule
           ),
       },
       {

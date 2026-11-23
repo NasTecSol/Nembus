@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { AuthService } from '../../../../core/services/auth.service';
 
 interface Store {
   id: number;
@@ -50,6 +51,26 @@ export interface HistoryStep {
   transfer_items_snapshot: TransferItemSnapshot[];
 }
 
+export interface TransferRequestItem {
+  id: number;
+  transfer_request_id: number;
+  product_id: number;
+  product_name: string;
+  product_sku: string;
+  product_variant_id: number | null;
+  uom_id: number;
+  uom_name: string;
+  requested_quantity: string;
+  approved_quantity: string;
+  shipped_quantity: string;
+  received_quantity: string;
+  from_location_id: number | null;
+  to_location_id: number | null;
+  batch_number: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
 export interface TransferRequest {
   id: number;
   organization_id: number;
@@ -70,6 +91,8 @@ export interface TransferRequest {
   shipped_at: string | null;
   received_at: string | null;
   notes: string;
+  is_stock_reserved?: boolean;
+  items?: TransferRequestItem[];
   metadata?: {
     history?: HistoryStep[];
   };
@@ -106,8 +129,10 @@ export class MovementHistoryComponent implements OnInit {
   
   // Pagination
   public currentPage = 1;
-  public pageSize = 10;
-  public readonly pageSizeOptions = [10, 25, 50];
+  public pageSize = 50;
+  public totalCount = 0;
+  public totalPages = 1;
+  public readonly pageSizeOptions = [50, 100, 200, 300, 500];
 
   // Loading indicator states & Modal bindings
   public isLoadingStores = false;
@@ -117,7 +142,8 @@ export class MovementHistoryComponent implements OnInit {
 
   constructor(
     private readonly http: HttpClient,
-    private readonly toasty: ToastyService
+    private readonly toasty: ToastyService,
+    private readonly authService: AuthService
   ) {}
 
   ngOnInit(): void {
@@ -125,7 +151,7 @@ export class MovementHistoryComponent implements OnInit {
     this.endDate = '';
 
     this.fetchStores();
-    this.fetchTransferRequests();
+    this.fetchTransferRequests(1);
   }
 
   // Fetch all active stores for filters
@@ -146,15 +172,37 @@ export class MovementHistoryComponent implements OnInit {
     });
   }
 
-  // Fetch all transfer requests (hardcoded organization_id=1 as requested)
-  public fetchTransferRequests(): void {
+  // Fetch all transfer requests (paginated)
+  public fetchTransferRequests(page: number = this.currentPage): void {
     this.isLoadingTransfers = true;
+    this.currentPage = page;
     this.transfers = [];
 
-    this.http.get<any>(`${this.apiUrl}/api/transfer-requests?organization_id=1`).subscribe({
+    const orgId = this.authService.getOrganizationId();
+    const url = `${this.apiUrl}/api/transfer-requests?organization_id=${orgId}&page=${this.currentPage}&limit=${this.pageSize}`;
+
+    this.http.get<any>(url).subscribe({
       next: (response) => {
-        const data = response?.data || [];
-        this.transfers = Array.isArray(data) ? data : [];
+        let list: TransferRequest[] = [];
+
+        if (response?.data && Array.isArray(response.data.data)) {
+          // Expected paginated structure: { statusCode: 200, message: "...", data: { data: [...], total_count: 5, page: 1, limit: 10, total_pages: 1 } }
+          list = response.data.data;
+          this.totalCount = response.data.total_count ?? list.length;
+          this.currentPage = response.data.page ?? page;
+          this.pageSize = response.data.limit ?? this.pageSize;
+          this.totalPages = response.data.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+        } else if (response?.data && Array.isArray(response.data)) {
+          list = response.data;
+          this.totalCount = response.total_count ?? response.total ?? list.length;
+          this.totalPages = response.total_pages ?? (Math.ceil(this.totalCount / (this.pageSize || 1)) || 1);
+        } else if (Array.isArray(response)) {
+          list = response;
+          this.totalCount = list.length;
+          this.totalPages = Math.ceil(this.totalCount / (this.pageSize || 1)) || 1;
+        }
+
+        this.transfers = list;
         
         // Sort transfers by request date descending
         this.transfers.sort((a, b) => {
@@ -176,7 +224,6 @@ export class MovementHistoryComponent implements OnInit {
 
   // Apply filters on client-side
   public applyFilters(): void {
-    this.currentPage = 1;
     const search = this.searchQuery.trim().toLowerCase();
     
     this.filteredTransfers = this.transfers.filter(transfer => {
@@ -212,11 +259,9 @@ export class MovementHistoryComponent implements OnInit {
       // 5. Search query (Matches Transfer Number, Store Names, Notes, or item SKUs / product names)
       let matchesSearch = true;
       if (search) {
-        const matchesProduct = (transfer.metadata?.history || []).some(step => 
-          (step.transfer_items_snapshot || []).some(item => 
-            (item.product_name || '').toLowerCase().includes(search) || 
-            (item.sku || '').toLowerCase().includes(search)
-          )
+        const matchesProduct = (transfer.items || []).some(item =>
+          (item.product_name || '').toLowerCase().includes(search) ||
+          (item.product_sku || '').toLowerCase().includes(search)
         );
 
         matchesSearch = 
@@ -244,21 +289,17 @@ export class MovementHistoryComponent implements OnInit {
 
   // Pagination getters
   public get paginatedTransfers(): TransferRequest[] {
-    const start = (this.currentPage - 1) * this.pageSize;
-    return this.filteredTransfers.slice(start, start + this.pageSize);
-  }
-
-  public get totalPages(): number {
-    return Math.max(1, Math.ceil(this.filteredTransfers.length / this.pageSize));
+    return this.filteredTransfers;
   }
 
   public get showingFrom(): number {
-    if (this.filteredTransfers.length === 0) return 0;
+    if (this.totalCount === 0 || this.filteredTransfers.length === 0) return 0;
     return (this.currentPage - 1) * this.pageSize + 1;
   }
 
   public get showingTo(): number {
-    return Math.min(this.currentPage * this.pageSize, this.filteredTransfers.length);
+    if (this.totalCount === 0) return 0;
+    return Math.min(this.currentPage * this.pageSize, this.totalCount);
   }
 
   public get pageTokens(): Array<number | '...'> {
@@ -280,8 +321,16 @@ export class MovementHistoryComponent implements OnInit {
   }
 
   public setPage(page: number): void {
-    if (page < 1 || page > this.totalPages || page === this.currentPage) return;
-    this.currentPage = page;
+    if (page < 1 || page > this.totalPages || page === this.currentPage || this.isLoadingTransfers) return;
+    this.fetchTransferRequests(page);
+  }
+
+  public onPageSizeChange(newSize?: any): void {
+    if (newSize) {
+      this.pageSize = Number(newSize);
+    }
+    this.currentPage = 1;
+    this.fetchTransferRequests(1);
   }
 
   // KPI Statistics Getters
@@ -316,16 +365,9 @@ export class MovementHistoryComponent implements OnInit {
     this.activeTimelineStepIndex = index;
   }
 
-  // Helper to count items in the latest snapshot of history
+  // Listing and CSV use current items; detail history uses metadata snapshots.
   public getItemsCount(transfer: TransferRequest): number {
-    if (!transfer.metadata?.history) return 0;
-    for (let i = transfer.metadata.history.length - 1; i >= 0; i--) {
-      const snapshot = transfer.metadata.history[i].transfer_items_snapshot;
-      if (snapshot && snapshot.length > 0) {
-        return snapshot.length;
-      }
-    }
-    return 0;
+    return transfer.items?.length ?? 0;
   }
 
   // CSV Report Exporter

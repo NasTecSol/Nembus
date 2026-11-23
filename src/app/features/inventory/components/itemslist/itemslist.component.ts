@@ -7,8 +7,10 @@ import { environment } from "../../../../../environments/environment";
 import { TranslateModule } from "@ngx-translate/core";
 import { Subscription } from "rxjs";
 import { StoreService, StoreData } from "../../../../core/services/store.service";
+import { ToastyService } from "../../../../core/services/toasty.service";
 
 type ProductStatus = "Active" | "Inactive";
+type StockFilterStatus = "all" | "low" | "non_low";
 type ProductType = "Physical" | "Digital";
 type StockHealthStatus = "Optimal" | "Low Stock" | "Critical";
 type AdjustmentAction = "+" | "-";
@@ -63,7 +65,7 @@ interface CatalogProductResponseItem {
 interface CatalogResponse {
   statusCode?: number;
   message?: string;
-  data?: CatalogProductResponseItem[];
+  data?: CatalogProductResponseItem[] | any;
   total?: number;
   total_count?: number;
   count?: number;
@@ -88,6 +90,10 @@ interface ProductRow {
   category: string;
   categoryPath: string;
   categoryId: number | null;
+  categoryCode?: string;
+  brandId?: number | null;
+  brandName?: string | null;
+  brandCode?: string | null;
   manufacturer: string;
   weight: string;
   type: ProductType;
@@ -98,6 +104,23 @@ interface ProductRow {
   description: string;
   variants: CatalogVariant[];
   inventory: CatalogInventory[];
+  productTypeRaw?: string;
+  isSerialized?: boolean;
+  isBatchManaged?: boolean;
+  isSellable?: boolean;
+  isPurchasable?: boolean;
+  allowDecimalQuantity?: boolean;
+  trackInventory?: boolean;
+  taxCategoryId?: number | null;
+  taxCategoryName?: string | null;
+  taxRate?: number;
+  taxInclusive?: boolean;
+  baseUomId?: number;
+  baseUomCode?: string;
+  baseUomName?: string;
+  uomConversions?: any[];
+  prices?: any[];
+  barcodes?: any[];
 }
 
 interface SummaryCard {
@@ -180,6 +203,8 @@ interface InventoryStockUpsertPayload {
   store_id: number;
 }
 
+import { AuthService } from "../../../../core/services/auth.service";
+
 @Component({
   selector: "app-itemslist",
   standalone: true,
@@ -188,16 +213,25 @@ interface InventoryStockUpsertPayload {
 })
 export class ItemslistComponent implements OnInit, OnDestroy {
   private readonly apiUrl = environment.baseUrl;
-  private readonly organizationId = 1;
   private storeSub?: Subscription;
+  private productsSub?: Subscription;
+  private searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly searchDebounceMs = 350;
+  private readonly lowStockThreshold = 20;
+
+  get organizationId(): number {
+    return this.authService.getOrganizationId();
+  }
 
   constructor(
     private readonly router: Router,
     private readonly http: HttpClient,
-    private readonly storeService: StoreService
+    private readonly storeService: StoreService,
+    private readonly toasty: ToastyService,
+    private readonly authService: AuthService
   ) { }
 
-  public readonly pageSizeOptions: number[] = [20, 50, 100];
+  public readonly pageSizeOptions: number[] = [20, 50, 100, 200, 500];
 
   public readonly quickActions: QuickAction[] = [
     {
@@ -238,10 +272,10 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     "Damaged Goods",
   ];
 
-  public readonly statusOptions: Array<ProductStatus | "All"> = [
-    "All",
-    "Active",
-    "Inactive",
+  public readonly stockStatusOptions: Array<{ value: StockFilterStatus; label: string }> = [
+    { value: "all", label: "ITEMS_LIST.FILTER_ALL" },
+    { value: "low", label: "ITEMS_LIST.FILTER_LOW_STOCK" },
+    { value: "non_low", label: "ITEMS_LIST.FILTER_NON_LOW_STOCK" },
   ];
 
   public readonly typeOptions: Array<ProductType | "All"> = [
@@ -252,10 +286,10 @@ export class ItemslistComponent implements OnInit, OnDestroy {
 
   public searchTerm = "";
   public selectedCategory = "All";
-  public selectedStatus: ProductStatus | "All" = "All";
+  public selectedStockStatus: StockFilterStatus = "all";
   public selectedType: ProductType | "All" = "All";
   public currentPage = 1;
-  public limit = 20;
+  public limit = 100;
   public isEditMode = false;
   public isLoading = false;
   public errorMessage = "";
@@ -265,6 +299,46 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   public stockUpdateErrorMessage = "";
   public selectedVariantId: number | null = null;
   public selectedStockId: number | null = null;
+  
+  // Tab & Barcode Printing State
+  public selectedDetailTab: 'inventory' | 'pricing' | 'barcodes' | 'general' | 'conversions' = 'general';
+  public isBarcodePrintModalOpen = false;
+  public barcodePrintQty = 1;
+  public barcodePrintSelectedValue = '';
+  public barcodePrintIncludePrice = true;
+  public barcodePrintIncludeName = true;
+
+  // Edit forms states
+  public activePriceLists: any[] = [];
+  public activeUoms: any[] = [];
+  public readonly defaultUomCodes = ['EA', 'KG', 'PCS', 'BOX', 'CTN', 'PK', 'DZ'];
+  public newBarcodeValue = "";
+  public newBarcodeType = "EAN13";
+  public newBarcodeIsPrimary = false;
+  public newBarcodeUomId: number | null = null;
+  
+  public newPriceValue: number | null = null;
+  public newPriceListId: number | null = null;
+  public newPriceUomCode = "EA";
+  public newPriceMinQuantity = 1;
+  public newPriceValidFrom = "";
+  public newPriceValidTo = "";
+  
+  public editingPriceId: number | null = null;
+  public editingPriceValue: number | null = null;
+
+  // UOM Conversion state
+  public newConversionFromUomId: number | null = null;
+  public newConversionToUomId: number | null = null;
+  public newConversionFactor: number | null = null;
+  public newConversionIsDefault = false;
+  public isAddingConversion = false;
+  public conversionErrorMessage = "";
+
+  public editingConversionId: number | null = null;
+  public editingConversionFactor: number | null = null;
+  public editingConversionIsDefault = false;
+  public isUpdatingConversion = false;
 
   private _totalProducts = 0;
   public get totalProducts(): number {
@@ -280,6 +354,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   private hasNextPage = false;
   private totalFromApi: number | null = null;
   private readonly categoryIdByName = new Map<string, number>();
+  private readonly categoryNameById = new Map<number, string>();
 
   public adjustmentForm: {
     movementType: string;
@@ -304,14 +379,31 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   private historyRows: StockMovementHistoryRow[] = [];
 
   ngOnInit(): void {
+    this.fetchCategories();
     this.storeSub = this.storeService.storeData$.subscribe((store) => {
       this.currentPage = 1;
       this.fetchProducts(store);
     });
+    this.fetchActivePriceLists();
+    this.fetchActiveUoms();
   }
 
   ngOnDestroy(): void {
     this.storeSub?.unsubscribe();
+    this.productsSub?.unsubscribe();
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
+    }
+  }
+
+  public onSearchTermChange(): void {
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
+    }
+    this.searchDebounceTimer = setTimeout(() => {
+      this.currentPage = 1;
+      this.fetchProducts();
+    }, this.searchDebounceMs);
   }
 
   private getStoreId(): number | null {
@@ -330,11 +422,65 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     return storeId ? Number(storeId) : null;
   }
 
+  public getSelectedCategoryId(): number | undefined {
+    if (!this.selectedCategory || this.selectedCategory === "All" || this.selectedCategory === "0") {
+      return undefined;
+    }
+    const asNum = Number(this.selectedCategory);
+    if (Number.isFinite(asNum) && asNum > 0) {
+      return asNum;
+    }
+    return this.categoryIdByName.get(this.selectedCategory);
+  }
+
+  private fetchCategories(): void {
+    this.http.get<any>(`${this.apiUrl}/api/pos/categories`).subscribe({
+      next: (res) => {
+        let list: any[] = [];
+        if (res?.data && Array.isArray(res.data)) {
+          list = res.data;
+        } else if (Array.isArray(res)) {
+          list = res;
+        } else if (res?.categories && Array.isArray(res.categories)) {
+          list = res.categories;
+        }
+
+        list.forEach((cat) => {
+          const name = (cat.category_name || cat.name || "").trim();
+          const id = Number(cat.category_id ?? cat.id);
+          if (name && Number.isFinite(id) && id > 0) {
+            this.categoryIdByName.set(name, id);
+            this.categoryNameById.set(id, name);
+          }
+          if (cat.parent_category_name && cat.parent_category_id) {
+            const parentName = String(cat.parent_category_name).trim();
+            const parentId = Number(cat.parent_category_id);
+            if (parentName && Number.isFinite(parentId) && parentId > 0) {
+              this.categoryIdByName.set(parentName, parentId);
+              this.categoryNameById.set(parentId, parentName);
+            }
+          }
+        });
+
+        const names = Array.from(this.categoryIdByName.keys()).sort();
+        const currentOptionsWithoutAll = this.categoryOptions.filter(c => c !== "All");
+        const combined = new Set([...currentOptionsWithoutAll, ...names]);
+        this.categoryOptions = ["All", ...Array.from(combined).sort()];
+      },
+      error: (err) => {
+        console.warn("Could not prefetch categories:", err);
+      }
+    });
+  }
+
   public get allFilteredProducts(): ProductRow[] {
     const query = this.searchTerm.trim().toLowerCase();
+    const serverSearch = query.length > 0;
+    const selectedCategoryId = this.getSelectedCategoryId();
 
     return this.products.filter((product) => {
       const matchesSearch =
+        serverSearch ||
         query.length === 0 ||
         product.sku.toLowerCase().includes(query) ||
         product.name.toLowerCase().includes(query) ||
@@ -342,13 +488,21 @@ export class ItemslistComponent implements OnInit, OnDestroy {
 
       const matchesCategory =
         this.selectedCategory === "All" ||
+        (selectedCategoryId !== undefined &&
+          product.categoryId !== null &&
+          product.categoryId === selectedCategoryId) ||
         product.category === this.selectedCategory;
-      const matchesStatus =
-        this.selectedStatus === "All" || product.status === this.selectedStatus;
+
       const matchesType =
         this.selectedType === "All" || product.type === this.selectedType;
 
-      return matchesSearch && matchesCategory && matchesStatus && matchesType;
+      const matchesStock =
+        this.selectedStockStatus === "all" ||
+        !serverSearch ||
+        (this.selectedStockStatus === "low" && this.isLowStock(product)) ||
+        (this.selectedStockStatus === "non_low" && !this.isLowStock(product));
+
+      return matchesSearch && matchesCategory && matchesType && matchesStock;
     });
   }
 
@@ -605,15 +759,24 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   public clearFilters(): void {
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
+      this.searchDebounceTimer = null;
+    }
     this.searchTerm = "";
     this.selectedCategory = "All";
-    this.selectedStatus = "All";
+    this.selectedStockStatus = "all";
     this.selectedType = "All";
     this.currentPage = 1;
     this.fetchProducts();
   }
 
   public onCategoryChange(): void {
+    this.currentPage = 1;
+    this.fetchProducts();
+  }
+
+  public onStockStatusChange(): void {
     this.currentPage = 1;
     this.fetchProducts();
   }
@@ -657,6 +820,13 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     this.adjustmentForm.storageLocation = this.storageLocations[0] ?? "";
     this.stockUpdateForm = this.createDefaultStockUpdateForm();
     this.stockUpdateErrorMessage = "";
+    this.newBarcodeUomId = product.baseUomId ?? null;
+    this.newConversionFromUomId = null;
+    this.newConversionToUomId = product.baseUomId ?? null;
+    this.newConversionFactor = null;
+    this.newConversionIsDefault = false;
+    this.conversionErrorMessage = "";
+    this.fetchProductUomConversions(product.id);
     this.isEditMode = true;
   }
 
@@ -794,7 +964,167 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       void this.router.navigate(["/inventory/overview/levels"], {
         queryParams: { view: "transfer-step-1" },
       });
+    } else if (actionId === "barcode") {
+      this.openBarcodePrintModal();
     }
+  }
+
+  public openBarcodePrintModal(): void {
+    if (!this.selectedProduct) return;
+    this.isBarcodePrintModalOpen = true;
+    this.barcodePrintQty = 1;
+    this.barcodePrintIncludePrice = true;
+    this.barcodePrintIncludeName = true;
+    
+    const barcodes = this.selectedVariantBarcodes.length > 0
+      ? this.selectedVariantBarcodes
+      : (this.selectedProduct.barcodes || []);
+    const primary = barcodes.find((b: any) => b.is_primary) || barcodes[0];
+    this.barcodePrintSelectedValue = primary ? primary.barcode : this.selectedProduct.sku;
+  }
+
+  public closeBarcodePrintModal(): void {
+    this.isBarcodePrintModalOpen = false;
+  }
+
+  public printBarcodeLabels(): void {
+    const printWindow = window.open("", "_blank", "width=800,height=600");
+    if (!printWindow) {
+      alert("Please allow popups to print barcodes.");
+      return;
+    }
+
+    const productName = this.selectedProduct?.name || "";
+    const barcodeVal = this.barcodePrintSelectedValue;
+
+    // Resolve accurate price for the selected barcode/variant
+    let printPriceValue: number | null = null;
+    const matchedBarcode = (this.selectedProduct?.barcodes || []).find(
+      (b: any) => b.barcode === barcodeVal
+    );
+
+    const prices = this.selectedProduct?.prices || [];
+    if (matchedBarcode && matchedBarcode.product_variant_id) {
+      const variantPrice = prices.find(
+        (p: any) => p.is_active && this.toNumber(p.product_variant_id) === this.toNumber(matchedBarcode.product_variant_id)
+      );
+      if (variantPrice && Number.isFinite(Number(variantPrice.price))) {
+        printPriceValue = Number(variantPrice.price);
+      }
+    }
+
+    if (printPriceValue === null && this.selectedVariantPrices?.length > 0) {
+      const activePrice = this.selectedVariantPrices.find((p: any) => p.is_active && Number(p.price) > 0) || this.selectedVariantPrices.find((p: any) => p.is_active);
+      if (activePrice && Number.isFinite(Number(activePrice.price))) {
+        printPriceValue = Number(activePrice.price);
+      }
+    }
+
+    if (printPriceValue === null && this.selectedProduct?.basePriceValue != null) {
+      printPriceValue = this.selectedProduct.basePriceValue;
+    }
+
+    const prodCurrency = this.getProductCurrency(this.selectedProduct);
+    const priceText = printPriceValue !== null ? this.formatCurrency(printPriceValue, prodCurrency) : (this.selectedProduct?.basePrice || "");
+
+    let labelHtml = "";
+    for (let i = 0; i < this.barcodePrintQty; i++) {
+      labelHtml += `
+        <div class="barcode-label">
+          ${this.barcodePrintIncludeName ? `<div class="product-name">${productName}</div>` : ""}
+          <svg class="barcode-svg" data-value="${barcodeVal}"></svg>
+          ${this.barcodePrintIncludePrice ? `<div class="product-price">${priceText}</div>` : ""}
+        </div>
+      `;
+    }
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Print Barcode Labels - ${productName}</title>
+          <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+          <style>
+            @page {
+              margin: 0;
+            }
+            body {
+              font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+              margin: 0;
+              padding: 10px;
+              background: #fff;
+              display: flex;
+              flex-wrap: wrap;
+              gap: 15px;
+              justify-content: center;
+            }
+            .barcode-label {
+              width: 200px;
+              border: 1px dashed #ccc;
+              padding: 10px;
+              text-align: center;
+              box-sizing: border-box;
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              justify-content: center;
+              background: white;
+            }
+            .product-name {
+              font-size: 11px;
+              font-weight: bold;
+              margin-bottom: 4px;
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+              width: 100%;
+            }
+            .product-price {
+              font-size: 12px;
+              font-weight: bold;
+              margin-top: 4px;
+            }
+            .barcode-svg {
+              max-width: 100%;
+              height: auto;
+            }
+            @media print {
+              .barcode-label {
+                page-break-inside: avoid;
+                border: none;
+              }
+            }
+          </style>
+        </head>
+        <body>
+          ${labelHtml}
+          <script>
+            window.onload = function() {
+              const svgs = document.querySelectorAll('.barcode-svg');
+              svgs.forEach(svg => {
+                const val = svg.getAttribute('data-value');
+                try {
+                  JsBarcode(svg, val, {
+                    format: 'CODE128',
+                    width: 1.5,
+                    height: 45,
+                    fontSize: 10,
+                    margin: 2
+                  });
+                } catch(e) {
+                  console.error(e);
+                }
+              });
+              setTimeout(function() {
+                window.print();
+                window.close();
+              }, 300);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+    this.closeBarcodePrintModal();
   }
 
   public setAdjustmentAction(action: AdjustmentAction): void {
@@ -810,7 +1140,14 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     if (!this.selectedProduct) {
       return "Product Details";
     }
-
+    if (this.hasVariants && this.selectedVariantId !== null) {
+      const activeVariant = this.selectedProduct.variants.find(
+        (v) => v.id === this.selectedVariantId
+      );
+      if (activeVariant) {
+        return `${activeVariant.variant_name} (${activeVariant.variant_sku})`;
+      }
+    }
     return `${this.selectedProduct.name} (${this.selectedProduct.sku})`;
   }
 
@@ -823,11 +1160,52 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   public get selectedProductWeight(): string {
+    if (!this.selectedProduct) return "N/A";
+    if (this.hasVariants && this.selectedVariantId !== null) {
+      const activeVariant = this.selectedProduct.variants.find(
+        (v) => v.id === this.selectedVariantId
+      );
+      if (activeVariant) {
+        const attrs = activeVariant.variant_attributes ?? {};
+        const weightCandidate =
+          attrs["Weight"] ||
+          attrs["weight"] ||
+          attrs["Quantity"] ||
+          attrs["quantity"];
+        if (typeof weightCandidate === "string" && weightCandidate.trim().length > 0) {
+          return weightCandidate.trim();
+        }
+      }
+    }
     return this.selectedProduct?.weight ?? "N/A";
   }
 
   public get selectedProductTotalOnHand(): number {
     return this.stockByLocationRows.reduce((sum, row) => sum + row.onHand, 0);
+  }
+
+  public get selectedVariantPrices(): any[] {
+    if (!this.selectedProduct) return [];
+    const all = this.selectedProduct.prices || [];
+    if (this.selectedVariantId === null) {
+      return all;
+    }
+    const filtered = all.filter(
+      (p) => this.toNumber(p.product_variant_id) === this.selectedVariantId
+    );
+    return filtered.length > 0 ? filtered : all;
+  }
+
+  public get selectedVariantBarcodes(): any[] {
+    if (!this.selectedProduct) return [];
+    const all = this.selectedProduct.barcodes || [];
+    if (this.selectedVariantId === null) {
+      return all;
+    }
+    const filtered = all.filter(
+      (b) => this.toNumber(b.product_variant_id) === this.selectedVariantId
+    );
+    return filtered.length > 0 ? filtered : all;
   }
 
   public isLowStock(product: ProductRow): boolean {
@@ -916,28 +1294,65 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   private fetchProducts(currentStore?: StoreData | null): void {
+    this.productsSub?.unsubscribe();
     this.isLoading = true;
     this.errorMessage = "";
+
+    const selectedCategoryId = this.getSelectedCategoryId();
+    const searchQuery = this.searchTerm.trim();
 
     let params = new HttpParams()
       .set("organization_id", String(this.organizationId))
       .set("limit", String(this.limit))
-      .set("offset", String(this.offset));
+      .set("offset", String(this.offset))
+      .set("page", String(this.currentPage));
 
-    const selectedCategoryId =
-      this.selectedCategory === "All"
-        ? undefined
-        : this.categoryIdByName.get(this.selectedCategory);
-
-    if (selectedCategoryId !== undefined) {
-      params = params.set("category_id", String(selectedCategoryId));
+    const isStockFiltered =
+      this.selectedStockStatus !== "all" && searchQuery.length === 0;
+    let url: string;
+    if (searchQuery.length > 0) {
+      url = `${this.apiUrl}/api/products/master-catalog/search`;
+      params = params.set("q", searchQuery);
+      if (selectedCategoryId !== undefined) {
+        params = params.set("category_id", String(selectedCategoryId));
+      }
+    } else if (isStockFiltered) {
+      url = `${this.apiUrl}/api/products/master-catalog/stock`;
+      params = params
+        .set("low_stock_threshold", this.lowStockThreshold)
+        .set("stock_status", this.selectedStockStatus);
+      if (selectedCategoryId !== undefined) {
+        params = params.set("category_id", selectedCategoryId);
+      }
+    } else if (selectedCategoryId !== undefined) {
+      url = `${this.apiUrl}/api/products/master-catalog/category/${selectedCategoryId}`;
+    } else {
+      url = `${this.apiUrl}/api/products/master-catalog`;
     }
 
-    this.http
-      .get<CatalogResponse>(`${this.apiUrl}/api/products/catalog`, { params })
+    this.productsSub = this.http
+      .get<CatalogResponse>(url, { params })
       .subscribe({
         next: (response) => {
-          const items = Array.isArray(response?.data) ? response.data : [];
+          let items: CatalogProductResponseItem[] = [];
+          if (response?.data) {
+            if (Array.isArray(response.data)) {
+              items = response.data;
+            } else if (response.data && Array.isArray((response.data as any).data)) {
+              items = (response.data as any).data;
+            } else if (response.data && Array.isArray((response.data as any).products)) {
+              items = (response.data as any).products;
+            } else if (response.data && Array.isArray((response.data as any).items)) {
+              items = (response.data as any).items;
+            }
+          } else if (Array.isArray(response)) {
+            items = response;
+          } else if (Array.isArray((response as any).products)) {
+            items = (response as any).products;
+          } else if (Array.isArray((response as any).items)) {
+            items = (response as any).items;
+          }
+
           this.products = items.map((item) => this.mapProduct(item));
           this.updateCategoryOptions(this.products);
 
@@ -995,8 +1410,9 @@ export class ItemslistComponent implements OnInit, OnDestroy {
 
     const category = (item.category_name || item.categoryName || "Uncategorized").trim();
     const categoryId = this.getCategoryId(item);
-    if (categoryId !== null) {
+    if (categoryId !== null && category && category !== "Uncategorized") {
       this.categoryIdByName.set(category, categoryId);
+      this.categoryNameById.set(categoryId, category);
     }
 
     let basePriceValue = this.getBasePrice(item);
@@ -1025,6 +1441,10 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       category,
       categoryPath: category,
       categoryId,
+      categoryCode: item.category_code,
+      brandId: item.brand_id,
+      brandName: item.brand_name,
+      brandCode: item.brand_code,
       manufacturer: (item.brand_name || item.brandName || "N/A").trim(),
       weight: this.extractWeight(variants),
       type: this.inferProductType(item),
@@ -1036,6 +1456,27 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       description: item.description || "",
       variants,
       inventory,
+      productTypeRaw: item.product_type,
+      isSerialized: item.is_serialized,
+      isBatchManaged: item.is_batch_managed,
+      isSellable: item.is_sellable,
+      isPurchasable: item.is_purchasable,
+      allowDecimalQuantity: item.allow_decimal_quantity,
+      trackInventory: item.track_inventory,
+      taxCategoryId: item.tax_category_id,
+      taxCategoryName: item.tax_category_name,
+      taxRate: this.toNumber(item.tax_rate),
+      taxInclusive: item.tax_inclusive,
+      baseUomId: item.base_uom_id,
+      baseUomCode: item.base_uom_code,
+      baseUomName: item.base_uom_name,
+      uomConversions: Array.isArray(item.uom_conversions)
+        ? item.uom_conversions
+        : (Array.isArray(item.product_uom_conversions)
+          ? item.product_uom_conversions
+          : (Array.isArray(item.uomConversions) ? item.uomConversions : [])),
+      prices: Array.isArray(item.prices) ? item.prices : [],
+      barcodes: Array.isArray(item.barcodes) ? item.barcodes : []
     };
   }
 
@@ -1046,19 +1487,48 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   private getBasePrice(item: any): number | null {
-    const candidates = [
+    // 1. Check active prices array first (e.g. Retail, Standard or any active price list entry)
+    if (Array.isArray(item.prices) && item.prices.length > 0) {
+      const activePrices = item.prices.filter((p: any) => p.is_active);
+      const retailPriceObj = activePrices.find(
+        (p: any) => String(p.price_list_code || p.price_list_name || '').toUpperCase().includes('RETAIL')
+      ) || activePrices.find(
+        (p: any) => String(p.price_list_code || p.price_list_name || '').toUpperCase().includes('STANDARD')
+      ) || activePrices.find(
+        (p: any) => Number(p.price) > 0
+      ) || activePrices[0];
+
+      if (retailPriceObj && Number.isFinite(Number(retailPriceObj.price))) {
+        return Number(retailPriceObj.price);
+      }
+    }
+
+    // 2. Check effective_price, selling_price, retail_price
+    const priceCandidates = [
+      item["effective_price"],
+      item["retail_price"],
+      item["selling_price"],
+      item["price"],
       item["base_price"],
       item["basePrice"],
-      item["price"],
-      item["selling_price"],
-      item["retail_price"],
-      item["effective_price"],
     ];
 
-    for (const candidate of candidates) {
-      const parsed = Number(candidate);
-      if (Number.isFinite(parsed)) {
-        return parsed;
+    for (const candidate of priceCandidates) {
+      if (candidate !== undefined && candidate !== null && candidate !== "") {
+        const parsed = Number(candidate);
+        if (Number.isFinite(parsed) && parsed > 0) {
+          return parsed;
+        }
+      }
+    }
+
+    // 3. Fallback to any valid numeric value including 0
+    for (const candidate of priceCandidates) {
+      if (candidate !== undefined && candidate !== null && candidate !== "") {
+        const parsed = Number(candidate);
+        if (Number.isFinite(parsed)) {
+          return parsed;
+        }
       }
     }
 
@@ -1089,8 +1559,12 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   private updateCategoryOptions(rows: ProductRow[]): void {
     const existing = new Set(this.categoryOptions.filter((name) => name !== "All"));
     rows.forEach((row) => {
-      if (row.category) {
+      if (row.category && row.category !== "Uncategorized") {
         existing.add(row.category);
+        if (row.categoryId !== null && !this.categoryIdByName.has(row.category)) {
+          this.categoryIdByName.set(row.category, row.categoryId);
+          this.categoryNameById.set(row.categoryId, row.category);
+        }
       }
     });
 
@@ -1105,8 +1579,21 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       response.total,
       response.total_count,
       response.count,
+      (response as any)?.total_products,
+      (response as any)?.totalProducts,
       response.meta?.total,
+      (response.meta as any)?.total_count,
+      (response.meta as any)?.count,
       response.pagination?.total,
+      (response.pagination as any)?.total_count,
+      (response.pagination as any)?.count,
+      (response.data as any)?.total_count,
+      (response.data as any)?.total,
+      (response.data as any)?.count,
+      (response.data as any)?.totalProducts,
+      (response.data as any)?.total_products,
+      (response.data as any)?.pagination?.total,
+      (response.data as any)?.meta?.total,
     ];
 
     for (const candidate of candidates) {
@@ -1120,13 +1607,39 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   private extractHasNext(response: CatalogResponse, currentLength: number): boolean {
+    const totalPages =
+      (response.data as any)?.total_pages ||
+      (response.data as any)?.totalPages ||
+      (response as any)?.total_pages ||
+      (response as any)?.totalPages ||
+      (response.meta as any)?.total_pages ||
+      (response.pagination as any)?.total_pages ||
+      (response.data as any)?.pagination?.total_pages ||
+      (response.data as any)?.meta?.total_pages;
+
+    if (totalPages) {
+      return this.currentPage < totalPages;
+    }
+
     const explicitCandidates = [
       response.has_next,
       response.hasNext,
+      (response as any)?.has_next_page,
+      (response as any)?.hasNextPage,
       response.meta?.has_next,
       response.meta?.hasNext,
+      (response.meta as any)?.has_next_page,
+      (response.meta as any)?.hasNextPage,
       response.pagination?.has_next,
       response.pagination?.hasNext,
+      (response.pagination as any)?.has_next_page,
+      (response.pagination as any)?.hasNextPage,
+      (response.data as any)?.has_next,
+      (response.data as any)?.hasNext,
+      (response.data as any)?.has_next_page,
+      (response.data as any)?.hasNextPage,
+      (response.data as any)?.pagination?.has_next,
+      (response.data as any)?.meta?.has_next,
     ];
 
     for (const candidate of explicitCandidates) {
@@ -1563,5 +2076,298 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     const hour = String(date.getHours()).padStart(2, "0");
     const minute = String(date.getMinutes()).padStart(2, "0");
     return `${year}-${month}-${day} ${hour}:${minute}`;
+  }
+
+  public fetchActivePriceLists(): void {
+    this.http.get<any>(`${this.apiUrl}/api/price-lists/active`).subscribe({
+      next: (res) => {
+        this.activePriceLists = Array.isArray(res) ? res : (res?.data || []);
+        if (this.activePriceLists.length > 0 && !this.newPriceListId) {
+          this.newPriceListId = this.activePriceLists[0].id;
+        }
+      },
+      error: (err) => console.error("Error fetching active price lists:", err)
+    });
+  }
+
+  public fetchActiveUoms(): void {
+    this.http.get<any>(`${this.apiUrl}/api/uoms`).subscribe({
+      next: (res) => {
+        this.activeUoms = Array.isArray(res) ? res : (res?.data || []);
+      },
+      error: (err) => console.error("Error fetching active UOMs:", err)
+    });
+  }
+
+  public addBarcode(): void {
+    if (!this.selectedProduct || !this.newBarcodeValue.trim()) return;
+
+    const uomId = this.newBarcodeUomId
+      ? Number(this.newBarcodeUomId)
+      : (this.selectedProduct.baseUomId ? Number(this.selectedProduct.baseUomId) : (this.activeUoms[0]?.id ? Number(this.activeUoms[0].id) : null));
+
+    const payload: any = {
+      barcode: this.newBarcodeValue.trim(),
+      barcode_type: this.newBarcodeType,
+      is_primary: this.newBarcodeIsPrimary,
+      metadata: {},
+      product_id: this.selectedProduct.id,
+      product_variant_id: this.selectedVariantId,
+      uom_id: uomId
+    };
+
+    this.http.post(`${this.apiUrl}/api/product-barcodes`, payload).subscribe({
+      next: () => {
+        this.newBarcodeValue = "";
+        this.newBarcodeIsPrimary = false;
+        this.newBarcodeUomId = this.selectedProduct?.baseUomId ?? null;
+        this.toasty.success("Barcode registered successfully");
+        this.fetchProducts();
+      },
+      error: (err) => {
+        console.error("Failed to add barcode:", err);
+        const errMsg = err?.error?.message || err?.error?.detail || "Failed to add barcode. Please try again.";
+        this.toasty.error(errMsg);
+      }
+    });
+  }
+
+  public deleteBarcode(id: number): void {
+    if (!confirm("Are you sure you want to delete this barcode?")) return;
+
+    this.http.delete(`${this.apiUrl}/api/product-barcodes/${id}`).subscribe({
+      next: () => {
+        this.fetchProducts();
+      },
+      error: (err) => {
+        console.error("Failed to delete barcode:", err);
+        alert("Failed to delete barcode. Please try again.");
+      }
+    });
+  }
+
+  public startEditPrice(priceItem: any): void {
+    this.editingPriceId = priceItem.id;
+    this.editingPriceValue = priceItem.price;
+  }
+
+  public cancelEditPrice(): void {
+    this.editingPriceId = null;
+    this.editingPriceValue = null;
+  }
+
+  public saveEditPrice(priceItem: any): void {
+    if (this.editingPriceValue === null || this.editingPriceValue < 0) return;
+
+    const payload = {
+      price: String(this.editingPriceValue),
+      price_list_id: priceItem.price_list_id,
+      uom_code: priceItem.uom_code,
+      min_quantity: priceItem.min_quantity != null ? String(priceItem.min_quantity) : "1",
+      valid_from: priceItem.valid_from ? new Date(priceItem.valid_from).toISOString() : null,
+      valid_to: priceItem.valid_to ? new Date(priceItem.valid_to).toISOString() : null,
+      is_active: priceItem.is_active,
+      product_id: priceItem.product_id,
+      product_variant_id: priceItem.product_variant_id
+    };
+
+    this.http.put(`${this.apiUrl}/api/product-prices/${priceItem.id}`, payload).subscribe({
+      next: () => {
+        this.cancelEditPrice();
+        this.fetchProducts();
+      },
+      error: (err) => {
+        console.error("Failed to update price:", err);
+        alert("Failed to update price. Please try again.");
+      }
+    });
+  }
+
+  public deletePrice(id: number): void {
+    if (!confirm("Are you sure you want to delete this price list entry?")) return;
+
+    this.http.delete(`${this.apiUrl}/api/product-prices/${id}`).subscribe({
+      next: () => {
+        this.fetchProducts();
+      },
+      error: (err) => {
+        console.error("Failed to delete price:", err);
+        alert("Failed to delete price. Please try again.");
+      }
+    });
+  }
+
+  public addPrice(): void {
+    if (!this.selectedProduct || this.newPriceValue === null || this.newPriceValue < 0 || !this.newPriceListId) return;
+
+    const payload = {
+      price: Number(this.newPriceValue),
+      price_list_id: Number(this.newPriceListId),
+      uom_code: this.newPriceUomCode,
+      min_quantity: Number(this.newPriceMinQuantity ?? 1),
+      valid_from: this.newPriceValidFrom ? new Date(this.newPriceValidFrom).toISOString() : null,
+      valid_to: this.newPriceValidTo ? new Date(this.newPriceValidTo).toISOString() : null,
+      is_active: true,
+      product_id: this.selectedProduct.id,
+      product_variant_id: this.selectedVariantId
+    };
+
+    this.http.post(`${this.apiUrl}/api/product-prices`, payload).subscribe({
+      next: () => {
+        this.newPriceValue = null;
+        this.newPriceMinQuantity = 1;
+        this.newPriceValidFrom = "";
+        this.newPriceValidTo = "";
+        this.fetchProducts();
+      },
+      error: (err) => {
+        console.error("Failed to add price:", err);
+        alert("Failed to add price. Please try again.");
+      }
+    });
+  }
+
+  public getUomName(uomId?: number | null): string {
+    if (!uomId) return "";
+    const found = this.activeUoms.find((u: any) => Number(u.id) === Number(uomId));
+    return found ? (found.name || found.uom_name || found.code || "") : "";
+  }
+
+  public getUomCode(uomId?: number | null): string {
+    if (!uomId) return "";
+    const found = this.activeUoms.find((u: any) => Number(u.id) === Number(uomId));
+    return found ? (found.code || found.uom_code || "") : "";
+  }
+
+  public fetchProductUomConversions(productId: number): void {
+    this.http.get<any>(`${this.apiUrl}/api/products/${productId}/uom-conversions`).subscribe({
+      next: (res) => {
+        const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
+        if (this.selectedProduct && this.selectedProduct.id === productId) {
+          this.selectedProduct.uomConversions = list;
+        }
+      },
+      error: (err) => {
+        console.warn("Could not fetch standalone product uom-conversions:", err);
+      }
+    });
+  }
+
+  public addUomConversion(): void {
+    if (!this.selectedProduct) return;
+
+    if (!this.newConversionFromUomId || !this.newConversionToUomId) {
+      this.conversionErrorMessage = "Please select both From UOM and To UOM.";
+      return;
+    }
+
+    if (Number(this.newConversionFromUomId) === Number(this.newConversionToUomId)) {
+      this.conversionErrorMessage = "From UOM and To UOM cannot be the same.";
+      return;
+    }
+
+    if (this.newConversionFactor === null || this.newConversionFactor === undefined || Number(this.newConversionFactor) <= 0) {
+      this.conversionErrorMessage = "Please enter a valid conversion factor greater than 0.";
+      return;
+    }
+
+    this.conversionErrorMessage = "";
+    this.isAddingConversion = true;
+
+    const payload = {
+      conversion_factor: Number(this.newConversionFactor).toFixed(4),
+      from_uom_id: Number(this.newConversionFromUomId),
+      is_default: Boolean(this.newConversionIsDefault),
+      metadata: {},
+      to_uom_id: Number(this.newConversionToUomId)
+    };
+
+    const productId = this.selectedProduct.id;
+    this.http.post(`${this.apiUrl}/api/products/${productId}/uom-conversions`, payload).subscribe({
+      next: () => {
+        this.isAddingConversion = false;
+        this.newConversionFromUomId = null;
+        this.newConversionFactor = null;
+        this.newConversionIsDefault = false;
+        this.conversionErrorMessage = "";
+        this.toasty.success("UOM conversion added successfully");
+        this.fetchProducts();
+        this.fetchProductUomConversions(productId);
+      },
+      error: (err) => {
+        this.isAddingConversion = false;
+        console.error("Failed to add UOM conversion:", err);
+        const errMsg = err?.error?.message || err?.error?.detail || "Failed to add UOM conversion. Please try again.";
+        this.conversionErrorMessage = errMsg;
+        this.toasty.error(errMsg);
+      }
+    });
+  }
+
+  public startEditConversion(conv: any): void {
+    this.editingConversionId = conv.id || conv.uom_conversion_id;
+    this.editingConversionFactor = conv.conversion_factor ? Number(conv.conversion_factor) : null;
+    this.editingConversionIsDefault = Boolean(conv.is_default);
+  }
+
+  public cancelEditConversion(): void {
+    this.editingConversionId = null;
+    this.editingConversionFactor = null;
+    this.editingConversionIsDefault = false;
+  }
+
+  public saveEditConversion(conv: any): void {
+    const convId = conv.id || conv.uom_conversion_id;
+    if (!convId || this.editingConversionFactor === null || Number(this.editingConversionFactor) <= 0) {
+      this.toasty.warning("Please enter a valid conversion factor greater than 0.");
+      return;
+    }
+
+    const payload = {
+      conversion_factor: Number(this.editingConversionFactor).toFixed(4),
+      is_default: Boolean(this.editingConversionIsDefault),
+      metadata: conv.metadata && typeof conv.metadata === "object" ? conv.metadata : {}
+    };
+
+    this.isUpdatingConversion = true;
+    this.http.put(`${this.apiUrl}/api/uom-conversions/${convId}`, payload).subscribe({
+      next: () => {
+        this.isUpdatingConversion = false;
+        this.cancelEditConversion();
+        this.toasty.success("UOM conversion updated successfully");
+        this.fetchProducts();
+        if (this.selectedProduct) {
+          this.fetchProductUomConversions(this.selectedProduct.id);
+        }
+      },
+      error: (err) => {
+        this.isUpdatingConversion = false;
+        console.error("Failed to update UOM conversion:", err);
+        const errMsg = err?.error?.message || err?.error?.detail || "Failed to update UOM conversion. Please try again.";
+        this.toasty.error(errMsg);
+      }
+    });
+  }
+
+  public deleteUomConversion(conv: any): void {
+    if (!this.selectedProduct || !conv) return;
+    const convId = conv.id || conv.uom_conversion_id;
+    if (!convId) return;
+
+    if (!confirm("Are you sure you want to delete this UOM conversion?")) return;
+
+    const productId = this.selectedProduct.id;
+    this.http.delete(`${this.apiUrl}/api/uom-conversions/${convId}`).subscribe({
+      next: () => {
+        this.toasty.success("UOM conversion deleted successfully");
+        this.fetchProducts();
+        this.fetchProductUomConversions(productId);
+      },
+      error: (err) => {
+        console.error("Failed to delete UOM conversion:", err);
+        const errMsg = err?.error?.message || err?.error?.detail || "Failed to delete UOM conversion. Please try again.";
+        this.toasty.error(errMsg);
+      }
+    });
   }
 }

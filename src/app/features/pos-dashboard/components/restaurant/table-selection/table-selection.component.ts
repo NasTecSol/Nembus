@@ -1,10 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { ToastrService } from 'ngx-toastr';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { RestaurantApiService, RestaurantOrderItem, RestaurantTable } from '../../../../../core/services/restaurant-api.service';
+import { Subscription } from 'rxjs';
 import { StoreService } from '../../../../../core/services/store.service';
 import { SetTable, SetOrderType, SetRestaurantOrderId, LoadRestaurantOrder } from '../../../../../core/store/restaurant/restaurant-order.actions';
 import { RestaurantCartItem } from '../../../../../core/store/restaurant/restaurant-order.model';
@@ -15,12 +16,13 @@ import { RestaurantCartItem } from '../../../../../core/store/restaurant/restaur
   imports: [CommonModule, TranslateModule],
   templateUrl: './table-selection.component.html'
 })
-export class TableSelectionComponent implements OnInit {
+export class TableSelectionComponent implements OnInit, OnDestroy {
   public tables: RestaurantTable[] = [];
   public sections: { name: string; count: number }[] = [];
   public selectedSection: string = 'All';
   public isLoading: boolean = true;
   public storeId: number = 0;
+  private storeSub?: Subscription;
 
   constructor(
     private restaurantApi: RestaurantApiService,
@@ -32,11 +34,16 @@ export class TableSelectionComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    const storeData = this.storeService.getStoreData();
-    if (storeData && storeData.id) {
-      this.storeId = storeData.id;
-    }
-    this.loadTables();
+    this.storeSub = this.storeService.storeData$.subscribe((storeData) => {
+      if (storeData && storeData.id) {
+        this.storeId = storeData.id;
+      }
+      this.loadTables();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.storeSub?.unsubscribe();
   }
 
   loadTables(): void {

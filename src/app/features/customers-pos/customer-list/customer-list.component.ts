@@ -213,7 +213,7 @@ export class CustomerListComponent implements OnInit {
       if (this.customers.length === 0) {
         this.customers = [
           {
-            id: 101,
+            id: '00000000-0000-4000-8000-000000000101',
             name: 'Sarah Miller',
             mobileNo: '+966 50 123 4567',
             avatar: 'https://ui-avatars.com/api/?name=Sarah+Miller&background=0ea5e9&color=fff',
@@ -222,7 +222,7 @@ export class CustomerListComponent implements OnInit {
             priceListId: 1
           },
           {
-            id: 102,
+            id: '00000000-0000-4000-8000-000000000102',
             name: 'Ahmed Al-Shehri',
             mobileNo: '+966 55 987 6543',
             avatar: 'https://ui-avatars.com/api/?name=Ahmed+Al-Shehri&background=10b981&color=fff',
@@ -231,7 +231,7 @@ export class CustomerListComponent implements OnInit {
             priceListId: 1
           },
           {
-            id: 103,
+            id: '00000000-0000-4000-8000-000000000103',
             name: 'Global Coffee Distributors',
             mobileNo: '+966 56 444 8888',
             avatar: 'https://ui-avatars.com/api/?name=Global+Coffee&background=f59e0b&color=fff',

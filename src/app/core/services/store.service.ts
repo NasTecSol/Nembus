@@ -15,8 +15,7 @@ export interface StoreData {
     price_lists?: any[];
     payment_options?: any[];
     cart_settings?: {
-      barcode_only_mode?: boolean;
-      [key: string]: any;
+      barcode_only_mode: boolean;
     };
     [key: string]: any;
   };

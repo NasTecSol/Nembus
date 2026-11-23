@@ -18,10 +18,62 @@ export interface Organization {
   updated_at?: string;
 }
 
+export interface ZatcaSeller {
+  city: string;
+  street: string;
+  district: string;
+  postal_code: string;
+  country_code: string;
+  building_number: string;
+  commercial_registration_number: string;
+}
+
+export interface ZatcaConfig {
+  enabled: boolean;
+  seller?: ZatcaSeller;
+  [key: string]: any;
+}
+
 export interface OrganizationListParams {
   limit?: number;
   offset?: number;
   is_active?: boolean;
+}
+
+export interface ReceiptTemplateConfig {
+  version: number;
+  paper_width_mm: number;
+  show_tax: boolean;
+  show_date: boolean;
+  show_items: boolean;
+  show_total: boolean;
+  show_tax_id: boolean;
+  show_barcode: boolean;
+  show_cashier: boolean;
+  show_customer: boolean;
+  show_discount: boolean;
+  show_subtotal: boolean;
+  show_terminal: boolean;
+  show_legal_name: boolean;
+  show_paid_change: boolean;
+  show_payment_method: boolean;
+  show_receipt_number: boolean;
+  show_organization_name: boolean;
+  header_lines: string[];
+  footer_lines: string[];
+  [key: string]: any;
+}
+
+export interface ReceiptTemplate {
+  id: number;
+  organization_id: number;
+  name: string;
+  type: string;
+  language: string;
+  config: ReceiptTemplateConfig;
+  is_active: boolean;
+  is_default: boolean;
+  updated_at: string;
 }
 
 // Matches the envelope your API returns
@@ -90,6 +142,15 @@ export class OrganizationService {
     );
   }
 
+  /** Get receipt templates configured for an organization. */
+  getReceiptTemplates(organizationId: number): Observable<ReceiptTemplate[]> {
+    return this.http
+      .get<ApiResponse<ReceiptTemplate[]>>(`${this.apiUrl}/${organizationId}/receipt-templates`, {
+        headers: this.getHeaders(),
+      })
+      .pipe(map(response => response.data ?? []));
+  }
+
   /**
    * Create a new organization
    * POST /api/organizations
@@ -145,5 +206,40 @@ updateOrganization(id: number, organization: Organization): Observable<Organizat
       params: { format },
       responseType: 'blob'
     });
+  }
+
+  /**
+   * Get ZATCA configuration for an organization
+   * GET /api/organizations/:id/zatca
+   */
+  getZatcaConfig(id: number): Observable<ZatcaConfig> {
+    return this.http.get<ApiResponse<ZatcaConfig> | ZatcaConfig>(`${this.apiUrl}/${id}/zatca`, {
+      headers: this.getHeaders()
+    }).pipe(
+      map((response: any) => {
+        if (response && typeof response === 'object' && 'data' in response && response.data) {
+          return response.data;
+        }
+        return response;
+      })
+    );
+  }
+
+  /**
+   * Update ZATCA configuration for an organization
+   * PUT /api/organizations/:id/zatca
+   * Payload: { enabled: boolean }
+   */
+  updateZatcaConfig(id: number, config: { enabled: boolean }): Observable<any> {
+    return this.http.put<ApiResponse<any> | any>(`${this.apiUrl}/${id}/zatca`, config, {
+      headers: this.getHeaders()
+    }).pipe(
+      map((response: any) => {
+        if (response && typeof response === 'object' && 'data' in response && response.data) {
+          return response.data;
+        }
+        return response;
+      })
+    );
   }
 }

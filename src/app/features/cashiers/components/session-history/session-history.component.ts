@@ -10,7 +10,7 @@ import { CashierSessionService } from '../../../../core/services/cashier-session
 import { environment } from '../../../../../environments/environment';
 
 interface HistoricalSessionRow {
-  id: number;
+  id: string;
   sessionNumber: string;
   cashierId: number;
   cashierCode: string;
@@ -315,5 +315,15 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
 
   goBack(): void {
     this.router.navigate(['/dashboard/cashiers/list']);
+  }
+
+  generateZReport(session: HistoricalSessionRow | null): void {
+    if (!session) return;
+    this.router.navigate(['/reports/inventory/z-report'], {
+      state: {
+        session_id: session.id,
+        cashier_id: session.cashierId
+      }
+    });
   }
 }

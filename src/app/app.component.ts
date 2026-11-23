@@ -10,6 +10,8 @@ import { TranslateService } from '@ngx-translate/core';
 import { AuthService } from './core/services/auth.service';
 import { CashierSessionService } from './core/services/cashier-session.service';
 import { PrinterErrorModalComponent } from './shared/printer-error-modal/printer-error-modal.component';
+import { UiThemeService } from './core/services/ui-theme.service';
+import { BofcLayoutService } from './core/services/bofc-layout.service';
 
 @Component({
   selector: 'app-root',
@@ -25,6 +27,8 @@ export class AppComponent implements OnInit {
     private translateService: TranslateService,
     private authService: AuthService,
     private cashierSessionService: CashierSessionService,
+    private uiTheme: UiThemeService,
+    private bofcLayout: BofcLayoutService,
     @Inject(DOCUMENT) private document: Document
   ) {
     this.router.events
@@ -36,6 +40,9 @@ export class AppComponent implements OnInit {
         root.classList.remove('pos-theme', 'bofc-theme');
         root.classList.add(isBackoffice ? 'bofc-theme' : (environment.pos ? 'pos-theme' : 'bofc-theme'));
         root.setAttribute('data-app-mode', isBackoffice ? 'bofc' : (environment.pos ? 'pos' : 'bofc'));
+        if (isBackoffice || !environment.pos) {
+          this.bofcLayout.initDocumentClass();
+        }
       });
   }
 
@@ -58,11 +65,9 @@ export class AppComponent implements OnInit {
       // Apply persistent language globally at boot
       this.initPersistentLanguage();
 
-      // Let local development reopen the wizard without the startup setup guard
-      // redirecting an already-configured Wails installation back to login.
-      const forceSetupForLocalTest = environment.localdev &&
-        urlParams.get('forceSetup') === 'true';
-      if (forceSetupForLocalTest) return;
+      // Apply org/tenant theme overrides when API provides ui_settings.theme
+      this.uiTheme.applyFromNavigationStorage();
+      this.bofcLayout.initDocumentClass();
 
       // @ts-ignore
       if (window.go && window.go.main && window.go.main.App) {
