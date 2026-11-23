@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { ApiEntityId } from '../utils/api-ids';
 
 @Injectable({
   providedIn: 'root'
@@ -97,7 +98,7 @@ export class KitchenDisplayService {
   /**
    * Broadcasts that an order status changed.
    */
-  broadcastOrderStatusChanged(orderId: number, status: string): void {
+  broadcastOrderStatusChanged(orderId: ApiEntityId, status: string): void {
     try {
       this.channel.postMessage({
         type: 'ORDER_STATUS_CHANGED',

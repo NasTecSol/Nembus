@@ -4,7 +4,8 @@ import { Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { ToastrService } from 'ngx-toastr';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { RestaurantApiService, RestaurantOrderItem, RestaurantTable } from '../../../../../core/services/restaurant-api.service';
+import { RestaurantApiService, RestaurantOrderItem, RestaurantTable, ApiEntityId } from '../../../../../core/services/restaurant-api.service';
+import { coerceEntityId, toApiPathId } from '../../../../../core/utils/api-ids';
 import { Subscription } from 'rxjs';
 import { StoreService } from '../../../../../core/services/store.service';
 import { SetTable, SetOrderType, SetRestaurantOrderId, LoadRestaurantOrder } from '../../../../../core/store/restaurant/restaurant-order.actions';
@@ -166,7 +167,7 @@ export class TableSelectionComponent implements OnInit, OnDestroy {
     this.router.navigate(['/dashboard/restaurant-menu'], { queryParams: { type: 'takeaway' } });
   }
 
-  private loadExistingOrder(orderId: number, table: RestaurantTable): void {
+  private loadExistingOrder(orderId: ApiEntityId, table: RestaurantTable): void {
     this.isLoading = true;
     this.restaurantApi.getOrder(orderId).subscribe({
       next: (result) => {
@@ -186,7 +187,7 @@ export class TableSelectionComponent implements OnInit, OnDestroy {
 
         // Load the real server order; never synthesize an order number or lines.
         this.store.dispatch(new LoadRestaurantOrder({
-          orderId: Number(order.id) || orderId,
+          orderId: order.id != null ? toApiPathId(order.id) : toApiPathId(orderId),
           orderNumber: order.order_number || null,
           orderType: order.table_id ? 'dine-in' : 'takeaway',
           tableId: table.id,
@@ -199,7 +200,7 @@ export class TableSelectionComponent implements OnInit, OnDestroy {
           discountPercentage: Number(discountPercentage.toFixed(2)),
           status: order.status || 'confirmed',
           customer: Number.isInteger(customerId) && customerId > 0
-            ? { id: customerId, name: '', mobileNo: '', avatar: '', taxNumber: '' }
+            ? { id: String(customerId), name: '', mobileNo: '', avatar: '', taxNumber: '' }
             : undefined
         }));
 
@@ -236,7 +237,7 @@ export class TableSelectionComponent implements OnInit, OnDestroy {
       selectedComboComponents,
       notes: item.notes || '',
       status: item.status,
-      backendLineId: item.id
+      backendLineId: item.id != null ? toApiPathId(item.id) : undefined
     };
   }
 

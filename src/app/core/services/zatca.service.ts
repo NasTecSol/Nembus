@@ -269,6 +269,11 @@ export class ZatcaService {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Save ZATCA device config to local storage
+   */
   saveSettings(cfg: ZatcaDeviceConfig): void {
     localStorage.setItem('zatca_settings', JSON.stringify(cfg));
     void this.deviceConfig.save();
@@ -344,5 +349,16 @@ export class ZatcaService {
       console.error(`Error loading ZATCA devices for store ${storeId}:`, err);
       return [];
     }
+  }
+
+  private getHeaders(): HttpHeaders {
+    const tenantId = localStorage.getItem('tenantId') || '';
+    const token = localStorage.getItem('authToken') || '';
+
+    return new HttpHeaders({
+      'Content-Type': 'application/json',
+      'x-tenant-id': tenantId,
+      Authorization: `Bearer ${token}`,
+    });
   }
 }

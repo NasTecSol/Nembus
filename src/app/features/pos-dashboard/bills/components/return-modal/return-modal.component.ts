@@ -10,6 +10,7 @@ import { ReceiptPrinterService } from '../../../../../core/services/receipt-prin
 import { parseUtcDate } from '../../../../../core/utils/date-time.utils';
 import { CartState } from '../../../../../core/store/cart/cart.state';
 import { SupervisorAuthModalComponent } from '../../../../../shared/supervisor-auth-modal/supervisor-auth-modal.component';
+import { ApiEntityId, coerceEntityId, sameEntityId } from '../../../../../core/utils/api-ids';
 
 export type ReturnCondition = 'good' | 'damaged' | 'defective' | 'opened';
 
@@ -22,7 +23,7 @@ export interface ConditionOption {
 }
 
 export interface ReturnItemModel {
-  line_id: number;
+  line_id: ApiEntityId;
   product_id: number;
   product_variant_id?: number | null;
   product_name: string;
@@ -163,8 +164,8 @@ export class ReturnModalComponent implements OnChanges {
           records.forEach(r => {
             (r.items || []).forEach(it => {
               if (
-                (line.line_id && it.line_id === line.line_id) ||
-                (line.id && it.line_id === line.id) ||
+                (line.line_id && sameEntityId(it.line_id, line.line_id)) ||
+                (line.id && sameEntityId(it.line_id, line.id)) ||
                 it.product_id === line.product_id
               ) {
                 localReturned += (it.return_quantity || 0);
@@ -194,7 +195,7 @@ export class ReturnModalComponent implements OnChanges {
       const unitPrice = parseFloat((line.unit_price ?? (line as any).price ?? ((line.line_total && originalQty) ? (line.line_total / originalQty) : 0)) as any) || 0;
 
       return {
-        line_id: line.line_id || line.id,
+        line_id: coerceEntityId(line.line_id ?? line.id, 0)!,
         product_id: line.product_id,
         product_variant_id: line.product_variant_id || null,
         product_name: line.product_name,
@@ -399,7 +400,7 @@ export class ReturnModalComponent implements OnChanges {
 
       const isFullReturn = this.transaction.lines.every(line => {
         const already = this.getAlreadyReturnedQty(line);
-        const thisReturnItem = this.selectedItems.find(it => (line.id && it.line_id === line.id) || it.product_id === line.product_id);
+        const thisReturnItem = this.selectedItems.find(it => (line.id && sameEntityId(it.line_id, line.id)) || it.product_id === line.product_id);
         const nowReturned = thisReturnItem ? thisReturnItem.return_quantity : 0;
         return (already + nowReturned) >= (line.quantity || 1);
       });

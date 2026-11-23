@@ -17,7 +17,8 @@ import {
   SetTable,
   SetOrderType
 } from '../../../../../core/store/restaurant/restaurant-order.actions';
-import { RestaurantApiService, RestaurantOrder, RestaurantTable } from '../../../../../core/services/restaurant-api.service';
+import { RestaurantApiService, RestaurantOrder, RestaurantTable, ApiEntityId } from '../../../../../core/services/restaurant-api.service';
+import { toApiPathId } from '../../../../../core/utils/api-ids';
 import { StoreService } from '../../../../../core/services/store.service';
 import { CashierSessionService } from '../../../../../core/services/cashier-session.service';
 import { AddCustomerComponent } from '../../add-customer/add-customer.component';
@@ -441,7 +442,7 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
             return;
           }
 
-          this.store.dispatch(new SetRestaurantOrderId(newId, serverOrder?.order_number || null));
+          this.store.dispatch(new SetRestaurantOrderId(toApiPathId(newId), serverOrder?.order_number || null));
           this.store.dispatch(new SetRestaurantOrderStatus('confirmed'));
           this.kitchenDisplayService.broadcastNewOrder({
             ...payload,
@@ -558,7 +559,7 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
     return data?.order ?? data;
   }
 
-  private afterSent(orderId: number, sentSignature: string): void {
+  private afterSent(orderId: ApiEntityId, sentSignature: string): void {
     this.isSentToKitchen = true;
     this.lastSentSignature = sentSignature;
     this.kitchenDisplayService.broadcastOrderStatusChanged(orderId, 'confirmed');

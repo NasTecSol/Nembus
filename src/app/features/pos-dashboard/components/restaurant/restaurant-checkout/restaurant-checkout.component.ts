@@ -17,6 +17,7 @@ import {
 import { StoreService } from '../../../../../core/services/store.service';
 import { CashierSessionService } from '../../../../../core/services/cashier-session.service';
 import { ReceiptPrinterService } from '../../../../../core/services/receipt-printer.service';
+import { ApiEntityId } from '../../../../../core/utils/api-ids';
 
 @Component({
   selector: 'app-restaurant-checkout',
@@ -37,7 +38,7 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
    * If the POS transaction was created but the payment/settle request failed,
    * reuse the same transaction on retry instead of creating a duplicate.
    */
-  private pendingPosTransactionId: number | null = null;
+  private pendingPosTransactionId: ApiEntityId | null = null;
   private pendingPosTransactionNumber: string | null = null;
 
   public paymentMethods = [
@@ -234,7 +235,7 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
 
   private createTransactionAndSettle(
     items: RestaurantCartItem[],
-    orderId: number,
+    orderId: ApiEntityId,
     session: any,
     storeId: number
   ): void {
@@ -328,9 +329,9 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
   }
 
   private payAndSettle(
-    transactionId: number,
+    transactionId: ApiEntityId,
     transactionNumber: string | null,
-    orderId: number,
+    orderId: ApiEntityId,
     session: any
   ): void {
     // If a previous attempt already recorded the payment, do not charge twice.
@@ -376,9 +377,9 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
   }
 
   private settleTransaction(
-    transactionId: number,
+    transactionId: ApiEntityId,
     transactionNumber: string | null,
-    orderId: number,
+    orderId: ApiEntityId,
     session: any
   ): void {
     this.restaurantApi.settleOrder(orderId, { pos_transaction_id: transactionId }).subscribe({
@@ -409,8 +410,8 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
    * when the server has really marked it paid and linked a POS transaction.
    */
   private resolvePersistedSettlement(
-    orderId: number,
-    sessionId: number,
+    orderId: ApiEntityId,
+    sessionId: ApiEntityId,
     transactionNumber: string | null,
     failureMessage: string
   ): void {
@@ -445,10 +446,10 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
   }
 
   private finalizeSettlement(
-    transactionId: number,
+    transactionId: ApiEntityId,
     transactionNumber: string | null,
     orderNumber: string | null,
-    sessionId: number
+    sessionId: ApiEntityId
   ): void {
     void this.printReceipt(transactionId, transactionNumber).catch((err: any) => {
       console.error('❌ Could not print receipt:', err);
@@ -456,7 +457,7 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
     });
 
     // The cashier drawer is server-authoritative; re-fetch after settlement.
-    this.sessionService.fetchSessionSummary(sessionId).catch((err: any) => {
+    this.sessionService.fetchSessionSummary(String(sessionId)).catch((err: any) => {
       console.error('❌ Could not refresh cashier session summary:', err);
       this.toastr.warning('Order settled, but the cashier drawer could not be refreshed. Please refresh the session summary.');
     });
@@ -472,7 +473,7 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
   }
 
   private extractSettlement(res: RestaurantSettlementResult | any): {
-    transactionId: number | null;
+    transactionId: ApiEntityId | null;
     transactionNumber: string | null;
     orderNumber: string | null;
   } {
@@ -503,7 +504,7 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
     };
   }
 
-  private async printReceipt(txId: number, txNumber: string | null): Promise<void> {
+  private async printReceipt(txId: ApiEntityId, txNumber: string | null): Promise<void> {
     const order = this.orderState;
     if (!order) return;
 

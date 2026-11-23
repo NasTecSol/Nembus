@@ -187,9 +187,9 @@ export class SignInComponent implements OnInit {
         capture.fmd_base64,
         this.email?.trim() || undefined
       );
-      const token = loginResult.token;
+      const token = result.token;
       const decoded: any = jwtDecode(token);
-      const userId = decoded?.user_id || loginResult.user_id;
+      const userId = decoded?.user_id || result.user_id;
       if (!userId) throw new Error('Invalid token');
       localStorage.setItem('token', token);
       localStorage.setItem('decoded', JSON.stringify(decoded));

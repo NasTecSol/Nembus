@@ -159,14 +159,14 @@ export class CreateInvoiceComponent implements OnInit, OnDestroy {
   // Items Management
   public addItem(product?: any): void {
     const prod = product || {
-      id: Date.now(),
+      id: String(Date.now()),
       name: 'Custom Service / Product',
       sku: `SKU-${Math.floor(1000 + Math.random() * 9000)}`,
       price: 100.00
     };
 
     const newItem: InvoiceLineItem = {
-      id: Date.now() + Math.floor(Math.random() * 1000),
+      id: String(Date.now() + Math.floor(Math.random() * 1000)),
       product_id: prod.id,
       product_name: prod.name,
       product_sku: prod.sku,

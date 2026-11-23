@@ -102,7 +102,7 @@ export class AddCustomerComponent implements OnInit {
 
   onPriceListChange(id: number | null): void {
     this.price_list_id = id ? Number(id) : null;
-    const match = this.priceLists.find(pl => pl.id === this.price_list_id);
+    const match = this.priceLists.find(pl => Number(pl.id) === this.price_list_id);
     this.selectedPriceListName = match ? match.name : '';
   }
 

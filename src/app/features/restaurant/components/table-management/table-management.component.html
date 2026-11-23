@@ -31,7 +31,7 @@
 
       <!-- Add Table Button -->
       <button (click)="openAdd()"
-        class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 hover:shadow-md hover:-translate-y-0.5 active:scale-95 transition-all duration-200 shadow-sm">
+        class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-all shadow-sm">
         <span class="material-icons text-sm">add</span>
         Add Table
       </button>
@@ -101,56 +101,46 @@
     <!-- Summary Cards Row -->
     <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
       <!-- Card 1: Total Tables -->
-      <div class="group bg-white border border-slate-100 rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-default">
+      <div class="bg-white border border-slate-100 rounded-xl p-5 flex flex-col justify-between shadow-sm">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Tables</span>
-          <div class="p-2 rounded-xl bg-slate-100/80 text-slate-500 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300 flex items-center justify-center">
-            <span class="material-icons text-lg">grid_on</span>
-          </div>
+          <span class="material-icons text-slate-400 text-lg">grid_on</span>
         </div>
         <h3 class="text-2xl font-extrabold text-slate-900 mt-3">{{ totalTablesCount }}</h3>
       </div>
 
       <!-- Card 2: Active Tables -->
-      <div class="group bg-white border border-slate-100 rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-default">
+      <div class="bg-white border border-slate-100 rounded-xl p-5 flex flex-col justify-between shadow-sm">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Active Tables</span>
-          <div class="p-2 rounded-xl bg-emerald-50 text-emerald-600 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300 flex items-center justify-center">
-            <span class="material-icons text-lg">check_circle</span>
-          </div>
+          <span class="material-icons text-emerald-500 text-lg">check_circle</span>
         </div>
         <h3 class="text-2xl font-extrabold text-slate-900 mt-3">{{ activeTablesCount }}</h3>
       </div>
 
       <!-- Card 3: Occupied Tables -->
-      <div class="group bg-white border border-slate-100 rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-default">
+      <div class="bg-white border border-slate-100 rounded-xl p-5 flex flex-col justify-between shadow-sm">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Occupied</span>
-          <div class="p-2 rounded-xl bg-orange-50 text-orange-600 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300 flex items-center justify-center">
-            <span class="material-icons text-lg">restaurant</span>
-          </div>
+          <span class="material-icons text-orange-500 text-lg">restaurant</span>
         </div>
         <h3 class="text-2xl font-extrabold text-slate-900 mt-3">{{ occupiedTablesCount }}</h3>
       </div>
 
       <!-- Card 4: Available Tables -->
-      <div class="group bg-white border border-slate-100 rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-default">
+      <div class="bg-white border border-slate-100 rounded-xl p-5 flex flex-col justify-between shadow-sm">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Available</span>
-          <div class="p-2 rounded-xl bg-teal-50 text-teal-600 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300 flex items-center justify-center">
-            <span class="material-icons text-lg">event_available</span>
-          </div>
+          <span class="material-icons text-teal-500 text-lg">event_available</span>
         </div>
         <h3 class="text-2xl font-extrabold text-slate-900 mt-3">{{ availableTablesCount }}</h3>
       </div>
 
       <!-- Card 5: Seating Capacity -->
-      <div class="group bg-white border border-slate-100 rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-default col-span-2 md:col-span-1">
+      <div class="bg-white border border-slate-100 rounded-xl p-5 flex flex-col justify-between shadow-sm col-span-2 md:col-span-1">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Seating Capacity</span>
-          <div class="p-2 rounded-xl bg-amber-50 text-amber-600 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300 flex items-center justify-center">
-            <span class="material-icons text-lg">chair</span>
-          </div>
+          <span class="material-icons text-indigo-500 text-lg">chair</span>
         </div>
         <h3 class="text-2xl font-extrabold text-slate-900 mt-3">{{ totalSeatingCapacity }}</h3>
       </div>
@@ -162,7 +152,7 @@
         <button
           (click)="setTab('list')"
           [class]="activeTab === 'list' 
-            ? 'border-[var(--color-selectedobj)] text-[var(--color-selectedobj)] font-bold' 
+            ? 'border-indigo-600 text-indigo-600 font-semibold' 
             : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'"
           class="py-4 px-1 border-b-2 text-sm font-medium transition-all duration-150"
         >
@@ -171,7 +161,7 @@
         <button
           (click)="setTab('floor')"
           [class]="activeTab === 'floor' 
-            ? 'border-[var(--color-selectedobj)] text-[var(--color-selectedobj)] font-bold' 
+            ? 'border-indigo-600 text-indigo-600 font-semibold' 
             : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'"
           class="py-4 px-1 border-b-2 text-sm font-medium transition-all duration-150"
         >
@@ -220,7 +210,7 @@
                             : table.status === 'OCCUPIED'
                               ? 'bg-orange-50 text-orange-700 border-orange-100'
                               : table.status === 'RESERVED'
-                                ? 'bg-purple-50 text-purple-700 border-purple-100'
+                                ? 'bg-blue-50 text-blue-700 border-blue-100'
                                 : table.status === 'WAITING_PAYMENT'
                                   ? 'bg-rose-50 text-rose-700 border-rose-100'
                                   : 'bg-slate-50 text-slate-500 border-slate-150'"
@@ -230,7 +220,7 @@
                               : table.status === 'OCCUPIED'
                                 ? 'bg-orange-500'
                                 : table.status === 'RESERVED'
-                                  ? 'bg-purple-500'
+                                  ? 'bg-blue-500'
                                   : table.status === 'WAITING_PAYMENT'
                                     ? 'bg-rose-500'
                                     : 'bg-slate-400'"
@@ -244,13 +234,13 @@
                   </td>
                   <td class="px-6 py-4">
                     <div class="flex items-center justify-center gap-3">
-                      <button (click)="openOrderDrawer(table)" class="text-slate-400 hover:text-[var(--color-selectedobj)] hover:scale-115 active:scale-95 transition-all p-1" title="View Order">
+                      <button (click)="openOrderDrawer(table)" class="text-slate-400 hover:text-indigo-600 transition-colors p-1" title="View Order">
                         <span class="material-icons text-lg">visibility</span>
                       </button>
-                      <button (click)="openEdit(table)" class="text-slate-400 hover:text-[var(--color-selectedobj)] hover:scale-115 active:scale-95 transition-all p-1" title="Edit">
+                      <button (click)="openEdit(table)" class="text-slate-400 hover:text-[var(--color-selectedobj)] transition-colors p-1" title="Edit">
                         <span class="material-icons text-lg">edit</span>
                       </button>
-                      <button (click)="deleteTable(table)" class="text-slate-400 hover:text-rose-600 hover:scale-115 active:scale-95 transition-all p-1" title="Delete">
+                      <button (click)="deleteTable(table)" class="text-slate-400 hover:text-rose-600 transition-colors p-1" title="Delete">
                         <span class="material-icons text-lg">delete</span>
                       </button>
                     </div>
@@ -295,32 +285,32 @@
         @for (table of filteredTables; track table.id) {
           <div (click)="openOrderDrawer(table)"
                [class]="table.status === 'AVAILABLE' 
-                 ? 'bg-emerald-50/40 border-emerald-200 hover:border-emerald-400 hover:shadow-emerald-500/10' 
+                 ? 'bg-emerald-50/40 border-emerald-200 hover:border-emerald-300' 
                  : table.status === 'OCCUPIED'
-                   ? 'bg-orange-50/40 border-orange-200 hover:border-orange-400 hover:shadow-orange-500/10'
+                   ? 'bg-orange-50/40 border-orange-200 hover:border-orange-300'
                    : table.status === 'RESERVED'
-                     ? 'bg-purple-50/40 border-purple-200 hover:border-purple-400 hover:shadow-purple-500/10'
+                     ? 'bg-blue-50/40 border-blue-200 hover:border-blue-300'
                      : table.status === 'WAITING_PAYMENT'
-                       ? 'bg-rose-50/40 border-rose-200 hover:border-rose-400 hover:shadow-rose-500/10'
+                       ? 'bg-rose-50/40 border-rose-200 hover:border-rose-300'
                        : 'bg-slate-100/50 border-slate-200'"
-               class="border rounded-2xl p-6 flex flex-col justify-between h-48 cursor-pointer shadow-sm hover:-translate-y-1.5 hover:shadow-xl transition-all duration-300 relative overflow-hidden group active:scale-[0.98]">
+               class="border rounded-2xl p-6 flex flex-col justify-between h-48 cursor-pointer shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-200 relative overflow-hidden group">
             
             <div [class]="table.status === 'AVAILABLE' 
                    ? 'bg-emerald-500' 
                    : table.status === 'OCCUPIED'
                      ? 'bg-orange-500'
                      : table.status === 'RESERVED'
-                       ? 'bg-purple-500'
+                       ? 'bg-blue-500'
                        : table.status === 'WAITING_PAYMENT'
                          ? 'bg-rose-500'
                          : 'bg-slate-400'"
-                 class="absolute top-0 left-0 right-0 h-1.5 transition-all duration-300 group-hover:h-2"></div>
+                 class="absolute top-0 left-0 right-0 h-1.5"></div>
 
             <div>
               <div class="flex items-center justify-between">
                 <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">{{ table.section }}</span>
                 <span class="font-extrabold text-sm"
-                      [class]="table.status === 'AVAILABLE' ? 'text-emerald-700' : table.status === 'OCCUPIED' ? 'text-orange-700' : table.status === 'RESERVED' ? 'text-purple-700' : table.status === 'WAITING_PAYMENT' ? 'text-rose-700' : 'text-slate-500'">
+                      [class]="table.status === 'AVAILABLE' ? 'text-emerald-700' : table.status === 'OCCUPIED' ? 'text-orange-700' : table.status === 'RESERVED' ? 'text-blue-700' : table.status === 'WAITING_PAYMENT' ? 'text-rose-700' : 'text-slate-500'">
                   {{ table.tableNumber }}
                 </span>
               </div>
@@ -424,7 +414,7 @@
                   <div class="bg-white border border-slate-100 rounded-xl p-3 shadow-xs">
                     <div class="flex items-center justify-between">
                       <span class="font-semibold text-sm text-slate-800">{{ item.name }}</span>
-                      <span class="bg-emerald-50 text-emerald-800 border border-emerald-100 font-bold px-2 py-0.5 rounded text-xs">x{{ item.quantity }}</span>
+                      <span class="bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5 rounded text-xs">x{{ item.quantity }}</span>
                     </div>
                     @if (item.specialInstructions) {
                       <p class="text-[11px] text-amber-600 font-medium bg-amber-50/50 p-1.5 rounded mt-2 flex items-center gap-1">
@@ -438,7 +428,7 @@
             </div>
           } @else if (selectedTableForOrder.status === 'RESERVED') {
             <div class="flex flex-col items-center justify-center py-16 text-center text-slate-500 space-y-3">
-              <span class="material-icons text-4xl text-purple-500">bookmark</span>
+              <span class="material-icons text-4xl text-blue-500">bookmark</span>
               <div>
                 <h4 class="font-bold text-slate-800">Table Reserved</h4>
                 <p class="text-xs text-slate-400 mt-1">This table is booked for guests by Waiter: {{ selectedTableForOrder.waiterName || 'Alex M.' }}</p>
@@ -462,7 +452,7 @@
           <div class="p-6 border-t border-slate-100 bg-slate-50/50 space-y-4">
             <div class="flex items-center justify-between">
               <span class="text-sm font-bold text-slate-700">Order Total</span>
-              <span class="text-xl font-extrabold text-[var(--color-selectedobj)]">SAR {{ selectedTableForOrder.order?.total?.toFixed(2) }}</span>
+              <span class="text-xl font-extrabold text-[var(--color-selectedobj)]">${{ selectedTableForOrder.order?.total?.toFixed(2) }}</span>
             </div>
             <button (click)="closeOrderDrawer()"
               class="w-full bg-[var(--color-selectedobj)] text-white font-bold py-2.5 rounded-lg text-sm hover:opacity-90 transition-all shadow-sm">
@@ -519,7 +509,7 @@
         
         <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
           <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 border-b border-slate-50 pb-3">
-            <span class="material-icons text-[var(--color-selectedobj)] text-lg">info</span>
+            <span class="material-icons text-indigo-500 text-lg">info</span>
             Table Details
           </h3>
 
@@ -611,8 +601,8 @@
           </div>
 
           <!-- Alert box -->
-          <div class="bg-emerald-50/50 border border-emerald-100 rounded-xl p-4 flex gap-3 text-xs text-emerald-800 font-medium leading-relaxed">
-            <span class="material-icons text-base text-emerald-600 mt-0.5">info</span>
+          <div class="bg-indigo-50/50 border border-indigo-100 rounded-xl p-4 flex gap-3 text-xs text-indigo-700 font-medium leading-relaxed">
+            <span class="material-icons text-base text-indigo-600 mt-0.5">info</span>
             <p>Enabling this table allows cashier and waiters to seat customers, manage reservations, and accept active orders during dine-in operations.</p>
           </div>
         </div>

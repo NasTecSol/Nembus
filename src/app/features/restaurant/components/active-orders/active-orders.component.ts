@@ -9,46 +9,21 @@ import {
   RestaurantOrder,
   RestaurantOrderItem,
   RestaurantTable,
-  MenuItem
+  MenuItem,
+  ApiEntityId,
 } from "../../../../core/services/restaurant-api.service";
+import { toApiPathId } from "../../../../core/utils/api-ids";
 
-export type OrderStatus =
-  | "pending"
-  | "preparing"
-  | "ready"
-  | "served";
-
-export interface ApiOrder {
-  id: string;
-  store_id: number;
-  table_id: number | null;
-  cashier_id: number;
-  cashier_session_id: string;
-  customer_id: string | null;
-  order_number: string;
-  order_source: string;
-  status: string;
-  subtotal: number | string;
-  discount_amount: number | string | null;
-  tax_amount: number | string;
-  total_amount: number | string;
-  amount_paid: number | string | null;
-  change_given: number | string | null;
-  notes: string | null;
-  pos_transaction_id: string | null;
-  ordered_at: string;
-  confirmed_at: string | null;
-  served_at: string | null;
-  paid_at: string | null;
-  metadata?: any;
-  created_at: string;
-  updated_at: string;
+export interface RestaurantOrderItemUI {
+  name: string;
+  quantity: number | string;
+  modifiers?: string[];
+  notes?: string;
 }
 
-export interface RestaurantOrder {
-  rawId: string;
+export interface RestaurantOrderUI {
   id: string;
-  rawId: number;
+  rawId: ApiEntityId;
   table: string;
   isTakeaway: boolean;
   items: string;
@@ -84,8 +59,13 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
   private knownOrderIds: Set<string> = new Set();
 
   // Persistent cache of order items & order-level notes
-  private orderItemsCache = new Map<number, RestaurantOrderItem[]>();
-  private orderNotesCache = new Map<number, string>();
+  private orderItemsCache = new Map<string, RestaurantOrderItem[]>();
+  private orderNotesCache = new Map<string, string>();
+
+  private orderCacheKey(id: ApiEntityId | undefined | null): string | null {
+    const path = toApiPathId(id);
+    return path || null;
+  }
 
   constructor(
     private restaurantApi: RestaurantApiService,
@@ -220,20 +200,24 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
 
           // Fetch full item details for any active orders that don't have items loaded
           const missingItemsOrders = activeOrders.filter(
-            o => o.id && (!o.items || o.items.length === 0) && !this.orderItemsCache.has(o.id)
+            o => {
+              const key = this.orderCacheKey(o.id);
+              return key && (!o.items || o.items.length === 0) && !this.orderItemsCache.has(key);
+            }
           );
 
           if (missingItemsOrders.length > 0) {
             missingItemsOrders.forEach(o => {
-              if (o.id) {
-                this.restaurantApi.getOrder(o.id).subscribe(details => {
+              const cacheKey = this.orderCacheKey(o.id);
+              if (cacheKey) {
+                this.restaurantApi.getOrder(o.id!).subscribe(details => {
                   if (details && details.items && details.items.length > 0) {
-                    this.orderItemsCache.set(o.id!, details.items);
+                    this.orderItemsCache.set(cacheKey, details.items);
                     if (details.order?.notes) {
-                      this.orderNotesCache.set(o.id!, details.order.notes);
+                      this.orderNotesCache.set(cacheKey, details.order.notes);
                     }
                     // Refresh order card in the list
-                    const idx = this.orders.findIndex(ord => ord.rawId === o.id);
+                    const idx = this.orders.findIndex(ord => String(ord.rawId) === cacheKey);
                     if (idx !== -1) {
                       const updatedOrder = {
                         ...o,
@@ -273,9 +257,10 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
       isTakeaway = false;
     }
 
-    const cachedItems = order.id ? this.orderItemsCache.get(order.id) : null;
+    const cacheKey = this.orderCacheKey(order.id);
+    const cachedItems = cacheKey ? this.orderItemsCache.get(cacheKey) : null;
     const orderItems = order.items || (order as any).order_items || cachedItems || [];
-    const orderNote = order.notes || (order.id ? this.orderNotesCache.get(order.id) : '') || '';
+    const orderNote = order.notes || (cacheKey ? this.orderNotesCache.get(cacheKey) : '') || '';
 
     const parsedItems: RestaurantOrderItemUI[] = [];
     let itemsDesc = "";
@@ -336,7 +321,7 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
 
     return {
       id: order.order_number || `ORD-${order.id}`,
-      rawId: order.id || 0,
+      rawId: order.id ?? 0,
       table: tableName,
       isTakeaway,
       items: itemsDesc,
@@ -362,56 +347,6 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
         return null;
       }
     }
-
-    if (!nextStatus) return;
-
-    const prevStatus = order.status;
-    order.isUpdating = true;
-    order.status = nextStatus;
-
-    this.restaurantService
-      .updateOrderStatus(order.rawId, nextStatus)
-      .subscribe({
-        next: () => {
-          order.isUpdating = false;
-        },
-        error: (err) => {
-          console.error(`Failed to update status for order ${order.id}:`, err);
-          order.isUpdating = false;
-          order.status = prevStatus;
-        },
-      });
-  }
-
-  revertStage(order: RestaurantOrder): void {
-    let prevStatus: OrderStatus | null = null;
-
-    if (order.status === "served") {
-      prevStatus = "ready";
-    } else if (order.status === "ready") {
-      prevStatus = "preparing";
-    } else if (order.status === "preparing") {
-      prevStatus = "pending";
-    }
-
-    if (!prevStatus) return;
-
-    const currentStatus = order.status;
-    order.isUpdating = true;
-    order.status = prevStatus;
-
-    this.restaurantService
-      .updateOrderStatus(order.rawId, prevStatus)
-      .subscribe({
-        next: () => {
-          order.isUpdating = false;
-        },
-        error: (err) => {
-          console.error(`Failed to revert status for order ${order.id}:`, err);
-          order.isUpdating = false;
-          order.status = currentStatus;
-        },
-      });
   }
 
   private extractModifierNames(raw: any): string[] {

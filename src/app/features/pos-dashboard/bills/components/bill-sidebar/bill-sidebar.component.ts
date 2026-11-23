@@ -16,6 +16,7 @@ import { CustomerInfo } from '../../../../../core/store/cart/cart.model';
 import { AddItem, SetCartId, UpdateCustomerInfo } from '../../../../../core/store/cart/cart.actions';
 import { CartState } from '../../../../../core/store/cart/cart.state';
 import { ReturnItemModel, ReturnModalComponent, ReturnProcessedResult } from '../return-modal/return-modal.component';
+import { coerceEntityId, sameEntityId } from '../../../../../core/utils/api-ids';
 
 @Component({
     selector: 'app-bill-sidebar',
@@ -91,8 +92,8 @@ export class BillSidebarComponent implements OnChanges {
                     records.forEach(r => {
                         (r.items || []).forEach(it => {
                             if (
-                                (line.line_id && it.line_id === line.line_id) ||
-                                (line.id && it.line_id === line.id) ||
+                                (line.line_id && sameEntityId(it.line_id, line.line_id)) ||
+                                (line.id && sameEntityId(it.line_id, line.id)) ||
                                 it.product_id === line.product_id
                             ) {
                                 localReturned += (it.return_quantity || 0);
@@ -348,8 +349,8 @@ export class BillSidebarComponent implements OnChanges {
         if (this.transaction.lines && event.returnResult.items) {
             this.transaction.lines.forEach(line => {
                 const returnedItem = event.returnResult.items.find(
-                    it => (line.line_id && it.line_id === line.line_id) ||
-                          (line.id && it.line_id === line.id) ||
+                    it => (line.line_id && String(it.line_id) === String(line.line_id)) ||
+                          (line.id && String(it.line_id) === String(line.id)) ||
                           it.product_id === line.product_id
                 );
                 if (returnedItem) {
@@ -401,7 +402,7 @@ export class BillSidebarComponent implements OnChanges {
         const customerId = this.transaction.customer_id || null;
 
         const customerInfo: CustomerInfo = {
-            id: customerId || Date.now(),
+            id: String(coerceEntityId(customerId, Date.now())!),
             name: customerName,
             mobileNo: customerPhone,
             avatar: 'https://i.pravatar.cc/300',
