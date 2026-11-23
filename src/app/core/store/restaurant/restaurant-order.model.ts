@@ -56,5 +56,7 @@ export interface RestaurantOrderStateModel {
   discountPercentage: number;
   customer?: CustomerInfo;
   status: string; // 'draft', 'pending', 'confirmed', 'preparing', 'settled'
+  paymentStatus?: string;
+  paidAt?: string | null;
   notes?: string;
 }

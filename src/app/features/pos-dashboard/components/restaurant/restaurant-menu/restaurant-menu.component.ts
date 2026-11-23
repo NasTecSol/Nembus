@@ -130,7 +130,12 @@ export class RestaurantMenuComponent implements OnInit, OnDestroy {
     }
 
     const currentOrder = this.store.selectSnapshot(RestaurantOrderState.selectOrder);
-    if (!currentOrder?.customer?.name) {
+    if (String(currentOrder?.paymentStatus || '').toLowerCase() === 'paid'
+      || String(currentOrder?.status || '').toLowerCase() === 'paid') {
+      this.toasty.warning('This order is already paid and awaiting service. It cannot be changed.');
+      return;
+    }
+    if (!currentOrder?.customer?.name && !currentOrder?.customer?.id) {
       this.toasty.warning(this.translate.instant('POS.TOAST.ADD_CUSTOMER_FIRST'));
       this.isCartVisible = true;
       return;
@@ -155,14 +160,24 @@ export class RestaurantMenuComponent implements OnInit, OnDestroy {
       }));
 
       this.isCartVisible = true;
-      this.toasty.success(this.translate.instant('POS.TOAST.ADDED_TO_CART', { quantity: addQty, uom: 'Item', variant: '' }));
+      this.toasty.success(this.translate.instant('POS.TOAST.ADDED_TO_CART', {
+        name: cartItem.name,
+        quantity: addQty,
+        uom: 'Item',
+        variant: ''
+      }));
       return;
     }
 
     this.store.dispatch(new AddRestaurantItem({ ...cartItem }));
 
     this.isCartVisible = true;
-    this.toasty.success(this.translate.instant('POS.TOAST.ADDED_TO_CART', { quantity: cartItem.quantity, uom: 'Item', variant: '' }));
+    this.toasty.success(this.translate.instant('POS.TOAST.ADDED_TO_CART', {
+      name: cartItem.name,
+      quantity: cartItem.quantity,
+      uom: 'Item',
+      variant: ''
+    }));
   }
 
   onItemClick(item: any): void {
