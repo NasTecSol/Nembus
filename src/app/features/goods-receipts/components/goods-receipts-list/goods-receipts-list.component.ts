@@ -110,7 +110,7 @@ export class GoodsReceiptsListComponent implements OnInit, OnDestroy {
   private searchSubject = new Subject<string>();
   private searchSub?: Subscription;
   private receiptsSub?: Subscription;
-  public referencedGrnId: number | null = null;
+  public referencedGrnId: string | null = null;
 
   constructor(
     private router: Router,
@@ -139,8 +139,7 @@ export class GoodsReceiptsListComponent implements OnInit, OnDestroy {
       } else {
         this.initSessionData();
       }
-      const referenceId = Number(params.get('grnId'));
-      this.referencedGrnId = Number.isSafeInteger(referenceId) && referenceId > 0 ? referenceId : null;
+      this.referencedGrnId = params.get('grnId') || null;
       this.activeTab = 'all';
       this.searchTerm = '';
       this.loadSuppliersAndStores();

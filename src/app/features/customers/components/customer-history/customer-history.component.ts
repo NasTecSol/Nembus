@@ -412,7 +412,7 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
     this.returns = [];
     this.loyaltyEntries = [
       {
-        id: 501,
+        id: '501',
         date: dateNow,
         type: 'EARNED',
         description: 'Loyalty balance updated',
