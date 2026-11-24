@@ -31,6 +31,13 @@ const PUBLIC_ROUTES: Routes = [
         "./features/restaurant/components/active-orders/active-orders.component"
       ).then((m) => m.ActiveOrdersComponent),
   },
+  {
+    path: "order-receipt",
+    loadComponent: () =>
+      import(
+        "./features/order-receipt/order-receipt.component"
+      ).then((m) => m.OrderReceiptComponent),
+  },
 ];
 
 export const routes: Routes = environment.pos

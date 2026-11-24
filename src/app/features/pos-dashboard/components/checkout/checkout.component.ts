@@ -21,6 +21,7 @@ import { GeideaRecoveryModalComponent } from './geidea-recovery-modal.component'
 import { GeideaPaymentService, GeideaTransactionResult } from '../../../../core/services/geidea-payment.service';
 import { HeaderService } from '../../../../core/services/header.service';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
+import { OrderQrService } from '../../../../core/services/order-qr.service';
 
 @Component({
   selector: 'app-checkout',
@@ -86,7 +87,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     private customerDisplayService: CustomerDisplayService,
     private geideaService: GeideaPaymentService,
     private headerService: HeaderService,
-    private navPermission: NavPermissionService
+    private navPermission: NavPermissionService,
+    private orderQrService: OrderQrService
   ) {}
 
   get isRefundMode(): boolean {
@@ -782,7 +784,18 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       }
 
       // Notify customer display of completed order
-      this.customerDisplayService.broadcastOrderCompleted(cartSnapshot);
+      // Generate QR code for the order receipt and pass it to the display
+      const decoded = (() => {
+        try { return JSON.parse(localStorage.getItem('decoded') ?? '{}'); } catch { return {}; }
+      })();
+      const storeName = decoded?.org_name_en || decoded?.organization_name || '';
+      const currency = localStorage.getItem('currency_code') || decoded?.currency_code || 'SAR';
+      const qrDataUrl = await this.orderQrService.generateOrderQr(cartSnapshot, {
+        paymentMethod: paymentMethod,
+        currency: currency,
+        storeName: storeName
+      });
+      this.customerDisplayService.broadcastOrderCompleted(cartSnapshot, qrDataUrl);
 
       // Clear cart state
       this.store.dispatch(new ClearCart());

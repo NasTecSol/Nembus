@@ -253,28 +253,55 @@
 
     <!-- 3. THANK YOU / ORDER COMPLETED STATE -->
     <div *ngIf="displayState === 'thankyou'" class="h-full w-full flex flex-col justify-center items-center bg-slate-950/40 backdrop-blur-md rounded-2xl border border-white/10 p-8 text-center animate-fade-in">
-      <div class="flex flex-col items-center justify-center max-w-lg mx-auto bg-slate-950/70 rounded-3xl border border-white/10 p-8 sm:p-12 text-center shadow-2xl animate-scale-up">
-        <!-- Success Ring & Checkmark -->
-        <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-teal-500/10 border-2 border-teal-500/20 flex items-center justify-center text-teal-450 mb-6 relative animate-pulse">
-          <svg class="w-10 h-10 sm:w-12 sm:h-12 text-teal-405 animate-scale-up" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-          </svg>
-        </div>
-        <h2 class="text-3xl sm:text-4xl font-black text-white mb-2 tracking-tight">{{ 'POS.CUSTOMER_DISPLAY.THANK_YOU' | translate }}</h2>
-        <p class="text-slate-350 text-base sm:text-lg mb-6 leading-relaxed">
-          {{ completedCart?.customer?.name ? ('POS.CUSTOMER_DISPLAY.THANK_YOU_SUBTEXT_NAME' | translate:{name: completedCart?.customer?.name}) : ('POS.CUSTOMER_DISPLAY.THANK_YOU_SUBTEXT' | translate) }}
-        </p>
-        
-        <!-- Tiny receipt card -->
-        <div class="w-full bg-slate-950/90 rounded-2xl p-5 border border-white/5 text-left">
-          <div class="flex justify-between items-baseline mb-2">
-            <span class="text-slate-400 font-medium text-xs uppercase tracking-wider">{{ 'POS.CUSTOMER_DISPLAY.TOTAL_AMOUNT_PAID' | translate }}</span>
-            <span class="text-xl sm:text-2xl font-bold text-teal-400">{{ completedCart?.totalAmount | currency:'SAR ':'symbol':'1.2-2' }}</span>
+      <div class="flex flex-col items-center justify-center max-w-2xl w-full mx-auto">
+
+        <!-- Main card: success + receipt summary -->
+        <div class="w-full bg-slate-950/70 rounded-3xl border border-white/10 p-8 sm:p-10 text-center shadow-2xl animate-scale-up flex gap-8 items-center">
+
+          <!-- Left: Checkmark + Thank You text -->
+          <div class="flex flex-col items-center flex-1">
+            <!-- Success Ring & Checkmark -->
+            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-teal-500/10 border-2 border-teal-500/20 flex items-center justify-center text-teal-450 mb-6 relative animate-pulse">
+              <svg class="w-10 h-10 sm:w-12 sm:h-12 text-teal-405 animate-scale-up" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <h2 class="text-3xl sm:text-4xl font-black text-white mb-2 tracking-tight">{{ 'POS.CUSTOMER_DISPLAY.THANK_YOU' | translate }}</h2>
+            <p class="text-slate-350 text-base sm:text-lg mb-6 leading-relaxed">
+              {{ completedCart?.customer?.name ? ('POS.CUSTOMER_DISPLAY.THANK_YOU_SUBTEXT_NAME' | translate:{name: completedCart?.customer?.name}) : ('POS.CUSTOMER_DISPLAY.THANK_YOU_SUBTEXT' | translate) }}
+            </p>
+
+            <!-- Tiny receipt card -->
+            <div class="w-full bg-slate-950/90 rounded-2xl p-5 border border-white/5 text-left">
+              <div class="flex justify-between items-baseline mb-2">
+                <span class="text-slate-400 font-medium text-xs uppercase tracking-wider">{{ 'POS.CUSTOMER_DISPLAY.TOTAL_AMOUNT_PAID' | translate }}</span>
+                <span class="text-xl sm:text-2xl font-bold text-teal-400">{{ completedCart?.totalAmount | currency:'SAR ':'symbol':'1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between text-xs text-slate-500 pt-2.5 border-t border-white/5">
+                <span>{{ 'POS.CUSTOMER_DISPLAY.ORDER_REFERENCE' | translate }}</span>
+                <span class="font-mono">#{{ completedCart?.orderId ? (completedCart?.orderId | slice:0:8) : 'NasPOS-REF' }}</span>
+              </div>
+            </div>
           </div>
-          <div class="flex justify-between text-xs text-slate-500 pt-2.5 border-t border-white/5">
-            <span>{{ 'POS.CUSTOMER_DISPLAY.ORDER_REFERENCE' | translate }}</span>
-            <span class="font-mono">#{{ completedCart?.orderId ? (completedCart?.orderId | slice:0:8) : 'NasPOS-REF' }}</span>
+
+          <!-- Right: QR Code (only shown when available) -->
+          <div *ngIf="orderQrDataUrl" class="flex flex-col items-center gap-3 shrink-0">
+            <!-- QR image -->
+            <div class="bg-slate-50 p-3 rounded-2xl shadow-xl border border-white/10">
+              <img [src]="orderQrDataUrl" alt="Order QR Code" class="w-40 h-40 sm:w-48 sm:h-48 block" />
+            </div>
+            <!-- Call-to-action label -->
+            <div class="text-center">
+              <p class="text-teal-400 font-bold text-sm flex items-center gap-1.5 justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m0 0l-6-6m6 6l6-6"/>
+                </svg>
+                Scan for order details
+              </p>
+              <p class="text-slate-500 text-xs mt-0.5">Use your phone camera</p>
+            </div>
           </div>
+
         </div>
       </div>
     </div>

@@ -18,6 +18,7 @@ export class CustomerDisplayComponent implements OnInit, OnDestroy {
   // Dynamic display states
   public displayState: 'welcome' | 'cart' | 'thankyou' = 'welcome';
   public completedCart: CartStateModel | null = null;
+  public orderQrDataUrl: string | null = null;
   private thankyouTimeout: any = null;
   public terminalName = '';
   public storeName = '';
@@ -76,17 +77,19 @@ export class CustomerDisplayComponent implements OnInit, OnDestroy {
 
           this.displayState = 'thankyou';
           this.completedCart = event.data.payload;
+          this.orderQrDataUrl = event.data.qrDataUrl ?? null;
           console.log('📢 CustomerDisplay received order completion:', this.completedCart);
 
-          // Reset display state back to welcome screen after 6 seconds
+          // Reset display state back to welcome screen after 15 seconds (extra time to scan QR)
           this.thankyouTimeout = setTimeout(() => {
             this.ngZone.run(() => {
               this.displayState = 'welcome';
               this.cart = null;
               this.completedCart = null;
+              this.orderQrDataUrl = null;
               this.isInitialLoad = true; // reset flag on clear
             });
-          }, 6000);
+          }, 15000);
 
         } else if (event.data.type === 'CART_UPDATE') {
           // Ignore incoming cart updates while we are showing the completed order thank-you screen

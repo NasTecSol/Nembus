@@ -100,12 +100,15 @@ export class CustomerDisplayService {
 
   /**
    * Broadcasts that the order has been completed successfully.
+   * @param cart  The completed cart snapshot.
+   * @param qrDataUrl  Optional QR code data-URL to display on the customer screen.
    */
-  broadcastOrderCompleted(cart: CartStateModel): void {
+  broadcastOrderCompleted(cart: CartStateModel, qrDataUrl?: string | null): void {
     try {
       this.channel.postMessage({
         type: 'ORDER_COMPLETED',
-        payload: cart
+        payload: cart,
+        qrDataUrl: qrDataUrl ?? null
       });
     } catch (e) {
       console.error('CustomerDisplayService: Failed to broadcast order completed', e);

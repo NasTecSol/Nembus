@@ -33,6 +33,11 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "order-receipt.html",
+                "input": "src",
+                "output": "/"
               }
             ],
             "styles": [
@@ -111,6 +116,11 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "order-receipt.html",
+                "input": "src",
+                "output": "/"
               }
             ],
             "styles": [
