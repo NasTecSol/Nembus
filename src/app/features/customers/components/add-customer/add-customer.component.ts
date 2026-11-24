@@ -46,7 +46,7 @@ const DEFAULT_FORM_STATE = {
   name:               '',
   outstanding_balance: '0.00',
   phone:              '',
-  price_list_id:      null as number | null,
+  price_list_id:      null as string | null,
   tax_id:             '',
 };
 
@@ -100,8 +100,8 @@ export class AddCustomerComponent implements OnInit {
     delete this.errors.customerType;
   }
 
-  onPriceListChange(id: number | null): void {
-    this.price_list_id = id ? Number(id) : null;
+  onPriceListChange(id: string | null): void {
+    this.price_list_id = id || null;
     const match = this.priceLists.find(pl => pl.id === this.price_list_id);
     this.selectedPriceListName = match ? match.name : '';
   }
