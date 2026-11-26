@@ -76,6 +76,11 @@ export interface ReceiptTemplate {
   updated_at: string;
 }
 
+export interface EffectiveStoreReceiptTemplate {
+  source: string;
+  template: ReceiptTemplate | null;
+}
+
 // Matches the envelope your API returns
 export interface ApiResponse<T> {
   statusCode: number;
@@ -149,6 +154,27 @@ export class OrganizationService {
         headers: this.getHeaders(),
       })
       .pipe(map(response => response.data ?? []));
+  }
+
+  /** Get the default receipt template assigned to a store. */
+  getStoreDefaultReceiptTemplate(storeId: number): Observable<EffectiveStoreReceiptTemplate> {
+    return this.http
+      .get<ApiResponse<EffectiveStoreReceiptTemplate>>(`${environment.baseUrl}/api/stores/${storeId}/receipt-template-default`, {
+        headers: this.getHeaders(),
+      })
+      .pipe(map(response => response?.data ?? { source: "unknown", template: null }));
+  }
+
+  setOrganizationDefaultReceiptTemplate(organizationId: number, templateId: number): Observable<unknown> {
+    return this.http.put(`${this.apiUrl}/${organizationId}/receipt-template-default`, { template_id: templateId }, {
+      headers: this.getHeaders(),
+    });
+  }
+
+  setStoreDefaultReceiptTemplate(storeId: number, templateId: number): Observable<unknown> {
+    return this.http.put(`${environment.baseUrl}/api/stores/${storeId}/receipt-template-default`, { template_id: templateId }, {
+      headers: this.getHeaders(),
+    });
   }
 
   /**
