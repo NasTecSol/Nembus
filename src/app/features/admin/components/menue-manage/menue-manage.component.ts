@@ -1,9 +1,12 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { EMPTY, Subject, Subscription } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import { environment } from '../../../../../environments/environment';
 import { TranslateModule } from "@ngx-translate/core";
+import { PermissionService } from '../../../../core/services/permission.service';
 export interface Menu {
   id: number;
   module_id: number;
@@ -36,7 +39,7 @@ export interface Permission {
   name: string;
   code: string;
   description: string;
-  metadata: any;
+  metadata?: any;
   created_at: string;
 }
 
@@ -87,7 +90,7 @@ export interface CreateSubmenuPayload {
   templateUrl: './menue-manage.component.html',
   styleUrl: './menue-manage.component.scss'
 })
-export class MenueManageComponent implements OnInit {
+export class MenueManageComponent implements OnInit, OnDestroy {
 
   apiUrl = environment.baseUrl;
 
@@ -110,9 +113,12 @@ export class MenueManageComponent implements OnInit {
 
   // ── Permissions state ────────────────────────────────────────────────────
   allPermissions: Permission[] = [];
+  searchedPermissions: Permission[] | null = null;
   permissionsLoading = false;
   permissionsError = '';
   permissionSearch = '';
+  private permissionSearchSubject = new Subject<string>();
+  private permissionSearchSub?: Subscription;
 
   // Saving state
   isSaving = false;
@@ -228,12 +234,58 @@ export class MenueManageComponent implements OnInit {
     filter: 'M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z',
   };
 
-  constructor(private http: HttpClient) { }
+  constructor(
+    private http: HttpClient,
+    private permissionService: PermissionService
+  ) { }
 
   ngOnInit(): void {
     this.fetchMenus();
     this.fetchModules();
     this.fetchPermissions();
+    this.setupPermissionSearch();
+  }
+
+  ngOnDestroy(): void {
+    this.permissionSearchSub?.unsubscribe();
+  }
+
+  private setupPermissionSearch(): void {
+    this.permissionSearchSub = this.permissionSearchSubject.pipe(
+      debounceTime(300),
+      distinctUntilChanged(),
+      switchMap((term) => {
+        const trimmed = term.trim();
+        if (!trimmed) {
+          this.searchedPermissions = null;
+          this.permissionsLoading = false;
+          this.permissionsError = '';
+          return EMPTY;
+        }
+        this.permissionsLoading = true;
+        this.permissionsError = '';
+        return this.permissionService.searchPermissions(trimmed).pipe(
+          catchError((err) => {
+            this.permissionsError = 'Failed to search permissions.';
+            this.permissionsLoading = false;
+            console.error('Permissions search error:', err);
+            return EMPTY;
+          })
+        );
+      })
+    ).subscribe((items) => {
+      this.searchedPermissions = (items || []).sort((a, b) => a.name.localeCompare(b.name));
+      this.permissionsLoading = false;
+    });
+  }
+
+  onPermissionSearchChange(): void {
+    if (!this.permissionSearch.trim()) {
+      this.searchedPermissions = null;
+      this.permissionsLoading = false;
+      this.permissionsError = '';
+    }
+    this.permissionSearchSubject.next(this.permissionSearch);
   }
 
   // ── Fetch all permissions from API ────────────────────────────────────────
@@ -257,11 +309,10 @@ export class MenueManageComponent implements OnInit {
 
   /** Permissions filtered by the search box inside the card */
   get filteredPermissions(): Permission[] {
-    const q = this.permissionSearch.toLowerCase().trim();
-    if (!q) return this.allPermissions;
-    return this.allPermissions.filter(
-      p => p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)
-    );
+    if (!this.permissionSearch.trim()) {
+      return this.allPermissions;
+    }
+    return this.searchedPermissions ?? [];
   }
 
   isPermissionSelected(id: number): boolean {
@@ -559,6 +610,7 @@ export class MenueManageComponent implements OnInit {
   openTypeSelector(): void {
     this.form = this.emptyForm();
     this.permissionSearch = '';
+    this.searchedPermissions = null;
     this.saveError = '';
     this.saveSuccess = false;
     this.currentView = 'add-menu';
@@ -573,6 +625,7 @@ export class MenueManageComponent implements OnInit {
     this.saveError = '';
     this.saveSuccess = false;
     this.permissionSearch = '';
+    this.searchedPermissions = null;
 
     // Extract existing permission IDs from menu/submenu if present
     let selectedIds: number[] = [];
@@ -616,6 +669,7 @@ export class MenueManageComponent implements OnInit {
     this.editingMenu = null;
     this.form = this.emptyForm();
     this.permissionSearch = '';
+    this.searchedPermissions = null;
     this.saveError = '';
     this.saveSuccess = false;
     this.isSaving = false;

@@ -11,10 +11,11 @@ import { EmployeesComponent } from '../employees/employees.component';
 import { UserStoresComponent } from '../user-stores/user-stores.component';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Subject } from 'rxjs';
-import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { debounceTime, distinctUntilChanged, map } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { environment } from '../../../../../environments/environment';
 import { UserSelectionService } from '../../../../core/services/user-selection.service';
+import { StoreService } from '../../../../core/services/store.service';
 
 interface User {
   id: number;
@@ -59,7 +60,10 @@ export class UserListComponent implements OnInit {
     private router: Router,
     private http: HttpClient,
     private userSelectionService: UserSelectionService,
+    private storeService: StoreService,
   ) {}
+
+  public selectedStoreId: number | null = null;
 
   public searchQuery: string = '';
   public isSearching: boolean = false;
@@ -118,8 +122,29 @@ export class UserListComponent implements OnInit {
     this.checkPermissions();
     this.setVisibleFormTabs();
     this.fetchRoles();
-    this.fetchUsers();
+    this.initStoreSubscription();
     this.initSearchSubscription();
+  }
+
+  private initStoreSubscription(): void {
+    this.storeService.storeData$
+      .pipe(
+        map((store) => {
+          if (store?.id) {
+            return Number(store.id);
+          }
+          const storedId = Number(localStorage.getItem('store_id'));
+          return Number.isFinite(storedId) && storedId > 0 ? storedId : null;
+        }),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((storeId) => {
+        this.selectedStoreId = storeId;
+        if (this.selectedRoleId === 'ALL' && !this.searchQuery.trim()) {
+          this.fetchUsers();
+        }
+      });
   }
 
   private initSearchSubscription(): void {
@@ -353,17 +378,26 @@ export class UserListComponent implements OnInit {
   }
 
   fetchUsers(): void {
-    this.http.get<any>(`${this.baseUrl}/api/users`).subscribe({
+    const url = this.selectedStoreId
+      ? `${this.baseUrl}/api/users/store/${this.selectedStoreId}`
+      : `${this.baseUrl}/api/users`;
+
+    this.http.get<any>(url, { headers: this.getHeaders() }).subscribe({
       next: (response) => {
-        this.users = response.data;
+        this.users = Array.isArray(response) ? response : (response?.data ?? []);
         this.selectedUser = this.users.length ? this.users[0] : null;
 
         if (this.selectedUser) {
           this.selectUser(this.selectedUser);
+        } else {
+          this.userSelectionService.setSelectedUser(null as any);
+          this.setVisibleFormTabs('ALL');
         }
       },
       error: (error) => {
         console.error('Error fetching users:', error);
+        this.users = [];
+        this.selectedUser = null;
       },
     });
   }
