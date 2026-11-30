@@ -223,14 +223,14 @@ func TestUUIDBackfillAndUpgradePaths(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 		defer cancel()
 
-		posM1Path := filepath.Join(posMigrationsDir, "20261121120000_m1_uuid_push_entities.sql")
-		posM1SQL, err := os.ReadFile(posM1Path)
+		posInitialPath := filepath.Join(posMigrationsDir, "20260918111505_initial_schema.sql")
+		_, posM1SQL, err := loadInitialMigrationSections(posInitialPath)
 		if err != nil {
-			t.Fatalf("read POS M1 UUID migration %s: %v", posM1Path, err)
+			t.Fatalf("read POS initial migration sections %s: %v", posInitialPath, err)
 		}
-		posM1SQLText := stripGooseUpSQL(string(posM1SQL))
+		posM1SQLText := stripGooseUpSQL(posM1SQL)
 		if strings.TrimSpace(posM1SQLText) == "" {
-			t.Fatalf("POS M1 UUID migration file empty: %s", posM1Path)
+			t.Fatalf("POS M1 UUID section empty in %s", posInitialPath)
 		}
 
 		dbURL, pool := createDisposableDB(t, ctx, baseURL, "pathc")
