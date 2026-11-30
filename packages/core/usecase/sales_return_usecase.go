@@ -209,8 +209,13 @@ func (uc *SalesReturnUseCase) ProcessSalesReturn(ctx context.Context, in Process
 		}
 		createdReturnLines = append(createdReturnLines, createdLine)
 
-		// F2.3: Restock inventory when ReturnToStock is true and condition is good or empty
-		isGoodCondition := l.Condition == "" || strings.ToLower(l.Condition) == "good"
+		// Condition determines the inventory disposition. Good items return to
+		// sellable stock; every other condition is recorded as damaged/waste.
+		condition := strings.ToLower(strings.TrimSpace(l.Condition))
+		if condition == "" {
+			condition = "good"
+		}
+		isGoodCondition := condition == "good"
 		if l.ReturnToStock && isGoodCondition {
 			_, adjErr := uc.repo.AdjustInventoryStockByProductAndStore(ctx, repository.AdjustInventoryStockByProductAndStoreParams{
 				ProductID:         l.ProductID,
@@ -271,6 +276,54 @@ func (uc *SalesReturnUseCase) ProcessSalesReturn(ctx context.Context, in Process
 			})
 			if movErr != nil {
 				fmt.Printf("Warning: failed to create stock movement on return: %v\n", movErr)
+			}
+		} else if !isGoodCondition {
+			// There is no separate damaged quantity column in inventory_stock.
+			// Track non-resalable returned items through the existing waste ledger.
+			unitCost := uPrice
+			if l.CostPrice != "" {
+				if parsedCost, err := uc.repo.ParseNumeric(ctx, l.CostPrice); err == nil && parsedCost.Valid {
+					unitCost = parsedCost
+				}
+			} else if prod, pErr := uc.repo.GetProduct(ctx, l.ProductID); pErr == nil && prod.CostPrice.Valid {
+				unitCost = prod.CostPrice
+			}
+			totalCost := refAmount
+			var costVal, qtyVal float64
+			if cV, err := unitCost.Value(); err == nil && cV != nil {
+				if s, ok := cV.(string); ok {
+					costVal, _ = strconv.ParseFloat(s, 64)
+				}
+			}
+			if qV, err := qty.Value(); err == nil && qV != nil {
+				if s, ok := qV.(string); ok {
+					qtyVal, _ = strconv.ParseFloat(s, 64)
+				}
+			}
+			if costVal >= 0 && qtyVal > 0 {
+				if parsedTotal, err := uc.repo.ParseNumeric(ctx, fmt.Sprintf("%.2f", costVal*qtyVal)); err == nil && parsedTotal.Valid {
+					totalCost = parsedTotal
+				}
+			}
+			reason := fmt.Sprintf("Customer Return - Condition: %s. Reason: %s", condition, in.ReturnReason)
+			metadata, _ := json.Marshal(map[string]string{
+				"return_id":      salesReturn.ID.String(),
+				"return_line_id": createdLine.ID.String(),
+				"condition":      condition,
+			})
+			_, wasteErr := uc.repo.CreateWasteLog(ctx, repository.CreateWasteLogParams{
+				StoreID:     in.StoreID,
+				ProductID:   pgtype.Int4{Int32: l.ProductID, Valid: true},
+				WasteSource: "register",
+				Quantity:    qty,
+				UnitCost:    unitCost,
+				TotalCost:   totalCost,
+				Reason:      pgtype.Text{String: reason, Valid: true},
+				WastedAt:    pgtype.Timestamp{Time: time.Now(), Valid: true},
+				Metadata:    metadata,
+			})
+			if wasteErr != nil {
+				fmt.Printf("Warning: failed to record damaged returned stock: %v\n", wasteErr)
 			}
 		}
 	}
