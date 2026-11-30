@@ -8627,7 +8627,7 @@ WHERE reference_type IN ('pos_transaction', 'pos_transactions')
 ALTER TABLE public.sync_inbox
     ALTER COLUMN entity_id TYPE text
     USING CASE
-        WHEN entity_id = '' THEN entity_id
+        WHEN entity_id::text = '' THEN entity_id::text
         WHEN entity_type IN (
             'user_biometric_templates', 'cashier_sessions', 'stock_movements',
             'stock_counts', 'stock_count_lines', 'customers',
@@ -8643,7 +8643,7 @@ ALTER TABLE public.sync_inbox
 ALTER TABLE public.change_log
     ALTER COLUMN entity_id TYPE text
     USING CASE
-        WHEN entity_id = '' THEN entity_id
+        WHEN entity_id::text = '' THEN entity_id::text
         WHEN entity_type IN (
             'user_biometric_templates', 'cashier_sessions', 'stock_movements',
             'stock_counts', 'stock_count_lines', 'customers',
