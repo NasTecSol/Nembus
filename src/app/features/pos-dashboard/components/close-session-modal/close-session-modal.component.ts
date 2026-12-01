@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { CashierSession, CashierSessionService } from '../../../../core/services/cashier-session.service';
+import { PosTransactionService } from '../../../../core/services/pos-transaction.service';
 import { ToastrService } from 'ngx-toastr';
 import { formatLocalDateTime, calculateDuration } from '../../../../core/utils/date-time.utils';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -737,6 +738,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
 
   constructor(
     private sessionService: CashierSessionService,
+    private posTransactionService: PosTransactionService,
     private toasty: ToastrService,
     private navPermission: NavPermissionService,
     private http: HttpClient,
@@ -882,8 +884,9 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
       // Calculate variance
       const variance = this.getVariance();
       
-      // Get denomination metadata if cashier entered currency count
-      const metadata = this.getDenominationMetadata();
+      // Preserve denomination metadata and attach a snapshot of the orders
+      // belonging to this session before the session is closed.
+      const metadata = await this.getCloseMetadata(session);
       
       // Close session with all data
       await this.sessionService.closeSession(
@@ -910,6 +913,65 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
     } finally {
       this.isLoading = false;
     }
+  }
+
+  private async getCloseMetadata(session: CashierSession): Promise<Record<string, any>> {
+    const metadata: Record<string, any> = { ...(this.getDenominationMetadata() || {}) };
+    try {
+      const cashierId = Number(session.cashier_id) || this.sessionService.getCashierId() || 0;
+      const pageSize = 50;
+      const transactions: any[] = [];
+      let page = 1;
+      while (page <= 1000) {
+        const result = await this.posTransactionService.getTransactionsByCashierSessionPage(
+          cashierId,
+          page,
+          pageSize,
+          session.id
+        );
+        transactions.push(...result.transactions);
+        if (!result.hasNext && result.transactions.length < pageSize) break;
+        if (result.total !== undefined && transactions.length >= result.total) break;
+        if (result.transactions.length === 0) break;
+        page++;
+      }
+
+      const orders = await Promise.all(transactions.map(async transaction => {
+        const payments = Array.isArray(transaction.payments) && transaction.payments.length
+          ? transaction.payments
+          : await this.posTransactionService.getTransactionPayments(transaction.id);
+        const paymentMethods = [...new Set((payments || [])
+          .map((payment: any) => String(payment.payment_method || '').trim())
+          .filter(Boolean))];
+        if (paymentMethods.length === 0 && transaction.payment_method) {
+          paymentMethods.push(String(transaction.payment_method));
+        }
+        return {
+          order_id: transaction.id,
+          order_number: transaction.transaction_number,
+          status: transaction.status,
+          total_amount: Number(transaction.total_amount || 0),
+          payment_methods: paymentMethods,
+          items: (transaction.lines || []).map((line: any) => ({
+            product_id: line.product_id,
+            product_name: line.product_name,
+            quantity: Number(line.quantity || 0),
+            unit_id: line.uom_id ?? null,
+            unit_price: Number(line.unit_price || 0),
+            line_total: Number(line.line_total ?? line.subtotal ?? 0)
+          }))
+        };
+      }));
+
+      metadata['total_orders'] = orders.length;
+      metadata['orders'] = orders;
+    } catch (error) {
+      // Order details are supplemental; a lookup issue must not block session close.
+      console.warn('Could not add order details to cashier session metadata:', error);
+      metadata['total_orders'] = 0;
+      metadata['orders'] = [];
+    }
+    return metadata;
   }
 
   async fetchSessionSummary(sessionId: string): Promise<void> {

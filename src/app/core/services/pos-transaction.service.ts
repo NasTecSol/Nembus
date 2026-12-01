@@ -175,16 +175,18 @@ export class PosTransactionService {
   async getTransactionsByCashierSessionPage(
     cashierId: number,
     page: number = 1,
-    requestedLimit: number = 50
+    requestedLimit: number = 50,
+    cashierSessionId?: string
   ): Promise<PosTransactionPage> {
     const limit = Math.min(50, Math.max(1, Math.floor(requestedLimit) || 50));
     const safePage = Math.max(1, Math.floor(page) || 1);
     const params = new URLSearchParams({
-      cashier_id: String(cashierId),
       page: String(safePage),
       limit: String(limit),
       offset: String((safePage - 1) * limit)
     });
+    if (cashierId > 0) params.set('cashier_id', String(cashierId));
+    if (cashierSessionId) params.set('cashier_session_id', cashierSessionId);
     const url = `${this.apiUrl}/api/pos/transactions/by-cashier-session?${params.toString()}`;
 
     try {
