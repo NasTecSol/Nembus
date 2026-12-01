@@ -4,7 +4,13 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
+    "start:pos": "ng serve --configuration pos",
+    "start:cloud": "ng serve --configuration cloud",
     "build": "ng build",
+    "build:pos": "ng build --configuration pos-production",
+    "build:pos:dev": "ng build --configuration pos-development",
+    "build:cloud": "ng build --configuration cloud-production",
+    "build:cloud:dev": "ng build --configuration cloud-development",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:zatca-setup": "ng test --watch=false --browsers=ChromeHeadless --builder-mode=application --ts-config=tsconfig.zatca-check.json --include=src/app/features/auth/components/setup/setup.component.spec.ts --include=src/app/core/services/zatca.service.spec.ts",

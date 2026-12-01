@@ -234,13 +234,6 @@ export class SubmenuManageComponent implements OnInit, OnDestroy {
     this.form.route_path = selectedMenu?.route_path ?? '';
   }
 
-  onParentMenuChange(menuId: number | null): void {
-    if (this.currentView !== 'add') return;
-
-    const selectedMenu = this.parentMenus.find(menu => menu.id === menuId);
-    this.form.route_path = selectedMenu?.route_path ?? '';
-  }
-
   emptyForm() {
     return {
       name: '',

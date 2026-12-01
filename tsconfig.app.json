@@ -7,7 +7,9 @@
     "types": []
   },
   "files": [
-    "src/main.ts"
+    "src/main.ts",
+    "src/main.pos.ts",
+    "src/main.cloud.ts"
   ],
   "include": [
     "src/**/*.d.ts"

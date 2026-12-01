@@ -249,7 +249,7 @@ export class TransactionListComponent implements OnInit, OnDestroy {
         (t.customer_name && t.customer_name.toLowerCase().includes(keyword)) ||
         (t.cashier_name && t.cashier_name.toLowerCase().includes(keyword)) ||
         (t.cashier_code && t.cashier_code.toLowerCase().includes(keyword)) ||
-        (t.sales_order_id && t.sales_order_id.toLowerCase().includes(keyword)) ||
+        (t.sales_order_id && String(t.sales_order_id).toLowerCase().includes(keyword)) ||
         (t.payment_method && t.payment_method.toLowerCase().includes(keyword))
       );
     }

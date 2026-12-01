@@ -1,5 +1,6 @@
 import { Routes } from "@angular/router";
 import { environment } from "../../../environments/environment";
+import { isPosMode } from "../../../environments/environment.model";
 import { SignInComponent } from "./components/sign-in/sign-in";
 import { PosSignInComponent } from "./components/sign-in/pos-sign-in";
 import { PosSignInNembusComponent } from "./components/sign-in/pos-sign-in-nembus";
@@ -13,7 +14,7 @@ export const Auth_ROUTES: Routes = [
   },
   {
     path: "login",
-    component: environment.pos
+    component: isPosMode(environment)
       ? (environment.localdev ? PosSignInNembusComponent : PosSignInComponent)
       : SignInComponent,
     canActivate: [AuthRedirectGuard],

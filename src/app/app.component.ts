@@ -5,6 +5,7 @@ import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
 import { DeviceConfigService } from './core/services/device-config.service';
 import { filter } from 'rxjs/operators';
 import { environment } from '../environments/environment';
+import { isPosMode } from '../environments/environment.model';
 import { TranslateService } from '@ngx-translate/core';
 
 import { AuthService } from './core/services/auth.service';
@@ -35,12 +36,13 @@ export class AppComponent implements OnInit {
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe((event: any) => {
         const url = event.urlAfterRedirects || event.url || '';
+        const isPos = isPosMode(environment);
         const isBackoffice = url.includes('/backoffice');
         const root = document.documentElement;
         root.classList.remove('pos-theme', 'bofc-theme');
-        root.classList.add(isBackoffice ? 'bofc-theme' : (environment.pos ? 'pos-theme' : 'bofc-theme'));
-        root.setAttribute('data-app-mode', isBackoffice ? 'bofc' : (environment.pos ? 'pos' : 'bofc'));
-        if (isBackoffice || !environment.pos) {
+        root.classList.add(isBackoffice ? 'bofc-theme' : (isPos ? 'pos-theme' : 'bofc-theme'));
+        root.setAttribute('data-app-mode', isBackoffice ? 'bofc' : (isPos ? 'pos' : 'bofc'));
+        if (isBackoffice || !isPos) {
           this.bofcLayout.initDocumentClass();
         }
       });
@@ -93,7 +95,7 @@ export class AppComponent implements OnInit {
             }
           } else {
             console.log('Backend ready — clearing stale session & navigating to login...');
-            if (environment.pos) {
+            if (isPosMode(environment)) {
               this.authService.logout();
               this.cashierSessionService.clearSession();
             }
@@ -103,7 +105,7 @@ export class AppComponent implements OnInit {
           console.log('Navigating to setup...');
           await this.router.navigate(['/auth/setup']);
         }
-      } else if (environment.pos) {
+      } else if (isPosMode(environment)) {
         // Web mode fallback
         if (this.authService.isLoggedIn()) {
           console.log('User already logged in in POS mode — preserving session.');

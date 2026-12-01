@@ -53,10 +53,11 @@
           },
           "configurations": {
             "production": {
+              "browser": "src/main.pos.ts",
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",
-                  "with": "src/environments/environment.prod.ts"
+                  "with": "src/environments/environment.pos.prod.ts"
                 }
               ],
               "budgets": [
@@ -74,10 +75,87 @@
               "outputHashing": "all"
             },
             "development": {
+              "browser": "src/main.pos.ts",
               "fileReplacements": [
                 {
-                  "replace": "src/environments/environment.prod.ts",
-                  "with": "src/environments/environment.ts"
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.pos.ts"
+                }
+              ],
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            },
+            "pos-production": {
+              "browser": "src/main.pos.ts",
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.pos.prod.ts"
+                }
+              ],
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "2MB",
+                  "maximumError": "5MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "40kB",
+                  "maximumError": "80kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
+            "pos-development": {
+              "browser": "src/main.pos.ts",
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.pos.ts"
+                }
+              ],
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            },
+            "cloud-production": {
+              "browser": "src/main.cloud.ts",
+              "outputPath": {
+                "base": "dist/cloud",
+                "browser": ""
+              },
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.cloud.prod.ts"
+                }
+              ],
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "2MB",
+                  "maximumError": "5MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "40kB",
+                  "maximumError": "80kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
+            "cloud-development": {
+              "browser": "src/main.cloud.ts",
+              "outputPath": {
+                "base": "dist/cloud",
+                "browser": ""
+              },
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.cloud.ts"
                 }
               ],
               "optimization": false,
@@ -95,6 +173,18 @@
             },
             "development": {
               "buildTarget": "backoffice-frontend:build:development"
+            },
+            "pos": {
+              "buildTarget": "backoffice-frontend:build:pos-development"
+            },
+            "pos-production": {
+              "buildTarget": "backoffice-frontend:build:pos-production"
+            },
+            "cloud": {
+              "buildTarget": "backoffice-frontend:build:cloud-development"
+            },
+            "cloud-production": {
+              "buildTarget": "backoffice-frontend:build:cloud-production"
             }
           },
           "defaultConfiguration": "development"

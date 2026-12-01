@@ -4,6 +4,7 @@ import { PosSignInComponent } from "./components/sign-in/pos-sign-in";
 import { PosSignInNembusComponent } from "./components/sign-in/pos-sign-in-nembus";
 import { AuthRedirectGuard } from "./guards/auth-redirect.guard";
 import { environment } from "../../../environments/environment";
+import { isPosMode } from "../../../environments/environment.model";
 
 export const AUTH_ROUTES: Routes = [
   {
@@ -13,7 +14,7 @@ export const AUTH_ROUTES: Routes = [
   },
   {
     path: "login",
-    component: environment.pos
+    component: isPosMode(environment)
       ? (environment.localdev ? PosSignInNembusComponent : PosSignInComponent)
       : SignInComponent,
      canActivate: [AuthRedirectGuard], 
