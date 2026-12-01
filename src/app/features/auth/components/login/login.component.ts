@@ -1,4 +1,4 @@
-import { Component, OnInit } from "@angular/core";
+import { Component, OnInit, inject } from "@angular/core";
 import { Router } from "@angular/router";
 import { AuthService } from "../../../../core/services/auth.service";
 import { FormsModule } from "@angular/forms";
@@ -8,6 +8,7 @@ import { ToastyService } from "../../../../core/services/toasty.service";
 import { HttpClient } from '@angular/common/http';
 import { jwtDecode } from 'jwt-decode';
 import { environment } from "../../../../../environments/environment";
+import { AppCapabilitiesService } from "../../../../core/config/app-capabilities";
 
 @Component({
   selector: 'app-login',
@@ -17,6 +18,7 @@ import { environment } from "../../../../../environments/environment";
   // styleUrl: './login.component.scss'
 })
 export class LoginComponent implements OnInit {
+  private readonly capabilities = inject(AppCapabilitiesService);
   public email = "";
   public password = "";
   public errorMsg = "";
@@ -69,8 +71,7 @@ export class LoginComponent implements OnInit {
             console.log('Navigation response:', navRes);
             sessionStorage.setItem('UI-navigations', JSON.stringify(navRes));
             this.toasty.success('Login is successful');
-            const backofficeUrl = environment.pos ? '/backoffice/dashboard' : '/dashboard';
-            this.router.navigateByUrl(backofficeUrl);
+            this.router.navigateByUrl(this.capabilities.backofficeRoute('/dashboard'));
           },
           error: (navErr) => {
             console.error('Navigation API failed:', navErr);

@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterModule } from '@angular/router';
@@ -9,7 +9,7 @@ import { StoreService, StoreData } from '../../../../../core/services/store.serv
 import { AuthService } from '../../../../../core/services/auth.service';
 import { InvoiceService, CreateInvoicePayload, InvoiceLinePayload } from '../../../../../core/services/invoice.service';
 import { ToastyService } from '../../../../../core/services/toasty.service';
-import { environment } from '../../../../../../environments/environment';
+import { AppCapabilitiesService } from '../../../../../core/config/app-capabilities';
 
 export interface InvoiceLineItem {
   id: string;
@@ -34,6 +34,7 @@ export interface InvoiceLineItem {
   styleUrl: './create-invoice.component.scss'
 })
 export class CreateInvoiceComponent implements OnInit, OnDestroy {
+  private readonly capabilities = inject(AppCapabilitiesService);
   submenuId = 141;
   submenuName = 'Create Invoice';
   submenuCode = 'invoice_create';
@@ -258,8 +259,7 @@ export class CreateInvoiceComponent implements OnInit, OnDestroy {
   }
 
   public navigateBack(): void {
-    const listRoute = environment.pos ? '/backoffice/pos/invoices/list' : '/pos/invoices/list';
-    this.router.navigate([listRoute]);
+    this.router.navigate([this.capabilities.backofficeRoute('/pos/invoices/list')]);
   }
 
   // Submit Invoice

@@ -1,11 +1,12 @@
 import { CommonModule } from "@angular/common";
 import { HttpClient } from "@angular/common/http";
-import { Component, OnInit, ViewChild, ElementRef } from "@angular/core";
+import { Component, OnInit, ViewChild, ElementRef, inject } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { jwtDecode } from "jwt-decode";
 import { firstValueFrom } from "rxjs";
 import { environment } from "../../../../../environments/environment";
+import { AppCapabilitiesService } from "../../../../core/config/app-capabilities";
 import { StoreService } from "../../../../core/services/store.service";
 import { ToastyService } from "../../../../core/services/toasty.service";
 import { TranslateModule, TranslateService } from "@ngx-translate/core";
@@ -23,6 +24,7 @@ import { BiometricScannerService } from "../../../../core/services/biometric-sca
   imports: [FormsModule, CommonModule, TranslateModule],
 })
 export class PosSignInNembusComponent implements OnInit {
+  private readonly capabilities = inject(AppCapabilitiesService);
   @ViewChild('adminEmailInput') adminEmailInputRef?: ElementRef<HTMLInputElement>;
 
   public email = "";
@@ -150,7 +152,7 @@ export class PosSignInNembusComponent implements OnInit {
   }
 
   private navigateToBackoffice(): void {
-    const backofficeUrl = environment.pos ? "/backoffice/dashboard" : "/dashboard";
+    const backofficeUrl = this.capabilities.backofficeRoute("/dashboard");
     this.router.navigateByUrl(backofficeUrl);
   }
 
@@ -823,7 +825,7 @@ export class PosSignInNembusComponent implements OnInit {
         }
         localStorage.removeItem("cashier_mode");
         localStorage.removeItem("cashier_id");
-        if (!environment.pos) {
+        if (!this.capabilities.isPos) {
           localStorage.removeItem("store_id");
           localStorage.removeItem("terminal_id");
           localStorage.removeItem("store_data");

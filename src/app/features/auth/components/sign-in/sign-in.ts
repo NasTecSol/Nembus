@@ -1,4 +1,4 @@
-import { Component, OnInit } from "@angular/core";
+import { Component, OnInit, inject } from "@angular/core";
 import { Router } from "@angular/router";
 import { AuthService } from "../../../../core/services/auth.service";
 import { FormsModule } from "@angular/forms";
@@ -10,6 +10,7 @@ import { jwtDecode } from 'jwt-decode';
 import { environment } from "../../../../../environments/environment";
 import { TenantService, Tenant } from "../../../../core/services/tenant.service";
 import { BiometricScannerService } from "../../../../core/services/biometric-scanner.service";
+import { AppCapabilitiesService } from "../../../../core/config/app-capabilities";
 
 @Component({
   selector: "app-auth",
@@ -18,6 +19,7 @@ import { BiometricScannerService } from "../../../../core/services/biometric-sca
   imports: [FormsModule, CommonModule, TranslateModule],
 })
 export class SignInComponent implements OnInit {
+  private readonly capabilities = inject(AppCapabilitiesService);
   public email = "";
   public password = "";
   public errorMsg = "";
@@ -143,8 +145,7 @@ export class SignInComponent implements OnInit {
             sessionStorage.setItem('UI-navigations', JSON.stringify(navRes));
             this.toasty.success('Login is successful');
             this.isLoggingIn = false;
-            const backofficeUrl = environment.pos ? '/backoffice/dashboard' : '/dashboard';
-            this.router.navigateByUrl(backofficeUrl);
+            this.router.navigateByUrl(this.capabilities.backofficeRoute('/dashboard'));
           },
           error: (navErr) => {
             console.error('Navigation API failed:', navErr);
@@ -200,7 +201,7 @@ export class SignInComponent implements OnInit {
       });
       sessionStorage.setItem('UI-navigations', JSON.stringify(navRes));
       this.toasty.success('Fingerprint sign-in successful');
-      await this.router.navigateByUrl(environment.pos ? '/backoffice/dashboard' : '/dashboard');
+      await this.router.navigateByUrl(this.capabilities.backofficeRoute('/dashboard'));
     } catch (err: any) {
       this.errorMsg = err?.error?.message || err?.message || 'Fingerprint sign-in failed.';
       this.toasty.error(this.errorMsg);

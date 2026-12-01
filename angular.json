@@ -123,7 +123,7 @@
             "cloud-production": {
               "browser": "src/main.cloud.ts",
               "outputPath": {
-                "base": "dist/cloud",
+                "base": "dist-cloud",
                 "browser": ""
               },
               "fileReplacements": [
@@ -149,7 +149,7 @@
             "cloud-development": {
               "browser": "src/main.cloud.ts",
               "outputPath": {
-                "base": "dist/cloud",
+                "base": "dist-cloud",
                 "browser": ""
               },
               "fileReplacements": [

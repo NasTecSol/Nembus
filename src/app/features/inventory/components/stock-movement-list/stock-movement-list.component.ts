@@ -1,9 +1,10 @@
-import { Component, OnInit, OnDestroy, ElementRef, HostListener } from '@angular/core';
+import { Component, OnInit, OnDestroy, ElementRef, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
+import { AppCapabilitiesService } from '../../../../core/config/app-capabilities';
 import { AuthService } from '../../../../core/services/auth.service';
 import { Subscription } from 'rxjs';
 import { RouterLink } from '@angular/router';
@@ -170,6 +171,7 @@ export interface KpiSummary {
   styleUrls: ['./stock-movement-list.component.scss']
 })
 export class StockMovementListComponent implements OnInit, OnDestroy {
+  private readonly capabilities = inject(AppCapabilitiesService);
   private readonly baseUrl = environment.baseUrl;
   private movementsSubscription?: Subscription;
 
@@ -1596,11 +1598,11 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
 
     switch ((movement.reference_type || '').trim().toLowerCase()) {
       case 'invoice':
-        return environment.pos ? '/backoffice/pos/invoices/list' : '/pos/invoices/list';
+        return this.capabilities.backofficeRoute('/pos/invoices/list');
       case 'goods_receipt_note':
       case 'goods_receipt':
       case 'grn':
-        return environment.pos ? '/backoffice/goods-receipts/list' : '/goods-receipts/list';
+        return this.capabilities.backofficeRoute('/goods-receipts/list');
       default:
         return null;
     }

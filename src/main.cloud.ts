@@ -1,6 +1,6 @@
 import { bootstrapApplication } from '@angular/platform-browser';
 import { cloudAppConfig } from './app/app.config.cloud';
-import { AppComponent } from './app/app.component';
+import { CloudAppComponent } from './app/shells/cloud/cloud-app.component';
 
 const root = document.documentElement;
 root.classList.remove('pos-theme', 'bofc-theme');
@@ -10,5 +10,5 @@ const modern = shellLayout === 'modern';
 root.classList.add(modern ? 'bofc-layout-modern' : 'bofc-layout-legacy');
 root.setAttribute('data-app-mode', 'bofc');
 
-bootstrapApplication(AppComponent, cloudAppConfig)
+bootstrapApplication(CloudAppComponent, cloudAppConfig)
   .catch((err) => console.error(err));

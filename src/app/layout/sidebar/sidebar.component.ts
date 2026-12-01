@@ -1,10 +1,10 @@
 import { CommonModule } from "@angular/common";
-import { Component, OnInit } from "@angular/core";
+import { Component, OnInit, inject } from "@angular/core";
 import { Router, RouterLink, RouterLinkActive, NavigationEnd } from "@angular/router";
 import { TranslateModule, TranslateService } from "@ngx-translate/core";
 import { AuthService } from "../../core/services/auth.service";
 import { filter } from "rxjs/operators";
-import { environment } from "../../../environments/environment";
+import { AppCapabilitiesService } from "../../core/config/app-capabilities";
 
 interface MenuItem {
   id: string;
@@ -63,6 +63,7 @@ interface NavigationResponse {
   templateUrl: "./sidebar.component.html",
 })
 export class SidebarComponent implements OnInit {
+  private readonly capabilities = inject(AppCapabilitiesService);
   public menuItems: MenuItem[] = [];
 
   // Hover/floating submenu properties
@@ -261,10 +262,8 @@ export class SidebarComponent implements OnInit {
 
         if (accessibleSubmenus.length > 0) {
           menuItem.children = accessibleSubmenus.map(submenu => {
-            let path = submenu.submenu_route || '';
-            if (environment.pos && path && !path.startsWith('/backoffice')) {
-              path = `/backoffice${path}`;
-            }
+            const rawPath = submenu.submenu_route || '';
+            const path = rawPath ? this.capabilities.backofficeRoute(rawPath) : '';
             return {
               id: submenu.submenu_code,
               name: submenu.submenu_name,
@@ -273,11 +272,8 @@ export class SidebarComponent implements OnInit {
             };
           });
         } else {
-          let path = menu.menu_route || '';
-          if (environment.pos && path && !path.startsWith('/backoffice')) {
-            path = `/backoffice${path}`;
-          }
-          menuItem.path = path;
+          const rawPath = menu.menu_route || '';
+          menuItem.path = rawPath ? this.capabilities.backofficeRoute(rawPath) : '';
         }
 
         transformedItems.push(menuItem);

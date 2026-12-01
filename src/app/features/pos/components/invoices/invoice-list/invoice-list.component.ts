@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink, RouterModule } from '@angular/router';
@@ -9,7 +9,7 @@ import { StoreService, StoreData } from '../../../../../core/services/store.serv
 import { PosTransactionService, PosTransaction, PosTransactionLine } from '../../../../../core/services/pos-transaction.service';
 import { InvoiceService, PaginatedInvoicesResponse } from '../../../../../core/services/invoice.service';
 import { ToastyService } from '../../../../../core/services/toasty.service';
-import { environment } from '../../../../../../environments/environment';
+import { AppCapabilitiesService } from '../../../../../core/config/app-capabilities';
 
 export interface InvoiceRecord {
   id: number | string;
@@ -44,6 +44,7 @@ export interface InvoiceRecord {
   styleUrl: './invoice-list.component.scss'
 })
 export class InvoiceListComponent implements OnInit, OnDestroy {
+  private readonly capabilities = inject(AppCapabilitiesService);
   submenuId = 140;
   submenuName = 'Invoice List';
   submenuCode = 'invc_list';
@@ -410,8 +411,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   }
 
   public navigateToCreate(): void {
-    const createRoute = environment.pos ? '/backoffice/pos/invoices/create' : '/pos/invoices/create';
-    this.router.navigate([createRoute]);
+    this.router.navigate([this.capabilities.backofficeRoute('/pos/invoices/create')]);
   }
 
   public printInvoice(inv: InvoiceRecord | null = this.selectedInvoice): void {

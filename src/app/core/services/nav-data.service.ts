@@ -1,6 +1,6 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { environment } from '../../../environments/environment';
+import { AppCapabilitiesService } from '../config/app-capabilities';
 
 export interface NavSubmenuItem {
   id: string;
@@ -61,6 +61,7 @@ interface NavigationModule {
 
 @Injectable({ providedIn: 'root' })
 export class NavDataService {
+  private readonly capabilities = inject(AppCapabilitiesService);
   private modulesCache: NavModuleItem[] | null = null;
   private readonly iconMap: Record<string, string> = {
     dashboard: 'fas fa-tachometer-alt',
@@ -353,9 +354,6 @@ export class NavDataService {
   private normalizePath(path: string): string {
     const cleaned = this.cleanRoutePath(path);
     if (!cleaned) return '';
-    if (environment.pos && !cleaned.startsWith('/backoffice')) {
-      return `/backoffice${cleaned}`;
-    }
-    return cleaned;
+    return this.capabilities.backofficeRoute(cleaned);
   }
 }

@@ -1,10 +1,11 @@
-import { Injectable } from '@angular/core';
-import { environment } from '../../../environments/environment';
+import { Injectable, inject } from '@angular/core';
+import { AppCapabilitiesService } from '../config/app-capabilities';
 
 @Injectable({
   providedIn: 'root',
 })
 export class AuthService {
+  private readonly capabilities = inject(AppCapabilitiesService);
   private readonly mockEmail = 'test@gmail.com';
   private readonly mockPassword = '123456';
 
@@ -69,7 +70,7 @@ export class AuthService {
     localStorage.removeItem('cashier_drawer_amount');
 
     // Store & terminal metadata
-    if (!environment.pos) {
+    if (!this.capabilities.isPos) {
       localStorage.removeItem('store_id');
       localStorage.removeItem('store_data');
       localStorage.removeItem('terminal_id');
