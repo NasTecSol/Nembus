@@ -1,4 +1,4 @@
-<section class="animate-fade-in">
+<section *ngIf="!selectedSession" class="animate-fade-in">
   <div class="container px-3 py-1">
     <!-- Header -->
     <div class="mb-3 flex items-center justify-between">
@@ -181,124 +181,114 @@
   </div>
 </section>
 
-<!-- Session Details Modal -->
-<div *ngIf="selectedSession" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
-  <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-gray-100">
-    <!-- Header -->
-    <div class="p-6 border-b border-gray-100 flex items-center justify-between bg-slate-50">
-      <div>
-        <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
-          <i class="fas fa-receipt text-gray-400"></i>
-          <span translate>CASHIERS.DETAILS</span>
-        </h3>
-        <p class="text-xs text-gray-400 mt-1">
-          {{ selectedSession.sessionNumber }} &bull; {{ selectedSession.cashierCode }}
-        </p>
-      </div>
-      <button 
-        (click)="closeDetails()" 
-        class="text-gray-400 hover:text-gray-600 p-2 hover:bg-gray-100 rounded-lg transition-colors"
-      >
-        <i class="fas fa-times"></i>
-      </button>
-    </div>
-
-    <!-- Body -->
-    <div class="p-6 space-y-5 text-sm text-gray-700 max-h-[70vh] overflow-y-auto">
-      <!-- Status and orders count -->
-      <div class="grid grid-cols-2 gap-4">
-        <div class="p-4 bg-slate-50 rounded-xl border border-slate-100">
-          <span class="text-gray-400 text-xs font-bold uppercase tracking-wider block mb-1">Status</span>
-          <span 
-            class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold uppercase"
-            [ngClass]="{
-              'bg-emerald-100 text-emerald-800': selectedSession.status === 'open',
-              'bg-gray-100 text-gray-700': selectedSession.status === 'closed'
-            }"
-          >
-            {{ selectedSession.status }}
-          </span>
-        </div>
-        <div class="p-4 bg-slate-50 rounded-xl border border-slate-100">
-          <span class="text-gray-400 text-xs font-bold uppercase tracking-wider block mb-1">Transaction Count</span>
-          <span class="text-base font-bold text-gray-800">{{ selectedSession.transactionCount }} Orders</span>
+<!-- Full-screen session details -->
+<section *ngIf="selectedSession as session" class="min-h-screen animate-fade-in bg-slate-50 px-4 py-5 sm:px-6 lg:px-8 xl:px-10">
+  <div class="w-full">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <button type="button" (click)="closeDetails()" class="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:bg-slate-100" aria-label="Back to session history">
+          <i class="fas fa-arrow-left"></i>
+        </button>
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Session details</p>
+          <h1 class="text-xl font-extrabold text-slate-900 sm:text-2xl">{{ session.sessionNumber }}</h1>
+          <p class="mt-0.5 text-sm text-slate-500">{{ session.cashierCode }} <span *ngIf="session.username">· {{ session.username }}</span></p>
         </div>
       </div>
-
-      <!-- Time parameters -->
-      <div class="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-2.5">
-        <div class="flex justify-between">
-          <span class="text-gray-500">Opened At:</span>
-          <span class="font-semibold text-gray-900">{{ formatDateTimeFull(selectedSession.openedAt) }}</span>
-        </div>
-        <div class="flex justify-between" *ngIf="selectedSession.closedAt">
-          <span class="text-gray-500">Closed At:</span>
-          <span class="font-semibold text-gray-900">{{ formatDateTimeFull(selectedSession.closedAt) }}</span>
-        </div>
-      </div>
-
-      <!-- Financial breakdown -->
-      <div class="space-y-2">
-        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Financial Summary</h4>
-        <div class="divide-y divide-gray-100 border border-gray-150 rounded-xl overflow-hidden bg-white">
-          <div class="flex justify-between p-3.5">
-            <span class="text-gray-600">Opening Balance:</span>
-            <span class="font-mono font-semibold text-gray-950">SAR {{ selectedSession.openingBalance | number:'1.2-2' }}</span>
-          </div>
-          <div class="flex justify-between p-3.5">
-            <span class="text-gray-600">Sales Revenue:</span>
-            <span class="font-mono font-semibold text-sky-600">SAR {{ selectedSession.totalSales | number:'1.2-2' }}</span>
-          </div>
-          <div class="flex justify-between p-3.5 bg-slate-50/50">
-            <span class="text-gray-800 font-bold">Expected Balance:</span>
-            <span class="font-mono font-bold text-gray-900">SAR {{ selectedSession.expectedBalance | number:'1.2-2' }}</span>
-          </div>
-          <div class="flex justify-between p-3.5" *ngIf="selectedSession.closingBalance !== null">
-            <span class="text-gray-600">Actual Closing Balance:</span>
-            <span class="font-mono font-semibold text-gray-950">SAR {{ selectedSession.closingBalance | number:'1.2-2' }}</span>
-          </div>
-          <div class="flex justify-between p-3.5 bg-slate-50/50" *ngIf="selectedSession.variance !== null">
-            <span class="text-gray-800 font-bold">Variance:</span>
-            <span 
-              class="font-mono font-bold"
-              [ngClass]="{
-                'text-gray-800': selectedSession.variance === 0,
-                'text-green-600': selectedSession.variance > 0,
-                'text-rose-600': selectedSession.variance < 0
-              }"
-            >
-              SAR {{ selectedSession.variance | number:'1.2-2' }}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Notes -->
-      <div *ngIf="selectedSession.closingNote" class="space-y-1.5">
-        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Closing Notes</h4>
-        <div class="p-3 bg-amber-50/50 border border-amber-100 rounded-xl text-xs text-amber-800 italic">
-          {{ selectedSession.closingNote }}
-        </div>
+      <div class="flex items-center gap-2">
+        <span class="rounded-full px-3 py-1 text-xs font-bold uppercase" [ngClass]="session.status === 'open' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'">{{ session.status }}</span>
+        <button type="button" (click)="generateZReport(session)" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700">
+          <i class="fas fa-file-invoice-dollar"></i><span translate>CASHIERS.GENERATE_Z_REPORT</span>
+        </button>
       </div>
     </div>
 
-    <!-- Footer -->
-    <div class="p-6 border-t border-gray-100 bg-slate-50 flex items-center justify-between">
-      <button 
-        (click)="generateZReport(selectedSession)" 
-        class="btn-submit bg-primary text-white hover:bg-primary/90 flex items-center gap-2 text-xs font-semibold px-4 py-2 rounded-lg"
-        type="button"
-      >
-        <i class="fas fa-file-invoice-dollar"></i>
-        <span translate>CASHIERS.GENERATE_Z_REPORT</span>
-      </button>
-      <button 
-        (click)="closeDetails()" 
-        class="btn-submit border border-gray-300 text-gray-700 bg-white"
-        type="button"
-      >
-        <span translate>COMMON.CANCEL</span>
-      </button>
+    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-12 xl:gap-6">
+      <div class="space-y-5 xl:col-span-8">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Shift duration</p>
+            <div class="mt-3 space-y-2 text-sm"><div class="flex justify-between gap-4"><span class="text-slate-500">Opened</span><b class="text-right text-slate-800">{{ formatDateTimeFull(session.openedAt) }}</b></div><div *ngIf="session.closedAt" class="flex justify-between gap-4"><span class="text-slate-500">Closed</span><b class="text-right text-slate-800">{{ formatDateTimeFull(session.closedAt) }}</b></div></div>
+          </div>
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Transactions</p>
+            <p class="mt-2 text-3xl font-extrabold text-slate-900">{{ session.transactionCount }}</p><p class="text-sm text-slate-500">Orders in this shift</p>
+          </div>
+        </div>
+
+        <section *ngIf="denominationRows.length" class="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-5 shadow-sm sm:p-6">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div><h2 class="flex items-center gap-2 text-lg font-bold text-slate-800"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white"><i class="fas fa-coins"></i></span>Cash counted</h2><p class="mt-1 pl-11 text-sm text-slate-500">Closing drawer by note and coin</p></div>
+            <div class="text-right"><div class="text-2xl font-extrabold text-emerald-800">{{ sessionCurrency }} {{ countedCashTotal | number:'1.2-2' }}</div><div class="text-xs font-semibold uppercase tracking-wide text-emerald-700">{{ denominationPieceCount }} pieces counted</div></div>
+          </div>
+          <div class="mt-5 flex max-w-md gap-1 rounded-xl bg-white/80 p-1 ring-1 ring-emerald-100" role="group" aria-label="Filter denominations">
+            <button type="button" (click)="denominationFilter = 'all'" [attr.aria-pressed]="denominationFilter === 'all'" class="flex-1 rounded-lg px-3 py-2 text-xs font-bold transition-all" [ngClass]="denominationFilter === 'all' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500 hover:bg-emerald-50'">All</button>
+            <button type="button" (click)="denominationFilter = 'note'" [attr.aria-pressed]="denominationFilter === 'note'" class="flex-1 rounded-lg px-3 py-2 text-xs font-bold transition-all" [ngClass]="denominationFilter === 'note' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500 hover:bg-emerald-50'">Notes</button>
+            <button type="button" (click)="denominationFilter = 'coin'" [attr.aria-pressed]="denominationFilter === 'coin'" class="flex-1 rounded-lg px-3 py-2 text-xs font-bold transition-all" [ngClass]="denominationFilter === 'coin' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500 hover:bg-emerald-50'">Coins</button>
+          </div>
+          <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div *ngFor="let denomination of filteredDenominations" class="group flex items-center gap-2.5 rounded-xl border border-white bg-white/90 p-2.5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md">
+              <div *ngIf="denomination.type === 'note'; else coinVisual" class="relative flex h-16 w-[4.75rem] shrink-0 items-center justify-center overflow-hidden rounded-lg border border-emerald-300 bg-gradient-to-br from-emerald-100 via-lime-50 to-emerald-200 text-emerald-900 shadow-inner">
+                <span class="absolute -left-4 -top-5 h-16 w-16 rounded-full border border-emerald-500/20"></span>
+                <span class="absolute -bottom-7 -right-3 h-20 w-20 rounded-full border border-emerald-500/20"></span>
+                <span class="absolute inset-1.5 rounded-lg border border-emerald-700/20"></span>
+                <span class="absolute left-2 top-1.5 text-[8px] font-bold tracking-widest text-emerald-800/60">{{ sessionCurrency }}</span>
+                <span class="relative text-xl font-black tracking-tight drop-shadow-sm">{{ denomination.denomination | number:'1.0-2' }}</span>
+                <i class="fas fa-leaf absolute bottom-1.5 right-2 text-[10px] text-emerald-700/40"></i>
+              </div>
+              <ng-template #coinVisual>
+                <div class="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-[3px] border-amber-400 bg-gradient-to-br from-amber-100 via-yellow-200 to-amber-500 text-amber-950 shadow-md">
+                  <span class="absolute inset-1 rounded-full border border-amber-700/40"></span>
+                  <span class="absolute inset-2 rounded-full border border-amber-700/20"></span>
+                  <span class="relative text-sm font-black tracking-tight">{{ denomination.denomination | number:'1.0-2' }}</span>
+                </div>
+              </ng-template>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{{ denomination.type === 'note' ? 'Banknote' : 'Coin' }}</span><span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800"><i class="fas fa-layer-group text-[10px]"></i>× {{ denomination.count }}</span></div>
+                <div class="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5"><span class="text-xs text-slate-400">Subtotal</span><span class="font-mono text-sm font-extrabold text-slate-800">{{ sessionCurrency }} {{ denomination.subtotal | number:'1.2-2' }}</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <div *ngIf="!denominationRows.length" class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500"><i class="fas fa-coins mb-2 block text-2xl text-slate-300"></i>No cash denomination breakdown was recorded for this session.</div>
+
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+            <div><h2 class="text-lg font-bold text-slate-800">Orders in this session</h2><p class="mt-0.5 text-sm text-slate-500">{{ sessionOrders.length }} orders · item and payment details</p></div>
+            <div class="rounded-xl bg-sky-50 px-4 py-2 text-right"><div class="text-[10px] font-bold uppercase tracking-wider text-sky-600">Sales total</div><div class="font-mono text-lg font-extrabold text-sky-800">{{ sessionCurrency }} {{ session.totalSales | number:'1.2-2' }}</div></div>
+          </div>
+          <div *ngIf="sessionOrders.length; else noSessionOrders" class="divide-y divide-slate-100">
+            <article *ngFor="let order of sessionOrders; let orderIndex = index" class="p-5 transition hover:bg-slate-50/70 sm:px-6">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="flex items-start gap-3">
+                  <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sm font-extrabold text-sky-700">{{ orderIndex + 1 }}</span>
+                  <div><h3 class="font-bold text-slate-800">{{ order.order_number || ('Order ' + (orderIndex + 1)) }}</h3><div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500"><span class="rounded-full bg-emerald-50 px-2 py-0.5 font-semibold capitalize text-emerald-700">{{ order.status || 'completed' }}</span><span *ngIf="order.payment_methods?.length" class="inline-flex items-center gap-1"><i class="fas fa-credit-card text-slate-400"></i>{{ order.payment_methods.join(', ') }}</span></div></div>
+                </div>
+                <div class="text-right"><div class="font-mono text-lg font-extrabold text-slate-900">{{ sessionCurrency }} {{ (order.total_amount || 0) | number:'1.2-2' }}</div><div class="text-xs text-slate-400">{{ order.items?.length || 0 }} items</div></div>
+              </div>
+              <div *ngIf="order.items?.length" class="mt-4 overflow-hidden rounded-xl border border-slate-100">
+                <div *ngFor="let item of order.items" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-slate-100 px-4 py-3 last:border-b-0">
+                  <div class="min-w-0 flex-1"><div class="break-words font-semibold text-slate-700">{{ item.product_name || ('Product #' + item.product_id) }}</div><div class="mt-0.5 text-xs text-slate-400">{{ sessionCurrency }} {{ (item.unit_price || 0) | number:'1.2-2' }} × {{ item.quantity || 0 }}<span *ngIf="item.unit_id"> · {{ getUnitName(item.unit_id) }}</span></div></div>
+                  <div class="font-mono text-sm font-bold text-slate-800">{{ sessionCurrency }} {{ (item.line_total || 0) | number:'1.2-2' }}</div>
+                </div>
+              </div>
+            </article>
+          </div>
+          <ng-template #noSessionOrders><div class="px-6 py-10 text-center"><i class="fas fa-receipt mb-2 text-2xl text-slate-300"></i><p class="text-sm font-medium text-slate-500">No order details were recorded for this session.</p></div></ng-template>
+        </section>
+        <div *ngIf="session.closingNote" class="rounded-2xl border border-amber-200 bg-amber-50 p-5"><h2 class="text-xs font-bold uppercase tracking-wider text-amber-700">Closing notes</h2><p class="mt-2 text-sm text-amber-900">{{ session.closingNote }}</p></div>
+      </div>
+
+      <aside class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:sticky xl:top-6 xl:col-span-4 sm:p-6">
+        <h2 class="text-lg font-bold text-slate-800">Financial summary</h2><p class="mt-1 text-sm text-slate-500">Session reconciliation in {{ sessionCurrency }}</p>
+        <div class="mt-5 divide-y divide-slate-100">
+          <div class="flex justify-between gap-4 py-4"><span class="text-slate-500">Opening balance</span><b class="font-mono text-slate-800">{{ sessionCurrency }} {{ session.openingBalance | number:'1.2-2' }}</b></div>
+          <div class="flex justify-between gap-4 py-4"><span class="text-slate-500">Sales revenue</span><b class="font-mono text-sky-600">{{ sessionCurrency }} {{ session.totalSales | number:'1.2-2' }}</b></div>
+          <div class="flex justify-between gap-4 py-4"><span class="font-semibold text-slate-800">Expected balance</span><b class="font-mono font-bold text-slate-900">{{ sessionCurrency }} {{ session.expectedBalance | number:'1.2-2' }}</b></div>
+          <div *ngIf="session.closingBalance !== null" class="flex justify-between gap-4 py-4"><span class="text-slate-500">Actual closing balance</span><b class="font-mono text-slate-800">{{ sessionCurrency }} {{ session.closingBalance | number:'1.2-2' }}</b></div>
+          <div *ngIf="session.variance !== null" class="flex justify-between gap-4 py-4"><span class="font-semibold text-slate-800">Variance</span><b class="font-mono font-bold" [ngClass]="session.variance === 0 ? 'text-slate-700' : session.variance > 0 ? 'text-green-600' : 'text-rose-600'">{{ sessionCurrency }} {{ session.variance | number:'1.2-2' }}</b></div>
+        </div>
+      </aside>
     </div>
   </div>
-</div>
+</section>
