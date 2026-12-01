@@ -349,13 +349,13 @@
           <table class="w-full min-w-[860px] table-fixed border-collapse">
             <thead class="border-b border-[#eaecf0] bg-[#f9fafb]">
               <tr class="text-[10px] uppercase tracking-[0.06em] text-[#98a2b3]">
-                <th class="w-[8%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_ID' | translate }}</th>
+                <th class="w-[13%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_ID' | translate }}</th>
                 <th class="w-[17%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_TYPE' | translate }}</th>
-                <th class="w-[18%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_REFERENCE' | translate }}</th>
-                <th class="w-[20%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_STORE_ROUTE' | translate }}</th>
-                <th class="w-[14%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_QUANTITY' | translate }}</th>
+                <th class="w-[17%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_REFERENCE' | translate }}</th>
+                <th class="w-[19%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_STORE_ROUTE' | translate }}</th>
+                <th class="w-[13%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_QUANTITY' | translate }}</th>
                 <th class="w-[13%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_DATETIME' | translate }}</th>
-                <th class="w-[10%] px-2 py-3 text-center font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_ACTION' | translate }}</th>
+                <th class="w-[8%] px-2 py-3 text-center font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_ACTION' | translate }}</th>
               </tr>
             </thead>
             <tbody *ngFor="let dateGroup of movementDateGroups; trackBy: trackMovementDate" class="divide-y divide-[#eaecf0]">
@@ -378,14 +378,16 @@
                 class="cursor-pointer text-xs text-[#344054] transition-all hover:bg-[#f0f9ff]/70 group">
 
                 <!-- ID -->
-                <td class="px-4 py-3 align-middle whitespace-nowrap">
-                  <span class="font-mono text-xs font-semibold text-[#101828] group-hover:text-[var(--color-selectedobj)] transition-colors">
+                <td class="px-4 py-3 align-middle overflow-hidden">
+                  <span
+                    class="block truncate font-mono text-xs font-semibold text-[#101828] group-hover:text-[var(--color-selectedobj)] transition-colors"
+                    [title]="'#' + row.id">
                     #{{ row.id }}
                   </span>
                 </td>
 
                 <!-- Movement Type Badge -->
-                <td class="px-4 py-3 align-middle whitespace-nowrap">
+                <td class="px-4 py-3 align-middle whitespace-nowrap overflow-hidden">
                   <!-- Purchase / In / Purchase Receipt -->
                   <span *ngIf="row.movement_type === 'PURCHASE' || row.movement_type === 'PURCHASE_RECEIPT' || row.movement_type === 'IN'" class="inline-flex items-center gap-1 rounded-full bg-[#ecfdf3] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#027a48]">
                     <i class="fa fa-arrow-down text-[8px]"></i> {{ getMovementTypeLabel(row.movement_type) }}

@@ -29,33 +29,6 @@
       </p>
     </div>
   </header>
-  <nav
-    *ngIf="!selected"
-    class="workspace-tabs"
-    [attr.aria-label]="'APPROVALS.APPROVAL_SCREENS' | approvalTranslate"
-  >
-    <a
-      [routerLink]="['../approvals']"
-      [class.selected]="view === 'pending'"
-      [attr.aria-current]="view === 'pending' ? 'page' : null"
-      ><i class="fas fa-clock" aria-hidden="true"></i>
-      {{ "APPROVALS.PENDING_APPROVAL" | approvalTranslate }}</a
-    >
-    <a
-      [routerLink]="['../requests']"
-      [class.selected]="view === 'requests'"
-      [attr.aria-current]="view === 'requests' ? 'page' : null"
-      ><i class="fas fa-file-alt" aria-hidden="true"></i>
-      {{ "APPROVALS.MY_REQUESTS" | approvalTranslate }}</a
-    >
-    <a
-      [routerLink]="['../history']"
-      [class.selected]="view === 'history'"
-      [attr.aria-current]="view === 'history' ? 'page' : null"
-      ><i class="fas fa-history" aria-hidden="true"></i>
-      {{ "APPROVALS.APPROVAL_HISTORY" | approvalTranslate }}</a
-    >
-  </nav>
   <div class="preview-banner" *ngIf="isPreview && !loading">
     <i class="fas fa-info-circle" aria-hidden="true"></i
     ><span

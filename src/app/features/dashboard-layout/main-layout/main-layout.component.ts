@@ -6,6 +6,7 @@ import { BofcLayoutService } from '../../../core/services/bofc-layout.service';
 import { HeaderComponent } from '../../../layout/header/header.component';
 import { HeaderLegacyComponent } from '../../../layout/header/header-legacy.component';
 import { SidebarComponent } from '../../../layout/sidebar/sidebar.component';
+import { SubmenuTabsComponent } from '../../../layout/submenu-tabs/submenu-tabs.component';
 
 @Component({
   selector: 'app-main-layout',
@@ -14,6 +15,7 @@ import { SidebarComponent } from '../../../layout/sidebar/sidebar.component';
     HeaderComponent,
     HeaderLegacyComponent,
     SidebarComponent,
+    SubmenuTabsComponent,
     RouterOutlet,
   ],
   templateUrl: './main-layout.component.html',

@@ -15,7 +15,6 @@ import {
 import { AuthService } from '../../../../core/services/auth.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import {
   ApprovalPreviewService,
   ApprovalRequest,
@@ -42,7 +41,7 @@ function toUtcIso(value: string | null | undefined): string {
 @Component({
   selector: 'app-approval-workspace',
   standalone: true,
-  imports: [ApprovalTranslatePipe, CommonModule, FormsModule, RouterLink],
+  imports: [ApprovalTranslatePipe, CommonModule, FormsModule],
   templateUrl: './approval-workspace.component.html',
   styleUrl: './approval-workspace.component.scss',
 })
