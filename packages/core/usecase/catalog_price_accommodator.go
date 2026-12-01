@@ -65,6 +65,14 @@ func (a *CatalogPriceAccommodator) Accommodate(ctx context.Context, repo *reposi
 		if err != nil {
 			return fmt.Errorf("failed updating product price: %w", err)
 		}
+		// Refresh or derive pack/alternate UoM prices for this (product, price_list) after
+		// an approved base price change, without overwriting explicit sap_itm9 or manual rows.
+		if err := repo.DeriveUoMProductPricesForProductPriceList(ctx, repository.DeriveUoMProductPricesForProductPriceListParams{
+			ProductID:   payload.ProductID,
+			PriceListID: payload.PriceListID,
+		}); err != nil {
+			return fmt.Errorf("failed deriving UoM product prices: %w", err)
+		}
 	}
 
 	// 2. If NewCostPrice is supplied and >= 0, update products.cost_price

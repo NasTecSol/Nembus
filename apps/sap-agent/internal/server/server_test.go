@@ -59,6 +59,32 @@ func TestBuildPipeConfigUsesConfiguredStoreID(t *testing.T) {
 	}
 }
 
+func TestBuildPipeConfigUsesConfiguredDefaultPriceList(t *testing.T) {
+	cfgPath := filepath.Join(t.TempDir(), "agent_config.json")
+	cfg, err := config.LoadConfig(cfgPath)
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+
+	s := &Server{}
+	cfg.DefaultPriceListNum = 3
+	if err := config.SaveConfig(cfg); err != nil {
+		t.Fatalf("SaveConfig: %v", err)
+	}
+	if got := s.buildPipeConfig().NembusPriceListID; got != 3 {
+		t.Fatalf("configured DefaultPriceListNum: got %d want 3", got)
+	}
+
+	cfg.DefaultPriceListNum = 0
+	if err := config.SaveConfig(cfg); err != nil {
+		t.Fatalf("SaveConfig: %v", err)
+	}
+	t.Setenv("NEMBUS_PRICE_LIST_ID", "5")
+	if got := s.buildPipeConfig().NembusPriceListID; got != 5 {
+		t.Fatalf("env fallback NembusPriceListID: got %d want 5", got)
+	}
+}
+
 func TestBuildPipeConfigUsesConfiguredDefaultCustomer(t *testing.T) {
 	cfgPath := filepath.Join(t.TempDir(), "agent_config.json")
 	cfg, err := config.LoadConfig(cfgPath)

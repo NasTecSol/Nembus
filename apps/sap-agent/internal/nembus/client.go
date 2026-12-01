@@ -247,15 +247,31 @@ func (c *Client) UpsertProduct(ctx context.Context, sku, name, foreignName strin
 	return id, err
 }
 
-func (c *Client) UpsertBarcode(ctx context.Context, productID int32, barcode string, isPrimary bool) error {
+func (c *Client) ResolvePriceListIDByCode(ctx context.Context, code string) (int32, error) {
+	var id int32
+	err := c.pool.QueryRow(ctx, `SELECT id FROM price_lists WHERE code = $1 LIMIT 1`, code).Scan(&id)
+	return id, err
+}
+
+func (c *Client) UpsertBarcode(ctx context.Context, productID int32, barcode string, uomID *int32, isPrimary bool) error {
+	if isPrimary {
+		_, _ = c.pool.Exec(ctx, `
+			UPDATE product_barcodes
+			SET is_primary = false,
+			    updated_at = CURRENT_TIMESTAMP
+			WHERE product_id = $1 AND barcode <> $2 AND is_primary = true
+		`, productID, barcode)
+	}
 	query := `
-		INSERT INTO product_barcodes (product_id, barcode, is_primary)
-		VALUES ($1, $2, $3)
+		INSERT INTO product_barcodes (product_id, uom_id, barcode, is_primary)
+		VALUES ($1, COALESCE($2, (SELECT base_uom_id FROM products WHERE id = $1)), $3, $4)
 		ON CONFLICT (barcode) DO UPDATE
 		SET product_id = EXCLUDED.product_id,
-		    is_primary = EXCLUDED.is_primary
+		    uom_id = COALESCE(EXCLUDED.uom_id, product_barcodes.uom_id),
+		    is_primary = EXCLUDED.is_primary,
+		    updated_at = CURRENT_TIMESTAMP
 	`
-	_, err := c.pool.Exec(ctx, query, productID, barcode, isPrimary)
+	_, err := c.pool.Exec(ctx, query, productID, uomID, barcode, isPrimary)
 	return err
 }
 
