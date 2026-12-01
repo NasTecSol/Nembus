@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"github.com/NasTecSol/nembus-sap/mappings"
 	"github.com/NasTecSol/nembus-sap/schema"
@@ -48,6 +49,14 @@ func (e *UOMExtractor) ExtractUOMs(ctx context.Context) ([]mappings.CanonicalUOM
 	return uoms, nil
 }
 
+func isMissingSAPObjectError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "invalid object name")
+}
+
 // ExtractUOMGroups extracts UoM groups and their hierarchical conversion definitions from OUGP & UGP1.
 func (e *UOMExtractor) ExtractUOMGroups(ctx context.Context) ([]mappings.CanonicalUOMGroup, error) {
 	if e.mssql == nil || e.mssql.DB == nil {
@@ -56,8 +65,12 @@ func (e *UOMExtractor) ExtractUOMGroups(ctx context.Context) ([]mappings.Canonic
 
 	rows, err := e.mssql.DB.QueryContext(ctx, schema.QueryUOMGroups)
 	if err != nil {
-		// OUGP / UGP1 tables might not exist in older SAP installs
-		return []mappings.CanonicalUOMGroup{}, nil
+		// Only tolerate genuinely absent OUGP/UGP1 tables on legacy SAP installs;
+		// real DB/permission/network errors must fail the step loudly.
+		if isMissingSAPObjectError(err) {
+			return []mappings.CanonicalUOMGroup{}, nil
+		}
+		return nil, fmt.Errorf("failed to query OUGP/UGP1: %w", err)
 	}
 	defer rows.Close()
 

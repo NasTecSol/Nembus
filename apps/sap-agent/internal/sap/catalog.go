@@ -47,6 +47,7 @@ type SAPItem struct {
 	ItemsGroupCode              int                `json:"ItemsGroupCode"`
 	SalesVATGroup               string             `json:"SalesVATGroup"`
 	DefaultSalesUoMEntry        *int               `json:"DefaultSalesUoMEntry"`
+	InventoryUoMEntry           *int               `json:"InventoryUoMEntry"`
 	InventoryUOM                string             `json:"InventoryUOM"`
 	BarCode                     string             `json:"BarCode"`
 	AvgPrice                    float64            `json:"AvgPrice"`
@@ -90,7 +91,7 @@ func (c *Client) FetchItems(ctx context.Context, updatedSince *time.Time, top, s
 	params := url.Values{}
 	params.Set("$top", fmt.Sprintf("%d", top))
 	params.Set("$skip", fmt.Sprintf("%d", skip))
-	params.Set("$select", "ItemCode,ItemName,ForeignName,ItemsGroupCode,SalesVATGroup,DefaultSalesUoMEntry,InventoryUOM,BarCode,AvgPrice,MovingAveragePrice,ItemPrices,ItemBarCodeCollection,ItemWarehouseInfoCollection,UpdateDate,UpdateTime,Valid,Frozen")
+	params.Set("$select", "ItemCode,ItemName,ForeignName,ItemsGroupCode,SalesVATGroup,DefaultSalesUoMEntry,InventoryUoMEntry,InventoryUOM,BarCode,AvgPrice,MovingAveragePrice,ItemPrices,ItemBarCodeCollection,ItemWarehouseInfoCollection,UpdateDate,UpdateTime,Valid,Frozen")
 
 	if updatedSince != nil && !updatedSince.IsZero() {
 		dateStr := updatedSince.Format("2006-01-02")
