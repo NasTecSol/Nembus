@@ -53,6 +53,9 @@ type AgentConfig struct {
 	// NembusStoreID identifies the Nembus retail store polled for POS upstream transactions.
 	// Defaults to 1 if unset.
 	NembusStoreID        int         `json:"nembus_store_id"`
+	// DefaultPriceListNum is the SAP OPLN.ListNum marked as is_default = true in Nembus
+	// and used as the default price list for POS/Service Layer sync. Defaults to 1 if unset.
+	DefaultPriceListNum  int64       `json:"default_price_list_num,omitempty"`
 	// CashierDrawerLimit is the default cash drawer limit for imported cashiers. Defaults to 5000.
 	CashierDrawerLimit   float64     `json:"cashier_drawer_limit"`
 	// CashierDiscountLimit is the default max discount % for imported cashiers. Defaults to 20.
@@ -112,6 +115,7 @@ func DefaultConfig() *AgentConfig {
 		DefaultStoreCode:     "01",
 		DefaultCustomerCode:  "C000001",
 		NembusStoreID:        1,
+		DefaultPriceListNum:  1,
 		CashierDrawerLimit:   5000,
 		CashierDiscountLimit: 20,
 		InvoiceStartDate:     "2000-01-01",

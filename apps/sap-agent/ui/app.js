@@ -214,6 +214,9 @@
         setVal('ob-target-storeid', cfg.nembus_store_id || 1);
         setVal('ob-default-store', cfg.default_store_code || '01');
         setVal('ob-default-customer', cfg.default_customer_code || 'C000001');
+        if (cfg.default_price_list_num) {
+            setVal('ob-default-pricelist', cfg.default_price_list_num);
+        }
     }
 
     function populateSettingsForm(cfg) {
@@ -234,6 +237,7 @@
             setVal('cfg-api-key', cfg.cloud.api_key || cfg.migrator_token || '');
         }
         setVal('cfg-tenant-slug', cfg.tenant_slug || 'demo-retail');
+        setVal('cfg-default-pricelist', cfg.default_price_list_num || 1);
         setVal('cfg-migrator-user', cfg.migrator_user || 'Migrator');
         setVal('cfg-migrator-role', cfg.migrator_role || 'auto-user');
     }
@@ -614,11 +618,43 @@
             if (savedStoreId && Array.from(storeIdSelect.options).some(o => o.value === savedStoreId)) {
                 storeIdSelect.value = savedStoreId;
             }
+
+            const priceListSelect = document.getElementById('ob-default-pricelist');
+            if (priceListSelect) {
+                const priceLists = Array.isArray(data.price_lists) ? data.price_lists : [];
+                const savedPL = String(state.config?.default_price_list_num || priceListSelect.value || '');
+                priceListSelect.innerHTML = '';
+                if (priceLists.length > 0) {
+                    priceLists.forEach(pl => {
+                        const opt = document.createElement('option');
+                        opt.value = String(pl.list_num);
+                        const curr = pl.currency ? ` • ${pl.currency}` : '';
+                        const inactive = pl.is_active === false ? ' [Inactive]' : '';
+                        opt.textContent = `${pl.name || pl.code} (${pl.code}${curr})${inactive}`;
+                        priceListSelect.appendChild(opt);
+                    });
+                    if (savedPL && priceLists.some(pl => String(pl.list_num) === savedPL)) {
+                        priceListSelect.value = savedPL;
+                    } else {
+                        const firstActive = priceLists.find(pl => pl.is_active !== false);
+                        if (firstActive) {
+                            priceListSelect.value = String(firstActive.list_num);
+                        }
+                    }
+                } else {
+                    priceListSelect.innerHTML = `<option value="${state.config?.default_price_list_num || 1}">Default Price List (PL-${state.config?.default_price_list_num || 1})</option>`;
+                }
+            }
         } catch (err) {
-            appendLog('WARN', `Could not fetch SAP organizations/stores: ${err.message}`);
+            appendLog('WARN', `Could not fetch SAP organizations/stores/price lists: ${err.message}`);
             orgSelect.innerHTML = `<option value="${state.config?.cloud?.organization_id || 1}">Default Org (ID: ${state.config?.cloud?.organization_id || 1})</option>`;
             storeIdSelect.innerHTML = `<option value="${state.config?.nembus_store_id || 1}">Default Store (ID: ${state.config?.nembus_store_id || 1})</option>`;
             storeCodeSelect.innerHTML = `<option value="${state.config?.default_store_code || '01'}">Default (${state.config?.default_store_code || '01'})</option>`;
+            const priceListSelect = document.getElementById('ob-default-pricelist');
+            if (priceListSelect) {
+                const fallbackPL = state.config?.default_price_list_num || 1;
+                priceListSelect.innerHTML = `<option value="${fallbackPL}">Default Price List (PL-${fallbackPL})</option>`;
+            }
             updateOrgPreview();
         }
     }
@@ -629,6 +665,9 @@
         const orgEl = document.getElementById('ob-target-orgid');
         const orgLabel = orgEl?.selectedOptions?.[0]?.textContent || `Org #${getVal('ob-target-orgid')}`;
         setTxt('sum-tenant', `${state.onboarding.selectedTenantName || state.onboarding.selectedTenant} (${orgLabel})`);
+        const plEl = document.getElementById('ob-default-pricelist');
+        const plLabel = plEl?.selectedOptions?.[0]?.textContent || `PL-${getVal('ob-default-pricelist') || 1}`;
+        setTxt('sum-pricelist', plLabel);
         setTxt('sum-user', getVal('ob-migrator-user') || 'Migrator');
         setTxt('sum-role', getVal('ob-migrator-role') || 'auto-user');
         setTxt('sum-sap-op', getVal('ob-sl-user') || 'manager');
@@ -685,6 +724,7 @@
             reconciliation_interval_sec: parseInt(getVal('ob-recon-interval')) || 3600,
             reconciliation_auto_run: document.getElementById('ob-recon-autorun')?.checked,
             nembus_store_id: parseInt(getVal('ob-target-storeid')) || 1,
+            default_price_list_num: parseInt(getVal('ob-default-pricelist')) || 1,
             default_store_code: getVal('ob-default-store') || '01',
             default_customer_code: getVal('ob-default-customer') || 'C000001',
             batch_size: parseInt(getVal('ob-batch-size')) || 500
@@ -1298,6 +1338,7 @@
                     api_key: getVal('cfg-api-key')
                 },
                 tenant_slug: getVal('cfg-tenant-slug'),
+                default_price_list_num: parseInt(getVal('cfg-default-pricelist')) || 1,
                 sap_company_db: getVal('cfg-mssql-db'),
                 sap_user_mapping: sapUser,
                 sap_password: sapPass,

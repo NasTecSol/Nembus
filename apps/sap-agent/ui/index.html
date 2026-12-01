@@ -358,7 +358,14 @@
                                             <option value="">Loading SAP stores...</option>
                                         </select>
                                     </div>
-                                    <button type="button" class="btn btn-sm btn-outline" id="btn-refresh-sap-entities">&#x21bb; Refresh SAP Orgs &amp; Stores</button>
+                                    <div class="form-group">
+                                        <label>Default Price List (from SAP OPLN)</label>
+                                        <select id="ob-default-pricelist">
+                                            <option value="">Loading SAP price lists...</option>
+                                        </select>
+                                        <span class="help-text">All SAP price lists &amp; UoM prices will be migrated; the selected list is marked as default.</span>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline" id="btn-refresh-sap-entities">&#x21bb; Refresh SAP Orgs, Stores &amp; Price Lists</button>
                                     <div class="mapping-preview-card">
                                         <div class="preview-title">Partition Route:</div>
                                         <div class="preview-route"><span id="preview-slug">demo-retail</span> / Org #<span id="preview-org">1</span> &larr; SAP [Qadsiya]</div>
@@ -579,6 +586,7 @@
                                     <div class="sum-item"><span>SAP MSSQL:</span> <code id="sum-mssql">192.168.18.77:1433 [Qadsiya]</code></div>
                                     <div class="sum-item"><span>Nembus Cloud:</span> <code id="sum-cloud">-</code></div>
                                     <div class="sum-item"><span>Tenant / Org:</span> <strong id="sum-tenant">demo-retail (Org #1)</strong></div>
+                                    <div class="sum-item"><span>Default Price List:</span> <strong id="sum-pricelist">PL-1</strong></div>
                                 </div>
                                 <div class="summary-card">
                                     <div class="sum-title">Security &amp; Migrator Principal</div>
@@ -1053,6 +1061,10 @@
                                 <div class="form-group flex-1">
                                     <label>Organization ID</label>
                                     <input type="number" id="cfg-org-id">
+                                </div>
+                                <div class="form-group flex-1">
+                                    <label>Default Price List # (SAP OPLN)</label>
+                                    <input type="number" id="cfg-default-pricelist" min="1" placeholder="1">
                                 </div>
                             </div>
                             <div class="form-group-row">
