@@ -1,5 +1,5 @@
-<section class="animate-fade-in">
-  <div class="container px-3 py-1">
+<section class="animate-fade-in w-full min-w-0">
+  <div class="w-full min-w-0 px-3 py-1">
     <!-- Page Header -->
     <div
       class="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -90,14 +90,13 @@
     </div>
 
     <!-- Permission Matrix Table -->
-    <!-- Permission Matrix Table -->
     <div
-      class="custom-shadow border-white-light relative my-6 min-h-screen px-5 py-3 w-full max-w-[83vw] overflow-x-auto">
-      <table class="w-full">
+      class="custom-shadow border-white-light relative my-6 w-full max-w-full overflow-x-auto rounded-xl bg-white px-5 py-3">
+      <table class="w-full border-collapse">
         <thead class="border-b-1 border-gray-200 bg-gray-50">
           <tr>
             <th
-              class="sticky left-0 z-10 bg-gray-50 px-6 py-4 text-left text-sm font-semibold text-gray-900">
+              class="sticky start-0 z-10 min-w-[260px] border-e border-gray-200 bg-gray-50 px-6 py-4 text-start text-sm font-semibold text-gray-900">
               {{ 'PERMISSION_MATRIX.MODULE_MENU' | translate }}
             </th>
             <th
@@ -118,7 +117,7 @@
           <ng-container *ngFor="let module of filteredModules">
             <!-- Module Header Row -->
             <tr class="bg-gray-50/50">
-              <td class="sticky left-0 z-10 bg-gray-100 px-6 py-3">
+              <td class="sticky start-0 z-10 border-e border-gray-200 bg-gray-100 px-6 py-3">
                 <div class="font-semibold text-gray-900">{{ module.name }}</div>
               </td>
               <td *ngFor="let role of displayRoles"
@@ -137,7 +136,7 @@
             <ng-container *ngFor="let menu of module.menus">
               <tr class="transition-colors hover:bg-gray-50">
                 <td
-                  class="sticky left-0 z-10 bg-white px-6 py-3 pl-12 hover:bg-gray-50">
+                  class="sticky start-0 z-10 border-e border-gray-200 bg-white px-6 py-3 ps-12 hover:bg-gray-50">
                   <div class="flex items-center gap-2">
                     <!-- Expand/Collapse Icon -->
                     <button
@@ -178,7 +177,7 @@
                 <ng-container *ngFor="let submenu of menu.submenus">
                   <tr class="bg-gray-50 transition-colors hover:bg-gray-100">
                     <td
-                      class="sticky left-0 z-10 bg-gray-50 px-6 py-2 pl-20 hover:bg-gray-100">
+                      class="sticky start-0 z-10 border-e border-gray-200 bg-gray-50 px-6 py-2 ps-20 hover:bg-gray-100">
                       <div class="flex items-center gap-2 text-sm text-gray-600">
                         <i class="fa fa-circle text-[4px] text-gray-400"></i>
                         {{ submenu.label }}
@@ -201,7 +200,7 @@
                     *ngFor="let perm of submenu.required_permissions"
                     class="bg-white transition-colors hover:bg-gray-50">
                     <td
-                      class="sticky left-0 z-10 bg-white px-6 py-1.5 pl-28 hover:bg-gray-50">
+                      class="sticky start-0 z-10 border-e border-gray-200 bg-white px-6 py-1.5 ps-28 hover:bg-gray-50">
                       <div class="flex items-center gap-2 text-xs text-gray-500 font-medium" [title]="perm">
                         <i class="fa fa-key text-[10px] text-yellow-600"></i>
                         {{ formatPermissionName(perm) }}

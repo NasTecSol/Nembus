@@ -217,6 +217,68 @@ export class NavDataService {
     return this.getModules().find(m => m.routes.some(r => url.startsWith(r.path))) ?? null;
   }
 
+  getActiveMenu(url: string = this.router.url): NavMenuItem | null {
+    const cleanUrl = this.cleanRoutePath(url).toLowerCase();
+    let bestMenu: NavMenuItem | null = null;
+    let bestLength = -1;
+
+    for (const mod of this.getModules()) {
+      for (const menu of mod.menus) {
+        for (const child of menu.children) {
+          const childPath = this.cleanRoutePath(child.path).toLowerCase();
+          if (!childPath) continue;
+          const matches =
+            cleanUrl === childPath || cleanUrl.startsWith(`${childPath}/`);
+          if (matches && childPath.length > bestLength) {
+            bestLength = childPath.length;
+            bestMenu = menu;
+          }
+        }
+      }
+    }
+
+    if (bestMenu) {
+      return bestMenu;
+    }
+
+    // Fallback for redirected routes (e.g. /a/b/list sharing parent /a/b with sibling /a/b/new)
+    const urlParent = this.parentRoutePrefix(cleanUrl);
+    if (!urlParent) {
+      return null;
+    }
+
+    for (const mod of this.getModules()) {
+      for (const menu of mod.menus) {
+        if (menu.children.length <= 1) continue;
+        const hasSiblingInSamePrefix = menu.children.some((child) => {
+          const childParent = this.parentRoutePrefix(
+            this.cleanRoutePath(child.path).toLowerCase(),
+          );
+          return childParent === urlParent;
+        });
+        if (hasSiblingInSamePrefix) {
+          return menu;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  private cleanRoutePath(path: string): string {
+    if (!path) return '';
+    const trimmed = path.split(/[?#]/)[0].trim();
+    if (!trimmed) return '';
+    const withSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+    return withSlash.length > 1 ? withSlash.replace(/\/+$/, '') : withSlash;
+  }
+
+  private parentRoutePrefix(path: string): string {
+    const segments = path.split('/').filter(Boolean);
+    if (segments.length < 2) return '';
+    return `/${segments.slice(0, -1).join('/')}`;
+  }
+
   getModuleForRoute(path: string): NavModuleItem | null {
     return this.getModules().find(m => m.routes.some(r => path.startsWith(r.path))) ?? null;
   }
@@ -289,10 +351,11 @@ export class NavDataService {
   }
 
   private normalizePath(path: string): string {
-    if (!path) return '';
-    if (environment.pos && !path.startsWith('/backoffice')) {
-      return `/backoffice${path}`;
+    const cleaned = this.cleanRoutePath(path);
+    if (!cleaned) return '';
+    if (environment.pos && !cleaned.startsWith('/backoffice')) {
+      return `/backoffice${cleaned}`;
     }
-    return path;
+    return cleaned;
   }
 }

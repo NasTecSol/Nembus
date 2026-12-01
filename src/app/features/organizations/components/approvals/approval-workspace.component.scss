@@ -10,9 +10,6 @@ small { display: block; color: var(--muted); font-size: 11px; line-height: 1.7; 
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.workspace-tabs { display: flex; flex-wrap: wrap; gap: 22px; border-bottom: 1px solid var(--line); margin-top: 24px; }
-.workspace-tabs a { display: flex; gap: 8px; align-items: center; padding: 13px 2px; text-decoration: none; color: var(--muted); font-size: 12px; border-bottom: 2px solid transparent; }
-.workspace-tabs a.selected { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .preview-banner { display: flex; align-items: center; gap: 10px; padding: 12px 15px; margin: 20px 0; border: 1px solid #dbe7f8; border-radius: 9px; background: #f5f9ff; color: #526580; font-size: 12px; line-height: 1.7; }
 .notice { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 15px; margin: 20px 0; border: 1px solid #bbf7d0; border-radius: 8px; background: #ecfdf5; color: #166534; font-size: 12px; }
 .notice button { padding: 5px; border: 0; background: transparent; color: inherit; }
@@ -245,4 +242,4 @@ textarea { width: 100%; resize: vertical; min-height: 100px; }
 .required, .form-error { color: #b91c1c; }
 .form-error { font-size: 12px; margin-top: 10px; }
 @media (max-width: 1000px) { .detail-grid { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 700px) { .approval-page { padding-inline: 4px; } .page-heading { flex-direction: column; align-items: flex-start; } .insights-metrics { grid-template-columns: 1fr; } .metric-chip { border-inline-end: 0; border-bottom: 1px solid #f0f2f6; } .metric-chip:last-child { border-bottom: 0; } .filters { padding-inline: 15px; } .search-field { flex-basis: 100%; min-width: 0; } .filters select { max-width: none; flex: 1; min-width: 0; } .workspace-tabs { gap: 14px; } .workspace-tabs a { font-size: 11px; } .panel-heading { padding: 18px 15px; } .detail-card { padding: 18px; } .table-footer span:last-child { display: none; } .overview-grid { grid-template-columns: 1fr; } .approval-grid { grid-template-columns: 1fr; padding-inline: 15px; } }
+@media (max-width: 700px) { .approval-page { padding-inline: 4px; } .page-heading { flex-direction: column; align-items: flex-start; } .insights-metrics { grid-template-columns: 1fr; } .metric-chip { border-inline-end: 0; border-bottom: 1px solid #f0f2f6; } .metric-chip:last-child { border-bottom: 0; } .filters { padding-inline: 15px; } .search-field { flex-basis: 100%; min-width: 0; } .filters select { max-width: none; flex: 1; min-width: 0; } .panel-heading { padding: 18px 15px; } .detail-card { padding: 18px; } .table-footer span:last-child { display: none; } .overview-grid { grid-template-columns: 1fr; } .approval-grid { grid-template-columns: 1fr; padding-inline: 15px; } }
