@@ -9,6 +9,10 @@
 bin/
 build/bin/
 dist/
+dist-cloud/
+!apps/pos-client/frontend/dist/
+apps/pos-client/frontend/dist/*
+!apps/pos-client/frontend/dist/.gitkeep
 
 # Environment Overrides & Local Files
 .env.local

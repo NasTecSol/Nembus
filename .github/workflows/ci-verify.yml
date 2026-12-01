@@ -22,15 +22,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect Changed Areas
+    runs-on: ubuntu-latest
+    outputs:
+      db: ${{ steps.filter.outputs.db }}
+      go: ${{ steps.filter.outputs.go }}
+      windows: ${{ steps.filter.outputs.windows }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Run path filter
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            db:
+              - 'packages/core/db/**'
+              - 'packages/core/queries/**'
+              - 'packages/core/repository/**'
+              - 'packages/core/sqlc.yaml'
+              - 'apps/cloud-server/migrations/**'
+              - 'apps/pos-client/migrations/**'
+              - 'atlas.hcl'
+            go:
+              - 'go.work'
+              - 'packages/**'
+              - 'apps/cloud-server/**'
+              - 'apps/pos-client/**'
+              - 'apps/sap-agent/**'
+              - 'apps/biometric-agent/**'
+            windows:
+              - 'packages/core/**'
+              - 'apps/pos-client/**'
+              - 'apps/biometric-agent/**'
+            frontend:
+              - 'apps/frontend/**'
+
   migrations-and-sqlc:
     name: Atlas Migrations, LF Line Endings & sqlc
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.db == 'true'
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          submodules: false
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -68,6 +106,8 @@ jobs:
 
   go-build-and-test:
     name: Go Build, Vet & Unit Tests
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
 
     env:
@@ -77,8 +117,6 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          submodules: false
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -120,6 +158,8 @@ jobs:
 
   windows-agent-tests:
     name: Windows Agent Vet & Tests
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.windows == 'true'
     runs-on: windows-latest
 
     env:
@@ -129,8 +169,6 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          submodules: false
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -150,3 +188,43 @@ jobs:
         run: |
           cd apps/pos-client
           go vet ./internal/... ./client/...
+
+  frontend-verify:
+    name: Frontend Lint, Dual Build (POS & Cloud) & Unit Tests
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: apps/frontend/package-lock.json
+
+      - name: Install Frontend Dependencies
+        working-directory: apps/frontend
+        run: npm ci --legacy-peer-deps
+
+      - name: Enforce Architecture Boundaries
+        working-directory: apps/frontend
+        run: npm run lint
+
+      - name: Build POS Frontend (Wails Target)
+        working-directory: apps/frontend
+        run: npm run build:pos
+
+      - name: Build Cloud Frontend (Docker/Web Target)
+        working-directory: apps/frontend
+        run: npm run build:cloud
+
+      - name: Run Frontend Unit Tests
+        working-directory: apps/frontend
+        run: |
+          npm run test:zatca-setup
+          npm run test:approval-requests
+          npm run test:product-import

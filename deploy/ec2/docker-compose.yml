@@ -1,0 +1,56 @@
+# Nembus EC2 Stack (Amazon RDS backed — no local PostgreSQL container)
+# Copy this file into /opt/apps/nembus/prod/ and /opt/apps/nembus/dev/
+# alongside the corresponding .env file (.env.prod.example / .env.dev.example).
+
+services:
+  pos-api:
+    image: ghcr.io/${GHCR_OWNER}/pos-api:${IMAGE_TAG:-prod}
+    container_name: nembus-api-${ENV_SHORT:-prod}
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      ENV: ${ENV:-production}
+      PORT: "3000"
+      MASTER_DB_URL: ${MASTER_DB_URL}
+      DATABASE_URL: ${MASTER_DB_URL}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-3000}:3000"
+      - "${GRPC_HOST_PORT:-50051}:50051"
+    volumes:
+      - ./images:/app/images
+      - ./uploads:/app/uploads
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/swagger/index.html || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  pos-web:
+    image: ghcr.io/${GHCR_OWNER}/pos-web:${IMAGE_TAG:-prod}
+    container_name: nembus-web-${ENV_SHORT:-prod}
+    restart: unless-stopped
+    environment:
+      API_BASE_URL: ${API_BASE_URL}
+    ports:
+      - "127.0.0.1:${WEB_HOST_PORT:-8080}:80"
+    depends_on:
+      - pos-api
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/assets/env.js | grep -q __NEMBUS_ENV__ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

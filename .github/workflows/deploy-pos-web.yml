@@ -1,0 +1,109 @@
+name: Build & Deploy POS Web Docker
+
+on:
+  push:
+    branches:
+      - development
+      - main
+    paths:
+      - 'apps/frontend/**'
+      - '.github/workflows/deploy-pos-web.yml'
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: 'Target deployment environment'
+        required: true
+        type: choice
+        options:
+          - development
+          - production
+        default: development
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  resolve-env:
+    name: Resolve Target Environment
+    runs-on: ubuntu-latest
+    outputs:
+      env_name: ${{ steps.set.outputs.env_name }}
+      image_tag: ${{ steps.set.outputs.image_tag }}
+      deploy_dir: ${{ steps.set.outputs.deploy_dir }}
+    steps:
+      - id: set
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TARGET="${{ inputs.target_env }}"
+          elif [ "${{ github.ref_name }}" = "main" ]; then
+            TARGET="production"
+          else
+            TARGET="development"
+          fi
+
+          if [ "$TARGET" = "production" ]; then
+            echo "env_name=production" >> "$GITHUB_OUTPUT"
+            echo "image_tag=prod" >> "$GITHUB_OUTPUT"
+            echo "deploy_dir=/opt/apps/nembus/prod" >> "$GITHUB_OUTPUT"
+          else
+            echo "env_name=development" >> "$GITHUB_OUTPUT"
+            echo "image_tag=dev" >> "$GITHUB_OUTPUT"
+            echo "deploy_dir=/opt/apps/nembus/dev" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-and-deploy:
+    name: Build & Deploy POS Web (${{ needs.resolve-env.outputs.env_name }})
+    needs: resolve-env
+    runs-on: ubuntu-latest
+    environment: ${{ needs.resolve-env.outputs.env_name }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set GHCR owner lowercase
+        shell: bash
+        run: echo "OWNER_LC=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & Push POS Web (Cloud) image
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/frontend
+          file: apps/frontend/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ env.OWNER_LC }}/pos-web:${{ needs.resolve-env.outputs.image_tag }}
+            ghcr.io/${{ env.OWNER_LC }}/pos-web:${{ needs.resolve-env.outputs.image_tag }}-${{ github.sha }}
+
+      - name: Deploy on EC2
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: 22
+          script: |
+            set -e
+            DEPLOY_DIR="${{ vars.DEPLOY_DIR || needs.resolve-env.outputs.deploy_dir }}"
+            cd "$DEPLOY_DIR"
+
+            echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u "${{ secrets.GHCR_USER }}" --password-stdin
+
+            docker compose pull pos-web
+            docker compose up -d --no-deps pos-web
+
+            sleep 2
+            docker compose ps pos-web
+            docker image prune -f

@@ -1,6 +1,6 @@
 {
   "/api": {
-    "target": "https://nembus.nashrms.com",
+    "target": "https://dev.nasli8.com",
     "secure": true,
     "changeOrigin": true
   }
