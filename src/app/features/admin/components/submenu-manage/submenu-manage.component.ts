@@ -1,9 +1,12 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { EMPTY, Subject, Subscription } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import { environment } from '../../../../../environments/environment';
 import { TranslateModule } from '@ngx-translate/core';
+import { PermissionService } from '../../../../core/services/permission.service';
 
 export interface SubmenuItem {
   id: number;
@@ -36,7 +39,7 @@ export interface Permission {
   name: string;
   code: string;
   description: string;
-  metadata: any;
+  metadata?: any;
   created_at: string;
 }
 
@@ -46,7 +49,7 @@ export interface Permission {
   imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: './submenu-manage.component.html',
 })
-export class SubmenuManageComponent implements OnInit {
+export class SubmenuManageComponent implements OnInit, OnDestroy {
   apiUrl = environment.baseUrl;
 
   // View state
@@ -75,6 +78,8 @@ export class SubmenuManageComponent implements OnInit {
   statusFilter = 'all';
   permissionSearch = '';
   iconSearch = '';
+  private permissionSearchSubject = new Subject<string>();
+  private permissionSearchSub?: Subscription;
 
   // Editing state
   editingSubmenu: SubmenuItem | null = null;
@@ -177,12 +182,49 @@ export class SubmenuManageComponent implements OnInit {
     filter: 'M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z',
   };
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private permissionService: PermissionService
+  ) {}
 
   ngOnInit(): void {
     this.fetchSubmenus();
     this.fetchParentMenus();
     this.fetchPermissions();
+    this.setupPermissionSearch();
+  }
+
+  ngOnDestroy(): void {
+    this.permissionSearchSub?.unsubscribe();
+  }
+
+  private setupPermissionSearch(): void {
+    this.permissionSearchSub = this.permissionSearchSubject.pipe(
+      debounceTime(300),
+      distinctUntilChanged(),
+      switchMap((term) => {
+        const trimmed = term.trim();
+        if (!trimmed) {
+          this.filteredPermissions = this.allPermissions;
+          this.permissionsLoading = false;
+          this.permissionsError = '';
+          return EMPTY;
+        }
+        this.permissionsLoading = true;
+        this.permissionsError = '';
+        return this.permissionService.searchPermissions(trimmed).pipe(
+          catchError((err) => {
+            this.permissionsError = 'Failed to search permissions.';
+            this.permissionsLoading = false;
+            console.error('Search permissions error:', err);
+            return EMPTY;
+          })
+        );
+      })
+    ).subscribe((items) => {
+      this.filteredPermissions = items || [];
+      this.permissionsLoading = false;
+    });
   }
 
   onParentMenuChange(menuId: number | null): void {
@@ -287,10 +329,12 @@ export class SubmenuManageComponent implements OnInit {
   }
 
   applyPermissionFilter(): void {
-    const q = this.permissionSearch.toLowerCase().trim();
-    this.filteredPermissions = q
-      ? this.allPermissions.filter(p => p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q))
-      : this.allPermissions;
+    if (!this.permissionSearch.trim()) {
+      this.filteredPermissions = this.allPermissions;
+      this.permissionsLoading = false;
+      this.permissionsError = '';
+    }
+    this.permissionSearchSubject.next(this.permissionSearch);
   }
 
   // ── Save Operation ────────────────────────────────────────────────────────

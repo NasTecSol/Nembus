@@ -17,6 +17,7 @@
           <input
             type="text"
             [(ngModel)]="searchTerm"
+            (ngModelChange)="onSearchChange()"
             [placeholder]="'PERMISSION_MANAGEMENT.SEARCH_PLACEHOLDER' | translate"
             class="w-full sm:w-64 rounded-md border border-[var(--color-gray-light2)] pl-9 pr-3 py-2 text-sm text-[var(--color-primary)] placeholder-[var(--color-gray-light)] focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]"
           />
@@ -132,36 +133,50 @@
 
         <!-- Pagination Footer -->
         @if (filteredPermissions.length > 0) {
-          <div class="border-t border-[var(--color-gray-light2)] px-5 py-4 flex items-center justify-between">
-            <div class="text-sm text-[var(--color-gray)]">
-              {{ "PERMISSION_MANAGEMENT.PAGINATION_SUMMARY" | translate:{ start: startIndex, end: endIndex, total: filteredPermissions.length } }}
+          <div class="border-t border-[var(--color-gray-light2)] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 text-sm text-[var(--color-gray)]">
+              <span>{{ "PERMISSION_MANAGEMENT.PAGINATION_SUMMARY" | translate:{ start: startIndex, end: endIndex, total: totalCount } }}</span>
+              <select
+                [(ngModel)]="pageSize"
+                (ngModelChange)="onPageSizeChange()"
+                aria-label="Items per page"
+                class="h-8 rounded border border-[var(--color-gray-light2)] bg-white px-2 text-xs text-[var(--color-primary)] focus:border-[var(--color-selectedobj)] focus:outline-none"
+              >
+                @for (size of pageSizeOptions; track size) {
+                  <option [ngValue]="size">{{ size }} / page</option>
+                }
+              </select>
             </div>
-            <div class="flex gap-1">
+            <div class="flex items-center gap-1.5">
               <button
                 (click)="previousPage()"
                 [disabled]="currentPage === 1"
-                class="h-8 w-8 rounded border border-[var(--color-gray-light2)] flex items-center justify-center hover:bg-[var(--color-gray-light3)] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                class="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-white"
               >
-                <span class="material-icons text-sm">chevron_left</span>
+                <span class="material-icons text-base">chevron_left</span>
               </button>
-              
-              @for (p of pagesArray; track p) {
-                <button
-                  (click)="goToPage(p)"
-                  [class]="p === currentPage 
-                    ? 'h-8 w-8 rounded bg-[var(--color-selectedobj)] text-white flex items-center justify-center font-bold transition-all'
-                    : 'h-8 w-8 rounded border border-[var(--color-gray-light2)] flex items-center justify-center hover:bg-[var(--color-gray-light3)] transition-all'"
-                >
-                  {{ p }}
-                </button>
+
+              @for (p of visiblePages; track $index) {
+                @if (p === '...') {
+                  <span class="px-1.5 text-sm font-medium text-slate-400 select-none">...</span>
+                } @else {
+                  <button
+                    (click)="goToPage(p)"
+                    [class]="p === currentPage
+                      ? 'flex h-9 min-w-9 items-center justify-center rounded-lg bg-[var(--color-selectedobj)] px-2.5 text-sm font-semibold text-white transition-colors'
+                      : 'flex h-9 min-w-9 items-center justify-center rounded-lg px-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100'"
+                  >
+                    {{ p }}
+                  </button>
+                }
               }
 
               <button
                 (click)="nextPage()"
                 [disabled]="currentPage === totalPages"
-                class="h-8 w-8 rounded border border-[var(--color-gray-light2)] flex items-center justify-center hover:bg-[var(--color-gray-light3)] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                class="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-white"
               >
-                <span class="material-icons text-sm">chevron_right</span>
+                <span class="material-icons text-base">chevron_right</span>
               </button>
             </div>
           </div>
