@@ -9,7 +9,6 @@ import { environment } from '../../../../../environments/environment';
 import { Subject, Subscription, firstValueFrom } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { PosTransaction } from '../../../../core/services/pos-transaction.service';
-import { ApiEntityId } from '../../../../core/utils/api-ids';
 import { ReceiptComponent } from '../receipt/receipt.component';
 
 export interface CustomerHistoryProfile {
@@ -75,8 +74,8 @@ export interface PosTransactionItem {
   change_given: number;
   status: string;
   price_list_id: number | null;
-  sales_order_id: ApiEntityId | null;
-  source_cart_id: ApiEntityId | null;
+  sales_order_id: string | null;
+  source_cart_id: string | null;
   voided_by: number | null;
   voided_at: string | null;
   metadata: Record<string, unknown>;

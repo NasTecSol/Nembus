@@ -30,6 +30,14 @@ interface HistoricalSessionRow {
   metadata?: any;
 }
 
+interface CashDenominationRow {
+  type: string;
+  count: number;
+  label: string;
+  subtotal: number;
+  denomination: number;
+}
+
 @Component({
   selector: 'app-session-history',
   standalone: true,
@@ -52,6 +60,10 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
 
   // Details Modal State
   public selectedSession: HistoricalSessionRow | null = null;
+  public denominationFilter: 'all' | 'note' | 'coin' = 'all';
+  private readonly uomNames = new Map<number, string>();
+  private readonly pendingUomLoads = new Set<number>();
+  private readonly failedUomLoads = new Set<number>();
 
   private storeSub: Subscription | null = null;
 
@@ -167,7 +179,7 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
                 cashierId: cashier.id,
                 cashierCode: cashier.cashier_code,
                 userId: cashier.user_id,
-                username: cashier.username,
+                username: s.cashier_name || cashier.username,
                 email: cashier.email || '',
                 openedAt: s.opening_time || s.opened_at,
                 closedAt: s.closing_time || s.closed_at,
@@ -175,8 +187,8 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
                 closingBalance: s.closing_balance !== null ? parseFloat(s.closing_balance) : null,
                 expectedBalance: s.expected_balance !== null ? parseFloat(s.expected_balance) : null,
                 variance: s.variance !== null ? parseFloat(s.variance) : null,
-                totalSales: parseFloat(s.total_sales) || 0,
-                transactionCount: parseInt(s.transaction_count) || 0,
+                totalSales: this.getSessionSales(s, meta),
+                transactionCount: Number(s.transaction_count) || Number(meta?.total_orders) || meta?.orders?.length || 0,
                 status: s.status || 'closed',
                 closingNote: meta?.closing_note || s.closing_note || '',
                 metadata: meta
@@ -203,7 +215,7 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
                 cashierId: cashier.id,
                 cashierCode: cashier.cashier_code,
                 userId: cashier.user_id,
-                username: cashier.username,
+                username: s.cashier_name || cashier.username,
                 email: cashier.email || '',
                 openedAt: s.opening_time || s.opened_at,
                 closedAt: s.closing_time || s.closed_at,
@@ -211,8 +223,8 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
                 closingBalance: s.closing_balance !== null ? parseFloat(s.closing_balance) : null,
                 expectedBalance: s.expected_balance !== null ? parseFloat(s.expected_balance) : null,
                 variance: s.variance !== null ? parseFloat(s.variance) : null,
-                totalSales: parseFloat(s.total_sales) || 0,
-                transactionCount: parseInt(s.transaction_count) || 0,
+                totalSales: this.getSessionSales(s, meta),
+                transactionCount: Number(s.transaction_count) || Number(meta?.total_orders) || meta?.orders?.length || 0,
                 status: s.status || 'closed',
                 closingNote: meta?.closing_note || s.closing_note || '',
                 metadata: meta
@@ -268,6 +280,8 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
 
   showDetails(session: HistoricalSessionRow): void {
     this.selectedSession = session;
+    this.denominationFilter = 'all';
+    this.loadSessionUoms(session);
   }
 
   closeDetails(): void {
@@ -297,20 +311,104 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
   }
 
   decodeMetadata(metadata: any): any {
-    if (!metadata || typeof metadata !== 'string') {
-      return {};
-    }
+    if (!metadata) return {};
+    if (typeof metadata === 'object') return metadata;
+    if (typeof metadata !== 'string') return {};
     try {
-      const decoded = atob(metadata);
-      return JSON.parse(decoded);
-    } catch (e) {
-      try {
-        return JSON.parse(metadata);
-      } catch (e2) {
-        console.warn('Failed to parse session metadata:', metadata);
-        return {};
+      return JSON.parse(metadata);
+    } catch {
+      try { return JSON.parse(atob(metadata)); }
+      catch { console.warn('Failed to parse session metadata:', metadata); return {}; }
+    }
+  }
+
+  get sessionCurrency(): string {
+    return this.selectedSession?.metadata?.currency || 'SAR';
+  }
+
+  get denominationRows(): CashDenominationRow[] {
+    const metadata = this.selectedSession?.metadata;
+    if (!metadata) return [];
+    const rows: CashDenominationRow[] = Array.isArray(metadata.denominations_breakdown)
+      ? metadata.denominations_breakdown.map((row: any) => ({
+          type: String(row.type || 'note').toLowerCase(),
+          count: Number(row.count) || 0,
+          label: row.label || `${row.denomination} ${this.sessionCurrency}`,
+          subtotal: Number(row.subtotal) || (Number(row.count) || 0) * (Number(row.denomination) || 0),
+          denomination: Number(row.denomination) || 0
+        }))
+      : Object.entries(metadata.cash_denominations || {}).map(([value, count]) => ({
+          type: 'note', count: Number(count) || 0, label: `${value} ${this.sessionCurrency}`,
+          subtotal: (Number(value) || 0) * (Number(count) || 0), denomination: Number(value) || 0
+        }));
+    return rows.filter(row => row.count > 0).sort((a, b) => b.denomination - a.denomination);
+  }
+
+  get filteredDenominations(): CashDenominationRow[] {
+    if (this.denominationFilter === 'all') return this.denominationRows;
+    return this.denominationRows.filter(row => row.type === this.denominationFilter);
+  }
+
+  get countedCashTotal(): number {
+    const total = Number(this.selectedSession?.metadata?.counted_cash_total);
+    return Number.isFinite(total) ? total : this.denominationRows.reduce((sum, row) => sum + row.subtotal, 0);
+  }
+
+  get denominationPieceCount(): number {
+    return this.denominationRows.reduce((sum, row) => sum + row.count, 0);
+  }
+
+  get sessionOrders(): any[] {
+    const orders = this.selectedSession?.metadata?.orders;
+    return Array.isArray(orders) ? orders : [];
+  }
+
+  getUnitName(unitId: number | string | null | undefined): string {
+    const id = Number(unitId);
+    if (!Number.isFinite(id) || id <= 0) return '';
+    return this.uomNames.get(id) || (this.failedUomLoads.has(id) ? 'Unit unavailable' : 'Loading unit…');
+  }
+
+  private loadSessionUoms(session: HistoricalSessionRow): void {
+    const ids = new Set<number>();
+    for (const order of session.metadata?.orders || []) {
+      for (const item of order.items || []) {
+        const id = Number(item.unit_id);
+        if (Number.isFinite(id) && id > 0 && !this.uomNames.has(id) && !this.pendingUomLoads.has(id)) ids.add(id);
       }
     }
+    for (const id of ids) {
+      this.pendingUomLoads.add(id);
+      this.http.get<any>(`${environment.baseUrl}/api/uoms/${id}`).subscribe({
+        next: response => {
+          const uom = response?.data || response?.uom || response;
+          const name = uom?.name || uom?.uom_name || uom?.unit_name || uom?.code || uom?.uom_code;
+          if (name) this.uomNames.set(id, String(name));
+          else this.failedUomLoads.add(id);
+          this.pendingUomLoads.delete(id);
+        },
+        error: error => {
+          console.warn(`Could not load UOM ${id} for session details:`, error);
+          this.failedUomLoads.add(id);
+          this.pendingUomLoads.delete(id);
+        }
+      });
+    }
+  }
+
+  getSessionSales(session: any, metadata: any): number {
+    const orders = Array.isArray(metadata?.orders) ? metadata.orders : [];
+    if (orders.length) {
+      return orders.reduce((total: number, order: any) => {
+        const orderTotal = Number(order.total_amount);
+        if (Number.isFinite(orderTotal)) return total + orderTotal;
+        const itemTotal = Array.isArray(order.items)
+          ? order.items.reduce((sum: number, item: any) => sum + (Number(item.line_total) || 0), 0)
+          : 0;
+        return total + itemTotal;
+      }, 0);
+    }
+    return Number(session.total_sales) || 0;
   }
 
   goBack(): void {

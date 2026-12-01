@@ -1,21 +1,10 @@
 import { CommonModule } from "@angular/common";
-import { Component } from "@angular/core";
+import { Component, OnInit } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { AuthService } from "../../../../core/services/auth.service";
 import { OrganizationService, ReceiptTemplate } from "../../../../core/services/organization.service";
 import { ToastyService } from "../../../../core/services/toasty.service";
-
-interface TemplateRow {
-  id: number;
-  name: string;
-  code: string;
-  description: string;
-  updated: string;
-  status: "Active" | "Draft" | "Inactive";
-  organization?: string;
-  stores?: number;
-}
 
 @Component({
   selector: "app-template-settings",
@@ -23,7 +12,7 @@ interface TemplateRow {
   imports: [CommonModule, FormsModule],
   templateUrl: "./template-settings.component.html",
 })
-export class TemplateSettingsComponent {
+export class TemplateSettingsComponent implements OnInit {
   selectedSection: "templates" | "organizations" | "stores" = "templates";
   templateSearch = "";
   templateStatus = "All statuses";
@@ -34,21 +23,13 @@ export class TemplateSettingsComponent {
   organizationTemplatesLoaded = false;
   organizationTemplatesError = "";
   readonly organizationId: number;
-  storeSearch = "";
-  storeStatus = "All statuses";
-
-  readonly templates: TemplateRow[] = [
-    { id: 101, name: "Standard Retail", code: "TPL-STD-001", description: "Default retail organization configuration", updated: "Nov 12, 2026", status: "Active" },
-    { id: 102, name: "Quick Service", code: "TPL-QSR-002", description: "Streamlined setup for quick service operations", updated: "Nov 08, 2026", status: "Active" },
-    { id: 103, name: "Wholesale Operations", code: "TPL-WHS-003", description: "Pricing and inventory defaults for wholesale", updated: "Oct 29, 2026", status: "Draft" },
-    { id: 104, name: "Legacy Retail", code: "TPL-LGC-004", description: "Previous retail configuration", updated: "Oct 14, 2026", status: "Inactive" },
-  ];
-
-  readonly storeTemplates: TemplateRow[] = [
-    { id: 301, name: "Downtown Flagship", code: "STR-DTF-001", description: "Northstar Trading · Standard Retail", updated: "Nov 16, 2026", status: "Active", organization: "Northstar Trading", stores: 4 },
-    { id: 302, name: "Cedar Express", code: "STR-CDX-002", description: "Cedar Foods Group · Quick Service", updated: "Nov 09, 2026", status: "Active", organization: "Cedar Foods Group", stores: 12 },
-    { id: 303, name: "Harbor Outlet", code: "STR-HBO-003", description: "Harbor Wholesale · Wholesale Operations", updated: "Oct 25, 2026", status: "Draft", organization: "Harbor Wholesale", stores: 2 },
-  ];
+  readonly storeId: number | null;
+  storeDefaultTemplate: ReceiptTemplate | null = null;
+  storeTemplateSource = "";
+  storeDefaultTemplateLoading = false;
+  storeDefaultTemplateLoaded = false;
+  storeDefaultTemplateError = "";
+  settingDefaultTemplateId: number | null = null;
 
   constructor(
     private router: Router,
@@ -57,17 +38,37 @@ export class TemplateSettingsComponent {
     private toasty: ToastyService,
   ) {
     this.organizationId = this.authService.getOrganizationId();
+    const storeId = Number(this.authService.getStoreId());
+    this.storeId = Number.isSafeInteger(storeId) && storeId > 0 ? storeId : null;
+  }
+
+  ngOnInit(): void {
+    this.loadOrganizationTemplates();
   }
 
   selectSection(section: "templates" | "organizations" | "stores"): void {
     this.selectedSection = section;
-    if (section === "organizations" && !this.organizationTemplatesLoaded) {
+    if (section === "organizations" && !this.organizationTemplatesLoaded && !this.organizationTemplatesLoading) {
+      this.loadOrganizationTemplates();
+    }
+    if (section === "stores" && !this.storeDefaultTemplateLoaded) {
+      this.loadStoreDefaultTemplate();
+    }
+    if (section === "stores" && !this.organizationTemplatesLoaded && !this.organizationTemplatesLoading) {
       this.loadOrganizationTemplates();
     }
   }
 
-  get filteredTemplates(): TemplateRow[] {
-    return this.filterRows(this.templates, this.templateSearch, this.templateStatus);
+  get filteredTemplates(): ReceiptTemplate[] {
+    const query = this.templateSearch.trim().toLowerCase();
+    return this.organizationTemplates.filter(template => {
+      const matchesSearch = !query || [template.name, template.type, template.language, String(template.id)]
+        .some(value => value.toLowerCase().includes(query));
+      const matchesStatus = this.templateStatus === "All statuses" ||
+        (this.templateStatus === "Active" && template.is_active) ||
+        (this.templateStatus === "Inactive" && !template.is_active);
+      return matchesSearch && matchesStatus;
+    });
   }
 
   get filteredOrganizationTemplates(): ReceiptTemplate[] {
@@ -80,10 +81,6 @@ export class TemplateSettingsComponent {
         (this.organizationStatus === "Inactive" && !template.is_active);
       return matchesSearch && matchesStatus;
     });
-  }
-
-  get filteredStoreTemplates(): TemplateRow[] {
-    return this.filterRows(this.storeTemplates, this.storeSearch, this.storeStatus);
   }
 
   openTemplate(row: { id: number }): void {
@@ -108,16 +105,74 @@ export class TemplateSettingsComponent {
     });
   }
 
+  loadStoreDefaultTemplate(): void {
+    if (!this.storeId) {
+      this.storeDefaultTemplateError = "No store is selected.";
+      this.storeDefaultTemplateLoaded = true;
+      return;
+    }
+
+    this.storeDefaultTemplateLoading = true;
+    this.storeDefaultTemplateError = "";
+    this.organizationService.getStoreDefaultReceiptTemplate(this.storeId).subscribe({
+      next: result => {
+        this.storeDefaultTemplate = result.template;
+        this.storeTemplateSource = result.source;
+        this.storeDefaultTemplateLoaded = true;
+        this.storeDefaultTemplateLoading = false;
+      },
+      error: error => {
+        console.error("Failed to load store default receipt template:", error);
+        this.storeDefaultTemplateError = "Could not load the store default receipt template. Please try again.";
+        this.storeDefaultTemplateLoading = false;
+        this.toasty.error("Failed to load store default receipt template");
+      },
+    });
+  }
+
+  openStoreTemplate(template: ReceiptTemplate): void {
+    this.openTemplate(template);
+  }
+
+  setOrganizationDefault(template: ReceiptTemplate): void {
+    this.settingDefaultTemplateId = template.id;
+    this.organizationService.setOrganizationDefaultReceiptTemplate(this.organizationId, template.id).subscribe({
+      next: () => {
+        this.organizationTemplates = this.organizationTemplates.map(item => ({ ...item, is_default: item.id === template.id }));
+        this.settingDefaultTemplateId = null;
+        this.toasty.success(`“${template.name}” is now the organization default receipt template`);
+      },
+      error: error => {
+        console.error("Failed to set organization default receipt template:", error);
+        this.settingDefaultTemplateId = null;
+        this.toasty.error("Failed to set organization default receipt template");
+      },
+    });
+  }
+
+  setStoreDefault(template: ReceiptTemplate): void {
+    if (!this.storeId) {
+      this.toasty.error("No store is selected");
+      return;
+    }
+    this.settingDefaultTemplateId = template.id;
+    this.organizationService.setStoreDefaultReceiptTemplate(this.storeId, template.id).subscribe({
+      next: () => {
+        this.storeDefaultTemplate = { ...template, is_default: true };
+        this.storeTemplateSource = "store";
+        this.settingDefaultTemplateId = null;
+        this.toasty.success(`“${template.name}” is now the store default receipt template`);
+      },
+      error: error => {
+        console.error("Failed to set store default receipt template:", error);
+        this.settingDefaultTemplateId = null;
+        this.toasty.error("Failed to set store default receipt template");
+      },
+    });
+  }
+
   createTemplate(): void {
     this.router.navigate(["/admin/organizations/templates/settings", "new"]);
   }
 
-  private filterRows(rows: TemplateRow[], query: string, status: string): TemplateRow[] {
-    const search = query.trim().toLowerCase();
-    return rows.filter(row => {
-      const matchesSearch = !search || [row.name, row.code, row.description, row.organization || ""]
-        .some(value => value.toLowerCase().includes(search));
-      return matchesSearch && (status === "All statuses" || row.status === status);
-    });
-  }
 }

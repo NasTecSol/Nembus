@@ -135,7 +135,14 @@ export class PermissionsComponent implements OnInit {
     const moduleIcons = this.getModuleIcons();
 
     this.permissions.forEach((permission) => {
-      const [module, action] = permission.code.split(':');
+      const code = String(permission?.code || '').trim();
+      const parts = code.split(/[:.]/).filter(Boolean);
+      const module = parts[0] || 'other';
+      const action = parts.slice(1).join(' ') || permission?.name || code;
+
+      if (!action) {
+        return;
+      }
 
       if (!grouped[module]) {
         grouped[module] = [];

@@ -118,11 +118,16 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     try {
       const storeId = this.selectedStore?.id || 1;
 
-      const allTransactions = await this.posTransactionService.getStoreTransactions(storeId);
-      this.totalCount = allTransactions.length;
-      this.totalPages = Math.max(1, Math.ceil(this.totalCount / (this.pageSize || 1)));
-      const start = (this.currentPage - 1) * this.pageSize;
-      this.transactions = allTransactions.slice(start, start + this.pageSize);
+      const result = await this.posTransactionService.getStoreTransactions(
+        storeId,
+        this.currentPage,
+        this.pageSize
+      );
+      
+      this.transactions = result.data || [];
+      this.totalCount = result.total_count ?? this.transactions.length;
+      this.totalPages = result.total_pages || Math.max(1, Math.ceil(this.totalCount / (this.pageSize || 1)));
+      this.currentPage = result.page || this.currentPage;
 
       this.applyFilters();
     } catch (error) {
@@ -244,7 +249,7 @@ export class TransactionListComponent implements OnInit, OnDestroy {
         (t.customer_name && t.customer_name.toLowerCase().includes(keyword)) ||
         (t.cashier_name && t.cashier_name.toLowerCase().includes(keyword)) ||
         (t.cashier_code && t.cashier_code.toLowerCase().includes(keyword)) ||
-        (t.sales_order_id && String(t.sales_order_id).toLowerCase().includes(keyword)) ||
+        (t.sales_order_id && t.sales_order_id.toLowerCase().includes(keyword)) ||
         (t.payment_method && t.payment_method.toLowerCase().includes(keyword))
       );
     }

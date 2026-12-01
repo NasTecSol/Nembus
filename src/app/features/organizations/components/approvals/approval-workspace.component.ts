@@ -15,7 +15,6 @@ import {
 import { AuthService } from '../../../../core/services/auth.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import {
   ApprovalPreviewService,
   ApprovalRequest,
@@ -28,6 +27,7 @@ import {
   priceDeltaPercent,
 } from './approval-payload.parser';
 import { ApprovalReferenceResolverService } from './approval-reference-resolver.service';
+import { ToastyService } from '../../../../core/services/toasty.service';
 
 registerLocaleData(arabicLocale);
 
@@ -41,7 +41,7 @@ function toUtcIso(value: string | null | undefined): string {
 @Component({
   selector: 'app-approval-workspace',
   standalone: true,
-  imports: [ApprovalTranslatePipe, CommonModule, FormsModule, RouterLink],
+  imports: [ApprovalTranslatePipe, CommonModule, FormsModule],
   templateUrl: './approval-workspace.component.html',
   styleUrl: './approval-workspace.component.scss',
 })
@@ -79,6 +79,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
   constructor(
     public readonly preview: ApprovalPreviewService,
     private readonly translate: TranslateService,
+    private readonly toasty: ToastyService,
   ) {}
   ngOnInit(): void {
     this.loadRequests();
@@ -239,7 +240,6 @@ export class ApprovalWorkspaceComponent implements OnInit {
       reviewerId: row.reviewed_by ?? undefined,
       id: String(row.id),
       title: row.summary || `${row.action} ${row.entity_type}`,
-
       domain: domainKey,
       reference: txn
         ? String(txn)
@@ -250,7 +250,6 @@ export class ApprovalWorkspaceComponent implements OnInit {
         locationFromPayload ||
         display(row.metadata?.['location']) ||
         (warehouse != null ? `Warehouse ${warehouse}` : '—'),
-
       submitted: toUtcIso(row.created_at),
       priority: row.metadata?.['priority'] === 'High' ? 'High' : 'Normal',
       status: row.status,
@@ -301,6 +300,16 @@ export class ApprovalWorkspaceComponent implements OnInit {
   }
   private localized(value: string): string {
     return this.translate.instant(approvalTranslationKey(value));
+  }
+  private responseMessage(response: any, fallback: string): string {
+    const message =
+      response?.message ??
+      response?.data?.message ??
+      response?.error?.message ??
+      response?.error?.data?.message;
+    return typeof message === 'string' && message.trim()
+      ? message.trim()
+      : this.translate.instant(fallback);
   }
   get title(): string {
     return this.view === 'pending'
@@ -494,21 +503,27 @@ export class ApprovalWorkspaceComponent implements OnInit {
           finalize(() => (this.saving = false)),
         )
         .subscribe({
-          next: () => {
+          next: (response) => {
             request.status = decision;
-            this.notice =
-              decision === 'approved'
-                ? 'APPROVALS.LIVE_APPROVED_NOTICE'
-                : 'APPROVALS.LIVE_REJECTED_NOTICE';
-            this.noticeParams = { id: request.id };
+            this.toasty.success(
+              this.responseMessage(
+                response,
+                decision === 'approved'
+                  ? 'APPROVALS.LIVE_APPROVED_NOTICE'
+                  : 'APPROVALS.LIVE_REJECTED_NOTICE',
+              ),
+            );
             this.selected = null;
             this.note = '';
           },
-          error: (error) =>
-            (this.error =
-              error?.error?.message ||
-              error?.message ||
-              'APPROVALS.DECISION_FAILED'),
+          error: (error) => {
+            const message = this.responseMessage(
+              error,
+              error?.message || 'APPROVALS.DECISION_FAILED',
+            );
+            this.error = message;
+            this.toasty.error(message);
+          },
         });
       return;
     }

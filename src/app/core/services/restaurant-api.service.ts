@@ -94,6 +94,8 @@ export interface MenuItem {
   is_available: boolean;
   preparation_time_min?: number;
   product_id?: number;
+  product_variant_id?: number | null;
+  variant_id?: number | null;
   recipe_id?: number;
   tax_category_id?: number;
   active_modifier_count?: number;
@@ -1098,6 +1100,23 @@ export class RestaurantApiService {
         return items;
       }),
       catchError(() => this.getProductMasterCatalog(effectiveOrgId))
+    );
+  }
+
+  /** Back-compat alias used by backoffice recipe screens */
+  getRecipeById(id: number): Observable<any> {
+    return this.getRecipe(id);
+  }
+
+  /** Retrieve cashier by ID */
+  getCashier(id: number | string): Observable<any> {
+    const base = this.apiUrl.replace('/api/restaurant', '');
+    return this.http.get<any>(`${base}/api/cashiers/${id}`).pipe(
+      map(res => res?.data || res),
+      catchError(err => {
+        console.error(`Error fetching cashier ${id}:`, err);
+        return of(null);
+      })
     );
   }
 

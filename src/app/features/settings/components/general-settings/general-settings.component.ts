@@ -8,12 +8,9 @@ import { EmployeeSettingsComponent } from "../employee-settings/employee-setting
 import { PrintSettingsComponent } from "../print-settings/print-settings.component";
 import { PaymentTerminalSettingsComponent } from "../payment-terminal-settings/payment-terminal-settings.component";
 import { FingerprintSettingsComponent } from "../fingerprint-settings/fingerprint-settings.component";
-import { ZatcaSettingsComponent } from "../zatca-settings/zatca-settings.component";
-
 import { NotificationSettingsComponent } from "../notification-settings/notification-settings.component";
-
+import { ZatcaSettingsComponent } from "../zatca-settings/zatca-settings.component";
 import { AppearanceSettingsComponent } from "../appearance-settings/appearance-settings.component";
-
 
 @Component({
   selector: "app-general-settings",
@@ -27,8 +24,6 @@ import { AppearanceSettingsComponent } from "../appearance-settings/appearance-s
     PrintSettingsComponent,
     PaymentTerminalSettingsComponent,
     FingerprintSettingsComponent,
-    ZatcaSettingsComponent,
-
     NotificationSettingsComponent,
     ZatcaSettingsComponent,
     AppearanceSettingsComponent,
@@ -45,9 +40,10 @@ export class GeneralSettingsComponent {
     "Store Settings",
     "Employee Settings",
     "Cart Settings",
-    "Print Settings"
+    "Print Settings",
+    "Notification Channels",
   ];
-  public activeTab: string = "Payment Terminal";
+  public activeTab: string = "ZATCA Compliance";
 
   setActiveTab(tab: any) {
     this.activeTab = tab;

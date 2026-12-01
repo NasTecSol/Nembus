@@ -170,9 +170,7 @@ export class CustomerService {
       phone,
       email,
       address,
-
-      customer_code: `GUEST-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
-
+      customer_code: `CUST-${terminalCode}-${datePart}-${hexSuffix}`,
       customer_type: 'guest',
       organization_id: orgId,
       is_active: true,

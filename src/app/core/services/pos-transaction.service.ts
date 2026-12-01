@@ -97,6 +97,14 @@ export interface PosTransactionPage {
   hasNext?: boolean;
 }
 
+export interface PaginatedPosTransactions {
+  data: PosTransaction[];
+  total_count: number;
+  page: number;
+  limit: number;
+  total_pages: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -106,34 +114,60 @@ export class PosTransactionService {
   constructor(private http: HttpClient) {}
 
   /**
-   * GET /api/pos/stores/{store_id}/transactions
-   * List POS transactions for a store (Real API Data only)
+   * GET /api/pos/stores/{store_id}/transactions?page=1&limit=50
+   * List POS transactions for a store (Paginated)
    */
-  async getStoreTransactions(storeId: number): Promise<PosTransaction[]> {
-    const url = `${this.apiUrl}/api/pos/stores/${storeId}/transactions`;
+  async getStoreTransactions(storeId: number, page: number = 1, limit: number = 50): Promise<PaginatedPosTransactions> {
+    const url = `${this.apiUrl}/api/pos/stores/${storeId}/transactions?page=${page}&limit=${limit}`;
     console.log('🔵 Fetching POS transactions for store:', storeId, 'URL:', url);
 
     try {
       const response = await firstValueFrom(this.http.get<any>(url));
       let transactions: PosTransaction[] = [];
+      let total_count = 0;
+      let respPage = page;
+      let respLimit = limit;
+      let total_pages = 1;
 
-      if (response?.data?.data && Array.isArray(response.data.data)) {
+      if (response && response.data && Array.isArray(response.data.data)) {
         transactions = response.data.data;
+        total_count = response.data.total_count ?? transactions.length;
+        respPage = response.data.page ?? page;
+        respLimit = response.data.limit ?? limit;
+        total_pages = response.data.total_pages ?? (Math.ceil(total_count / (respLimit || 1)) || 1);
       } else if (response?.data?.transactions && Array.isArray(response.data.transactions)) {
         transactions = response.data.transactions;
+        total_count = response.data.total_count ?? response.data.total ?? transactions.length;
+        total_pages = response.data.total_pages ?? (Math.ceil(total_count / (respLimit || 1)) || 1);
       } else if (response && Array.isArray(response.data)) {
         transactions = response.data;
-      } else if (response && Array.isArray(response.transactions)) {
-        transactions = response.transactions;
+        total_count = response.total_count ?? response.total ?? transactions.length;
+        respPage = response.page ?? page;
+        respLimit = response.limit ?? limit;
+        total_pages = response.total_pages ?? (Math.ceil(total_count / (respLimit || 1)) || 1);
       } else if (Array.isArray(response)) {
         transactions = response;
+        total_count = transactions.length;
+        total_pages = Math.ceil(total_count / (limit || 1)) || 1;
       }
 
-      console.log('✅ Loaded', transactions.length, 'real transactions for store', storeId);
-      return transactions;
+      console.log('✅ Loaded', transactions.length, 'real transactions for store', storeId, 'Total count:', total_count);
+      return {
+        data: transactions,
+        total_count,
+        page: respPage,
+        limit: respLimit,
+        total_pages
+      };
     } catch (error) {
       console.error('❌ Error fetching store transactions from API:', error);
-      return [];
+      return {
+        data: [],
+        total_count: 0,
+        page,
+        limit,
+        total_pages: 1
+      };
     }
   }
 
@@ -271,7 +305,7 @@ export class PosTransactionService {
         items = rawData.lines;
       } else if (Array.isArray(rawData.items)) {
         items = rawData.items;
-      } else if (rawData.id) {
+      } else if (rawData.id || rawData.transaction_number) {
         items = [];
       } else {
         items = [rawData];
@@ -283,18 +317,34 @@ export class PosTransactionService {
       }
     }
 
-    if (items.length === 0 && !headerData.id) return null;
+    const first = headerData.id || headerData.transaction_number ? headerData : (items[0] || headerData);
+    if (!first || (!first.id && !first.transaction_number)) return null;
 
-    const first = items[0] || headerData;
+    const txnStatus = (first.status || headerData.status || 'completed').toLowerCase();
+    const validItems = items.filter(item => item && (item.product_id || item.line_id || item.product_name || item.unit_price !== undefined));
 
-    const lines: PosTransactionLine[] = items.map((item, idx) => {
+    const lines: PosTransactionLine[] = validItems.map((item, idx) => {
       const qty = parseFloat(item.quantity) || 1;
-      const returnedQty = parseFloat(item.returned_quantity) || 0;
       const unitPrice = parseFloat(item.unit_price) || 0;
       const disc = parseFloat(item.discount_amount_2 || item.discount_amount || 0);
       const lineTotal = parseFloat(item.line_total || item.total_price) || (qty * unitPrice - disc);
       const lineSub = parseFloat(item.subtotal) || (qty * unitPrice);
       const lineTax = parseFloat(item.tax_amount) || Math.max(0, lineTotal - lineSub + disc);
+
+      const parsedReturnedQty = parseFloat(item.returned_quantity);
+      const returnedQty = !isNaN(parsedReturnedQty) && parsedReturnedQty > 0
+        ? parsedReturnedQty
+        : (txnStatus === 'refunded' ? qty : 0);
+
+      const isAlreadyReturned = item.already_returned === true ||
+        item.already_returned === 1 ||
+        txnStatus === 'refunded' ||
+        (returnedQty >= qty && qty > 0);
+
+      const parsedRefundAmt = parseFloat(item.refund_amount);
+      const refundAmt = !isNaN(parsedRefundAmt) && parsedRefundAmt > 0
+        ? parsedRefundAmt
+        : (isAlreadyReturned ? lineTotal : (qty > 0 ? (returnedQty * (lineTotal / qty)) : 0));
 
       const lineId = coerceEntityId(item.line_id ?? item.id, idx + 1)!;
       const txnId = coerceEntityId(
@@ -312,6 +362,8 @@ export class PosTransactionService {
         product_variant_id: item.product_variant_id || null,
         quantity: qty,
         returned_quantity: returnedQty,
+        already_returned: isAlreadyReturned,
+        refund_amount: parseFloat(refundAmt.toFixed(2)),
         unit_price: unitPrice,
         subtotal: lineSub,
         discount_amount: disc,
@@ -322,7 +374,8 @@ export class PosTransactionService {
         serial_number: item.serial_number || null,
         uom_id: item.uom_id || null,
         line_number: item.line_number || idx + 1,
-        cost_price: parseFloat(item.cost_price || item.unit_cost || 0)
+        cost_price: parseFloat(item.cost_price || item.unit_cost || 0),
+        metadata: item.metadata || {}
       };
     });
 
@@ -339,6 +392,12 @@ export class PosTransactionService {
       taxAmount = parseFloat((totalAmount - (subtotal - discountAmount)).toFixed(2));
     }
 
+    const calculatedLineRefundTotal = lines.reduce((acc, l) => acc + (l.refund_amount || 0), 0);
+    const parsedTotalRefund = parseFloat(first.total_refund_amount || first.refund_amount || headerData.total_refund_amount || headerData.refund_amount);
+    const totalRefundAmount = !isNaN(parsedTotalRefund) && parsedTotalRefund > 0
+      ? parsedTotalRefund
+      : (txnStatus === 'refunded' ? totalAmount : calculatedLineRefundTotal);
+
     const transaction: PosTransaction = {
       id: coerceEntityId(first.id ?? headerData.id, '')!,
       store_id: first.store_id || 1,
@@ -353,6 +412,8 @@ export class PosTransactionService {
       discount_amount: parseFloat(discountAmount.toFixed(2)),
       tax_amount: parseFloat(taxAmount.toFixed(2)),
       total_amount: parseFloat(totalAmount.toFixed(2)),
+      total_refund_amount: parseFloat(totalRefundAmount.toFixed(2)),
+      refund_amount: parseFloat(totalRefundAmount.toFixed(2)),
       total_cost: parseFloat(first.total_cost || headerData.total_cost) || 0,
       amount_paid: parseFloat(first.amount_paid || headerData.amount_paid || first.total_amount) || totalAmount,
       change_given: parseFloat(first.change_given || headerData.change_given) || 0,
@@ -375,7 +436,6 @@ export class PosTransactionService {
       terminal_name: first.terminal_name || headerData.terminal_name || `Terminal #${first.pos_terminal_id || headerData.pos_terminal_id || 1}`,
       payment_method: first.payment_method || headerData.payment_method || 'Cash'
     };
-
     return transaction;
   }
 
@@ -395,13 +455,11 @@ export class PosTransactionService {
   /**
    * GET /api/pos/transactions/{id}/payments
    */
-
   async getTransactionPayments(id: ApiEntityId): Promise<PosPaymentDetail[]> {
     const url = `${this.apiUrl}/api/pos/transactions/${toApiPathId(id)}/payments`;
     try {
       const response = await firstValueFrom(this.http.get<any>(url));
       if (response && Array.isArray(response.data)) return response.data;
-
       if (Array.isArray(response)) return response;
       return [];
     } catch (error) {
@@ -414,7 +472,6 @@ export class PosTransactionService {
    * POST /api/pos/transactions/{id}/void
    * Void a POS transaction
    */
-
   async voidTransaction(id: ApiEntityId, reason?: string, voidedBy: number = 1): Promise<any> {
     const url = `${this.apiUrl}/api/pos/transactions/${toApiPathId(id)}/void`;
     const payload = {

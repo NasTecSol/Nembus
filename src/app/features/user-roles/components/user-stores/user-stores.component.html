@@ -1,4 +1,42 @@
 <div class="mt-4">
+  <!-- Assign Store Bar -->
+  @if (userId != null) {
+    <div class="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-gray-200/80 bg-gray-light3/50 p-3">
+      <select
+        [(ngModel)]="selectedStoreId"
+        [disabled]="isAssigning || availableStores.length === 0"
+        class="h-9 min-w-[200px] flex-1 rounded-lg border border-gray-200 bg-white px-3 text-xs font-medium text-dark-bold outline-none focus:border-selectedobj disabled:opacity-60"
+      >
+        <option [ngValue]="null">
+          {{ (availableStores.length > 0 ? 'USER_ROLES.SELECT_STORE' : 'USER_ROLES.ALL_STORES_ASSIGNED') | translate }}
+        </option>
+        @for (store of availableStores; track store.id) {
+          <option [ngValue]="store.id">{{ store.name }} ({{ store.code }})</option>
+        }
+      </select>
+
+      <label class="inline-flex cursor-pointer items-center gap-1.5 px-2 text-xs font-medium text-dark-bold select-none">
+        <input
+          type="checkbox"
+          [(ngModel)]="isPrimary"
+          [disabled]="isAssigning || !selectedStoreId"
+          class="h-4 w-4 rounded border-gray-300 accent-primary"
+        />
+        <span>{{ "USER_ROLES.PRIMARY_STORE" | translate }}</span>
+      </label>
+
+      <button
+        type="button"
+        (click)="assignStore()"
+        [disabled]="isAssigning || !selectedStoreId"
+        class="btn-submit !h-9 !px-3.5 !text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
+      >
+        <i class="fa" [class.fa-spinner]="isAssigning" [class.fa-spin]="isAssigning" [class.fa-plus]="!isAssigning"></i>
+        <span>{{ "USER_ROLES.ASSIGN_STORE" | translate }}</span>
+      </button>
+    </div>
+  }
+
   <!-- Loading state -->
   @if (isLoading) {
     <div class="flex items-center justify-center py-12 text-slate-gray">

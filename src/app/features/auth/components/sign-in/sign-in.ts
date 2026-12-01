@@ -179,34 +179,30 @@ export class SignInComponent implements OnInit {
       this.biometricStatus = 'Place your finger on the scanner...';
       const capture = await this.biometricService.captureScan(15000);
       if (!capture.success || !capture.fmd_base64) {
-        throw new Error(capture.message || 'Capture failed');
+        throw new Error(capture.message || 'Fingerprint capture failed.');
       }
       this.biometricStage = 'verify';
       this.biometricStatus = 'Verifying fingerprint...';
       const result = await this.biometricService.loginWithBiometric(
         capture.fmd_base64,
-        this.email?.trim() || undefined
+        this.email.trim() || undefined
       );
-      const token = result.token;
-      const decoded: any = jwtDecode(token);
+      const decoded: any = jwtDecode(result.token);
       const userId = decoded?.user_id || result.user_id;
-      if (!userId) throw new Error('Invalid token');
-      localStorage.setItem('token', token);
-      localStorage.setItem('decoded', JSON.stringify(decoded));
-      const navUrl = `${this.apiUrl}/api/navigation/user/${userId}`;
-      this.http.get<any>(navUrl).subscribe({
-        next: (navRes) => {
-          sessionStorage.setItem('UI-navigations', JSON.stringify(navRes));
-          this.toasty.success('Biometric login successful');
-          this.router.navigateByUrl(environment.pos ? '/backoffice/dashboard' : '/dashboard');
-        },
-        error: () => {
-          sessionStorage.setItem('UI-navigations', '[]');
-          this.router.navigateByUrl(environment.pos ? '/backoffice/dashboard' : '/dashboard');
-        },
+      if (!userId) throw new Error('The biometric login response did not include a user ID.');
+      this.authService.login(result.token, decoded);
+      const organizationId = result.organization_id ?? decoded?.organization_id ?? decoded?.organizationId ?? decoded?.org_id ?? decoded?.orgId;
+      if (organizationId !== undefined && organizationId !== null) {
+        localStorage.setItem('organization_id', String(organizationId));
+      }
+      const navRes = await new Promise<any>((resolve, reject) => {
+        this.http.get<any>(`${this.apiUrl}/api/navigation/user/${userId}`).subscribe({ next: resolve, error: reject });
       });
+      sessionStorage.setItem('UI-navigations', JSON.stringify(navRes));
+      this.toasty.success('Fingerprint sign-in successful');
+      await this.router.navigateByUrl(environment.pos ? '/backoffice/dashboard' : '/dashboard');
     } catch (err: any) {
-      this.errorMsg = err?.message || 'Biometric login failed';
+      this.errorMsg = err?.error?.message || err?.message || 'Fingerprint sign-in failed.';
       this.toasty.error(this.errorMsg);
     } finally {
       this.isScanningBiometric = false;

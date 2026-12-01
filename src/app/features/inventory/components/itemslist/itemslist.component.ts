@@ -32,6 +32,7 @@ interface CatalogVariant {
 interface CatalogInventory {
   stock_id: number;
   store_id: number;
+  store_name?: string;
   reorder_level: number;
   max_stock_level: number;
   quantity_on_hand: number;
@@ -377,10 +378,15 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   public historyEndDate = "";
   public isHistoryLoading = false;
   private historyRows: StockMovementHistoryRow[] = [];
+  private storeNameMap = new Map<number, string>();
 
   ngOnInit(): void {
+    this.fetchStores();
     this.fetchCategories();
     this.storeSub = this.storeService.storeData$.subscribe((store) => {
+      if (store?.id && store?.name && !this.storeNameMap.has(store.id)) {
+        this.storeNameMap.set(store.id, store.name);
+      }
       this.currentPage = 1;
       this.fetchProducts(store);
     });
@@ -404,6 +410,31 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       this.currentPage = 1;
       this.fetchProducts();
     }, this.searchDebounceMs);
+  }
+
+  private fetchStores(): void {
+    this.http.get<any>(`${environment.baseUrl}/api/stores`).subscribe({
+      next: (response) => {
+        const stores = Array.isArray(response?.data)
+          ? response.data
+          : Array.isArray(response?.stores)
+            ? response.stores
+            : Array.isArray(response)
+              ? response
+              : [];
+        const nextMap = new Map<number, string>();
+        for (const s of stores) {
+          const id = Number(s?.id);
+          if (Number.isFinite(id) && id > 0 && s?.name) {
+            nextMap.set(id, String(s.name));
+          }
+        }
+        this.storeNameMap = nextMap;
+      },
+      error: (error) => {
+        console.warn("Failed to fetch stores for name lookup:", error);
+      },
+    });
   }
 
   private getStoreId(): number | null {
@@ -608,10 +639,15 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       const allocated = this.toNumber(row.quantity_allocated);
       const available = this.toNumber(row.quantity_available);
       const reorderLevel = this.toNumber(row.reorder_level);
+      const storeId = this.toNumber(row.store_id);
+      const storeName =
+        row.store_name ||
+        (storeId ? this.storeNameMap.get(storeId) : undefined) ||
+        (storeId ? `Store #${storeId}` : "Store");
 
       return {
         stockId: this.toNumber(row.stock_id),
-        store: row.store_id ? `Store #${row.store_id}` : "Store",
+        store: storeName,
         exactLocation:
           row.storage_location_name ||
           row.storage_location_code ||

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
@@ -16,7 +16,31 @@ export interface PermissionItem {
 export interface PermissionListResponse {
   statusCode: number;
   message: string;
-  data: PermissionItem[];
+  data: PermissionItem[] | {
+    items?: PermissionItem[];
+    rows?: PermissionItem[];
+    data?: PermissionItem[];
+    total?: number;
+    total_count?: number;
+    count?: number;
+    has_next?: boolean;
+    hasNext?: boolean;
+    meta?: { total?: number; has_next?: boolean; hasNext?: boolean };
+    pagination?: { total?: number; has_next?: boolean; hasNext?: boolean };
+  };
+  total?: number;
+  total_count?: number;
+  count?: number;
+  has_next?: boolean;
+  hasNext?: boolean;
+  meta?: { total?: number; has_next?: boolean; hasNext?: boolean };
+  pagination?: { total?: number; has_next?: boolean; hasNext?: boolean };
+}
+
+export interface PaginatedPermissionsResult {
+  items: PermissionItem[];
+  total: number | null;
+  hasNext: boolean;
 }
 
 export interface ModuleItem {
@@ -83,13 +107,38 @@ export class PermissionService {
   }
 
   /**
-   * GET /api/permissions?limit=50
-   * Fetches the flat list of permissions.
+   * GET /api/permissions?limit=50&offset=0
+   * Fetches a paginated list of permissions.
    */
-  getPermissions(limit: number = 50): Observable<PermissionItem[]> {
-    return this.http.get<PermissionListResponse>(`${this.apiUrl}/api/permissions?limit=${limit}`, {
-      headers: this.getHeaders()
-    }).pipe(map(response => response.data));
+  getPermissions(limit: number = 50, offset: number = 0): Observable<PaginatedPermissionsResult> {
+    const params = new HttpParams()
+      .set('limit', String(limit))
+      .set('offset', String(offset));
+
+    return this.http.get<PermissionListResponse>(`${this.apiUrl}/api/permissions`, {
+      headers: this.getHeaders(),
+      params
+    }).pipe(
+      map((response) => {
+        const items = this.extractPermissionItems(response);
+        const total = this.extractTotal(response);
+        const hasNext = this.extractHasNext(response, items.length, limit, offset, total);
+        return { items, total, hasNext };
+      })
+    );
+  }
+
+  /**
+   * GET /api/permissions/search?q=<query>
+   * Searches permissions by name, code, or description without pagination.
+   */
+  searchPermissions(query: string): Observable<PermissionItem[]> {
+    const params = new HttpParams().set('q', query.trim());
+
+    return this.http.get<PermissionListResponse>(`${this.apiUrl}/api/permissions/search`, {
+      headers: this.getHeaders(),
+      params
+    }).pipe(map(response => this.extractPermissionItems(response)));
   }
 
   /**
@@ -109,7 +158,94 @@ export class PermissionService {
   getPermissionsByModule(moduleId: number): Observable<PermissionItem[]> {
     return this.http.get<PermissionListResponse>(`${this.apiUrl}/api/permissions/module/${moduleId}`, {
       headers: this.getHeaders()
-    }).pipe(map(response => response.data));
+    }).pipe(map(response => this.extractPermissionItems(response)));
+  }
+
+  private extractPermissionItems(response: PermissionListResponse): PermissionItem[] {
+    if (Array.isArray(response?.data)) {
+      return response.data;
+    }
+    const wrapper = response?.data && typeof response.data === 'object' ? response.data : null;
+    if (!wrapper) {
+      return [];
+    }
+    for (const candidate of [wrapper.items, wrapper.rows, wrapper.data]) {
+      if (Array.isArray(candidate)) {
+        return candidate;
+      }
+    }
+    return [];
+  }
+
+  private extractTotal(response: PermissionListResponse): number | null {
+    const wrapper = response?.data && !Array.isArray(response.data) && typeof response.data === 'object'
+      ? response.data
+      : null;
+
+    const candidates: unknown[] = [
+      response?.total,
+      response?.total_count,
+      response?.count,
+      response?.meta?.total,
+      response?.pagination?.total,
+      wrapper?.total,
+      wrapper?.total_count,
+      wrapper?.count,
+      wrapper?.meta?.total,
+      wrapper?.pagination?.total
+    ];
+
+    for (const candidate of candidates) {
+      if (typeof candidate === 'number' && Number.isFinite(candidate)) {
+        return candidate;
+      }
+      if (typeof candidate === 'string' && candidate.trim() !== '') {
+        const parsed = Number(candidate);
+        if (Number.isFinite(parsed)) {
+          return parsed;
+        }
+      }
+    }
+    return null;
+  }
+
+  private extractHasNext(
+    response: PermissionListResponse,
+    currentLength: number,
+    limit: number,
+    offset: number,
+    total: number | null
+  ): boolean {
+    const wrapper = response?.data && !Array.isArray(response.data) && typeof response.data === 'object'
+      ? response.data
+      : null;
+
+    const candidates: unknown[] = [
+      response?.has_next,
+      response?.hasNext,
+      response?.meta?.has_next,
+      response?.meta?.hasNext,
+      response?.pagination?.has_next,
+      response?.pagination?.hasNext,
+      wrapper?.has_next,
+      wrapper?.hasNext,
+      wrapper?.meta?.has_next,
+      wrapper?.meta?.hasNext,
+      wrapper?.pagination?.has_next,
+      wrapper?.pagination?.hasNext
+    ];
+
+    for (const candidate of candidates) {
+      if (typeof candidate === 'boolean') {
+        return candidate;
+      }
+    }
+
+    if (total !== null) {
+      return offset + currentLength < total;
+    }
+
+    return currentLength >= limit;
   }
 
   /**

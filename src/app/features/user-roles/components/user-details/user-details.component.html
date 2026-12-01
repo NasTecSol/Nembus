@@ -29,7 +29,7 @@
           <label class="text-dark-bold mb-1 block">
             {{ "USER_ROLES.PHONE_NUMBER" | translate }}
           </label>
-          <input type="tel" class="input-style" [readonly]="!isEditing" />
+          <input type="tel" [(ngModel)]="phoneNumber" class="input-style" [readonly]="!isEditing" />
         </div>
       </div>
 
@@ -56,7 +56,6 @@
 
           <span class="flex items-center">
             <input type="password" value="********" class="input-style" readonly />
-            <i class="fa fa-eye"></i>
           </span>
         </div>
         <div>
@@ -84,58 +83,48 @@
     </div>
 
     <!-- Action Buttons -->
-    <div class="mb-5 flex flex-wrap justify-end gap-4 md:gap-8">
+    <div class="mb-5 flex flex-wrap justify-end gap-3 md:gap-4">
 
-      <button *ngIf="!isEditing" class="btn-base btn-red" (click)="openDeleteModal()">
-
-        <i class="fa fa-trash text-3xl"></i>
+      <button *ngIf="!isEditing && hasDeletePermission" class="flex items-center justify-center gap-2 rounded-lg bg-red px-5 py-2.5 font-semibold text-white shadow-sm hover:bg-red-bright transition-all" (click)="openDeleteModal()">
+        <i class="fa fa-trash text-lg"></i>
         <span>{{ "USER_ROLES.DELETE_USER" | translate }}</span>
-
       </button>
 
-      <button *ngIf="!isEditing" class="btn-base bg-primary" (click)="openBiometricModal()">
-
-        <i class="fa fa-fingerprint text-3xl"></i>
+      <button *ngIf="!isEditing" class="flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-semibold text-white shadow-sm hover:bg-primary/90 transition-all" (click)="openBiometricModal()">
+        <i class="fa fa-fingerprint text-lg"></i>
         <span>{{ "USER_ROLES.ADD_FINGERPRINTS" | translate }}</span>
-
       </button>
 
-      <button *ngIf="!isEditing" class="btn-base bg-primary" (click)="editUserDetails()">
+      <button *ngIf="!isEditing && hasResetPasswordPermission" class="flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-semibold text-white shadow-sm hover:bg-primary/90 transition-all" (click)="openUpdatePasswordModal()">
+        <i class="fa fa-key text-lg"></i>
+        <span>{{ "USER_ROLES.UPDATE_PASSWORD" | translate }}</span>
+      </button>
 
-        <i class="fa fa-edit text-3xl"></i>
+      <button *ngIf="!isEditing && hasUpdatePermission" class="flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-semibold text-white shadow-sm hover:bg-primary/90 transition-all" (click)="editUserDetails()">
+        <i class="fa fa-edit text-lg"></i>
         <span>{{ "USER_ROLES.EDIT_USER_DETAILS" | translate }}</span>
-
       </button>
 
       <button
-  *ngIf="isEditing"
-  class="btn-base bg-primary"
-  (click)="saveUser()"
-  [disabled]="isSaving"
->
-  <i *ngIf="isSaving" class="fa fa-spinner fa-spin text-3xl"></i>
-  <i *ngIf="!isSaving" class="fa fa-save text-3xl"></i>
+        *ngIf="isEditing"
+        class="flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-2.5 font-semibold text-white shadow-sm hover:bg-primary/90 transition-all disabled:opacity-60"
+        (click)="saveUser()"
+        [disabled]="isSaving"
+      >
+        <i class="fa text-lg" [ngClass]="isSaving ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+        <span>
+          {{ isSaving ? ("COMMON.SAVING" | translate) : ("COMMON.SAVE" | translate) }}
+        </span>
+      </button>
 
-  <span>
-    {{
-      isSaving
-        ? ("COMMON.SAVING" | translate)
-        : ("COMMON.SAVE" | translate)
-    }}
-  </span>
-</button>
-
-      <button *ngIf="isEditing" class="btn-base bg-gray-500" (click)="cancelEdit()">
-
-        <i class="fa fa-times text-3xl"></i>
+      <button *ngIf="isEditing" class="flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-6 py-2.5 font-semibold text-gray-700 shadow-sm hover:bg-gray-100 transition-all" (click)="cancelEdit()">
+        <i class="fa fa-times text-lg"></i>
         <span>{{ "COMMON.CANCEL" | translate }}</span>
-
       </button>
 
     </div>
   </div>
 </ng-container>
-
 <!-- Biometric Fingerprint Enrollment & Management Modal -->
 <div *ngIf="showBiometricModal && user" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-fade-in-bg">
   <div class="w-full max-w-2xl rounded-2xl bg-white shadow-2xl overflow-hidden border border-slate-100">
@@ -161,12 +150,15 @@
            [ngClass]="readerStatus?.connected ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'">
         <div class="flex items-center gap-2.5 text-xs font-semibold">
           <i class="fa" [ngClass]="readerStatus?.connected ? 'fa-check-circle text-emerald-600' : 'fa-exclamation-triangle text-amber-600'"></i>
-          <span *ngIf="readerStatus?.connected">
-            DigitalPersona Reader Ready ({{ readerStatus?.device || 'Connected' }})
-          </span>
-          <span *ngIf="!readerStatus?.connected">
-            {{ readerStatus?.error || 'DigitalPersona USB reader not detected on 127.0.0.1:5050' }}
-          </span>
+          @if (readerStatus && readerStatus.connected) {
+            <span>
+              DigitalPersona Reader Ready ({{ readerStatus.device || 'Connected' }})
+            </span>
+          } @else {
+            <span>
+              {{ readerStatus?.error || 'DigitalPersona USB reader not detected on 127.0.0.1:5050' }}
+            </span>
+          }
         </div>
         <button type="button" (click)="refreshReaderStatus()" class="px-2.5 py-1 rounded-md bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">
           Refresh Scanner
@@ -278,6 +270,7 @@
   </div>
 </div>
 
+
 <!-- Delete User Modal -->
 <div *ngIf="showDeleteModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in-bg">
   <div class="w-full max-w-md rounded-2xl bg-white-snow p-6 custom-shadow animate-slide-down">
@@ -319,6 +312,77 @@
         isDeleting
         ? ("USER_ROLES.DELETING" | translate)
         : ("USER_ROLES.DELETE" | translate)
+        }}
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Update Password Modal -->
+<div *ngIf="showUpdatePasswordModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in-bg">
+  <div class="w-full max-w-md rounded-2xl bg-white-snow p-6 custom-shadow animate-slide-down">
+
+    <div class="flex-box-col gap-2 text-center">
+      <div class="flex-box-row mb-4 h-16 w-16 rounded-full bg-primary/10 text-primary">
+        <i class="fa fa-key text-2xl"></i>
+      </div>
+
+      <h2 class="text-primary-lg">
+        {{ "USER_ROLES.UPDATE_PASSWORD" | translate }}
+      </h2>
+
+      <p class="mt-2 text-sm text-slate-gray">
+        {{ "USER_ROLES.ENTER_NEW_PASSWORD" | translate }}
+        <strong class="text-primary">
+          {{ user?.first_name }} {{ user?.last_name }}
+        </strong>
+      </p>
+    </div>
+
+    <div class="mt-4 flex flex-col gap-4 text-left">
+      <div>
+        <label class="text-sm font-medium text-gray-700 block mb-1">
+          {{ "USER_ROLES.NEW_PASSWORD" | translate }}
+        </label>
+        <div class="relative">
+          <input [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" [(ngModel)]="newPassword" class="input-style w-full pr-10" placeholder="********" />
+          <button type="button" class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700" (click)="togglePasswordVisibility()">
+            <i class="fa" [ngClass]="showPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
+          </button>
+        </div>
+      </div>
+      <div>
+        <label class="text-sm font-medium text-gray-700 block mb-1">
+          {{ "USER_ROLES.CONFIRM_PASSWORD" | translate }}
+        </label>
+        <div class="relative">
+          <input [type]="showConfirmPassword ? 'text' : 'password'" autocomplete="new-password" [(ngModel)]="confirmPassword" class="input-style w-full pr-10" placeholder="********" />
+          <button type="button" class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700" (click)="toggleConfirmPasswordVisibility()">
+            <i class="fa" [ngClass]="showConfirmPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
+          </button>
+        </div>
+        <p class="text-xs text-red-500 mt-1" *ngIf="newPassword && confirmPassword && newPassword !== confirmPassword">
+          {{ "USER_ROLES.PASSWORDS_DO_NOT_MATCH" | translate }}
+        </p>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="mt-6 flex justify-end gap-3">
+      <button type="button" (click)="closeUpdatePasswordModal()"
+        class="rounded-lg border border-white-light px-4 py-2 font-semibold text-gray hover:bg-gray-light3">
+        {{ "COMMON.CANCEL" | translate }}
+      </button>
+
+      <button type="button" (click)="updatePassword()" [disabled]="isUpdatingPassword"
+        class="rounded-lg bg-primary px-4 py-2 font-semibold text-white hover:bg-primary-dark disabled:opacity-60">
+        <i *ngIf="isUpdatingPassword" class="fa fa-spinner fa-spin mr-2"></i>
+
+        {{
+        isUpdatingPassword
+        ? ("COMMON.SAVING" | translate)
+        : ("COMMON.SAVE" | translate)
         }}
       </button>
     </div>

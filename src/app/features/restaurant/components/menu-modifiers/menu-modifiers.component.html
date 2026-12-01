@@ -44,13 +44,13 @@
         </div>
 
         <button (click)="openAddModifierGroup()"
-          class="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-all shadow-sm">
+          class="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:shadow-xs hover:-translate-y-0.5 active:scale-95 transition-all duration-200 shadow-xs cursor-pointer">
           <span class="material-icons text-sm text-slate-500 font-bold">layers</span>
           Add Modifier Group
         </button>
 
         <button (click)="openAddModifier()"
-          class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-all shadow-sm">
+          class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95 hover:shadow-md hover:-translate-y-0.5 active:scale-95 transition-all duration-200 shadow-sm cursor-pointer">
           <span class="material-icons text-sm">add</span>
           Add Modifier
         </button>
@@ -60,10 +60,12 @@
     <!-- Summary Metrics Row -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
       <!-- Total Modifiers -->
-      <div class="bg-white border border-slate-100 rounded-xl p-5 flex flex-col justify-between shadow-sm">
+      <div class="group bg-white border border-slate-100 rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-default">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Modifiers</span>
-          <span class="material-icons text-slate-400 text-lg">tune</span>
+          <div class="p-2 rounded-xl bg-slate-100/80 text-slate-500 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300 flex items-center justify-center">
+            <span class="material-icons text-lg">tune</span>
+          </div>
         </div>
         <div class="flex items-baseline gap-2 mt-3">
           <h3 class="text-2xl font-extrabold text-slate-900">{{ totalModifiersCount }}</h3>
@@ -72,22 +74,26 @@
       </div>
 
       <!-- Unique Groups -->
-      <div class="bg-white border border-slate-100 rounded-xl p-5 flex flex-col justify-between shadow-sm">
+      <div class="group bg-white border border-slate-100 rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-default">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Modifier Groups</span>
-          <span class="material-icons text-slate-400 text-lg">folder</span>
+          <div class="p-2 rounded-xl bg-amber-50 text-amber-600 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300 flex items-center justify-center">
+            <span class="material-icons text-lg">folder</span>
+          </div>
         </div>
         <div class="flex items-baseline gap-2 mt-3">
           <h3 class="text-2xl font-extrabold text-slate-900">{{ uniqueGroupsCount }}</h3>
-          <span class="text-[10px] text-indigo-600 font-bold bg-indigo-50 px-1.5 py-0.5 rounded">active groups</span>
+          <span class="text-[10px] text-amber-700 font-bold bg-amber-50 border border-amber-200/60 px-2 py-0.5 rounded-full">active groups</span>
         </div>
       </div>
 
       <!-- Active Modifiers -->
-      <div class="bg-white border border-slate-100 rounded-xl p-5 flex flex-col justify-between shadow-sm">
+      <div class="group bg-white border border-slate-100 rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-default">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Active Status</span>
-          <span class="material-icons text-emerald-500 text-lg">check_circle</span>
+          <div class="p-2 rounded-xl bg-emerald-50 text-emerald-600 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300 flex items-center justify-center">
+            <span class="material-icons text-lg">check_circle</span>
+          </div>
         </div>
         <div class="flex items-baseline gap-2 mt-3">
           <h3 class="text-2xl font-extrabold text-slate-900">{{ activeModifiersCount }}</h3>
@@ -96,13 +102,15 @@
       </div>
 
       <!-- Avg Price Adjustment -->
-      <div class="bg-white border border-slate-100 rounded-xl p-5 flex flex-col justify-between shadow-sm">
+      <div class="group bg-white border border-slate-100 rounded-2xl p-5 flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-default">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Avg. Adjustment</span>
-          <span class="material-icons text-indigo-500 text-lg">payments</span>
+          <div class="p-2 rounded-xl bg-emerald-50 text-[var(--color-selectedobj)] group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300 flex items-center justify-center">
+            <span class="material-icons text-lg">payments</span>
+          </div>
         </div>
         <div class="flex items-baseline gap-2 mt-3">
-          <h3 class="text-2xl font-extrabold text-slate-900">+${{ averagePriceAdjustment.toFixed(2) }}</h3>
+          <h3 class="text-2xl font-extrabold text-slate-900">+SAR {{ averagePriceAdjustment.toFixed(2) }}</h3>
           <span class="text-[10px] text-slate-400 font-bold">per customization</span>
         </div>
       </div>
@@ -125,18 +133,21 @@
           </thead>
           <tbody class="divide-y divide-slate-100">
             @for (mod of filteredModifiers; track mod.id) {
-              <tr class="hover:bg-slate-50/30 transition-colors">
-                <td class="px-6 py-4 font-semibold text-slate-900">{{ mod.modifier_name }}</td>
+              <tr class="hover:bg-slate-50/50 transition-colors group">
+                <td class="px-6 py-4 font-bold text-slate-900">{{ mod.modifier_name }}</td>
                 <td class="px-6 py-4">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-800">
+                  <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200/50">
                     {{ mod.modifier_type || 'Add-on' }}
                   </span>
                 </td>
-                <td class="px-6 py-4 font-semibold text-indigo-600">
-                  {{ mod.menu_item_name || getMenuItemName(mod.menu_item_id) }}
+                <td class="px-6 py-4">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50/60 text-emerald-800 border border-emerald-200/60 shadow-2xs hover:bg-emerald-50 transition-colors">
+                    <span class="material-icons text-[14px] text-emerald-600">restaurant_menu</span>
+                    {{ mod.menu_item_name || getMenuItemName(mod.menu_item_id) }}
+                  </span>
                 </td>
                 <td class="px-6 py-4 font-bold text-slate-950">
-                  +${{ parseFloat(mod.price_adjustment).toFixed(2) }}
+                  +SAR {{ parseFloat(mod.price_adjustment).toFixed(2) }}
                 </td>
                 <td class="px-6 py-4 text-center font-semibold text-slate-500">#{{ mod.display_order || 1 }}</td>
                 <td class="px-6 py-4 text-center">
@@ -147,11 +158,11 @@
                 </td>
                 <td class="px-6 py-4 text-center flex items-center justify-center gap-2">
                   <button (click)="toggleActive(mod)" [title]="mod.is_active ? 'Deactivate' : 'Activate'"
-                          class="text-slate-400 hover:text-emerald-500 transition-colors p-1">
+                          class="text-slate-400 hover:text-emerald-500 hover:scale-115 active:scale-95 transition-all p-1 cursor-pointer">
                     <span class="material-icons text-lg">{{ mod.is_active ? 'block' : 'check_circle' }}</span>
                   </button>
                   <button (click)="deleteModifier(mod)" title="Delete"
-                          class="text-slate-400 hover:text-red-500 transition-colors p-1">
+                          class="text-slate-400 hover:text-red-500 hover:scale-115 active:scale-95 transition-all p-1 cursor-pointer">
                     <span class="material-icons text-lg">delete</span>
                   </button>
                 </td>
@@ -194,25 +205,25 @@
           {{ formType === 'item' ? 'Add Modifier Option' : 'Create Modifier Group' }}
         </h2>
         <p class="text-slate-500 text-sm mt-0.5">
-          {{ formType === 'item' ? 'Configure a single item option details.' : 'Create an option group and add multiple rows at once.' }}
+          {{ formType === 'item' ? 'Configure a single item option with master product catalog lookup and UOM.' : 'Create an option group with master catalog search & UOM dropdowns.' }}
         </p>
       </div>
 
       <!-- Action Buttons -->
       <div class="flex gap-3">
         <button (click)="closeForm()"
-          class="px-5 py-2.5 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 transition-colors shadow-sm">
+          class="px-5 py-2.5 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 transition-colors shadow-sm cursor-pointer">
           Cancel
         </button>
         
         @if (formType === 'item') {
           <button (click)="saveModifier()" [disabled]="!formName || !formMenuItemId"
-            class="px-5 py-2.5 rounded-lg bg-[var(--color-selectedobj)] text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 transition-all shadow-sm">
+            class="px-5 py-2.5 rounded-lg bg-[var(--color-selectedobj)] text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 transition-all shadow-sm cursor-pointer disabled:cursor-not-allowed">
             Save Modifier
           </button>
         } @else {
           <button (click)="saveModifierGroup()" [disabled]="!groupName || !groupMenuItemId"
-            class="px-5 py-2.5 rounded-lg bg-[var(--color-selectedobj)] text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 transition-all shadow-sm">
+            class="px-5 py-2.5 rounded-lg bg-[var(--color-selectedobj)] text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 transition-all shadow-sm cursor-pointer disabled:cursor-not-allowed">
             Save Group
           </button>
         }
@@ -231,16 +242,111 @@
             <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-50 pb-2">Option Configuration</h3>
             
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Master Product Catalog Search -->
+              <div class="md:col-span-2 relative">
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2 flex items-center justify-between">
+                  <span>Search Master Product Catalog</span>
+                  @if (formProductId) {
+                    <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md flex items-center gap-1">
+                      <span class="material-icons text-xs">check_circle</span>
+                      Linked Product #{{ formProductId }} {{ formSku ? '(' + formSku + ')' : '' }}
+                    </span>
+                  }
+                </label>
+                <div class="relative flex items-center">
+                  <span class="material-icons absolute left-3 text-slate-400 text-lg pointer-events-none">search</span>
+                  <input type="text"
+                    [(ngModel)]="formProductSearchTerm"
+                    (focus)="onFormProductSearch(formProductSearchTerm)"
+                    (ngModelChange)="onFormProductSearch($event)"
+                    placeholder="Search master product catalog by name or SKU..."
+                    class="w-full rounded-lg border border-slate-200 pl-9 pr-9 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+                  @if (isSearchingFormProduct) {
+                    <span class="material-icons absolute right-3 text-sm text-slate-400 animate-spin">refresh</span>
+                  } @else if (formProductSearchTerm) {
+                    <button type="button" (click)="clearFormProduct()" class="material-icons absolute right-3 text-slate-300 hover:text-slate-500 text-base cursor-pointer">close</button>
+                  }
+                </div>
+                <p class="text-[10px] text-slate-400 mt-1">Select a catalog product to auto-fill modifier name, pricing, and available units of measure.</p>
+
+                <!-- Product Search Dropdown -->
+                @if (isFormProductDropdownOpen && formProductSearchResults && formProductSearchResults.length > 0) {
+                  <div class="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto divide-y divide-slate-100 animate-in fade-in duration-150">
+                    <div class="p-2.5 bg-slate-50 flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase">
+                      <span>Catalog Products ({{ formProductSearchResults.length }})</span>
+                      <button type="button" (click)="isFormProductDropdownOpen = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                        <span class="material-icons text-xs">close</span>
+                      </button>
+                    </div>
+                    @for (prod of formProductSearchResults; track prod.id) {
+                      <div (click)="selectFormProduct(prod)"
+                        class="p-2.5 hover:bg-orange-50/60 cursor-pointer flex items-center justify-between gap-2 transition-colors">
+                        <div class="min-w-0">
+                          <div class="font-semibold text-xs text-slate-900 truncate">{{ prod.name }}</div>
+                          <div class="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
+                            <span *ngIf="prod.sku" class="font-mono bg-slate-100 px-1 py-0.2 rounded">{{ prod.sku }}</span>
+                            <span>Base: {{ prod.baseUomCode || prod.uom || 'Unit' }}</span>
+                          </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                          <span class="font-bold text-xs text-slate-800">SAR {{ (prod.price || 0).toFixed(2) }}</span>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+
               <!-- Modifier Name -->
-              <div class="md:col-span-2">
+              <div>
                 <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Modifier Name</label>
                 <input type="text" [(ngModel)]="formName" placeholder="e.g. Extra Mozzarella Cheese"
                   class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
               </div>
 
+              <!-- UOM Dropdown -->
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Unit of Measure (UOM)</label>
+                <div class="relative flex items-center">
+                  <select [(ngModel)]="formUomCode" (ngModelChange)="onFormUomChange()"
+                    class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                    @if (formAvailableUoms && formAvailableUoms.length > 0) {
+                      @for (uom of formAvailableUoms; track uom.uomCode) {
+                        <option [value]="uom.uomCode">{{ uom.uomName || uom.uomCode }} ({{ uom.uomCode }})</option>
+                      }
+                    } @else {
+                      <option value="PCS">Pieces (PCS)</option>
+                      <option value="PORTION">Portion</option>
+                      <option value="KG">Kilogram (KG)</option>
+                      <option value="GM">Gram (GM)</option>
+                      <option value="LTR">Liter (LTR)</option>
+                      <option value="ML">Milliliter (ML)</option>
+                      <option value="CAN">Can</option>
+                      <option value="BTL">Bottle (BTL)</option>
+                    }
+                  </select>
+                  <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">scale</span>
+                </div>
+              </div>
+
+              <!-- Link Modifier Group -->
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Modifier Group</label>
+                <div class="relative flex items-center">
+                  <select [(ngModel)]="formModifierGroupId" (change)="onModifierGroupChange()"
+                    class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                    <option [ngValue]="0">None (General Option)</option>
+                    @for (group of modifierGroups; track group.id) {
+                      <option [ngValue]="group.id">{{ group.name }}</option>
+                    }
+                  </select>
+                  <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">layers</span>
+                </div>
+              </div>
+
               <!-- Modifier Group / Type -->
               <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Modifier Group / Type</label>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Modifier Type / Tag</label>
                 <input type="text" [(ngModel)]="formModifierType" placeholder="e.g. Add-on, Bun, Size"
                   class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
               </div>
@@ -251,9 +357,9 @@
                 <div class="relative flex items-center">
                   <select [(ngModel)]="formMenuItemId"
                     class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
-                    <option [value]="0" disabled>Select menu_item</option>
+                    <option [ngValue]="0" disabled>Select menu_item</option>
                     @for (item of menuItems; track item.id) {
-                      <option [value]="item.id">{{ item.name }}</option>
+                      <option [ngValue]="item.id">{{ item.name }}</option>
                     }
                   </select>
                   <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">restaurant_menu</span>
@@ -262,7 +368,7 @@
 
               <!-- Price Adjustment -->
               <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Price Adjustment ($)</label>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Price Adjustment (SAR)</label>
                 <input type="text" [(ngModel)]="formPriceAdjustment" placeholder="0.00"
                   class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
               </div>
@@ -288,12 +394,15 @@
                 <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Extra Cost</span>
               </div>
               <div class="flex justify-between items-center border-t border-slate-200/60 pt-2.5">
-                <span class="text-sm font-bold text-slate-800">{{ formName || 'Double Patty' }}</span>
-                <span class="text-sm font-bold text-indigo-600">+${{ (parseFloat(formPriceAdjustment) || 0).toFixed(2) }}</span>
+                <div class="min-w-0">
+                  <span class="text-sm font-bold text-slate-800 block truncate">{{ formName || 'Double Patty' }}</span>
+                  <span class="text-[10px] text-slate-400 font-semibold">Unit: {{ formUomCode || 'PCS' }}</span>
+                </div>
+                <span class="text-sm font-bold text-[var(--color-selectedobj)] bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200/60 shrink-0">+SAR {{ (parseFloat(formPriceAdjustment) || 0).toFixed(2) }}</span>
               </div>
-              <div class="text-[10px] text-slate-400 border-t border-slate-200/60 pt-2">
-                Category Group: <strong class="text-slate-600">{{ formModifierType }}</strong><br/>
-                Applies to: <strong class="text-slate-600">{{ getMenuItemName(formMenuItemId) }}</strong>
+              <div class="text-[10px] text-slate-400 border-t border-slate-200/60 pt-2 space-y-0.5">
+                <div>Category Group: <strong class="text-slate-600">{{ formModifierType }}</strong></div>
+                <div>Applies to: <strong class="text-slate-600">{{ getMenuItemName(formMenuItemId) }}</strong></div>
               </div>
             </div>
           </div>
@@ -325,22 +434,64 @@
             <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-50 pb-2">Group Details</h3>
             
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <!-- Group/Type Name -->
+              <!-- Group Name -->
               <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Group Name (Modifier Type)</label>
-                <input type="text" [(ngModel)]="groupName" placeholder="e.g. Choose Size, Extra Sauces"
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Group Name</label>
+                <input type="text" [(ngModel)]="groupName" (ngModelChange)="onGroupNameChange()" placeholder="e.g. Choose Size, Extra Sauces"
+                  class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+              </div>
+
+              <!-- Group Code -->
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Group Code</label>
+                <input type="text" [(ngModel)]="groupCode" placeholder="e.g. CHOOSE_SIZE, EXTRA_SAUCES"
+                  class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+              </div>
+
+              <!-- Selection Type -->
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Selection Type</label>
+                <div class="relative flex items-center">
+                  <select [(ngModel)]="groupSelectionType"
+                    class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                    <option value="optional">Optional (0 or more)</option>
+                    <option value="required">Required (Exactly 1)</option>
+                    <option value="multiple">Multiple (Select up to limit)</option>
+                  </select>
+                  <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">list</span>
+                </div>
+              </div>
+
+              <!-- Display Order -->
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Display Order</label>
+                <input type="number" [(ngModel)]="groupDisplayOrder" placeholder="1"
+                  class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+              </div>
+
+              <!-- Min Selections -->
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Min Selections</label>
+                <input type="number" [(ngModel)]="groupMinSelections" placeholder="0"
+                  class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+              </div>
+
+              <!-- Max Selections -->
+              <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Max Selections</label>
+                <input type="number" [(ngModel)]="groupMaxSelections" placeholder="3"
                   class="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
               </div>
 
               <!-- Menu Item Targets -->
-              <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Link Menu Item</label>
+              <div class="md:col-span-2">
+                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Link Menu Item (For Options Below)</label>
                 <div class="relative flex items-center">
                   <select [(ngModel)]="groupMenuItemId"
                     class="w-full rounded-lg border border-slate-200 pl-3.5 pr-10 py-2 text-sm text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
-                    <option [value]="0" disabled>Select menu_item</option>
+                    <option [ngValue]="0">Select menu_item</option>
                     @for (item of menuItems; track item.id) {
-                      <option [value]="item.id">{{ item.name }}</option>
+                      <option [ngValue]="item.id">{{ item.name }}</option>
                     }
                   </select>
                   <span class="material-icons absolute right-3 text-slate-400 text-lg pointer-events-none">restaurant_menu</span>
@@ -352,36 +503,123 @@
           <!-- Group Options Table Card -->
           <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
             <div class="flex items-center justify-between border-b border-slate-50 pb-2">
-              <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Group Options / Rows</h3>
-              <button (click)="addGroupOption()"
-                class="flex items-center justify-center gap-1.5 px-2.5 py-1 text-xs font-bold bg-indigo-50 text-indigo-700 rounded-lg hover:bg-indigo-100 transition-colors">
+              <div>
+                <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Group Options / Rows</h3>
+                <p class="text-[11px] text-slate-400 mt-0.5">Search items from master product catalog or enter custom options with UOM & pricing.</p>
+              </div>
+              <button type="button" (click)="addGroupOption()"
+                class="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-[var(--color-selectedobj)]/10 text-[var(--color-selectedobj)] hover:bg-[var(--color-selectedobj)]/20 active:scale-95 rounded-lg transition-all cursor-pointer">
                 <span class="material-icons text-sm">add</span>
                 Add Option Row
               </button>
             </div>
 
-            <div class="space-y-3">
+            <div class="space-y-4">
               @for (opt of groupOptions; track opt; let idx = $index) {
-                <div class="flex gap-4 items-center animate-in slide-in-from-top-2 duration-150">
-                  <span class="text-xs font-bold text-slate-400 w-8">#{{ idx + 1 }}</span>
-                  
-                  <!-- Option Name -->
-                  <div class="flex-1">
-                    <input type="text" [(ngModel)]="opt.name" placeholder="e.g. Thick Crust, Large Size"
-                      class="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+                <div class="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-slate-50 hover:border-slate-300 transition-all space-y-3 relative group">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-bold text-slate-500 bg-white border border-slate-200 px-2 py-0.5 rounded-md shadow-2xs">#{{ idx + 1 }}</span>
+                      @if (opt.productId) {
+                        <span class="inline-flex items-center gap-1 text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2 py-0.5 rounded-md">
+                          <span class="material-icons text-[12px]">inventory_2</span>
+                          Catalog Linked {{ opt.sku ? '(' + opt.sku + ')' : '' }}
+                        </span>
+                      } @else {
+                        <span class="text-[10px] text-slate-400 font-medium">Custom Modifier Option</span>
+                      }
+                    </div>
+                    
+                    <!-- Remove Action -->
+                    <button type="button" (click)="removeGroupOption(idx)" [disabled]="groupOptions.length === 1"
+                      class="text-slate-400 hover:text-rose-600 disabled:opacity-30 transition-colors p-1 rounded-lg hover:bg-rose-50 cursor-pointer disabled:cursor-not-allowed"
+                      title="Remove option row">
+                      <span class="material-icons text-base">delete_outline</span>
+                    </button>
                   </div>
 
-                  <!-- Option Price Adjustment -->
-                  <div class="w-32">
-                    <input type="text" [(ngModel)]="opt.price" placeholder="0.00"
-                      class="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
-                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+                    <!-- Master Product Search / Option Name (6 cols) -->
+                    <div class="sm:col-span-6 relative">
+                      <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Search Product / Option Name</label>
+                      <div class="relative flex items-center">
+                        <span class="material-icons absolute left-3 text-slate-400 text-base pointer-events-none">search</span>
+                        <input type="text"
+                          [(ngModel)]="opt.name"
+                          (focus)="onOptionProductSearch(opt, idx, opt.name)"
+                          (ngModelChange)="onOptionProductSearch(opt, idx, $event)"
+                          placeholder="Search catalog or type option name..."
+                          class="w-full rounded-lg border border-slate-200 bg-white pl-9 pr-8 py-2 text-xs font-medium text-slate-800 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+                        @if (opt.isSearching) {
+                          <span class="material-icons absolute right-2.5 text-xs text-slate-400 animate-spin">refresh</span>
+                        } @else if (opt.name) {
+                          <button type="button" (click)="clearOptionProduct(opt)" class="material-icons absolute right-2.5 text-slate-300 hover:text-slate-500 text-sm cursor-pointer">close</button>
+                        }
+                      </div>
 
-                  <!-- Remove Action -->
-                  <button (click)="removeGroupOption(idx)" [disabled]="groupOptions.length === 1"
-                    class="text-slate-400 hover:text-red-500 disabled:opacity-30 transition-colors p-1.5">
-                    <span class="material-icons text-lg">delete</span>
-                  </button>
+                      <!-- Autocomplete Search Dropdown -->
+                      @if (opt.isDropdownOpen && opt.searchResults && opt.searchResults.length > 0) {
+                        <div class="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto divide-y divide-slate-100 animate-in fade-in duration-150">
+                          <div class="p-2 bg-slate-50 flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase">
+                            <span>Catalog Products ({{ opt.searchResults.length }})</span>
+                            <button type="button" (click)="opt.isDropdownOpen = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                              <span class="material-icons text-xs">close</span>
+                            </button>
+                          </div>
+                          @for (prod of opt.searchResults; track prod.id) {
+                            <div (click)="selectOptionProduct(opt, prod)"
+                              class="p-2.5 hover:bg-orange-50/60 cursor-pointer flex items-center justify-between gap-2 transition-colors">
+                              <div class="min-w-0">
+                                <div class="font-semibold text-xs text-slate-900 truncate">{{ prod.name }}</div>
+                                <div class="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
+                                  <span *ngIf="prod.sku" class="font-mono bg-slate-100 px-1 py-0.2 rounded">{{ prod.sku }}</span>
+                                  <span>Base: {{ prod.baseUomCode || prod.uom || 'Unit' }}</span>
+                                </div>
+                              </div>
+                              <div class="text-right shrink-0">
+                                <span class="font-bold text-xs text-slate-800">SAR {{ (prod.price || 0).toFixed(2) }}</span>
+                              </div>
+                            </div>
+                          }
+                        </div>
+                      }
+                    </div>
+
+                    <!-- UOM Dropdown (3 cols) -->
+                    <div class="sm:col-span-3">
+                      <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Unit of Measure (UOM)</label>
+                      <div class="relative flex items-center">
+                        <select [(ngModel)]="opt.uomCode" (ngModelChange)="onOptionUomChange(opt)"
+                          class="w-full rounded-lg border border-slate-200 bg-white pl-3 pr-8 py-2 text-xs font-semibold text-slate-700 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)] appearance-none cursor-pointer">
+                          @if (opt.availableUoms && opt.availableUoms.length > 0) {
+                            @for (uom of opt.availableUoms; track uom.uomCode) {
+                              <option [value]="uom.uomCode">{{ uom.uomName || uom.uomCode }} ({{ uom.uomCode }})</option>
+                            }
+                          } @else {
+                            <option value="PCS">Pieces (PCS)</option>
+                            <option value="PORTION">Portion</option>
+                            <option value="KG">Kilogram (KG)</option>
+                            <option value="GM">Gram (GM)</option>
+                            <option value="LTR">Liter (LTR)</option>
+                            <option value="ML">Milliliter (ML)</option>
+                            <option value="CAN">Can</option>
+                            <option value="BTL">Bottle (BTL)</option>
+                          }
+                        </select>
+                        <span class="material-icons absolute right-2.5 text-slate-400 text-sm pointer-events-none">scale</span>
+                      </div>
+                    </div>
+
+                    <!-- Price Adjustment (3 cols) -->
+                    <div class="sm:col-span-3">
+                      <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Price Adj. (SAR)</label>
+                      <div class="relative flex items-center">
+                        <span class="absolute left-3 text-xs text-slate-400 font-bold">+</span>
+                        <input type="text" [(ngModel)]="opt.price" placeholder="0.00"
+                          class="w-full rounded-lg border border-slate-200 bg-white pl-7 pr-3 py-2 text-xs font-bold text-slate-900 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]" />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               }
             </div>
@@ -398,13 +636,42 @@
                 <span class="font-bold text-slate-900">{{ groupName || 'None' }}</span>
               </div>
               <div class="flex justify-between">
+                <span class="text-slate-400 font-semibold">Group Code:</span>
+                <span class="font-bold text-slate-900">{{ groupCode || 'None' }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400 font-semibold">Selection Type:</span>
+                <span class="font-bold text-slate-900 capitalize">{{ groupSelectionType }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400 font-semibold">Selections Range:</span>
+                <span class="font-bold text-slate-900">{{ groupMinSelections }} to {{ groupMaxSelections }}</span>
+              </div>
+              <div class="flex justify-between">
                 <span class="text-slate-400 font-semibold">Attached Menu Item:</span>
                 <span class="font-bold text-slate-950">{{ getMenuItemName(groupMenuItemId) }}</span>
               </div>
               <div class="flex justify-between border-t border-slate-100 pt-2">
                 <span class="text-slate-400 font-semibold">Defined Options count:</span>
-                <span class="font-bold text-indigo-600">{{ groupOptions.length }} options</span>
+                <span class="font-bold text-[var(--color-selectedobj)]">{{ groupOptions.length }} options</span>
               </div>
+            </div>
+          </div>
+
+          <!-- Status Switch Card -->
+          <div class="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm space-y-5">
+            <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-50 pb-2">Visibility</h3>
+            
+            <div class="flex items-center justify-between">
+              <div class="flex flex-col">
+                <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Active Status</span>
+                <span class="text-[10px] text-slate-400 mt-0.5">Toggle modifier group visibility.</span>
+              </div>
+              
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" [(ngModel)]="groupIsActive" class="sr-only peer" />
+                <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+              </label>
             </div>
           </div>
         </div>

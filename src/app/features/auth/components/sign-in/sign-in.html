@@ -145,11 +145,32 @@
             <span>{{ (isLoggingIn ? 'Signing in...' : 'SIGNIN.LOGIN_BUTTON') | translate }}</span>
           </button>
 
+          <div class="my-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-slate-400" aria-hidden="true">
+            <span class="h-px flex-1 bg-slate-200"></span><span>or</span><span class="h-px flex-1 bg-slate-200"></span>
+          </div>
+
           <button type="button"
-            class="mt-3 w-full rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-            (click)="onBiometricLogin()"
-            [disabled]="isScanningBiometric || isLoggingIn">
-            {{ isScanningBiometric ? biometricStatus : 'Touch fingerprint sensor to sign in' }}
+            class="group flex w-full items-center gap-4 rounded-xl border px-4 py-3.5 text-left transition-all duration-200 disabled:cursor-wait"
+            [ngClass]="isScanningBiometric ? 'border-teal-700 bg-teal-800 text-white shadow-lg shadow-teal-900/15' : 'border-slate-200 bg-white text-slate-800 hover:border-teal-600 hover:bg-teal-50/50 hover:shadow-md'"
+            (click)="onBiometricLogin()" [disabled]="isScanningBiometric || isLoggingIn"
+            [attr.aria-busy]="isScanningBiometric">
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-colors"
+              [ngClass]="isScanningBiometric ? 'bg-white/15 text-white' : 'bg-teal-50 text-teal-700 group-hover:bg-teal-100'">
+              <i class="fa fa-fingerprint text-2xl" [class.animate-pulse]="isScanningBiometric" aria-hidden="true"></i>
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-bold">{{ isScanningBiometric ? biometricStatus : 'Sign in with fingerprint' }}</span>
+              <span class="mt-0.5 block text-xs" [ngClass]="isScanningBiometric ? 'text-teal-100' : 'text-slate-500'">
+                {{ isScanningBiometric ? 'Follow the prompt and keep your finger on the reader' : 'Use a fingerprint enrolled to your account' }}
+              </span>
+            </span>
+            <svg *ngIf="!isScanningBiometric" class="h-5 w-5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-teal-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+              <path d="M5 12h14m-6-6 6 6-6 6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <svg *ngIf="isScanningBiometric" class="h-5 w-5 shrink-0 animate-spin text-white" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle class="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" />
+              <path class="opacity-90" fill="currentColor" d="M21 12a9 9 0 0 0-9-9v3a6 6 0 0 1 6 6h3Z" />
+            </svg>
           </button>
 
           <div *ngIf="isScanningBiometric" class="mt-3 rounded-xl border border-teal-100 bg-teal-50/70 p-4" role="status" aria-live="polite">

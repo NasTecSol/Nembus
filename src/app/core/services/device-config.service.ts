@@ -36,7 +36,7 @@ export interface DeviceConfig {
   printer_settings?: string; // JSON string  e.g. '{"mode":"usb","printer_name":"POS-Receipt"}'
   geidea_settings?: string;  // JSON string  e.g. '{"mode":"network","ip":"192.168.1.50","port":"80"}'
   biometric_settings?: string; // JSON e.g. '{"enabled":true}'
-  zatca_settings?: string;   // JSON string  e.g. '{"enabled":true,"env":"sandbox","onboarded":true,...}'
+  zatca_settings?: string;   // JSON string containing this device's ZATCA credentials and status
   app_language?: string;
   pos_m2m_token?: string;
   pos_m2m_tenant_id?: string;

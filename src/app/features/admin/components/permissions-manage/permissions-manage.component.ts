@@ -1,8 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
-import { forkJoin, Observable } from 'rxjs';
+import { EMPTY, forkJoin, Observable, Subject, Subscription } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import {
   PermissionService,
   PermissionItem,
@@ -37,7 +38,7 @@ export interface CreatePermissionRow {
   templateUrl: './permissions-manage.component.html',
   styleUrl: './permissions-manage.component.scss'
 })
-export class PermissionsManageComponent implements OnInit {
+export class PermissionsManageComponent implements OnInit, OnDestroy {
   permissions: PermissionItem[] = [];
   modules: ModuleItem[] = [];
   roles: any[] = [];
@@ -50,10 +51,15 @@ export class PermissionsManageComponent implements OnInit {
   // Filters and Search
   selectedModuleId: string = 'all'; // 'all' or module ID as string
   searchTerm: string = '';
+  private searchSubject = new Subject<string>();
+  private searchSub?: Subscription;
 
   // Pagination
   currentPage = 1;
   pageSize = 50;
+  readonly pageSizeOptions = [25, 50, 100];
+  totalFromApi: number | null = null;
+  hasNextPage = false;
 
   // View state toggling (Full-screen flow instead of modal)
   showForm = false;
@@ -92,6 +98,42 @@ export class PermissionsManageComponent implements OnInit {
     this.loadModules();
     this.loadPermissions();
     this.loadAllMenusAndSubMenus();
+    this.setupSearchSubscription();
+  }
+
+  ngOnDestroy(): void {
+    this.searchSub?.unsubscribe();
+  }
+
+  private setupSearchSubscription(): void {
+    this.searchSub = this.searchSubject.pipe(
+      debounceTime(300),
+      distinctUntilChanged(),
+      switchMap((term) => {
+        if (this.selectedModuleId !== 'all') {
+          return EMPTY;
+        }
+        const trimmed = term.trim();
+        if (!trimmed) {
+          this.loadPermissions(true);
+          return EMPTY;
+        }
+        this.isLoading = true;
+        this.errorMessage = '';
+        this.currentPage = 1;
+        return this.permissionService.searchPermissions(trimmed).pipe(
+          catchError((err) => {
+            this.handleLoadError(err, 'Failed to search permissions. Please try again.');
+            return EMPTY;
+          })
+        );
+      })
+    ).subscribe((items) => {
+      this.permissions = items;
+      this.totalFromApi = items.length;
+      this.hasNextPage = false;
+      this.isLoading = false;
+    });
   }
 
   loadAllMenusAndSubMenus(): void {
@@ -147,31 +189,85 @@ export class PermissionsManageComponent implements OnInit {
     });
   }
 
-  loadPermissions(): void {
+  get isServerPaginated(): boolean {
+    return this.selectedModuleId === 'all' && !this.searchTerm.trim();
+  }
+
+  private handleLoadError(err: any, fallbackMessage: string): void {
+    console.error(fallbackMessage, err);
+    this.errorMessage = err?.error?.message || fallbackMessage;
+    this.isLoading = false;
+    this.toasty.error(this.errorMessage, 'Error');
+  }
+
+  loadPermissions(resetPage: boolean = true): void {
     this.isLoading = true;
     this.errorMessage = '';
-    this.currentPage = 1; // Reset to page 1
+    if (resetPage) {
+      this.currentPage = 1;
+    }
 
-    const fetch$ = this.selectedModuleId === 'all'
-      ? this.permissionService.getPermissions(50)
-      : this.permissionService.getPermissionsByModule(Number(this.selectedModuleId));
+    if (this.selectedModuleId === 'all') {
+      const trimmedSearch = this.searchTerm.trim();
+      if (trimmedSearch) {
+        this.permissionService.searchPermissions(trimmedSearch).subscribe({
+          next: (items) => {
+            this.permissions = items;
+            this.totalFromApi = items.length;
+            this.hasNextPage = false;
+            this.isLoading = false;
+          },
+          error: (err) => this.handleLoadError(err, 'Failed to search permissions. Please try again.')
+        });
+        return;
+      }
 
-    fetch$.subscribe({
+      const offset = (this.currentPage - 1) * this.pageSize;
+      this.permissionService.getPermissions(this.pageSize, offset).subscribe({
+        next: ({ items, total, hasNext }) => {
+          if (items.length === 0 && this.currentPage > 1 && !hasNext) {
+            this.currentPage -= 1;
+            this.loadPermissions(false);
+            return;
+          }
+          this.permissions = items;
+          this.totalFromApi = total;
+          this.hasNextPage = hasNext;
+          this.isLoading = false;
+        },
+        error: (err) => this.handleLoadError(err, 'Failed to load permissions. Please try again.')
+      });
+      return;
+    }
+
+    this.permissionService.getPermissionsByModule(Number(this.selectedModuleId)).subscribe({
       next: (data) => {
         this.permissions = data;
+        this.totalFromApi = data.length;
+        this.hasNextPage = false;
         this.isLoading = false;
       },
-      error: (err) => {
-        console.error('Failed to load permissions:', err);
-        this.errorMessage = err?.error?.message || 'Failed to load permissions. Please try again.';
-        this.isLoading = false;
-        this.toasty.error(this.errorMessage, 'Error');
-      }
+      error: (err) => this.handleLoadError(err, 'Failed to load permissions. Please try again.')
     });
   }
 
   onModuleFilterChange(): void {
-    this.loadPermissions();
+    this.loadPermissions(true);
+  }
+
+  onSearchChange(): void {
+    if (this.selectedModuleId !== 'all') {
+      this.currentPage = 1;
+      return;
+    }
+    this.searchSubject.next(this.searchTerm);
+  }
+
+  onPageSizeChange(): void {
+    this.currentPage = 1;
+    if (this.isServerPaginated) {
+      this.loadPermissions(false);
+    }
   }
 
   // Helper to extract module name from the code
@@ -193,7 +289,7 @@ export class PermissionsManageComponent implements OnInit {
 
   // Filtered permissions list based on search term
   get filteredPermissions(): PermissionItem[] {
-    if (!this.searchTerm.trim()) {
+    if (this.selectedModuleId === 'all' || !this.searchTerm.trim()) {
       return this.permissions;
     }
     const term = this.searchTerm.toLowerCase().trim();
@@ -206,51 +302,69 @@ export class PermissionsManageComponent implements OnInit {
 
   // Paginated segment of filtered permissions
   get paginatedPermissions(): PermissionItem[] {
-    const list = this.filteredPermissions;
-    const startIndex = (this.currentPage - 1) * this.pageSize;
-    return list.slice(startIndex, startIndex + this.pageSize);
+    if (this.isServerPaginated) {
+      return this.filteredPermissions;
+    }
+    const start = (this.currentPage - 1) * this.pageSize;
+    return this.filteredPermissions.slice(start, start + this.pageSize);
   }
 
   // Pagination Helper getters
+  get totalCount(): number {
+    if (!this.isServerPaginated) {
+      return this.filteredPermissions.length;
+    }
+    return this.totalFromApi ?? ((this.currentPage - 1) * this.pageSize + this.permissions.length);
+  }
+
   get totalPages(): number {
-    return Math.ceil(this.filteredPermissions.length / this.pageSize) || 1;
+    const total = this.isServerPaginated && this.totalFromApi === null
+      ? this.totalCount + (this.hasNextPage ? this.pageSize : 0)
+      : this.totalCount;
+    return Math.ceil(total / this.pageSize) || 1;
   }
 
   get startIndex(): number {
-    if (this.filteredPermissions.length === 0) return 0;
-    return (this.currentPage - 1) * this.pageSize + 1;
+    return this.filteredPermissions.length === 0 ? 0 : (this.currentPage - 1) * this.pageSize + 1;
   }
 
   get endIndex(): number {
-    const calculatedEnd = this.currentPage * this.pageSize;
-    const total = this.filteredPermissions.length;
-    return calculatedEnd > total ? total : calculatedEnd;
+    if (this.filteredPermissions.length === 0) return 0;
+    return this.isServerPaginated
+      ? (this.currentPage - 1) * this.pageSize + this.filteredPermissions.length
+      : Math.min(this.currentPage * this.pageSize, this.filteredPermissions.length);
   }
 
-  get pagesArray(): number[] {
-    const pages: number[] = [];
-    for (let i = 1; i <= this.totalPages; i++) {
-      pages.push(i);
+  get visiblePages(): (number | '...')[] {
+    const total = this.totalPages;
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
     }
+    const pages: (number | '...')[] = [1];
+    const start = Math.max(2, this.currentPage - 1);
+    const end = Math.min(total - 1, this.currentPage + 1);
+    if (start > 2) pages.push('...');
+    for (let i = start; i <= end; i++) pages.push(i);
+    if (end < total - 1) pages.push('...');
+    pages.push(total);
     return pages;
   }
 
   goToPage(page: number): void {
-    if (page >= 1 && page <= this.totalPages) {
+    if (page >= 1 && page <= this.totalPages && page !== this.currentPage) {
       this.currentPage = page;
+      if (this.isServerPaginated) {
+        this.loadPermissions(false);
+      }
     }
   }
 
   previousPage(): void {
-    if (this.currentPage > 1) {
-      this.currentPage--;
-    }
+    this.goToPage(this.currentPage - 1);
   }
 
   nextPage(): void {
-    if (this.currentPage < this.totalPages) {
-      this.currentPage++;
-    }
+    this.goToPage(this.currentPage + 1);
   }
 
   // Actions to open forms

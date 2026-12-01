@@ -125,7 +125,6 @@ interface HistoricalSession {
             <table class="w-full text-left border-collapse">
               <thead>
                 <tr class="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wider border-b border-slate-100">
-                  <th class="px-6 py-4">{{ 'POS.SESSION_HISTORY.COL_SESSION' | translate }}</th>
                   <th class="px-6 py-4">{{ 'POS.SESSION_HISTORY.COL_DATE' | translate }}</th>
                   <th class="px-6 py-4 text-right">{{ 'POS.SESSION_HISTORY.COL_OPENING' | translate }}</th>
                   <th class="px-6 py-4 text-right">{{ 'POS.SESSION_HISTORY.COL_SALES' | translate }}</th>
@@ -137,7 +136,6 @@ interface HistoricalSession {
               </thead>
               <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
                 <tr *ngFor="let item of filteredSessions" class="hover:bg-slate-50/50 transition-colors">
-                  <td class="px-6 py-4 font-semibold text-slate-800">{{ item.session_number }}</td>
                   <td class="px-6 py-4">
                     <span class="block text-slate-800 font-medium">{{ formatDate(item.opened_at) }}</span>
                     <span class="block text-xs text-slate-400 mt-0.5">{{ formatTime(item.opened_at) }}</span>
