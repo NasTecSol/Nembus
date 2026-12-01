@@ -548,11 +548,12 @@ func (p *SAPProduct) ToCanonical() CanonicalProduct {
 }
 
 type SAPBarcode struct {
-	BcdEntry int64  `json:"bcd_entry"`
-	BcdCode  string `json:"bcd_code"`
-	ItemCode string `json:"item_code"`
-	UomEntry int64  `json:"uom_entry"`
-	UomCode  string `json:"uom_code,omitempty"`
+	BcdEntry  int64  `json:"bcd_entry"`
+	BcdCode   string `json:"bcd_code"`
+	ItemCode  string `json:"item_code"`
+	UomEntry  int64  `json:"uom_entry"`
+	UomCode   string `json:"uom_code,omitempty"`
+	IsPrimary string `json:"is_primary,omitempty"`
 }
 
 type CanonicalBarcode struct {
@@ -565,16 +566,104 @@ type CanonicalBarcode struct {
 }
 
 func (b *SAPBarcode) ToCanonical(isPrimary bool) CanonicalBarcode {
+	primary := isPrimary || SAPBool(b.IsPrimary, false)
 	return CanonicalBarcode{
 		ProductSKU:  strings.TrimSpace(b.ItemCode),
 		Barcode:     strings.TrimSpace(b.BcdCode),
 		BarcodeType: "EAN13",
 		UOMCode:     strings.TrimSpace(b.UomCode),
-		IsPrimary:   isPrimary,
+		IsPrimary:   primary,
 		Metadata: map[string]interface{}{
 			"sap_bcd_entry": b.BcdEntry,
 			"sap_uom_entry": b.UomEntry,
 		},
+	}
+}
+
+// ExpandProductUOMGroupConversions enriches each group-managed CanonicalProduct's
+// BaseUOMCode and UOMConversions from its assigned SAP UoM Group (OUGP/UGP1).
+// For group-managed items, OUGP.BaseUom is authoritative for BaseUOMCode and UGP1
+// replaces legacy OITM NumInSale/NumInBuy conversions so there are no conflicting
+// conversion rows. Identity base-to-base rows (alt == base, factor == 1) are skipped.
+func ExpandProductUOMGroupConversions(products []CanonicalProduct, groups []CanonicalUOMGroup) {
+	if len(products) == 0 || len(groups) == 0 {
+		return
+	}
+	groupByCode := make(map[string]CanonicalUOMGroup, len(groups))
+	for _, g := range groups {
+		code := strings.TrimSpace(g.Code)
+		if code != "" {
+			groupByCode[code] = g
+		}
+	}
+
+	for i := range products {
+		p := &products[i]
+		ugpCode := strings.TrimSpace(p.UOMGroupCode)
+		if ugpCode == "" {
+			continue
+		}
+		grp, ok := groupByCode[ugpCode]
+		if !ok {
+			continue
+		}
+
+		baseUOM := strings.TrimSpace(grp.BaseUOMCode)
+		if baseUOM == "" {
+			baseUOM = strings.TrimSpace(p.BaseUOMCode)
+		}
+		if baseUOM == "" {
+			continue
+		}
+		// OUGP.BaseUom is authoritative for group-managed items so product_uom_conversions.to_uom_id
+		// always matches products.base_uom_id even when OITM.InvntryUom text was blank.
+		p.BaseUOMCode = baseUOM
+		p.UOMCode = baseUOM
+
+		// UGP1 is the sole conversion authority for group-managed items; discard legacy
+		// NumInSale / NumInBuy pairs to prevent conflicting conversions.
+		ugpConversions := make([]CanonicalProductUOMConversion, 0, len(grp.Levels))
+		seen := make(map[string]struct{}, len(grp.Levels))
+
+		for _, lvl := range grp.Levels {
+			altUOM := strings.TrimSpace(lvl.UOMCode)
+			if altUOM == "" {
+				continue
+			}
+			factor := lvl.ConversionFactor
+			if factor <= 0 {
+				factor = lvl.Multiplier
+			}
+			if factor <= 0 {
+				factor = 1.0
+			}
+			// Skip identity base-to-base row
+			if strings.EqualFold(altUOM, baseUOM) && math.Abs(factor-1.0) <= 1e-9 {
+				continue
+			}
+
+			key := strings.ToUpper(altUOM) + "->" + strings.ToUpper(baseUOM)
+			if _, dup := seen[key]; dup {
+				continue
+			}
+			seen[key] = struct{}{}
+
+			isDefault := strings.EqualFold(altUOM, strings.TrimSpace(p.SalesUOMCode))
+			ugpConversions = append(ugpConversions, CanonicalProductUOMConversion{
+				ProductSKU:       p.SKU,
+				FromUOMCode:      altUOM,
+				ToUOMCode:        baseUOM,
+				ConversionFactor: factor,
+				IsDefault:        isDefault,
+				Metadata: map[string]interface{}{
+					"source":         "sap_ugp1",
+					"sap_ugp_code":   grp.Code,
+					"level_order":    lvl.LevelOrder,
+					"sap_multiplier": lvl.Multiplier,
+				},
+			})
+		}
+		p.UOMConversions = ugpConversions
 	}
 }
 
@@ -1058,6 +1147,7 @@ type CanonicalPriceList struct {
 	CurrencyCode string                 `json:"currency_code"`
 	Factor       float64                `json:"factor"`
 	BasedOnCode  string                 `json:"based_on_code,omitempty"`
+	IsDefault    bool                   `json:"is_default"`
 	IsActive     bool                   `json:"is_active"`
 	Metadata     map[string]interface{} `json:"metadata"`
 }
@@ -1073,6 +1163,7 @@ func (pl *SAPPriceList) ToCanonical() CanonicalPriceList {
 		CurrencyCode: strings.TrimSpace(pl.Currency),
 		Factor:       pl.Factor,
 		BasedOnCode:  basedOnCode,
+		IsDefault:    false,
 		IsActive:     SAPBool(pl.ValidFor, true),
 		Metadata: map[string]interface{}{
 			"sap_list_num": pl.ListNum,
@@ -1087,6 +1178,8 @@ type SAPPriceListItem struct {
 	Currency  string  `json:"currency"`
 	UomEntry  int64   `json:"uom_entry"`
 	UomCode   string  `json:"uom_code,omitempty"`
+	Source    string  `json:"source,omitempty"`
+	Auto      string  `json:"auto,omitempty"`
 }
 
 type CanonicalPriceListItem struct {
@@ -1099,15 +1192,24 @@ type CanonicalPriceListItem struct {
 }
 
 func (item *SAPPriceListItem) ToCanonical() CanonicalPriceListItem {
+	source := strings.TrimSpace(item.Source)
+	if source == "" {
+		source = "sap_itm1"
+	}
+	meta := map[string]interface{}{
+		"sap_uom_entry": item.UomEntry,
+		"source":        source,
+	}
+	if strings.TrimSpace(item.Auto) != "" {
+		meta["sap_auto"] = strings.TrimSpace(item.Auto)
+	}
 	return CanonicalPriceListItem{
 		PriceListCode: fmt.Sprintf("PL-%d", item.PriceList),
 		ProductSKU:    strings.TrimSpace(item.ItemCode),
 		UOMCode:       strings.TrimSpace(item.UomCode),
 		Price:         item.Price,
 		CurrencyCode:  strings.TrimSpace(item.Currency),
-		Metadata: map[string]interface{}{
-			"sap_uom_entry": item.UomEntry,
-		},
+		Metadata:      meta,
 	}
 }
 

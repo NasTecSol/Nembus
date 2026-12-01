@@ -708,3 +708,130 @@ func TestPurchaseOrderSubtotalSign(t *testing.T) {
 		t.Errorf("expected subtotal 900.0 (1000-50+50), got %f", c.Subtotal)
 	}
 }
+
+func TestExpandProductUOMGroupConversions(t *testing.T) {
+	sapProd := mappings.SAPProduct{
+		ItemCode:   "SKU-UOM-1",
+		ItemName:   "Water Bottle",
+		InvntryUom: "PCS",
+		SalUnitMsr: "BOX",
+		BuyUnitMsr: "CTN",
+		NumInSale:  10, // Will be overridden by authoritative UGP1 factor 12
+		NumInBuy:   24,
+		UgpEntry:   5,
+	}
+	products := []mappings.CanonicalProduct{sapProd.ToCanonical()}
+	groups := []mappings.CanonicalUOMGroup{
+		{
+			Code:        "UGP-5",
+			Name:        "Beverage Pack",
+			BaseUOMCode: "PCS",
+			IsActive:    true,
+			Levels: []mappings.CanonicalUOMGroupLevel{
+				{LevelOrder: 1, UOMCode: "PCS", Multiplier: 1, ConversionFactor: 1},
+				{LevelOrder: 2, UOMCode: "PACK", Multiplier: 6, ConversionFactor: 6},
+				{LevelOrder: 3, UOMCode: "BOX", Multiplier: 12, ConversionFactor: 12},
+				{LevelOrder: 4, UOMCode: "CTN", Multiplier: 24, ConversionFactor: 24},
+			},
+		},
+	}
+
+	mappings.ExpandProductUOMGroupConversions(products, groups)
+	convs := products[0].UOMConversions
+
+	byFrom := make(map[string]mappings.CanonicalProductUOMConversion)
+	for _, c := range convs {
+		byFrom[c.FromUOMCode] = c
+	}
+
+	if _, hasIdentity := byFrom["PCS"]; hasIdentity {
+		t.Fatalf("expected identity PCS->PCS conversion to be skipped, got %+v", byFrom["PCS"])
+	}
+	if got, ok := byFrom["PACK"]; !ok || got.ConversionFactor != 6 || got.ToUOMCode != "PCS" {
+		t.Fatalf("expected PACK->PCS factor 6, got %+v (ok=%v)", got, ok)
+	}
+	if got, ok := byFrom["BOX"]; !ok || got.ConversionFactor != 12 || got.Metadata["source"] != "sap_ugp1" {
+		t.Fatalf("expected authoritative UGP1 BOX->PCS factor 12, got %+v (ok=%v)", got, ok)
+	}
+	if got, ok := byFrom["CTN"]; !ok || got.ConversionFactor != 24 {
+		t.Fatalf("expected CTN->PCS factor 24, got %+v (ok=%v)", got, ok)
+	}
+
+	// Regression: blank InvntryUom + SalUnitMsr='BOX' must still switch BaseUOMCode to OUGP.BaseUom ('PCS')
+	// and discard conflicting legacy NumInSale/NumInBuy rows.
+	blankInvProd := mappings.SAPProduct{
+		ItemCode:   "SKU-UOM-2",
+		ItemName:   "Soda Can",
+		InvntryUom: "",
+		SalUnitMsr: "BOX",
+		BuyUnitMsr: "PALLET",
+		NumInSale:  12,
+		NumInBuy:   99,
+		UgpEntry:   5,
+	}
+	prods2 := []mappings.CanonicalProduct{blankInvProd.ToCanonical()}
+	if prods2[0].BaseUOMCode != "BOX" {
+		t.Fatalf("expected pre-expansion BaseUOMCode fallback 'BOX', got %q", prods2[0].BaseUOMCode)
+	}
+	mappings.ExpandProductUOMGroupConversions(prods2, groups)
+	if prods2[0].BaseUOMCode != "PCS" || prods2[0].UOMCode != "PCS" {
+		t.Fatalf("expected OUGP.BaseUom 'PCS' to override SalUnitMsr fallback, got base=%q uom=%q", prods2[0].BaseUOMCode, prods2[0].UOMCode)
+	}
+	for _, c := range prods2[0].UOMConversions {
+		if c.FromUOMCode == "PALLET" {
+			t.Fatalf("expected legacy BuyUnitMsr 'PALLET' conversion to be discarded for group-managed item")
+		}
+		if c.ToUOMCode != "PCS" {
+			t.Fatalf("expected all group conversions to target base 'PCS', got %+v", c)
+		}
+	}
+}
+
+func TestBarcodePrimaryAndUOMMapping(t *testing.T) {
+	b := mappings.SAPBarcode{
+		BcdEntry:  101,
+		BcdCode:   "6281000123456",
+		ItemCode:  "ITEM-001",
+		UomEntry:  3,
+		UomCode:   "BOX",
+		IsPrimary: "Y",
+	}
+	got := b.ToCanonical(false)
+	if !got.IsPrimary {
+		t.Fatalf("expected IsPrimary=true when SAPBarcode.IsPrimary='Y'")
+	}
+	if got.UOMCode != "BOX" {
+		t.Fatalf("expected UOMCode 'BOX', got %q", got.UOMCode)
+	}
+	if got.Metadata["sap_uom_entry"] != int64(3) {
+		t.Fatalf("expected sap_uom_entry=3, got %v", got.Metadata["sap_uom_entry"])
+	}
+}
+
+func TestPriceListItemSourceMetadata(t *testing.T) {
+	itm1 := (&mappings.SAPPriceListItem{
+		ItemCode:  "ITEM-001",
+		PriceList: 2,
+		Price:     10.5,
+		Currency:  "SAR",
+		UomEntry:  1,
+		UomCode:   "PCS",
+	}).ToCanonical()
+	if itm1.Metadata["source"] != "sap_itm1" {
+		t.Fatalf("expected default source sap_itm1, got %v", itm1.Metadata["source"])
+	}
+
+	itm9 := (&mappings.SAPPriceListItem{
+		ItemCode:  "ITEM-001",
+		PriceList: 2,
+		Price:     110.0,
+		Currency:  "SAR",
+		UomEntry:  2,
+		UomCode:   "BOX",
+		Source:    "sap_itm9",
+		Auto:      "N",
+	}).ToCanonical()
+	if itm9.Metadata["source"] != "sap_itm9" || itm9.Metadata["sap_auto"] != "N" {
+		t.Fatalf("expected sap_itm9 metadata with sap_auto=N, got %+v", itm9.Metadata)
+	}
+}

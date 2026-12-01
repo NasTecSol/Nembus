@@ -544,6 +544,11 @@ func (c *CloudClient) FilterDownstreamPriceItems(ctx context.Context, items []ma
 	productCache := make(map[string]*cloudCatalogProduct)
 
 	for _, item := range items {
+		isExplicitITM9Zero := item.Price <= 0 && item.Metadata != nil && fmt.Sprintf("%v", item.Metadata["source"]) == "sap_itm9"
+		if isExplicitITM9Zero {
+			directItems = append(directItems, item)
+			continue
+		}
 		if item.Price <= 0 {
 			continue
 		}
