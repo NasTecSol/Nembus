@@ -601,6 +601,9 @@ func (s *Server) handleSaveConfig(c *gin.Context) {
 	if req.NembusStoreID > 0 {
 		current.NembusStoreID = req.NembusStoreID
 	}
+	if req.DefaultPriceListNum > 0 {
+		current.DefaultPriceListNum = req.DefaultPriceListNum
+	}
 	if req.DefaultStoreCode != "" {
 		current.DefaultStoreCode = req.DefaultStoreCode
 	}
@@ -732,6 +735,15 @@ type sapStoreOption struct {
 	Locked string `json:"locked"`
 }
 
+type sapPriceListOption struct {
+	ListNum  int64   `json:"list_num"`
+	Code     string  `json:"code"`
+	Name     string  `json:"name"`
+	Currency string  `json:"currency"`
+	Factor   float64 `json:"factor"`
+	IsActive bool    `json:"is_active"`
+}
+
 func (s *Server) handleOnboardingSAPEntities(c *gin.Context) {
 	cfg := config.Get().MSSQL
 	var req config.MSSQLConfig
@@ -759,11 +771,13 @@ func (s *Server) handleOnboardingSAPEntities(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"success": false, "error": err.Error()})
 		return
 	}
+	priceLists := querySAPPriceLists(ctx, client.DB)
 
 	c.JSON(http.StatusOK, gin.H{
 		"success":       true,
 		"organizations": orgs,
 		"stores":        stores,
+		"price_lists":   priceLists,
 	})
 }
 
@@ -822,6 +836,42 @@ func querySAPStores(ctx context.Context, mssqlDB *sql.DB) ([]sapStoreOption, err
 		})
 	}
 	return stores, nil
+}
+
+func querySAPPriceLists(ctx context.Context, mssqlDB *sql.DB) []sapPriceListOption {
+	rows, err := mssqlDB.QueryContext(ctx, schema.QueryPriceLists)
+	if err != nil {
+		var fbErr error
+		rows, fbErr = mssqlDB.QueryContext(ctx, schema.QueryPriceListsFallback)
+		if fbErr != nil {
+			return nil
+		}
+	}
+	defer rows.Close()
+
+	var lists []sapPriceListOption
+	for rows.Next() {
+		var listNum, basedOn int64
+		var factor float64
+		var name, currency, validFor sql.NullString
+		if err := rows.Scan(&listNum, &name, &currency, &factor, &basedOn, &validFor); err != nil {
+			continue
+		}
+		code := fmt.Sprintf("PL-%d", listNum)
+		displayName := strings.TrimSpace(name.String)
+		if displayName == "" {
+			displayName = code
+		}
+		lists = append(lists, sapPriceListOption{
+			ListNum:  listNum,
+			Code:     code,
+			Name:     displayName,
+			Currency: strings.TrimSpace(currency.String),
+			Factor:   factor,
+			IsActive: mappings.SAPBool(validFor.String, true),
+		})
+	}
+	return lists
 }
 
 func (s *Server) handleOnboardingLogin(c *gin.Context) {
@@ -972,6 +1022,7 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 		ReconciliationIntervalSec int                       `json:"reconciliation_interval_sec"`
 		ReconciliationAutoRun     bool                      `json:"reconciliation_auto_run"`
 		NembusStoreID             int                       `json:"nembus_store_id"`
+		DefaultPriceListNum       int64                     `json:"default_price_list_num"`
 		DefaultStoreCode          string                    `json:"default_store_code"`
 		DefaultCustomerCode       string                    `json:"default_customer_code"`
 		BatchSize                 int                       `json:"batch_size"`
@@ -1073,6 +1124,9 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 	current.ReconciliationAutoRun = req.ReconciliationAutoRun
 	if req.NembusStoreID > 0 {
 		current.NembusStoreID = req.NembusStoreID
+	}
+	if req.DefaultPriceListNum > 0 {
+		current.DefaultPriceListNum = req.DefaultPriceListNum
 	}
 	if req.DefaultStoreCode != "" {
 		current.DefaultStoreCode = req.DefaultStoreCode
@@ -1473,7 +1527,9 @@ func (s *Server) buildPipeConfig() *legacyconfig.Config {
 	}
 
 	priceListID := int32(1)
-	if envPL := os.Getenv("NEMBUS_PRICE_LIST_ID"); envPL != "" {
+	if cfg.DefaultPriceListNum > 0 {
+		priceListID = int32(cfg.DefaultPriceListNum)
+	} else if envPL := os.Getenv("NEMBUS_PRICE_LIST_ID"); envPL != "" {
 		if pl, err := strconv.Atoi(envPL); err == nil && pl > 0 {
 			priceListID = int32(pl)
 		}

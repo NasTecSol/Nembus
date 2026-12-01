@@ -654,6 +654,13 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 		if len(products) == 0 {
 			return 0, nil
 		}
+		uomGroups, ugpErr := extractors.NewUOMExtractor(mssqlClient).ExtractUOMGroups(ctx)
+		if ugpErr != nil {
+			return 0, fmt.Errorf("failed to extract UoM groups for product delta conversion expansion: %w", ugpErr)
+		}
+		if len(uomGroups) > 0 {
+			mappings.ExpandProductUOMGroupConversions(products, uomGroups)
+		}
 		var totalStaged int64
 		for i := 0; i < len(products); i += batchSize {
 			end := i + batchSize
@@ -715,12 +722,45 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 
 	case contracts.DomainPriceLists:
 		ext := extractors.NewCatalogExtractor(mssqlClient)
+		var totalStaged int64
+
+		// Sync OPLN price list headers (and is_default selection) whenever they change so
+		// post-onboarding default_price_list_num edits take effect on the next downstream tick.
+		defaultPriceListNum := config.Get().DefaultPriceListNum
+		priceLists, plErr := ext.ExtractPriceListsWithDefault(ctx, defaultPriceListNum)
+		if plErr != nil {
+			return 0, plErr
+		}
+		const priceListHeadersDomain contracts.DomainType = "price_lists_headers"
+		if len(priceLists) > 0 {
+			if hash, ok := computePayloadHash(priceLists); !ok || !e.isDownstreamPayloadUnchanged(priceListHeadersDomain, hash) {
+				headerPayload := &contracts.MigrationBatchPayload{
+					BatchID:        uuid.New().String(),
+					RunID:          runID,
+					OrganizationID: cloudCfg.OrganizationID,
+					Domain:         domain,
+					SequenceNumber: 0,
+					PriceLists:     priceLists,
+					IsLastBatch:    false,
+					Timestamp:      time.Now(),
+				}
+				resp, sendErr := cloudClient.SendBatchWithRetry(ctx, headerPayload)
+				if sendErr != nil {
+					return totalStaged, sendErr
+				}
+				totalStaged += int64(resp.RecordsStaged)
+				if ok && isBatchFullySucceeded(resp) {
+					e.setDownstreamPayloadHash(priceListHeadersDomain, hash)
+				}
+			}
+		}
+
 		priceItems, err := ext.ExtractPriceListItemsDelta(ctx, since)
 		if err != nil {
-			return 0, err
+			return totalStaged, err
 		}
 		if len(priceItems) == 0 {
-			return 0, nil
+			return totalStaged, nil
 		}
 
 		directItems, heldNotices := cloudClient.FilterDownstreamPriceItems(ctx, priceItems)
@@ -737,9 +777,8 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 			})
 		}
 
-		var totalStaged int64
 		if len(directItems) == 0 {
-			return 0, nil
+			return totalStaged, nil
 		}
 
 		for i := 0; i < len(directItems); i += batchSize {
@@ -1150,6 +1189,13 @@ func (e *Engine) executeDomainStep(ctx context.Context, runID string, domain con
 		products, err := ext.ExtractProducts(ctx)
 		if err != nil {
 			return 0, 0, "", err
+		}
+		uomGroups, ugpErr := extractors.NewUOMExtractor(mssqlClient).ExtractUOMGroups(ctx)
+		if ugpErr != nil {
+			return 0, 0, "", fmt.Errorf("failed to extract UoM groups for product conversion expansion: %w", ugpErr)
+		}
+		if len(uomGroups) > 0 {
+			mappings.ExpandProductUOMGroupConversions(products, uomGroups)
 		}
 
 		var totalStaged int64
@@ -1818,7 +1864,8 @@ func (e *Engine) executeDomainStep(ctx context.Context, runID string, domain con
 
 	case contracts.DomainPriceLists:
 		ext := extractors.NewCatalogExtractor(mssqlClient)
-		priceLists, err := ext.ExtractPriceLists(ctx)
+		defaultPriceListNum := config.Get().DefaultPriceListNum
+		priceLists, err := ext.ExtractPriceListsWithDefault(ctx, defaultPriceListNum)
 		if err != nil {
 			return 0, 0, "", err
 		}

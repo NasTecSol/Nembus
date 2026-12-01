@@ -184,4 +184,44 @@ SET price = EXCLUDED.price,
     uom_id = COALESCE(EXCLUDED.uom_id, product_prices.uom_id),
     is_active = true,
     updated_at = CURRENT_TIMESTAMP
-RETURNING *;
+RETURNING *;
+
+-- name: DeriveUoMProductPricesForProductPriceList :exec
+-- Derives or refreshes non-base UoM prices (base_price * conversion_factor) for a
+-- single (product_id, price_list_id) after an approved base price change, without
+-- overwriting explicit sap_itm9 or manually managed UoM prices.
+INSERT INTO product_prices (
+    product_id, price_list_id, uom_id, price, min_quantity, is_active, metadata
+)
+SELECT
+    base_pp.product_id,
+    base_pp.price_list_id,
+    puc.from_uom_id,
+    ROUND(base_pp.price * puc.conversion_factor, 2),
+    1,
+    true,
+    jsonb_build_object(
+        'source', 'derived_from_uom_conversion',
+        'base_price', base_pp.price,
+        'conversion_factor', puc.conversion_factor
+    )
+FROM product_prices base_pp
+JOIN products p ON p.id = base_pp.product_id
+JOIN product_uom_conversions puc
+  ON puc.product_id = p.id
+ AND puc.to_uom_id = p.base_uom_id
+ AND puc.from_uom_id <> p.base_uom_id
+WHERE base_pp.product_id = $1
+  AND base_pp.price_list_id = $2
+  AND base_pp.product_variant_id IS NULL
+  AND base_pp.uom_id = p.base_uom_id
+  AND base_pp.min_quantity IS NOT DISTINCT FROM 1
+  AND base_pp.is_active = true
+  AND base_pp.price > 0
+  AND puc.conversion_factor > 0
+ON CONFLICT (product_id, price_list_id, product_variant_id, uom_id, min_quantity) DO UPDATE SET
+    price      = EXCLUDED.price,
+    is_active  = true,
+    metadata   = COALESCE(product_prices.metadata, '{}'::jsonb) || EXCLUDED.metadata,
+    updated_at = CURRENT_TIMESTAMP
+WHERE COALESCE(product_prices.metadata->>'source', '') = 'derived_from_uom_conversion';

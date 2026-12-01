@@ -65,6 +65,7 @@ func (s *DownstreamSync) SyncAll(ctx context.Context, fullSync bool) (*SyncStats
 
 	// 2. Sync Units of Measure
 	uomMap := make(map[int]int32)
+	uomCodeMap := make(map[string]int32)
 	uoms, err := s.sapClient.FetchUnitsOfMeasure(ctx)
 	if err != nil {
 		log.Printf("⚠️ Warning: Failed to fetch UOMs from SAP: %v", err)
@@ -72,10 +73,22 @@ func (s *DownstreamSync) SyncAll(ctx context.Context, fullSync bool) (*SyncStats
 		for _, u := range uoms {
 			if id, err := s.nembusClient.UpsertUoM(ctx, u.Code, u.Name); err == nil {
 				uomMap[u.Entry] = id
+				if u.Code != "" {
+					uomCodeMap[u.Code] = id
+				}
 				stats.UOMs++
 			}
 		}
 		log.Printf("  Synced %d units of measure", stats.UOMs)
+	}
+
+	// Resolve target Nembus price_lists.id from SAP ListNum (code "PL-{ListNum}") instead of
+	// writing OPLN.ListNum directly into product_prices.price_list_id. Fail loudly if missing.
+	sapPriceListNum := int(s.cfg.NembusPriceListID)
+	plCode := fmt.Sprintf("PL-%d", sapPriceListNum)
+	targetPriceListID, err := s.nembusClient.ResolvePriceListIDByCode(ctx, plCode)
+	if err != nil || targetPriceListID <= 0 {
+		return stats, fmt.Errorf("price list %s not found in Nembus price_lists (sync OPLN price lists first): %w", plCode, err)
 	}
 
 	rules, requiresApproval, policyErr := s.nembusClient.GetApprovalPolicyRules(ctx, "catalog", "price_change")
@@ -107,8 +120,19 @@ func (s *DownstreamSync) SyncAll(ctx context.Context, fullSync bool) (*SyncStats
 				categoryID = &cid
 			}
 
+			// Align base UoM with inventory UoM (matching SQL ETL), falling back to DefaultSalesUoMEntry.
 			var baseUoMID *int32
-			if item.DefaultSalesUoMEntry != nil {
+			if item.InventoryUoMEntry != nil {
+				if uid, exists := uomMap[*item.InventoryUoMEntry]; exists {
+					baseUoMID = &uid
+				}
+			}
+			if baseUoMID == nil && item.InventoryUOM != "" {
+				if uid, exists := uomCodeMap[item.InventoryUOM]; exists {
+					baseUoMID = &uid
+				}
+			}
+			if baseUoMID == nil && item.DefaultSalesUoMEntry != nil {
 				if uid, exists := uomMap[*item.DefaultSalesUoMEntry]; exists {
 					baseUoMID = &uid
 				}
@@ -152,20 +176,30 @@ func (s *DownstreamSync) SyncAll(ctx context.Context, fullSync bool) (*SyncStats
 			stats.Products++
 
 			if holdCost {
-				if err := s.nembusClient.SubmitPriceApprovalRequest(ctx, prodID, item.ItemCode, s.cfg.NembusPriceListID, nil, nil, nil, &currentCost, &costPrice, costReason); err != nil {
+				if err := s.nembusClient.SubmitPriceApprovalRequest(ctx, prodID, item.ItemCode, targetPriceListID, nil, nil, nil, &currentCost, &costPrice, costReason); err != nil {
 					log.Printf("❌ Failed to submit cost approval for SKU %s: %v", item.ItemCode, err)
 				}
 			}
 
 			if item.BarCode != "" {
-				if err := s.nembusClient.UpsertBarcode(ctx, prodID, item.BarCode, true); err == nil {
+				if err := s.nembusClient.UpsertBarcode(ctx, prodID, item.BarCode, baseUoMID, true); err == nil {
 					stats.Barcodes++
 				}
 			}
 
 			for _, bc := range item.ItemBarCodeCollection {
-				if bc.Barcode != "" && bc.Barcode != item.BarCode {
-					if err := s.nembusClient.UpsertBarcode(ctx, prodID, bc.Barcode, false); err == nil {
+				if bc.Barcode != "" {
+					var bcUoMID *int32
+					if bc.UoMEntry != nil {
+						if uid, exists := uomMap[*bc.UoMEntry]; exists {
+							bcUoMID = &uid
+						}
+					}
+					if bcUoMID == nil {
+						bcUoMID = baseUoMID
+					}
+					isPrimary := bc.Barcode == item.BarCode
+					if err := s.nembusClient.UpsertBarcode(ctx, prodID, bc.Barcode, bcUoMID, isPrimary); err == nil {
 						stats.Barcodes++
 					}
 				}
@@ -177,28 +211,31 @@ func (s *DownstreamSync) SyncAll(ctx context.Context, fullSync bool) (*SyncStats
 			}
 
 			for _, price := range item.ItemPrices {
-				if price.PriceList == int(s.cfg.NembusPriceListID) && price.Price > 0 {
+				if price.PriceList == sapPriceListNum && price.Price > 0 {
 					var uomEntry *int32
 					if price.UoMEntry != nil {
 						if uid, exists := uomMap[*price.UoMEntry]; exists {
 							uomEntry = &uid
 						}
 					}
+					if uomEntry == nil {
+						uomEntry = baseUoMID
+					}
 
-					oldPrice, priceExists, err := s.nembusClient.GetActiveProductPrice(ctx, prodID, s.cfg.NembusPriceListID, uomEntry)
+					oldPrice, priceExists, err := s.nembusClient.GetActiveProductPrice(ctx, prodID, targetPriceListID, uomEntry)
 					if err != nil {
 						log.Printf("⚠️ Could not read active price for SKU %s: %v", item.ItemCode, err)
 					}
 
 					if hold, reason := coreusecase.EvaluateSellPriceChange(requiresApproval, catalogRules, oldPrice, price.Price, effectiveCost, priceExists); hold {
 						log.Printf("⚠️ %s for SKU %s. Holding active price and routing to approval review...", reason, item.ItemCode)
-						if err := s.nembusClient.SubmitPriceApprovalRequest(ctx, prodID, item.ItemCode, s.cfg.NembusPriceListID, uomEntry, &oldPrice, &price.Price, &currentCost, &costPrice, reason); err != nil {
+						if err := s.nembusClient.SubmitPriceApprovalRequest(ctx, prodID, item.ItemCode, targetPriceListID, uomEntry, &oldPrice, &price.Price, &currentCost, &costPrice, reason); err != nil {
 							log.Printf("❌ Failed to submit price approval for SKU %s: %v", item.ItemCode, err)
 						}
 						continue
 					}
 
-					if err := s.nembusClient.UpsertProductPrice(ctx, prodID, s.cfg.NembusPriceListID, uomEntry, price.Price); err == nil {
+					if err := s.nembusClient.UpsertProductPrice(ctx, prodID, targetPriceListID, uomEntry, price.Price); err == nil {
 						stats.Prices++
 					} else {
 						log.Printf("❌ Failed to upsert price for SKU %s: %v", item.ItemCode, err)
