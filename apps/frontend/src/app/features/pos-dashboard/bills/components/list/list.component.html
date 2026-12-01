@@ -1,0 +1,147 @@
+<div class="h-[calc(100vh-110px)] p-4 flex flex-col min-h-0 bg-slate-50/40">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-0 overflow-hidden">
+    
+    <!-- Left Column: Unified table in a scrollable card container -->
+    <div class="lg:col-span-8 flex flex-col min-h-0 bg-white border border-slate-100 rounded-2xl shadow-xs overflow-hidden">
+      
+      <!-- Sticky Header Table Container -->
+      <div class="flex-1 overflow-y-auto slim-scroll-light min-h-0">
+        <table class="w-full text-left border-collapse" style="table-layout: fixed;">
+          <colgroup>
+            <col style="width: 32%">
+            <col style="width: 18%">
+            <col style="width: 24%">
+            <col style="width: 10%">
+            <col style="width: 16%">
+          </colgroup>
+          <thead class="sticky top-0 bg-slate-50 border-b border-slate-100 z-10">
+            <tr>
+              <th class="px-5 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider">{{ 'POS.BILLS.BILL_NO' | translate }}</th>
+              <th class="px-4 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider">{{ 'POS.BILLS.AMOUNT' | translate }}</th>
+              <th class="px-4 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider">{{ 'POS.BILLS.DATE_TIME' | translate }}</th>
+              <th class="px-4 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider text-center">{{ 'POS.BILLS.ITEMS' | translate }}</th>
+              <th class="px-5 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider">{{ 'POS.BILLS.STATUS' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+
+            <!-- Loading Row (Skeleton Loader) -->
+            <ng-container *ngIf="isLoading">
+              <tr *ngFor="let i of [1,2,3,4,5]" class="animate-pulse">
+                <td class="px-5 py-4">
+                  <div class="h-4 bg-slate-100 rounded-md w-3/4"></div>
+                </td>
+                <td class="px-4 py-4">
+                  <div class="h-4 bg-slate-100 rounded-md w-1/2"></div>
+                </td>
+                <td class="px-4 py-4">
+                  <div class="h-4 bg-slate-100 rounded-md w-2/3"></div>
+                </td>
+                <td class="px-4 py-4">
+                  <div class="h-4 bg-slate-100 rounded-md w-8 mx-auto"></div>
+                </td>
+                <td class="px-5 py-4">
+                  <div class="h-6 bg-slate-100 rounded-full w-16"></div>
+                </td>
+              </tr>
+            </ng-container>
+
+            <!-- Error Row -->
+            <tr *ngIf="!isLoading && errorMessage" role="alert">
+              <td colspan="5" class="py-12">
+                <div class="flex flex-col items-center justify-center gap-3">
+                  <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center text-xl">
+                    <i class="fa fa-exclamation-circle"></i>
+                  </div>
+                  <p class="text-rose-700 text-sm font-semibold text-center">{{ errorMessage }}</p>
+                  <p *ngIf="errorStatus" class="text-slate-500 text-xs">{{ 'POS.BILLS.ERROR_CONTEXT' | translate: { status: errorStatus, page: currentPage, limit: pageSize } }}</p>
+                  <p *ngIf="errorDetail" class="max-w-xl text-center text-slate-600 text-xs break-words">{{ errorDetail }}</p>
+                  <p *ngIf="transactions.length" class="text-slate-500 text-xs">{{ 'POS.BILLS.STALE_DATA_NOTICE' | translate }}</p>
+                  <button class="mt-2 px-5 py-2 bg-rose-600 text-white rounded-xl text-xs font-bold hover:bg-rose-700 disabled:opacity-60 transition-colors shadow-sm" [disabled]="isLoading" (click)="loadTransactions()">
+                    {{ 'POS.BILLS.RETRY' | translate }}
+                  </button>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Empty State -->
+            <tr *ngIf="!isLoading && !errorMessage && transactions.length === 0">
+              <td colspan="5" class="py-20">
+                <div class="flex flex-col items-center justify-center text-center">
+                  <div class="w-16 h-16 rounded-full bg-slate-50 text-slate-400 flex items-center justify-center text-2xl mb-3">
+                    <i class="fa fa-file-invoice"></i>
+                  </div>
+                  <p class="text-slate-500 font-medium text-sm">{{ 'POS.BILLS.NO_BILL' | translate }}</p>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Transaction Rows -->
+            <tr *ngFor="let txn of transactions"
+              (click)="selectBill(txn)"
+              [ngClass]="selectedBill?.id === txn.id ? 'bg-slate-50 border-s-4 border-s-teal-600 font-semibold' : 'hover:bg-slate-50/50 border-s-4 border-s-transparent'"
+              class="cursor-pointer transition-all border-b border-slate-100 last:border-b-0">
+                <td class="px-5 py-3.5 font-mono text-xs text-slate-800 truncate">
+                  {{ txn.transaction_number }}
+                </td>
+                <td class="px-4 py-3.5 text-xs font-bold text-slate-900">
+                  <div [class.text-teal-700]="getTotalRefunded(txn) > 0">
+                    <bdi>{{ formatAmount(getNetTotal(txn)) }}</bdi>
+                  </div>
+                  <div *ngIf="getTotalRefunded(txn) > 0" class="text-[10px] text-slate-400 font-normal line-through">
+                    <bdi>{{ formatAmount(txn.total_amount) }}</bdi>
+                  </div>
+                </td>
+                <td class="px-4 py-3.5 text-xs text-slate-500">
+                  {{ formatDate(txn.transaction_date || txn.created_at) }}
+                </td>
+                <td class="px-4 py-3.5 text-xs text-center text-slate-700">
+                  {{ txn.lines.length || 0 }}
+                </td>
+                <td class="px-5 py-3.5">
+                  <span [ngClass]="{
+                          'bg-emerald-50 text-emerald-700 border-emerald-100': getEffectiveStatus(txn) === 'completed',
+                          'bg-rose-50 text-rose-700 border-rose-100': getEffectiveStatus(txn) === 'voided',
+                          'bg-amber-50 text-amber-700 border-amber-100': getEffectiveStatus(txn) === 'pending',
+                          'bg-purple-50 text-purple-700 border-purple-100': getEffectiveStatus(txn) === 'refunded',
+                          'bg-indigo-50 text-indigo-700 border-indigo-100': getEffectiveStatus(txn) === 'partially_refunded'
+                        }"
+                        class="px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider border">
+                    {{ 'POS.BILLS.STATUS_' + getEffectiveStatus(txn).toUpperCase() | translate }}
+                  </span>
+                </td>
+            </tr>
+
+          </tbody>
+        </table>
+      </div>
+
+      <div class="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+        <span>
+          Showing {{ firstVisibleTransaction }}–{{ lastVisibleTransaction }}
+          <ng-container *ngIf="totalTransactions !== null"> of {{ totalTransactions }}</ng-container>
+        </span>
+        <div class="flex items-center gap-2">
+          <button type="button" class="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-40 hover:bg-slate-50" [disabled]="isLoading || currentPage <= 1" (click)="goToPreviousPage()">
+            Previous
+          </button>
+          <span>Page {{ currentPage }}</span>
+          <button type="button" class="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-40 hover:bg-slate-50" [disabled]="isLoading || !hasNextPage" (click)="goToNextPage()">
+            Next
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Sidebar container with layout preservation -->
+    <div class="lg:col-span-4 min-h-0 flex flex-col">
+      <app-bill-sidebar 
+        [showBillItem]="showBillItem" 
+        [transaction]="selectedBill" 
+        (billUpdated)="onBillUpdated($event)"
+        class="h-full min-h-0">
+      </app-bill-sidebar>
+    </div>
+
+  </div>
+</div>

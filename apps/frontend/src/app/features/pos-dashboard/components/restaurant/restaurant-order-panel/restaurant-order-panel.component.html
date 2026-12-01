@@ -1,0 +1,362 @@
+<div class="flex flex-col h-full bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden select-none">
+  
+  <!-- ════════════════════════════════════════════ -->
+  <!-- CUSTOMER SELECTION VIEW (IN-CART VIEW)      -->
+  <!-- ════════════════════════════════════════════ -->
+  <ng-container *ngIf="showCustomerModal && !isOrderPaid">
+    <!-- Header -->
+    <div class="p-4 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <i class="fas fa-user-plus text-primary text-sm"></i>
+        <h2 class="font-bold text-base text-gray-800">{{ 'POS.RESTAURANT.SELECT_CUSTOMER' | translate }}</h2>
+      </div>
+      <button *ngIf="hasSelectedCustomer" (click)="closeCustomerModal()" class="w-7 h-7 rounded-full flex items-center justify-center bg-white border border-gray-200 text-gray-400 hover:text-gray-700 transition-colors">
+        <i class="fas fa-times text-xs"></i>
+      </button>
+    </div>
+    
+    <!-- Body -->
+    <div class="flex-1 overflow-hidden p-2 bg-white">
+      <app-add-customer
+        activeTab="customer"
+        [canCreateGuest]="canCreateCustomer"
+        [canViewList]="canViewCustomerList"
+        (clearActive)="closeCustomerModal()">
+      </app-add-customer>
+    </div>
+  </ng-container>
+
+  <!-- ════════════════════════════════════════════ -->
+  <!-- STANDARD ORDER ITEMS / BILL VIEW            -->
+  <!-- ════════════════════════════════════════════ -->
+  <ng-container *ngIf="!showCustomerModal || isOrderPaid">
+    <!-- Header -->
+    <div class="p-3.5 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
+      <div 
+        (click)="!isOrderPaid && openTableModal()" 
+        class="flex items-center gap-2 group transition-opacity"
+        [class.cursor-pointer]="!isOrderPaid"
+        [class.cursor-not-allowed]="isOrderPaid"
+        [class.opacity-60]="isOrderPaid"
+        [attr.aria-disabled]="isOrderPaid"
+        [title]="isOrderPaid ? 'Paid order is locked until service is complete' : 'Change Table or Switch to Takeaway'">
+        <span class="text-lg p-1.5 rounded-lg bg-white border border-gray-200 shadow-2xs group-hover:border-primary transition-colors">
+          {{ orderState?.orderType === 'dine-in' ? '🍽️' : '🥡' }}
+        </span>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h2 class="font-bold text-sm text-gray-800 group-hover:text-primary transition-colors">
+              {{ getOrderTypeTitle() }}
+            </h2>
+            <span class="text-[10px] font-bold text-primary bg-primary/10 border border-primary/20 px-1.5 py-0.5 rounded-md">
+              Change
+            </span>
+          </div>
+          <p class="text-[11px] text-gray-500 mt-0.5 font-medium">
+            {{ 'POS.RESTAURANT.STATUS' | translate }}: 
+            <span [class]="orderState?.status === 'confirmed' ? 'text-emerald-700 font-bold' : 'text-amber-700 font-semibold'">
+              {{ getOrderStatusLabel() | uppercase }}
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <button 
+        *ngIf="orderState && orderState.items.length > 0 && !isOrderPaid"
+        (click)="clearOrder()"
+        class="text-xs text-rose-600 hover:text-rose-700 font-semibold px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 transition-colors">
+        {{ 'POS.RESTAURANT.CLEAR' | translate }}
+      </button>
+    </div>
+
+    <div *ngIf="isOrderPaid" class="flex items-start gap-2 border-b border-emerald-100 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+      <i class="fas fa-check-circle mt-0.5"></i>
+      <p>{{ 'POS.RESTAURANT.PAID_AWAITING_SERVICE' | translate }}</p>
+    </div>
+
+    <!-- Customer Selection Bar -->
+    <div class="px-4 py-2.5 border-b border-gray-100 bg-gray-50/30 flex items-center justify-between">
+      <button
+        (click)="openCustomerModal()"
+        [disabled]="isOrderPaid"
+        [class.cursor-not-allowed]="isOrderPaid"
+        [class.opacity-60]="isOrderPaid"
+        class="flex-1 flex items-center justify-between p-2 bg-white border border-gray-200 rounded-xl hover:border-primary transition-all text-start">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 bg-primary/10 text-primary rounded-lg flex items-center justify-center shrink-0">
+            <i class="fas fa-user text-xs"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[10px] text-gray-400 font-semibold uppercase leading-none">{{ 'POS.RESTAURANT.CUSTOMER' | translate }}</p>
+            <p class="font-bold text-xs text-gray-800 truncate leading-tight mt-0.5">
+              {{ orderState?.customer?.name || (orderState?.customer?.id ? ('Customer #' + orderState?.customer?.id) : ('POS.RESTAURANT.WALK_IN_GUEST' | translate)) }}
+            </p>
+          </div>
+        </div>
+        <i class="fas fa-chevron-right text-gray-400 text-xs shrink-0"></i>
+      </button>
+
+      <button
+        *ngIf="(orderState?.customer?.name || orderState?.customer?.id) && !isOrderPaid"
+        (click)="clearCustomer()"
+        class="ms-2 text-xs text-gray-400 hover:text-rose-600 p-1.5"
+        title="Clear customer">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <!-- Items List -->
+    <div #restaurantItemsContainer class="flex-1 overflow-y-auto p-4 space-y-3">
+      <div *ngIf="!orderState || orderState.items.length === 0" class="h-full flex flex-col items-center justify-center text-center p-6 text-gray-400">
+        <div class="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center text-2xl mb-3 text-gray-400">
+          🛒
+        </div>
+        <p class="font-bold text-sm text-gray-600">{{ 'POS.RESTAURANT.NO_ITEMS_IN_ORDER' | translate }}</p>
+        <p class="text-xs text-gray-400 mt-1">{{ 'POS.RESTAURANT.TAP_MENU_ITEMS' | translate }}</p>
+      </div>
+
+      <div 
+        *ngFor="let item of orderState?.items"
+        class="rounded-xl border border-gray-200 bg-gray-50/50 p-3 flex flex-col justify-between gap-2 shadow-2xs hover:border-gray-300 transition-colors">
+        
+        <!-- Item Title & Price -->
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h4 class="text-xs font-bold text-gray-800 leading-tight">{{ item.name }}</h4>
+            <span *ngIf="item.isPromotional" class="me-1 text-[10px] font-semibold text-gray-400 line-through"><bdi>{{ formatAmount(item.basePrice) }}</bdi></span>
+            <span class="text-[11px] text-gray-500"><bdi>{{ formatAmount(item.unitPrice) }}</bdi> / ea</span>
+            <span *ngIf="item.isPromotional" class="block text-[10px] font-bold text-rose-600">{{ item.discountPercent || item.promotionName || 'Promotion' }}</span>
+          </div>
+          <span class="text-xs font-extrabold text-primary">
+            <bdi>{{ formatAmount(item.subtotal) }}</bdi>
+          </span>
+        </div>
+
+        <!-- Modifiers & Combo Chips -->
+        <div *ngIf="(item.selectedModifiers && item.selectedModifiers.length > 0) || (item.selectedComboComponents && item.selectedComboComponents.length > 0)" class="flex flex-wrap gap-1">
+          <span 
+            *ngFor="let combo of item.selectedComboComponents"
+            class="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-800 border border-amber-200 font-medium">
+            ★ {{ combo.groupName }}: {{ combo.name }}
+          </span>
+          <span 
+            *ngFor="let mod of item.selectedModifiers"
+            class="rounded bg-white px-1.5 py-0.5 text-[10px] text-gray-600 border border-gray-200 font-medium">
+            + {{ mod.name }} (<bdi>{{ formatAmount(mod.priceAdjustment) }}</bdi>)
+          </span>
+        </div>
+
+        <p *ngIf="item.notes" class="text-[11px] text-amber-800 italic bg-amber-50 p-1.5 rounded border border-amber-200 font-medium">
+          {{ 'POS.RESTAURANT.NOTE' | translate }}: "{{ item.notes }}"
+        </p>
+
+        <!-- Qty Controls & Remove -->
+        <div class="flex items-center justify-between pt-1 border-t border-gray-200/60">
+          <button 
+            (click)="removeItem(item.id)"
+              [disabled]="isOrderPaid"
+              [class.cursor-not-allowed]="isOrderPaid"
+              [class.opacity-50]="isOrderPaid"
+            class="text-xs text-gray-400 hover:text-rose-600 transition-colors">
+            <i class="fas fa-trash-alt me-1"></i> {{ 'POS.RESTAURANT.REMOVE' | translate }}
+          </button>
+
+          <div class="flex items-center gap-1.5 bg-white border border-gray-200 rounded-lg p-0.5">
+            <button 
+              (click)="decrementItem(item.id)"
+              [disabled]="isOrderPaid"
+              [class.cursor-not-allowed]="isOrderPaid"
+              [class.opacity-50]="isOrderPaid"
+              class="w-6 h-6 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 flex items-center justify-center font-bold text-xs">
+              -
+            </button>
+            <span class="w-6 text-center text-xs font-bold text-gray-800">{{ item.quantity }}</span>
+            <button 
+              (click)="incrementItem(item.id)"
+              [disabled]="isOrderPaid"
+              [class.cursor-not-allowed]="isOrderPaid"
+              [class.opacity-50]="isOrderPaid"
+              class="w-6 h-6 rounded bg-primary text-white hover:bg-primary/90 flex items-center justify-center font-bold text-xs">
+              +
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Totals & Actions Footer -->
+    <div class="p-4 border-t border-gray-100 bg-gray-50/50 space-y-3">
+      <!-- Totals Breakdown -->
+      <button *ngIf="orderState && orderState.items.length > 0" type="button" (click)="showDiscountsModal = true" [disabled]="isOrderPaid" class="w-full flex items-center gap-2.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-start transition-all hover:border-primary/40 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50">
+        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+          <i class="fas fa-tag text-[10px]"></i>
+        </span>
+        <span class="flex-1">
+          <span class="block text-[10px] text-gray-400">{{ 'POS.CART.DISCOUNTS_OFFERS' | translate }}</span>
+          <span class="block text-xs font-semibold text-primary">
+            {{ orderState.discountPercentage ? (orderState.discountPercentage + '% off') : ('POS.CART.DISCOUNT' | translate) }}
+          </span>
+        </span>
+        <i class="fas fa-chevron-right text-[10px] text-gray-300 rtl:rotate-180"></i>
+      </button>
+
+      <div class="space-y-1.5 text-xs text-gray-600">
+        <div class="flex justify-between">
+          <span>{{ 'POS.RESTAURANT.SUBTOTAL' | translate }}</span>
+          <span class="text-gray-800 font-semibold"><bdi>{{ formatAmount(orderState?.subTotal || 0) }}</bdi></span>
+        </div>
+        <div class="flex justify-between">
+          <span>{{ 'POS.RESTAURANT.VAT' | translate }}</span>
+          <span class="text-gray-800 font-semibold"><bdi>{{ formatAmount(orderState?.taxAmount || 0) }}</bdi></span>
+        </div>
+        <div *ngIf="orderDiscountAmount > 0" class="flex justify-between text-emerald-700 font-semibold">
+          <span>{{ 'POS.RESTAURANT.DISCOUNT' | translate }}<ng-container *ngIf="orderState?.discountPercentage"> ({{ orderState?.discountPercentage }}%)</ng-container></span>
+          <span>- <bdi>{{ formatAmount(orderDiscountAmount) }}</bdi></span>
+        </div>
+        <div class="flex justify-between text-sm font-extrabold text-gray-900 pt-2 border-t border-gray-200">
+          <span>{{ 'POS.RESTAURANT.TOTAL_AMOUNT' | translate }}</span>
+          <span class="text-primary"><bdi>{{ formatAmount(orderState?.totalAmount || 0) }}</bdi></span>
+        </div>
+      </div>
+
+      <!-- Action Button -->
+      <div class="pt-1">
+        <button (click)="saveDraft()" [disabled]="isOrderPaid || !orderState || orderState.items.length === 0 || isSubmitting" class="mb-2 w-full rounded-xl border border-gray-300 bg-white py-2.5 text-xs font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-50 transition-all flex items-center justify-center gap-1.5">
+          <i class="fas fa-save"></i>
+          <span>Save Draft</span>
+        </button>
+        <button (click)="proceedToCheckout()" [disabled]="isOrderPaid || !orderState || orderState.items.length === 0 || isSubmitting" class="w-full rounded-xl bg-primary py-3 text-xs font-bold text-white hover:bg-primary/90 shadow-sm disabled:opacity-50 transition-all flex items-center justify-center gap-1.5">
+          <i class="fas" [class.fa-cash-register]="!isSubmitting" [class.fa-spinner]="isSubmitting" [class.animate-spin]="isSubmitting"></i>
+          <span>{{ 'POS.RESTAURANT.PAY_SETTLE' | translate }}</span>
+        </button>
+      </div>
+    </div>
+  </ng-container>
+</div>
+
+<!-- Clear order confirmation -->
+<div *ngIf="showClearOrderModal" class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" (click)="cancelClearOrder()">
+  <section
+    class="w-full max-w-md overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl"
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="clear-order-title"
+    aria-describedby="clear-order-description"
+    (click)="$event.stopPropagation()">
+    <div class="flex gap-4 p-5 sm:p-6">
+      <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+        <i class="fas fa-trash-alt"></i>
+      </div>
+      <div class="min-w-0">
+        <h2 id="clear-order-title" class="text-base font-bold text-gray-900">Clear this order?</h2>
+        <p id="clear-order-description" class="mt-1.5 text-sm leading-6 text-gray-600">
+          This will remove the current order and all of its items. This action cannot be undone.
+        </p>
+      </div>
+    </div>
+    <div class="flex flex-col-reverse gap-2 border-t border-gray-100 bg-gray-50/70 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+      <button type="button" (click)="cancelClearOrder()" [disabled]="isSubmitting"
+        class="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-50">
+        Keep order
+      </button>
+      <button type="button" (click)="confirmClearOrder()" [disabled]="isSubmitting"
+        class="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-wait disabled:opacity-60">
+        <i *ngIf="isSubmitting" class="fas fa-spinner animate-spin"></i>
+        {{ isSubmitting ? 'Clearing…' : 'Clear order' }}
+      </button>
+    </div>
+  </section>
+</div>
+
+<!-- Coupons and discounts -->
+<div *ngIf="showDiscountsModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-fade-in" (click)="closeDiscountsModal()">
+  <div class="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label="Coupons and discounts" (click)="$event.stopPropagation()">
+    <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+      <h3 class="text-sm font-bold text-gray-900">{{ 'POS.CART.DISCOUNTS_OFFERS' | translate }}</h3>
+      <button type="button" (click)="closeDiscountsModal()" class="flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:bg-gray-50" aria-label="Close">
+        <i class="fas fa-times text-xs"></i>
+      </button>
+    </div>
+    <div class="min-h-0 flex-1 overflow-y-auto p-4">
+      <app-discounts [activeTab]="'discount'" [context]="'restaurant'" (clearActive)="closeDiscountsModal()"></app-discounts>
+    </div>
+  </div>
+</div>
+
+<!-- Table Selection Modal -->
+<div *ngIf="showTableModal" 
+     class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-fade-in">
+  <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col max-h-[85vh] border border-gray-100">
+    <!-- Header -->
+    <div class="p-4 sm:p-5 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold">
+          <i class="fas fa-chair text-sm"></i>
+        </div>
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-gray-900">Order Destination</h3>
+          <p class="text-xs text-gray-500">Choose Dine-In Table or Takeaway</p>
+        </div>
+      </div>
+      <button 
+        type="button"
+        (click)="closeTableModal()" 
+        class="w-7 h-7 rounded-full flex items-center justify-center bg-white border border-gray-200 text-gray-400 hover:text-gray-700 transition-colors">
+        <i class="fas fa-times text-xs"></i>
+      </button>
+    </div>
+
+    <!-- Body -->
+    <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
+      <!-- Takeaway Option -->
+      <button
+        type="button"
+        (click)="selectTakeaway()"
+        class="w-full p-3 rounded-2xl border-2 flex items-center justify-between transition-all"
+        [ngClass]="orderState?.orderType === 'takeaway' ? 'border-primary bg-primary/5 text-primary' : 'border-gray-200 bg-white hover:border-gray-300 text-gray-700'"
+      >
+        <div class="flex items-center gap-3">
+          <span class="text-2xl">🥡</span>
+          <div class="text-start">
+            <h4 class="font-bold text-sm text-gray-900">Takeaway / Pick-up</h4>
+            <p class="text-[11px] text-gray-500">Order prepared for carryout</p>
+          </div>
+        </div>
+        <span *ngIf="orderState?.orderType === 'takeaway'" class="text-[11px] font-bold bg-primary text-white px-2 py-0.5 rounded-md">
+          Selected
+        </span>
+      </button>
+
+      <!-- Tables Section -->
+      <div class="pt-2 border-t border-gray-100">
+        <div class="flex items-center justify-between mb-2.5">
+          <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Dine-In Tables</h4>
+          <span class="text-[11px] text-gray-400 font-medium">{{ tables.length }} Available</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 max-h-60 overflow-y-auto p-0.5 custom-scrollbar">
+          <button
+            type="button"
+            *ngFor="let table of tables"
+            (click)="selectTable(table)"
+            class="p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1"
+            [ngClass]="{
+              'border-primary bg-primary text-white shadow-xs': orderState?.tableId === table.id,
+              'border-gray-200 bg-white hover:border-primary/50 text-gray-800 hover:bg-gray-50': orderState?.tableId !== table.id && table.status !== 'occupied',
+              'border-amber-200 bg-amber-50 text-amber-900 hover:border-amber-300': orderState?.tableId !== table.id && table.status === 'occupied'
+            }"
+          >
+            <i class="fas fa-chair text-xs" [ngClass]="orderState?.tableId === table.id ? 'text-white' : 'text-primary'"></i>
+            <span class="font-bold text-xs leading-tight truncate w-full">{{ table.table_name || ('Table ' + table.table_number) }}</span>
+            <span class="text-[10px] opacity-80" *ngIf="table.capacity">Cap: {{ table.capacity }}</span>
+            <span *ngIf="table.status === 'occupied' && orderState?.tableId !== table.id" class="text-[9px] font-semibold text-amber-700 bg-amber-100/80 px-1 rounded">Occupied</span>
+          </button>
+        </div>
+
+        <div *ngIf="tables.length === 0" class="text-center py-6 text-gray-400 text-xs">
+          No tables found for this store.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,58 @@
+/* =========================================================
+   Base Reset & Global Styles (POS only)
+========================================================= */
+html.pos-theme,
+html.pos-theme body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+html.pos-theme body {
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  background-color: #ffffff;
+}
+
+html.pos-theme *,
+html.pos-theme *::before,
+html.pos-theme *::after {
+  box-sizing: border-box;
+}
+
+/* =========================================================
+   Print Styles (Invoice)
+========================================================= */
+@media print {
+  html.pos-theme #print-invoice {
+    width: 80mm; /* Thermal printer paper size */
+    font-family: monospace;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+}
+
+/* =========================================================
+   Tailwind Base Layer Overrides
+========================================================= */
+@layer base {
+  html.pos-theme {
+    h2 {
+      @apply text-2xl md:text-[1.7rem] font-bold;
+    }
+
+    a,
+    button {
+      cursor: pointer;
+    }
+
+    hr {
+      border-top: 1px solid #f4f4f4;
+    }
+
+    label {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+  }
+}

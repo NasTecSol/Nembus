@@ -1,0 +1,543 @@
+<section class="min-h-screen bg-slate-50/50 p-4 md:p-6 text-slate-800">
+  <div class="max-w-[1600px] mx-auto space-y-6">
+
+    <div *ngIf="referencedInvoiceId" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-white px-4 py-3">
+      <span class="text-sm font-medium text-gray-700">
+        {{ selectedInvoice?.invoice_number || ('Invoice #' + referencedInvoiceId) }}
+      </span>
+      <button type="button" (click)="showAllInvoices()"
+        class="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-primary hover:bg-gray-50">
+        Show all invoices
+      </button>
+    </div>
+
+    <!-- ═══ HEADER & PRIMARY ACTIONS ════════════════════════════════════ -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-gray-100 shadow-xs">
+      <div>
+        <div class="flex items-center gap-2 text-xs text-gray-500 font-medium mb-1">
+          <span class="hover:text-primary cursor-pointer" routerLink="/dashboard">Dashboard</span>
+          <i class="fa fa-angle-right text-[10px]"></i>
+          <span>Point of Sale</span>
+          <i class="fa fa-angle-right text-[10px]"></i>
+          <span class="text-primary font-semibold">Invoices Management</span>
+        </div>
+        <h1 class="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
+          <i class="fa fa-file-invoice-dollar text-primary"></i>
+          Invoice List
+        </h1>
+        <p class="text-xs text-gray-500 mt-0.5">
+          View, track, print, and manage all POS retail and wholesale sales invoices.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button
+          type="button"
+          (click)="loadInvoices(currentPage)"
+          [disabled]="isLoading"
+          class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors shadow-xs">
+          <i class="fa fa-rotate" [class.fa-spin]="isLoading"></i>
+          <span>Refresh</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="exportInvoices()"
+          class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors shadow-xs">
+          <i class="fa fa-download text-gray-500"></i>
+          <span>Export CSV</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="navigateToCreate()"
+          class="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-primary rounded-xl hover:opacity-90 transition-all shadow-sm">
+          <i class="fa fa-plus"></i>
+          <span>Create Invoice</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ═══ SUMMARY KPI METRIC CARDS ════════════════════════════════════ -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      
+      <!-- Card 1: Total Invoices -->
+      <div class="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs flex items-center justify-between">
+        <div>
+          <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Invoices</span>
+          <div class="text-2xl font-black text-gray-900 mt-1">{{ summaryStats.totalInvoices | number }}</div>
+          <span class="text-[11px] text-gray-400 font-medium">Recorded in system</span>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+          <i class="fa fa-receipt"></i>
+        </div>
+      </div>
+
+      <!-- Card 2: Total Revenue -->
+      <div class="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs flex items-center justify-between">
+        <div>
+          <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Invoiced Revenue</span>
+          <div class="text-2xl font-black text-emerald-600 mt-1">SAR {{ summaryStats.totalRevenue | number:'1.2-2' }}</div>
+          <span class="text-[11px] text-gray-400 font-medium">Completed & Paid</span>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+          <i class="fa fa-money-bill-wave"></i>
+        </div>
+      </div>
+
+      <!-- Card 3: Paid Invoices -->
+      <div class="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs flex items-center justify-between">
+        <div>
+          <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Paid Invoices</span>
+          <div class="text-2xl font-black text-gray-900 mt-1">{{ summaryStats.paidCount | number }}</div>
+          <span class="text-[11px] text-emerald-600 font-semibold">Settled</span>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+          <i class="fa fa-circle-check"></i>
+        </div>
+      </div>
+
+      <!-- Card 4: Pending Invoices -->
+      <div class="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs flex items-center justify-between">
+        <div>
+          <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Pending / Due</span>
+          <div class="text-2xl font-black text-amber-600 mt-1">{{ summaryStats.pendingCount | number }}</div>
+          <span class="text-[11px] text-amber-600 font-semibold">Awaiting payment</span>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
+          <i class="fa fa-clock"></i>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ═══ FILTERS & CONTROLS ══════════════════════════════════════════ -->
+    <div class="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-3 flex-1 min-w-[280px]">
+        
+        <!-- Search Input -->
+        <div class="relative flex-1 min-w-[240px] max-w-md">
+          <i class="fa fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+          <input
+            type="text"
+            [(ngModel)]="searchKeyword"
+            (ngModelChange)="applyFilters(true)"
+            placeholder="Search by invoice #, customer, cashier, phone..."
+            class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+          />
+          <button
+            *ngIf="searchKeyword"
+            type="button"
+            (click)="clearSearch()"
+            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+            <i class="fa fa-times-circle text-xs"></i>
+          </button>
+        </div>
+
+        <!-- Status Filter -->
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold text-gray-500 whitespace-nowrap">Status:</span>
+          <select
+            [(ngModel)]="statusFilter"
+            (ngModelChange)="applyFilters(true)"
+            class="bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer">
+            <option value="all">All Statuses</option>
+            <option value="paid">Paid</option>
+            <option value="pending">Pending</option>
+            <option value="voided">Voided</option>
+            <option value="refunded">Refunded</option>
+          </select>
+        </div>
+
+      </div>
+
+      <div class="text-xs font-semibold text-gray-500 whitespace-nowrap">
+        Showing <span class="text-gray-900 font-bold">{{ showingFrom }} - {{ showingTo }}</span> of {{ totalCount }} invoices
+      </div>
+    </div>
+
+    <!-- ═══ INVOICES TABLE ═══════════════════════════════════════════════ -->
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/80 border-b border-gray-150 text-[11px] font-bold text-gray-500 uppercase tracking-wider">
+              <th class="py-3.5 px-4">Invoice #</th>
+              <th class="py-3.5 px-4">Date & Time</th>
+              <th class="py-3.5 px-4">Customer</th>
+              <th class="py-3.5 px-4">Store / Cashier</th>
+              <th class="py-3.5 px-4 text-center">Items</th>
+              <th class="py-3.5 px-4 text-right">Total Amount</th>
+              <th class="py-3.5 px-4 text-center">Status</th>
+              <th class="py-3.5 px-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100 text-xs">
+            
+            <!-- Loading Row -->
+            <tr *ngIf="isLoading">
+              <td colspan="8" class="py-20 text-center text-gray-400">
+                <i class="fa fa-spinner fa-spin text-3xl text-primary mb-2 block"></i>
+                <span class="font-semibold text-gray-600">Loading invoices...</span>
+              </td>
+            </tr>
+
+            <!-- Empty Row -->
+            <tr *ngIf="!isLoading && filteredInvoices.length === 0">
+              <td colspan="8" class="py-20 text-center text-gray-400">
+                <div class="w-16 h-16 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-2xl">
+                  <i class="fa fa-file-invoice"></i>
+                </div>
+                <h3 class="text-base font-bold text-gray-700">No Invoices Found</h3>
+                <p class="text-xs text-gray-400 mt-1 max-w-sm mx-auto">
+                  No invoice records match your current filter criteria. Try changing your filters or create a new invoice.
+                </p>
+              </td>
+            </tr>
+
+            <!-- Data Rows -->
+            <ng-container *ngIf="!isLoading">
+              <tr
+                *ngFor="let inv of filteredInvoices"
+                (click)="openInvoiceDetail(inv)"
+                class="hover:bg-slate-50/80 transition-colors cursor-pointer group">
+                
+                <!-- 1. Invoice Number -->
+                <td class="py-3.5 px-4">
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono font-bold text-gray-900 group-hover:text-primary transition-colors">
+                      {{ inv.invoice_number }}
+                    </span>
+                    <i class="fa fa-arrow-up-right-from-square text-[10px] text-gray-300 group-hover:text-primary transition-colors"></i>
+                  </div>
+                  <span class="text-[10px] text-gray-400 font-mono">ID #{{ inv.id }}</span>
+                </td>
+
+                <!-- 2. Date & Time -->
+                <td class="py-3.5 px-4 whitespace-nowrap">
+                  <div class="font-semibold text-gray-800">{{ formatDate(inv.invoice_date) }}</div>
+                  <div class="text-[11px] text-gray-400">{{ formatTime(inv.invoice_date) }}</div>
+                </td>
+
+                <!-- 3. Customer -->
+                <td class="py-3.5 px-4">
+                  <div class="font-bold text-gray-900">{{ inv.customer_name }}</div>
+                  <div class="text-[11px] text-gray-500 font-mono">{{ inv.customer_phone || 'No phone' }}</div>
+                </td>
+
+                <!-- 4. Store / Cashier -->
+                <td class="py-3.5 px-4">
+                  <div class="font-semibold text-gray-800">{{ inv.store_name }}</div>
+                  <div class="text-[11px] text-gray-500 flex items-center gap-1">
+                    <i class="fa fa-user-tie text-[10px] text-gray-400"></i>
+                    <span>{{ inv.cashier_name }}</span>
+                  </div>
+                </td>
+
+                <!-- 5. Items Count -->
+                <td class="py-3.5 px-4 text-center">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
+                    {{ inv.items_count }} items ({{ inv.total_quantity }} pcs)
+                  </span>
+                </td>
+
+                <!-- 6. Total Amount & Payment -->
+                <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                  <div class="font-bold font-mono text-gray-900 text-sm">
+                    SAR {{ inv.total_amount | number:'1.2-2' }}
+                  </div>
+                  <div class="text-[11px] text-gray-500">
+                    {{ inv.payment_method }}
+                  </div>
+                </td>
+
+                <!-- 7. Status Badge -->
+                <td class="py-3.5 px-4 text-center">
+                  <span
+                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border capitalize"
+                    [ngClass]="getStatusBadgeClass(inv.status)">
+                    <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+                    {{ inv.status }}
+                  </span>
+                </td>
+
+                <!-- 8. Actions -->
+                <td class="py-3.5 px-4 text-right whitespace-nowrap" (click)="$event.stopPropagation()">
+                  <div class="flex items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      (click)="printInvoice(inv)"
+                      class="p-1.5 text-gray-500 hover:text-primary hover:bg-slate-100 rounded-lg transition-colors"
+                      title="Print Official Tax Invoice">
+                      <i class="fa fa-print text-sm"></i>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="openInvoiceDetail(inv)"
+                      class="p-1.5 text-gray-500 hover:text-primary hover:bg-slate-100 rounded-lg transition-colors"
+                      title="View Invoice Details">
+                      <i class="fa fa-eye text-sm"></i>
+                    </button>
+                  </div>
+                </td>
+
+              </tr>
+            </ng-container>
+
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ── Table Footer & Pagination ──────────────────────────── -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-4 px-5 py-3.5 bg-slate-50/70 border-t border-gray-100 text-xs text-gray-600">
+        
+        <div class="flex flex-wrap items-center gap-4">
+          <span>
+            Showing <strong class="text-gray-900 font-bold">{{ showingFrom }}</strong> to <strong class="text-gray-900 font-bold">{{ showingTo }}</strong> of <strong class="text-gray-900 font-bold">{{ totalCount }}</strong> entries
+          </span>
+
+          <div class="flex items-center gap-2">
+            <span class="text-gray-500 font-medium">Rows per page:</span>
+            <select
+              [(ngModel)]="pageSize"
+              (ngModelChange)="onPageSizeChange($event)"
+              class="rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer">
+              <option *ngFor="let size of pageSizeOptions" [value]="size">{{ size }}</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Pagination Controls -->
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            (click)="setPage(1)"
+            [disabled]="currentPage === 1 || isLoading"
+            class="h-8 w-8 flex items-center justify-center rounded-lg bg-white border border-gray-200 text-gray-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            title="First Page">
+            <i class="fa fa-angles-left text-[10px]"></i>
+          </button>
+          
+          <button
+            type="button"
+            (click)="setPage(currentPage - 1)"
+            [disabled]="currentPage === 1 || isLoading"
+            class="px-2.5 h-8 flex items-center gap-1 rounded-lg bg-white border border-gray-200 text-gray-700 font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+            <i class="fa fa-chevron-left text-[10px]"></i>
+            <span>Prev</span>
+          </button>
+
+          <ng-container *ngFor="let token of pageTokens">
+            <ng-container *ngIf="token === '...'">
+              <span class="px-1 text-gray-400 font-bold select-none">...</span>
+            </ng-container>
+            <ng-container *ngIf="token !== '...'">
+              <button
+                type="button"
+                (click)="setPage(+token)"
+                [disabled]="isLoading"
+                class="min-w-[32px] h-8 flex items-center justify-center rounded-lg text-xs font-bold transition-colors"
+                [ngClass]="currentPage === token ? 'bg-primary text-white shadow-xs' : 'bg-white border border-gray-200 text-gray-700 hover:bg-slate-50'">
+                {{ token }}
+              </button>
+            </ng-container>
+          </ng-container>
+
+          <button
+            type="button"
+            (click)="setPage(currentPage + 1)"
+            [disabled]="currentPage === totalPages || isLoading"
+            class="px-2.5 h-8 flex items-center gap-1 rounded-lg bg-white border border-gray-200 text-gray-700 font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+            <span>Next</span>
+            <i class="fa fa-chevron-right text-[10px]"></i>
+          </button>
+
+          <button
+            type="button"
+            (click)="setPage(totalPages)"
+            [disabled]="currentPage === totalPages || isLoading"
+            class="h-8 w-8 flex items-center justify-center rounded-lg bg-white border border-gray-200 text-gray-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            title="Last Page">
+            <i class="fa fa-angles-right text-[10px]"></i>
+          </button>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- ═══ INVOICE DETAIL SLIDE-OVER DRAWER ════════════════════════════════ -->
+  <div
+    *ngIf="isDrawerOpen && selectedInvoice"
+    class="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs transition-opacity"
+    (click)="closeDrawer()">
+    
+    <div
+      class="w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
+      (click)="$event.stopPropagation()">
+      
+      <!-- Drawer Header -->
+      <div class="p-5 border-b border-gray-150 flex items-center justify-between bg-slate-50/80">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-lg font-bold">
+            <i class="fa fa-file-invoice-dollar"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-gray-900 font-mono">{{ selectedInvoice.invoice_number }}</h2>
+              <span
+                class="px-2 py-0.5 rounded-full text-[10px] font-bold border capitalize"
+                [ngClass]="getStatusBadgeClass(selectedInvoice.status)">
+                {{ selectedInvoice.status }}
+              </span>
+            </div>
+            <p class="text-xs text-gray-500">Tax Invoice &amp; Payment Breakdown</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            (click)="printInvoice(selectedInvoice)"
+            class="px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-bold hover:opacity-90 transition-all flex items-center gap-1.5 shadow-xs">
+            <i class="fa fa-print"></i>
+            <span>Print</span>
+          </button>
+          <button
+            type="button"
+            (click)="closeDrawer()"
+            class="p-2 text-gray-400 hover:text-gray-600 rounded-xl hover:bg-gray-100 transition-colors">
+            <i class="fa fa-times text-base"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Drawer Content -->
+      <div class="flex-1 overflow-y-auto p-6 space-y-6 text-xs">
+        
+        <!-- Metadata Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 p-4 bg-slate-50 rounded-xl border border-gray-150">
+          <div>
+            <span class="text-gray-400 uppercase text-[10px] font-bold">Invoice Date</span>
+            <div class="font-bold text-gray-800 mt-0.5">{{ formatDate(selectedInvoice.invoice_date) }}</div>
+          </div>
+          <div>
+            <span class="text-gray-400 uppercase text-[10px] font-bold">Time</span>
+            <div class="font-bold text-gray-800 mt-0.5">{{ formatTime(selectedInvoice.invoice_date) }}</div>
+          </div>
+          <div>
+            <span class="text-gray-400 uppercase text-[10px] font-bold">Payment Method</span>
+            <div class="font-bold text-emerald-700 mt-0.5">{{ selectedInvoice.payment_method }}</div>
+          </div>
+          <div>
+            <span class="text-gray-400 uppercase text-[10px] font-bold">Store</span>
+            <div class="font-bold text-gray-800 mt-0.5">{{ selectedInvoice.store_name }}</div>
+          </div>
+          <div>
+            <span class="text-gray-400 uppercase text-[10px] font-bold">Terminal</span>
+            <div class="font-bold text-gray-800 mt-0.5">{{ selectedInvoice.terminal_name }}</div>
+          </div>
+          <div>
+            <span class="text-gray-400 uppercase text-[10px] font-bold">Cashier</span>
+            <div class="font-bold text-gray-800 mt-0.5">{{ selectedInvoice.cashier_name }}</div>
+          </div>
+        </div>
+
+        <!-- Customer Details -->
+        <div class="p-4 rounded-xl border border-gray-150 space-y-2">
+          <span class="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Customer / Bill To</span>
+          <div class="flex items-center justify-between">
+            <div class="font-bold text-sm text-gray-900">{{ selectedInvoice.customer_name }}</div>
+            <span class="font-mono text-gray-500">{{ selectedInvoice.customer_phone }}</span>
+          </div>
+          <div *ngIf="selectedInvoice.customer_tax_id" class="text-gray-500 flex items-center gap-1">
+            <span class="font-semibold text-gray-700">Tax ID:</span>
+            <span class="font-mono">{{ selectedInvoice.customer_tax_id }}</span>
+          </div>
+        </div>
+
+        <!-- Invoice Lines Table -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold text-gray-900 uppercase text-[11px] tracking-wider">Line Items ({{ selectedInvoice.lines.length }})</span>
+            <span class="text-gray-500">{{ selectedInvoice.total_quantity }} Total Units</span>
+          </div>
+          <div class="border border-gray-150 rounded-xl overflow-hidden">
+            <table class="w-full text-left">
+              <thead>
+                <tr class="bg-slate-50 text-[10px] font-bold text-gray-500 uppercase border-b border-gray-150">
+                  <th class="py-2.5 px-3">#</th>
+                  <th class="py-2.5 px-3">Item / SKU</th>
+                  <th class="py-2.5 px-3 text-center">Qty</th>
+                  <th class="py-2.5 px-3 text-right">Price</th>
+                  <th class="py-2.5 px-3 text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100 text-xs">
+                <tr *ngFor="let item of selectedInvoice.lines; let idx = index">
+                  <td class="py-2.5 px-3 text-gray-400 font-mono">{{ idx + 1 }}</td>
+                  <td class="py-2.5 px-3">
+                    <div class="font-bold text-gray-900">{{ item.product_name }}</div>
+                    <div class="text-[10px] font-mono text-gray-400">{{ item.product_sku }}</div>
+                  </td>
+                  <td class="py-2.5 px-3 text-center font-bold">{{ item.quantity }}</td>
+                  <td class="py-2.5 px-3 text-right font-mono">SAR {{ item.unit_price | number:'1.2-2' }}</td>
+                  <td class="py-2.5 px-3 text-right font-bold font-mono">SAR {{ item.line_total | number:'1.2-2' }}</td>
+                </tr>
+                <tr *ngIf="selectedInvoice.lines.length === 0">
+                  <td colspan="5" class="py-6 text-center text-gray-400 italic">No line details recorded for this invoice</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Financial Summary Breakdown -->
+        <div class="p-4 bg-slate-50 rounded-xl border border-gray-150 space-y-2 font-mono text-xs">
+          <div class="flex justify-between text-gray-600">
+            <span>Subtotal (Excl. VAT):</span>
+            <span>SAR {{ selectedInvoice.subtotal | number:'1.2-2' }}</span>
+          </div>
+          <div *ngIf="selectedInvoice.discount_amount > 0" class="flex justify-between text-red-600">
+            <span>Discount:</span>
+            <span>-SAR {{ selectedInvoice.discount_amount | number:'1.2-2' }}</span>
+          </div>
+          <div class="flex justify-between text-gray-600">
+            <span>VAT / Tax (15%):</span>
+            <span>SAR {{ selectedInvoice.tax_amount | number:'1.2-2' }}</span>
+          </div>
+          <div class="border-t border-gray-200 pt-2 flex justify-between text-sm font-black text-gray-900">
+            <span>Grand Total:</span>
+            <span class="text-primary">SAR {{ selectedInvoice.total_amount | number:'1.2-2' }}</span>
+          </div>
+          <div class="flex justify-between text-emerald-700 font-semibold pt-1">
+            <span>Amount Paid:</span>
+            <span>SAR {{ selectedInvoice.amount_paid | number:'1.2-2' }}</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Drawer Footer -->
+      <div class="p-4 border-t border-gray-150 bg-slate-50/80 flex items-center justify-end gap-2">
+        <button
+          type="button"
+          (click)="closeDrawer()"
+          class="px-4 py-2 rounded-xl bg-white border border-gray-200 text-gray-700 font-bold hover:bg-gray-50 transition-colors">
+          Close
+        </button>
+        <button
+          type="button"
+          (click)="printInvoice(selectedInvoice)"
+          class="px-4 py-2 rounded-xl bg-primary text-white font-bold hover:opacity-90 transition-all flex items-center gap-1.5 shadow-xs">
+          <i class="fa fa-print"></i>
+          <span>Print Tax Invoice</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+</section>

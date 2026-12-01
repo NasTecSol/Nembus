@@ -1,0 +1,118 @@
+<form class="flex-grow" (ngSubmit)="onSubmit()">
+  <div class="rounded-lg border border-white-light bg-white p-4">
+    <div class="mb-4 flex items-center justify-between gap-3">
+      <h3 class="flex items-center gap-2 text-lg font-semibold text-primary">
+        <i class="fa fa-cubes"></i>
+        <span translate>INVENTORY.PRODUCT_VARIANTS_TITLE</span>
+      </h3>
+      <span class="text-sm text-gray-500">
+        {{ "INVENTORY.PRODUCT_VARIANTS_COUNT" | translate:{ count: variantRows.length } }}
+      </span>
+    </div>
+
+    <div class="mb-4 rounded-lg border border-white-light bg-secondary/40 p-3">
+      <label class="mb-2 block text-sm font-semibold text-primary" translate>
+        INVENTORY.PRODUCT_VARIANTS_ADD_ATTRIBUTE
+      </label>
+      <div class="flex flex-col gap-2 md:flex-row">
+        <input class="input mt-0 border-white-light md:flex-1" type="text" [(ngModel)]="newAttributeName"
+          [name]="'newAttributeName'" [placeholder]="'INVENTORY.PRODUCT_VARIANTS_ATTRIBUTE_PLACEHOLDER' | translate"
+          (keydown)="addAttributeByEnter($event)" />
+        <button type="button"
+          class="rounded-md bg-selectedobj px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+          (click)="addAttribute()">
+          <span translate>INVENTORY.PRODUCT_VARIANTS_ADD</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mb-3 flex justify-end" *ngIf="attributes.length > 0">
+      <button type="button"
+        class="rounded-md border border-primary px-3 py-2 text-xs font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-50"
+        [disabled]="!canAddVariant()" (click)="addVariantRow()">
+        <span translate>INVENTORY.PRODUCT_VARIANTS_ADD</span>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3" *ngIf="attributes.length > 0; else noAttributes">
+      <div *ngFor="let attribute of attributes; let i = index; trackBy: trackByAttribute"
+        class="rounded-lg border border-white-light p-3">
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <p class="text-sm font-semibold text-primary">{{ attribute.name }}</p>
+          <button type="button" class="text-xs text-red-500 hover:text-red-600" (click)="removeAttribute(i)">
+            <span translate>INVENTORY.PRODUCT_VARIANTS_REMOVE</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input class="input mt-0 min-w-[150px] flex-1 border-white-light" type="text"
+            [(ngModel)]="attribute.inputValue" [name]="'attributeInput_' + i"
+            [placeholder]="'INVENTORY.PRODUCT_VARIANTS_ADD_VALUE_PLACEHOLDER' | translate:{ attribute: attribute.name }"
+            (keydown)="addValueByEnter($event)" />
+        </div>
+      </div>
+    </div>
+
+    <ng-template #noAttributes>
+      <div class="rounded-lg border border-dashed border-white-light bg-white p-4 text-sm text-gray-500" translate>
+        INVENTORY.PRODUCT_VARIANTS_EMPTY_HINT
+      </div>
+    </ng-template>
+  </div>
+
+  <div class="mt-5 overflow-hidden rounded-lg border border-white-light bg-white">
+    <div class="flex items-center justify-between border-b border-white-light bg-secondary px-4 py-3">
+      <h4 class="font-semibold text-primary" translate>INVENTORY.PRODUCT_VARIANTS_SUMMARY_TITLE</h4>
+      <span class="text-sm text-gray-500">
+        {{ "INVENTORY.PRODUCT_VARIANTS_COUNT" | translate:{ count: variantRows.length } }}
+      </span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[760px] text-sm">
+        <thead>
+          <tr class="border-b border-white-light text-left text-xs uppercase tracking-wide text-gray-500">
+            <th class="px-4 py-3" translate>INVENTORY.PRODUCT_VARIANTS_COL_VARIANT_NAME</th>
+            <th class="px-4 py-3" translate>INVENTORY.PRODUCT_VARIANTS_COL_SKU</th>
+            <th class="px-4 py-3" translate>INVENTORY.PRODUCT_VARIANTS_COL_STATUS</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          <tr *ngFor="let variant of variantRows; let i = index; trackBy: trackByVariant">
+            <td class="px-4 py-3">
+              <p class="font-medium text-primary">{{ variant.variantName }}</p>
+            </td>
+            <td class="px-4 py-3">
+              <input class="table-input" type="text" [(ngModel)]="variant.sku" [name]="'variantSku_' + i"
+                (ngModelChange)="onVariantRowChange()" />
+            </td>
+            <td class="px-4 py-3">
+              <label class="inline-flex items-center gap-2">
+                <input type="checkbox" [(ngModel)]="variant.active" [name]="'variantStatus_' + i"
+                  (ngModelChange)="onVariantRowChange()" />
+                <span class="text-xs text-gray-700">
+                  {{
+                  variant.active
+                  ? ("INVENTORY.PRODUCT_VARIANTS_STATUS_ACTIVE" | translate)
+                  : ("INVENTORY.PRODUCT_VARIANTS_STATUS_INACTIVE" | translate)
+                  }}
+                </span>
+              </label>
+            </td>
+          </tr>
+          <tr *ngIf="variantRows.length === 0">
+            <td colspan="3" class="px-4 py-6 text-center text-sm text-gray-500" translate>
+              INVENTORY.PRODUCT_VARIANTS_EMPTY_TABLE_HINT
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="mt-6 flex justify-center">
+    <button type="submit" class="btn-primary h-12 md:w-40" translate>
+      INVENTORY.PRODUCT_VARIANTS_SAVE
+    </button>
+  </div>
+</form>
