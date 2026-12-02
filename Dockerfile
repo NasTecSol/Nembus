@@ -39,7 +39,7 @@ RUN $(go env GOPATH)/bin/swag init \
 RUN mkdir -p /out && \
     CGO_ENABLED=1 GOOS=linux GOARCH=amd64 \
     go build -trimpath -ldflags="-s -w" \
-    -o /out/server main.go
+    -o /out/server .
 
 # Build the tenant migration runner.
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
@@ -77,7 +77,7 @@ RUN mkdir -p /var/cache/nembus/Nembus/biometrics/v3.4.0/linux_amd64 && \
     echo "/var/cache/nembus/Nembus/biometrics/v3.4.0/linux_amd64" > /etc/ld.so.conf.d/nembus_biometrics.conf && \
     ldconfig
 ENV XDG_CACHE_HOME=/var/cache/nembus
-ENV LD_LIBRARY_PATH=/var/cache/nembus/Nembus/biometrics/v3.4.0/linux_amd64:${LD_LIBRARY_PATH}
+ENV LD_LIBRARY_PATH=/var/cache/nembus/Nembus/biometrics/v3.4.0/linux_amd64
 
 # Application and migration executables.
 COPY --from=build /out/server /app/server
