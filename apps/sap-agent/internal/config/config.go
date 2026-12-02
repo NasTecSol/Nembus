@@ -48,7 +48,7 @@ type AgentConfig struct {
 	// Defaults to "01" if empty.
 	DefaultStoreCode     string      `json:"default_store_code"`
 	// DefaultCustomerCode is the fallback SAP CardCode used for walk-in or unmapped customers.
-	// Defaults to "C000001" if empty.
+	// Must be configured per tenant (no hardcoded default).
 	DefaultCustomerCode  string      `json:"default_customer_code"`
 	// NembusStoreID identifies the Nembus retail store polled for POS upstream transactions.
 	// Defaults to 1 if unset.
@@ -84,8 +84,12 @@ type AgentConfig struct {
 	SAPInvoiceSeries       int    `json:"sap_invoice_series,omitempty"`
 	SAPCreditMemoSeries    int    `json:"sap_credit_memo_series,omitempty"`
 	SAPPaymentSeries       int    `json:"sap_payment_series,omitempty"`
-	SAPCashAccount         string `json:"sap_cash_account,omitempty"`
-	SAPBankTransferAccount string `json:"sap_bank_transfer_account,omitempty"`
+	SAPCashAccount         string            `json:"sap_cash_account,omitempty"`
+	SAPCardAccount         string            `json:"sap_card_account,omitempty"`
+	SAPBankTransferAccount string            `json:"sap_bank_transfer_account,omitempty"`
+	SAPCreditCardCode      int               `json:"sap_credit_card_code,omitempty"`
+	SAPPaymentMethodCode   int               `json:"sap_payment_method_code,omitempty"`
+	SAPPaymentAccounts     map[string]string `json:"sap_payment_accounts,omitempty"`
 
 	// Pipeline Scheduling & Automation
 	DownstreamIntervalSec     int  `json:"downstream_interval_sec"`     // Default 300s (5m)
@@ -113,7 +117,7 @@ func DefaultConfig() *AgentConfig {
 		BatchSize:            500,
 		MaxConcurrency:       4,
 		DefaultStoreCode:     "01",
-		DefaultCustomerCode:  "C000001",
+		DefaultCustomerCode:  "",
 		NembusStoreID:        1,
 		DefaultPriceListNum:  1,
 		CashierDrawerLimit:   5000,
