@@ -174,6 +174,7 @@ func (s *Server) setupRoutes() {
 		api.GET("/history", s.handleGetHistory)
 		api.GET("/logs", s.handleGetLogs)
 		api.GET("/diagnostics", s.handleGetDiagnostics)
+		api.GET("/sap/accounts", s.handleGetSAPAccounts)
 
 		// Application Auto-Update
 		api.GET("/updates/check", s.handleCheckUpdates)
@@ -485,7 +486,9 @@ func (s *Server) ensureOnboardingOrganization(ctx context.Context, cfg *config.A
 func (s *Server) handleSaveConfig(c *gin.Context) {
 	var req struct {
 		config.AgentConfig
-		OnboardingCompleted *bool `json:"onboarding_completed"`
+		OnboardingCompleted  *bool `json:"onboarding_completed"`
+		SAPCreditCardCode    *int  `json:"sap_credit_card_code"`
+		SAPPaymentMethodCode *int  `json:"sap_payment_method_code"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -595,8 +598,20 @@ func (s *Server) handleSaveConfig(c *gin.Context) {
 	if strings.TrimSpace(req.SAPCashAccount) != "" {
 		current.SAPCashAccount = strings.TrimSpace(req.SAPCashAccount)
 	}
+	if strings.TrimSpace(req.SAPCardAccount) != "" {
+		current.SAPCardAccount = strings.TrimSpace(req.SAPCardAccount)
+	}
 	if strings.TrimSpace(req.SAPBankTransferAccount) != "" {
 		current.SAPBankTransferAccount = strings.TrimSpace(req.SAPBankTransferAccount)
+	}
+	if req.SAPCreditCardCode != nil && *req.SAPCreditCardCode >= 0 {
+		current.SAPCreditCardCode = *req.SAPCreditCardCode
+	}
+	if req.SAPPaymentMethodCode != nil && *req.SAPPaymentMethodCode >= 0 {
+		current.SAPPaymentMethodCode = *req.SAPPaymentMethodCode
+	}
+	if len(req.SAPPaymentAccounts) > 0 {
+		current.SAPPaymentAccounts = req.SAPPaymentAccounts
 	}
 	if req.NembusStoreID > 0 {
 		current.NembusStoreID = req.NembusStoreID
@@ -772,13 +787,106 @@ func (s *Server) handleOnboardingSAPEntities(c *gin.Context) {
 		return
 	}
 	priceLists := querySAPPriceLists(ctx, client.DB)
+	financeAccounts := querySAPFinanceAccounts(ctx, client.DB)
+	creditCards := querySAPCreditCards(ctx, client.DB)
 
 	c.JSON(http.StatusOK, gin.H{
-		"success":       true,
-		"organizations": orgs,
-		"stores":        stores,
-		"price_lists":   priceLists,
+		"success":          true,
+		"organizations":    orgs,
+		"stores":           stores,
+		"price_lists":      priceLists,
+		"finance_accounts": financeAccounts,
+		"credit_cards":     creditCards,
 	})
+}
+
+type sapFinanceAccountOption struct {
+	AcctCode string `json:"acct_code"`
+	AcctName string `json:"acct_name"`
+}
+
+type sapCreditCardOption struct {
+	CreditCard        int    `json:"credit_card"`
+	CardName          string `json:"card_name"`
+	AcctCode          string `json:"acct_code"`
+	PaymentMethodCode int    `json:"payment_method_code,omitempty"`
+}
+
+func (s *Server) handleGetSAPAccounts(c *gin.Context) {
+	cfg := config.Get().MSSQL
+	if cfg.Host == "" {
+		c.JSON(http.StatusOK, gin.H{"success": false, "error": "MSSQL host is not configured"})
+		return
+	}
+	client, err := db.NewMSSQLClient(cfg)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"success": false, "error": err.Error()})
+		return
+	}
+	defer client.Close()
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 6*time.Second)
+	defer cancel()
+
+	c.JSON(http.StatusOK, gin.H{
+		"success":          true,
+		"finance_accounts": querySAPFinanceAccounts(ctx, client.DB),
+		"credit_cards":     querySAPCreditCards(ctx, client.DB),
+	})
+}
+
+func querySAPFinanceAccounts(ctx context.Context, mssqlDB *sql.DB) []sapFinanceAccountOption {
+	var accounts []sapFinanceAccountOption
+	rows, err := mssqlDB.QueryContext(ctx, `
+		SELECT AcctCode, ISNULL(AcctName, '')
+		FROM OACT WITH (NOLOCK)
+		WHERE Finanse = 'Y'
+		  AND ISNULL(Postable, 'Y') = 'Y'
+		  AND ISNULL(FrozenFor, 'N') <> 'Y'
+		  AND ISNULL(LocManTran, 'N') <> 'Y'
+		ORDER BY AcctCode ASC
+	`)
+	if err != nil {
+		return accounts
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var code, name string
+		if err := rows.Scan(&code, &name); err == nil && strings.TrimSpace(code) != "" {
+			accounts = append(accounts, sapFinanceAccountOption{
+				AcctCode: strings.TrimSpace(code),
+				AcctName: strings.TrimSpace(name),
+			})
+		}
+	}
+	return accounts
+}
+
+func querySAPCreditCards(ctx context.Context, mssqlDB *sql.DB) []sapCreditCardOption {
+	var cards []sapCreditCardOption
+	rows, err := mssqlDB.QueryContext(ctx, `
+		SELECT c.CreditCard, ISNULL(c.CardName, ''), ISNULL(c.AcctCode, ''),
+		       ISNULL((SELECT TOP 1 p.CrTypeCode FROM OCRP p WITH (NOLOCK) WHERE p.CreditCard = c.CreditCard ORDER BY p.CrTypeCode ASC), 0)
+		FROM OCRC c WITH (NOLOCK)
+		ORDER BY c.CreditCard ASC
+	`)
+	if err != nil {
+		return cards
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, pmCode int
+		var name, acct string
+		if err := rows.Scan(&id, &name, &acct, &pmCode); err == nil && id > 0 {
+			cards = append(cards, sapCreditCardOption{
+				CreditCard:        id,
+				CardName:          strings.TrimSpace(name),
+				AcctCode:          strings.TrimSpace(acct),
+				PaymentMethodCode: pmCode,
+			})
+		}
+	}
+	return cards
 }
 
 func querySAPOrganizations(ctx context.Context, mssqlDB *sql.DB, fallbackName string) []sapOrgOption {
@@ -1025,6 +1133,12 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 		DefaultPriceListNum       int64                     `json:"default_price_list_num"`
 		DefaultStoreCode          string                    `json:"default_store_code"`
 		DefaultCustomerCode       string                    `json:"default_customer_code"`
+		SAPCashAccount            string                    `json:"sap_cash_account"`
+		SAPCardAccount            string                    `json:"sap_card_account"`
+		SAPBankTransferAccount    string                    `json:"sap_bank_transfer_account"`
+		SAPCreditCardCode         int                       `json:"sap_credit_card_code"`
+		SAPPaymentMethodCode      int                       `json:"sap_payment_method_code"`
+		SAPPaymentAccounts        map[string]string         `json:"sap_payment_accounts"`
 		BatchSize                 int                       `json:"batch_size"`
 	}
 
@@ -1133,6 +1247,24 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 	}
 	if strings.TrimSpace(req.DefaultCustomerCode) != "" {
 		current.DefaultCustomerCode = strings.TrimSpace(req.DefaultCustomerCode)
+	}
+	if strings.TrimSpace(req.SAPCashAccount) != "" {
+		current.SAPCashAccount = strings.TrimSpace(req.SAPCashAccount)
+	}
+	if strings.TrimSpace(req.SAPCardAccount) != "" {
+		current.SAPCardAccount = strings.TrimSpace(req.SAPCardAccount)
+	}
+	if strings.TrimSpace(req.SAPBankTransferAccount) != "" {
+		current.SAPBankTransferAccount = strings.TrimSpace(req.SAPBankTransferAccount)
+	}
+	if req.SAPCreditCardCode > 0 {
+		current.SAPCreditCardCode = req.SAPCreditCardCode
+	}
+	if req.SAPPaymentMethodCode > 0 {
+		current.SAPPaymentMethodCode = req.SAPPaymentMethodCode
+	}
+	if len(req.SAPPaymentAccounts) > 0 {
+		current.SAPPaymentAccounts = req.SAPPaymentAccounts
 	}
 	if req.BatchSize > 0 {
 		current.BatchSize = req.BatchSize
@@ -1556,11 +1688,7 @@ func (s *Server) buildPipeConfig() *legacyconfig.Config {
 
 	defaultCustomer := strings.TrimSpace(cfg.DefaultCustomerCode)
 	if defaultCustomer == "" {
-		if envCust := strings.TrimSpace(os.Getenv("NEMBUS_DEFAULT_CUSTOMER_CODE")); envCust != "" {
-			defaultCustomer = envCust
-		} else {
-			defaultCustomer = "C000001"
-		}
+		defaultCustomer = strings.TrimSpace(os.Getenv("NEMBUS_DEFAULT_CUSTOMER_CODE"))
 	}
 
 	return &legacyconfig.Config{
@@ -1574,7 +1702,11 @@ func (s *Server) buildPipeConfig() *legacyconfig.Config {
 		SAPCreditMemoSeries:    cfg.SAPCreditMemoSeries,
 		SAPPaymentSeries:       cfg.SAPPaymentSeries,
 		SAPCashAccount:         cfg.SAPCashAccount,
+		SAPCardAccount:         cfg.SAPCardAccount,
 		SAPBankTransferAccount: cfg.SAPBankTransferAccount,
+		SAPCreditCardCode:      cfg.SAPCreditCardCode,
+		SAPPaymentMethodCode:   cfg.SAPPaymentMethodCode,
+		SAPPaymentAccounts:     cfg.SAPPaymentAccounts,
 		SAPMSSQLEnabled:        true,
 		SAPMSSQLHost:           cfg.MSSQL.Host,
 		SAPMSSQLPort:           cfg.MSSQL.Port,
