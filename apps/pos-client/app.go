@@ -592,12 +592,13 @@ func (a *App) CloneTenantWithOptions(slug string, force bool) string {
 	}
 
 	log.Printf("CloneTenant: downloading backup for [%s] via gRPC from %s", tenant.Slug, a.cfg.GRPCAddr)
-	backupPath, err := clientbackup.DownloadBackupWithProgress(
+	backupPath, err := clientbackup.DownloadBackupWithProgressTransport(
 		a.cfg.GRPCAddr,
 		tenant.Slug,
 		backupToken,
 		backupDir,
 		tenantDBURL,
+		a.cfg.GRPCInsecure,
 		func(stage string, percent int, bytesTransferred int64, speed string, estimatedSecs int, message string) {
 			emitProgress(stage, percent, bytesTransferred, speed, estimatedSecs, message)
 		},
