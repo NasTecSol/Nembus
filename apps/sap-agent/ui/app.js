@@ -213,9 +213,82 @@
         setVal('ob-recon-interval', cfg.reconciliation_interval_sec || 3600);
         setVal('ob-target-storeid', cfg.nembus_store_id || 1);
         setVal('ob-default-store', cfg.default_store_code || '01');
-        setVal('ob-default-customer', cfg.default_customer_code || 'C000001');
+        setVal('ob-default-customer', cfg.default_customer_code || '');
         if (cfg.default_price_list_num) {
             setVal('ob-default-pricelist', cfg.default_price_list_num);
+        }
+        populatePaymentAccountSelects('ob', [], [], cfg);
+    }
+
+    function ensureSelectOption(selectEl, value, label) {
+        if (!selectEl || value === undefined || value === null || String(value) === '') return;
+        const strVal = String(value);
+        if (!Array.from(selectEl.options).some(o => o.value === strVal)) {
+            const opt = document.createElement('option');
+            opt.value = strVal;
+            opt.textContent = label || strVal;
+            selectEl.appendChild(opt);
+        }
+        selectEl.value = strVal;
+    }
+
+    function populatePaymentAccountSelects(prefix, financeAccounts, creditCards, cfg) {
+        const cashSel = document.getElementById(`${prefix}-sap-cash-account`);
+        const cardSel = document.getElementById(`${prefix}-sap-card-account`);
+        const bankSel = document.getElementById(`${prefix}-sap-bank-account`);
+        const ccSel = document.getElementById(`${prefix}-sap-credit-card`);
+
+        const accts = Array.isArray(financeAccounts) ? financeAccounts : [];
+        const cards = Array.isArray(creditCards) ? creditCards : [];
+
+        if (accts.length > 0) {
+            [
+                [cashSel, '-- Select Cash Account --'],
+                [cardSel, '-- Select Card G/L Account --'],
+                [bankSel, '-- Select Bank Transfer Account --']
+            ].forEach(([sel, placeholder]) => {
+                if (!sel) return;
+                sel.innerHTML = `<option value="">${placeholder}</option>`;
+                accts.forEach(a => {
+                    const opt = document.createElement('option');
+                    opt.value = a.acct_code;
+                    opt.textContent = a.acct_name ? `${a.acct_code} - ${a.acct_name}` : a.acct_code;
+                    sel.appendChild(opt);
+                });
+            });
+        }
+
+        if (cards.length > 0 && ccSel) {
+            ccSel.innerHTML = '<option value="0">-- None (use Card Clearing G/L) --</option>';
+            cards.forEach(card => {
+                const opt = document.createElement('option');
+                opt.value = String(card.credit_card);
+                opt.dataset.paymentMethodCode = String(card.payment_method_code || 0);
+                opt.textContent = `${card.card_name || ('Card #' + card.credit_card)} (Code: ${card.credit_card}${card.acct_code ? ', G/L: ' + card.acct_code : ''})`;
+                ccSel.appendChild(opt);
+            });
+        }
+
+        if (cfg) {
+            if (cfg.sap_cash_account) ensureSelectOption(cashSel, cfg.sap_cash_account, cfg.sap_cash_account);
+            if (cfg.sap_card_account) ensureSelectOption(cardSel, cfg.sap_card_account, cfg.sap_card_account);
+            if (cfg.sap_bank_transfer_account) ensureSelectOption(bankSel, cfg.sap_bank_transfer_account, cfg.sap_bank_transfer_account);
+            if (cfg.sap_credit_card_code > 0) ensureSelectOption(ccSel, String(cfg.sap_credit_card_code), `SAP Credit Card #${cfg.sap_credit_card_code}`);
+        }
+    }
+
+    async function fetchSAPAccountsForSettings() {
+        try {
+            const res = await fetch('/api/v1/sap/accounts');
+            const data = await res.json();
+            if (!data.success) {
+                showToast(`SAP accounts error: ${data.error || 'unknown error'}`, 'error');
+                return;
+            }
+            populatePaymentAccountSelects('cfg', data.finance_accounts, data.credit_cards, state.config);
+            showToast(`Loaded ${(data.finance_accounts || []).length} G/L accounts & ${(data.credit_cards || []).length} credit cards from SAP`, 'success');
+        } catch (err) {
+            showToast(`Failed to load SAP accounts: ${err.message}`, 'error');
         }
     }
 
@@ -240,6 +313,8 @@
         setVal('cfg-default-pricelist', cfg.default_price_list_num || 1);
         setVal('cfg-migrator-user', cfg.migrator_user || 'Migrator');
         setVal('cfg-migrator-role', cfg.migrator_role || 'auto-user');
+        setVal('cfg-default-customer', cfg.default_customer_code || '');
+        populatePaymentAccountSelects('cfg', [], [], cfg);
     }
 
     // -------------------------------------------------------------
@@ -379,6 +454,7 @@
         document.getElementById('btn-step2-back')?.addEventListener('click', () => goToWizardStep(1));
         document.getElementById('btn-refresh-tenants')?.addEventListener('click', fetchDiscoveredTenants);
         document.getElementById('btn-refresh-sap-entities')?.addEventListener('click', fetchSAPEntities);
+        document.getElementById('btn-refresh-sap-accounts')?.addEventListener('click', fetchSAPAccountsForSettings);
         document.getElementById('ob-target-orgid')?.addEventListener('change', updateOrgPreview);
         document.getElementById('ob-default-store')?.addEventListener('change', (e) => {
             const storeSelect = document.getElementById('ob-target-storeid');
@@ -587,6 +663,7 @@
                 orgSelect.value = savedOrg;
             }
             updateOrgPreview();
+            populatePaymentAccountSelects('ob', data.finance_accounts, data.credit_cards, state.config);
 
             const stores = Array.isArray(data.stores) ? data.stores : [];
             const savedStoreId = String(state.config?.nembus_store_id || storeIdSelect.value || '');
@@ -726,7 +803,12 @@
             nembus_store_id: parseInt(getVal('ob-target-storeid')) || 1,
             default_price_list_num: parseInt(getVal('ob-default-pricelist')) || 1,
             default_store_code: getVal('ob-default-store') || '01',
-            default_customer_code: getVal('ob-default-customer') || 'C000001',
+            default_customer_code: getVal('ob-default-customer') || '',
+            sap_cash_account: getVal('ob-sap-cash-account') || '',
+            sap_card_account: getVal('ob-sap-card-account') || '',
+            sap_bank_transfer_account: getVal('ob-sap-bank-account') || '',
+            sap_credit_card_code: parseInt(getVal('ob-sap-credit-card')) || 0,
+            sap_payment_method_code: parseInt(document.getElementById('ob-sap-credit-card')?.selectedOptions?.[0]?.dataset?.paymentMethodCode) || 0,
             batch_size: parseInt(getVal('ob-batch-size')) || 500
         };
         if (orgName) {
@@ -1344,7 +1426,13 @@
                 sap_password: sapPass,
                 migrator_user: getVal('cfg-migrator-user'),
                 migrator_role: getVal('cfg-migrator-role'),
-                migrator_token: getVal('cfg-api-key')
+                migrator_token: getVal('cfg-api-key'),
+                default_customer_code: getVal('cfg-default-customer') || '',
+                sap_cash_account: getVal('cfg-sap-cash-account') || '',
+                sap_card_account: getVal('cfg-sap-card-account') || '',
+                sap_bank_transfer_account: getVal('cfg-sap-bank-account') || '',
+                sap_credit_card_code: parseInt(getVal('cfg-sap-credit-card')) || 0,
+                sap_payment_method_code: parseInt(document.getElementById('cfg-sap-credit-card')?.selectedOptions?.[0]?.dataset?.paymentMethodCode) || 0
             };
 
             try {

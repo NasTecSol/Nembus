@@ -266,6 +266,57 @@ func withMSSQLTimeout(ctx context.Context) (context.Context, context.CancelFunc)
 	return context.WithTimeout(ctx, mssqlQueryTimeout)
 }
 
+// BinStockShortfallError is returned by ResolveWarehouseBinAllocations when a
+// bin-managed warehouse does not have enough positive OIBQ bin stock to cover
+// the required base quantity.
+type BinStockShortfallError struct {
+	ItemCode       string
+	WarehouseCode  string
+	RequiredQty    float64
+	AvailableQty   float64
+	UnallocatedQty float64
+}
+
+func (e *BinStockShortfallError) Error() string {
+	return fmt.Sprintf("1470000340 - bin stock shortfall for item %q in warehouse %q: allocated quantity exceeds available quantity (required=%.3f, available=%.3f, unallocated=%.3f)",
+		e.ItemCode, e.WarehouseCode, e.RequiredQty, e.AvailableQty, e.UnallocatedQty)
+}
+
+// CheckItemBinStock queries SAP MSSQL (OWHS + OIBQ) to determine whether the
+// warehouse is bin-managed and how much total positive bin stock exists for the item.
+func (c *Client) CheckItemBinStock(ctx context.Context, itemCode, warehouseCode string) (bool, float64, error) {
+	if c.sqlDB == nil || strings.TrimSpace(itemCode) == "" || strings.TrimSpace(warehouseCode) == "" {
+		return false, 0, nil
+	}
+	qCtx, cancel := withMSSQLTimeout(ctx)
+	defer cancel()
+
+	var binActivat string
+	err := c.sqlDB.QueryRowContext(qCtx,
+		"SELECT ISNULL(BinActivat, 'N') FROM OWHS WITH (NOLOCK) WHERE WhsCode = @p1",
+		warehouseCode,
+	).Scan(&binActivat)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, 0, nil
+		}
+		return false, 0, fmt.Errorf("failed to check warehouse %s bin activation: %w", warehouseCode, err)
+	}
+	if binActivat != "Y" {
+		return false, 0, nil
+	}
+
+	var totalBinStock float64
+	err = c.sqlDB.QueryRowContext(qCtx,
+		"SELECT ISNULL(SUM(OnHandQty), 0) FROM OIBQ WITH (NOLOCK) WHERE ItemCode = @p1 AND WhsCode = @p2 AND ISNULL(OnHandQty, 0) > 0",
+		itemCode, warehouseCode,
+	).Scan(&totalBinStock)
+	if err != nil {
+		return true, 0, fmt.Errorf("failed to sum bin stock for item %s in warehouse %s: %w", itemCode, warehouseCode, err)
+	}
+	return true, totalBinStock, nil
+}
+
 // ResolveWarehouseBinAllocations resolves SAP bin-location allocations for an item
 // in a bin-enabled warehouse (OWHS.BinActivat = 'Y'). When isReturn is true (Credit Memo),
 // stock is received back into the warehouse default bin (or primary item bin).
@@ -322,10 +373,7 @@ func (c *Client) ResolveWarehouseBinAllocations(ctx context.Context, itemCode, w
 		itemCode, warehouseCode, dftBinAbs,
 	)
 	if err != nil {
-		if dftBinAbs > 0 {
-			return []SAPBinAllocation{{BinAbsEntry: dftBinAbs, Quantity: requiredQty}}, nil
-		}
-		return nil, nil
+		return nil, fmt.Errorf("failed to query OIBQ bin stock for item=%s whs=%s: %w", itemCode, warehouseCode, err)
 	}
 	defer rows.Close()
 
@@ -348,22 +396,17 @@ func (c *Client) ResolveWarehouseBinAllocations(ctx context.Context, itemCode, w
 		remaining -= take
 	}
 
-	if remaining > 1e-9 && dftBinAbs > 0 {
-		log.Printf("⚠️ [SAP-Bin] Bin stock shortfall for item=%s whs=%s: required=%.3f, unallocated=%.3f (falling back to default bin %d)",
-			itemCode, warehouseCode, requiredQty, remaining, dftBinAbs)
-		merged := false
-		for i := range allocs {
-			if allocs[i].BinAbsEntry == dftBinAbs {
-				allocs[i].Quantity += remaining
-				merged = true
-				break
-			}
+	if remaining > 1e-9 {
+		available := requiredQty - remaining
+		if available < 0 {
+			available = 0
 		}
-		if !merged {
-			allocs = append(allocs, SAPBinAllocation{
-				BinAbsEntry: dftBinAbs,
-				Quantity:    remaining,
-			})
+		return nil, &BinStockShortfallError{
+			ItemCode:       itemCode,
+			WarehouseCode:  warehouseCode,
+			RequiredQty:    requiredQty,
+			AvailableQty:   available,
+			UnallocatedQty: remaining,
 		}
 	}
 
@@ -446,20 +489,70 @@ func (c *Client) ResolveDocumentSeries(ctx context.Context, objectCode string, d
 
 // ResolveInvoiceBaseLine returns the 0-based INV1.LineNum for an item on a base A/R Invoice.
 func (c *Client) ResolveInvoiceBaseLine(ctx context.Context, baseDocEntry int, itemCode string) (*int, error) {
-	if c.sqlDB == nil || baseDocEntry <= 0 || itemCode == "" {
+	return c.ResolveInvoiceBaseLineWithHint(ctx, baseDocEntry, itemCode, -1)
+}
+
+// ResolveInvoiceBaseLineWithHint resolves the 0-based INV1.LineNum for an item on a base
+// A/R Invoice, honoring an optional preferredLineNum hint when present, preferring open
+// lines in MSSQL INV1, and falling back to SAP Service Layer GET /Invoices(DocEntry) when
+// direct MSSQL is unavailable.
+func (c *Client) ResolveInvoiceBaseLineWithHint(ctx context.Context, baseDocEntry int, itemCode string, preferredLineNum int) (*int, error) {
+	if baseDocEntry <= 0 || strings.TrimSpace(itemCode) == "" {
 		return nil, nil
 	}
-	qCtx, cancel := withMSSQLTimeout(ctx)
-	defer cancel()
-	var lineNum int
-	err := c.sqlDB.QueryRowContext(qCtx,
-		"SELECT TOP 1 LineNum FROM INV1 WITH (NOLOCK) WHERE DocEntry = @p1 AND ItemCode = @p2 ORDER BY LineNum ASC",
-		baseDocEntry, itemCode,
-	).Scan(&lineNum)
-	if err != nil {
-		return nil, nil
+	if c.sqlDB != nil {
+		qCtx, cancel := withMSSQLTimeout(ctx)
+		defer cancel()
+
+		var lineNum int
+		if preferredLineNum >= 0 {
+			err := c.sqlDB.QueryRowContext(qCtx,
+				"SELECT TOP 1 LineNum FROM INV1 WITH (NOLOCK) WHERE DocEntry = @p1 AND ItemCode = @p2 AND LineNum = @p3",
+				baseDocEntry, itemCode, preferredLineNum,
+			).Scan(&lineNum)
+			if err == nil {
+				return &lineNum, nil
+			}
+		}
+		err := c.sqlDB.QueryRowContext(qCtx,
+			`SELECT TOP 1 LineNum
+			 FROM INV1 WITH (NOLOCK)
+			 WHERE DocEntry = @p1 AND ItemCode = @p2
+			 ORDER BY CASE WHEN ISNULL(OpenQty, 0) > 0 THEN 0 ELSE 1 END, LineNum ASC`,
+			baseDocEntry, itemCode,
+		).Scan(&lineNum)
+		if err == nil {
+			return &lineNum, nil
+		}
 	}
-	return &lineNum, nil
+
+	// Fallback: query SAP Service Layer GET /Invoices(DocEntry)?$select=DocumentLines
+	if c.baseURL != "" {
+		endpoint := fmt.Sprintf("/Invoices(%d)?$select=DocumentLines", baseDocEntry)
+		var inv struct {
+			DocumentLines []struct {
+				LineNum  int    `json:"LineNum"`
+				ItemCode string `json:"ItemCode"`
+			} `json:"DocumentLines"`
+		}
+		if err := c.DoRequest(ctx, http.MethodGet, endpoint, nil, &inv); err == nil {
+			if preferredLineNum >= 0 {
+				for _, dl := range inv.DocumentLines {
+					if dl.LineNum == preferredLineNum && strings.EqualFold(dl.ItemCode, itemCode) {
+						ln := dl.LineNum
+						return &ln, nil
+					}
+				}
+			}
+			for _, dl := range inv.DocumentLines {
+				if strings.EqualFold(dl.ItemCode, itemCode) {
+					ln := dl.LineNum
+					return &ln, nil
+				}
+			}
+		}
+	}
+	return nil, nil
 }
 
 // ResolveDefaultTransferAccount looks up a default active bank G/L account in SAP B1
