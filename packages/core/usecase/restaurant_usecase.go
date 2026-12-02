@@ -474,6 +474,13 @@ func (uc *RestaurantUseCase) GetOrder(ctx context.Context, id uuid.UUID) *reposi
 	return utils.NewResponse(utils.CodeOK, "order fetched successfully", result)
 }
 
+// RestaurantOrderWithDetailedItems embeds a RestaurantOrder along with its detailed line items
+// for batched listing (?include_items=true), eliminating N+1 GetOrder polling.
+type RestaurantOrderWithDetailedItems struct {
+	repository.RestaurantOrder
+	Items []repository.ListRestaurantOrderItemsDetailedByOrderIDsRow `json:"items"`
+}
+
 func (uc *RestaurantUseCase) ListOrders(ctx context.Context, storeID int32) *repository.Response {
 	if uc.repo == nil {
 		return utils.NewResponse(utils.CodeError, "repository not set", nil)
@@ -483,6 +490,47 @@ func (uc *RestaurantUseCase) ListOrders(ctx context.Context, storeID int32) *rep
 		return utils.NewResponse(utils.CodeError, err.Error(), nil)
 	}
 	return utils.NewResponse(utils.CodeOK, "orders fetched successfully", orders)
+}
+
+func (uc *RestaurantUseCase) ListOrdersWithItems(ctx context.Context, storeID int32) *repository.Response {
+	if uc.repo == nil {
+		return utils.NewResponse(utils.CodeError, "repository not set", nil)
+	}
+	orders, err := uc.repo.ListRestaurantOrders(ctx, storeID)
+	if err != nil {
+		return utils.NewResponse(utils.CodeError, err.Error(), nil)
+	}
+	if len(orders) == 0 {
+		return utils.NewResponse(utils.CodeOK, "orders fetched successfully", []RestaurantOrderWithDetailedItems{})
+	}
+
+	orderIDs := make([]uuid.UUID, 0, len(orders))
+	for _, o := range orders {
+		orderIDs = append(orderIDs, o.ID)
+	}
+
+	allItems, err := uc.repo.ListRestaurantOrderItemsDetailedByOrderIDs(ctx, orderIDs)
+	if err != nil {
+		return utils.NewResponse(utils.CodeError, err.Error(), nil)
+	}
+
+	itemsByOrder := make(map[uuid.UUID][]repository.ListRestaurantOrderItemsDetailedByOrderIDsRow, len(orders))
+	for _, it := range allItems {
+		itemsByOrder[it.OrderID] = append(itemsByOrder[it.OrderID], it)
+	}
+
+	result := make([]RestaurantOrderWithDetailedItems, 0, len(orders))
+	for _, o := range orders {
+		items := itemsByOrder[o.ID]
+		if items == nil {
+			items = []repository.ListRestaurantOrderItemsDetailedByOrderIDsRow{}
+		}
+		result = append(result, RestaurantOrderWithDetailedItems{
+			RestaurantOrder: o,
+			Items:           items,
+		})
+	}
+	return utils.NewResponse(utils.CodeOK, "orders fetched successfully", result)
 }
 
 func (uc *RestaurantUseCase) UpdateOrderStatus(ctx context.Context, orderID uuid.UUID, status string) *repository.Response {

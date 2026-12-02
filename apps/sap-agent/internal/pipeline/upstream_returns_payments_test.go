@@ -1,0 +1,168 @@
+package pipeline
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/NasTecSol/nembus-sap-agent/config"
+	"github.com/NasTecSol/nembus-sap-agent/internal/nembus"
+	"github.com/NasTecSol/nembus-sap-agent/internal/sap"
+	"github.com/google/uuid"
+)
+
+type stubReturnNembusClient struct {
+	NembusClient
+	lines         []nembus.SalesReturnLine
+	origDocEntry  int
+	markedEntry   int
+	markedDocNum  int
+}
+
+func (s *stubReturnNembusClient) FetchSalesReturnLines(_ context.Context, _ uuid.UUID) ([]nembus.SalesReturnLine, error) {
+	return s.lines, nil
+}
+func (s *stubReturnNembusClient) FetchOriginalSAPDocEntry(_ context.Context, _ uuid.UUID) (int, error) {
+	return s.origDocEntry, nil
+}
+func (s *stubReturnNembusClient) MarkSalesReturnPostedToSAP(_ context.Context, _ uuid.UUID, docEntry, docNum int) error {
+	s.markedEntry = docEntry
+	s.markedDocNum = docNum
+	return nil
+}
+
+type stubReturnSAPClient struct {
+	SAPClient
+	postMemoCalls int
+	lastMemoReq   *sap.SAPInvoiceRequest
+	baseLine      int
+	failClosedOnce bool
+}
+
+func (s *stubReturnSAPClient) ResolveWarehouseBinAllocations(_ context.Context, _, _ string, _ float64, _ bool) ([]sap.SAPBinAllocation, error) {
+	return nil, nil
+}
+func (s *stubReturnSAPClient) ResolveDocumentSeries(_ context.Context, _, _ string, _ int) (*int, error) {
+	return nil, nil
+}
+func (s *stubReturnSAPClient) ResolveInvoiceBaseLine(_ context.Context, _ int, _ string) (*int, error) {
+	ln := s.baseLine
+	return &ln, nil
+}
+func (s *stubReturnSAPClient) PostCreditMemo(_ context.Context, req *sap.SAPInvoiceRequest) (*sap.SAPInvoiceResponse, error) {
+	s.postMemoCalls++
+	s.lastMemoReq = req
+	if s.failClosedOnce && s.postMemoCalls == 1 {
+		return nil, errors.New("SAP API error (400): Base document is already closed [code -5002]")
+	}
+	return &sap.SAPInvoiceResponse{DocEntry: 9001, DocNum: 90010}, nil
+}
+
+func TestPostSalesReturn_DefersWhenOriginalInvoiceUnposted(t *testing.T) {
+	origID := uuid.New()
+	sapStub := &stubReturnSAPClient{}
+	u := &UpstreamSync{
+		cfg:          &config.Config{NembusDefaultCustomer: "C100", NembusDefaultWarehouse: "01"},
+		sapClient:    sapStub,
+		nembusClient: &stubReturnNembusClient{
+			origDocEntry: 0,
+			lines: []nembus.SalesReturnLine{
+				{ProductSKU: "INV001", ProductName: "Item 1", Quantity: 1, UnitPrice: 10, RefundAmount: 10},
+			},
+		},
+	}
+
+	ret := &nembus.SalesReturn{
+		ID:                    uuid.New(),
+		ReturnNumber:          "RET-001",
+		ReturnDate:            time.Now(),
+		OriginalTransactionID: &origID,
+		OriginalSAPDocEntry:   0,
+		TotalRefundAmount:     10,
+	}
+
+	err := u.postSalesReturnToSAP(context.Background(), ret)
+	if !errors.Is(err, errWaitingForOriginalInvoice) {
+		t.Fatalf("expected errWaitingForOriginalInvoice, got %v", err)
+	}
+	if sapStub.postMemoCalls != 0 {
+		t.Fatalf("expected 0 PostCreditMemo calls when original invoice is unposted, got %d", sapStub.postMemoCalls)
+	}
+}
+
+func TestPostSalesReturn_LinksBaseEntryAndHandlesClosedInvoiceFallback(t *testing.T) {
+	origID := uuid.New()
+	sapStub := &stubReturnSAPClient{baseLine: 2, failClosedOnce: true}
+	nembusStub := &stubReturnNembusClient{
+		origDocEntry: 20057,
+		lines: []nembus.SalesReturnLine{
+			{ProductSKU: "INV001", ProductName: "Item 1", Quantity: 1, UnitPrice: 10, RefundAmount: 10},
+		},
+	}
+	u := &UpstreamSync{
+		cfg:          &config.Config{NembusDefaultCustomer: "C100", NembusDefaultWarehouse: "01"},
+		sapClient:    sapStub,
+		nembusClient: nembusStub,
+	}
+
+	ret := &nembus.SalesReturn{
+		ID:                    uuid.New(),
+		ReturnNumber:          "RET-002",
+		ReturnDate:            time.Now(),
+		OriginalTransactionID: &origID,
+		OriginalSAPDocEntry:   20057,
+		TotalRefundAmount:     10,
+	}
+
+	if err := u.postSalesReturnToSAP(context.Background(), ret); err != nil {
+		t.Fatalf("expected closed-invoice fallback to succeed, got %v", err)
+	}
+	if sapStub.postMemoCalls != 2 {
+		t.Fatalf("expected 2 PostCreditMemo calls (linked attempt + closed-invoice retry), got %d", sapStub.postMemoCalls)
+	}
+	if nembusStub.markedEntry != 9001 {
+		t.Fatalf("expected return marked posted with DocEntry 9001, got %d", nembusStub.markedEntry)
+	}
+}
+
+func TestApplyPaymentMethodAccount_Routing(t *testing.T) {
+	ctx := context.Background()
+
+	// 1. Cash -> SAPCashAccount
+	u := &UpstreamSync{
+		cfg: &config.Config{
+			SAPCashAccount:         "1110101",
+			SAPCardAccount:         "1110202",
+			SAPBankTransferAccount: "1110303",
+		},
+	}
+	cashReq := &sap.SAPPaymentRequest{}
+	u.applyPaymentMethodAccount(ctx, cashReq, nembus.POSPayment{PaymentMethod: "cash"}, 50.0, "TXN-1", "2026-12-02")
+	if cashReq.CashSum != 50.0 || cashReq.CashAccount != "1110101" {
+		t.Fatalf("cash routing mismatch: sum=%.2f acct=%q", cashReq.CashSum, cashReq.CashAccount)
+	}
+
+	// 2. Card (mada) -> SAPCardAccount (TransferAccount mode when SAPCreditCardCode == 0)
+	cardReq := &sap.SAPPaymentRequest{}
+	u.applyPaymentMethodAccount(ctx, cardReq, nembus.POSPayment{PaymentMethod: "mada"}, 75.5, "TXN-2", "2026-12-02")
+	if cardReq.TransferSum != 75.5 || cardReq.TransferAccount != "1110202" || len(cardReq.PaymentCreditCards) != 0 {
+		t.Fatalf("card G/L routing mismatch: sum=%.2f acct=%q cards=%d", cardReq.TransferSum, cardReq.TransferAccount, len(cardReq.PaymentCreditCards))
+	}
+
+	// 3. Card (credit_card) -> PaymentCreditCards voucher mode when SAPCreditCardCode > 0
+	u.cfg.SAPCreditCardCode = 3
+	u.cfg.SAPPaymentMethodCode = 1
+	ccReq := &sap.SAPPaymentRequest{}
+	u.applyPaymentMethodAccount(ctx, ccReq, nembus.POSPayment{PaymentMethod: "credit_card"}, 120.0, "TXN-3", "2026-12-02")
+	if len(ccReq.PaymentCreditCards) != 1 || ccReq.PaymentCreditCards[0].CreditCard != 3 || ccReq.PaymentCreditCards[0].CreditSum != 120.0 || ccReq.TransferSum != 0 {
+		t.Fatalf("credit card voucher routing mismatch: %+v", ccReq)
+	}
+
+	// 4. Bank transfer -> SAPBankTransferAccount
+	bankReq := &sap.SAPPaymentRequest{}
+	u.applyPaymentMethodAccount(ctx, bankReq, nembus.POSPayment{PaymentMethod: "bank_transfer"}, 200.0, "TXN-4", "2026-12-02")
+	if bankReq.TransferSum != 200.0 || bankReq.TransferAccount != "1110303" {
+		t.Fatalf("bank transfer routing mismatch: sum=%.2f acct=%q", bankReq.TransferSum, bankReq.TransferAccount)
+	}
+}

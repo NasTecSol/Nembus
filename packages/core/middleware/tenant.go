@@ -4,6 +4,8 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"sync"
+	"time"
 
 	"github.com/NasTecSol/nembus-core/middleware/manager"
 	"github.com/NasTecSol/nembus-core/repository"
@@ -19,8 +21,43 @@ const RepoKey contextKey = "tenant_repo"
 const TenantSlugKey contextKey = "tenant_slug"
 const PoolKey contextKey = "tenant_pool"
 
+// TenantNotFoundThrottledKey is set on the Gin context when an invalid/inactive
+// tenant slug error was already logged within the throttle window.
+const TenantNotFoundThrottledKey = "tenant_not_found_throttled"
+
+const tenantErrorLogThrottleWindow = 60 * time.Second
+
+type tenantErrorThrottle struct {
+	mu          sync.Mutex
+	lastLogged  map[string]time.Time
+	suppressed  map[string]int
+}
+
+func newTenantErrorThrottle() *tenantErrorThrottle {
+	return &tenantErrorThrottle{
+		lastLogged: make(map[string]time.Time),
+		suppressed: make(map[string]int),
+	}
+}
+
+// shouldLog returns (true, priorSuppressedCount) if this slug should be logged now,
+// or (false, 0) if it falls within the throttle window.
+func (t *tenantErrorThrottle) shouldLog(slug string, now time.Time) (bool, int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if last, ok := t.lastLogged[slug]; ok && now.Sub(last) < tenantErrorLogThrottleWindow {
+		t.suppressed[slug]++
+		return false, 0
+	}
+	prior := t.suppressed[slug]
+	t.suppressed[slug] = 0
+	t.lastLogged[slug] = now
+	return true, prior
+}
+
 // TenantMiddleware returns a Gin middleware that injects tenant-specific repository
 func TenantMiddleware(tm *manager.Manager) gin.HandlerFunc {
+	errThrottle := newTenantErrorThrottle()
 	return func(c *gin.Context) {
 		tenantID := c.GetHeader("x-tenant-id")
 		if tenantID == "" {
@@ -43,8 +80,15 @@ func TenantMiddleware(tm *manager.Manager) gin.HandlerFunc {
 
 		pool, err := tm.GetPool(c.Request.Context(), tenantID)
 		if err != nil {
-			// Log the actual error for debugging
-			log.Printf("Failed to get tenant pool for slug '%s': %v", tenantID, err)
+			if shouldLog, priorSuppressed := errThrottle.shouldLog(tenantID, time.Now()); shouldLog {
+				if priorSuppressed > 0 {
+					log.Printf("Failed to get tenant pool for slug '%s' (%d repeated errors suppressed in last %v): %v", tenantID, priorSuppressed, tenantErrorLogThrottleWindow, err)
+				} else {
+					log.Printf("Failed to get tenant pool for slug '%s': %v", tenantID, err)
+				}
+			} else {
+				c.Set(TenantNotFoundThrottledKey, true)
+			}
 			c.JSON(http.StatusNotFound, gin.H{
 				"error":   "Tenant not found or inactive",
 				"details": err.Error(),

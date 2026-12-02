@@ -494,7 +494,23 @@
                                     </div>
                                     <div class="form-group">
                                         <label>Default SAP Customer Code</label>
-                                        <input type="text" id="ob-default-customer" value="C000001">
+                                        <input type="text" id="ob-default-customer" placeholder="e.g. C000001">
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Cash G/L Account (SAP OACT)</label>
+                                        <select id="ob-sap-cash-account"><option value="">-- Select Cash Account --</option></select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Card Clearing G/L Account (SAP OACT)</label>
+                                        <select id="ob-sap-card-account"><option value="">-- Select Card G/L Account --</option></select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>SAP Credit Card Voucher (OCRC, optional)</label>
+                                        <select id="ob-sap-credit-card"><option value="0">-- None (use Card Clearing G/L) --</option></select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Bank Transfer G/L Account (SAP OACT)</label>
+                                        <select id="ob-sap-bank-account"><option value="">-- Select Bank Transfer Account --</option></select>
                                     </div>
                                 </div>
 
@@ -1080,6 +1096,37 @@
                             <div class="form-group">
                                 <label>Agent API Key / JWT Token</label>
                                 <input type="password" id="cfg-api-key">
+                            </div>
+                        </div>
+
+                        <div class="form-box">
+                            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                                <h3 style="margin:0;">SAP Payment Account Mapping (ORCT)</h3>
+                                <button type="button" class="btn btn-secondary" id="btn-refresh-sap-accounts">Refresh SAP Accounts</button>
+                            </div>
+                            <div class="form-group">
+                                <label>Default SAP Walk-in Customer Code</label>
+                                <input type="text" id="cfg-default-customer" placeholder="e.g. C000001">
+                            </div>
+                            <div class="form-group-row">
+                                <div class="form-group flex-1">
+                                    <label>Cash G/L Account (OACT)</label>
+                                    <select id="cfg-sap-cash-account"><option value="">-- Select Cash Account --</option></select>
+                                </div>
+                                <div class="form-group flex-1">
+                                    <label>Bank Transfer G/L Account (OACT)</label>
+                                    <select id="cfg-sap-bank-account"><option value="">-- Select Bank Account --</option></select>
+                                </div>
+                            </div>
+                            <div class="form-group-row">
+                                <div class="form-group flex-1">
+                                    <label>Card Clearing G/L Account (OACT)</label>
+                                    <select id="cfg-sap-card-account"><option value="">-- Select Card G/L Account --</option></select>
+                                </div>
+                                <div class="form-group flex-1">
+                                    <label>SAP Credit Card Voucher (OCRC, optional)</label>
+                                    <select id="cfg-sap-credit-card"><option value="0">-- None (use Card Clearing G/L) --</option></select>
+                                </div>
                             </div>
                         </div>
                     </div>

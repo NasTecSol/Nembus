@@ -408,7 +408,8 @@ func (q *Queries) ListSalesReturnsByTransaction(ctx context.Context, originalTra
 const listUnpostedSalesReturnsForSAP = `-- name: ListUnpostedSalesReturnsForSAP :many
 SELECT sr.id, sr.return_number, sr.store_id, sr.cashier_id, sr.cashier_session_id, sr.customer_id, sr.original_transaction_id, sr.return_date, sr.return_reason, sr.status, sr.subtotal, sr.tax_amount, sr.total_refund_amount, sr.refund_method, sr.refund_reference, sr.approved_by, sr.notes, sr.metadata, sr.created_at, sr.updated_at,
     COALESCE(NULLIF(c.customer_code, ''), NULLIF(c.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
-    COALESCE(NULLIF(pt.metadata->>'sap_doc_entry', ''), '0')::int AS original_sap_doc_entry
+    COALESCE(NULLIF(pt.metadata->>'sap_doc_entry', ''), '0')::int AS original_sap_doc_entry,
+    COALESCE(pt.transaction_number, '')::text AS original_transaction_number
 FROM sales_returns sr
 LEFT JOIN customers c ON c.id = sr.customer_id
 LEFT JOIN pos_transactions pt ON pt.id = sr.original_transaction_id
@@ -425,28 +426,29 @@ type ListUnpostedSalesReturnsForSAPParams struct {
 }
 
 type ListUnpostedSalesReturnsForSAPRow struct {
-	ID                    uuid.UUID        `json:"id"`
-	ReturnNumber          string           `json:"return_number"`
-	StoreID               int32            `json:"store_id"`
-	CashierID             pgtype.Int4      `json:"cashier_id"`
-	CashierSessionID      pgtype.UUID      `json:"cashier_session_id"`
-	CustomerID            pgtype.UUID      `json:"customer_id"`
-	OriginalTransactionID pgtype.UUID      `json:"original_transaction_id"`
-	ReturnDate            pgtype.Timestamp `json:"return_date"`
-	ReturnReason          pgtype.Text      `json:"return_reason"`
-	Status                pgtype.Text      `json:"status"`
-	Subtotal              pgtype.Numeric   `json:"subtotal"`
-	TaxAmount             pgtype.Numeric   `json:"tax_amount"`
-	TotalRefundAmount     pgtype.Numeric   `json:"total_refund_amount"`
-	RefundMethod          pgtype.Text      `json:"refund_method"`
-	RefundReference       pgtype.Text      `json:"refund_reference"`
-	ApprovedBy            pgtype.Int4      `json:"approved_by"`
-	Notes                 pgtype.Text      `json:"notes"`
-	Metadata              json.RawMessage  `json:"metadata"`
-	CreatedAt             pgtype.Timestamp `json:"created_at"`
-	UpdatedAt             pgtype.Timestamp `json:"updated_at"`
-	CustomerSapCode       string           `json:"customer_sap_code"`
-	OriginalSapDocEntry   int32            `json:"original_sap_doc_entry"`
+	ID                        uuid.UUID        `json:"id"`
+	ReturnNumber              string           `json:"return_number"`
+	StoreID                   int32            `json:"store_id"`
+	CashierID                 pgtype.Int4      `json:"cashier_id"`
+	CashierSessionID          pgtype.UUID      `json:"cashier_session_id"`
+	CustomerID                pgtype.UUID      `json:"customer_id"`
+	OriginalTransactionID     pgtype.UUID      `json:"original_transaction_id"`
+	ReturnDate                pgtype.Timestamp `json:"return_date"`
+	ReturnReason              pgtype.Text      `json:"return_reason"`
+	Status                    pgtype.Text      `json:"status"`
+	Subtotal                  pgtype.Numeric   `json:"subtotal"`
+	TaxAmount                 pgtype.Numeric   `json:"tax_amount"`
+	TotalRefundAmount         pgtype.Numeric   `json:"total_refund_amount"`
+	RefundMethod              pgtype.Text      `json:"refund_method"`
+	RefundReference           pgtype.Text      `json:"refund_reference"`
+	ApprovedBy                pgtype.Int4      `json:"approved_by"`
+	Notes                     pgtype.Text      `json:"notes"`
+	Metadata                  json.RawMessage  `json:"metadata"`
+	CreatedAt                 pgtype.Timestamp `json:"created_at"`
+	UpdatedAt                 pgtype.Timestamp `json:"updated_at"`
+	CustomerSapCode           string           `json:"customer_sap_code"`
+	OriginalSapDocEntry       int32            `json:"original_sap_doc_entry"`
+	OriginalTransactionNumber string           `json:"original_transaction_number"`
 }
 
 func (q *Queries) ListUnpostedSalesReturnsForSAP(ctx context.Context, arg ListUnpostedSalesReturnsForSAPParams) ([]ListUnpostedSalesReturnsForSAPRow, error) {
@@ -481,6 +483,7 @@ func (q *Queries) ListUnpostedSalesReturnsForSAP(ctx context.Context, arg ListUn
 			&i.UpdatedAt,
 			&i.CustomerSapCode,
 			&i.OriginalSapDocEntry,
+			&i.OriginalTransactionNumber,
 		); err != nil {
 			return nil, err
 		}

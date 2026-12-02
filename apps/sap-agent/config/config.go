@@ -20,7 +20,11 @@ type Config struct {
 	SAPCreditMemoSeries    int
 	SAPPaymentSeries       int
 	SAPCashAccount         string
+	SAPCardAccount         string
 	SAPBankTransferAccount string
+	SAPCreditCardCode      int
+	SAPPaymentMethodCode   int
+	SAPPaymentAccounts     map[string]string
 
 	// SAP Direct MSSQL
 	SAPMSSQLEnabled  bool
@@ -64,7 +68,10 @@ func LoadConfig() (*Config, error) {
 		SAPCreditMemoSeries:    getEnvInt("SAP_CREDIT_MEMO_SERIES", 0),
 		SAPPaymentSeries:       getEnvInt("SAP_PAYMENT_SERIES", 0),
 		SAPCashAccount:         getEnv("SAP_CASH_ACCOUNT", ""),
+		SAPCardAccount:         getEnv("SAP_CARD_ACCOUNT", ""),
 		SAPBankTransferAccount: getEnv("SAP_BANK_TRANSFER_ACCOUNT", ""),
+		SAPCreditCardCode:      getEnvInt("SAP_CREDIT_CARD_CODE", 0),
+		SAPPaymentMethodCode:   getEnvInt("SAP_PAYMENT_METHOD_CODE", 0),
 
 		SAPMSSQLEnabled:  getEnvBool("SAP_MSSQL_ENABLED", false),
 		SAPMSSQLHost:     getEnv("SAP_MSSQL_HOST", "127.0.0.1"),
@@ -80,7 +87,7 @@ func LoadConfig() (*Config, error) {
 		NembusStoreID:          int32(getEnvInt("NEMBUS_STORE_ID", 1)),
 		NembusPriceListID:      int32(getEnvInt("NEMBUS_PRICE_LIST_ID", 1)),
 		NembusTaxCategoryID:    int32(getEnvInt("NEMBUS_TAX_CATEGORY_ID", 1)),
-		NembusDefaultCustomer:  getEnv("NEMBUS_DEFAULT_CUSTOMER_CODE", "C000001"),
+		NembusDefaultCustomer:  getEnv("NEMBUS_DEFAULT_CUSTOMER_CODE", ""),
 		NembusDefaultWarehouse: getEnv("NEMBUS_DEFAULT_WAREHOUSE_CODE", "01"),
 
 		DownstreamIntervalSeconds: getEnvInt("DOWNSTREAM_INTERVAL_SECONDS", 300),

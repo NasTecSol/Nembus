@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"log"
 	"net"
 	"os"
@@ -551,12 +552,20 @@ func main() {
 		}
 		certFile := os.Getenv("GRPC_TLS_CERT_FILE")
 		keyFile := os.Getenv("GRPC_TLS_KEY_FILE")
+		tlsEnabled := false
 		if certFile != "" && keyFile != "" {
-			creds, tlsErr := credentials.NewServerTLSFromFile(certFile, keyFile)
+			certLoader, tlsErr := newReloadingCertLoader(certFile, keyFile)
 			if tlsErr != nil {
 				log.Fatalf("gRPC: failed to load TLS credentials: %v", tlsErr)
 			}
-			serverOpts = append(serverOpts, grpc.Creds(creds))
+			tlsCfg := &tls.Config{
+				MinVersion:     tls.VersionTLS12,
+				GetCertificate: certLoader.GetCertificate,
+			}
+			serverOpts = append(serverOpts, grpc.Creds(credentials.NewTLS(tlsCfg)))
+			tlsEnabled = true
+		} else if !strings.EqualFold(cfg.Env, "development") && !strings.EqualFold(cfg.Env, "dev") {
+			log.Printf("⚠️ [SECURITY WARNING] gRPC server on %s is running in PLAINTEXT mode (GRPC_TLS_CERT_FILE/GRPC_TLS_KEY_FILE not set)", grpcAddr)
 		}
 		grpcServer := grpc.NewServer(serverOpts...)
 		backupSrv := grpcbackup.NewBackupServer(tenantManager, cfg.JWTSecret, cfg.PGDumpPath)
@@ -570,7 +579,7 @@ func main() {
 
 		// Enable reflection so grpcurl/Postman can discover services at runtime
 		reflection.Register(grpcServer)
-		log.Printf("✅ gRPC Backup & Sync Service listening on %s (reflection enabled)", grpcAddr)
+		log.Printf("✅ gRPC Backup & Sync Service listening on %s (tls=%v, reflection enabled)", grpcAddr, tlsEnabled)
 		if err := grpcServer.Serve(lis); err != nil {
 			log.Fatalf("gRPC: serve error: %v", err)
 		}
