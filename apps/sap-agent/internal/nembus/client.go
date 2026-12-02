@@ -77,8 +77,9 @@ type SalesReturn struct {
 	CashierID             *int32          `json:"cashier_id"`
 	CustomerID            *uuid.UUID      `json:"customer_id"`
 	CustomerSAPCode       string          `json:"customer_sap_code,omitempty"`
-	OriginalTransactionID *uuid.UUID      `json:"original_transaction_id"`
-	OriginalSAPDocEntry   int             `json:"original_sap_doc_entry,omitempty"`
+	OriginalTransactionID     *uuid.UUID      `json:"original_transaction_id"`
+	OriginalTransactionNumber string          `json:"original_transaction_number,omitempty"`
+	OriginalSAPDocEntry       int             `json:"original_sap_doc_entry,omitempty"`
 	ReturnDate            time.Time       `json:"return_date"`
 	ReturnReason          *string         `json:"return_reason"`
 	Status                string          `json:"status"`
@@ -326,7 +327,7 @@ func (c *Client) FetchUnpostedPOSTransactions(ctx context.Context, limit int) ([
 		       t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata
 		FROM pos_transactions t
 		LEFT JOIN customers cust ON cust.id = t.customer_id
-		WHERE t.status = 'completed'
+		WHERE t.status IN ('completed', 'partially_refunded', 'refunded')
 		  AND t.transaction_number NOT LIKE 'SIM-POS-%'
 		  AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
 		  AND (t.metadata->>'sap_sync_state' IS NULL OR t.metadata->>'sap_sync_state' NOT IN ('held_stock', 'adjustment_created_pending_force', 'approved_pending_upload', 'synced'))
@@ -424,7 +425,8 @@ func (c *Client) FetchUnpostedSalesReturns(ctx context.Context, limit int) ([]Sa
 	query := `
 		SELECT sr.id, sr.return_number, sr.store_id, sr.cashier_id, sr.customer_id,
 		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
-		       sr.original_transaction_id, COALESCE(NULLIF(pt.metadata->>'sap_doc_entry', ''), '0')::int AS original_sap_doc_entry,
+		       sr.original_transaction_id, COALESCE(pt.transaction_number, '')::text AS original_transaction_number,
+		       COALESCE(NULLIF(pt.metadata->>'sap_doc_entry', ''), '0')::int AS original_sap_doc_entry,
 		       sr.return_date, sr.return_reason, sr.status,
 		       sr.subtotal, sr.tax_amount, sr.total_refund_amount, sr.metadata
 		FROM sales_returns sr
@@ -446,7 +448,7 @@ func (c *Client) FetchUnpostedSalesReturns(ctx context.Context, limit int) ([]Sa
 		var r SalesReturn
 		if err := rows.Scan(
 			&r.ID, &r.ReturnNumber, &r.StoreID, &r.CashierID, &r.CustomerID,
-			&r.CustomerSAPCode, &r.OriginalTransactionID, &r.OriginalSAPDocEntry,
+			&r.CustomerSAPCode, &r.OriginalTransactionID, &r.OriginalTransactionNumber, &r.OriginalSAPDocEntry,
 			&r.ReturnDate, &r.ReturnReason, &r.Status,
 			&r.Subtotal, &r.TaxAmount, &r.TotalRefundAmount, &r.Metadata,
 		); err != nil {
@@ -730,7 +732,7 @@ func (c *Client) FetchApprovedPendingPOSTransactions(ctx context.Context, limit 
 		       t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata
 		FROM pos_transactions t
 		LEFT JOIN customers cust ON cust.id = t.customer_id
-		WHERE t.status = 'completed'
+		WHERE t.status IN ('completed', 'partially_refunded', 'refunded')
 		  AND t.metadata->>'sap_sync_state' = 'approved_pending_upload'
 		  AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
 		ORDER BY t.id ASC

@@ -522,7 +522,7 @@ SELECT
 FROM pos_transactions t
 LEFT JOIN customers cust ON t.customer_id = cust.id
 WHERE t.store_id = $1
-  AND t.status = 'completed'
+  AND t.status IN ('completed', 'partially_refunded', 'refunded')
   AND t.metadata->>'sap_sync_state' = 'approved_pending_upload'
   AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
 ORDER BY t.id ASC
@@ -1300,7 +1300,7 @@ SELECT
 FROM pos_transactions t
 LEFT JOIN customers cust ON t.customer_id = cust.id
 WHERE t.store_id = $1
-  AND t.status = 'completed'
+  AND t.status IN ('completed', 'partially_refunded', 'refunded')
   AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
   AND (t.metadata->>'sap_sync_state' IS NULL OR t.metadata->>'sap_sync_state' NOT IN ('held_stock', 'adjustment_created_pending_force', 'approved_pending_upload', 'synced'))
   AND t.transaction_number NOT LIKE 'SIM-POS-%'

@@ -566,6 +566,33 @@ func (s *SQLiteStore) RecordUpstreamDispatch(ctx context.Context, txNum string, 
 	return err
 }
 
+// GetPostedSAPDocEntryByTransactionNumber looks up the SAP DocEntry and DocNum
+// recorded in local SQLite for an already-posted POS transaction. This acts as
+// a local fallback for linked sales returns if Cloud metadata write-back lagged.
+func (s *SQLiteStore) GetPostedSAPDocEntryByTransactionNumber(ctx context.Context, txNum string) (int, int, error) {
+	if s == nil || s.db == nil || txNum == "" {
+		return 0, 0, nil
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var docEntry, docNum sql.NullInt64
+	err := s.db.QueryRowContext(ctx, `
+		SELECT sap_doc_entry, sap_doc_num
+		FROM upstream_dispatches
+		WHERE transaction_number = ? AND status = 'posted' AND sap_doc_entry > 0
+		ORDER BY id DESC
+		LIMIT 1;
+	`, txNum).Scan(&docEntry, &docNum)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return 0, 0, nil
+		}
+		return 0, 0, err
+	}
+	return int(docEntry.Int64), int(docNum.Int64), nil
+}
+
 func (s *SQLiteStore) GetUpstreamDispatchStatusMap(ctx context.Context) (map[string]string, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

@@ -3,6 +3,7 @@ package middleware
 import (
 	"fmt"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -112,6 +113,9 @@ func OTelGinMiddleware(serviceName string) gin.HandlerFunc {
 				logAttrs = append(logAttrs, slog.String("error", errorMessage))
 			}
 			telemetry.LogError(reqCtx, "http request failed", nil, logAttrs...)
+		} else if route == "/api/ws/notifications" && statusCode == http.StatusNotFound && c.GetBool(TenantNotFoundThrottledKey) {
+			// Throttled invalid-tenant WebSocket reconnect noise: OTel metrics/spans
+			// are still emitted above, but suppress duplicate structured log lines.
 		} else if !isQuietHealthOrPollRoute(route) || statusCode >= 400 || latency >= time.Second {
 			telemetry.LogInfo(reqCtx, "http request completed", logAttrs...)
 		}

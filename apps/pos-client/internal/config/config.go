@@ -71,7 +71,7 @@ func LoadConfig(env string) *Config {
 	}
 
 	zatcaEnv := getEnv("ZATCA_ENV", "sandbox")
-	grpcAddr := getEnv("GRPC_SERVER_ADDR", "http://nembus.nashrms.com:50051")
+	grpcAddr := getEnv("GRPC_SERVER_ADDR", "nembus.nashrms.com:50051")
 	grpcInsecure := strings.HasPrefix(strings.ToLower(strings.TrimSpace(grpcAddr)), "http://")
 	if configured, exists := os.LookupEnv("NEMBUS_GRPC_INSECURE"); exists {
 		grpcInsecure = strings.EqualFold(strings.TrimSpace(configured), "true")
