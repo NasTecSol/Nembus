@@ -43,6 +43,7 @@ func PullEntityTypes() []string {
 		"product_barcodes",
 		"customers",
 		"recipes",
+		"menu_categories",
 		"menu_items",
 		"menu_modifier_groups",
 		"combo_bundles",

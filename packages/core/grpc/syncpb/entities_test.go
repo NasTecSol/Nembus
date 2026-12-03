@@ -4,8 +4,8 @@ import "testing"
 
 func TestPullEntityRankAndLeafDeleteAllowlist(t *testing.T) {
 	entities := PullEntityTypes()
-	if len(entities) != 32 {
-		t.Fatalf("expected 32 PullEntityTypes, got %d", len(entities))
+	if len(entities) != 33 {
+		t.Fatalf("expected 33 PullEntityTypes, got %d", len(entities))
 	}
 	for idx, entity := range entities {
 		if got := PullEntityRank(entity); got != idx {
@@ -30,6 +30,7 @@ func TestPullEntityRankAndLeafDeleteAllowlist(t *testing.T) {
 		{"product_variants", "product_barcodes"},
 		{"price_lists", "product_prices"},
 		{"products", "product_prices"},
+		{"menu_categories", "menu_items"},
 		{"stock_counts", "stock_count_lines"},
 	}
 	for _, pair := range parentChildPairs {
