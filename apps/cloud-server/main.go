@@ -284,6 +284,7 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		router.RegisterRFQRoutes(api, rfqHandler)
 
 		approvalsUC := usecase.NewApprovalsUseCase()
+		approvalsUC.RegisterAccommodator("pos_return", usecase.NewSalesReturnApprovalAccommodator())
 		approvalsUC.RegisterAccommodator("goods_receipt_note", usecase.NewGoodsReceiptNoteApprovalAccommodator())
 		approvalsUC.RegisterAccommodator("catalog", usecase.NewCatalogPriceAccommodator())
 		approvalsUC.RegisterAccommodator("sap_invoice", usecase.NewSAPInvoiceStockAccommodator())
