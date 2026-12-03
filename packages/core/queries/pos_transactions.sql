@@ -237,7 +237,7 @@ SELECT
     t.amount_paid,
     t.status,
     t.metadata,
-    COALESCE(cashier.first_name || ' ' || cashier.last_name, '') AS cashier_name,
+    COALESCE(NULLIF(TRIM(CONCAT_WS(' ', cashier.first_name, cashier.last_name)), ''), NULLIF(cashier.username, ''), NULLIF(cshr.cashier_code, ''), '')::text AS cashier_name,
     COALESCE(term.terminal_name, '') AS terminal_name,
     COALESCE(COUNT(tl.id), 0) AS items_count,
     COALESCE(SUM(tl.quantity), 0) AS total_quantity
@@ -248,7 +248,7 @@ LEFT JOIN pos_terminals term ON t.pos_terminal_id = term.id
 LEFT JOIN customers cust ON t.customer_id = cust.id
 LEFT JOIN pos_transaction_lines tl ON tl.transaction_id = t.id
 WHERE t.store_id = $1
-GROUP BY t.id, cashier.first_name, cashier.last_name, term.terminal_name, cust.name, cust.customer_code, cust.metadata
+GROUP BY t.id, cashier.first_name, cashier.last_name, cashier.username, cshr.cashier_code, term.terminal_name, cust.name, cust.customer_code, cust.metadata
 ORDER BY t.transaction_date DESC, t.id DESC
 LIMIT $2 OFFSET $3;
 
@@ -485,11 +485,18 @@ LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
 
 -- name: ListUnpostedPosTransactionsForSAP :many
 SELECT 
-    t.id, t.store_id, t.cashier_id, t.cashier_session_id, t.customer_id,
+    t.id, t.store_id, t.cashier_id,
+    COALESCE(NULLIF(TRIM(CONCAT_WS(' ', cashier.first_name, cashier.last_name)), ''), NULLIF(cashier.username, ''), NULLIF(cshr.cashier_code, ''), '')::text AS cashier_name,
+    t.cashier_session_id,
+    COALESCE(cs.session_number, '')::text AS session_number,
+    t.customer_id,
     t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
     t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata,
     COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code
 FROM pos_transactions t
+LEFT JOIN cashiers cshr ON t.cashier_id = cshr.id
+LEFT JOIN users cashier ON cshr.user_id = cashier.id
+LEFT JOIN cashier_sessions cs ON t.cashier_session_id = cs.id
 LEFT JOIN customers cust ON t.customer_id = cust.id
 WHERE t.store_id = $1
   AND t.status IN ('completed', 'partially_refunded', 'refunded')
@@ -501,11 +508,18 @@ LIMIT $2;
 
 -- name: ListApprovedPendingPosTransactionsForSAP :many
 SELECT 
-    t.id, t.store_id, t.cashier_id, t.cashier_session_id, t.customer_id,
+    t.id, t.store_id, t.cashier_id,
+    COALESCE(NULLIF(TRIM(CONCAT_WS(' ', cashier.first_name, cashier.last_name)), ''), NULLIF(cashier.username, ''), NULLIF(cshr.cashier_code, ''), '')::text AS cashier_name,
+    t.cashier_session_id,
+    COALESCE(cs.session_number, '')::text AS session_number,
+    t.customer_id,
     t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
     t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata,
     COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code
 FROM pos_transactions t
+LEFT JOIN cashiers cshr ON t.cashier_id = cshr.id
+LEFT JOIN users cashier ON cshr.user_id = cashier.id
+LEFT JOIN cashier_sessions cs ON t.cashier_session_id = cs.id
 LEFT JOIN customers cust ON t.customer_id = cust.id
 WHERE t.store_id = $1
   AND t.status IN ('completed', 'partially_refunded', 'refunded')

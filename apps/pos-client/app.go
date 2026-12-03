@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	clientbackup "github.com/NasTecSol/nembus-client/client"
@@ -59,6 +60,7 @@ type App struct {
 	otelEndpoint    string
 	otelToken       string
 	otelShutdown    func(context.Context) error
+	backendRunning  atomic.Bool
 }
 
 // NewApp creates a new App application struct
@@ -752,6 +754,12 @@ func (a *App) InitializeSync() {
 }
 
 func (a *App) runBackend(masterPool *pgxpool.Pool) {
+	if !a.backendRunning.CompareAndSwap(false, true) {
+		log.Printf("Gin HTTP server already running on port %s, skipping duplicate start", a.cfg.Port)
+		return
+	}
+	defer a.backendRunning.Store(false)
+
 	// reuse the pool
 	a.tenantManager = manager.NewManager(a.masterRepo)
 	tenantManager := a.tenantManager

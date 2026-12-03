@@ -4823,6 +4823,9 @@ CREATE TRIGGER trg_change_log_customers AFTER INSERT OR UPDATE ON customers FOR 
 DROP TRIGGER IF EXISTS trg_change_log_recipes ON recipes;
 CREATE TRIGGER trg_change_log_recipes AFTER INSERT OR UPDATE ON recipes FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('recipes');
 
+DROP TRIGGER IF EXISTS trg_change_log_menu_categories ON menu_categories;
+CREATE TRIGGER trg_change_log_menu_categories AFTER INSERT OR UPDATE ON menu_categories FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('menu_categories');
+
 DROP TRIGGER IF EXISTS trg_change_log_menu_items ON menu_items;
 CREATE TRIGGER trg_change_log_menu_items AFTER INSERT OR UPDATE ON menu_items FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('menu_items');
 

@@ -499,6 +499,8 @@ func (c *HTTPClient) parseTransactionRow(row map[string]any, fallbackStoreID int
 		cashierID = 1
 	}
 	sessionID := parseFlexUUID(row["cashier_session_id"])
+	cashierName, _ := row["cashier_name"].(string)
+	sessionNumber, _ := row["session_number"].(string)
 	custSAPCode, _ := row["customer_sap_code"].(string)
 	total := parseFlexFloat(row["total_amount"])
 	amountPaid := parseFlexFloat(row["amount_paid"])
@@ -507,7 +509,9 @@ func (c *HTTPClient) parseTransactionRow(row map[string]any, fallbackStoreID int
 		ID:                parseFlexUUID(row["id"]),
 		StoreID:           storeID,
 		CashierID:         cashierID,
+		CashierName:       strings.TrimSpace(cashierName),
 		CashierSessionID:  sessionID,
+		SessionNumber:     strings.TrimSpace(sessionNumber),
 		CustomerID:        parseOptionalFlexUUID(row["customer_id"]),
 		CustomerSAPCode:   strings.TrimSpace(custSAPCode),
 		TransactionNumber: txNum,
