@@ -227,7 +227,7 @@ func TestHTTPClient_UnpostedTransactionsLinesAndSapSync(t *testing.T) {
 			case r.Method == http.MethodGet && r.URL.Path == "/api/pos/stores/2/transactions/unposted":
 				body := fmt.Sprintf(`{"data":[
 					{"id":"00000000-0000-4000-8000-000000000001","store_id":2,"cashier_id":3,"cashier_session_id":"00000000-0000-4000-8000-000000000007","customer_id":"%s","customer_sap_code":"C474","transaction_number":"TXN-OLD-1","transaction_date":"2026-11-19T10:00:00Z","total_amount":"100.00","amount_paid":"100.00","status":"completed"},
-					{"id":"%s","store_id":2,"cashier_id":3,"cashier_session_id":"%s","customer_id":"%s","customer_sap_code":"C474","transaction_number":"TXN-NEW-2","transaction_date":"2026-11-19T11:00:00Z","total_amount":"345.00","amount_paid":"0.00","status":"completed","metadata":{"source":"pos"}}
+					{"id":"%s","store_id":2,"cashier_id":3,"cashier_name":"Ahmed Ali","cashier_session_id":"%s","session_number":"SES-TERM01-20261201-280A86","customer_id":"%s","customer_sap_code":"C474","transaction_number":"TXN-NEW-2","transaction_date":"2026-11-19T11:00:00Z","total_amount":"345.00","amount_paid":"0.00","status":"completed","metadata":{"source":"pos"}}
 				]}`, custID, txID, sessID, custID)
 				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 			case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/pos/transactions/") && strings.HasSuffix(r.URL.Path, "/full"):
@@ -253,8 +253,8 @@ func TestHTTPClient_UnpostedTransactionsLinesAndSapSync(t *testing.T) {
 	if len(txs) != 1 || txs[0].TransactionNumber != "TXN-NEW-2" {
 		t.Fatalf("expected only TXN-NEW-2 (TXN-OLD-1 skipped beyond 500 cap), got %+v", txs)
 	}
-	if txs[0].CustomerID == nil || *txs[0].CustomerID != custID || txs[0].CustomerSAPCode != "C474" || txs[0].CashierSessionID != sessID {
-		t.Fatalf("unexpected parsed customer/session fields: %+v", txs[0])
+	if txs[0].CustomerID == nil || *txs[0].CustomerID != custID || txs[0].CustomerSAPCode != "C474" || txs[0].CashierSessionID != sessID || txs[0].CashierName != "Ahmed Ali" || txs[0].SessionNumber != "SES-TERM01-20261201-280A86" {
+		t.Fatalf("unexpected parsed customer/session/cashier fields: %+v", txs[0])
 	}
 
 	lines, err := client.FetchTransactionLines(ctx, txID)

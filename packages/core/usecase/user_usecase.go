@@ -297,7 +297,11 @@ func (uc *UserUseCase) AssignRoleToUser(
 	metadata []byte,
 ) *repository.Response {
 
-	log.Printf("[AssignRoleToUser] start | userID=%d roleID=%d storeID=%v", userID, roleID, storeID)
+	if storeID != nil {
+		log.Printf("[AssignRoleToUser] start | userID=%d roleID=%d storeID=%d", userID, roleID, *storeID)
+	} else {
+		log.Printf("[AssignRoleToUser] start | userID=%d roleID=%d storeID=<nil>", userID, roleID)
+	}
 
 	// 1. Repo check
 	if uc.repo == nil {

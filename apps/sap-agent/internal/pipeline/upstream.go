@@ -943,7 +943,7 @@ func (s *UpstreamSync) postTransactionToSAP(ctx context.Context, tx *nembus.POST
 		TaxDate:       invDate,
 		NumAtCard:     tx.TransactionNumber,
 		Reference2:    tx.TransactionNumber,
-		Comments:      fmt.Sprintf("Nembus POS Tx: %s | Shift: %d | Cashier: %d", tx.TransactionNumber, tx.CashierSessionID, tx.CashierID),
+		Comments:      formatPOSInvoiceComments(*tx),
 		DocumentLines: docLines,
 	}
 	s.applyDocumentHeaderMeta(ctx, invReq, "13")
@@ -1434,4 +1434,16 @@ func (s *UpstreamSync) postSalesOrderToSAP(ctx context.Context, order *nembus.Sa
 	}
 
 	return s.nembusClient.MarkSalesOrderPostedToSAP(ctx, order.ID, sapInv.DocEntry, sapInv.DocNum)
+}
+
+func formatPOSInvoiceComments(tx nembus.POSTransaction) string {
+	shift := strings.TrimSpace(tx.SessionNumber)
+	if shift == "" {
+		shift = tx.CashierSessionID.String()
+	}
+	cashierName := strings.TrimSpace(tx.CashierName)
+	if cashierName != "" {
+		return fmt.Sprintf("Nembus POS Tx: %s | Shift: %s | Cashier: %s (ID: %d)", tx.TransactionNumber, shift, cashierName, tx.CashierID)
+	}
+	return fmt.Sprintf("Nembus POS Tx: %s | Shift: %s | Cashier: %d", tx.TransactionNumber, shift, tx.CashierID)
 }

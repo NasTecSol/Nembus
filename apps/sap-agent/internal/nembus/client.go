@@ -26,7 +26,9 @@ type POSTransaction struct {
 	ID                uuid.UUID       `json:"id"`
 	StoreID           int32           `json:"store_id"`
 	CashierID         int32           `json:"cashier_id"`
+	CashierName       string          `json:"cashier_name,omitempty"`
 	CashierSessionID  uuid.UUID       `json:"cashier_session_id"`
+	SessionNumber     string          `json:"session_number,omitempty"`
 	CustomerID        *uuid.UUID      `json:"customer_id"`
 	CustomerSAPCode   string          `json:"customer_sap_code,omitempty"`
 	TransactionNumber string          `json:"transaction_number"`
@@ -321,11 +323,18 @@ func parseOptionalIntString(raw string) *int {
 
 func (c *Client) FetchUnpostedPOSTransactions(ctx context.Context, limit int) ([]POSTransaction, error) {
 	query := `
-		SELECT t.id, t.store_id, t.cashier_id, t.cashier_session_id, t.customer_id,
+		SELECT t.id, t.store_id, t.cashier_id,
+		       COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), NULLIF(u.username, ''), NULLIF(cshr.cashier_code, ''), '')::text AS cashier_name,
+		       t.cashier_session_id,
+		       COALESCE(cs.session_number, '')::text AS session_number,
+		       t.customer_id,
 		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
 		       t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
 		       t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata
 		FROM pos_transactions t
+		LEFT JOIN cashiers cshr ON cshr.id = t.cashier_id
+		LEFT JOIN users u ON u.id = cshr.user_id
+		LEFT JOIN cashier_sessions cs ON cs.id = t.cashier_session_id
 		LEFT JOIN customers cust ON cust.id = t.customer_id
 		WHERE t.status IN ('completed', 'partially_refunded', 'refunded')
 		  AND t.transaction_number NOT LIKE 'SIM-POS-%'
@@ -726,11 +735,18 @@ func (c *Client) SubmitPriceApprovalRequest(ctx context.Context, productID int32
 
 func (c *Client) FetchApprovedPendingPOSTransactions(ctx context.Context, limit int) ([]POSTransaction, error) {
 	query := `
-		SELECT t.id, t.store_id, t.cashier_id, t.cashier_session_id, t.customer_id,
+		SELECT t.id, t.store_id, t.cashier_id,
+		       COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), NULLIF(u.username, ''), NULLIF(cshr.cashier_code, ''), '')::text AS cashier_name,
+		       t.cashier_session_id,
+		       COALESCE(cs.session_number, '')::text AS session_number,
+		       t.customer_id,
 		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
 		       t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
 		       t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata
 		FROM pos_transactions t
+		LEFT JOIN cashiers cshr ON cshr.id = t.cashier_id
+		LEFT JOIN users u ON u.id = cshr.user_id
+		LEFT JOIN cashier_sessions cs ON cs.id = t.cashier_session_id
 		LEFT JOIN customers cust ON cust.id = t.customer_id
 		WHERE t.status IN ('completed', 'partially_refunded', 'refunded')
 		  AND t.metadata->>'sap_sync_state' = 'approved_pending_upload'
@@ -752,7 +768,7 @@ func (c *Client) scanPOSTransactions(ctx context.Context, query string, limit in
 	for rows.Next() {
 		var t POSTransaction
 		if err := rows.Scan(
-			&t.ID, &t.StoreID, &t.CashierID, &t.CashierSessionID, &t.CustomerID, &t.CustomerSAPCode,
+			&t.ID, &t.StoreID, &t.CashierID, &t.CashierName, &t.CashierSessionID, &t.SessionNumber, &t.CustomerID, &t.CustomerSAPCode,
 			&t.TransactionNumber, &t.TransactionDate, &t.Subtotal, &t.DiscountAmount,
 			&t.TaxAmount, &t.TotalAmount, &t.AmountPaid, &t.Status, &t.Metadata,
 		); err != nil {
