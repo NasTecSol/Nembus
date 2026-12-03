@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/big"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 	"github.com/NasTecSol/nembus-core/utils"
 	"github.com/google/uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -58,6 +60,7 @@ type ProcessReturnInput struct {
 	// AuthorizedByUserID is set when a supervisor override was used to allow this return.
 	// It is stored in the sales_return metadata for audit trail purposes.
 	AuthorizedByUserID *int32
+	RequestedByUserID  int32
 }
 
 type ProcessReturnLineInput struct {
@@ -78,6 +81,22 @@ func (uc *SalesReturnUseCase) ProcessSalesReturn(ctx context.Context, in Process
 	if resp := uc.repoOrErr(); resp != nil {
 		return resp
 	}
+	store, err := uc.repo.GetStore(ctx, in.StoreID)
+	if err != nil {
+		return utils.NewResponse(utils.CodeBadReq, "store not found for sales return", nil)
+	}
+	approvalPolicy, policyErr := uc.repo.GetApprovalPolicy(ctx, repository.GetApprovalPolicyParams{
+		OrganizationID: store.OrganizationID,
+		Domain:         "pos_return",
+		Action:         "process",
+	})
+	if policyErr != nil && !errors.Is(policyErr, pgx.ErrNoRows) {
+		return utils.NewResponse(utils.CodeError, "failed to read sales return approval policy: "+policyErr.Error(), nil)
+	}
+	approvalRequired := policyErr == nil && approvalPolicy.IsEnabled && approvalPolicy.RequiresApproval
+	if approvalRequired && in.RequestedByUserID <= 0 {
+		return utils.NewResponse(utils.CodeUnauthorized, "authenticated user is required to submit this return for approval", nil)
+	}
 
 	// 1. Prepare Return Header
 	var posTerminalID int32
@@ -95,16 +114,16 @@ func (uc *SalesReturnUseCase) ProcessSalesReturn(ctx context.Context, in Process
 	taxAmount, _ := uc.repo.ParseNumeric(ctx, in.TaxAmount)
 	totalRefund, _ := uc.repo.ParseNumeric(ctx, in.TotalRefundAmount)
 
-	// Build metadata — include supervisor audit info when an override was used
-	var metaBytes []byte
-	if in.AuthorizedByUserID != nil {
-		type returnMeta struct {
-			AuthorizedByUserID int32 `json:"authorized_by_user_id"`
-		}
-		if b, err := json.Marshal(returnMeta{AuthorizedByUserID: *in.AuthorizedByUserID}); err == nil {
-			metaBytes = b
-		}
+	// Store disposition state on the return so approval application can be retried
+	// safely without adjusting inventory twice.
+	returnMetadata := map[string]interface{}{"inventory_approval_status": "not_required"}
+	if approvalRequired {
+		returnMetadata["inventory_approval_status"] = "pending"
 	}
+	if in.AuthorizedByUserID != nil {
+		returnMetadata["authorized_by_user_id"] = *in.AuthorizedByUserID
+	}
+	metaBytes, _ := json.Marshal(returnMetadata)
 
 	headerParams := repository.CreateSalesReturnParams{
 		ReturnNumber:      returnNumber,
@@ -208,6 +227,11 @@ func (uc *SalesReturnUseCase) ProcessSalesReturn(ctx context.Context, in Process
 			return utils.NewResponse(utils.CodeError, fmt.Sprintf("failed to create return line %d: %s", i+1, err.Error()), nil)
 		}
 		createdReturnLines = append(createdReturnLines, createdLine)
+		if approvalRequired {
+			// The refund record is committed now, but inventory disposition is
+			// deferred to the approval accommodator.
+			continue
+		}
 
 		// Condition determines the inventory disposition. Good items return to
 		// sellable stock; every other condition is recorded as damaged/waste.
@@ -217,12 +241,36 @@ func (uc *SalesReturnUseCase) ProcessSalesReturn(ctx context.Context, in Process
 		}
 		isGoodCondition := condition == "good"
 		if l.ReturnToStock && isGoodCondition {
+			// Return quantities are captured in the UOM used on the original sale,
+			// while inventory_stock is maintained in the product's base UOM.
+			stockQty := qty
+			stockUomID := pgtype.Int4{}
+			if l.OriginalLineID != nil && *l.OriginalLineID != uuid.Nil {
+				if originalLine, lineErr := uc.repo.GetPosTransactionLineByID(ctx, *l.OriginalLineID); lineErr == nil && originalLine.UomID.Valid {
+					if product, productErr := uc.repo.GetProduct(ctx, l.ProductID); productErr == nil && product.BaseUomID.Valid {
+						stockUomID = product.BaseUomID
+						if originalLine.UomID.Int32 != product.BaseUomID.Int32 {
+							conversion, conversionErr := uc.repo.GetProductUOMConversion(ctx, repository.GetProductUOMConversionParams{
+								ProductID: l.ProductID,
+								FromUomID: originalLine.UomID.Int32,
+								ToUomID:   product.BaseUomID.Int32,
+							})
+							if conversionErr == nil && conversion.ConversionFactor.Valid {
+								factor := numericToFloat(conversion.ConversionFactor)
+								if factor > 0 {
+									stockQty = utils.Float64ToPgNumeric(numericToFloat(qty) * factor)
+								}
+							}
+						}
+					}
+				}
+			}
 			_, adjErr := uc.repo.AdjustInventoryStockByProductAndStore(ctx, repository.AdjustInventoryStockByProductAndStoreParams{
 				ProductID:         l.ProductID,
 				ProductVariantID:  lineParams.ProductVariantID,
 				StoreID:           in.StoreID,
-				QuantityOnHand:    qty,
-				QuantityAvailable: qty,
+				QuantityOnHand:    stockQty,
+				QuantityAvailable: stockQty,
 			})
 			if adjErr != nil {
 				fmt.Printf("Warning: failed to adjust inventory stock on return: %v\n", adjErr)
@@ -247,7 +295,7 @@ func (uc *SalesReturnUseCase) ProcessSalesReturn(ctx context.Context, in Process
 					costVal, _ = strconv.ParseFloat(s, 64)
 				}
 			}
-			if qV, err := qty.Value(); err == nil && qV != nil {
+			if qV, err := stockQty.Value(); err == nil && qV != nil {
 				if s, ok := qV.(string); ok {
 					qtyVal, _ = strconv.ParseFloat(s, 64)
 				}
@@ -265,7 +313,8 @@ func (uc *SalesReturnUseCase) ProcessSalesReturn(ctx context.Context, in Process
 				ProductID:        l.ProductID,
 				ProductVariantID: lineParams.ProductVariantID,
 				ToStoreID:        pgtype.Int4{Int32: in.StoreID, Valid: true},
-				Quantity:         qty,
+				Quantity:         stockQty,
+				UomID:            stockUomID,
 				BatchNumber:      lineParams.BatchNumber,
 				SerialNumber:     lineParams.SerialNumber,
 				MovementDate:     pgtype.Timestamp{Time: time.Now(), Valid: true},
@@ -326,6 +375,69 @@ func (uc *SalesReturnUseCase) ProcessSalesReturn(ctx context.Context, in Process
 				fmt.Printf("Warning: failed to record damaged returned stock: %v\n", wasteErr)
 			}
 		}
+	}
+
+	var approvalRequestID *int64
+	if approvalRequired {
+		approvalLines := make([]map[string]interface{}, 0, len(createdReturnLines))
+		lineSummaries := make([]string, 0, len(createdReturnLines))
+		for _, line := range createdReturnLines {
+			productName := fmt.Sprintf("Product #%d", line.ProductID)
+			if product, productErr := uc.repo.GetProduct(ctx, line.ProductID); productErr == nil && product.Name != "" {
+				productName = product.Name
+			}
+			condition := strings.TrimSpace(line.Condition.String)
+			if condition == "" {
+				condition = "good"
+			}
+			disposition := "record as waste"
+			if line.ReturnToStock.Bool && strings.EqualFold(condition, "good") {
+				disposition = "restock"
+			} else if strings.EqualFold(condition, "good") {
+				disposition = "no restock"
+			}
+			quantity := utils.NumericToString(line.Quantity)
+			lineSummaries = append(lineSummaries, fmt.Sprintf("%s: %s, %s, %s", productName, quantity, condition, disposition))
+			approvalLines = append(approvalLines, map[string]interface{}{
+				"product_id":         line.ProductID,
+				"product_name":       productName,
+				"product_variant_id": line.ProductVariantID,
+				"quantity":           utils.NumericToString(line.Quantity),
+				"condition":          line.Condition.String,
+				"return_to_stock":    line.ReturnToStock.Bool,
+				"refund_amount":      utils.NumericToString(line.RefundAmount),
+			})
+		}
+		payload, marshalErr := json.Marshal(map[string]interface{}{
+			"return_id":               salesReturn.ID.String(),
+			"return_number":           salesReturn.ReturnNumber,
+			"store_id":                in.StoreID,
+			"original_transaction_id": in.OriginalTransactionID,
+			"total_refund_amount":     in.TotalRefundAmount,
+			"lines_summary":           strings.Join(lineSummaries, "; "),
+			"lines":                   approvalLines,
+		})
+		if marshalErr != nil {
+			return utils.NewResponse(utils.CodeError, "failed to prepare sales return approval request", nil)
+		}
+		approvalsUC := NewApprovalsUseCase()
+		approvalsUC.SetRepository(uc.repo)
+		entityID := salesReturn.ID.String()
+		request, submitErr := approvalsUC.Submit(ctx, ApprovalInput{
+			OrganizationID: store.OrganizationID,
+			Domain:         "pos_return",
+			Action:         "process",
+			EntityType:     "sales_return",
+			EntityID:       &entityID,
+			RequestedBy:    in.RequestedByUserID,
+			Summary:        fmt.Sprintf("Sales return %s requires inventory disposition approval", returnNumber),
+			Payload:        payload,
+			Notes:          &in.ReturnReason,
+		})
+		if submitErr != nil {
+			return utils.NewResponse(utils.CodeError, "failed to create sales return approval request: "+submitErr.Error(), nil)
+		}
+		approvalRequestID = &request.ID
 	}
 
 	// 3. Update original POS transaction status if referenced
@@ -438,20 +550,30 @@ func (uc *SalesReturnUseCase) ProcessSalesReturn(ctx context.Context, in Process
 		}
 	}
 
-	return utils.NewResponse(utils.CodeCreated, "sales return processed successfully", ProcessSalesReturnOutput{
-		SalesReturn: salesReturn,
-		Lines:       createdReturnLines,
-		QRCode:      qrCode,
-		ZatcaUUID:   zatcaUUID,
+	message := "sales return processed successfully"
+	inventoryStatus := "applied"
+	if approvalRequired {
+		message = "sales return submitted; inventory disposition is awaiting approval"
+		inventoryStatus = "pending"
+	}
+	return utils.NewResponse(utils.CodeCreated, message, ProcessSalesReturnOutput{
+		SalesReturn:                salesReturn,
+		Lines:                      createdReturnLines,
+		QRCode:                     qrCode,
+		ZatcaUUID:                  zatcaUUID,
+		ApprovalRequestID:          approvalRequestID,
+		InventoryDispositionStatus: inventoryStatus,
 	})
 }
 
 // ProcessSalesReturnOutput represents the result of processing a sales return.
 type ProcessSalesReturnOutput struct {
 	repository.SalesReturn
-	Lines     []repository.SalesReturnLine `json:"lines"`
-	QRCode    string                       `json:"qr_code,omitempty"`
-	ZatcaUUID string                       `json:"zatca_uuid,omitempty"`
+	Lines                      []repository.SalesReturnLine `json:"lines"`
+	QRCode                     string                       `json:"qr_code,omitempty"`
+	ZatcaUUID                  string                       `json:"zatca_uuid,omitempty"`
+	ApprovalRequestID          *int64                       `json:"approval_request_id,omitempty"`
+	InventoryDispositionStatus string                       `json:"inventory_disposition_status"`
 }
 
 type SalesReturnResult = ProcessSalesReturnOutput
