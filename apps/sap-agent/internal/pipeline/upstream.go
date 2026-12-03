@@ -357,6 +357,20 @@ type baseLineHintResolver interface {
 	ResolveInvoiceBaseLineWithHint(ctx context.Context, baseDocEntry int, itemCode string, preferredLineNum int) (*int, error)
 }
 
+type duplicateInvoiceFinder interface {
+	FindInvoiceByNumAtCard(ctx context.Context, numAtCard string) (*sap.ExistingSAPInvoice, error)
+}
+
+func isSAPDuplicateRefError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "10001467") ||
+		strings.Contains(msg, "duplicated customer/vendor reference number") ||
+		strings.Contains(msg, "duplicate customer/vendor reference")
+}
+
 func isSAPClosedBaseDocumentError(err error) bool {
 	if err == nil {
 		return false
@@ -969,8 +983,28 @@ func (s *UpstreamSync) postTransactionToSAP(ctx context.Context, tx *nembus.POST
 		return nil
 	}
 
-	// 4. Post Invoice to SAP (with reactive negative inventory interception)
+	// 4. Post Invoice to SAP (with reactive negative inventory interception & 10001467 duplicate recovery)
 	sapInv, err := s.sapClient.PostInvoice(ctx, invReq)
+	skipPaymentForRecoveredPaidInvoice := false
+	if err != nil {
+		if isSAPDuplicateRefError(err) {
+			if finder, ok := s.sapClient.(duplicateInvoiceFinder); ok {
+				if existing, findErr := finder.FindInvoiceByNumAtCard(ctx, tx.TransactionNumber); findErr == nil && existing != nil && existing.DocEntry > 0 {
+					log.Printf("♻️ Recovered existing SAP Invoice DocEntry=%d, DocNum=%d for %s (10001467 duplicate ref; status=%s, paid=%.2f)",
+						existing.DocEntry, existing.DocNum, tx.TransactionNumber, existing.DocStatus, existing.PaidToDate)
+					sapInv = &sap.SAPInvoiceResponse{
+						DocEntry: existing.DocEntry,
+						DocNum:   existing.DocNum,
+						DocTotal: existing.DocTotal,
+					}
+					if existing.PaidToDate > 0 || !strings.EqualFold(existing.DocStatus, "O") {
+						skipPaymentForRecoveredPaidInvoice = true
+					}
+					err = nil
+				}
+			}
+		}
+	}
 	if err != nil {
 		if policy.requiresApproval && !skipSAPStockPreflight(tx.Metadata) && isSAPNegativeInventoryError(err) {
 			summary := fmt.Sprintf("SAP Negative Inventory Rejection on %s: %v", tx.TransactionNumber, err)
@@ -1007,8 +1041,8 @@ func (s *UpstreamSync) postTransactionToSAP(ctx context.Context, tx *nembus.POST
 		_ = s.sqlite.RecordUpstreamDispatch(ctx, tx.TransactionNumber, tx.TransactionDate, tx.TotalAmount, &sapInv.DocEntry, &sapInv.DocNum, "posted", "")
 	}
 
-	// 5. Post matching payment in SAP if paid
-	if tx.AmountPaid > 0 || tx.TotalAmount > 0 {
+	// 5. Post matching payment in SAP if paid (skip if recovered duplicate invoice is already paid/closed)
+	if !skipPaymentForRecoveredPaidInvoice && (tx.AmountPaid > 0 || tx.TotalAmount > 0) {
 		payments, err := s.nembusClient.FetchTransactionPayments(ctx, tx.ID)
 		if err == nil && len(payments) > 0 {
 			var totalPaid float64
