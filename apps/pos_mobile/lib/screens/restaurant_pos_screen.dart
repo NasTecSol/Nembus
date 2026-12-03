@@ -81,12 +81,21 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
   };
   List<Map<String, dynamic>> _customers = [];
 
-  // Cart & Backend Calculated Order State
+  // Cart & Offline Go Handler Calculated Order State
+  String? _activeCartId;
+  String _appliedCouponCode = '';
+  String _appliedDiscountCode = '';
+  String? _couponError;
+  final TextEditingController _couponController = TextEditingController();
+  int? _activeOrderIdForAddItems;
+  String? _activeOrderNumberForAddItems;
+
   final List<Map<String, dynamic>> _cartItems = [];
   Map<String, dynamic> _calculatedOrder = {
     'subtotal': '0.00',
     'discount_amount': '0.00',
-    'tax_rate': '15.00',
+    'discount_label': '',
+    'tax_rate': '0.00',
     'tax_amount': '0.00',
     'total_amount': '0.00',
     'item_count': 0,
@@ -101,7 +110,7 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
   Timer? _toastTimer;
 
   // Drawer Cash Amount
-  double _drawerCashAmount = 1204.47;
+  double _drawerCashAmount = 0.00;
 
   // Theme Constants (Clean Modern White / Light Slate matching screenshots)
   static const Color scaffoldBg = Color(0xFFF8FAFC);
@@ -117,6 +126,8 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
   static const Color amberBg = Color(0xFFFFFBEB);
   static const Color roseRed = Color(0xFFEF4444);
   static const Color roseBg = Color(0xFFFEF2F2);
+  static const Color indigoAccent = Color(0xFF6366F1);
+  static const Color indigoBg = Color(0xFFEEF2FF);
   static const Color textMain = Color(0xFF0F172A);
   static const Color textMuted = Color(0xFF64748B);
 
@@ -131,6 +142,7 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
   @override
   void dispose() {
     _toastTimer?.cancel();
+    _couponController.dispose();
     super.dispose();
   }
 
@@ -146,6 +158,8 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
       _fetchCustomers(),
       _fetchDrawerBalance(),
       _fetchStorePaymentMethodsAndTax(),
+      _fetchKdsOrders(),
+      _fetchBills(),
     ]);
   }
 
@@ -276,12 +290,12 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
         ];
       }
 
-      // 3. Fetch active promotions / deals from Go Core or local SQL DB
+      // 3. Fetch active restaurant promotions / deals from Go offline handler
       List<Map<String, dynamic>> promos = [];
       try {
         final promoResp = NembusBridge().callHandler(
-          handler: 'promotion',
-          action: 'listActivePromotions',
+          handler: 'restaurant',
+          action: 'listActiveRestaurantPromotions',
           payload: {'store_id': widget.storeId},
         );
         if (promoResp['success'] == true && promoResp['data'] is List) {
@@ -291,6 +305,12 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
         }
       } catch (_) {}
 
+      if (promos.isEmpty) {
+        try {
+          final promoRows = await db.query('restaurant_promotions', where: 'is_active = 1 OR is_active IS NULL');
+          promos = promoRows.map((r) => Map<String, dynamic>.from(r)).toList();
+        } catch (_) {}
+      }
       if (promos.isEmpty) {
         try {
           final promoRows = await db.query('promotions', where: 'is_active = 1 OR is_active IS NULL');
@@ -303,7 +323,6 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
           _storePaymentMethods = methods;
           _activePromotions = promos;
         });
-        _requestBackendCalculation();
       }
     } catch (e) {
       developer.log('Error fetching store payment methods and tax: $e', name: 'RestaurantPOS');
@@ -334,33 +353,16 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
     setState(() => _isLoadingMenu = true);
     try {
       List<Map<String, dynamic>> cats = [];
-      List<Map<String, dynamic>> menuItems = [];
 
-      // 1. Try Go FFI Core Handler
+      // 1. Primary: Go Offline Core Handler (returns categories, items, modifiers, and combo_components)
       try {
-        final catResp = NembusBridge().callHandler(
-          handler: 'restaurant',
-          action: 'listMenuCategories',
-          payload: {'store_id': widget.storeId},
-        );
-
         final menuResp = NembusBridge().callHandler(
           handler: 'restaurant',
           action: 'getFullMenu',
           payload: {'store_id': widget.storeId},
         );
 
-        if (catResp['success'] == true && catResp['data'] is List) {
-          cats = (catResp['data'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-        }
-
-        if (menuResp['success'] == true && menuResp['data'] is List) {
-          menuItems = (menuResp['data'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-        } else if (menuResp['success'] == true && menuResp['data'] is Map) {
+        if (menuResp['success'] == true && menuResp['data'] is Map) {
           final data = Map<String, dynamic>.from(menuResp['data'] as Map);
           if (data['categories'] is List) {
             cats = (data['categories'] as List)
@@ -372,61 +374,51 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
         developer.log('FFI menu fetch error: $ffiErr', name: 'RestaurantPOS');
       }
 
-      // 2. Fallback to direct SQLite local database queries
-      if (cats.isEmpty || menuItems.isEmpty) {
+      // 2. Fallback to direct SQLite local database queries if handler returned empty
+      if (cats.isEmpty) {
         try {
           final db = DatabaseService().database;
 
-          // Fetch categories from menu_categories
-          List<Map<String, dynamic>> catRows = [];
-          if (widget.storeId != null) {
-            catRows = await db.query(
-              'menu_categories',
-              where: 'store_id = ? AND is_active = 1',
-              whereArgs: [widget.storeId],
-              orderBy: 'display_order ASC, name ASC',
-            );
-          }
+          List<Map<String, dynamic>> catRows = await db.query(
+            'menu_categories',
+            where: 'store_id = ? AND (is_active = 1 OR is_active IS NULL)',
+            whereArgs: [widget.storeId],
+            orderBy: 'display_order ASC, name ASC',
+          );
           if (catRows.isEmpty) {
             catRows = await db.query(
               'menu_categories',
-              where: 'is_active = 1',
-              orderBy: 'display_order ASC, name ASC',
-            );
-          }
-          if (catRows.isEmpty) {
-            catRows = await db.query(
-              'menu_categories',
+              where: 'is_active = 1 OR is_active IS NULL',
               orderBy: 'display_order ASC, name ASC',
             );
           }
 
-          // Fetch items from vw_restaurant_menu or menu_items
           List<Map<String, dynamic>> rawItems = [];
           try {
             rawItems = await db.query(
-              'vw_restaurant_menu',
-              where: 'is_active = 1',
-              orderBy: 'display_order ASC, item_name ASC',
+              'menu_items',
+              where: 'is_active = 1 OR is_active IS NULL',
+              orderBy: 'display_order ASC, name ASC',
             );
-          } catch (_) {
-            try {
-              rawItems = await db.query(
-                'menu_items',
-                where: 'is_active = 1',
-                orderBy: 'display_order ASC, name ASC',
-              );
-            } catch (_) {}
-          }
+          } catch (_) {}
 
-          // Fetch modifiers for options
           List<Map<String, dynamic>> allModifiers = [];
           try {
             allModifiers = await db.query(
               'menu_item_modifiers',
-              where: 'is_active = 1',
+              where: 'is_active = 1 OR is_active IS NULL',
               orderBy: 'display_order ASC, id ASC',
             );
+          } catch (_) {}
+
+          List<Map<String, dynamic>> allCombos = [];
+          try {
+            allCombos = await db.rawQuery('''
+              SELECT cc.*, COALESCE(mi.name, 'Item #' || cc.component_menu_item_id) AS component_name
+              FROM menu_item_combo_components cc
+              LEFT JOIN menu_items mi ON mi.id = cc.component_menu_item_id
+              ORDER BY cc.display_order ASC, cc.group_name ASC, cc.id ASC
+            ''');
           } catch (_) {}
 
           final Map<int, List<Map<String, dynamic>>> modifiersByItemId = {};
@@ -436,137 +428,64 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
               modifiersByItemId.putIfAbsent(mItemId, () => []).add(Map<String, dynamic>.from(mod));
             }
           }
+          final Map<int, List<Map<String, dynamic>>> combosByItemId = {};
+          for (final cc in allCombos) {
+            final pItemId = (cc['parent_menu_item_id'] as num?)?.toInt();
+            if (pItemId != null) {
+              combosByItemId.putIfAbsent(pItemId, () => []).add(Map<String, dynamic>.from(cc));
+            }
+          }
+
+          Map<String, dynamic> mapMenuItem(Map<String, dynamic> it) {
+            final itemId = (it['menu_item_id'] ?? it['id'] as num?)?.toInt() ?? 0;
+            final rawPrice = (it['base_price'] as num?)?.toDouble() ?? 0.0;
+            final mods = modifiersByItemId[itemId] ?? [];
+            final combos = combosByItemId[itemId] ?? [];
+            final itemType = (it['item_type'] ?? (combos.isNotEmpty ? 'combo' : 'standard')).toString();
+            return {
+              'id': itemId,
+              'menu_item_id': itemId,
+              'name': it['item_name'] ?? it['name'] ?? '',
+              'price': rawPrice,
+              'base_price': rawPrice,
+              'image': it['image_url'] ?? '',
+              'description': it['description'] ?? '',
+              'preparation_time_min': (it['preparation_time_min'] as num?)?.toInt() ?? 10,
+              'item_type': itemType,
+              'is_combo': itemType == 'combo' || combos.isNotEmpty,
+              'modifiers': mods,
+              'combo_components': combos,
+            };
+          }
 
           if (catRows.isNotEmpty) {
             cats = catRows.map((c) => Map<String, dynamic>.from(c)).toList();
             for (final cat in cats) {
               final catId = cat['id'];
-              cat['items'] = rawItems.where((it) {
-                final itCatId = it['category_id'] ?? it['menu_category_id'];
-                return itCatId == catId;
-              }).map((it) {
-                final itemId = (it['menu_item_id'] ?? it['id'] as num?)?.toInt() ?? 0;
-                final rawPrice = (it['base_price'] as num?)?.toDouble() ?? 0.0;
-                final mods = modifiersByItemId[itemId] ?? [];
-                List<Map<String, dynamic>> options = [];
-                if (mods.isNotEmpty) {
-                  options.add({
-                    'name': 'Customizations',
-                    'choices': mods.map((m) => {
-                      'id': m['id'],
-                      'name': m['modifier_name'] ?? m['name'] ?? '',
-                      'price_delta': (m['price_adjustment'] as num?)?.toDouble() ?? 0.0,
-                    }).toList(),
-                  });
-                }
-                return {
-                  'id': itemId,
-                  'name': it['item_name'] ?? it['name'] ?? '',
-                  'price': rawPrice,
-                  'base_price': rawPrice,
-                  'image': it['image_url'] ?? '',
-                  'description': it['description'] ?? '',
-                  'preparation_time_min': (it['preparation_time_min'] as num?)?.toInt() ?? 15,
-                  'modifiers': mods,
-                  'options': options,
-                };
-              }).toList();
+              cat['items'] = rawItems
+                  .where((it) => (it['category_id'] ?? it['menu_category_id']) == catId)
+                  .map(mapMenuItem)
+                  .toList();
             }
           } else if (rawItems.isNotEmpty) {
             cats = [
               {
                 'id': 1,
                 'name': 'All Menu Items',
-                'items': rawItems.map((it) {
-                  final itemId = (it['menu_item_id'] ?? it['id'] as num?)?.toInt() ?? 0;
-                  final rawPrice = (it['base_price'] as num?)?.toDouble() ?? 0.0;
-                  final mods = modifiersByItemId[itemId] ?? [];
-                  return {
-                    'id': itemId,
-                    'name': it['item_name'] ?? it['name'] ?? '',
-                    'price': rawPrice,
-                    'base_price': rawPrice,
-                    'image': it['image_url'] ?? '',
-                    'description': it['description'] ?? '',
-                    'preparation_time_min': (it['preparation_time_min'] as num?)?.toInt() ?? 15,
-                    'modifiers': mods,
-                    'options': [],
-                  };
-                }).toList(),
+                'items': rawItems.map(mapMenuItem).toList(),
               }
             ];
-          } else {
-            // Also check categories & products from retail catalog if restaurant tables empty
-            try {
-              List<Map<String, dynamic>> prodCategories = [];
-              try {
-                prodCategories = await db.query('product_categories', orderBy: 'name ASC');
-              } catch (_) {
-                try {
-                  prodCategories = await db.query('categories', orderBy: 'name ASC');
-                } catch (_) {}
-              }
-              final prodItems = await db.rawQuery('''
-                SELECT p.id, p.name, p.description, p.category_id,
-                       COALESCE(pp.price, 0.0) as price
-                FROM products p
-                LEFT JOIN product_prices pp ON p.id = pp.product_id AND (pp.is_active = 1 OR pp.is_active IS NULL)
-                WHERE p.is_active = 1 OR p.is_active IS NULL
-                ORDER BY p.name ASC
-              ''');
-
-              if (prodCategories.isNotEmpty && prodItems.isNotEmpty) {
-                cats = prodCategories.map((c) {
-                  final cId = c['id'];
-                  final items = prodItems.where((p) => p['category_id'] == cId).map((p) => {
-                    'id': p['id'],
-                    'name': p['name'],
-                    'price': (p['price'] as num?)?.toDouble() ?? 0.0,
-                    'base_price': (p['price'] as num?)?.toDouble() ?? 0.0,
-                    'description': p['description'] ?? '',
-                    'image': '',
-                    'preparation_time_min': 10,
-                    'options': [],
-                    'modifiers': [],
-                  }).toList();
-                  return {
-                    'id': cId,
-                    'name': c['name'],
-                    'items': items,
-                  };
-                }).where((c) => (c['items'] as List).isNotEmpty).toList();
-              }
-            } catch (_) {}
           }
         } catch (dbErr) {
           developer.log('SQLite menu fetch error: $dbErr', name: 'RestaurantPOS');
         }
-      } else if (cats.isNotEmpty && menuItems.isNotEmpty) {
-        for (final cat in cats) {
-          final catId = cat['id'];
-          cat['items'] = menuItems
-              .where((item) => item['category_id'] == catId)
-              .map((item) => {
-                    'id': item['menu_item_id'] ?? item['id'],
-                    'name': item['item_name'] ?? item['name'],
-                    'price': (item['base_price'] as num?)?.toDouble() ?? 0.0,
-                    'base_price': (item['base_price'] as num?)?.toDouble() ?? 0.0,
-                    'image': item['image_url'] ?? '',
-                    'description': item['description'] ?? '',
-                    'preparation_time_min': (item['preparation_time_min'] as num?)?.toInt() ?? 15,
-                    'options': [],
-                    'modifiers': [],
-                  })
-              .toList();
-        }
       }
 
-      // No dummy fallback data! Real database data only.
       if (mounted) {
         setState(() {
           _categories = cats;
           if (_selectedCategoryId == null && cats.isNotEmpty) {
-            _selectedCategoryId = cats.first['id'] as int?;
+            _selectedCategoryId = (cats.first['id'] as num?)?.toInt();
           }
           _isLoadingMenu = false;
         });
@@ -582,20 +501,19 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
     }
   }
 
-
   Future<void> _fetchTables() async {
     setState(() => _isLoadingTables = true);
     try {
       List<Map<String, dynamic>> tList = [];
 
-      // 1. Try Go FFI bridge
+      // 1. Primary: Go Offline Core Handler (includes real-time decoupled occupancy)
       try {
         final resp = NembusBridge().callHandler(
           handler: 'restaurant',
           action: 'listTables',
           payload: {'store_id': widget.storeId},
         );
-        if (resp['success'] == true && resp['data'] is List && (resp['data'] as List).isNotEmpty) {
+        if (resp['success'] == true && resp['data'] is List) {
           tList = (resp['data'] as List)
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
@@ -604,65 +522,54 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
         developer.log('FFI listTables error: $ffiErr', name: 'RestaurantPOS');
       }
 
-      // 2. Query local SQLite restaurant_tables
+      // 2. Fallback to local SQLite only if Go bridge returned empty
       if (tList.isEmpty) {
         try {
           final db = DatabaseService().database;
-          List<Map<String, dynamic>> rows = [];
-          if (widget.storeId != null) {
-            rows = await db.query(
-              'restaurant_tables',
-              where: 'store_id = ? AND is_active = 1',
-              whereArgs: [widget.storeId],
-              orderBy: 'section ASC, table_number ASC',
-            );
-          }
+          List<Map<String, dynamic>> rows = await db.query(
+            'restaurant_tables',
+            where: 'store_id = ? AND (is_active = 1 OR is_active IS NULL)',
+            whereArgs: [widget.storeId],
+            orderBy: 'section ASC, table_number ASC',
+          );
           if (rows.isEmpty) {
-            rows = await db.query(
-              'restaurant_tables',
-              where: 'is_active = 1',
-              orderBy: 'section ASC, table_number ASC',
-            );
-          }
-          if (rows.isEmpty) {
-            rows = await db.query(
-              'restaurant_tables',
-              orderBy: 'section ASC, table_number ASC',
-            );
+            rows = await db.query('restaurant_tables', orderBy: 'section ASC, table_number ASC');
           }
           tList = rows.map((r) => Map<String, dynamic>.from(r)).toList();
+
+          final activeOrderRows = await db.rawQuery('''
+            SELECT table_id, id as order_id, order_number, total_amount, status,
+                   COALESCE(payment_status, 'unpaid') AS payment_status
+            FROM restaurant_orders
+            WHERE table_id IS NOT NULL
+              AND status NOT IN ('voided', 'cancelled')
+              AND NOT (status = 'completed' AND COALESCE(payment_status, 'unpaid') = 'paid')
+            ORDER BY id DESC
+          ''');
+          final Map<int, Map<String, dynamic>> occupiedMap = {};
+          for (final o in activeOrderRows) {
+            final tid = (o['table_id'] as num?)?.toInt();
+            if (tid != null && !occupiedMap.containsKey(tid)) {
+              occupiedMap[tid] = Map<String, dynamic>.from(o);
+            }
+          }
+
+          for (final tbl in tList) {
+            final tblId = (tbl['id'] as num?)?.toInt();
+            if (tblId != null && occupiedMap.containsKey(tblId)) {
+              tbl['status'] = 'occupied';
+              tbl['is_occupied'] = true;
+              tbl['active_order'] = occupiedMap[tblId];
+            } else {
+              tbl['status'] = 'available';
+              tbl['is_occupied'] = false;
+            }
+          }
         } catch (dbErr) {
           developer.log('SQLite restaurant_tables query error: $dbErr', name: 'RestaurantPOS');
         }
       }
 
-      // 3. Real-time table occupancy status from active orders in SQLite
-      try {
-        final db = DatabaseService().database;
-        final activeOrderRows = await db.rawQuery('''
-          SELECT table_id, id as order_id, order_number, total_amount, status
-          FROM restaurant_orders
-          WHERE status NOT IN ('paid', 'voided', 'completed') AND table_id IS NOT NULL
-        ''');
-        final occupiedMap = {
-          for (var o in activeOrderRows)
-            (o['table_id'] as num?)?.toInt(): o
-        };
-
-        for (final tbl in tList) {
-          final tblId = (tbl['id'] as num?)?.toInt();
-          if (tblId != null && occupiedMap.containsKey(tblId)) {
-            tbl['status'] = 'occupied';
-            tbl['is_occupied'] = true;
-            tbl['active_order'] = occupiedMap[tblId];
-          } else {
-            tbl['status'] = tbl['status'] ?? 'available';
-            tbl['is_occupied'] = tbl['status'] == 'occupied';
-          }
-        }
-      } catch (_) {}
-
-      // Real database data only — zero dummy tables!
       if (mounted) {
         setState(() {
           _tables = tList;
@@ -710,59 +617,46 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
   Future<void> _fetchBills() async {
     setState(() => _isLoadingBills = true);
     try {
-      try {
-        final resp = NembusBridge().callHandler(
-          handler: 'restaurant',
-          action: 'listOrders',
-          payload: {'store_id': widget.storeId, 'limit': 50},
-        );
+      final resp = NembusBridge().callHandler(
+        handler: 'restaurant',
+        action: 'listOrders',
+        payload: {'store_id': widget.storeId, 'limit': 100},
+      );
 
-        if (resp['success'] == true && resp['data'] is List && (resp['data'] as List).isNotEmpty) {
-          final bList = (resp['data'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-          if (mounted) {
-            setState(() {
-              _bills = bList;
-              _isLoadingBills = false;
-            });
-          }
-          return;
-        }
-      } catch (_) {}
-
-      // Fallback to local SQLite DB
-      try {
-        final db = DatabaseService().database;
-        final rows = await db.rawQuery('''
-          SELECT 
-            ro.id,
-            ro.order_number,
-            ro.status,
-            ro.subtotal,
-            ro.tax_amount,
-            ro.total_amount,
-            ro.amount_paid,
-            ro.ordered_at,
-            ro.paid_at,
-            ro.table_id,
-            rt.table_number,
-            rt.table_name
-          FROM restaurant_orders ro
-          LEFT JOIN restaurant_tables rt ON ro.table_id = rt.id
-          ORDER BY ro.ordered_at DESC, ro.id DESC
-          LIMIT 50
-        ''');
-        final bList = rows.map((r) => Map<String, dynamic>.from(r)).toList();
+      if (resp['success'] == true && resp['data'] is List) {
+        final bList = (resp['data'] as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
         if (mounted) {
           setState(() {
             _bills = bList;
             _isLoadingBills = false;
           });
         }
-      } catch (dbErr) {
-        developer.log('SQLite listOrders error: $dbErr', name: 'RestaurantPOS');
-        if (mounted) setState(() => _isLoadingBills = false);
+        return;
+      }
+
+      // Fallback to local SQLite DB only if bridge unavailable
+      final db = DatabaseService().database;
+      final rows = await db.rawQuery('''
+        SELECT 
+          ro.id, ro.order_number, ro.status,
+          COALESCE(ro.payment_status, CASE WHEN ro.paid_at IS NOT NULL OR ro.status = 'paid' THEN 'paid' ELSE 'unpaid' END) AS payment_status,
+          ro.order_type, ro.order_source,
+          ro.subtotal, ro.discount_amount, ro.tax_amount, ro.total_amount, ro.amount_paid,
+          ro.coupon_code, ro.pos_transaction_id,
+          ro.ordered_at, ro.confirmed_at, ro.served_at, ro.paid_at,
+          ro.table_id, rt.table_number, rt.table_name
+        FROM restaurant_orders ro
+        LEFT JOIN restaurant_tables rt ON ro.table_id = rt.id
+        ORDER BY ro.ordered_at DESC, ro.id DESC
+        LIMIT 100
+      ''');
+      if (mounted) {
+        setState(() {
+          _bills = rows.map((r) => Map<String, dynamic>.from(r)).toList();
+          _isLoadingBills = false;
+        });
       }
     } catch (e) {
       developer.log('Error fetching bills: $e', name: 'RestaurantPOS');
@@ -775,85 +669,61 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
     try {
       List<Map<String, dynamic>> kList = [];
 
-      try {
-        final resp = NembusBridge().callHandler(
-          handler: 'restaurant',
-          action: 'getKdsOrders',
-          payload: {'store_id': widget.storeId},
-        );
+      final resp = NembusBridge().callHandler(
+        handler: 'restaurant',
+        action: 'getKdsOrders',
+        payload: {'store_id': widget.storeId},
+      );
 
-        if (resp['success'] == true && resp['data'] is List && (resp['data'] as List).isNotEmpty) {
-          kList = (resp['data'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-        }
-      } catch (ffiErr) {
-        developer.log('FFI getKdsOrders error: $ffiErr', name: 'RestaurantPOS');
-      }
+      if (resp['success'] == true && resp['data'] is List) {
+        kList = (resp['data'] as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+      } else {
+        // Fallback if bridge unavailable
+        final db = DatabaseService().database;
+        final rows = await db.rawQuery('''
+          SELECT 
+            ro.id AS order_id, ro.id, ro.order_number, ro.status,
+            COALESCE(ro.payment_status, 'unpaid') AS payment_status,
+            ro.order_type, ro.order_source, ro.ordered_at, ro.confirmed_at, ro.served_at, ro.paid_at,
+            ro.subtotal, ro.discount_amount, ro.tax_amount, ro.total_amount, ro.notes,
+            ro.table_id, rt.table_number, rt.table_name, rt.section
+          FROM restaurant_orders ro
+          LEFT JOIN restaurant_tables rt ON ro.table_id = rt.id
+          WHERE ro.status NOT IN ('voided', 'cancelled')
+          ORDER BY ro.ordered_at DESC, ro.id DESC
+        ''');
 
-      if (kList.isEmpty) {
-        try {
-          final db = DatabaseService().database;
-          final rows = await db.rawQuery('''
-            SELECT 
-              ro.id AS order_id,
-              ro.id,
-              ro.order_number,
-              ro.status,
-              ro.ordered_at,
-              ro.subtotal,
-              ro.total_amount,
-              ro.metadata,
-              ro.order_source,
-              ro.table_id,
-              rt.table_number,
-              rt.table_name,
-              rt.section
-            FROM restaurant_orders ro
-            LEFT JOIN restaurant_tables rt ON ro.table_id = rt.id
-            WHERE ro.status NOT IN ('voided', 'cancelled')
-            ORDER BY ro.ordered_at DESC, ro.id DESC
-          ''');
-
-          for (final row in rows) {
-            final oMap = Map<String, dynamic>.from(row);
-            List<Map<String, dynamic>> items = [];
-
-            if (oMap['metadata'] != null) {
-              try {
-                final meta = jsonDecode(oMap['metadata'].toString());
-                if (meta is Map && meta['items'] is List) {
-                  items = List<Map<String, dynamic>>.from(meta['items']);
-                }
-              } catch (_) {}
+        for (final row in rows) {
+          final oMap = Map<String, dynamic>.from(row);
+          final oId = oMap['order_id'] ?? oMap['id'];
+          final List<Map<String, dynamic>> items = [];
+          if (oId != null) {
+            final itemRows = await db.rawQuery('''
+              SELECT roi.*, COALESCE(NULLIF(roi.menu_item_name, ''), mi.name, 'Item #' || roi.menu_item_id) as item_name
+              FROM restaurant_order_items roi
+              LEFT JOIN menu_items mi ON roi.menu_item_id = mi.id
+              WHERE roi.order_id = ?
+              ORDER BY COALESCE(roi.line_number, roi.id) ASC
+            ''', [oId]);
+            for (final ir in itemRows) {
+              items.add({
+                'id': ir['id'],
+                'menu_item_id': ir['menu_item_id'],
+                'menu_item_name': ir['item_name'] ?? 'Item',
+                'name': ir['item_name'] ?? 'Item',
+                'quantity': (ir['quantity'] as num?)?.toInt() ?? 1,
+                'unit_price': (ir['unit_price'] as num?)?.toDouble() ?? 0.0,
+                'modifiers_snapshot': _tryDecodeList(ir['modifiers_snapshot']),
+                'combo_components_snapshot': _tryDecodeList(ir['combo_components_snapshot']),
+                'notes': ir['notes'] ?? '',
+                'status': ir['status'] ?? 'pending',
+              });
             }
-
-            if (items.isEmpty) {
-              final oId = oMap['order_id'] ?? oMap['id'];
-              if (oId != null) {
-                final itemRows = await db.rawQuery('''
-                  SELECT roi.*, COALESCE(mi.name, roi.notes, 'Item #' || roi.menu_item_id) as item_name
-                  FROM restaurant_order_items roi
-                  LEFT JOIN menu_items mi ON roi.menu_item_id = mi.id
-                  WHERE roi.order_id = ?
-                ''', [oId]);
-                for (final ir in itemRows) {
-                  items.add({
-                    'id': ir['menu_item_id'],
-                    'name': ir['item_name'] ?? 'Item',
-                    'quantity': (ir['quantity'] as num?)?.toInt() ?? 1,
-                    'price': (ir['unit_price'] as num?)?.toDouble() ?? 0.0,
-                    'status': ir['status'] ?? 'pending',
-                  });
-                }
-              }
-            }
-
-            oMap['items'] = items;
-            kList.add(oMap);
           }
-        } catch (dbErr) {
-          developer.log('SQLite getKdsOrders error: $dbErr', name: 'RestaurantPOS');
+          oMap['items'] = items;
+          kList.add(oMap);
         }
       }
 
@@ -869,214 +739,421 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
     }
   }
 
-  Future<void> _updateKdsOrderStatus(int orderId, String newStatus, String orderNum) async {
-    try {
+  static List<dynamic> _tryDecodeList(dynamic raw) {
+    if (raw is List) return raw;
+    if (raw is String && raw.trim().isNotEmpty) {
       try {
-        NembusBridge().callHandler(
-          handler: 'restaurant',
-          action: 'updateOrderStatus',
-          payload: {
-            'order_id': orderId,
-            'id': orderId,
-            'status': newStatus,
-          },
-        );
-      } catch (ffiErr) {
-        developer.log('FFI updateOrderStatus note: $ffiErr', name: 'RestaurantPOS');
-      }
+        final decoded = jsonDecode(raw);
+        if (decoded is List) return decoded;
+      } catch (_) {}
+    }
+    return [];
+  }
 
-      final db = DatabaseService().database;
-      await db.update(
-        'restaurant_orders',
-        {
+  /// Advances or updates kitchen order status via offline Go handler
+  /// (PATCH /api/restaurant/orders/:order_id/status).
+  /// Strictly decoupled from payment: preserves payment_status!
+  Future<void> _updateKdsOrderStatus(
+    int orderId,
+    String newStatus,
+    String orderNum, {
+    String? reason,
+    String? notes,
+  }) async {
+    try {
+      final resp = NembusBridge().callHandler(
+        handler: 'restaurant',
+        action: 'updateOrderStatus',
+        payload: {
+          'order_id': orderId,
           'status': newStatus,
-          'updated_at': DateTime.now().toIso8601String(),
+          'reason': reason ?? 'kds_status_advance',
+          'notes': notes ?? 'Status updated to $newStatus from KDS',
+          'changed_by_user_id': widget.userId,
         },
-        where: 'id = ?',
-        whereArgs: [orderId],
       );
 
-      try {
-        await db.update(
-          'restaurant_order_items',
-          {
-            'status': newStatus,
-            'updated_at': DateTime.now().toIso8601String(),
-          },
-          where: 'order_id = ?',
-          whereArgs: [orderId],
-        );
-      } catch (_) {}
+      if (resp['success'] != true) {
+        final errMsg = resp['error']?.toString() ?? resp['message']?.toString() ?? 'Failed to update status';
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(backgroundColor: roseRed, content: Text(errMsg)),
+          );
+        }
+        return;
+      }
 
-      await db.insert('sync_queue', {
-        'entity_type': 'restaurant_orders',
-        'entity_id': orderId.toString(),
-        'action': 'UPDATE',
-        'payload': jsonEncode({
-          'id': orderId,
-          'order_number': orderNum,
-          'status': newStatus,
-        }),
-        'status': 'pending',
-        'priority': 15,
-        'correlation_id': orderNum,
-        'created_at': DateTime.now().toIso8601String(),
-      });
-
-      final label = newStatus == 'in_preparation'
-          ? 'IN PREPARATION'
-          : (newStatus == 'completed' ? 'COMPLETED' : 'PENDING');
+      final label = _formatKitchenStatusLabel(newStatus);
       _showKitchenBannerToast('Order $orderNum marked as $label');
 
-      await _fetchKdsOrders();
-      await _fetchTables();
-      await _fetchBills();
+      await Future.wait([
+        _fetchKdsOrders(),
+        _fetchTables(),
+        _fetchBills(),
+      ]);
     } catch (e) {
       developer.log('Error updating KDS status: $e', name: 'RestaurantPOS');
     }
   }
 
-  void _requestBackendCalculation() {
-    if (_cartItems.isEmpty) {
-      if (mounted) {
-        setState(() {
-          _calculatedOrder = {
-            'subtotal': '0.00',
-            'discount_amount': '0.00',
-            'discount_label': '',
-            'tax_rate': _storeTaxRate.toStringAsFixed(2),
-            'tax_amount': '0.00',
-            'total_amount': '0.00',
-            'item_count': 0,
-          };
-          _isCalculating = false;
-        });
-      }
-      return;
+  static String _formatKitchenStatusLabel(String status) {
+    switch (status.toLowerCase()) {
+      case 'pending':
+        return 'PENDING';
+      case 'confirmed':
+        return 'CONFIRMED';
+      case 'preparing':
+      case 'in_preparation':
+        return 'PREPARING';
+      case 'ready':
+      case 'ready_to_serve':
+        return 'READY';
+      case 'served':
+        return 'SERVED';
+      case 'completed':
+        return 'COMPLETED';
+      case 'cancelled':
+        return 'CANCELLED';
+      case 'voided':
+        return 'VOIDED';
+      default:
+        return status.toUpperCase();
     }
+  }
 
-    double subtotal = 0.0;
-    int count = 0;
-    for (final item in _cartItems) {
-      final qty = (item['quantity'] as num?)?.toInt() ?? 1;
-      final price = (item['unit_price'] as num?)?.toDouble() ??
-          (item['price'] as num?)?.toDouble() ??
-          0.0;
-      final modTotal = (item['modifiers_total'] as num?)?.toDouble() ?? 0.0;
-      subtotal += (price + modTotal) * qty;
-      count += qty;
+  static Color _kitchenStatusColor(String status) {
+    switch (status.toLowerCase()) {
+      case 'pending':
+        return amberOrange;
+      case 'confirmed':
+      case 'preparing':
+      case 'in_preparation':
+        return primarySky;
+      case 'ready':
+      case 'ready_to_serve':
+        return indigoAccent;
+      case 'served':
+        return primaryTeal;
+      case 'completed':
+        return emeraldGreen;
+      default:
+        return textMuted;
     }
+  }
 
-    // Dynamic discounts / promotions / deals from local DB or Go core
-    double discountAmount = 0.0;
-    String discountLabel = '';
-    if (_activePromotions.isNotEmpty) {
-      for (final promo in _activePromotions) {
-        final promoType = (promo['discount_type'] ?? promo['type'] ?? '').toString().toLowerCase();
-        final promoVal = (promo['discount_value'] as num?)?.toDouble() ??
-            double.tryParse(promo['discount_value']?.toString() ?? '0') ??
-            0.0;
-        final minOrder = (promo['min_order_amount'] as num?)?.toDouble() ?? 0.0;
-        if (subtotal >= minOrder && promoVal > 0) {
-          if (promoType.contains('percent') || promoType == 'percentage') {
-            discountAmount = (subtotal * promoVal) / 100.0;
-            discountLabel = '${promo['name'] ?? 'Promotion'} (${promoVal.toStringAsFixed(0)}%)';
-          } else {
-            discountAmount = promoVal;
-            discountLabel = '${promo['name'] ?? 'Discount'} (-SAR ${promoVal.toStringAsFixed(2)})';
-          }
-          break;
-        }
-      }
+  static Color _kitchenStatusBg(String status) {
+    switch (status.toLowerCase()) {
+      case 'pending':
+        return amberBg;
+      case 'confirmed':
+      case 'preparing':
+      case 'in_preparation':
+        return const Color(0xFFE0F2FE);
+      case 'ready':
+      case 'ready_to_serve':
+        return indigoBg;
+      case 'served':
+        return const Color(0xFFCFFAFE);
+      case 'completed':
+        return emeraldBg;
+      default:
+        return const Color(0xFFF1F5F9);
     }
-    if (discountAmount > subtotal) {
-      discountAmount = subtotal;
-    }
+  }
 
-    final taxableAmount = math.max(0.0, subtotal - discountAmount);
-    final taxRate = _storeTaxRate;
-    final taxAmount = (taxableAmount * taxRate) / 100.0;
-    final total = taxableAmount + taxAmount;
+  /// Syncs Flutter cart display strictly from the offline Go cart handler response.
+  void _syncCartFromHandlerData(Map<String, dynamic> data) {
+    final cart = data['cart'] is Map ? Map<String, dynamic>.from(data['cart'] as Map) : <String, dynamic>{};
+    final items = data['items'] is List
+        ? (data['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList()
+        : <Map<String, dynamic>>[];
+
+    final cartId = cart['id']?.toString();
+    final subtotal = (cart['subtotal'] as num?)?.toDouble() ?? 0.0;
+    final discount = (cart['discount_amount'] as num?)?.toDouble() ?? 0.0;
+    final tax = (cart['tax_amount'] as num?)?.toDouble() ?? 0.0;
+    final total = (cart['total_amount'] as num?)?.toDouble() ?? 0.0;
+    final coupon = (cart['coupon_code'] ?? '').toString();
+    final discCode = (cart['discount_code'] ?? '').toString();
+
+    int itemCount = 0;
+    for (final it in items) {
+      itemCount += (it['quantity'] as num?)?.toInt() ?? 1;
+    }
 
     if (mounted) {
       setState(() {
+        if (cartId != null && cartId.isNotEmpty) {
+          _activeCartId = cartId;
+        }
+        _cartItems
+          ..clear()
+          ..addAll(items);
+        _appliedCouponCode = coupon;
+        _appliedDiscountCode = discCode;
+        if (coupon.isNotEmpty && _couponController.text.isEmpty) {
+          _couponController.text = coupon;
+        }
         _calculatedOrder = {
           'subtotal': subtotal.toStringAsFixed(2),
-          'discount_amount': discountAmount.toStringAsFixed(2),
-          'discount_label': discountLabel,
-          'tax_rate': taxRate.toStringAsFixed(2),
-          'tax_amount': taxAmount.toStringAsFixed(2),
+          'discount_amount': discount.toStringAsFixed(2),
+          'discount_label': coupon.isNotEmpty ? coupon : discCode,
+          'tax_rate': (subtotal > 0 && tax > 0) ? ((tax / subtotal) * 100).toStringAsFixed(0) : '0',
+          'tax_amount': tax.toStringAsFixed(2),
           'total_amount': total.toStringAsFixed(2),
-          'item_count': count,
+          'item_count': itemCount,
+          'cart_id': _activeCartId,
+          'coupon_code': coupon,
+          'discount_code': discCode,
         };
         _isCalculating = false;
       });
     }
   }
 
-  // ==========================================
-  // CART ACTIONS
-  // ==========================================
+  String? _lastCartError;
 
-  void _addToCart(Map<String, dynamic> item, List<Map<String, dynamic>> selectedModifiers, String notes, int quantity) {
-    double modTotal = 0.0;
-    for (final mod in selectedModifiers) {
-      final p = (mod['price'] as num?)?.toDouble() ??
-          double.tryParse(mod['price']?.toString() ?? '0') ??
-          0.0;
-      modTotal += p;
+  /// Ensures an active offline Restaurant Cart exists via POST /api/restaurant/carts/new handler.
+  String? _ensureActiveCart() {
+    _lastCartError = null;
+    if (_activeCartId != null && _activeCartId!.isNotEmpty) {
+      return _activeCartId;
     }
-    final rawPrice = (item['price'] as num?)?.toDouble() ??
-        (item['unit_price'] as num?)?.toDouble() ??
-        double.tryParse(item['base_price']?.toString() ?? '') ??
-        double.tryParse(item['price']?.toString() ?? '') ??
-        0.0;
+    final activeCashierId = SingletonClass().activeCashierId;
+    final rawCustId = _selectedCustomer['id'];
+    final custId = rawCustId is num
+        ? rawCustId.toInt()
+        : int.tryParse(rawCustId?.toString() ?? '');
+    final rawTableId = _selectedTable?['id'];
+    final tableId = rawTableId is num
+        ? rawTableId.toInt()
+        : int.tryParse(rawTableId?.toString() ?? '');
 
-    setState(() {
-      _cartItems.add({
-        'menu_item_id': item['id'] ?? item['menu_item_id'],
-        'name': item['name'] ?? item['product_name'] ?? 'Item',
-        'unit_price': rawPrice,
-        'price': rawPrice,
+    final payload = <String, dynamic>{
+      'cart_number': '',
+      'store_id': widget.storeId,
+      if (tableId != null && tableId > 0) 'table_id': tableId,
+      'order_type': _orderSource == 'dining' ? 'dine_in' : 'takeaway',
+      if (custId != null && custId > 0) 'customer_id': custId,
+      'guest_name': _selectedCustomer['name'] ?? 'Walk-in Guest',
+      'guest_email': _selectedCustomer['email'] ?? '',
+      'guest_phone': _selectedCustomer['phone'] ?? '',
+      'cart_status': 'active',
+      'channel': 'pos',
+      if (widget.userId > 0) 'created_by_user_id': widget.userId,
+      if (activeCashierId != null && activeCashierId > 0)
+        'cashier_id': activeCashierId,
+      if (widget.posTerminalId > 0) 'pos_terminal_id': widget.posTerminalId,
+      'notes': _selectedTable != null
+          ? 'Table ${_selectedTable!['table_number']} order'
+          : 'Takeaway order',
+      'items': [],
+    };
+
+    final resp = NembusBridge().callHandler(
+      handler: 'restaurant',
+      action: 'createNewCart',
+      payload: payload,
+    );
+    developer.log(
+      'Offline createNewCart resp: $resp',
+      name: 'RestaurantPosScreen',
+    );
+    if (resp['success'] == true && resp['data'] is Map) {
+      final data = Map<String, dynamic>.from(resp['data'] as Map);
+      final cart = data['cart'] is Map
+          ? Map<String, dynamic>.from(data['cart'] as Map)
+          : data;
+      final id = cart['id']?.toString();
+      if (id != null && id.isNotEmpty) {
+        _activeCartId = id;
+        return id;
+      }
+    }
+    _lastCartError = resp['error']?.toString() ??
+        resp['message']?.toString() ??
+        'Could not initialize offline restaurant cart.';
+    return null;
+  }
+
+  // ==========================================
+  // OFFLINE CART ACTIONS (Via Go Bridge Handler)
+  // ==========================================
+
+  void _addToCart(
+    Map<String, dynamic> item,
+    List<Map<String, dynamic>> selectedModifiers,
+    String notes,
+    int quantity, {
+    List<Map<String, dynamic>> selectedCombos = const [],
+  }) {
+    final menuItemId = (item['menu_item_id'] ?? item['id'] as num?)?.toInt();
+    if (menuItemId == null || menuItemId <= 0) return;
+
+    final modifierIds = selectedModifiers
+        .map((m) => (m['modifier_id'] ?? m['id'] as num?)?.toInt())
+        .whereType<int>()
+        .where((id) => id > 0)
+        .toList();
+    final comboComponentIds = selectedCombos
+        .map((c) => (c['combo_component_id'] ?? c['id'] as num?)?.toInt())
+        .whereType<int>()
+        .where((id) => id > 0)
+        .toList();
+
+    final cartId = _ensureActiveCart();
+    if (cartId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: roseRed,
+          content: Text(
+            _lastCartError ?? 'Could not initialize offline restaurant cart.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final resp = NembusBridge().callHandler(
+      handler: 'restaurant',
+      action: 'addCartItem',
+      payload: {
+        'cart_id': cartId,
+        'store_id': widget.storeId,
+        'menu_item_id': menuItemId,
         'quantity': quantity,
+        'modifier_ids': modifierIds,
         'modifiers': selectedModifiers,
-        'modifiers_total': modTotal,
+        'combo_component_ids': comboComponentIds,
+        'combo_components': selectedCombos,
         'notes': notes,
-      });
-    });
-    _requestBackendCalculation();
+      },
+    );
+
+    if (resp['success'] == true && resp['data'] is Map) {
+      _syncCartFromHandlerData(Map<String, dynamic>.from(resp['data'] as Map));
+    } else {
+      final errMsg = resp['error']?.toString() ?? resp['message']?.toString() ?? 'Failed to add item to cart';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(backgroundColor: roseRed, content: Text(errMsg)),
+      );
+    }
   }
 
   void _removeFromCart(int index) {
-    setState(() {
-      _cartItems.removeAt(index);
-    });
-    _requestBackendCalculation();
-  }
+    if (index < 0 || index >= _cartItems.length) return;
+    final itemId = _cartItems[index]['id']?.toString();
+    if (itemId == null || itemId.isEmpty) return;
 
-  void _updateCartItemQty(int index, int delta) {
-    final currentQty = (_cartItems[index]['quantity'] as num).toInt();
-    final newQty = currentQty + delta;
-    if (newQty <= 0) {
-      _removeFromCart(index);
-    } else {
-      setState(() {
-        _cartItems[index]['quantity'] = newQty;
-      });
-      _requestBackendCalculation();
+    final resp = NembusBridge().callHandler(
+      handler: 'restaurant',
+      action: 'removeCartItem',
+      payload: {'item_id': itemId},
+    );
+    if (resp['success'] == true && resp['data'] is Map) {
+      _syncCartFromHandlerData(Map<String, dynamic>.from(resp['data'] as Map));
     }
   }
 
-  void _clearCart() {
+  void _updateCartItemQty(int index, int delta) {
+    if (index < 0 || index >= _cartItems.length) return;
+    final itemId = _cartItems[index]['id']?.toString();
+    final currentQty = (_cartItems[index]['quantity'] as num?)?.toInt() ?? 1;
+    final newQty = currentQty + delta;
+    if (newQty <= 0) {
+      _removeFromCart(index);
+      return;
+    }
+    if (itemId == null || itemId.isEmpty) return;
+
+    final resp = NembusBridge().callHandler(
+      handler: 'restaurant',
+      action: 'updateCartItem',
+      payload: {'item_id': itemId, 'quantity': newQty},
+    );
+    if (resp['success'] == true && resp['data'] is Map) {
+      _syncCartFromHandlerData(Map<String, dynamic>.from(resp['data'] as Map));
+    }
+  }
+
+  void _applyCouponCode(String rawCode) {
+    final code = rawCode.trim();
+    if (code.isEmpty) {
+      setState(() => _couponError = 'Enter a coupon code');
+      return;
+    }
+    if (_activeCartId == null || _cartItems.isEmpty) {
+      setState(() => _couponError = 'Add items before applying a coupon');
+      return;
+    }
+
+    final resp = NembusBridge().callHandler(
+      handler: 'restaurant',
+      action: 'applyCoupon',
+      payload: {'cart_id': _activeCartId, 'coupon_code': code},
+    );
+
+    if (resp['success'] == true && resp['data'] is Map) {
+      setState(() => _couponError = null);
+      _syncCartFromHandlerData(Map<String, dynamic>.from(resp['data'] as Map));
+      _showKitchenBannerToast('Coupon $code applied!');
+    } else {
+      setState(() {
+        _couponError = resp['error']?.toString() ?? resp['message']?.toString() ?? 'Invalid coupon code';
+      });
+    }
+  }
+
+  void _removeCouponCode() {
+    if (_activeCartId == null) return;
+    final resp = NembusBridge().callHandler(
+      handler: 'restaurant',
+      action: 'removeCoupon',
+      payload: {'cart_id': _activeCartId},
+    );
+    if (resp['success'] == true && resp['data'] is Map) {
+      _couponController.clear();
+      setState(() => _couponError = null);
+      _syncCartFromHandlerData(Map<String, dynamic>.from(resp['data'] as Map));
+    }
+  }
+
+  void _clearCart({bool keepTable = false}) {
+    if (_activeCartId != null && _activeCartId!.isNotEmpty) {
+      try {
+        NembusBridge().callHandler(
+          handler: 'restaurant',
+          action: 'clearCart',
+          payload: {'cart_id': _activeCartId},
+        );
+      } catch (_) {}
+    }
+    _couponController.clear();
     setState(() {
       _cartItems.clear();
-      _selectedTable = null;
+      _activeCartId = null;
+      _appliedCouponCode = '';
+      _appliedDiscountCode = '';
+      _couponError = null;
+      _activeOrderIdForAddItems = null;
+      _activeOrderNumberForAddItems = null;
+      if (!keepTable) {
+        _selectedTable = null;
+      }
+      _calculatedOrder = {
+        'subtotal': '0.00',
+        'discount_amount': '0.00',
+        'discount_label': '',
+        'tax_rate': '0',
+        'tax_amount': '0.00',
+        'total_amount': '0.00',
+        'item_count': 0,
+      };
     });
-    _requestBackendCalculation();
   }
 
   // ==========================================
-  // SEND TO KITCHEN ACTION (Requirement 1)
+  // SEND TO KITCHEN ACTION (POST /carts/:id/checkout or /orders/:id/items)
   // ==========================================
 
   Future<void> _sendOrderToKitchen() async {
@@ -1092,7 +1169,10 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
               const Icon(Icons.table_restaurant, color: Colors.white),
               const SizedBox(width: 10),
               Expanded(
-                child: Text('Please select a dining table before placing the order.', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+                child: Text(
+                  'Please select a dining table before placing the order.',
+                  style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600),
+                ),
               ),
             ],
           ),
@@ -1103,134 +1183,110 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
     }
 
     try {
-      final subtotalStr = _calculatedOrder['subtotal']?.toString() ?? '0.00';
-      final discountStr = _calculatedOrder['discount_amount']?.toString() ?? '0.00';
-      final taxStr = _calculatedOrder['tax_amount']?.toString() ?? '0.00';
-      final totalStr = _calculatedOrder['total_amount']?.toString() ?? '0.00';
-      final orderNum = 'RO-${DateTime.now().millisecondsSinceEpoch % 1000000}';
+      // Case 1: Appending new items to an existing unpaid table order (POST /orders/:order_id/items)
+      if (_activeOrderIdForAddItems != null) {
+        final targetOrderId = _activeOrderIdForAddItems!;
+        final targetOrderNum = _activeOrderNumberForAddItems ?? '#$targetOrderId';
+        for (final itm in _cartItems) {
+          final mods = (itm['modifiers_snapshot'] as List? ?? []);
+          final combos = (itm['combo_components_snapshot'] as List? ?? []);
+          final resp = NembusBridge().callHandler(
+            handler: 'restaurant',
+            action: 'addOrderItem',
+            payload: {
+              'order_id': targetOrderId,
+              'menu_item_id': itm['menu_item_id'],
+              'quantity': itm['quantity'],
+              'unit_price': itm['unit_price'],
+              'modifiers': mods,
+              'combo_components': combos,
+              'discount_amount': itm['discount_amount'] ?? 0,
+              'notes': itm['notes'] ?? '',
+            },
+          );
+          if (resp['success'] != true) {
+            final errMsg = resp['error']?.toString() ?? resp['message']?.toString() ?? 'Failed to add item';
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: roseRed, content: Text(errMsg)));
+            }
+            return;
+          }
+        }
+        _showKitchenBannerToast('Added items to Order $targetOrderNum!');
+        _clearCart();
+        await Future.wait([_fetchTables(), _fetchKdsOrders(), _fetchBills()]);
+        if (mounted) setState(() => _currentView = 'kds');
+        return;
+      }
+
+      // Case 2: Checkout active restaurant cart into an UNPAID kitchen order (POST /carts/:id/checkout)
+      final cartId = _activeCartId;
+      if (cartId == null || cartId.isEmpty) return;
 
       final resp = NembusBridge().callHandler(
         handler: 'restaurant',
-        action: 'createOrder',
+        action: 'checkoutCart',
         payload: {
-          'store_id': widget.storeId,
+          'cart_id': cartId,
+          'order_number': '',
+          'order_source': _orderSource == 'dining' ? 'table' : 'takeaway',
+          'order_type': _orderSource == 'dining' ? 'dine_in' : 'takeaway',
           'table_id': _selectedTable?['id'],
           'cashier_id': SingletonClass().activeCashierId ?? 1,
           'cashier_session_id': SingletonClass().activeCashierSessionId ?? 1,
-          'order_source': _orderSource,
-          'status': 'in_preparation',
-          'subtotal': subtotalStr,
-          'discount_amount': discountStr,
-          'tax_amount': taxStr,
-          'total_amount': totalStr,
-          'amount_paid': '0.00',
-          'change_given': '0.00',
-          'order_number': orderNum,
+          'customer_id': _selectedCustomer['id'],
+          'pos_terminal_id': widget.posTerminalId,
+          'created_by_user_id': widget.userId,
+          'customer_name': _selectedCustomer['name'] ?? 'Walk-in Guest',
+          'customer_email': _selectedCustomer['email'] ?? '',
+          'customer_phone': _selectedCustomer['phone'] ?? '',
+          'delivery_address': {},
+          'payment_status': 'unpaid',
+          'payment_method': '',
+          'amount_paid': 0,
+          'coupon_code': _appliedCouponCode,
+          'discount_code': _appliedDiscountCode,
+          'notes': 'Sent to kitchen',
+          'status': 'pending',
+          'metadata': {},
         },
       );
 
-      final orderData = (resp['success'] == true && resp['data'] is Map)
-          ? Map<String, dynamic>.from(resp['data'] as Map)
-          : <String, dynamic>{};
-      final resolvedNum = orderData['order_number']?.toString() ?? orderNum;
-      final orderId = (orderData['id'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch;
-
-      // Persist to local SQLite DB
-      try {
-        final db = DatabaseService().database;
-        await db.insert('restaurant_orders', {
-          'id': orderId,
-          'store_id': widget.storeId,
-          'table_id': _selectedTable?['id'],
-          'cashier_id': SingletonClass().activeCashierId ?? 1,
-          'cashier_session_id': SingletonClass().activeCashierSessionId ?? 1,
-          'order_number': resolvedNum,
-          'order_source': _orderSource,
-          'status': 'in_preparation',
-          'subtotal': double.tryParse(subtotalStr) ?? 0.0,
-          'discount_amount': double.tryParse(discountStr) ?? 0.0,
-          'tax_amount': double.tryParse(taxStr) ?? 0.0,
-          'total_amount': double.tryParse(totalStr) ?? 0.0,
-          'amount_paid': 0.0,
-          'change_given': 0.0,
-          'notes': '',
-          'metadata': jsonEncode({'items': _cartItems}),
-          'ordered_at': DateTime.now().toIso8601String(),
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
-
-        for (final itm in _cartItems) {
-          final rawItemId = (itm['id'] as num?)?.toInt() ?? 1;
-          int validMenuItemId = rawItemId;
-          try {
-            final existing = await db.query('menu_items', where: 'id = ?', whereArgs: [rawItemId], limit: 1);
-            if (existing.isEmpty) {
-              final anyItem = await db.query('menu_items', limit: 1);
-              if (anyItem.isNotEmpty) {
-                validMenuItemId = (anyItem.first['id'] as num).toInt();
-              }
-            }
-          } catch (_) {}
-
-          await db.insert('restaurant_order_items', {
-            'order_id': orderId,
-            'menu_item_id': validMenuItemId,
-            'quantity': (itm['quantity'] as num?)?.toDouble() ?? 1.0,
-            'unit_price': (itm['price'] as num?)?.toDouble() ?? 0.0,
-            'modifiers_snapshot': jsonEncode(itm['modifiers'] ?? []),
-            'modifiers_total': (itm['modifiers_total'] as num?)?.toDouble() ?? 0.0,
-            'subtotal': (itm['subtotal'] as num?)?.toDouble() ?? 0.0,
-            'status': 'pending',
-          }, conflictAlgorithm: ConflictAlgorithm.replace);
+      if (resp['success'] != true) {
+        final errMsg = resp['error']?.toString() ?? resp['message']?.toString() ?? 'Failed to send order to kitchen';
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: roseRed, content: Text(errMsg)));
         }
-
-        // Mark table as occupied in SQLite
-        if (_selectedTable != null) {
-          await db.update(
-            'restaurant_tables',
-            {
-              'metadata': jsonEncode({
-                'is_occupied': true,
-                'status': 'occupied',
-                'active_order': resolvedNum,
-                'order_id': orderId,
-              })
-            },
-            where: 'id = ?',
-            whereArgs: [_selectedTable!['id']],
-          );
-        }
-
-        // Enqueue to sync_queue for cloud sync
-        await db.insert('sync_queue', {
-          'entity_type': 'restaurant_orders',
-          'entity_id': orderId.toString(),
-          'action': 'INSERT',
-          'payload': jsonEncode({
-            'order_id': orderId,
-            'order_number': resolvedNum,
-            'store_id': widget.storeId,
-            'table_id': _selectedTable?['id'],
-            'items': _cartItems,
-            'status': 'in_preparation',
-            'subtotal': subtotalStr,
-            'total_amount': totalStr,
-          }),
-          'status': 'pending',
-          'priority': 20,
-          'correlation_id': resolvedNum,
-          'created_at': DateTime.now().toIso8601String(),
-        });
-      } catch (dbErr) {
-        developer.log('SQLite write error: $dbErr', name: 'RestaurantPOS');
+        return;
       }
 
-      // Trigger green notification toast
+      final data = resp['data'] is Map ? Map<String, dynamic>.from(resp['data'] as Map) : <String, dynamic>{};
+      final orderMap = data['order'] is Map ? Map<String, dynamic>.from(data['order'] as Map) : <String, dynamic>{};
+      final resolvedNum = orderMap['order_number']?.toString() ?? 'Order';
+
       _showKitchenBannerToast('Order $resolvedNum sent to kitchen!');
 
-      _clearCart();
-      _fetchTables();
-      await _fetchKdsOrders();
-      _fetchBills();
+      // Cart is now converted — reset local UI cart reference without calling clearCart
+      _couponController.clear();
+      setState(() {
+        _cartItems.clear();
+        _activeCartId = null;
+        _appliedCouponCode = '';
+        _appliedDiscountCode = '';
+        _couponError = null;
+        _selectedTable = null;
+        _calculatedOrder = {
+          'subtotal': '0.00',
+          'discount_amount': '0.00',
+          'discount_label': '',
+          'tax_rate': '0',
+          'tax_amount': '0.00',
+          'total_amount': '0.00',
+          'item_count': 0,
+        };
+      });
+
+      await Future.wait([_fetchTables(), _fetchKdsOrders(), _fetchBills()]);
 
       if (mounted) {
         setState(() {
@@ -1257,190 +1313,364 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
   }
 
   // ==========================================
-  // ITEM CUSTOMIZATION DIALOG (Screenshot 3)
+  // ITEM CUSTOMIZATION & COMBO BUILDER DIALOG
   // ==========================================
 
   void _showItemCustomizationDialog(Map<String, dynamic> item) {
     final modifiers = (item['modifiers'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final comboComponents = (item['combo_components'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+    // Group combo components by group_name preserving order
+    final Map<String, List<Map<String, dynamic>>> comboGroups = {};
+    for (final cc in comboComponents) {
+      final gName = (cc['group_name'] ?? 'Choice').toString();
+      comboGroups.putIfAbsent(gName, () => []).add(cc);
+    }
+
     final List<Map<String, dynamic>> selectedMods = [];
+    final Map<String, List<Map<String, dynamic>>> selectedCombosByGroup = {};
+    // Pre-select default first option for single-choice required groups so UX is super fast
+    comboGroups.forEach((groupName, choices) {
+      final minSel = (choices.first['min_selection'] as num?)?.toInt() ?? 1;
+      if (minSel > 0 && choices.isNotEmpty) {
+        selectedCombosByGroup[groupName] = [choices.first];
+      } else {
+        selectedCombosByGroup[groupName] = [];
+      }
+    });
+
     final notesController = TextEditingController();
     int qty = 1;
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (dialogCtx, setDialogState) => AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: borderSubtle)),
-          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          actionsPadding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.restaurant_menu, color: textMain, size: 22),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item['name']?.toString() ?? 'Select Options',
-                      style: GoogleFonts.inter(color: textMain, fontWeight: FontWeight.bold, fontSize: 17),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${item['base_price']} SAR',
-                      style: GoogleFonts.inter(color: primarySky, fontSize: 13, fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close, color: textMuted),
-                onPressed: () => Navigator.pop(ctx),
-              ),
-            ],
-          ),
-          content: SizedBox(
-            width: 440,
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (item['description'] != null && item['description'].toString().isNotEmpty) ...[
-                    Text(
-                      item['description'].toString(),
-                      style: GoogleFonts.inter(color: textMuted, fontSize: 13),
-                    ),
-                    const SizedBox(height: 14),
-                  ],
+        builder: (dialogCtx, setDialogState) {
+          // Validate required combo group selections
+          bool combosValid = true;
+          comboGroups.forEach((gName, choices) {
+            final minSel = (choices.first['min_selection'] as num?)?.toInt() ?? 1;
+            final chosen = selectedCombosByGroup[gName] ?? [];
+            if (chosen.length < minSel) {
+              combosValid = false;
+            }
+          });
 
-                  // Modifiers / Customization options
-                  if (modifiers.isNotEmpty) ...[
-                    Text(
-                      'Options & Add-ons',
-                      style: GoogleFonts.inter(color: textMain, fontWeight: FontWeight.w700, fontSize: 14),
-                    ),
-                    const SizedBox(height: 8),
-                    ...modifiers.map((mod) {
-                      final modName = mod['modifier_name']?.toString() ?? '';
-                      final modPrice = mod['price_adjustment']?.toString() ?? '0.00';
-                      final isSelected = selectedMods.any((m) => m['name'] == modName);
+          final basePrice = (item['base_price'] ?? item['price'] as num?)?.toDouble() ?? 0.0;
+          double modAdj = 0.0;
+          for (final m in selectedMods) {
+            modAdj += (m['price_adjustment'] ?? m['price'] as num?)?.toDouble() ?? 0.0;
+          }
+          double comboAdj = 0.0;
+          for (final list in selectedCombosByGroup.values) {
+            for (final c in list) {
+              comboAdj += (c['price_adjustment'] as num?)?.toDouble() ?? 0.0;
+            }
+          }
+          final previewTotal = (basePrice + modAdj + comboAdj) * qty;
 
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 6),
-                        decoration: BoxDecoration(
-                          color: isSelected ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: isSelected ? emeraldGreen : borderSubtle),
-                        ),
-                        child: CheckboxListTile(
-                          value: isSelected,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                          activeColor: emeraldGreen,
-                          dense: true,
-                          title: Text(modName, style: GoogleFonts.inter(color: textMain, fontSize: 13, fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal)),
-                          secondary: Text('+ $modPrice SAR', style: GoogleFonts.inter(color: emeraldGreen, fontSize: 12, fontWeight: FontWeight.bold)),
-                          onChanged: (checked) {
-                            setDialogState(() {
-                              if (checked == true) {
-                                selectedMods.add({
-                                  'name': modName,
-                                  'price': double.tryParse(modPrice) ?? 0.0,
-                                });
-                              } else {
-                                selectedMods.removeWhere((m) => m['name'] == modName);
-                              }
-                            });
-                          },
-                        ),
-                      );
-                    }),
-                    const SizedBox(height: 12),
-                  ],
-
-                  // Special Kitchen Notes
-                  Text(
-                    'Special Kitchen Instructions',
-                    style: GoogleFonts.inter(color: textMain, fontWeight: FontWeight.w700, fontSize: 13),
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: borderSubtle)),
+            titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            actionsPadding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+            title: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: comboGroups.isNotEmpty ? indigoBg : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: notesController,
-                    style: GoogleFonts.inter(color: textMain, fontSize: 13),
-                    maxLines: 2,
-                    decoration: InputDecoration(
-                      hintText: 'e.g. Extra hot, Less ice, Sauce on the side...',
-                      hintStyle: GoogleFonts.inter(color: Colors.black26),
-                      filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: borderSubtle)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: borderSubtle)),
-                      contentPadding: const EdgeInsets.all(12),
-                    ),
+                  child: Icon(
+                    comboGroups.isNotEmpty ? Icons.fastfood_rounded : Icons.restaurant_menu,
+                    color: comboGroups.isNotEmpty ? indigoAccent : textMain,
+                    size: 22,
                   ),
-                  const SizedBox(height: 16),
-
-                  // Quantity Selector
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: borderSubtle)),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Quantity', style: GoogleFonts.inter(color: textMain, fontWeight: FontWeight.w600, fontSize: 13)),
-                        Row(
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.remove_circle_outline, color: textMain, size: 22),
-                              onPressed: qty > 1 ? () => setDialogState(() => qty--) : null,
-                            ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item['name']?.toString() ?? 'Select Options',
+                        style: GoogleFonts.inter(color: textMain, fontWeight: FontWeight.bold, fontSize: 17),
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Text(
+                            '${basePrice.toStringAsFixed(2)} SAR',
+                            style: GoogleFonts.inter(color: primarySky, fontSize: 13, fontWeight: FontWeight.w700),
+                          ),
+                          if (comboGroups.isNotEmpty) ...[
+                            const SizedBox(width: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: borderSubtle)),
-                              child: Text('$qty', style: GoogleFonts.inter(color: textMain, fontWeight: FontWeight.bold, fontSize: 15)),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.add_circle_outline, color: textMain, size: 22),
-                              onPressed: () => setDialogState(() => qty++),
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(color: indigoBg, borderRadius: BorderRadius.circular(6)),
+                              child: Text('COMBO DEAL', style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.w800, color: indigoAccent)),
                             ),
                           ],
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    ],
                   ),
-                ],
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, color: textMuted),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 460,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (item['description'] != null && item['description'].toString().isNotEmpty) ...[
+                      Text(
+                        item['description'].toString(),
+                        style: GoogleFonts.inter(color: textMuted, fontSize: 13),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+
+                    // Combo Component Choice Groups
+                    if (comboGroups.isNotEmpty) ...[
+                      ...comboGroups.entries.map((entry) {
+                        final gName = entry.key;
+                        final choices = entry.value;
+                        final minSel = (choices.first['min_selection'] as num?)?.toInt() ?? 1;
+                        final maxSel = (choices.first['max_selection'] as num?)?.toInt() ?? 1;
+                        final selectedList = selectedCombosByGroup[gName] ?? [];
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    gName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(color: textMain, fontWeight: FontWeight.w700, fontSize: 14),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: selectedList.length >= minSel ? emeraldBg : amberBg,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    minSel == maxSel ? 'Choose $minSel' : 'Choose $minSel-$maxSel',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: selectedList.length >= minSel ? emeraldGreen : amberOrange,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            ...choices.map((cc) {
+                              final ccId = (cc['combo_component_id'] ?? cc['id'] as num?)?.toInt();
+                              final compName = (cc['component_name'] ?? 'Option').toString();
+                              final priceAdj = (cc['price_adjustment'] as num?)?.toDouble() ?? 0.0;
+                              final isSel = selectedList.any((s) => (s['combo_component_id'] ?? s['id']) == ccId);
+
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 6),
+                                decoration: BoxDecoration(
+                                  color: isSel ? indigoBg : const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: isSel ? indigoAccent : borderSubtle),
+                                ),
+                                child: ListTile(
+                                  dense: true,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                                  leading: Icon(
+                                    maxSel == 1
+                                        ? (isSel ? Icons.radio_button_checked : Icons.radio_button_off)
+                                        : (isSel ? Icons.check_box : Icons.check_box_outline_blank),
+                                    color: isSel ? indigoAccent : textMuted,
+                                    size: 20,
+                                  ),
+                                  title: Text(
+                                    compName,
+                                    style: GoogleFonts.inter(color: textMain, fontSize: 13, fontWeight: isSel ? FontWeight.w700 : FontWeight.w500),
+                                  ),
+                                  trailing: priceAdj > 0
+                                      ? Text('+ ${priceAdj.toStringAsFixed(2)} SAR', style: GoogleFonts.inter(color: indigoAccent, fontSize: 12, fontWeight: FontWeight.bold))
+                                      : Text('Included', style: GoogleFonts.inter(color: emeraldGreen, fontSize: 11, fontWeight: FontWeight.w600)),
+                                  onTap: () {
+                                    setDialogState(() {
+                                      final cur = List<Map<String, dynamic>>.from(selectedCombosByGroup[gName] ?? []);
+                                      if (maxSel == 1) {
+                                        selectedCombosByGroup[gName] = [cc];
+                                      } else {
+                                        if (isSel) {
+                                          cur.removeWhere((s) => (s['combo_component_id'] ?? s['id']) == ccId);
+                                        } else if (cur.length < maxSel) {
+                                          cur.add(cc);
+                                        }
+                                        selectedCombosByGroup[gName] = cur;
+                                      }
+                                    });
+                                  },
+                                ),
+                              );
+                            }),
+                            const SizedBox(height: 10),
+                          ],
+                        );
+                      }),
+                    ],
+
+                    // Modifiers / Customization options
+                    if (modifiers.isNotEmpty) ...[
+                      Text(
+                        'Options & Add-ons',
+                        style: GoogleFonts.inter(color: textMain, fontWeight: FontWeight.w700, fontSize: 14),
+                      ),
+                      const SizedBox(height: 8),
+                      ...modifiers.map((mod) {
+                        final modId = (mod['modifier_id'] ?? mod['id'] as num?)?.toInt();
+                        final modName = (mod['modifier_name'] ?? mod['name'] ?? '').toString();
+                        final modPriceVal = (mod['price_adjustment'] as num?)?.toDouble() ?? double.tryParse(mod['price_adjustment']?.toString() ?? '0') ?? 0.0;
+                        final isSelected = selectedMods.any((m) => (m['modifier_id'] ?? m['id']) == modId && m['name'] == modName);
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          decoration: BoxDecoration(
+                            color: isSelected ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: isSelected ? emeraldGreen : borderSubtle),
+                          ),
+                          child: CheckboxListTile(
+                            value: isSelected,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                            activeColor: emeraldGreen,
+                            dense: true,
+                            title: Text(modName, style: GoogleFonts.inter(color: textMain, fontSize: 13, fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal)),
+                            secondary: Text('+ ${modPriceVal.toStringAsFixed(2)} SAR', style: GoogleFonts.inter(color: emeraldGreen, fontSize: 12, fontWeight: FontWeight.bold)),
+                            onChanged: (checked) {
+                              setDialogState(() {
+                                if (checked == true) {
+                                  selectedMods.add({
+                                    'id': modId,
+                                    'modifier_id': modId,
+                                    'modifier_name': modName,
+                                    'name': modName,
+                                    'price_adjustment': modPriceVal,
+                                    'price': modPriceVal,
+                                  });
+                                } else {
+                                  selectedMods.removeWhere((m) => (m['modifier_id'] ?? m['id']) == modId && m['name'] == modName);
+                                }
+                              });
+                            },
+                          ),
+                        );
+                      }),
+                      const SizedBox(height: 12),
+                    ],
+
+                    // Special Kitchen Notes
+                    Text(
+                      'Special Kitchen Instructions',
+                      style: GoogleFonts.inter(color: textMain, fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: notesController,
+                      style: GoogleFonts.inter(color: textMain, fontSize: 13),
+                      maxLines: 2,
+                      decoration: InputDecoration(
+                        hintText: 'e.g. Extra crispy, Less ice, Sauce on the side...',
+                        hintStyle: GoogleFonts.inter(color: Colors.black26),
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: borderSubtle)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: borderSubtle)),
+                        contentPadding: const EdgeInsets.all(12),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Quantity Selector
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: borderSubtle)),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('Quantity', style: GoogleFonts.inter(color: textMain, fontWeight: FontWeight.w600, fontSize: 13)),
+                          Row(
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.remove_circle_outline, color: textMain, size: 22),
+                                onPressed: qty > 1 ? () => setDialogState(() => qty--) : null,
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: borderSubtle)),
+                                child: Text('$qty', style: GoogleFonts.inter(color: textMain, fontWeight: FontWeight.bold, fontSize: 15)),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.add_circle_outline, color: textMain, size: 22),
+                                onPressed: () => setDialogState(() => qty++),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('Cancel', style: GoogleFonts.inter(color: textMuted)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: darkPill,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text('Cancel', style: GoogleFonts.inter(color: textMuted)),
               ),
-              onPressed: () {
-                Navigator.pop(ctx);
-                _addToCart(item, selectedMods, notesController.text.trim(), qty);
-              },
-              child: Text('Add to Cart', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
-            ),
-          ],
-        ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: combosValid ? darkPill : Colors.grey.shade300,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: combosValid
+                    ? () {
+                        final allCombos = selectedCombosByGroup.values.expand((e) => e).toList();
+                        Navigator.pop(ctx);
+                        _addToCart(
+                          item,
+                          selectedMods,
+                          notesController.text.trim(),
+                          qty,
+                          selectedCombos: allCombos,
+                        );
+                      }
+                    : null,
+                child: Text(
+                  'Add • ${previewTotal.toStringAsFixed(2)} SAR',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1484,14 +1714,16 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.person_add_alt_1, color: textMain, size: 22),
-                          const SizedBox(width: 8),
-                          Text('+ Select Customer', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: textMain)),
-                        ],
+                      const Icon(Icons.person_add_alt_1, color: textMain, size: 22),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '+ Select Customer',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: textMain),
+                        ),
                       ),
                       IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
                     ],
@@ -1622,27 +1854,31 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
         ],
       ),
       actions: [
-        // Drawer SAR Badge
-        Container(
-          margin: const EdgeInsets.symmetric(vertical: 10),
-          padding: EdgeInsets.symmetric(horizontal: isCompact ? 6 : 9, vertical: 3.5),
-          decoration: BoxDecoration(
-            color: emeraldBg,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: emeraldGreen.withValues(alpha: 0.3)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.account_balance_wallet, color: emeraldGreen, size: 13),
-              const SizedBox(width: 4),
-              Text(
-                isCompact
-                    ? 'SAR ${_drawerCashAmount.toStringAsFixed(0)}'
-                    : 'DRAWER SAR ${_drawerCashAmount.toStringAsFixed(2)}',
-                style: GoogleFonts.inter(color: emeraldGreen, fontWeight: FontWeight.bold, fontSize: 10.5),
-              ),
-            ],
+        // Drawer SAR Badge (tap to view Cashier Session Transactions & populated lines)
+        InkWell(
+          onTap: _showSessionTransactionsSheet,
+          borderRadius: BorderRadius.circular(6),
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 10),
+            padding: EdgeInsets.symmetric(horizontal: isCompact ? 6 : 9, vertical: 3.5),
+            decoration: BoxDecoration(
+              color: emeraldBg,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: emeraldGreen.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.account_balance_wallet, color: emeraldGreen, size: 13),
+                const SizedBox(width: 4),
+                Text(
+                  isCompact
+                      ? 'SAR ${_drawerCashAmount.toStringAsFixed(0)}'
+                      : 'DRAWER SAR ${_drawerCashAmount.toStringAsFixed(2)}',
+                  style: GoogleFonts.inter(color: emeraldGreen, fontWeight: FontWeight.bold, fontSize: 10.5),
+                ),
+              ],
+            ),
           ),
         ),
         IconButton(
@@ -1650,14 +1886,22 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
           icon: Icon(Icons.tv_rounded, color: _currentView == 'kds' ? primarySky : Colors.white70, size: 20),
           padding: const EdgeInsets.symmetric(horizontal: 4),
           constraints: const BoxConstraints(),
-          onPressed: () => setState(() => _currentView = _currentView == 'kds' ? 'tables' : 'kds'),
+          onPressed: () {
+            final nextView = _currentView == 'kds' ? 'tables' : 'kds';
+            setState(() => _currentView = nextView);
+            if (nextView == 'kds') _fetchKdsOrders();
+          },
         ),
         IconButton(
           tooltip: 'Bills & Invoices',
           icon: Icon(Icons.receipt_long_rounded, color: _currentView == 'bills' ? primarySky : Colors.white70, size: 20),
           padding: const EdgeInsets.symmetric(horizontal: 6),
           constraints: const BoxConstraints(),
-          onPressed: () => setState(() => _currentView = _currentView == 'bills' ? 'tables' : 'bills'),
+          onPressed: () {
+            final nextView = _currentView == 'bills' ? 'tables' : 'bills';
+            setState(() => _currentView = nextView);
+            if (nextView == 'bills') _fetchBills();
+          },
         ),
         const SizedBox(width: 6),
       ],
@@ -1686,20 +1930,24 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
     return Container(
       width: double.infinity,
       color: emeraldGreen,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.check_circle, color: Colors.white, size: 20),
-              const SizedBox(width: 10),
-              Text(
-                _kitchenNotificationToast!,
-                style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+          const Icon(Icons.check_circle, color: Colors.white, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              _kitchenNotificationToast!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 13.5,
               ),
-            ],
+            ),
           ),
+          const SizedBox(width: 8),
           InkWell(
             onTap: () => setState(() => _kitchenNotificationToast = null),
             child: const Icon(Icons.close, color: Colors.white, size: 18),
@@ -2122,70 +2370,52 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
 
   Future<void> _showOccupiedTableDialog(Map<String, dynamic> table) async {
     final activeOrder = table['active_order'] as Map<String, dynamic>? ?? {};
-    final orderNum = activeOrder['order_number']?.toString() ?? 'Active Order';
     final tableNum = table['table_number']?.toString() ?? 'Table';
     final tableName = table['table_name']?.toString() ?? 'Dining Table';
     final section = (table['section'] ?? 'Indoor').toString();
     final capacity = (table['capacity'] ?? 4).toString();
     final orderId = (activeOrder['order_id'] ?? activeOrder['id'] as num?)?.toInt();
 
+    String orderNum = activeOrder['order_number']?.toString() ?? 'Active Order';
+    String kitchenStatus = (activeOrder['status'] ?? 'pending').toString().toLowerCase();
+    String paymentStatus = (activeOrder['payment_status'] ?? 'unpaid').toString().toLowerCase();
     List<Map<String, dynamic>> orderItems = [];
-    double subtotal = 0.0;
-    double tax = 0.0;
+    double subtotal = (activeOrder['subtotal'] as num?)?.toDouble() ?? 0.0;
+    double discount = (activeOrder['discount_amount'] as num?)?.toDouble() ?? 0.0;
+    double tax = (activeOrder['tax_amount'] as num?)?.toDouble() ?? 0.0;
     double total = double.tryParse(activeOrder['total_amount']?.toString() ?? '0') ?? 0.0;
     String elapsedText = '';
 
+    // Load full authoritative order + items via offline Go handler (GET /api/restaurant/orders/:order_id)
     if (orderId != null) {
       try {
-        final db = DatabaseService().database;
-        final oRows = await db.query('restaurant_orders', where: 'id = ?', whereArgs: [orderId], limit: 1);
-        if (oRows.isNotEmpty) {
-          final oData = oRows.first;
-          subtotal = (oData['subtotal'] as num?)?.toDouble() ?? 0.0;
-          tax = (oData['tax_amount'] as num?)?.toDouble() ?? 0.0;
+        final resp = NembusBridge().callHandler(
+          handler: 'restaurant',
+          action: 'getOrder',
+          payload: {'order_id': orderId},
+        );
+        if (resp['success'] == true && resp['data'] is Map) {
+          final data = Map<String, dynamic>.from(resp['data'] as Map);
+          final oData = data['order'] is Map ? Map<String, dynamic>.from(data['order'] as Map) : <String, dynamic>{};
+          orderNum = oData['order_number']?.toString() ?? orderNum;
+          kitchenStatus = (oData['status'] ?? kitchenStatus).toString().toLowerCase();
+          paymentStatus = (oData['payment_status'] ?? paymentStatus).toString().toLowerCase();
+          subtotal = (oData['subtotal'] as num?)?.toDouble() ?? subtotal;
+          discount = (oData['discount_amount'] as num?)?.toDouble() ?? discount;
+          tax = (oData['tax_amount'] as num?)?.toDouble() ?? tax;
           total = (oData['total_amount'] as num?)?.toDouble() ?? total;
 
           if (oData['ordered_at'] != null) {
             try {
               final dt = DateTime.parse(oData['ordered_at'].toString());
               final diff = DateTime.now().difference(dt);
-              if (diff.inMinutes < 60) {
-                elapsedText = '${diff.inMinutes}m ago';
-              } else {
-                elapsedText = '${diff.inHours}h ${diff.inMinutes % 60}m ago';
-              }
+              elapsedText = diff.inMinutes < 60
+                  ? '${diff.inMinutes}m ago'
+                  : '${diff.inHours}h ${diff.inMinutes % 60}m ago';
             } catch (_) {}
           }
-
-          if (oData['metadata'] != null) {
-            try {
-              final meta = jsonDecode(oData['metadata'].toString());
-              if (meta is Map && meta['items'] is List) {
-                orderItems = List<Map<String, dynamic>>.from(meta['items']);
-              }
-            } catch (_) {}
-          }
-        }
-
-        if (orderItems.isEmpty) {
-          final itemRows = await db.rawQuery('''
-            SELECT roi.*, COALESCE(mi.name, roi.notes, 'Item #' || roi.menu_item_id) as item_name
-            FROM restaurant_order_items roi
-            LEFT JOIN menu_items mi ON roi.menu_item_id = mi.id
-            WHERE roi.order_id = ?
-          ''', [orderId]);
-          for (final ir in itemRows) {
-            final uPrice = (ir['unit_price'] as num?)?.toDouble() ?? 0.0;
-            final qty = (ir['quantity'] as num?)?.toInt() ?? 1;
-            orderItems.add({
-              'id': ir['menu_item_id'],
-              'name': ir['item_name'] ?? 'Menu Item',
-              'price': uPrice,
-              'unit_price': uPrice,
-              'quantity': qty,
-              'modifiers_total': (ir['modifiers_total'] as num?)?.toDouble() ?? 0.0,
-              'subtotal': (ir['subtotal'] as num?)?.toDouble() ?? (uPrice * qty),
-            });
+          if (data['items'] is List) {
+            orderItems = (data['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
           }
         }
       } catch (err) {
@@ -2193,15 +2423,7 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
       }
     }
 
-    if (total <= 0 && orderItems.isNotEmpty) {
-      subtotal = orderItems.fold(0.0, (acc, it) => acc + ((it['price'] as num?)?.toDouble() ?? 0.0) * ((it['quantity'] as num?)?.toInt() ?? 1));
-      tax = subtotal * 0.15;
-      total = subtotal + tax;
-    } else if (subtotal <= 0 && total > 0) {
-      subtotal = total / 1.15;
-      tax = total - subtotal;
-    }
-
+    final isPaid = paymentStatus == 'paid';
     if (!mounted) return;
 
     showDialog(
@@ -2212,7 +2434,7 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
         elevation: 8,
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
+          constraints: const BoxConstraints(maxWidth: 420),
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -2255,35 +2477,40 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                         ],
                       ),
                     ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: roseBg,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.circle, color: roseRed, size: 6),
-                              const SizedBox(width: 4),
-                              Text(
-                                'OCCUPIED',
-                                style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.bold, color: roseRed),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 20, color: textMuted),
-                          onPressed: () => Navigator.pop(ctx),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                        ),
-                      ],
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 20, color: textMuted),
+                      onPressed: () => Navigator.pop(ctx),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                // Decoupled Kitchen Status + Payment Status badges (Message #2)
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: _kitchenStatusBg(kitchenStatus),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'KITCHEN: ${_formatKitchenStatusLabel(kitchenStatus)}',
+                        style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.w800, color: _kitchenStatusColor(kitchenStatus)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: isPaid ? emeraldBg : amberBg,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        isPaid ? 'PAID' : 'UNPAID',
+                        style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.w800, color: isPaid ? emeraldGreen : amberOrange),
+                      ),
                     ),
                   ],
                 ),
@@ -2302,15 +2529,20 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.receipt_long_rounded, size: 15, color: textMuted),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Active: $orderNum',
-                            style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 12, color: textMain),
-                          ),
-                        ],
+                      Expanded(
+                        child: Row(
+                          children: [
+                            const Icon(Icons.receipt_long_rounded, size: 15, color: textMuted),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                orderNum,
+                                style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 12, color: textMain),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       if (elapsedText.isNotEmpty)
                         Text(
@@ -2333,7 +2565,7 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                   ),
                   const SizedBox(height: 6),
                   Container(
-                    constraints: const BoxConstraints(maxHeight: 130),
+                    constraints: const BoxConstraints(maxHeight: 150),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFAFAFA),
                       borderRadius: BorderRadius.circular(10),
@@ -2346,41 +2578,43 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                       separatorBuilder: (_, __) => const Divider(height: 8, color: borderSubtle),
                       itemBuilder: (iCtx, iIdx) {
                         final item = orderItems[iIdx];
-                        final qty = item['quantity'] ?? 1;
-                        final name = item['name'] ?? 'Item';
-                        final price = (item['price'] as num?)?.toDouble() ?? 0.0;
-                        return Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        final qty = (item['quantity'] as num?)?.toInt() ?? 1;
+                        final name = (item['menu_item_name'] ?? item['name'] ?? 'Item').toString();
+                        final lineTotal = (item['line_total'] as num?)?.toDouble() ??
+                            (((item['unit_price'] as num?)?.toDouble() ?? 0.0) * qty);
+                        final combos = (item['combo_components_snapshot'] as List? ?? []);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                    decoration: BoxDecoration(
-                                      color: darkPill,
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      '${qty}x',
-                                      style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.bold, color: Colors.white),
-                                    ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                        decoration: BoxDecoration(color: darkPill, borderRadius: BorderRadius.circular(4)),
+                                        child: Text('${qty}x', style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.bold, color: Colors.white)),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(name, style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w600, color: textMain), overflow: TextOverflow.ellipsis),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      name,
-                                      style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w600, color: textMain),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
+                                ),
+                                Text('SAR ${lineTotal.toStringAsFixed(2)}', style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.bold, color: textMain)),
+                              ],
+                            ),
+                            if (combos.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 28, top: 2),
+                                child: Text(
+                                  combos.map((c) => '${c['component_name'] ?? ''}').join(' • '),
+                                  style: GoogleFonts.inter(fontSize: 10, color: indigoAccent, fontWeight: FontWeight.w500),
+                                ),
                               ),
-                            ),
-                            Text(
-                              'SAR ${(price * (qty as num)).toStringAsFixed(2)}',
-                              style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.bold, color: textMain),
-                            ),
                           ],
                         );
                       },
@@ -2404,11 +2638,11 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'CURRENT BILL DUE',
+                            isPaid ? 'BILL PAID' : 'CURRENT BILL DUE',
                             style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: textMuted, letterSpacing: 0.5),
                           ),
                           Text(
-                            'Incl. 15% VAT (SAR ${tax.toStringAsFixed(2)})',
+                            'Sub SAR ${subtotal.toStringAsFixed(2)}${discount > 0 ? " • Disc -${discount.toStringAsFixed(2)}" : ""}${tax > 0 ? " • Tax ${tax.toStringAsFixed(2)}" : ""}',
                             style: GoogleFonts.inter(fontSize: 10, color: textMuted),
                           ),
                         ],
@@ -2422,49 +2656,103 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Action Buttons
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          side: const BorderSide(color: borderSubtle),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          foregroundColor: textMain,
+                // Action Buttons (respects decoupled paid vs kitchen state!)
+                if (!isPaid)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            side: const BorderSide(color: borderSubtle),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            foregroundColor: textMain,
+                          ),
+                          icon: const Icon(Icons.add_shopping_cart_rounded, size: 16),
+                          label: const Text('Add Items', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _clearCart(keepTable: true);
+                            setState(() {
+                              _selectedTable = table;
+                              _orderSource = 'dining';
+                              _activeOrderIdForAddItems = orderId;
+                              _activeOrderNumberForAddItems = orderNum;
+                              _currentView = 'menu';
+                            });
+                          },
                         ),
-                        icon: const Icon(Icons.add_shopping_cart_rounded, size: 16),
-                        label: const Text('Add Items', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          setState(() {
-                            _selectedTable = table;
-                            _orderSource = 'dining';
-                            _currentView = 'menu';
-                          });
-                        },
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          backgroundColor: darkPill,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            backgroundColor: darkPill,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          icon: const Icon(Icons.payment_rounded, size: 16),
+                          label: const Text('Pay & Settle', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            if (orderId != null) {
+                              _openOrderSettlement(orderId, table: table);
+                            }
+                          },
                         ),
-                        icon: const Icon(Icons.payment_rounded, size: 16),
-                        label: const Text('Pay & Settle', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          _openDirectSettlement(table, orderId, total);
-                        },
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            side: const BorderSide(color: borderSubtle),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            foregroundColor: textMain,
+                          ),
+                          icon: const Icon(Icons.tv_rounded, size: 16),
+                          label: const Text('View in KDS', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _fetchKdsOrders();
+                            setState(() => _currentView = 'kds');
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            backgroundColor: emeraldGreen,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          icon: const Icon(Icons.check_circle_outline, size: 16),
+                          label: const Text('Complete & Free', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                          onPressed: () async {
+                            Navigator.pop(ctx);
+                            if (orderId != null) {
+                              await _updateKdsOrderStatus(
+                                orderId,
+                                'completed',
+                                orderNum,
+                                reason: 'table_cleared',
+                                notes: 'Completed and table $tableNum freed',
+                              );
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -2473,82 +2761,63 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
     );
   }
 
-  Future<void> _openDirectSettlement(Map<String, dynamic> table, int? orderId, double total) async {
-    _selectedTable = table;
-    _orderSource = 'dining';
+  /// Opens Checkout to settle ANY existing unpaid order (from Table, KDS, or Bills)
+  /// using the offline Go handler `getOrder` -> `settleOrder`.
+  Future<void> _openOrderSettlement(int orderId, {Map<String, dynamic>? table}) async {
+    if (table != null) {
+      _selectedTable = table;
+      _orderSource = 'dining';
+    }
 
     List<Map<String, dynamic>> orderItems = [];
     double subtotal = 0.0;
     double discount = 0.0;
     double tax = 0.0;
-    double effectiveTotal = total;
-    String? orderNum = table['active_order']?['order_number']?.toString();
+    double effectiveTotal = 0.0;
+    String orderNum = 'RO-$orderId';
+    String couponCode = '';
+    String kitchenStatus = 'pending';
 
-    if (orderId != null) {
-      try {
-        final db = DatabaseService().database;
-        final oRows = await db.query('restaurant_orders', where: 'id = ?', whereArgs: [orderId], limit: 1);
-        if (oRows.isNotEmpty) {
-          final oData = oRows.first;
-          subtotal = (oData['subtotal'] as num?)?.toDouble() ?? 0.0;
-          discount = (oData['discount_amount'] as num?)?.toDouble() ?? 0.0;
-          tax = (oData['tax_amount'] as num?)?.toDouble() ?? 0.0;
-          effectiveTotal = (oData['total_amount'] as num?)?.toDouble() ?? total;
-          orderNum ??= oData['order_number']?.toString();
-
-          if (oData['metadata'] != null) {
-            try {
-              final meta = jsonDecode(oData['metadata'].toString());
-              if (meta is Map && meta['items'] is List) {
-                orderItems = List<Map<String, dynamic>>.from(meta['items']);
-              }
-            } catch (_) {}
-          }
+    try {
+      final resp = NembusBridge().callHandler(
+        handler: 'restaurant',
+        action: 'getOrder',
+        payload: {'order_id': orderId},
+      );
+      if (resp['success'] == true && resp['data'] is Map) {
+        final data = Map<String, dynamic>.from(resp['data'] as Map);
+        final oData = data['order'] is Map ? Map<String, dynamic>.from(data['order'] as Map) : <String, dynamic>{};
+        subtotal = (oData['subtotal'] as num?)?.toDouble() ?? 0.0;
+        discount = (oData['discount_amount'] as num?)?.toDouble() ?? 0.0;
+        tax = (oData['tax_amount'] as num?)?.toDouble() ?? 0.0;
+        effectiveTotal = (oData['total_amount'] as num?)?.toDouble() ?? 0.0;
+        orderNum = oData['order_number']?.toString() ?? orderNum;
+        couponCode = oData['coupon_code']?.toString() ?? '';
+        kitchenStatus = (oData['status'] ?? 'pending').toString();
+        if (data['items'] is List) {
+          orderItems = (data['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
         }
-
-        if (orderItems.isEmpty) {
-          final itemRows = await db.query('restaurant_order_items', where: 'order_id = ?', whereArgs: [orderId]);
-          for (final row in itemRows) {
-            final uPrice = (row['unit_price'] as num?)?.toDouble() ?? 0.0;
-            final qty = (row['quantity'] as num?)?.toInt() ?? 1;
-            orderItems.add({
-              'id': row['menu_item_id'],
-              'menu_item_id': row['menu_item_id'],
-              'name': row['notes'] != null && row['notes'].toString().isNotEmpty
-                  ? row['notes'].toString()
-                  : 'Menu Item #${row['menu_item_id']}',
-              'price': uPrice,
-              'unit_price': uPrice,
-              'quantity': qty,
-              'modifiers_total': (row['modifiers_total'] as num?)?.toDouble() ?? 0.0,
-              'subtotal': (row['subtotal'] as num?)?.toDouble() ?? (uPrice * qty),
-            });
-          }
-        }
-      } catch (err) {
-        developer.log('Error loading occupied table order: $err', name: 'RestaurantPOS');
       }
+    } catch (err) {
+      developer.log('Error loading order for settlement: $err', name: 'RestaurantPOS');
     }
 
-    if (effectiveTotal <= 0 && orderItems.isNotEmpty) {
-      subtotal = orderItems.fold(0.0, (acc, it) => acc + ((it['price'] as num?)?.toDouble() ?? 0.0) * ((it['quantity'] as num?)?.toInt() ?? 1));
-      tax = subtotal * 0.15;
-      effectiveTotal = subtotal + tax;
-    } else if (subtotal <= 0 && effectiveTotal > 0) {
-      subtotal = effectiveTotal / 1.15;
-      tax = effectiveTotal - subtotal;
-    }
-
+    if (!mounted) return;
     setState(() {
-      _cartItems.clear();
-      _cartItems.addAll(orderItems);
+      _cartItems
+        ..clear()
+        ..addAll(orderItems);
       _calculatedOrder = {
         'subtotal': subtotal.toStringAsFixed(2),
         'discount_amount': discount.toStringAsFixed(2),
+        'discount_label': couponCode,
+        'tax_rate': (subtotal > 0 && tax > 0) ? ((tax / subtotal) * 100).toStringAsFixed(0) : '0',
         'tax_amount': tax.toStringAsFixed(2),
         'total_amount': effectiveTotal.toStringAsFixed(2),
         'order_id': orderId,
         'order_number': orderNum,
+        'kitchen_status': kitchenStatus,
+        'coupon_code': couponCode,
       };
       _currentView = 'checkout';
     });
@@ -2866,12 +3135,15 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
             final item = itemsToShow[idx];
             final prepTime = item['preparation_time_min'] ?? 15;
             final priceNum = (item['base_price'] ?? item['price'] as num?)?.toDouble() ?? 0.0;
+            final mods = item['modifiers'] as List? ?? [];
+            final combos = item['combo_components'] as List? ?? [];
+            final isCombo = item['is_combo'] == true || item['item_type'] == 'combo' || combos.isNotEmpty;
 
             return Container(
               decoration: BoxDecoration(
                 color: cardBg,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: borderSubtle),
+                border: Border.all(color: isCombo ? indigoAccent.withValues(alpha: 0.45) : borderSubtle),
                 boxShadow: const [
                   BoxShadow(color: Color(0x06000000), blurRadius: 6, offset: Offset(0, 2)),
                 ],
@@ -2881,17 +3153,34 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Top Prep Time Badge
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      '⏱ $prepTime mins',
-                      style: GoogleFonts.inter(fontSize: 9.5, color: textMuted, fontWeight: FontWeight.w600),
-                    ),
+                  // Top Badges (Prep Time + COMBO / MODIFIERS indicator)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '⏱ $prepTime mins',
+                          style: GoogleFonts.inter(fontSize: 9.5, color: textMuted, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      if (isCombo)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: indigoBg,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'COMBO',
+                            style: GoogleFonts.inter(fontSize: 8.5, color: indigoAccent, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                    ],
                   ),
 
                   // Title and Description
@@ -2907,7 +3196,7 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        item['description']?.toString() ?? 'Freshly prepared item',
+                        item['description']?.toString() ?? (isCombo ? 'Customizable meal deal' : 'Freshly prepared item'),
                         style: GoogleFonts.inter(fontSize: 10.5, color: textMuted),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -2928,9 +3217,8 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                       ),
                       InkWell(
                         onTap: () {
-                          final mods = item['modifiers'] as List? ?? [];
                           final opts = item['options'] as List? ?? [];
-                          if (mods.isNotEmpty || opts.isNotEmpty) {
+                          if (mods.isNotEmpty || combos.isNotEmpty || opts.isNotEmpty) {
                             _showItemCustomizationDialog(item);
                           } else {
                             _addToCart(item, [], '', 1);
@@ -2940,8 +3228,8 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                         child: Container(
                           width: 28,
                           height: 28,
-                          decoration: const BoxDecoration(
-                            color: darkPill,
+                          decoration: BoxDecoration(
+                            color: isCombo ? indigoAccent : darkPill,
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(Icons.add, color: Colors.white, size: 18),
@@ -2959,12 +3247,15 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
   }
 
   // =========================================================================
-  // RIGHT CART / ORDER DRAWER (Exact match with Screenshot 3)
+  // RIGHT CART / ORDER DRAWER (Offline Restaurant Cart + Combos + Coupons)
   // =========================================================================
 
   Widget _buildRightOrderCartPanel() {
     final subtotal = _calculatedOrder['subtotal']?.toString() ?? '0.00';
+    final discountStr = _calculatedOrder['discount_amount']?.toString() ?? '0.00';
+    final discountVal = double.tryParse(discountStr) ?? 0.0;
     final vat = _calculatedOrder['tax_amount']?.toString() ?? '0.00';
+    final vatVal = double.tryParse(vat) ?? 0.0;
     final total = _calculatedOrder['total_amount']?.toString() ?? '0.00';
 
     final orderHeaderTitle = _orderSource == 'dining' && _selectedTable != null
@@ -2982,60 +3273,88 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Icon(_orderSource == 'dining' ? Icons.table_restaurant : Icons.shopping_bag_outlined, size: 18, color: textMain),
-                      const SizedBox(width: 8),
-                      Text(
-                        orderHeaderTitle,
-                        style: GoogleFonts.inter(fontSize: 14.5, fontWeight: FontWeight.w800, color: textMain),
-                      ),
-                      const SizedBox(width: 6),
-                      InkWell(
-                        onTap: () => setState(() => _currentView = 'tables'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(6)),
-                          child: Text('Change', style: GoogleFonts.inter(fontSize: 10, color: textMuted, fontWeight: FontWeight.bold)),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Icon(_orderSource == 'dining' ? Icons.table_restaurant : Icons.shopping_bag_outlined, size: 18, color: textMain),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            orderHeaderTitle,
+                            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800, color: textMain),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        InkWell(
+                          onTap: () => setState(() => _currentView = 'tables'),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(6)),
+                            child: Text('Change', style: GoogleFonts.inter(fontSize: 10, color: textMuted, fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   InkWell(
-                    onTap: _clearCart,
+                    onTap: () => _clearCart(),
                     child: Text('Clear', style: GoogleFonts.inter(fontSize: 11, color: roseRed, fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
-              const SizedBox(height: 2),
-              Text('Status: CONFIRMED', style: GoogleFonts.inter(fontSize: 10.5, color: emeraldGreen, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              if (_activeOrderIdForAddItems != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(color: amberBg, borderRadius: BorderRadius.circular(6), border: Border.all(color: amberOrange.withValues(alpha: 0.4))),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.add_circle_outline, size: 13, color: amberOrange),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Appending to Order ${_activeOrderNumberForAddItems ?? "#$_activeOrderIdForAddItems"}',
+                        style: GoogleFonts.inter(fontSize: 10.5, color: amberOrange, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Text(
+                  _activeCartId != null ? 'Cart Active • Offline Handler' : 'New Order Ready',
+                  style: GoogleFonts.inter(fontSize: 10.5, color: emeraldGreen, fontWeight: FontWeight.w700),
+                ),
             ],
           ),
         ),
         const Divider(height: 1, color: borderSubtle),
 
-        // Customer Row (Screenshot 3 & 5)
+        // Customer Row
         InkWell(
           onTap: _showCustomerSelectionSheet,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             color: const Color(0xFFF8FAFC),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.person_outline, size: 18, color: textMuted),
-                    const SizedBox(width: 8),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('CUSTOMER', style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.bold, color: textMuted)),
-                        Text(_selectedCustomer['name'] ?? 'Guest (ضيف)', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: textMain)),
-                      ],
-                    ),
-                  ],
+                const Icon(Icons.person_outline, size: 18, color: textMuted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('CUSTOMER', style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.bold, color: textMuted)),
+                      Text(
+                        _selectedCustomer['name'] ?? 'Guest (ضيف)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: textMain),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 const Icon(Icons.arrow_forward_ios, size: 12, color: textMuted),
               ],
             ),
@@ -3057,14 +3376,20 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                   ),
                 )
               : ListView.separated(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(14),
                   itemCount: _cartItems.length,
                   separatorBuilder: (_, __) => const Divider(height: 16, color: borderSubtle),
                   itemBuilder: (ctx, i) {
                     final item = _cartItems[i];
-                    final mods = (item['modifiers'] as List? ?? []);
-                    final qty = (item['quantity'] as num).toInt();
-                    final unitPrice = (item['unit_price'] as num).toDouble();
+                    final mods = (item['modifiers_snapshot'] ?? item['modifiers']) as List? ?? [];
+                    final combos = (item['combo_components_snapshot'] ?? item['combo_components']) as List? ?? [];
+                    final qty = (item['quantity'] as num?)?.toInt() ?? 1;
+                    final unitPrice = (item['unit_price'] as num?)?.toDouble() ?? 0.0;
+                    final lineTotal = (item['line_total'] as num?)?.toDouble() ?? (unitPrice * qty);
+                    final lineDiscount = (item['discount_amount'] as num?)?.toDouble() ?? 0.0;
+                    final notes = (item['notes'] ?? '').toString();
+                    final meta = item['metadata'] is Map ? Map<String, dynamic>.from(item['metadata'] as Map) : <String, dynamic>{};
+                    final appliedCoupon = meta['applied_coupon_code']?.toString() ?? '';
 
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3074,26 +3399,60 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                           children: [
                             Expanded(
                               child: Text(
-                                item['name'] ?? '',
+                                (item['menu_item_name'] ?? item['name'] ?? '').toString(),
                                 style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13, color: textMain),
                               ),
                             ),
                             Text(
-                              '${unitPrice.toStringAsFixed(2)} SAR',
+                              '${lineTotal.toStringAsFixed(2)} SAR',
                               style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 13, color: textMain),
                             ),
                           ],
                         ),
                         Text(
-                          '${unitPrice.toStringAsFixed(2)} SAR / ea',
+                          '${unitPrice.toStringAsFixed(2)} SAR × $qty',
                           style: GoogleFonts.inter(fontSize: 11, color: textMuted),
                         ),
+                        if (combos.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          ...combos.map((c) {
+                            final g = (c['group_name'] ?? '').toString();
+                            final cn = (c['component_name'] ?? '').toString();
+                            final pa = (c['price_adjustment'] as num?)?.toDouble() ?? 0.0;
+                            return Text(
+                              '• ${g.isNotEmpty ? "$g: " : ""}$cn${pa > 0 ? " (+${pa.toStringAsFixed(2)})" : ""}',
+                              style: GoogleFonts.inter(fontSize: 10.5, color: indigoAccent, fontWeight: FontWeight.w600),
+                            );
+                          }),
+                        ],
                         if (mods.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          ...mods.map((m) => Text(
-                                '+ ${m['name']} (${(m['price'] as num).toStringAsFixed(2)} SAR)',
-                                style: GoogleFonts.inter(fontSize: 11, color: amberOrange, fontWeight: FontWeight.w600),
-                              )),
+                          const SizedBox(height: 3),
+                          ...mods.map((m) {
+                            final mn = (m['modifier_name'] ?? m['name'] ?? '').toString();
+                            final mp = (m['price_adjustment'] ?? m['price'] as num?)?.toDouble() ?? 0.0;
+                            return Text(
+                              '+ $mn (${mp.toStringAsFixed(2)} SAR)',
+                              style: GoogleFonts.inter(fontSize: 10.5, color: amberOrange, fontWeight: FontWeight.w600),
+                            );
+                          }),
+                        ],
+                        if (notes.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Note: $notes',
+                            style: GoogleFonts.inter(fontSize: 10.5, color: textMuted, fontStyle: FontStyle.italic),
+                          ),
+                        ],
+                        if (lineDiscount > 0) ...[
+                          const SizedBox(height: 3),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(color: emeraldBg, borderRadius: BorderRadius.circular(4)),
+                            child: Text(
+                              '${appliedCoupon.isNotEmpty ? appliedCoupon : "Discount"}: -${lineDiscount.toStringAsFixed(2)} SAR',
+                              style: GoogleFonts.inter(fontSize: 10, color: emeraldGreen, fontWeight: FontWeight.w700),
+                            ),
+                          ),
                         ],
                         const SizedBox(height: 6),
                         Row(
@@ -3109,7 +3468,6 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                                 ],
                               ),
                             ),
-                            // Qty Control
                             Container(
                               decoration: BoxDecoration(
                                 color: const Color(0xFFF1F5F9),
@@ -3146,9 +3504,94 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                 ),
         ),
 
-        // Summary Calculations & 2 Buttons (Screenshot 3)
+        // Coupon Code Input Bar (Message #1: PIZZA20 etc.)
+        if (_activeOrderIdForAddItems == null && _cartItems.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: borderSubtle)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_appliedCouponCode.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: emeraldBg,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: emeraldGreen.withValues(alpha: 0.4)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.local_offer_rounded, size: 14, color: emeraldGreen),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Coupon: $_appliedCouponCode',
+                              style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700, color: emeraldGreen),
+                            ),
+                          ],
+                        ),
+                        InkWell(
+                          onTap: _removeCouponCode,
+                          child: const Icon(Icons.close, size: 16, color: emeraldGreen),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _couponController,
+                          textCapitalization: TextCapitalization.characters,
+                          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: textMain),
+                          decoration: InputDecoration(
+                            hintText: 'Coupon code (e.g. PIZZA20)',
+                            hintStyle: GoogleFonts.inter(fontSize: 11.5, color: textMuted),
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            filled: true,
+                            fillColor: const Color(0xFFF8FAFC),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: borderSubtle)),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: borderSubtle)),
+                          ),
+                          onSubmitted: _applyCouponCode,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: darkPill,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          elevation: 0,
+                        ),
+                        onPressed: () => _applyCouponCode(_couponController.text),
+                        child: Text('Apply', style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                if (_couponError != null && _couponError!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(_couponError!, style: GoogleFonts.inter(fontSize: 10.5, color: roseRed, fontWeight: FontWeight.w600)),
+                  ),
+              ],
+            ),
+          ),
+
+        // Summary Calculations & Action Buttons
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           decoration: const BoxDecoration(
             color: Color(0xFFF8FAFC),
             border: Border(top: BorderSide(color: borderSubtle)),
@@ -3162,14 +3605,29 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                   Text('$subtotal SAR', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: textMain)),
                 ],
               ),
-              const SizedBox(height: 4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('VAT (15%)', style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
-                  Text('$vat SAR', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: textMain)),
-                ],
-              ),
+              if (discountVal > 0) ...[
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      _appliedCouponCode.isNotEmpty ? 'Discount ($_appliedCouponCode)' : 'Discount',
+                      style: GoogleFonts.inter(fontSize: 12, color: emeraldGreen, fontWeight: FontWeight.w600),
+                    ),
+                    Text('-$discountStr SAR', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: emeraldGreen)),
+                  ],
+                ),
+              ],
+              if (vatVal > 0) ...[
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Tax / VAT', style: GoogleFonts.inter(fontSize: 12, color: textMuted)),
+                    Text('$vat SAR', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: textMain)),
+                  ],
+                ),
+              ],
               const SizedBox(height: 6),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -3180,10 +3638,8 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Two Buttons from Screenshot 3: [Send to Kitchen] & [Pay & Settle]
               Row(
                 children: [
-                  // Button 1: Send to Kitchen
                   Expanded(
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
@@ -3194,27 +3650,30 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                         elevation: 0,
                       ),
                       icon: const Icon(Icons.check_circle_outline, size: 16),
-                      label: const Text('Sent to Kitchen', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      label: Text(
+                        _activeOrderIdForAddItems != null ? 'Add to Order' : 'Send to Kitchen',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                      ),
                       onPressed: _cartItems.isEmpty ? null : _sendOrderToKitchen,
                     ),
                   ),
-                  const SizedBox(width: 8),
-
-                  // Button 2: Pay & Settle
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: darkPill,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        elevation: 0,
+                  if (_activeOrderIdForAddItems == null) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: darkPill,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          elevation: 0,
+                        ),
+                        icon: const Icon(Icons.payment, size: 16),
+                        label: const Text('Pay & Settle', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        onPressed: _cartItems.isEmpty ? null : () => setState(() => _currentView = 'checkout'),
                       ),
-                      icon: const Icon(Icons.payment, size: 16),
-                      label: const Text('Pay & Settle', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                      onPressed: _cartItems.isEmpty ? null : () => setState(() => _currentView = 'checkout'),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ],
@@ -3225,7 +3684,7 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
   }
 
   // =========================================================================
-  // VIEW 3: CHECKOUT SCREEN (Screenshot 4)
+  // VIEW 3: CHECKOUT SCREEN
   // =========================================================================
 
   Widget _buildCheckoutView() {
@@ -3235,44 +3694,120 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
       paymentMethods: _storePaymentMethods,
       selectedCustomer: _selectedCustomer,
       storeId: widget.storeId,
+      posTerminalId: widget.posTerminalId,
+      userId: widget.userId,
       tableId: _selectedTable?['id'],
       orderSource: _orderSource,
-      onBack: () => setState(() => _currentView = 'menu'),
+      activeCartId: _activeCartId,
+      appliedCouponCode: _appliedCouponCode,
+      appliedDiscountCode: _appliedDiscountCode,
+      onBack: () => setState(() => _currentView = _calculatedOrder['order_id'] != null ? 'tables' : 'menu'),
       onOrderCompleted: () {
-        _clearCart();
+        _couponController.clear();
+        setState(() {
+          _cartItems.clear();
+          _activeCartId = null;
+          _appliedCouponCode = '';
+          _appliedDiscountCode = '';
+          _couponError = null;
+          _activeOrderIdForAddItems = null;
+          _activeOrderNumberForAddItems = null;
+          _selectedTable = null;
+          _calculatedOrder = {
+            'subtotal': '0.00',
+            'discount_amount': '0.00',
+            'discount_label': '',
+            'tax_rate': '0',
+            'tax_amount': '0.00',
+            'total_amount': '0.00',
+            'item_count': 0,
+          };
+          _currentView = 'tables';
+        });
         _fetchTables();
         _fetchBills();
         _fetchKdsOrders();
         _fetchDrawerBalance();
-        setState(() => _currentView = 'tables');
       },
     );
   }
 
   // =========================================================================
-  // VIEW 4: KITCHEN DISPLAY SYSTEM (KDS)
+  // VIEW 4: KITCHEN DISPLAY SYSTEM (KDS - Decoupled Kitchen Lifecycle)
   // =========================================================================
 
-  // =========================================================================
-  // VIEW 4: KITCHEN DISPLAY SYSTEM (KDS)
-  // =========================================================================
+  String? _nextKdsStatus(String currentStatus) {
+    switch (currentStatus.toLowerCase()) {
+      case 'pending':
+      case 'confirmed':
+        return 'preparing';
+      case 'preparing':
+      case 'in_preparation':
+        return 'ready';
+      case 'ready':
+      case 'ready_to_serve':
+        return 'served';
+      case 'served':
+        return 'completed';
+      default:
+        return null;
+    }
+  }
+
+  String _nextKdsActionLabel(String currentStatus) {
+    switch (currentStatus.toLowerCase()) {
+      case 'pending':
+      case 'confirmed':
+        return 'Start Preparing';
+      case 'preparing':
+      case 'in_preparation':
+        return 'Mark Ready';
+      case 'ready':
+      case 'ready_to_serve':
+        return 'Deliver (Served)';
+      case 'served':
+        return 'Complete Order';
+      default:
+        return 'Completed';
+    }
+  }
+
+  String _nextKdsReason(String nextStatus) {
+    switch (nextStatus) {
+      case 'preparing':
+        return 'kitchen_started';
+      case 'ready':
+        return 'food_ready';
+      case 'served':
+        return 'food_delivered';
+      case 'completed':
+        return 'order_completed';
+      default:
+        return 'kds_advance';
+    }
+  }
 
   Widget _buildKdsView() {
-    final pendingCount = _kdsOrders.where((o) => (o['status'] ?? '').toString().toLowerCase() == 'pending').length;
-    final inPrepCount = _kdsOrders.where((o) {
-      final s = (o['status'] ?? '').toString().toLowerCase();
-      return s == 'in_preparation' || s == 'preparing';
-    }).length;
-    final completedCount = _kdsOrders.where((o) {
-      final s = (o['status'] ?? '').toString().toLowerCase();
-      return s == 'completed' || s == 'ready_to_serve' || s == 'ready';
-    }).length;
+    String normStatus(Map<String, dynamic> o) {
+      final s = (o['status'] ?? 'pending').toString().toLowerCase();
+      if (s == 'in_preparation') return 'preparing';
+      if (s == 'ready_to_serve') return 'ready';
+      return s;
+    }
+
+    final pendingCount = _kdsOrders.where((o) => normStatus(o) == 'pending' || normStatus(o) == 'confirmed').length;
+    final prepCount = _kdsOrders.where((o) => normStatus(o) == 'preparing').length;
+    final readyCount = _kdsOrders.where((o) => normStatus(o) == 'ready').length;
+    final servedCount = _kdsOrders.where((o) => normStatus(o) == 'served').length;
+    final completedCount = _kdsOrders.where((o) => normStatus(o) == 'completed').length;
 
     final filteredOrders = _kdsOrders.where((kds) {
-      final s = (kds['status'] ?? '').toString().toLowerCase();
-      if (_kdsFilter == 'Pending') return s == 'pending';
-      if (_kdsFilter == 'In Preparation') return s == 'in_preparation' || s == 'preparing';
-      if (_kdsFilter == 'Completed') return s == 'completed' || s == 'ready_to_serve' || s == 'ready';
+      final s = normStatus(kds);
+      if (_kdsFilter == 'Pending') return s == 'pending' || s == 'confirmed';
+      if (_kdsFilter == 'Preparing') return s == 'preparing';
+      if (_kdsFilter == 'Ready') return s == 'ready';
+      if (_kdsFilter == 'Served') return s == 'served';
+      if (_kdsFilter == 'Completed') return s == 'completed';
       return true;
     }).toList();
 
@@ -3281,7 +3816,6 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Filter Tabs Bar & Refresh Button (No duplicate back button or title)
           Row(
             children: [
               Expanded(
@@ -3293,7 +3827,11 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                       const SizedBox(width: 8),
                       _buildFilterPill('Pending', _kdsFilter == 'Pending', pendingCount, () => setState(() => _kdsFilter = 'Pending'), color: amberOrange),
                       const SizedBox(width: 8),
-                      _buildFilterPill('In Prep', _kdsFilter == 'In Preparation', inPrepCount, () => setState(() => _kdsFilter = 'In Preparation'), color: primarySky),
+                      _buildFilterPill('Preparing', _kdsFilter == 'Preparing', prepCount, () => setState(() => _kdsFilter = 'Preparing'), color: primarySky),
+                      const SizedBox(width: 8),
+                      _buildFilterPill('Ready', _kdsFilter == 'Ready', readyCount, () => setState(() => _kdsFilter = 'Ready'), color: indigoAccent),
+                      const SizedBox(width: 8),
+                      _buildFilterPill('Served', _kdsFilter == 'Served', servedCount, () => setState(() => _kdsFilter = 'Served'), color: primaryTeal),
                       const SizedBox(width: 8),
                       _buildFilterPill('Completed', _kdsFilter == 'Completed', completedCount, () => setState(() => _kdsFilter = 'Completed'), color: emeraldGreen),
                     ],
@@ -3330,16 +3868,16 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                     : LayoutBuilder(
                         builder: (ctx, constraints) {
                           int crossAxisCount = 1;
-                          double childAspectRatio = 1.15;
-                          if (constraints.maxWidth > 1000) {
+                          double childAspectRatio = 0.96;
+                          if (constraints.maxWidth > 1050) {
                             crossAxisCount = 3;
-                            childAspectRatio = 1.05;
-                          } else if (constraints.maxWidth > 600) {
+                            childAspectRatio = 0.92;
+                          } else if (constraints.maxWidth > 620) {
                             crossAxisCount = 2;
-                            childAspectRatio = 1.05;
+                            childAspectRatio = 0.95;
                           } else {
                             crossAxisCount = 1;
-                            childAspectRatio = 1.18;
+                            childAspectRatio = 1.02;
                           }
 
                           return GridView.builder(
@@ -3354,39 +3892,26 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                               final kds = filteredOrders[idx];
                               final orderNum = kds['order_number']?.toString() ?? '';
                               final items = (kds['items'] as List? ?? []);
-                              final rawStatus = (kds['status'] ?? 'pending').toString().toLowerCase();
+                              final rawStatus = normStatus(kds);
+                              final payStatus = (kds['payment_status'] ?? 'unpaid').toString().toLowerCase();
+                              final isPaid = payStatus == 'paid';
                               final orderId = (kds['order_id'] ?? kds['id'] as num?)?.toInt();
-                              final isTakeaway = kds['order_source'] == 'takeaway';
+                              final isTakeaway = kds['order_source'] == 'takeaway' || kds['order_type'] == 'takeaway';
                               final tableNum = kds['table_number']?.toString();
+                              final nextStatus = _nextKdsStatus(rawStatus);
 
-                              final isPending = rawStatus == 'pending';
-                              final isInPrep = rawStatus == 'in_preparation' || rawStatus == 'preparing';
-                              final isCompleted = rawStatus == 'completed' || rawStatus == 'ready_to_serve' || rawStatus == 'ready';
-
-                              Color statusColor = amberOrange;
-                              Color statusBgColor = amberBg;
-                              String statusLabel = 'PENDING';
-
-                              if (isInPrep) {
-                                statusColor = primarySky;
-                                statusBgColor = const Color(0xFFE0F2FE);
-                                statusLabel = 'IN PREP';
-                              } else if (isCompleted) {
-                                statusColor = emeraldGreen;
-                                statusBgColor = emeraldBg;
-                                statusLabel = 'COMPLETED';
-                              }
+                              final statusColor = _kitchenStatusColor(rawStatus);
+                              final statusBgColor = _kitchenStatusBg(rawStatus);
+                              final statusLabel = _formatKitchenStatusLabel(rawStatus);
 
                               String elapsed = '';
                               if (kds['ordered_at'] != null) {
                                 try {
                                   final dt = DateTime.parse(kds['ordered_at'].toString());
                                   final diff = DateTime.now().difference(dt);
-                                  if (diff.inMinutes < 60) {
-                                    elapsed = '${diff.inMinutes}m ago';
-                                  } else {
-                                    elapsed = '${diff.inHours}h ${diff.inMinutes % 60}m ago';
-                                  }
+                                  elapsed = diff.inMinutes < 60
+                                      ? '${diff.inMinutes}m ago'
+                                      : '${diff.inHours}h ${diff.inMinutes % 60}m ago';
                                 } catch (_) {}
                               }
 
@@ -3396,122 +3921,118 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(color: borderSubtle),
                                   boxShadow: const [
-                                    BoxShadow(
-                                      color: Color(0x06000000),
-                                      blurRadius: 8,
-                                      offset: Offset(0, 2),
-                                    )
+                                    BoxShadow(color: Color(0x06000000), blurRadius: 8, offset: Offset(0, 2)),
                                   ],
                                 ),
                                 padding: const EdgeInsets.all(14),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    // Header: Order Number, Tag, Status Pill
+                                    // Header: Order Number + Kitchen Status + Payment Status (Decoupled!)
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              orderNum,
-                                              style: GoogleFonts.inter(
-                                                fontWeight: FontWeight.w800,
-                                                fontSize: 14,
-                                                color: textMain,
-                                              ),
-                                            ),
-                                            if (isTakeaway) ...[
-                                              const SizedBox(width: 6),
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                                decoration: BoxDecoration(
-                                                  color: const Color(0xFFF1F5F9),
-                                                  borderRadius: BorderRadius.circular(4),
-                                                ),
-                                                child: Text(
-                                                  'TAKEAWAY',
-                                                  style: GoogleFonts.inter(fontSize: 8.5, fontWeight: FontWeight.bold, color: textMuted),
-                                                ),
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: statusBgColor,
-                                            borderRadius: BorderRadius.circular(6),
+                                        Expanded(
+                                          child: Text(
+                                            orderNum,
+                                            style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 13.5, color: textMain),
+                                            overflow: TextOverflow.ellipsis,
                                           ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                          decoration: BoxDecoration(color: statusBgColor, borderRadius: BorderRadius.circular(6)),
                                           child: Text(
                                             statusLabel,
-                                            style: GoogleFonts.inter(
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.bold,
-                                              color: statusColor,
-                                            ),
+                                            style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w800, color: statusColor),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                          decoration: BoxDecoration(color: isPaid ? emeraldBg : amberBg, borderRadius: BorderRadius.circular(6)),
+                                          child: Text(
+                                            isPaid ? 'PAID' : 'UNPAID',
+                                            style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w800, color: isPaid ? emeraldGreen : amberOrange),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 3),
+                                    const SizedBox(height: 4),
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
-                                          tableNum != null && tableNum.isNotEmpty ? 'Table $tableNum' : (isTakeaway ? 'Takeaway' : 'Pickup'),
+                                          tableNum != null && tableNum.isNotEmpty ? 'Table $tableNum' : (isTakeaway ? 'Takeaway' : 'Counter'),
                                           style: GoogleFonts.inter(fontSize: 11, color: textMuted, fontWeight: FontWeight.w600),
                                         ),
                                         if (elapsed.isNotEmpty)
-                                          Text(
-                                            elapsed,
-                                            style: GoogleFonts.inter(fontSize: 10.5, color: textMuted),
-                                          ),
+                                          Text(elapsed, style: GoogleFonts.inter(fontSize: 10.5, color: textMuted)),
                                       ],
                                     ),
                                     const Divider(height: 14, color: borderSubtle),
 
-                                    // Items List
+                                    // Items List (including Combos, Modifiers & Kitchen Notes)
                                     Expanded(
                                       child: items.isEmpty
-                                          ? Center(
-                                              child: Text('No items listed', style: GoogleFonts.inter(fontSize: 11, color: textMuted)),
-                                            )
+                                          ? Center(child: Text('No items listed', style: GoogleFonts.inter(fontSize: 11, color: textMuted)))
                                           : ListView.builder(
                                               physics: const ClampingScrollPhysics(),
                                               itemCount: items.length,
                                               itemBuilder: (iCtx, iIdx) {
-                                                final itm = items[iIdx];
-                                                final q = itm['quantity'] ?? 1;
-                                                final name = itm['name'] ?? itm['item_name'] ?? 'Item';
+                                                final itm = items[iIdx] as Map;
+                                                final q = (itm['quantity'] as num?)?.toInt() ?? 1;
+                                                final name = (itm['menu_item_name'] ?? itm['name'] ?? itm['item_name'] ?? 'Item').toString();
+                                                final combos = (itm['combo_components_snapshot'] as List? ?? []);
+                                                final mods = (itm['modifiers_snapshot'] as List? ?? []);
+                                                final note = (itm['notes'] ?? '').toString();
                                                 return Padding(
-                                                  padding: const EdgeInsets.only(bottom: 4),
-                                                  child: Row(
+                                                  padding: const EdgeInsets.only(bottom: 6),
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
                                                     children: [
-                                                      Container(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                                        decoration: BoxDecoration(
-                                                          color: darkPill,
-                                                          borderRadius: BorderRadius.circular(4),
-                                                        ),
-                                                        child: Text(
-                                                          '${q}x',
-                                                          style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.bold, color: Colors.white),
-                                                        ),
-                                                      ),
-                                                      const SizedBox(width: 6),
-                                                      Expanded(
-                                                        child: Text(
-                                                          name,
-                                                          style: GoogleFonts.inter(
-                                                            fontSize: 11.5,
-                                                            color: textMain,
-                                                            fontWeight: FontWeight.w600,
+                                                      Row(
+                                                        children: [
+                                                          Container(
+                                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                                            decoration: BoxDecoration(color: darkPill, borderRadius: BorderRadius.circular(4)),
+                                                            child: Text('${q}x', style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.bold, color: Colors.white)),
                                                           ),
-                                                          overflow: TextOverflow.ellipsis,
-                                                        ),
+                                                          const SizedBox(width: 6),
+                                                          Expanded(
+                                                            child: Text(
+                                                              name,
+                                                              style: GoogleFonts.inter(fontSize: 11.5, color: textMain, fontWeight: FontWeight.w700),
+                                                              overflow: TextOverflow.ellipsis,
+                                                            ),
+                                                          ),
+                                                        ],
                                                       ),
+                                                      if (combos.isNotEmpty)
+                                                        Padding(
+                                                          padding: const EdgeInsets.only(left: 26, top: 2),
+                                                          child: Text(
+                                                            combos.map((c) => '${c['component_name'] ?? ''}').join(' • '),
+                                                            style: GoogleFonts.inter(fontSize: 10, color: indigoAccent, fontWeight: FontWeight.w600),
+                                                          ),
+                                                        ),
+                                                      if (mods.isNotEmpty)
+                                                        Padding(
+                                                          padding: const EdgeInsets.only(left: 26, top: 1),
+                                                          child: Text(
+                                                            mods.map((m) => '+ ${m['modifier_name'] ?? m['name'] ?? ''}').join(', '),
+                                                            style: GoogleFonts.inter(fontSize: 10, color: amberOrange, fontWeight: FontWeight.w600),
+                                                          ),
+                                                        ),
+                                                      if (note.isNotEmpty)
+                                                        Padding(
+                                                          padding: const EdgeInsets.only(left: 26, top: 1),
+                                                          child: Text(
+                                                            'Note: $note',
+                                                            style: GoogleFonts.inter(fontSize: 10, color: textMuted, fontStyle: FontStyle.italic),
+                                                          ),
+                                                        ),
                                                     ],
                                                   ),
                                                 );
@@ -3521,53 +4042,61 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
 
                                     const SizedBox(height: 8),
 
-                                    // Interactive Status Switcher (Pending / In Prep / Complete)
-                                    Container(
-                                      padding: const EdgeInsets.all(2.5),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF1F5F9),
-                                        borderRadius: BorderRadius.circular(9),
-                                        border: Border.all(color: borderSubtle),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          _buildStatusSegmentButton(
-                                            label: 'Pending',
-                                            icon: Icons.hourglass_top_rounded,
-                                            isActive: isPending,
-                                            activeColor: amberOrange,
-                                            onTap: () {
-                                              if (orderId != null) {
-                                                _updateKdsOrderStatus(orderId, 'pending', orderNum);
-                                              }
-                                            },
+                                    // KDS Advance Action Button (Message #2: preparing -> ready -> served -> completed) + optional Pay Bill
+                                    Row(
+                                      children: [
+                                        if (nextStatus != null)
+                                          Expanded(
+                                            flex: 3,
+                                            child: ElevatedButton.icon(
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: _kitchenStatusColor(nextStatus),
+                                                foregroundColor: Colors.white,
+                                                padding: const EdgeInsets.symmetric(vertical: 9),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                                                elevation: 0,
+                                              ),
+                                              icon: const Icon(Icons.fast_forward_rounded, size: 14),
+                                              label: Text(
+                                                _nextKdsActionLabel(rawStatus),
+                                                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold),
+                                              ),
+                                              onPressed: orderId == null
+                                                  ? null
+                                                  : () => _updateKdsOrderStatus(
+                                                        orderId,
+                                                        nextStatus,
+                                                        orderNum,
+                                                        reason: _nextKdsReason(nextStatus),
+                                                        notes: tableNum != null ? 'Delivered/Updated for Table $tableNum' : 'KDS advance to $nextStatus',
+                                                      ),
+                                            ),
+                                          )
+                                        else
+                                          Expanded(
+                                            flex: 3,
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(vertical: 9),
+                                              alignment: Alignment.center,
+                                              decoration: BoxDecoration(color: emeraldBg, borderRadius: BorderRadius.circular(9)),
+                                              child: Text('KITCHEN COMPLETE', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w800, color: emeraldGreen)),
+                                            ),
                                           ),
-                                          const SizedBox(width: 3),
-                                          _buildStatusSegmentButton(
-                                            label: 'In Prep',
-                                            icon: Icons.outdoor_grill_rounded,
-                                            isActive: isInPrep,
-                                            activeColor: primarySky,
-                                            onTap: () {
-                                              if (orderId != null) {
-                                                _updateKdsOrderStatus(orderId, 'in_preparation', orderNum);
-                                              }
-                                            },
-                                          ),
-                                          const SizedBox(width: 3),
-                                          _buildStatusSegmentButton(
-                                            label: 'Complete',
-                                            icon: Icons.check_circle_rounded,
-                                            isActive: isCompleted,
-                                            activeColor: emeraldGreen,
-                                            onTap: () {
-                                              if (orderId != null) {
-                                                _updateKdsOrderStatus(orderId, 'completed', orderNum);
-                                              }
-                                            },
+                                        if (!isPaid && orderId != null) ...[
+                                          const SizedBox(width: 6),
+                                          OutlinedButton(
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: darkPill,
+                                              side: const BorderSide(color: borderSubtle),
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                                              minimumSize: Size.zero,
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                                            ),
+                                            onPressed: () => _openOrderSettlement(orderId),
+                                            child: Text('Pay', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800)),
                                           ),
                                         ],
-                                      ),
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -3583,24 +4112,23 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
   }
 
   // =========================================================================
-  // VIEW 5: BILLS HISTORY
+  // VIEW 5: BILLS HISTORY (Strictly uses payment_status, decoupled from KDS)
   // =========================================================================
 
   Widget _buildBillsView() {
-    final pendingCount = _bills.where((b) {
-      final s = (b['status'] ?? '').toString().toLowerCase();
-      return s != 'completed' && s != 'paid';
-    }).length;
-    final paidCount = _bills.where((b) {
-      final s = (b['status'] ?? '').toString().toLowerCase();
-      return s == 'completed' || s == 'paid';
-    }).length;
+    bool isBillPaid(Map<String, dynamic> b) {
+      final ps = (b['payment_status'] ?? '').toString().toLowerCase();
+      if (ps.isNotEmpty) return ps == 'paid';
+      return (b['status'] ?? '').toString().toLowerCase() == 'paid';
+    }
+
+    final unpaidCount = _bills.where((b) => !isBillPaid(b)).length;
+    final paidCount = _bills.where((b) => isBillPaid(b)).length;
 
     final filteredBills = _bills.where((bill) {
-      final s = (bill['status'] ?? '').toString().toLowerCase();
-      final isPaid = s == 'completed' || s == 'paid';
-      if (_billsFilter == 'Pending') return !isPaid;
-      if (_billsFilter == 'Paid') return isPaid;
+      final paid = isBillPaid(bill);
+      if (_billsFilter == 'Unpaid' || _billsFilter == 'Pending') return !paid;
+      if (_billsFilter == 'Paid') return paid;
       return true;
     }).toList();
 
@@ -3609,7 +4137,6 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Filter Bar & Refresh Button (No duplicate back button or title)
           Row(
             children: [
               Expanded(
@@ -3619,7 +4146,7 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                     children: [
                       _buildFilterPill('All', _billsFilter == 'All', _bills.length, () => setState(() => _billsFilter = 'All')),
                       const SizedBox(width: 8),
-                      _buildFilterPill('Pending', _billsFilter == 'Pending', pendingCount, () => setState(() => _billsFilter = 'Pending'), color: amberOrange),
+                      _buildFilterPill('Unpaid', _billsFilter == 'Unpaid' || _billsFilter == 'Pending', unpaidCount, () => setState(() => _billsFilter = 'Unpaid'), color: amberOrange),
                       const SizedBox(width: 8),
                       _buildFilterPill('Paid', _billsFilter == 'Paid', paidCount, () => setState(() => _billsFilter = 'Paid'), color: emeraldGreen),
                     ],
@@ -3658,11 +4185,13 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
                         itemBuilder: (ctx, idx) {
                           final bill = filteredBills[idx];
-                          final s = (bill['status'] ?? '').toString().toLowerCase();
-                          final isPaid = s == 'completed' || s == 'paid';
+                          final paid = isBillPaid(bill);
+                          final kitchenStatus = (bill['status'] ?? 'pending').toString().toLowerCase();
+                          final orderId = (bill['id'] as num?)?.toInt();
                           final orderNum = bill['order_number']?.toString() ?? 'RO-';
                           final tableInfo = bill['table_number'] != null ? 'Table ${bill['table_number']}' : 'Takeaway';
-                          final totalAmt = bill['total_amount']?.toString() ?? '0.00';
+                          final totalAmt = ((bill['total_amount'] as num?)?.toDouble() ?? double.tryParse(bill['total_amount']?.toString() ?? '0') ?? 0.0).toStringAsFixed(2);
+                          final coupon = (bill['coupon_code'] ?? '').toString();
 
                           String orderedAt = bill['ordered_at']?.toString() ?? '';
                           if (orderedAt.contains('T')) {
@@ -3672,67 +4201,415 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
                             } catch (_) {}
                           }
 
-                          return Container(
-                            decoration: BoxDecoration(
-                              color: cardBg,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: borderSubtle),
-                            ),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: orderId == null ? null : () => _showOrderDetailSheet(orderId),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: cardBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: borderSubtle),
+                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          orderNum,
+                                          style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 13, color: textMain),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '$tableInfo${orderedAt.isNotEmpty ? " • $orderedAt" : ""}${coupon.isNotEmpty ? " • 🏷 $coupon" : ""}',
+                                          style: GoogleFonts.inter(fontSize: 11, color: textMuted),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text(
-                                        orderNum,
-                                        style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 13, color: textMain),
-                                        overflow: TextOverflow.ellipsis,
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: _kitchenStatusBg(kitchenStatus),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          _formatKitchenStatusLabel(kitchenStatus),
+                                          style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.bold, color: _kitchenStatusColor(kitchenStatus)),
+                                        ),
                                       ),
-                                      const SizedBox(height: 2),
+                                      const SizedBox(width: 5),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: paid ? emeraldBg : amberBg,
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          paid ? 'PAID' : 'UNPAID',
+                                          style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.bold, color: paid ? emeraldGreen : amberOrange),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
                                       Text(
-                                        '$tableInfo${orderedAt.isNotEmpty ? " • $orderedAt" : ""}',
-                                        style: GoogleFonts.inter(fontSize: 11, color: textMuted),
-                                        overflow: TextOverflow.ellipsis,
+                                        'SAR $totalAmt',
+                                        style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 13, color: textMain),
                                       ),
                                     ],
                                   ),
-                                ),
-                                const SizedBox(width: 8),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: isPaid ? emeraldBg : amberBg,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        isPaid ? 'PAID' : 'PENDING',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                          color: isPaid ? emeraldGreen : amberOrange,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      'SAR $totalAmt',
-                                      style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 13, color: textMain),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           );
                         },
                       ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Displays complete order details, combo snapshots, coupon discounts, kitchen history,
+  /// and populated POS transaction lines (Message #1, #2, #3) strictly via offline Go handlers.
+  void _showOrderDetailSheet(int orderId) {
+    final orderResp = NembusBridge().callHandler(
+      handler: 'restaurant',
+      action: 'getOrder',
+      payload: {'order_id': orderId},
+    );
+    if (orderResp['success'] != true || orderResp['data'] is! Map) return;
+
+    final data = Map<String, dynamic>.from(orderResp['data'] as Map);
+    final order = Map<String, dynamic>.from(data['order'] as Map? ?? {});
+    final items = (data['items'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+    final histResp = NembusBridge().callHandler(
+      handler: 'restaurant',
+      action: 'getOrderStatusHistory',
+      payload: {'order_id': orderId},
+    );
+    final history = (histResp['success'] == true && histResp['data'] is List)
+        ? (histResp['data'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList()
+        : <Map<String, dynamic>>[];
+
+    final posTxnId = (order['pos_transaction_id'] as num?)?.toInt();
+    List<Map<String, dynamic>> txnFullLines = [];
+    if (posTxnId != null && posTxnId > 0) {
+      final txnResp = NembusBridge().callHandler(
+        handler: 'pos',
+        action: 'getTransactionFull',
+        payload: {'id': posTxnId},
+      );
+      if (txnResp['success'] == true && txnResp['data'] is List) {
+        txnFullLines = (txnResp['data'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+    }
+
+    final isPaid = (order['payment_status'] ?? 'unpaid').toString().toLowerCase() == 'paid';
+    final kitchenStatus = (order['status'] ?? 'pending').toString().toLowerCase();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        height: MediaQuery.of(context).size.height * 0.82,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(order['order_number']?.toString() ?? 'Order #$orderId', style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w800, color: textMain)),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                            decoration: BoxDecoration(color: _kitchenStatusBg(kitchenStatus), borderRadius: BorderRadius.circular(6)),
+                            child: Text(_formatKitchenStatusLabel(kitchenStatus), style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w800, color: _kitchenStatusColor(kitchenStatus))),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                            decoration: BoxDecoration(color: isPaid ? emeraldBg : amberBg, borderRadius: BorderRadius.circular(6)),
+                            child: Text(isPaid ? 'PAID' : 'UNPAID', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w800, color: isPaid ? emeraldGreen : amberOrange)),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+              ],
+            ),
+            const Divider(height: 20, color: borderSubtle),
+            Expanded(
+              child: ListView(
+                children: [
+                  Text('ORDER ITEMS (${items.length})', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, color: textMuted)),
+                  const SizedBox(height: 8),
+                  ...items.map((it) {
+                    final name = (it['menu_item_name'] ?? it['name'] ?? 'Item').toString();
+                    final qty = (it['quantity'] as num?)?.toInt() ?? 1;
+                    final lineTot = (it['line_total'] as num?)?.toDouble() ?? 0.0;
+                    final disc = (it['discount_amount'] as num?)?.toDouble() ?? 0.0;
+                    final combos = (it['combo_components_snapshot'] as List? ?? []);
+                    final mods = (it['modifiers_snapshot'] as List? ?? []);
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10), border: Border.all(color: borderSubtle)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(child: Text('${qty}x $name', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13, color: textMain))),
+                              Text('SAR ${lineTot.toStringAsFixed(2)}', style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 13, color: textMain)),
+                            ],
+                          ),
+                          if (combos.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(combos.map((c) => '${c['group_name']}: ${c['component_name']}').join(' • '), style: GoogleFonts.inter(fontSize: 11, color: indigoAccent)),
+                            ),
+                          if (mods.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(mods.map((m) => '+ ${m['modifier_name'] ?? m['name']}').join(', '), style: GoogleFonts.inter(fontSize: 11, color: amberOrange)),
+                            ),
+                          if (disc > 0)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text('Discount: -SAR ${disc.toStringAsFixed(2)}', style: GoogleFonts.inter(fontSize: 11, color: emeraldGreen, fontWeight: FontWeight.w600)),
+                            ),
+                        ],
+                      ),
+                    );
+                  }),
+                  if (txnFullLines.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text('POS TRANSACTION #$posTxnId LINES (${txnFullLines.length})', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, color: textMuted)),
+                    const SizedBox(height: 6),
+                    ...txnFullLines.map((ln) => Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '#${ln['line_number']} ${ln['product_name']} × ${ln['quantity']}',
+                                  style: GoogleFonts.inter(fontSize: 12, color: textMain, fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                              Text('SAR ${((ln['line_total'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(2)}', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        )),
+                  ],
+                  if (history.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Text('KITCHEN STATUS HISTORY', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, color: textMuted)),
+                    const SizedBox(height: 6),
+                    ...history.map((h) => Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            '• ${h['from_status'] ?? 'new'} → ${h['to_status']}${h['reason'] != null && h['reason'].toString().isNotEmpty ? " (${h['reason']})" : ""}',
+                            style: GoogleFonts.inter(fontSize: 11.5, color: textMuted),
+                          ),
+                        )),
+                  ],
+                ],
+              ),
+            ),
+            const Divider(height: 16, color: borderSubtle),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Total', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w800, color: textMain)),
+                Text('SAR ${((order['total_amount'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(2)}', style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w900, color: textMain)),
+              ],
+            ),
+            if (!isPaid) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: darkPill,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  icon: const Icon(Icons.payment_rounded, size: 18),
+                  label: const Text('Pay & Settle Order', style: TextStyle(fontWeight: FontWeight.bold)),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _openOrderSettlement(orderId);
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Displays Cashier Session POS Transactions with populated restaurant line items
+  /// via offline Go handler (`pos` / `listTransactionsByCashierSession`, Message #3).
+  void _showSessionTransactionsSheet() {
+    final sessionId = SingletonClass().activeCashierSessionId ?? 1;
+    final cashierId = SingletonClass().activeCashierId ?? 1;
+    final resp = NembusBridge().callHandler(
+      handler: 'pos',
+      action: 'listTransactionsByCashierSession',
+      payload: {
+        'cashier_id': cashierId,
+        'cashier_session_id': sessionId,
+        'page': 1,
+        'limit': 50,
+      },
+    );
+
+    final List<Map<String, dynamic>> txns = [];
+    if (resp['success'] == true && resp['data'] is Map) {
+      final d = Map<String, dynamic>.from(resp['data'] as Map);
+      if (d['data'] is List) {
+        for (final t in d['data'] as List) {
+          txns.add(Map<String, dynamic>.from(t as Map));
+        }
+      }
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        height: MediaQuery.of(context).size.height * 0.78,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Session Transactions', style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w800, color: textMain)),
+                    Text('Session #$sessionId • ${txns.length} transaction(s)', style: GoogleFonts.inter(fontSize: 11.5, color: textMuted)),
+                  ],
+                ),
+                IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+              ],
+            ),
+            const Divider(height: 16, color: borderSubtle),
+            Expanded(
+              child: txns.isEmpty
+                  ? Center(child: Text('No transactions recorded in this session yet.', style: GoogleFonts.inter(color: textMuted)))
+                  : ListView.separated(
+                      itemCount: txns.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (tCtx, idx) {
+                        final txn = txns[idx];
+                        final lines = (txn['lines'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+                        final total = (txn['total_amount'] as num?)?.toDouble() ?? 0.0;
+                        return Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: borderSubtle)),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      txn['transaction_number']?.toString() ?? 'TXN',
+                                      style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 12.5, color: textMain),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  Text('SAR ${total.toStringAsFixed(2)}', style: GoogleFonts.inter(fontWeight: FontWeight.w900, fontSize: 13, color: emeraldGreen)),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${txn['transaction_type'] ?? 'restaurant_sale'} • ${lines.length} line item(s)',
+                                style: GoogleFonts.inter(fontSize: 10.5, color: textMuted, fontWeight: FontWeight.w600),
+                              ),
+                              if (lines.isNotEmpty) ...[
+                                const Divider(height: 12, color: borderSubtle),
+                                ...lines.map((ln) => Padding(
+                                      padding: const EdgeInsets.only(bottom: 3),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              '${ln['quantity']}x ${ln['product_name'] ?? 'Item'}',
+                                              style: GoogleFonts.inter(fontSize: 11.5, color: textMain, fontWeight: FontWeight.w600),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          Text(
+                                            'SAR ${((ln['line_total'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(2)}',
+                                            style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700, color: textMain),
+                                          ),
+                                        ],
+                                      ),
+                                    )),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -3782,55 +4659,10 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
     );
   }
 
-  Widget _buildStatusSegmentButton({
-    required String label,
-    required IconData icon,
-    required bool isActive,
-    required Color activeColor,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(7),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(
-            color: isActive ? activeColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(7),
-            boxShadow: isActive
-                ? [
-                    BoxShadow(
-                      color: activeColor.withValues(alpha: 0.25),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    )
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 12, color: isActive ? Colors.white : textMuted),
-              const SizedBox(width: 3),
-              Text(
-                label,
-                style: GoogleFonts.inter(
-                  fontSize: 10.5,
-                  fontWeight: isActive ? FontWeight.bold : FontWeight.w600,
-                  color: isActive ? Colors.white : textMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 // =========================================================================
-// CHECKOUT SCREEN COMPONENT (Exact replica of Screenshot 4)
+// CHECKOUT SCREEN COMPONENT (Decoupled Settlement & Offline Handler Flow)
 // =========================================================================
 
 class _CheckoutScreenWidget extends StatefulWidget {
@@ -3839,8 +4671,13 @@ class _CheckoutScreenWidget extends StatefulWidget {
   final List<Map<String, dynamic>> paymentMethods;
   final Map<String, dynamic> selectedCustomer;
   final int storeId;
+  final int posTerminalId;
+  final int userId;
   final int? tableId;
   final String orderSource;
+  final String? activeCartId;
+  final String appliedCouponCode;
+  final String appliedDiscountCode;
   final VoidCallback onBack;
   final VoidCallback onOrderCompleted;
 
@@ -3850,8 +4687,13 @@ class _CheckoutScreenWidget extends StatefulWidget {
     required this.paymentMethods,
     required this.selectedCustomer,
     required this.storeId,
+    required this.posTerminalId,
+    required this.userId,
     required this.tableId,
     required this.orderSource,
+    required this.activeCartId,
+    required this.appliedCouponCode,
+    required this.appliedDiscountCode,
     required this.onBack,
     required this.onOrderCompleted,
   });
@@ -3917,6 +4759,12 @@ class _CheckoutScreenWidgetState extends State<_CheckoutScreenWidget> {
     });
   }
 
+  /// Settles payment strictly through the offline Go bridge handler:
+  /// - Existing order -> `settleOrder` (POST /api/restaurant/orders/:id/settle):
+  ///   ONLY updates payment_status='paid', amount_paid, change_given, paid_at & creates
+  ///   pos_transactions + populated pos_transaction_lines; PRESERVES kitchen order.status!
+  /// - New direct cart -> `checkoutCart` (POST /api/restaurant/carts/:id/checkout):
+  ///   Creates order with status='pending' and payment_status='paid' + pos_transaction_lines!
   Future<void> _completeOrder() async {
     if (_isProcessing) return;
     setState(() => _isProcessing = true);
@@ -3927,225 +4775,98 @@ class _CheckoutScreenWidgetState extends State<_CheckoutScreenWidget> {
         _selectedMethod.toLowerCase().contains('pos');
     final amountPaid = isCardMethod ? _totalDue : _tendered;
 
-    final subtotal = double.tryParse(widget.calculatedOrder['subtotal']?.toString() ?? '') ??
-        widget.cartItems.fold<double>(0.0, (acc, item) {
-          final p = (item['unit_price'] as num?)?.toDouble() ?? (item['price'] as num?)?.toDouble() ?? 0.0;
-          final q = (item['quantity'] as num?)?.toInt() ?? 1;
-          final m = (item['modifiers_total'] as num?)?.toDouble() ?? 0.0;
-          return acc + (p + m) * q;
-        });
+    final subtotal = double.tryParse(widget.calculatedOrder['subtotal']?.toString() ?? '0') ?? 0.0;
     final discount = double.tryParse(widget.calculatedOrder['discount_amount']?.toString() ?? '0') ?? 0.0;
-    final tax = double.tryParse(widget.calculatedOrder['tax_amount']?.toString() ?? '') ??
-        (math.max(0.0, subtotal - discount) * 0.15);
-    final total = double.tryParse(widget.calculatedOrder['total_amount']?.toString() ?? '') ??
-        (math.max(0.0, subtotal - discount) + tax);
-
-    final subtotalStr = subtotal.toStringAsFixed(2);
-    final discountStr = discount.toStringAsFixed(2);
-    final taxStr = tax.toStringAsFixed(2);
-    final totalStr = total.toStringAsFixed(2);
+    final tax = double.tryParse(widget.calculatedOrder['tax_amount']?.toString() ?? '0') ?? 0.0;
+    final total = double.tryParse(widget.calculatedOrder['total_amount']?.toString() ?? '0') ?? 0.0;
     final existingOrderId = (widget.calculatedOrder['order_id'] as num?)?.toInt();
     final existingOrderNum = widget.calculatedOrder['order_number']?.toString();
-    final orderNum = existingOrderNum ?? 'RO-${DateTime.now().millisecondsSinceEpoch % 1000000}';
-    final txnNumber = 'TXN-${DateTime.now().millisecondsSinceEpoch % 1000000}';
 
     try {
-      dynamic resp;
+      Map<String, dynamic> resp;
       if (existingOrderId != null) {
+        // Message #2: Strictly settle payment without altering kitchen order.status!
         resp = NembusBridge().callHandler(
           handler: 'restaurant',
           action: 'settleOrder',
           payload: {
             'order_id': existingOrderId,
-            'id': existingOrderId,
-            'status': 'paid',
-            'amount_paid': amountPaid.toStringAsFixed(2),
-            'change_given': (_changeDue > 0 ? _changeDue : 0.0).toStringAsFixed(2),
-            'payment_method': _selectedMethod,
+            'payment_method': _selectedMethod.toLowerCase(),
+            'amount_paid': amountPaid,
+            'cashier_id': SingletonClass().activeCashierId ?? 1,
+            'cashier_session_id': SingletonClass().activeCashierSessionId ?? 1,
+            'pos_terminal_id': widget.posTerminalId,
           },
         );
       } else {
+        // Message #1 + #3: Checkout active restaurant cart with immediate payment
+        final cartId = widget.activeCartId ?? widget.calculatedOrder['cart_id']?.toString();
+        if (cartId == null || cartId.isEmpty) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(backgroundColor: Color(0xFFEF4444), content: Text('No active restaurant cart to checkout.')),
+            );
+          }
+          return;
+        }
         resp = NembusBridge().callHandler(
           handler: 'restaurant',
-          action: 'createOrder',
+          action: 'checkoutCart',
           payload: {
-            'store_id': widget.storeId,
+            'cart_id': cartId,
+            'order_number': '',
+            'order_source': widget.orderSource == 'dining' ? 'table' : 'takeaway',
+            'order_type': widget.orderSource == 'dining' ? 'dine_in' : 'takeaway',
             'table_id': widget.tableId,
             'cashier_id': SingletonClass().activeCashierId ?? 1,
             'cashier_session_id': SingletonClass().activeCashierSessionId ?? 1,
-            'order_source': widget.orderSource,
-            'status': 'paid',
-            'subtotal': subtotalStr,
-            'discount_amount': discountStr,
-            'tax_amount': taxStr,
-            'total_amount': totalStr,
-            'amount_paid': amountPaid.toStringAsFixed(2),
-            'change_given': (_changeDue > 0 ? _changeDue : 0.0).toStringAsFixed(2),
-            'order_number': orderNum,
+            'customer_id': widget.selectedCustomer['id'],
+            'pos_terminal_id': widget.posTerminalId,
+            'created_by_user_id': widget.userId,
+            'customer_name': widget.selectedCustomer['name'] ?? 'Walk-in Guest',
+            'customer_email': widget.selectedCustomer['email'] ?? '',
+            'customer_phone': widget.selectedCustomer['phone'] ?? '',
+            'delivery_address': {},
+            'payment_status': 'paid',
+            'payment_method': _selectedMethod.toLowerCase(),
+            'amount_paid': amountPaid,
+            'coupon_code': widget.appliedCouponCode,
+            'discount_code': widget.appliedDiscountCode,
+            'notes': 'Paid at checkout via $_selectedMethod',
+            'status': 'pending',
+            'metadata': {},
           },
         );
       }
 
-      final orderData = (resp != null && resp['success'] == true && resp['data'] is Map)
-          ? Map<String, dynamic>.from(resp['data'] as Map)
-          : <String, dynamic>{};
-      final resolvedNum = orderData['order_number']?.toString() ?? orderNum;
-      final orderId = existingOrderId ?? ((orderData['id'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch);
-
-      // Persist to local SQLite DB
-      try {
-        final db = DatabaseService().database;
-
-        // 1. Insert or update completed restaurant order
-        await db.insert('restaurant_orders', {
-          'id': orderId,
-          'store_id': widget.storeId,
-          'table_id': widget.tableId,
-          'cashier_id': SingletonClass().activeCashierId ?? 1,
-          'cashier_session_id': SingletonClass().activeCashierSessionId ?? 1,
-          'order_number': resolvedNum,
-          'order_source': widget.orderSource,
-          'status': 'paid',
-          'subtotal': subtotal,
-          'discount_amount': discount,
-          'tax_amount': tax,
-          'total_amount': total,
-          'amount_paid': amountPaid,
-          'change_given': _changeDue > 0 ? _changeDue : 0.0,
-          'notes': 'Paid via $_selectedMethod',
-          'metadata': jsonEncode({'items': widget.cartItems}),
-          'ordered_at': DateTime.now().toIso8601String(),
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
-
-        // 2. Insert items with verified menu_item_id
-        for (final itm in widget.cartItems) {
-          final rawItemId = (itm['menu_item_id'] ?? itm['id'] as num?)?.toInt() ?? 1;
-          int validMenuItemId = rawItemId;
-          try {
-            final existing = await db.query('menu_items', where: 'id = ?', whereArgs: [rawItemId], limit: 1);
-            if (existing.isEmpty) {
-              final anyItem = await db.query('menu_items', limit: 1);
-              if (anyItem.isNotEmpty) {
-                validMenuItemId = (anyItem.first['id'] as num).toInt();
-              }
-            }
-          } catch (_) {}
-
-          final uPrice = (itm['unit_price'] as num?)?.toDouble() ?? (itm['price'] as num?)?.toDouble() ?? 0.0;
-          final qty = (itm['quantity'] as num?)?.toDouble() ?? 1.0;
-          await db.insert('restaurant_order_items', {
-            'order_id': orderId,
-            'menu_item_id': validMenuItemId,
-            'quantity': qty,
-            'unit_price': uPrice,
-            'modifiers_snapshot': jsonEncode(itm['modifiers'] ?? []),
-            'modifiers_total': (itm['modifiers_total'] as num?)?.toDouble() ?? 0.0,
-            'subtotal': uPrice * qty,
-            'status': 'completed',
-          }, conflictAlgorithm: ConflictAlgorithm.replace);
-        }
-
-        // 3. Insert POS transaction
-        final txnId = await db.insert('pos_transactions', {
-          'store_id': widget.storeId,
-          'cashier_id': SingletonClass().activeCashierId ?? 1,
-          'cashier_session_id': SingletonClass().activeCashierSessionId ?? 1,
-          'transaction_number': txnNumber,
-          'transaction_type': 'sale',
-          'subtotal': subtotal,
-          'discount_amount': discount,
-          'tax_amount': tax,
-          'total_amount': total,
-          'amount_paid': amountPaid,
-          'change_given': _changeDue > 0 ? _changeDue : 0.0,
-          'status': 'completed',
-          'metadata': jsonEncode({'order_number': resolvedNum, 'order_source': widget.orderSource, 'order_id': orderId}),
-          'created_at': DateTime.now().toIso8601String(),
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
-
-        // 4. Insert POS payment
-        await db.insert('pos_payments', {
-          'transaction_id': txnId,
-          'payment_method': _selectedMethod.toLowerCase(),
-          'amount': amountPaid,
-          'payment_reference': txnNumber,
-          'payment_date': DateTime.now().toIso8601String(),
-        });
-
-        // 5. Free table if dining
-        if (widget.tableId != null) {
-          try {
-            NembusBridge().callHandler(
-              handler: 'restaurant',
-              action: 'freeTable',
-              payload: {
-                'table_id': widget.tableId,
-                'store_id': widget.storeId,
-              },
-            );
-          } catch (_) {}
-
-          await db.update(
-            'restaurant_tables',
-            {
-              'metadata': jsonEncode({'is_occupied': false, 'status': 'available', 'active_order': null}),
-            },
-            where: 'id = ?',
-            whereArgs: [widget.tableId],
+      if (resp['success'] != true) {
+        final errMsg = resp['error']?.toString() ?? resp['message']?.toString() ?? 'Failed to settle order';
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(backgroundColor: const Color(0xFFEF4444), content: Text(errMsg)),
           );
         }
-
-        // 6. Enqueue orders & transactions to sync_queue
-        await db.insert('sync_queue', {
-          'entity_type': 'restaurant_orders',
-          'entity_id': orderId.toString(),
-          'action': existingOrderId != null ? 'UPDATE' : 'INSERT',
-          'payload': jsonEncode({
-            'order_id': orderId,
-            'order_number': resolvedNum,
-            'transaction_number': txnNumber,
-            'store_id': widget.storeId,
-            'table_id': widget.tableId,
-            'items': widget.cartItems,
-            'status': 'paid',
-            'amount_paid': amountPaid,
-            'payment_method': _selectedMethod,
-          }),
-          'status': 'pending',
-          'priority': 20,
-          'correlation_id': resolvedNum,
-          'created_at': DateTime.now().toIso8601String(),
-        });
-
-        await db.insert('sync_queue', {
-          'entity_type': 'pos_transactions',
-          'entity_id': txnId.toString(),
-          'action': 'INSERT',
-          'payload': jsonEncode({
-            'id': txnId,
-            'store_id': widget.storeId,
-            'transaction_number': txnNumber,
-            'total_amount': total,
-            'payment_method': _selectedMethod,
-            'status': 'completed',
-          }),
-          'status': 'pending',
-          'priority': 10,
-          'created_at': DateTime.now().toIso8601String(),
-        });
-      } catch (dbErr) {
-        developer.log('SQLite write error: $dbErr', name: 'RestaurantPOS');
+        return;
       }
 
-      // 7. Show ThermalReceiptWidget modal with backend template & ZATCA QR
+      final respData = resp['data'] is Map ? Map<String, dynamic>.from(resp['data'] as Map) : <String, dynamic>{};
+      final orderObj = respData['order'] is Map ? Map<String, dynamic>.from(respData['order'] as Map) : <String, dynamic>{};
+      final resolvedNum = orderObj['order_number']?.toString() ?? existingOrderNum ?? 'RO';
+      final resolvedSub = (orderObj['subtotal'] as num?)?.toDouble() ?? subtotal;
+      final resolvedDisc = (orderObj['discount_amount'] as num?)?.toDouble() ?? discount;
+      final resolvedTax = (orderObj['tax_amount'] as num?)?.toDouble() ?? tax;
+      final resolvedTotal = (orderObj['total_amount'] as num?)?.toDouble() ?? total;
+      final resolvedChange = (orderObj['change_given'] as num?)?.toDouble() ?? (_changeDue > 0 ? _changeDue : 0.0);
+
+      // Show ThermalReceiptWidget modal with backend template & ZATCA QR
       ReceiptTemplate? receiptTmpl;
       final effectiveStoreName = SingletonClass().activeStoreName ?? 'Restaurant POS';
       try {
         receiptTmpl = await PosReceiptEngine.fetchReceiptTemplate(
           storeId: widget.storeId,
           salesOrderId: resolvedNum,
-          totalAmount: total,
-          taxAmount: tax,
+          totalAmount: resolvedTotal,
+          taxAmount: resolvedTax,
           storeName: effectiveStoreName,
         );
       } catch (tmplErr) {
@@ -4175,16 +4896,16 @@ class _CheckoutScreenWidgetState extends State<_CheckoutScreenWidget> {
                     : [
                         {
                           'name': 'Restaurant Order $resolvedNum',
-                          'price': subtotal,
-                          'unit_price': subtotal,
+                          'price': resolvedSub,
+                          'unit_price': resolvedSub,
                           'quantity': 1,
                         }
                       ],
-                subtotal: subtotal,
-                discount: discount,
-                taxAmount: tax,
-                totalAmount: total,
-                changeDue: _changeDue > 0 ? _changeDue : 0.0,
+                subtotal: resolvedSub,
+                discount: resolvedDisc,
+                taxAmount: resolvedTax,
+                totalAmount: resolvedTotal,
+                changeDue: resolvedChange,
                 onProceedWithoutPrint: () => Navigator.of(ctx).pop(),
                 onBack: () => Navigator.of(ctx).pop(),
               ),
@@ -4211,6 +4932,39 @@ class _CheckoutScreenWidgetState extends State<_CheckoutScreenWidget> {
     double totalDue,
   ) {
     final discountVal = double.tryParse(discountStr) ?? 0.0;
+    final kitchenStatus = widget.calculatedOrder['kitchen_status']?.toString();
+
+    Widget buildItemRow(Map<String, dynamic> item) {
+      final qty = (item['quantity'] as num?)?.toInt() ?? 1;
+      final name = (item['menu_item_name'] ?? item['name'] ?? 'Item').toString();
+      final lineTotal = (item['line_total'] as num?)?.toDouble() ??
+          (((item['unit_price'] as num?)?.toDouble() ?? (item['price'] as num?)?.toDouble() ?? 0.0) * qty);
+      final combos = (item['combo_components_snapshot'] ?? item['combo_components']) as List? ?? [];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  '$name × $qty',
+                  style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Text('SAR ${lineTotal.toStringAsFixed(2)}', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A))),
+            ],
+          ),
+          if (combos.isNotEmpty)
+            Text(
+              combos.map((c) => '${c['component_name'] ?? ''}').join(' • '),
+              style: GoogleFonts.inter(fontSize: 10.5, color: const Color(0xFF6366F1)),
+            ),
+        ],
+      );
+    }
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -4222,7 +4976,18 @@ class _CheckoutScreenWidgetState extends State<_CheckoutScreenWidget> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: isCompact ? MainAxisSize.min : MainAxisSize.max,
         children: [
-          Text('CURRENT ORDER', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF64748B), letterSpacing: 0.8)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('CURRENT ORDER', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF64748B), letterSpacing: 0.8)),
+              if (kitchenStatus != null && kitchenStatus.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(color: const Color(0xFFE0F2FE), borderRadius: BorderRadius.circular(6)),
+                  child: Text('KDS: ${kitchenStatus.toUpperCase()}', style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.w800, color: const Color(0xFF0EA5E9))),
+                ),
+            ],
+          ),
           const SizedBox(height: 14),
           if (isCompact)
             ListView.separated(
@@ -4230,48 +4995,14 @@ class _CheckoutScreenWidgetState extends State<_CheckoutScreenWidget> {
               physics: const NeverScrollableScrollPhysics(),
               itemCount: widget.cartItems.length,
               separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (ctx, i) {
-                final item = widget.cartItems[i];
-                final qty = item['quantity'];
-                final price = (item['unit_price'] as num?)?.toDouble() ?? (item['price'] as num?)?.toDouble() ?? 0.0;
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${item['name']} x $qty',
-                        style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Text('SAR ${(price * qty).toStringAsFixed(2)}', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A))),
-                  ],
-                );
-              },
+              itemBuilder: (ctx, i) => buildItemRow(widget.cartItems[i]),
             )
           else
             Expanded(
               child: ListView.separated(
                 itemCount: widget.cartItems.length,
                 separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (ctx, i) {
-                  final item = widget.cartItems[i];
-                  final qty = item['quantity'];
-                  final price = (item['unit_price'] as num?)?.toDouble() ?? (item['price'] as num?)?.toDouble() ?? 0.0;
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${item['name']} x $qty',
-                          style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      Text('SAR ${(price * qty).toStringAsFixed(2)}', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A))),
-                    ],
-                  );
-                },
+                itemBuilder: (ctx, i) => buildItemRow(widget.cartItems[i]),
               ),
             ),
           const Divider(color: Color(0xFFE2E8F0)),
@@ -4287,10 +5018,15 @@ class _CheckoutScreenWidgetState extends State<_CheckoutScreenWidget> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  discountLabel.isNotEmpty ? 'Discount ($discountLabel)' : 'Discount / Promotions',
-                  style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF10B981), fontWeight: FontWeight.w600),
+                Expanded(
+                  child: Text(
+                    discountLabel.isNotEmpty ? 'Discount ($discountLabel)' : 'Discount / Promotions',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF10B981), fontWeight: FontWeight.w600),
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Text('-SAR $discountStr', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF10B981))),
               ],
             ),

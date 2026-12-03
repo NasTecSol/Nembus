@@ -283,16 +283,17 @@ class ReceiptPrintService {
           pw.SizedBox(height: 4),
 
           // ── RECEIPT METADATA ──────────────────────────────────────────────
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               pw.Text(
                 'Receipt #: ${effectiveData.receiptNumber}',
-                style: pw.TextStyle(font: fontBold, fontSize: 9.0, color: blackColor),
+                style: pw.TextStyle(font: fontBold, fontSize: 8.8, color: blackColor),
               ),
+              pw.SizedBox(height: 1.5),
               pw.Text(
-                effectiveData.formattedDateTime,
-                style: pw.TextStyle(font: fontRegular, fontSize: 8.5, color: blackColor),
+                'Date: ${effectiveData.formattedDateTime}',
+                style: pw.TextStyle(font: fontRegular, fontSize: 8.2, color: blackColor),
               ),
             ],
           ),
@@ -568,11 +569,14 @@ class ReceiptPrintService {
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          pw.Text(
-            label,
-            textDirection: _hasArabic(label) ? pw.TextDirection.rtl : pw.TextDirection.ltr,
-            style: pw.TextStyle(font: fontRegular, fontSize: 8.5, color: labelColor),
+          pw.Expanded(
+            child: pw.Text(
+              label,
+              textDirection: _hasArabic(label) ? pw.TextDirection.rtl : pw.TextDirection.ltr,
+              style: pw.TextStyle(font: fontRegular, fontSize: 8.5, color: labelColor),
+            ),
           ),
+          pw.SizedBox(width: 6),
           pw.Text(
             value,
             textDirection: _hasArabic(value) ? pw.TextDirection.rtl : pw.TextDirection.ltr,

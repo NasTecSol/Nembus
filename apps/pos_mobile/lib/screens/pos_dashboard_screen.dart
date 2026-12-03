@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../database/db_service.dart';
 import '../ffi/nembus_bridge.dart';
 import '../singleton/singleton_class.dart';
+import 'cashier_session_screen.dart';
 import 'login_screen.dart';
 import 'pos_product_list_screen.dart';
 import 'restaurant_pos_screen.dart';
@@ -144,6 +145,12 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
     }
   }
 
+  int _parseSafeInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is num) return value.toInt();
+    return int.tryParse(value.toString().trim()) ?? 0;
+  }
+
   /// Ensures a cashier record exists in local SQLite for the current user
   Future<int> _ensureCashierRecord() async {
     if (_cashierId != null && _cashierId! > 0) return _cashierId!;
@@ -152,10 +159,12 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
     final storeId = widget.storeId ?? SingletonClass().activeStoreId ?? 1;
     final cashierByUser = await db.query('cashiers', where: 'user_id = ?', whereArgs: [widget.userId], limit: 1);
     if (cashierByUser.isNotEmpty) {
-      final cid = (cashierByUser.first['id'] as num).toInt();
-      _cashierId = cid;
-      _cashierCode = cashierByUser.first['cashier_code']?.toString() ?? 'CASH-${widget.userId}';
-      return cid;
+      final cid = _parseSafeInt(cashierByUser.first['id']);
+      if (cid > 0) {
+        _cashierId = cid;
+        _cashierCode = cashierByUser.first['cashier_code']?.toString() ?? 'CASH-${widget.userId}';
+        return cid;
+      }
     }
 
     try {
@@ -169,10 +178,12 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
       );
       if (resp['success'] == true && resp['data'] is Map) {
         final data = Map<String, dynamic>.from(resp['data'] as Map);
-        final cid = (data['id'] as num).toInt();
-        _cashierId = cid;
-        _cashierCode = data['cashier_code']?.toString() ?? 'CASH-${widget.userId}';
-        return cid;
+        final cid = _parseSafeInt(data['id']);
+        if (cid > 0) {
+          _cashierId = cid;
+          _cashierCode = data['cashier_code']?.toString() ?? 'CASH-${widget.userId}';
+          return cid;
+        }
       }
     } catch (_) {}
 
@@ -189,7 +200,7 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
     return cid;
   }
 
-  /// Starts a new Cashier Session using Go handler and stores in local SQLite DB
+  /// Starts a new Cashier Session using Go offline handler (SQLite + sync_queue)
   Future<void> _startCashierSession({double openingBalance = 0.0}) async {
     if (_isSessionLoading) return;
     setState(() => _isSessionLoading = true);
@@ -197,15 +208,15 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
     try {
       final cashierId = await _ensureCashierRecord();
       final posTerminalId = widget.posTerminalId ?? SingletonClass().activeTerminalId ?? 1;
-      final sessionNumber = 'SES-${DateTime.now().millisecondsSinceEpoch}';
-      final now = DateTime.now();
+      String sessionNumber = 'SES-${DateTime.now().millisecondsSinceEpoch}';
+      DateTime openedAt = DateTime.now();
 
       developer.log(
         '🚀 [Cashier Session] Starting session: cashier=$cashierId, terminal=$posTerminalId, number=$sessionNumber, float=$openingBalance',
         name: 'PosDashboardScreen',
       );
 
-      // 1. Call Go handler
+      // 1. Call Go offline handler (writes cashier_sessions + enqueues sync_queue with integer id)
       final resp = NembusBridge().callHandler(
         handler: 'cashier_session',
         action: 'openCashierSession',
@@ -219,66 +230,69 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
       developer.log('Go openCashierSession resp: $resp', name: 'PosDashboardScreen');
 
       int sessionId = 0;
+      bool handledByGo = false;
       if (resp['success'] == true && resp['data'] is Map) {
         final data = Map<String, dynamic>.from(resp['data'] as Map);
-        sessionId = (data['id'] as num?)?.toInt() ?? 0;
+        sessionId = _parseSafeInt(data['id']);
+        if (data['session_number'] != null && data['session_number'].toString().trim().isNotEmpty) {
+          sessionNumber = data['session_number'].toString().trim();
+        }
+        final parsedTime = DateTime.tryParse(data['opening_time']?.toString() ?? '');
+        if (parsedTime != null) {
+          openedAt = parsedTime.toLocal();
+        }
+        handledByGo = sessionId > 0;
       }
 
-      // 2. Insert or update in local SQLite DB
       final db = DatabaseService().database;
-      if (sessionId > 0) {
-        final existing = await db.query('cashier_sessions', where: 'id = ?', whereArgs: [sessionId]);
-        if (existing.isEmpty) {
-          await db.insert('cashier_sessions', {
-            'id': sessionId,
+      // 2. Fallback lookup/insert only if Go bridge didn't return a valid integer session ID
+      if (!handledByGo) {
+        final byNum = await db.query(
+          'cashier_sessions',
+          where: 'session_number = ?',
+          whereArgs: [sessionNumber],
+          limit: 1,
+        );
+        if (byNum.isNotEmpty) {
+          sessionId = _parseSafeInt(byNum.first['id']);
+        }
+        if (sessionId <= 0) {
+          sessionId = await db.insert('cashier_sessions', {
             'cashier_id': cashierId,
             'pos_terminal_id': posTerminalId,
             'session_number': sessionNumber,
-            'opening_time': now.toIso8601String(),
+            'opening_time': openedAt.toIso8601String(),
             'opening_balance': openingBalance,
             'expected_balance': openingBalance,
             'status': 'open',
-            'created_at': now.toIso8601String(),
-            'updated_at': now.toIso8601String(),
+            'created_at': openedAt.toIso8601String(),
+            'updated_at': openedAt.toIso8601String(),
           });
         }
-      } else {
-        sessionId = await db.insert('cashier_sessions', {
-          'cashier_id': cashierId,
-          'pos_terminal_id': posTerminalId,
-          'session_number': sessionNumber,
-          'opening_time': now.toIso8601String(),
-          'opening_balance': openingBalance,
-          'expected_balance': openingBalance,
-          'status': 'open',
-          'created_at': now.toIso8601String(),
-          'updated_at': now.toIso8601String(),
-        });
+        final sessRows = await db.query('cashier_sessions', where: 'id = ?', whereArgs: [sessionId]);
+        if (sessRows.isNotEmpty) {
+          await db.insert('sync_queue', {
+            'entity_type': 'cashier_sessions',
+            'entity_id': sessionId.toString(),
+            'action': 'INSERT',
+            'payload': jsonEncode(sessRows.first),
+            'status': 'pending',
+            'priority': 25,
+            'correlation_id': sessionNumber,
+            'created_at': openedAt.toIso8601String(),
+          });
+        }
       }
 
-      // 3. Enqueue to sync_queue for cloud synchronization
-      final sessRows = await db.query('cashier_sessions', where: 'id = ?', whereArgs: [sessionId]);
-      if (sessRows.isNotEmpty) {
-        await db.insert('sync_queue', {
-          'entity_type': 'cashier_sessions',
-          'entity_id': sessionId.toString(),
-          'action': 'INSERT',
-          'payload': jsonEncode(sessRows.first),
-          'status': 'pending',
-          'priority': 25,
-          'correlation_id': sessionNumber,
-          'created_at': now.toIso8601String(),
-        });
-        await _fetchSyncQueueStatus();
-      }
+      await _fetchSyncQueueStatus();
 
-      // 4. Update Singleton state
+      // 3. Update Singleton state
       await SingletonClass().startCashierSession(
         sessionId: sessionId,
         sessionNumber: sessionNumber,
         cashierId: cashierId,
         cashierCode: _cashierCode,
-        openedAt: now,
+        openedAt: openedAt,
       );
 
       if (mounted) {
@@ -286,7 +300,7 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
           _activeSessionId = sessionId;
           _activeSessionNumber = sessionNumber;
           _activeSessionStatus = 'open';
-          _sessionOpenedAt = now;
+          _sessionOpenedAt = openedAt;
           _isSessionLoading = false;
         });
 
@@ -352,7 +366,7 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
 
       developer.log('🛑 [Cashier Session] Closing session ID=$sessionId: Expected=$expectedBalance, Closing=$closingBalance, Variance=$variance', name: 'PosDashboardScreen');
 
-      // 1. Call Go handler
+      // 1. Call Go offline handler (updates cashier_sessions + enqueues sync_queue)
       final resp = NembusBridge().callHandler(
         handler: 'cashier_session',
         action: 'closeCashierSession',
@@ -367,37 +381,38 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
       );
       developer.log('Go closeCashierSession resp: $resp', name: 'PosDashboardScreen');
 
-      // 2. Update local SQLite DB
-      final db = DatabaseService().database;
-      await db.update(
-        'cashier_sessions',
-        {
-          'closing_time': now.toIso8601String(),
-          'closing_balance': closingBalance,
-          'expected_balance': expectedBalance,
-          'variance': variance,
-          'status': 'closed',
-          'updated_at': now.toIso8601String(),
-        },
-        where: 'id = ?',
-        whereArgs: [sessionId],
-      );
+      // 2. Fallback SQLite update + sync_queue only if Go handler did not succeed
+      if (resp['success'] != true) {
+        final db = DatabaseService().database;
+        await db.update(
+          'cashier_sessions',
+          {
+            'closing_time': now.toIso8601String(),
+            'closing_balance': closingBalance,
+            'expected_balance': expectedBalance,
+            'variance': variance,
+            'status': 'closed',
+            'updated_at': now.toIso8601String(),
+          },
+          where: 'id = ?',
+          whereArgs: [sessionId],
+        );
 
-      // 3. Enqueue session update to sync_queue
-      final sessRows = await db.query('cashier_sessions', where: 'id = ?', whereArgs: [sessionId]);
-      if (sessRows.isNotEmpty) {
-        await db.insert('sync_queue', {
-          'entity_type': 'cashier_sessions',
-          'entity_id': sessionId.toString(),
-          'action': 'UPDATE',
-          'payload': jsonEncode(sessRows.first),
-          'status': 'pending',
-          'priority': 25,
-          'correlation_id': sessionNum,
-          'created_at': now.toIso8601String(),
-        });
-        await _fetchSyncQueueStatus();
+        final sessRows = await db.query('cashier_sessions', where: 'id = ?', whereArgs: [sessionId]);
+        if (sessRows.isNotEmpty) {
+          await db.insert('sync_queue', {
+            'entity_type': 'cashier_sessions',
+            'entity_id': sessionId.toString(),
+            'action': 'UPDATE',
+            'payload': jsonEncode(sessRows.first),
+            'status': 'pending',
+            'priority': 25,
+            'correlation_id': sessionNum,
+            'created_at': now.toIso8601String(),
+          });
+        }
       }
+      await _fetchSyncQueueStatus();
 
       // 4. Update Singleton state
       await SingletonClass().closeCashierSession();
@@ -625,47 +640,73 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
     });
   }
 
+  double _parseSafeDouble(dynamic value) {
+    if (value == null) return 0.0;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString().trim()) ?? 0.0;
+  }
+
   /// Dialog to confirm closing the active session with live expected balance and variance calculation
   Future<void> _showStopSessionDialog({VoidCallback? onSessionClosed}) async {
     if (_activeSessionId == null) return;
     final sessionId = _activeSessionId!;
-    final db = DatabaseService().database;
 
-    // 1. Fetch opening balance for the session
-    final sessRows = await db.query('cashier_sessions', where: 'id = ?', whereArgs: [sessionId]);
     double openingBalance = 0.0;
-    if (sessRows.isNotEmpty && sessRows.first['opening_balance'] != null) {
-      openingBalance = (sessRows.first['opening_balance'] as num).toDouble();
-    }
-
-    // 2. Fetch sales summary for this session (Cash only vs Non-cash)
-    final salesSummary = await db.rawQuery('''
-      SELECT 
-        COALESCE(SUM(
-          CASE 
-            WHEN LOWER(COALESCE(p.payment_method, '')) = 'cash' THEN (t.total_amount)
-            ELSE 0 
-          END
-        ), 0) AS cash_sales,
-        COALESCE(SUM(
-          CASE 
-            WHEN LOWER(COALESCE(p.payment_method, '')) != 'cash' AND p.payment_method IS NOT NULL THEN (t.total_amount)
-            ELSE 0 
-          END
-        ), 0) AS non_cash_sales,
-        COUNT(t.id) AS transaction_count
-      FROM pos_transactions t
-      LEFT JOIN pos_payments p ON p.transaction_id = t.id
-      WHERE t.cashier_session_id = ? AND t.status = 'completed'
-    ''', [sessionId]);
-
     double cashSales = 0.0;
     double nonCashSales = 0.0;
     int transactionCount = 0;
-    if (salesSummary.isNotEmpty) {
-      cashSales = (salesSummary.first['cash_sales'] as num?)?.toDouble() ?? 0.0;
-      nonCashSales = (salesSummary.first['non_cash_sales'] as num?)?.toDouble() ?? 0.0;
-      transactionCount = (salesSummary.first['transaction_count'] as num?)?.toInt() ?? 0;
+
+    // 1. Prefer Go offline handler for accurate session summary
+    bool loadedFromGo = false;
+    try {
+      final sumResp = NembusBridge().callHandler(
+        handler: 'cashier_session',
+        action: 'getSessionSummary',
+        payload: {'id': sessionId},
+      );
+      if (sumResp['success'] == true && sumResp['data'] is Map) {
+        final data = Map<String, dynamic>.from(sumResp['data'] as Map);
+        openingBalance = _parseSafeDouble(data['opening_balance']);
+        cashSales = _parseSafeDouble(data['cash_sales']);
+        nonCashSales = _parseSafeDouble(data['non_cash_sales']);
+        transactionCount = _parseSafeInt(data['transaction_count']);
+        loadedFromGo = true;
+      }
+    } catch (_) {}
+
+    // 2. Fallback to direct SQLite query with safe numeric parsing
+    if (!loadedFromGo) {
+      final db = DatabaseService().database;
+      final sessRows = await db.query('cashier_sessions', where: 'id = ?', whereArgs: [sessionId]);
+      if (sessRows.isNotEmpty) {
+        openingBalance = _parseSafeDouble(sessRows.first['opening_balance']);
+      }
+
+      final salesSummary = await db.rawQuery('''
+        SELECT 
+          COALESCE(SUM(
+            CASE 
+              WHEN LOWER(COALESCE(p.payment_method, '')) = 'cash' THEN (t.total_amount)
+              ELSE 0 
+            END
+          ), 0) AS cash_sales,
+          COALESCE(SUM(
+            CASE 
+              WHEN LOWER(COALESCE(p.payment_method, '')) != 'cash' AND p.payment_method IS NOT NULL THEN (t.total_amount)
+              ELSE 0 
+            END
+          ), 0) AS non_cash_sales,
+          COUNT(t.id) AS transaction_count
+        FROM pos_transactions t
+        LEFT JOIN pos_payments p ON p.transaction_id = t.id
+        WHERE t.cashier_session_id = ? AND t.status = 'completed'
+      ''', [sessionId]);
+
+      if (salesSummary.isNotEmpty) {
+        cashSales = _parseSafeDouble(salesSummary.first['cash_sales']);
+        nonCashSales = _parseSafeDouble(salesSummary.first['non_cash_sales']);
+        transactionCount = _parseSafeInt(salesSummary.first['transaction_count']);
+      }
     }
 
     // Expected Balance = Opening Balance + Net Cash Sales
@@ -1124,6 +1165,7 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
 
   /// Supported entity types by Cloud Server gRPC StreamPush (sync_server.go)
   static const Set<String> _kSupportedSyncEntities = {
+    'customers',
     'pos_transactions',
     'pos_transaction_lines',
     'pos_payments',
@@ -1145,15 +1187,26 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
 
   /// Sanitizes local SQLite records and the sync_queue before cloud push:
   /// 1. Fixes invalid UUIDs in sales_order_lines_v2 and sync_queue (e.g. "LINE-...").
-  /// 2. Pushes offline-registered customers to Cloud Server via HTTP REST API (/api/customers).
-  /// 3. Marks unsupported entities (e.g. 'cashiers', 'customers', 'restaurant_tables') in sync_queue
-  ///    as 'synced' so gRPC StreamPush is not called for them.
-  /// 4. Ensures all local cashier and customer IDs exist in sync_queue as 'synced' so the Go
-  ///    bridge doesn't re-enqueue them into sync_queue with status='pending'.
+  /// 2. Pushes offline-registered customers via Cloud HTTP REST API (/api/customers),
+  ///    captures their real Cloud UUID into sync_uuid_map (handling both 201 and 409 conflicts),
+  ///    and only marks them 'synced' when confirmed on Cloud (leaving failures pending for gRPC fallback).
+  /// 3. Marks unsupported entities (e.g. 'cashiers', 'restaurant_tables') in sync_queue as 'synced'
+  ///    so gRPC StreamPush skips them cleanly.
   Future<void> _prepareAndSanitizeOutboxQueue() async {
     try {
       final db = DatabaseService().database;
       final uuidRegex = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+      // Ensure sync_uuid_map exists so HTTP-resolved Cloud UUIDs are preserved for Go gRPC outbox sync
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS sync_uuid_map (
+          entity_type TEXT NOT NULL,
+          local_id    TEXT NOT NULL,
+          cloud_uuid  TEXT NOT NULL,
+          created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (entity_type, local_id)
+        );
+      ''');
 
       // -------------------------------------------------------------
       // 1. Repair sales_order_lines_v2 table IDs that are not valid UUIDs
@@ -1231,7 +1284,8 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
       }
 
       // -------------------------------------------------------------
-      // 2. Push any offline-created customers via HTTP REST API
+      // 2. Push any offline-created customers via HTTP REST API and
+      //    record the real Cloud UUID in sync_uuid_map for FK integrity
       // -------------------------------------------------------------
       final pendingCusts = await db.query(
         'sync_queue',
@@ -1245,10 +1299,15 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
         final authToken = SingletonClass().authToken;
 
         for (final cItem in pendingCusts) {
+          bool syncedViaHttp = false;
+          String? cloudUuid;
+          final localEntityId = cItem['entity_id']?.toString().trim() ?? '';
+
           try {
             final payload = jsonDecode(cItem['payload'] as String) as Map<String, dynamic>;
-            final custCode = payload['customer_code']?.toString() ?? '';
-            final custName = payload['name']?.toString() ?? '';
+            final custCode = payload['customer_code']?.toString().trim() ?? '';
+            final custName = payload['name']?.toString().trim() ?? '';
+            final orgId = (payload['organization_id'] as num?)?.toInt() ?? 1;
             if (custCode.isNotEmpty && custName.isNotEmpty) {
               final headers = <String, String>{
                 'Accept': 'application/json',
@@ -1265,35 +1324,81 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
                 'customer_type': payload['customer_type'] ?? 'retail',
                 'address': payload['address'] ?? '',
                 'credit_limit': (payload['credit_limit'] ?? 0.0).toString(),
-                'organization_id': payload['organization_id'] ?? 1,
+                'organization_id': orgId,
               });
 
               final resp = await http.post(
                 Uri.parse('$baseUrl/api/customers'),
                 headers: headers,
                 body: body,
-              ).timeout(const Duration(seconds: 4));
+              ).timeout(const Duration(seconds: 6));
 
               developer.log(
                 'Cloud HTTP Customer sync ($custCode): status=${resp.statusCode}',
                 name: 'PosDashboardScreen',
               );
+
+              if (resp.statusCode == 200 || resp.statusCode == 201) {
+                syncedViaHttp = true;
+                try {
+                  final decoded = jsonDecode(resp.body);
+                  if (decoded is Map<String, dynamic>) {
+                    final data = decoded['data'];
+                    final rawId = (data is Map ? data['id'] : decoded['id'])?.toString().trim();
+                    if (rawId != null && uuidRegex.hasMatch(rawId)) {
+                      cloudUuid = rawId;
+                    }
+                  }
+                } catch (_) {}
+              } else if (resp.statusCode == 409) {
+                // Customer already exists on Cloud; fetch its real Cloud UUID by customer_code
+                try {
+                  final lookupResp = await http.get(
+                    Uri.parse('$baseUrl/api/customers/code/${Uri.encodeComponent(custCode)}?organization_id=$orgId'),
+                    headers: headers,
+                  ).timeout(const Duration(seconds: 6));
+                  if (lookupResp.statusCode == 200) {
+                    final decoded = jsonDecode(lookupResp.body);
+                    if (decoded is Map<String, dynamic>) {
+                      final data = decoded['data'];
+                      final rawId = (data is Map ? data['id'] : decoded['id'])?.toString().trim();
+                      if (rawId != null && uuidRegex.hasMatch(rawId)) {
+                        cloudUuid = rawId;
+                        syncedViaHttp = true;
+                      }
+                    }
+                  }
+                } catch (_) {}
+              }
             }
           } catch (e) {
             developer.log('Customer HTTP upload note: $e', name: 'PosDashboardScreen');
           }
 
-          // Mark customer as synced in sync_queue so gRPC StreamPush skips it
-          await db.update(
-            'sync_queue',
-            {
-              'status': 'synced',
-              'synced_at': DateTime.now().toIso8601String(),
-              'last_error': null,
-            },
-            where: 'id = ?',
-            whereArgs: [cItem['id']],
-          );
+          if (cloudUuid != null && localEntityId.isNotEmpty) {
+            await db.rawInsert(
+              '''
+              INSERT INTO sync_uuid_map (entity_type, local_id, cloud_uuid, created_at)
+              VALUES ('customers', ?, ?, CURRENT_TIMESTAMP)
+              ON CONFLICT(entity_type, local_id) DO UPDATE SET cloud_uuid = excluded.cloud_uuid;
+              ''',
+              [localEntityId, cloudUuid],
+            );
+          }
+
+          if (syncedViaHttp) {
+            // Only mark customer synced once Cloud confirmed creation/existence
+            await db.update(
+              'sync_queue',
+              {
+                'status': 'synced',
+                'synced_at': DateTime.now().toIso8601String(),
+                'last_error': null,
+              },
+              where: 'id = ?',
+              whereArgs: [cItem['id']],
+            );
+          }
         }
       }
 
@@ -1323,32 +1428,6 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
           );
         }
       }
-
-      // -------------------------------------------------------------
-      // 4. Pre-populate sync_queue with status='synced' for all cashiers and customers
-      //    so Go's DrainOutboxGRPC auto-enqueue SELECT ... WHERE NOT EXISTS will be a no-op
-      // -------------------------------------------------------------
-      try {
-        await db.rawInsert('''
-          INSERT OR IGNORE INTO sync_queue (entity_type, entity_id, action, payload, status, priority, created_at, synced_at)
-          SELECT 'cashiers', CAST(c.id AS TEXT), 'INSERT', '{}', 'synced', 30, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-          FROM cashiers c
-          WHERE NOT EXISTS (
-            SELECT 1 FROM sync_queue sq WHERE sq.entity_type = 'cashiers' AND sq.entity_id = CAST(c.id AS TEXT)
-          );
-        ''');
-      } catch (_) {}
-
-      try {
-        await db.rawInsert('''
-          INSERT OR IGNORE INTO sync_queue (entity_type, entity_id, action, payload, status, priority, created_at, synced_at)
-          SELECT 'customers', CAST(c.id AS TEXT), 'INSERT', '{}', 'synced', 20, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-          FROM customers c
-          WHERE NOT EXISTS (
-            SELECT 1 FROM sync_queue sq WHERE sq.entity_type = 'customers' AND sq.entity_id = CAST(c.id AS TEXT)
-          );
-        ''');
-      } catch (_) {}
     } catch (e) {
       developer.log('Outbox queue preparation error: $e', name: 'PosDashboardScreen');
     }
@@ -1396,6 +1475,9 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
         payload: {
           'tenant_slug': tenantSlug,
           'cloud_url': grpcAddr,
+          'http_url': SingletonClass().baseURL,
+          if (SingletonClass().authToken != null && SingletonClass().authToken!.isNotEmpty)
+            'auth_token': SingletonClass().authToken,
           'store_id': widget.storeId ?? SingletonClass().activeStoreId ?? 1,
         },
       );
@@ -1759,6 +1841,35 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
     }
   }
 
+  void _openCashierSessionsScreen({int initialTabIndex = 0}) {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => CashierSessionScreen(
+              userId: widget.userId,
+              username: widget.username,
+              storeId: widget.storeId ?? SingletonClass().activeStoreId,
+              storeName: widget.storeName ?? SingletonClass().activeStoreName,
+              posTerminalId:
+                  widget.posTerminalId ?? SingletonClass().activeTerminalId,
+              posTerminalName:
+                  widget.posTerminalName ?? SingletonClass().activeTerminalName,
+              initialTabIndex: initialTabIndex,
+              onSessionChanged: () {
+                _restoreActiveCashierSession();
+                _fetchSyncQueueStatus();
+              },
+            ),
+          ),
+        )
+        .then((_) {
+      if (mounted) {
+        _restoreActiveCashierSession();
+        _fetchSyncQueueStatus();
+      }
+    });
+  }
+
   /// Opens the Submenu Bottom Sheet by fetching submenus for menu_id from Go SubmenuHandler
   void _openSubmenus(Map<String, dynamic> menu, Color accentColor) {
     showModalBottomSheet(
@@ -1774,6 +1885,10 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
         storeName: widget.storeName,
         posTerminalId: widget.posTerminalId,
         posTerminalName: widget.posTerminalName,
+        onSessionChanged: () {
+          _restoreActiveCashierSession();
+          _fetchSyncQueueStatus();
+        },
       ),
     );
   }
@@ -2310,64 +2425,81 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        // Status Details
+                        // Status Details (tappable to open Cashier Sessions tabs)
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () => _openCashierSessionsScreen(),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: BoxDecoration(
-                                      color: _activeSessionStatus == 'open'
-                                          ? const Color(0xFF10B981)
-                                          : const Color(0xFFF59E0B),
-                                      shape: BoxShape.circle,
-                                    ),
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          color: _activeSessionStatus == 'open'
+                                              ? const Color(0xFF10B981)
+                                              : const Color(0xFFF59E0B),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          _activeSessionStatus == 'open'
+                                              ? 'CASHIER SESSION ACTIVE'
+                                              : 'SESSION CLOSED',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.inter(
+                                            fontSize: isTablet ? 12 : 11,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.6,
+                                            color: _activeSessionStatus == 'open'
+                                                ? const Color(0xFF34D399)
+                                                : const Color(0xFFF59E0B),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.open_in_new_rounded,
+                                        size: 12,
+                                        color: primarySky.withValues(alpha: 0.85),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 6),
+                                  const SizedBox(height: 3),
                                   Text(
                                     _activeSessionStatus == 'open'
-                                        ? 'CASHIER SESSION ACTIVE'
-                                        : 'SESSION CLOSED',
+                                        ? (_activeSessionNumber ?? 'Session In Progress')
+                                        : 'Start session to unlock Cart & make sales',
                                     style: GoogleFonts.inter(
-                                      fontSize: isTablet ? 12 : 11,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.8,
-                                      color: _activeSessionStatus == 'open'
-                                          ? const Color(0xFF34D399)
-                                          : const Color(0xFFF59E0B),
+                                      fontSize: isTablet ? 14 : 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
                                     ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
+                                  if (_activeSessionStatus == 'open' && _sessionOpenedAt != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 2),
+                                      child: Text(
+                                        'Terminal: ${widget.posTerminalName ?? SingletonClass().activeTerminalName ?? 'POS-1'} • Started: ${_sessionOpenedAt!.hour.toString().padLeft(2, '0')}:${_sessionOpenedAt!.minute.toString().padLeft(2, '0')}',
+                                        style: GoogleFonts.inter(
+                                          fontSize: isTablet ? 11.5 : 10.5,
+                                          color: Colors.white60,
+                                        ),
+                                      ),
+                                    ),
                                 ],
                               ),
-                              const SizedBox(height: 3),
-                              Text(
-                                _activeSessionStatus == 'open'
-                                    ? (_activeSessionNumber ?? 'Session In Progress')
-                                    : 'Start session to unlock Cart & make sales',
-                                style: GoogleFonts.inter(
-                                  fontSize: isTablet ? 14 : 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              if (_activeSessionStatus == 'open' && _sessionOpenedAt != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Text(
-                                    'Terminal: ${widget.posTerminalName ?? SingletonClass().activeTerminalName ?? 'POS-1'} • Started: ${_sessionOpenedAt!.hour.toString().padLeft(2, '0')}:${_sessionOpenedAt!.minute.toString().padLeft(2, '0')}',
-                                    style: GoogleFonts.inter(
-                                      fontSize: isTablet ? 11.5 : 10.5,
-                                      color: Colors.white60,
-                                    ),
-                                  ),
-                                ),
-                            ],
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -3063,6 +3195,7 @@ class _SubmenuBottomSheet extends StatefulWidget {
   final String? storeName;
   final int? posTerminalId;
   final String? posTerminalName;
+  final VoidCallback? onSessionChanged;
 
   const _SubmenuBottomSheet({
     required this.menu,
@@ -3073,6 +3206,7 @@ class _SubmenuBottomSheet extends StatefulWidget {
     this.storeName,
     this.posTerminalId,
     this.posTerminalName,
+    this.onSessionChanged,
   });
 
   @override
@@ -3343,12 +3477,33 @@ class _SubmenuBottomSheetState extends State<_SubmenuBottomSheet> {
                                   onPressed: () {
                                     Navigator.of(context).pop();
                                     final combined = '${widget.menu['name']} ${widget.menu['code']} ${widget.menu['route_path']}'.toLowerCase();
+                                    final isCashierSession = combined.contains('cashier_session') ||
+                                        combined.contains('cashier-session') ||
+                                        combined.contains('cashier session') ||
+                                        (combined.contains('cashier') && combined.contains('session')) ||
+                                        combined.contains('pos_session') ||
+                                        combined.contains('pos-session') ||
+                                        combined.contains('/pos/sessions');
                                     final isSettings = combined.contains('setting') || combined.contains('config') || combined.contains('zatca');
                                     final isStockCount = combined.contains('stock_count') || combined.contains('stock-count') || combined.contains('stock count') || combined.contains('counts') || combined.contains('inventory/counts');
                                     final isWholesale = combined.contains('wholesale') || combined.contains('b2b');
                                     final isRetail = combined.contains('retail') || combined.contains('pos') || combined.contains('sales') || combined.contains('product') || combined.contains('terminal');
                                     final isProductAction = isRetail || isWholesale;
-                                    if (isSettings) {
+                                    if (isCashierSession) {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) => CashierSessionScreen(
+                                            userId: widget.userId,
+                                            username: widget.username,
+                                            storeId: widget.storeId ?? SingletonClass().activeStoreId,
+                                            storeName: widget.storeName ?? SingletonClass().activeStoreName,
+                                            posTerminalId: widget.posTerminalId ?? SingletonClass().activeTerminalId,
+                                            posTerminalName: widget.posTerminalName ?? SingletonClass().activeTerminalName,
+                                            onSessionChanged: widget.onSessionChanged,
+                                          ),
+                                        ),
+                                      );
+                                    } else if (isSettings) {
                                       Navigator.of(context).push(
                                         MaterialPageRoute(
                                           builder: (_) => ZatcaOnboardingScreen(
@@ -3425,7 +3580,28 @@ class _SubmenuBottomSheetState extends State<_SubmenuBottomSheet> {
                                 smCode,
                                 smName,
                               );
+                              final parentCombined = '${widget.menu['name']} ${widget.menu['code']} ${widget.menu['route_path']}'.toLowerCase();
+                              final parentIsCashierSession = parentCombined.contains('cashier_session') ||
+                                  parentCombined.contains('cashier-session') ||
+                                  parentCombined.contains('cashier session') ||
+                                  (parentCombined.contains('cashier') && parentCombined.contains('session')) ||
+                                  parentCombined.contains('pos_session') ||
+                                  parentCombined.contains('pos-session') ||
+                                  parentCombined.contains('/pos/sessions');
                               final combinedSub = '$smName $smCode $smRoute'.toLowerCase();
+                              final isCashierSessionSub = parentIsCashierSession ||
+                                  combinedSub.contains('cashier_session') ||
+                                  combinedSub.contains('cashier-session') ||
+                                  combinedSub.contains('cashier session') ||
+                                  combinedSub.contains('session') ||
+                                  combinedSub.contains('shift');
+                              final initialSessionTab = (combinedSub.contains('history') || combinedSub.contains('all') || combinedSub.contains('log'))
+                                  ? 3
+                                  : (combinedSub.contains('close')
+                                      ? 2
+                                      : ((combinedSub.contains('open') || combinedSub.contains('start') || combinedSub.contains('new'))
+                                          ? 1
+                                          : 0));
                               final isCreateAction = combinedSub.contains('create') || combinedSub.contains('new') || combinedSub.contains('add');
                               final isSettingsSub = combinedSub.contains('setting') || combinedSub.contains('config') || combinedSub.contains('zatca');
                               final isStockCountSub = !isCreateAction && (combinedSub.contains('stock_count_list') || combinedSub.contains('stock-count-list') || combinedSub.contains('stock count list') || (combinedSub.contains('list') && combinedSub.contains('count')) || combinedSub.contains('/inventory/counts/list'));
@@ -3438,7 +3614,22 @@ class _SubmenuBottomSheetState extends State<_SubmenuBottomSheet> {
                                   borderRadius: BorderRadius.circular(14),
                                   onTap: () {
                                     Navigator.of(context).pop();
-                                    if (isSettingsSub) {
+                                    if (isCashierSessionSub) {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) => CashierSessionScreen(
+                                            userId: widget.userId,
+                                            username: widget.username,
+                                            storeId: widget.storeId ?? SingletonClass().activeStoreId,
+                                            storeName: widget.storeName ?? SingletonClass().activeStoreName,
+                                            posTerminalId: widget.posTerminalId ?? SingletonClass().activeTerminalId,
+                                            posTerminalName: widget.posTerminalName ?? SingletonClass().activeTerminalName,
+                                            initialTabIndex: initialSessionTab,
+                                            onSessionChanged: widget.onSessionChanged,
+                                          ),
+                                        ),
+                                      );
+                                    } else if (isSettingsSub) {
                                       Navigator.of(context).push(
                                         MaterialPageRoute(
                                           builder: (_) => ZatcaOnboardingScreen(

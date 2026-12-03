@@ -296,49 +296,57 @@ class _ThermalReceiptWidgetState extends State<ThermalReceiptWidget> with Single
                     child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 18),
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 const Text('🧾', style: TextStyle(fontSize: 20)),
                 const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          'Receipt Preview',
-                          style: GoogleFonts.inter(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '$itemCount items',
-                            style: GoogleFonts.inter(
-                              color: Colors.white70,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Receipt Preview',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Continuous thermal roll preview',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        color: Colors.white54,
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '$itemCount items',
+                              style: GoogleFonts.inter(
+                                color: Colors.white70,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(
+                        'Continuous thermal roll preview',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: Colors.white54,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -472,8 +480,11 @@ class _ThermalReceiptWidgetState extends State<ThermalReceiptWidget> with Single
                             _buildDashedLine(goldAccent),
                             const SizedBox(height: 8),
                             // ── RECEIPT METADATA (from PosReceiptData) ──
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 2,
                               children: [
                                 Text(
                                   'Receipt #: ${_receiptData.receiptNumber}',
@@ -643,13 +654,16 @@ class _ThermalReceiptWidgetState extends State<ThermalReceiptWidget> with Single
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  'Total Items Count:',
-                                  style: GoogleFonts.spaceMono(
-                                    fontSize: 11.5,
-                                    color: const Color(0xFF475569),
+                                Expanded(
+                                  child: Text(
+                                    'Total Items Count:',
+                                    style: GoogleFonts.spaceMono(
+                                      fontSize: 11.5,
+                                      color: const Color(0xFF475569),
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Text(
                                   '${_receiptData.items.length} items',
                                   style: GoogleFonts.spaceMono(
@@ -681,20 +695,29 @@ class _ThermalReceiptWidgetState extends State<ThermalReceiptWidget> with Single
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  'TOTAL',
-                                  style: GoogleFonts.spaceMono(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: const Color(0xFF0F172A),
+                                Expanded(
+                                  child: Text(
+                                    'TOTAL',
+                                    style: GoogleFonts.spaceMono(
+                                      fontSize: 15.5,
+                                      fontWeight: FontWeight.w900,
+                                      color: const Color(0xFF0F172A),
+                                    ),
                                   ),
                                 ),
-                                Text(
-                                  '${_receiptData.currency} ${_receiptData.grandTotal.toStringAsFixed(2)}',
-                                  style: GoogleFonts.spaceMono(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: const Color(0xFF0F172A),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Text(
+                                      '${_receiptData.currency} ${_receiptData.grandTotal.toStringAsFixed(2)}',
+                                      style: GoogleFonts.spaceMono(
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: const Color(0xFF0F172A),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -719,19 +742,27 @@ class _ThermalReceiptWidgetState extends State<ThermalReceiptWidget> with Single
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  'Payment Method:',
-                                  style: GoogleFonts.spaceMono(
-                                    fontSize: 11.5,
-                                    color: const Color(0xFF475569),
+                                Expanded(
+                                  child: Text(
+                                    'Payment Method:',
+                                    style: GoogleFonts.spaceMono(
+                                      fontSize: 11.5,
+                                      color: const Color(0xFF475569),
+                                    ),
                                   ),
                                 ),
-                                Text(
-                                  _receiptData.paymentMethod,
-                                  style: GoogleFonts.spaceMono(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: const Color(0xFF0F172A),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    _receiptData.paymentMethod,
+                                    textAlign: TextAlign.right,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.spaceMono(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: const Color(0xFF0F172A),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -1004,19 +1035,29 @@ class _ThermalReceiptWidgetState extends State<ThermalReceiptWidget> with Single
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: GoogleFonts.spaceMono(
-              fontSize: 11.5,
-              color: const Color(0xFF475569),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.spaceMono(
+                fontSize: 11.5,
+                color: const Color(0xFF475569),
+              ),
             ),
           ),
-          Text(
-            value,
-            style: GoogleFonts.spaceMono(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF0F172A),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.spaceMono(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF0F172A),
+              ),
             ),
           ),
         ],

@@ -629,21 +629,20 @@ class _PosSaleScreenState extends State<PosSaleScreen> {
                 'created_at': DateTime.now().toIso8601String(),
               });
             }
-          }
-
-          // 8. Enqueue POS Payments (Priority 8)
-          final paymentRows = await db.query('pos_payments', where: 'reference_number = ?', whereArgs: [orderNumber]);
-          if (paymentRows.isNotEmpty) {
-            await db.insert('sync_queue', {
-              'entity_type': 'pos_payments',
-              'entity_id': paymentRows.first['id'].toString(),
-              'action': 'INSERT',
-              'payload': jsonEncode(paymentRows.first),
-              'status': 'pending',
-              'priority': 8,
-              'correlation_id': orderId,
-              'created_at': DateTime.now().toIso8601String(),
-            });
+            // 8. Enqueue POS Payments (Priority 8)
+            final paymentRows = await db.query('pos_payments', where: 'transaction_id = ?', whereArgs: [txnIdVal]);
+            for (final pRow in paymentRows) {
+              await db.insert('sync_queue', {
+                'entity_type': 'pos_payments',
+                'entity_id': pRow['id'].toString(),
+                'action': 'INSERT',
+                'payload': jsonEncode(pRow),
+                'status': 'pending',
+                'priority': 8,
+                'correlation_id': orderId,
+                'created_at': DateTime.now().toIso8601String(),
+              });
+            }
           }
         } catch (syncErr) {
           developer.log('Outbox enqueue note: $syncErr', name: 'PosSaleScreen');

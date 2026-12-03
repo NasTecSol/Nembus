@@ -1059,13 +1059,14 @@ CREATE TABLE pos_transactions (
     voided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
     voided_at TIMESTAMP,
     metadata TEXT DEFAULT '{}',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE pos_transaction_lines (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     transaction_id INTEGER NOT NULL REFERENCES pos_transactions(id) ON DELETE CASCADE,
-    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
     product_variant_id INTEGER REFERENCES product_variants(id) ON DELETE SET NULL,
     quantity DECIMAL(15,3) NOT NULL,
     uom_id INTEGER REFERENCES units_of_measure(id) ON DELETE SET NULL,
@@ -1079,7 +1080,8 @@ CREATE TABLE pos_transaction_lines (
     serial_number VARCHAR(100),
     batch_number VARCHAR(100),
     metadata TEXT DEFAULT '{}',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE pos_payments (
@@ -1090,9 +1092,11 @@ CREATE TABLE pos_payments (
     amount DECIMAL(15,2) NOT NULL,
     payment_reference VARCHAR(100),
     reference_number VARCHAR(100),
+    status VARCHAR(30) DEFAULT 'completed',
     payment_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     metadata TEXT DEFAULT '{}',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE restaurant_tables (
@@ -1132,6 +1136,7 @@ CREATE TABLE menu_items (
     store_id            INTEGER      NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
     menu_category_id    INTEGER      NOT NULL REFERENCES menu_categories(id) ON DELETE CASCADE,
     product_id          INTEGER      REFERENCES products(id) ON DELETE SET NULL,
+    product_variant_id  INTEGER      REFERENCES product_variants(id) ON DELETE SET NULL,
     recipe_id           INTEGER,
     name                VARCHAR(255) NOT NULL,
     short_name          VARCHAR(50),
@@ -1144,6 +1149,7 @@ CREATE TABLE menu_items (
     is_available        BOOLEAN      DEFAULT true,
     is_active           BOOLEAN      DEFAULT true,
     display_order       INTEGER      DEFAULT 0,
+    item_type           VARCHAR(20)  NOT NULL DEFAULT 'standard',
     metadata            TEXT        DEFAULT '{}',
     created_at          TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
     updated_at          TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
@@ -1159,6 +1165,19 @@ CREATE TABLE menu_item_modifiers (
     display_order       INTEGER     DEFAULT 0,
     metadata            TEXT       DEFAULT '{}',
     created_at          TIMESTAMP   DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE menu_item_combo_components (
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    parent_menu_item_id     INTEGER     NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
+    component_menu_item_id  INTEGER     NOT NULL REFERENCES menu_items(id) ON DELETE RESTRICT,
+    group_name              VARCHAR(100) NOT NULL,
+    min_selection           INTEGER     DEFAULT 1,
+    max_selection           INTEGER     DEFAULT 1,
+    price_adjustment        DECIMAL(15,2) DEFAULT 0.00,
+    display_order           INTEGER     DEFAULT 0,
+    metadata                TEXT        DEFAULT '{}',
+    created_at              TIMESTAMP   DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE menu_modifier_groups (
@@ -1279,22 +1298,128 @@ CREATE TABLE menu_item_availability_schedules (
     CONSTRAINT chk_schedule_times CHECK (end_time > start_time)
 );
 
+CREATE TABLE restaurant_promotions (
+    id                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    store_id                 INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    code                     VARCHAR(50) NOT NULL,
+    name                     VARCHAR(255) NOT NULL,
+    description              TEXT,
+    promotion_type           VARCHAR(50) NOT NULL,
+    action_metadata          TEXT DEFAULT '{}',
+    valid_from               TIMESTAMP,
+    valid_to                 TIMESTAMP,
+    schedule_json            TEXT DEFAULT '{}',
+    applies_to               VARCHAR(50) DEFAULT 'all',
+    target_menu_item_ids     TEXT DEFAULT '{}',
+    target_menu_category_ids TEXT DEFAULT '{}',
+    target_customer_types    TEXT DEFAULT '{}',
+    target_customer_tiers    TEXT DEFAULT '{}',
+    min_order_amount         DECIMAL(15,2),
+    min_quantity             DECIMAL(15,3),
+    coupon_code              VARCHAR(50),
+    usage_limit              INTEGER,
+    usage_count              INTEGER DEFAULT 0,
+    usage_per_customer       INTEGER,
+    discount_value           DECIMAL(15,4),
+    is_stackable             BOOLEAN DEFAULT false,
+    is_active                BOOLEAN DEFAULT true,
+    created_by               INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    metadata                 TEXT DEFAULT '{}',
+    created_at               TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at               TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(store_id, code)
+);
+
+CREATE TABLE restaurant_carts (
+    id                    TEXT         PRIMARY KEY,
+    cart_number           VARCHAR(50)  UNIQUE,
+    organization_id       INTEGER      REFERENCES organizations(id) ON DELETE CASCADE,
+    store_id              INTEGER      NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    table_id              INTEGER      REFERENCES restaurant_tables(id) ON DELETE SET NULL,
+    order_type            VARCHAR(30)  NOT NULL DEFAULT 'dine_in',
+    customer_id           INTEGER      REFERENCES customers(id) ON DELETE SET NULL,
+    guest_identifier      VARCHAR(255),
+    guest_name            VARCHAR(255),
+    guest_email           VARCHAR(255),
+    guest_phone           VARCHAR(50),
+    cart_status           VARCHAR(50)  NOT NULL DEFAULT 'active',
+    channel               VARCHAR(50)  DEFAULT 'pos',
+    payment_method        VARCHAR(100),
+    payment_gateway       VARCHAR(100),
+    device_info           TEXT         DEFAULT '{}',
+    created_by_user_id    INTEGER      REFERENCES users(id) ON DELETE SET NULL,
+    cashier_id            INTEGER      REFERENCES cashiers(id) ON DELETE SET NULL,
+    pos_terminal_id       INTEGER      REFERENCES pos_terminals(id) ON DELETE SET NULL,
+    kiosk_session_id      TEXT,
+    subtotal              DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+    discount_amount       DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+    tax_amount            DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+    total_amount          DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+    coupon_code           VARCHAR(100),
+    discount_code         VARCHAR(100),
+    delivery_address      TEXT         DEFAULT '{}',
+    converted_to_order_id INTEGER,
+    converted_at          TIMESTAMP,
+    last_activity_at      TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
+    expires_at            TIMESTAMP,
+    notes                 TEXT,
+    metadata              TEXT         DEFAULT '{}',
+    created_at            TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
+    updated_at            TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE restaurant_cart_items (
+    id                        TEXT          PRIMARY KEY,
+    cart_id                   TEXT          NOT NULL REFERENCES restaurant_carts(id) ON DELETE CASCADE,
+    organization_id           INTEGER       REFERENCES organizations(id) ON DELETE CASCADE,
+    menu_item_id              INTEGER       NOT NULL REFERENCES menu_items(id) ON DELETE RESTRICT,
+    quantity                  DECIMAL(15,3) NOT NULL CHECK (quantity > 0),
+    unit_price                DECIMAL(15,4) NOT NULL,
+    modifiers_snapshot        TEXT          DEFAULT '[]',
+    modifiers_total           DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+    combo_components_snapshot TEXT          DEFAULT '[]',
+    combo_total               DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+    discount_amount           DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+    tax_category_id           INTEGER       REFERENCES tax_categories(id) ON DELETE SET NULL,
+    tax_rate                  DECIMAL(5,2)  DEFAULT 0.00,
+    tax_amount                DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+    line_total                DECIMAL(15,2) NOT NULL,
+    customization_details     TEXT          DEFAULT '{}',
+    notes                     TEXT,
+    metadata                  TEXT          DEFAULT '{}',
+    added_at                  TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    updated_at                TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE restaurant_orders (
     id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+    organization_id       INTEGER      REFERENCES organizations(id) ON DELETE CASCADE,
     store_id              INTEGER      NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
     table_id              INTEGER      REFERENCES restaurant_tables(id) ON DELETE SET NULL,
     cashier_id            INTEGER      REFERENCES cashiers(id) ON DELETE SET NULL,
     cashier_session_id    INTEGER      REFERENCES cashier_sessions(id) ON DELETE SET NULL,
     customer_id           INTEGER      REFERENCES customers(id) ON DELETE SET NULL,
+    pos_terminal_id       INTEGER      REFERENCES pos_terminals(id) ON DELETE SET NULL,
+    kiosk_session_id      TEXT,
+    created_by_user_id    INTEGER      REFERENCES users(id) ON DELETE SET NULL,
+    source_cart_id        TEXT         REFERENCES restaurant_carts(id) ON DELETE SET NULL,
     order_number          VARCHAR(50)  NOT NULL,
     order_source          VARCHAR(30)  NOT NULL DEFAULT 'counter',
+    order_type            VARCHAR(30)  NOT NULL DEFAULT 'dine_in',
     status                VARCHAR(30)  NOT NULL DEFAULT 'pending',
+    payment_status        VARCHAR(30)  NOT NULL DEFAULT 'unpaid',
+    customer_name         VARCHAR(255),
+    customer_email        VARCHAR(255),
+    customer_phone        VARCHAR(50),
+    delivery_address      TEXT         DEFAULT '{}',
     subtotal              DECIMAL(15,2) DEFAULT 0,
     discount_amount       DECIMAL(15,2) DEFAULT 0,
     tax_amount            DECIMAL(15,2) DEFAULT 0,
     total_amount          DECIMAL(15,2) DEFAULT 0,
     amount_paid           DECIMAL(15,2) DEFAULT 0,
     change_given          DECIMAL(15,2) DEFAULT 0,
+    coupon_code           VARCHAR(100),
+    discount_code         VARCHAR(100),
     notes                 TEXT,
     pos_transaction_id    INTEGER      REFERENCES pos_transactions(id) ON DELETE SET NULL,
     ordered_at            TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
@@ -1308,22 +1433,41 @@ CREATE TABLE restaurant_orders (
 );
 
 CREATE TABLE restaurant_order_items (
+    id                        INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id                  INTEGER      NOT NULL REFERENCES restaurant_orders(id) ON DELETE CASCADE,
+    menu_item_id              INTEGER      NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
+    menu_item_name            VARCHAR(255),
+    quantity                  DECIMAL(15,3) NOT NULL DEFAULT 1,
+    unit_price                DECIMAL(15,4) NOT NULL,
+    modifiers_snapshot        TEXT        DEFAULT '[]',
+    modifiers_total           DECIMAL(15,2) DEFAULT 0,
+    combo_components_snapshot TEXT        DEFAULT '[]',
+    combo_total               DECIMAL(15,2) DEFAULT 0,
+    discount_amount           DECIMAL(15,2) DEFAULT 0,
+    tax_category_id           INTEGER      REFERENCES tax_categories(id) ON DELETE SET NULL,
+    tax_rate                  DECIMAL(5,2) DEFAULT 0,
+    tax_amount                DECIMAL(15,2) DEFAULT 0,
+    subtotal                  DECIMAL(15,2) NOT NULL,
+    line_total                DECIMAL(15,2) DEFAULT 0,
+    line_number               INTEGER,
+    notes                     TEXT,
+    status                    VARCHAR(30)  DEFAULT 'pending',
+    metadata                  TEXT        DEFAULT '{}',
+    created_at                TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
+    updated_at                TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE restaurant_order_status_history (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
-    order_id            INTEGER      NOT NULL REFERENCES restaurant_orders(id) ON DELETE CASCADE,
-    menu_item_id        INTEGER      NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
-    quantity            DECIMAL(15,3) NOT NULL DEFAULT 1,
-    unit_price          DECIMAL(15,4) NOT NULL,
-    modifiers_snapshot  TEXT        DEFAULT '[]',
-    modifiers_total     DECIMAL(15,2) DEFAULT 0,
-    discount_amount     DECIMAL(15,2) DEFAULT 0,
-    tax_amount          DECIMAL(15,2) DEFAULT 0,
-    subtotal            DECIMAL(15,2) NOT NULL,
-    line_number         INTEGER,
+    restaurant_order_id INTEGER      NOT NULL REFERENCES restaurant_orders(id) ON DELETE CASCADE,
+    store_id            INTEGER      NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    from_status         VARCHAR(30),
+    to_status           VARCHAR(30)  NOT NULL,
+    reason              VARCHAR(255),
     notes               TEXT,
-    status              VARCHAR(30)  DEFAULT 'pending',
-    metadata            TEXT        DEFAULT '{}',
-    created_at          TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
-    updated_at          TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
+    changed_by_user_id  INTEGER      REFERENCES users(id) ON DELETE SET NULL,
+    metadata            TEXT         DEFAULT '{}',
+    changed_at          TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE waste_logs (

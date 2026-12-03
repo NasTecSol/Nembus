@@ -46,6 +46,7 @@ dependencies:
   sqflite_common_ffi: ^2.3.4
   printing: ^5.13.2
   pdf: ^3.11.1
+  crypto: ^3.0.3
 
 dev_dependencies:
   flutter_test:

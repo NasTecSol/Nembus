@@ -31,8 +31,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	_ "github.com/mattn/go-sqlite3"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 // resolveEndpoints parses any cloud URL or gRPC address and produces both
@@ -109,16 +107,8 @@ func SyncTenantBackupData(tenantSlug, cloudURL, sqlitePath string) map[string]in
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
-	// Direct gRPC dial with 15s timeout so mobile networks (cellular/Wi-Fi) have time to handshake
-	dialCtx, dialCancel := context.WithTimeout(ctx, 15*time.Second)
-	defer dialCancel()
-
-	conn, err := grpc.DialContext(
-		dialCtx,
-		grpcAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithBlock(),
-	)
+	// Direct gRPC dial with TLS (for remote hosts) and 15s timeout so mobile networks have time to handshake
+	conn, err := dialGRPCWithTimeout(ctx, grpcAddr, 15*time.Second)
 	if err != nil {
 		log.Printf("⚠️ [Database Clone] gRPC connection to %s failed: %v. Falling back to HTTP sync (%s)...", grpcAddr, err, httpBaseURL)
 		return syncTenantMasterDataHTTP(cleanSlug, httpBaseURL, sqlitePath)
@@ -903,6 +893,65 @@ func syncTenantMasterDataHTTP(tenantSlug, cloudURL, sqlitePath string) map[strin
 		}
 	}
 
+	// 9. Restaurant / Cafe Master Data Sync (Tables, Categories, Menu Items, Modifiers, Combos, Promotions)
+	ensureRestaurantSQLiteSchema(db)
+	var storeIDs []int
+	if sRows, err := db.Query("SELECT id FROM stores"); err == nil {
+		for sRows.Next() {
+			var sid int
+			_ = sRows.Scan(&sid)
+			storeIDs = append(storeIDs, sid)
+		}
+		sRows.Close()
+	}
+	for _, sid := range storeIDs {
+		if rResp, err := httpGetJSON(httpClient, fmt.Sprintf("%s/api/restaurant/stores/%d/tables", baseURL, sid), cleanSlug, authToken); err == nil {
+			totalRecords += insertRecords(db, "restaurant_tables", extractRecords(rResp))
+		}
+		if rResp, err := httpGetJSON(httpClient, fmt.Sprintf("%s/api/restaurant/stores/%d/menu-categories", baseURL, sid), cleanSlug, authToken); err == nil {
+			totalRecords += insertRecords(db, "menu_categories", extractRecords(rResp))
+		}
+		if rResp, err := httpGetJSON(httpClient, fmt.Sprintf("%s/api/restaurant/stores/%d/menu", baseURL, sid), cleanSlug, authToken); err == nil {
+			mRecs := extractRecords(rResp)
+			for _, rec := range mRecs {
+				if rec["id"] == nil && rec["menu_item_id"] != nil {
+					rec["id"] = rec["menu_item_id"]
+				}
+				if rec["name"] == nil && rec["item_name"] != nil {
+					rec["name"] = rec["item_name"]
+				}
+				if rec["menu_category_id"] == nil && rec["category_id"] != nil {
+					rec["menu_category_id"] = rec["category_id"]
+				}
+			}
+			totalRecords += insertRecords(db, "menu_items", mRecs)
+		}
+		if rResp, err := httpGetJSON(httpClient, fmt.Sprintf("%s/api/restaurant/stores/%d/modifiers", baseURL, sid), cleanSlug, authToken); err == nil {
+			totalRecords += insertRecords(db, "menu_item_modifiers", extractRecords(rResp))
+		}
+		if rResp, err := httpGetJSON(httpClient, fmt.Sprintf("%s/api/restaurant/stores/%d/menu-modifier-groups", baseURL, sid), cleanSlug, authToken); err == nil {
+			totalRecords += insertRecords(db, "menu_modifier_groups", extractRecords(rResp))
+		}
+		if rResp, err := httpGetJSON(httpClient, fmt.Sprintf("%s/api/restaurant/promotions?store_id=%d", baseURL, sid), cleanSlug, authToken); err == nil {
+			totalRecords += insertRecords(db, "restaurant_promotions", extractRecords(rResp))
+		}
+	}
+	// Sync combo components for combo menu items
+	var comboItemIDs []int
+	if ciRows, err := db.Query("SELECT id FROM menu_items WHERE item_type = 'combo'"); err == nil {
+		for ciRows.Next() {
+			var cid int
+			_ = ciRows.Scan(&cid)
+			comboItemIDs = append(comboItemIDs, cid)
+		}
+		ciRows.Close()
+	}
+	for _, cid := range comboItemIDs {
+		if ccResp, err := httpGetJSON(httpClient, fmt.Sprintf("%s/api/restaurant/menu-items/%d/combo-components", baseURL, cid), cleanSlug, authToken); err == nil {
+			totalRecords += insertRecords(db, "menu_item_combo_components", extractRecords(ccResp))
+		}
+	}
+
 	_, _ = db.Exec("PRAGMA foreign_keys = ON;")
 
 	if totalRecords == 0 {
@@ -975,6 +1024,7 @@ func insertRecords(db *sql.DB, tableName string, records []map[string]interface{
 
 	// Query SQLite PRAGMA table_info to get the real columns for this table
 	sqliteColsMap := make(map[string]bool)
+	idIsIntegerPK := false
 	rows, err := db.Query(fmt.Sprintf("PRAGMA table_info(\"%s\")", tableName))
 	if err == nil {
 		for rows.Next() {
@@ -983,7 +1033,11 @@ func insertRecords(db *sql.DB, tableName string, records []map[string]interface{
 			var notnull, pk int
 			var dfltValue sql.NullString
 			_ = rows.Scan(&cid, &name, &ctype, &notnull, &dfltValue, &pk)
-			sqliteColsMap[strings.ToLower(name)] = true
+			lowerName := strings.ToLower(name)
+			sqliteColsMap[lowerName] = true
+			if lowerName == "id" && pk > 0 && strings.Contains(strings.ToUpper(ctype), "INT") {
+				idIsIntegerPK = true
+			}
 		}
 		rows.Close()
 	}
@@ -991,6 +1045,8 @@ func insertRecords(db *sql.DB, tableName string, records []map[string]interface{
 	if len(sqliteColsMap) == 0 {
 		return 0
 	}
+
+	ensureSyncUUIDMapSchema(db)
 
 	tx, err := db.Begin()
 	if err != nil {
@@ -1001,10 +1057,24 @@ func insertRecords(db *sql.DB, tableName string, records []map[string]interface{
 		var cols []string
 		var placeholders []string
 		var vals []interface{}
+		var cloudUUIDToMap string
 
 		for k, v := range rec {
-			if !sqliteColsMap[strings.ToLower(k)] {
+			lowerK := strings.ToLower(k)
+			if !sqliteColsMap[lowerK] {
 				continue
+			}
+
+			// If SQLite table uses INTEGER PRIMARY KEY (e.g. customers, stock_counts) and Cloud returns a UUID,
+			// omit "id" so SQLite assigns a local integer rowid and record the exact Cloud UUID in sync_uuid_map.
+			if lowerK == "id" && idIsIntegerPK {
+				if idStr, ok := v.(string); ok {
+					trimmedID := strings.TrimSpace(idStr)
+					if _, parseErr := uuid.Parse(trimmedID); parseErr == nil {
+						cloudUUIDToMap = trimmedID
+						continue
+					}
+				}
 			}
 
 			// Skip nested object arrays if they are sub-relations (e.g. variants array inside product)
@@ -1195,8 +1265,17 @@ func insertRecords(db *sql.DB, tableName string, records []map[string]interface{
 			strings.Join(placeholders, ", "),
 		)
 
-		if _, err := tx.Exec(query, vals...); err == nil {
+		if res, err := tx.Exec(query, vals...); err == nil {
 			inserted++
+			if cloudUUIDToMap != "" {
+				if localRowID, idErr := res.LastInsertId(); idErr == nil && localRowID > 0 {
+					_, _ = tx.Exec(`
+						INSERT INTO sync_uuid_map (entity_type, local_id, cloud_uuid, created_at)
+						VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+						ON CONFLICT(entity_type, local_id) DO UPDATE SET cloud_uuid = excluded.cloud_uuid;
+					`, tableName, fmt.Sprintf("%d", localRowID), cloudUUIDToMap)
+				}
+			}
 		} else {
 			log.Printf("⚠️ [insertRecords] Row insert into '%s' failed: %v (query: %s, vals: %v)", tableName, err, query, vals)
 		}
@@ -1457,7 +1536,7 @@ func (r *sqliteRows) Conn() *pgx.Conn {
 var (
 	dollarParamRegex = regexp.MustCompile(`\$(\d+)`)
 	nowFuncRegex     = regexp.MustCompile(`(?i)\bNOW\(\)`)
-	pgCastRegex      = regexp.MustCompile(`::[a-zA-Z0-9_]+(\[\])?`)
+	pgCastRegex      = regexp.MustCompile(`::[a-zA-Z0-9_]+(\s*\([^)]*\))?(\[\])?`)
 	ilikeRegex       = regexp.MustCompile(`(?i)\bILIKE\b`)
 )
 
@@ -2070,6 +2149,9 @@ func DispatchHandler(handlerName, action string, payload []byte) map[string]inte
 		}
 
 	case "pos", "point_of_sale":
+		if offlineResp, handled := handlePosTransactionOfflineAction(db, action, payloadMap); handled {
+			return offlineResp
+		}
 		posHandler := handler.NewPosHandler(usecase.NewPosUseCase(), usecase.NewPosPaymentUseCase())
 		switch action {
 		case "listProducts":
@@ -2250,9 +2332,13 @@ func DispatchHandler(handlerName, action string, payload []byte) map[string]inte
 		var syncReq struct {
 			TenantSlug    string                 `json:"tenant_slug"`
 			CloudURL      string                 `json:"cloud_url"`
+			HTTPURL       string                 `json:"http_url"`
+			AuthToken     string                 `json:"auth_token"`
 			StoreID       int32                  `json:"store_id"`
 			EntityType    string                 `json:"entity_type"`
 			EntityID      string                 `json:"entity_id"`
+			LocalID       string                 `json:"local_id"`
+			CloudUUID     string                 `json:"cloud_uuid"`
 			Action        string                 `json:"action"`
 			Payload       map[string]interface{} `json:"payload"`
 			Priority      int                    `json:"priority"`
@@ -2272,6 +2358,7 @@ func DispatchHandler(handlerName, action string, payload []byte) map[string]inte
 		}
 
 		syncSvc := NewSyncService(context.Background(), db, cloudURL, tenantSlug, storeID)
+		syncSvc.SetHTTPConfig(syncReq.HTTPURL, syncReq.AuthToken)
 		switch action {
 		case "syncNow", "performFullSync":
 			return syncSvc.PerformFullSync()
@@ -2284,6 +2371,16 @@ func DispatchHandler(handlerName, action string, payload []byte) map[string]inte
 				"success": true,
 				"data":    syncSvc.GetSyncQueueStatus(),
 			}
+		case "registerUuidMap":
+			localID := syncReq.LocalID
+			if localID == "" {
+				localID = syncReq.EntityID
+			}
+			err := RegisterCloudUUIDMapping(db, syncReq.EntityType, localID, syncReq.CloudUUID)
+			if err != nil {
+				return map[string]interface{}{"success": false, "error": err.Error()}
+			}
+			return map[string]interface{}{"success": true}
 		case "enqueueOutbox", "enqueue":
 			err := EnqueueOutboxRecord(db, syncReq.EntityType, syncReq.EntityID, syncReq.Action, syncReq.Payload, syncReq.Priority, syncReq.CorrelationID)
 			return map[string]interface{}{
@@ -2298,26 +2395,8 @@ func DispatchHandler(handlerName, action string, payload []byte) map[string]inte
 		}
 
 	case "cashier_session", "cashier_sessions":
-		cashierSessionHandler := handler.NewCashierSessionHandler(usecase.NewCashierSessionUseCase())
-		switch action {
-		case "open", "openSession", "openCashierSession":
-			cashierSessionHandler.OpenCashierSession(c)
-		case "close", "closeSession", "closeCashierSession":
-			cashierSessionHandler.CloseCashierSession(c)
-		case "getActive", "getActiveSession", "getActiveCashierSession":
-			cashierSessionHandler.GetActiveCashierSession(c)
-		case "get", "getSession", "getSessionByID":
-			cashierSessionHandler.GetSessionByID(c)
-		case "summary", "getSessionSummary":
-			cashierSessionHandler.GetSessionSummary(c)
-		case "list", "getCashierSessions", "listSessions":
-			cashierSessionHandler.GetCashierSessions(c)
-		default:
-			return map[string]interface{}{
-				"success": false,
-				"error":   fmt.Sprintf("Action '%s' not supported on cashier_session handler", action),
-			}
-		}
+		// Use SQLite-native offline cashier session handler (returns real integer IDs instead of Postgres uuid.Nil)
+		return handleCashierSessionOfflineAction(db, action, payload)
 
 	case "cashier", "cashiers":
 		cashierHandler := handler.NewCashierHandler(usecase.NewCashierUseCase())
@@ -2348,6 +2427,9 @@ func DispatchHandler(handlerName, action string, payload []byte) map[string]inte
 		}
 
 	case "restaurant", "cafe":
+		if offlineResp, handled := handleRestaurantOfflineAction(db, action, payloadMap); handled {
+			return offlineResp
+		}
 		restaurantHandler := handler.NewRestaurantHandler(usecase.NewRestaurantUseCase())
 		switch action {
 		case "listTables":

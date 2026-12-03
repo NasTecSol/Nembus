@@ -15,14 +15,12 @@ class DbCloningScreen extends StatefulWidget {
   final String tenantId;
   final String tenantSlug;
   final String tenantName;
-
   const DbCloningScreen({
     super.key,
     required this.tenantId,
     required this.tenantSlug,
     required this.tenantName,
   });
-
   @override
   State<DbCloningScreen> createState() => _DbCloningScreenState();
 }
