@@ -166,3 +166,94 @@ func TestApplyPaymentMethodAccount_Routing(t *testing.T) {
 		t.Fatalf("bank transfer routing mismatch: sum=%.2f acct=%q", bankReq.TransferSum, bankReq.TransferAccount)
 	}
 }
+
+type stubDupRefNembusClient struct {
+	NembusClient
+	lines       []nembus.POSTransactionLine
+	payments    []nembus.POSPayment
+	markedEntry int
+	markedNum   int
+}
+
+func (s *stubDupRefNembusClient) FetchTransactionLines(_ context.Context, _ uuid.UUID) ([]nembus.POSTransactionLine, error) {
+	return s.lines, nil
+}
+func (s *stubDupRefNembusClient) FetchTransactionPayments(_ context.Context, _ uuid.UUID) ([]nembus.POSPayment, error) {
+	return s.payments, nil
+}
+func (s *stubDupRefNembusClient) MarkTransactionPostedToSAP(_ context.Context, _ uuid.UUID, docEntry, docNum int) error {
+	s.markedEntry = docEntry
+	s.markedNum = docNum
+	return nil
+}
+
+type stubDupRefSAPClient struct {
+	SAPClient
+	existing     *sap.ExistingSAPInvoice
+	paymentCalls int
+}
+
+func (s *stubDupRefSAPClient) ResolveWarehouseBinAllocations(_ context.Context, _, _ string, _ float64, _ bool) ([]sap.SAPBinAllocation, error) {
+	return nil, nil
+}
+func (s *stubDupRefSAPClient) ResolveDocumentSeries(_ context.Context, _, _ string, _ int) (*int, error) {
+	return nil, nil
+}
+func (s *stubDupRefSAPClient) PostInvoice(_ context.Context, _ *sap.SAPInvoiceRequest) (*sap.SAPInvoiceResponse, error) {
+	return nil, errors.New("SAP API error (400): 10001467 - There is already a record with duplicated customer/vendor reference number. [code -5002]")
+}
+func (s *stubDupRefSAPClient) FindInvoiceByNumAtCard(_ context.Context, _ string) (*sap.ExistingSAPInvoice, error) {
+	return s.existing, nil
+}
+func (s *stubDupRefSAPClient) PostIncomingPayment(_ context.Context, _ *sap.SAPPaymentRequest) (*sap.SAPPaymentResponse, error) {
+	s.paymentCalls++
+	return &sap.SAPPaymentResponse{DocEntry: 5555}, nil
+}
+
+func TestPostTransaction_DuplicateRef10001467_RecoversAndRespectsPaidState(t *testing.T) {
+	tx := &nembus.POSTransaction{
+		ID:                uuid.New(),
+		TransactionNumber: "TXN-ORD-TERM01-20261202-6471C5AF",
+		TransactionDate:   time.Now(),
+		TotalAmount:       100,
+		AmountPaid:        100,
+	}
+	lines := []nembus.POSTransactionLine{{ProductSKU: "INV001", ProductName: "Item", Quantity: 1, UnitPrice: 100, LineTotal: 100}}
+	payments := []nembus.POSPayment{{PaymentMethod: "cash", Amount: 100}}
+
+	// Case 1: Existing SAP invoice is already paid/closed -> must NOT double-pay, must mark synced on Cloud.
+	nembusPaid := &stubDupRefNembusClient{lines: lines, payments: payments}
+	sapPaid := &stubDupRefSAPClient{existing: &sap.ExistingSAPInvoice{DocEntry: 20060, DocNum: 2600052, DocTotal: 100, PaidToDate: 100, DocStatus: "C"}}
+	u1 := &UpstreamSync{
+		cfg:          &config.Config{NembusDefaultCustomer: "C100", NembusDefaultWarehouse: "01", SAPCashAccount: "1110101"},
+		sapClient:    sapPaid,
+		nembusClient: nembusPaid,
+	}
+	if err := u1.postTransactionToSAP(context.Background(), tx, stockHoldPolicy{}); err != nil {
+		t.Fatalf("expected paid duplicate ref recovery to succeed, got %v", err)
+	}
+	if sapPaid.paymentCalls != 0 {
+		t.Fatalf("expected 0 payment calls for already-paid duplicate invoice, got %d", sapPaid.paymentCalls)
+	}
+	if nembusPaid.markedEntry != 20060 || nembusPaid.markedNum != 2600052 {
+		t.Fatalf("expected Cloud marked synced (20060/2600052), got (%d/%d)", nembusPaid.markedEntry, nembusPaid.markedNum)
+	}
+
+	// Case 2: Existing SAP invoice is open & unpaid (PaidToDate == 0, DocStatus == "O") -> post payment & mark synced.
+	nembusOpen := &stubDupRefNembusClient{lines: lines, payments: payments}
+	sapOpen := &stubDupRefSAPClient{existing: &sap.ExistingSAPInvoice{DocEntry: 20061, DocNum: 2600053, DocTotal: 100, PaidToDate: 0, DocStatus: "O"}}
+	u2 := &UpstreamSync{
+		cfg:          &config.Config{NembusDefaultCustomer: "C100", NembusDefaultWarehouse: "01", SAPCashAccount: "1110101"},
+		sapClient:    sapOpen,
+		nembusClient: nembusOpen,
+	}
+	if err := u2.postTransactionToSAP(context.Background(), tx, stockHoldPolicy{}); err != nil {
+		t.Fatalf("expected unpaid duplicate ref recovery to succeed, got %v", err)
+	}
+	if sapOpen.paymentCalls != 1 {
+		t.Fatalf("expected 1 payment call for open unpaid duplicate invoice, got %d", sapOpen.paymentCalls)
+	}
+	if nembusOpen.markedEntry != 20061 {
+		t.Fatalf("expected Cloud marked synced (20061), got %d", nembusOpen.markedEntry)
+	}
+}
