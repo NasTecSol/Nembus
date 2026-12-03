@@ -54,6 +54,19 @@ func (h *ApprovalsHandler) setup(c *gin.Context) (int32, int32, bool) {
 	return org, int32(n), true
 }
 
+func canManageApprovalPolicies(c *gin.Context, repo *repository.Queries, userID int32) bool {
+	for _, code := range []string{"approvals:manage", "organizations:manage"} {
+		allowed, err := repo.CheckUserHasPermissionCode(c.Request.Context(), repository.CheckUserHasPermissionCodeParams{
+			UserID: userID,
+			Code:   code,
+		})
+		if err == nil && allowed {
+			return true
+		}
+	}
+	return false
+}
+
 // Submit creates an approval request for a domain action.
 // @Summary Submit an approval request
 // @Tags approvals
@@ -87,6 +100,7 @@ func (h *ApprovalsHandler) Submit(c *gin.Context) {
 	}
 	c.JSON(http.StatusCreated, req)
 }
+
 // List returns approval requests for the current organization.
 // @Summary List approval requests
 // @Tags approvals
@@ -147,6 +161,7 @@ func (h *ApprovalsHandler) Decide(c *gin.Context, approve bool) {
 	}
 	c.JSON(http.StatusOK, req)
 }
+
 // Approve approves and applies a pending request.
 // @Summary Approve an approval request
 // @Tags approvals
@@ -194,9 +209,8 @@ func (h *ApprovalsHandler) SavePolicy(c *gin.Context) {
 		return
 	}
 	repo := c.Request.Context().Value(middleware.RepoKey).(*repository.Queries)
-	allowed, authErr := repo.CheckUserHasPermissionCode(c.Request.Context(), repository.CheckUserHasPermissionCodeParams{UserID: user, Code: "approvals:manage"})
-	if authErr != nil || !allowed {
-		c.JSON(http.StatusForbidden, gin.H{"error": "approvals:manage permission required"})
+	if !canManageApprovalPolicies(c, repo, user) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "organizations:manage or approvals:manage permission required"})
 		return
 	}
 	var in ApprovalPolicyRequest
@@ -271,9 +285,8 @@ func (h *ApprovalsHandler) DeletePolicy(c *gin.Context) {
 		return
 	}
 	repo := c.Request.Context().Value(middleware.RepoKey).(*repository.Queries)
-	allowed, err := repo.CheckUserHasPermissionCode(c.Request.Context(), repository.CheckUserHasPermissionCodeParams{UserID: user, Code: "approvals:manage"})
-	if err != nil || !allowed {
-		c.JSON(http.StatusForbidden, gin.H{"error": "approvals:manage permission required"})
+	if !canManageApprovalPolicies(c, repo, user) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "organizations:manage or approvals:manage permission required"})
 		return
 	}
 	affected, err := repo.DeleteApprovalPolicy(c.Request.Context(), repository.DeleteApprovalPolicyParams{

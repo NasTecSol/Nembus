@@ -121,8 +121,10 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	r.GET("/health", healthCheck)
 
-	devHandler := handler.NewDevHandler()
-	r.GET("/api/dev/token", devHandler.GetDevToken)
+	if env := strings.ToLower(strings.TrimSpace(os.Getenv("ENV"))); env == "development" || env == "dev" {
+		devHandler := handler.NewDevHandler()
+		r.GET("/api/dev/token", devHandler.GetDevToken)
+	}
 
 	auth := r.Group("/api/auth")
 	auth.Use(middleware.TenantMiddleware(tenantManager))
@@ -284,6 +286,7 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		router.RegisterRFQRoutes(api, rfqHandler)
 
 		approvalsUC := usecase.NewApprovalsUseCase()
+		approvalsUC.RegisterAccommodator("pos_return", usecase.NewSalesReturnApprovalAccommodator())
 		approvalsUC.RegisterAccommodator("goods_receipt_note", usecase.NewGoodsReceiptNoteApprovalAccommodator())
 		approvalsUC.RegisterAccommodator("catalog", usecase.NewCatalogPriceAccommodator())
 		approvalsUC.RegisterAccommodator("sap_invoice", usecase.NewSAPInvoiceStockAccommodator())

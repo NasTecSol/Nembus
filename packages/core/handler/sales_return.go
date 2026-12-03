@@ -90,6 +90,11 @@ func (h *SalesReturnHandler) ProcessReturn(c *gin.Context) {
 		RefundReference:       req.RefundReference,
 		Lines:                 lines,
 	}
+	if userID, ok := middleware.GetUserIDFromContext(c); ok {
+		if parsed, err := strconv.ParseInt(userID, 10, 32); err == nil && parsed > 0 {
+			in.RequestedByUserID = int32(parsed)
+		}
+	}
 
 	// If a supervisor authorized this return, record their ID for audit
 	if authUserID, exists := c.Get("authorized_by_user_id"); exists {

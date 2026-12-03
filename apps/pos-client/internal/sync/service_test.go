@@ -415,6 +415,29 @@ func TestMasterDataPullEntityTypesInSync(t *testing.T) {
 			t.Errorf("PullEntityTypes()[%d] = %s; want %s", i, types[i], expected)
 		}
 	}
+	catRank := syncpb.PullEntityRank("menu_categories")
+	itemRank := syncpb.PullEntityRank("menu_items")
+	if catRank >= itemRank {
+		t.Fatalf("expected menu_categories (rank %d) before menu_items (rank %d)", catRank, itemRank)
+	}
+}
+
+func TestOrderChangePageEventsParentBeforeChild(t *testing.T) {
+	events := []*syncpb.ChangeEvent{
+		{Seq: 9497, EntityType: "menu_items", EntityId: 1, Op: "INSERT"},
+		{Seq: 9500, EntityType: "menu_categories", EntityId: 2, Op: "INSERT"},
+		{Seq: 9501, EntityType: "product_prices", EntityId: 10, Op: "DELETE"},
+	}
+	ordered := orderChangePageEvents(events)
+	if len(ordered) != 3 {
+		t.Fatalf("expected 3 events, got %d", len(ordered))
+	}
+	if ordered[0].EntityType != "menu_categories" || ordered[1].EntityType != "menu_items" || ordered[2].Op != "DELETE" {
+		t.Fatalf("unexpected order: [%s(%s), %s(%s), %s(%s)]",
+			ordered[0].EntityType, ordered[0].Op,
+			ordered[1].EntityType, ordered[1].Op,
+			ordered[2].EntityType, ordered[2].Op)
+	}
 }
 
 func TestOrderBatchEventsDependencyOrdering(t *testing.T) {

@@ -145,9 +145,12 @@ func (s *BackupServer) StreamBackup(req *backuppb.BackupRequest, stream backuppb
 		"cashier_sessions",
 		"kiosk_sessions",
 
-		// Restaurant order transactions
+		// Restaurant order transactions & carts
 		"restaurant_orders",
 		"restaurant_order_items",
+		"restaurant_order_status_history",
+		"restaurant_carts",
+		"restaurant_cart_items",
 
 		// General ledger journal
 		"journal_entries",

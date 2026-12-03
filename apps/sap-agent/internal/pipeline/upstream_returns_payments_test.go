@@ -257,3 +257,29 @@ func TestPostTransaction_DuplicateRef10001467_RecoversAndRespectsPaidState(t *te
 		t.Fatalf("expected Cloud marked synced (20061), got %d", nembusOpen.markedEntry)
 	}
 }
+
+func TestFormatPOSInvoiceComments(t *testing.T) {
+	sessID := uuid.MustParse("9012e247-cc4c-4a1f-a91c-d419297391f6")
+
+	withNames := formatPOSInvoiceComments(nembus.POSTransaction{
+		TransactionNumber: "TXN-ORD-TERM01-20261203-18D71A1D",
+		CashierSessionID:  sessID,
+		SessionNumber:     "SES-TERM01-20261201-280A86",
+		CashierID:         1,
+		CashierName:       "Ahmed Ali",
+	})
+	wantWithNames := "Nembus POS Tx: TXN-ORD-TERM01-20261203-18D71A1D | Shift: SES-TERM01-20261201-280A86 | Cashier: Ahmed Ali (ID: 1)"
+	if withNames != wantWithNames {
+		t.Fatalf("got %q; want %q", withNames, wantWithNames)
+	}
+
+	fallback := formatPOSInvoiceComments(nembus.POSTransaction{
+		TransactionNumber: "TXN-ORD-TERM01-20261203-18D71A1D",
+		CashierSessionID:  sessID,
+		CashierID:         1,
+	})
+	wantFallback := "Nembus POS Tx: TXN-ORD-TERM01-20261203-18D71A1D | Shift: 9012e247-cc4c-4a1f-a91c-d419297391f6 | Cashier: 1"
+	if fallback != wantFallback {
+		t.Fatalf("got %q; want %q", fallback, wantFallback)
+	}
+}

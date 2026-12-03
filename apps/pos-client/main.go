@@ -173,6 +173,10 @@ func setupRouter(tenantManager *manager.Manager, masterRepo *repository.Queries,
 		router.RegisterPosRoutes(api, posHandler)
 		salesReturnHandler := handler.NewSalesReturnHandler(salesReturnUC)
 		router.RegisterSalesReturnRoutes(api, salesReturnHandler)
+
+		approvalsUC := usecase.NewApprovalsUseCase()
+		approvalsUC.RegisterAccommodator("pos_return", usecase.NewSalesReturnApprovalAccommodator())
+		router.RegisterApprovalsRoutes(api, handler.NewApprovalsHandler(approvalsUC))
 		posTerminalsHandler := handler.NewPosTerminalsHandler(posTerminalsUC)
 		router.RegisterPosTerminalsRoutes(api, posTerminalsHandler)
 		storageLocationsHandler := handler.NewStorageLocationsHandler(storageLocationsUC)
