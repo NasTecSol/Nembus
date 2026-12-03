@@ -421,6 +421,11 @@ func (a *App) countLocalUnsyncedOutbox(slug string) (int64, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	// Check masterdb directly first so a fresh install does not poison
+	// TenantManager's negative cache before CloneTenant inserts the tenant.
+	if _, err := a.masterRepo.GetTenantBySlug(ctx, slug); err != nil {
+		return 0, nil
+	}
 	pool, err := a.tenantManager.GetPool(ctx, slug)
 	if err != nil || pool == nil {
 		// Tenant not yet cloned locally -> safe to proceed.
@@ -592,12 +597,13 @@ func (a *App) CloneTenantWithOptions(slug string, force bool) string {
 	}
 
 	log.Printf("CloneTenant: downloading backup for [%s] via gRPC from %s", tenant.Slug, a.cfg.GRPCAddr)
-	backupPath, err := clientbackup.DownloadBackupWithProgress(
+	backupPath, err := clientbackup.DownloadBackupWithProgressTransport(
 		a.cfg.GRPCAddr,
 		tenant.Slug,
 		backupToken,
 		backupDir,
 		tenantDBURL,
+		a.cfg.GRPCInsecure,
 		func(stage string, percent int, bytesTransferred int64, speed string, estimatedSecs int, message string) {
 			emitProgress(stage, percent, bytesTransferred, speed, estimatedSecs, message)
 		},
@@ -651,6 +657,9 @@ func (a *App) CloneTenantWithOptions(slug string, force bool) string {
 	emitProgress("complete", 100, 0, "", 0, "Organization cloned successfully!")
 
 	// 6. Start sync service for this tenant
+	if a.tenantManager != nil {
+		a.tenantManager.InvalidateNegativeCache(tenant.Slug)
+	}
 	a.StartSyncService(tenant.Slug)
 
 	return "Success"
@@ -675,6 +684,7 @@ func (a *App) StartSyncService(slug string) {
 		log.Printf("[SyncService] Cannot resolve tenant database for [%s]", slug)
 		return
 	}
+	a.tenantManager.InvalidateNegativeCache(slug)
 	tenantPool, err := a.tenantManager.GetPool(bgCtx, slug)
 	if err != nil || tenantPool == nil {
 		log.Printf("[SyncService] Cannot resolve tenant database for [%s]: %v", slug, err)
@@ -943,6 +953,7 @@ func (a *App) SaveDeviceConfig(configJSON string) string {
 	if identityErr != nil && !errors.Is(identityErr, sync.ErrDeviceConfigIncomplete) {
 		return fmt.Sprintf("Error: %v", identityErr)
 	}
+	var resolvedSlug string
 	if identityErr == nil {
 		if a.masterRepo == nil {
 			return "Error: local database is not ready to save device configuration"
@@ -965,6 +976,8 @@ func (a *App) SaveDeviceConfig(configJSON string) string {
 			}
 			slug = tenants[0].Slug
 		}
+		resolvedSlug = slug
+		a.tenantManager.InvalidateNegativeCache(slug)
 		pool, err := a.tenantManager.GetPool(ctx, slug)
 		if err != nil {
 			return fmt.Sprintf("Error: cannot open tenant database: %v", err)
@@ -1001,6 +1014,8 @@ func (a *App) SaveDeviceConfig(configJSON string) string {
 		}
 		if a.syncService != nil {
 			a.syncService.SyncNow()
+		} else if resolvedSlug != "" {
+			a.StartSyncService(resolvedSlug)
 		}
 	}
 
