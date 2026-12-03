@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -25,6 +26,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 )
 
@@ -35,23 +37,34 @@ type ProgressCallback func(stage string, percent int, bytesTransferred int64, sp
 // .sql file under outputDir, restores it to localDBURL (if non-empty), and
 // returns the path to the saved backup file.
 func DownloadBackup(serverAddr, tenantSlug, token, outputDir, localDBURL string) (string, error) {
-	return DownloadBackupWithProgress(serverAddr, tenantSlug, token, outputDir, localDBURL, nil)
+	return DownloadBackupWithProgressTransport(serverAddr, tenantSlug, token, outputDir, localDBURL, false, nil)
 }
 
 // DownloadBackupWithProgress performs DownloadBackup and invokes progress callback with real-time transfer stats.
 func DownloadBackupWithProgress(serverAddr, tenantSlug, token, outputDir, localDBURL string, progress ProgressCallback) (string, error) {
+	return DownloadBackupWithProgressTransport(serverAddr, tenantSlug, token, outputDir, localDBURL, false, progress)
+}
+
+// DownloadBackupWithProgressTransport downloads and restores a backup using
+// TLS unless insecureTransport explicitly selects plaintext gRPC.
+func DownloadBackupWithProgressTransport(serverAddr, tenantSlug, token, outputDir, localDBURL string, insecureTransport bool, progress ProgressCallback) (string, error) {
 	grpcAddr := toGRPCAddr(serverAddr)
-	log.Printf("Connecting to backup gRPC server: %s", grpcAddr)
+	log.Printf("Connecting to backup gRPC server: %s (tls=%t)", grpcAddr, !insecureTransport)
 
 	if progress != nil {
 		progress("connecting", 20, 0, "", 30, "Connecting to backup gRPC service...")
 	}
 
-	// 1. Connect to cloud gRPC server (insecure for now; add TLS via env flag if needed)
-	conn, err := grpc.Dial(grpcAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	// 1. Connect to cloud gRPC server using the configured transport.
+	transportCreds := credentials.TransportCredentials(credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12}))
+	if insecureTransport {
+		transportCreds = insecure.NewCredentials()
+	}
+	dialCtx, dialCancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer dialCancel()
+	conn, err := grpc.DialContext(dialCtx, grpcAddr,
+		grpc.WithTransportCredentials(transportCreds),
 		grpc.WithBlock(),
-		grpc.WithTimeout(15*time.Second),
 	)
 	if err != nil {
 		return "", fmt.Errorf("gRPC connect to %s failed: %w", grpcAddr, err)

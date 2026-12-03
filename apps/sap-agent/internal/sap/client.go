@@ -487,6 +487,73 @@ func (c *Client) ResolveDocumentSeries(ctx context.Context, objectCode string, d
 	return nil, nil
 }
 
+// ExistingSAPInvoice holds key metadata for an already-posted SAP A/R Invoice
+// recovered during idempotent duplicate-reference (10001467) reconciliation.
+type ExistingSAPInvoice struct {
+	DocEntry   int
+	DocNum     int
+	DocTotal   float64
+	PaidToDate float64
+	DocStatus  string // "O" (Open) or "C" (Closed)
+}
+
+// FindInvoiceByNumAtCard looks up an existing non-canceled SAP A/R Invoice by
+// its customer reference number (NumAtCard), checking MSSQL OINV first and
+// falling back to Service Layer GET /Invoices?$filter=NumAtCard eq '...'.
+func (c *Client) FindInvoiceByNumAtCard(ctx context.Context, numAtCard string) (*ExistingSAPInvoice, error) {
+	ref := strings.TrimSpace(numAtCard)
+	if ref == "" {
+		return nil, nil
+	}
+	if c.sqlDB != nil {
+		qCtx, cancel := withMSSQLTimeout(ctx)
+		defer cancel()
+		var inv ExistingSAPInvoice
+		err := c.sqlDB.QueryRowContext(qCtx, `
+			SELECT TOP 1 DocEntry, DocNum, ISNULL(DocTotal, 0), ISNULL(PaidToDate, 0), ISNULL(DocStatus, 'O')
+			FROM OINV WITH (NOLOCK)
+			WHERE NumAtCard = @p1 AND ISNULL(CANCELED, 'N') = 'N'
+			ORDER BY DocEntry DESC
+		`, ref).Scan(&inv.DocEntry, &inv.DocNum, &inv.DocTotal, &inv.PaidToDate, &inv.DocStatus)
+		if err == nil && inv.DocEntry > 0 {
+			inv.DocStatus = strings.TrimSpace(inv.DocStatus)
+			return &inv, nil
+		}
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("lookup OINV by NumAtCard %q: %w", ref, err)
+		}
+	}
+
+	if c.baseURL != "" {
+		escaped := strings.ReplaceAll(ref, "'", "''")
+		endpoint := fmt.Sprintf("/Invoices?$select=DocEntry,DocNum,DocTotal,PaidToDate,DocumentStatus&$filter=NumAtCard%%20eq%%20'%s'%%20and%%20Cancelled%%20eq%%20'tNO'&$orderby=DocEntry%%20desc&$top=1", escaped)
+		var resp struct {
+			Value []struct {
+				DocEntry       int     `json:"DocEntry"`
+				DocNum         int     `json:"DocNum"`
+				DocTotal       float64 `json:"DocTotal"`
+				PaidToDate     float64 `json:"PaidToDate"`
+				DocumentStatus string  `json:"DocumentStatus"`
+			} `json:"value"`
+		}
+		if err := c.DoRequest(ctx, http.MethodGet, endpoint, nil, &resp); err == nil && len(resp.Value) > 0 {
+			row := resp.Value[0]
+			st := "O"
+			if strings.EqualFold(row.DocumentStatus, "bost_Close") || strings.EqualFold(row.DocumentStatus, "C") {
+				st = "C"
+			}
+			return &ExistingSAPInvoice{
+				DocEntry:   row.DocEntry,
+				DocNum:     row.DocNum,
+				DocTotal:   row.DocTotal,
+				PaidToDate: row.PaidToDate,
+				DocStatus:  st,
+			}, nil
+		}
+	}
+	return nil, nil
+}
+
 // ResolveInvoiceBaseLine returns the 0-based INV1.LineNum for an item on a base A/R Invoice.
 func (c *Client) ResolveInvoiceBaseLine(ctx context.Context, baseDocEntry int, itemCode string) (*int, error) {
 	return c.ResolveInvoiceBaseLineWithHint(ctx, baseDocEntry, itemCode, -1)
