@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -288,7 +289,8 @@ func (s *SyncService) saveChangePageContext(ctx context.Context, storeID int32, 
 		}
 		upsertQueryCache := make(map[string]string)
 
-		for _, ev := range events {
+		orderedEvents := orderChangePageEvents(events)
+		for _, ev := range orderedEvents {
 			entityKey := syncpb.ResolveEntityKey(ev.EntityKey, ev.EntityId)
 			if strings.EqualFold(ev.Op, "DELETE") {
 				if err := applyLeafDeleteTombstone(ctx, tx, ev.EntityType, entityKey); err != nil {
@@ -342,6 +344,28 @@ func (s *SyncService) saveChangePageContext(ctx context.Context, storeID int32, 
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+func orderChangePageEvents(events []*syncpb.ChangeEvent) []*syncpb.ChangeEvent {
+	if len(events) <= 1 {
+		return events
+	}
+	ordered := make([]*syncpb.ChangeEvent, len(events))
+	copy(ordered, events)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		delI := strings.EqualFold(ordered[i].Op, "DELETE")
+		delJ := strings.EqualFold(ordered[j].Op, "DELETE")
+		if delI != delJ {
+			return !delI
+		}
+		rankI := syncpb.PullEntityRank(ordered[i].EntityType)
+		rankJ := syncpb.PullEntityRank(ordered[j].EntityType)
+		if delI {
+			return rankI > rankJ
+		}
+		return rankI < rankJ
+	})
+	return ordered
 }
 
 func applyLeafDeleteTombstone(ctx context.Context, tx pgx.Tx, entityType string, entityKey string) error {
