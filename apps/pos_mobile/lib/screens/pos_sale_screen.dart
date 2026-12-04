@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../database/db_service.dart';
 import '../ffi/nembus_bridge.dart';
+import '../services/auto_sync_service.dart';
 import '../services/pos_receipt_engine.dart';
 import '../singleton/singleton_class.dart';
 import '../widgets/thermal_receipt_widget.dart';
@@ -644,6 +645,7 @@ class _PosSaleScreenState extends State<PosSaleScreen> {
               });
             }
           }
+          AutoSyncService().notifyLocalChange();
         } catch (syncErr) {
           developer.log('Outbox enqueue note: $syncErr', name: 'PosSaleScreen');
         }

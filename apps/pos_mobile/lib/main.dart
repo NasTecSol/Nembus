@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pos_mobile/services/auto_sync_service.dart';
 import 'package:pos_mobile/singleton/singleton_class.dart';
 import 'screens/splash_screen.dart';
 
@@ -30,7 +31,9 @@ class _NembusMobileAppState extends State<NembusMobileApp> with WidgetsBindingOb
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.detached) {
+    if (state == AppLifecycleState.resumed) {
+      AutoSyncService().onAppResumed();
+    } else if (state == AppLifecycleState.detached) {
       // App is being removed / killed by user or OS
       SingletonClass().autoCloseActiveSession(reason: 'Auto-closed on app termination/kill');
     }

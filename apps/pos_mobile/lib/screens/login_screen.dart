@@ -608,12 +608,15 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
             }
           }
 
+          final rawBottomInset = MediaQuery.viewInsetsOf(modalCtx).bottom;
+          final safeBottomInset = (rawBottomInset.isFinite && rawBottomInset > 0) ? rawBottomInset : 0.0;
+
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
               child: Container(
                 margin: EdgeInsets.only(
-                  bottom: MediaQuery.of(modalCtx).viewInsets.bottom + 20,
+                  bottom: safeBottomInset + 20,
                   left: 16,
                   right: 16,
                   top: 40,

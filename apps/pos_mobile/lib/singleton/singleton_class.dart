@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../database/db_service.dart';
 import '../ffi/nembus_bridge.dart';
+import '../services/auto_sync_service.dart';
 
 /// Describes the current operating mode of the POS application.
 ///
@@ -237,6 +238,7 @@ class SingletonClass {
             'correlation_id': sessNum,
             'created_at': nowIso,
           });
+          AutoSyncService().notifyLocalChange();
         }
       }
 

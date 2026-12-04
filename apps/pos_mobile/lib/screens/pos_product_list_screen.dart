@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../database/db_service.dart';
 import '../ffi/nembus_bridge.dart';
+import '../services/auto_sync_service.dart';
 import '../singleton/singleton_class.dart';
 import 'pos_sale_screen.dart';
 
@@ -244,6 +245,7 @@ class _PosProductListScreenState extends State<PosProductListScreen>
             'priority': 5,
             'created_at': DateTime.now().toIso8601String(),
           });
+          AutoSyncService().notifyLocalChange();
         } catch (syncErr) {
           developer.log('Customer outbox enqueue note: $syncErr', name: 'PosProductListScreen');
         }
@@ -1995,7 +1997,9 @@ class _Customer3DPickerSheetState extends State<_Customer3DPickerSheet> {
           maxHeight: MediaQuery.of(context).size.height * 0.88,
         ),
         child: Container(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom.clamp(0.0, double.infinity),
+          ),
           decoration: BoxDecoration(
             color: sheetBg,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),

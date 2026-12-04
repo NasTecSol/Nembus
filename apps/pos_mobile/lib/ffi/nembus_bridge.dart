@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 
 // Native function typedefs
@@ -27,6 +28,10 @@ class NembusBridge {
   static NembusBridge? _instance;
   DynamicLibrary? _lib;
   _FreeCString? _freeCString;
+
+  /// Optional callback fired whenever a mutating Go FFI handler succeeds so
+  /// AutoSyncService can immediately schedule a background gRPC push.
+  static void Function()? onMutatingHandlerCompleted;
 
   NembusBridge._() {
     try {
@@ -222,6 +227,32 @@ class NembusBridge {
     }
   }
 
+  static bool _isMutatingHandlerCall(String handler, String action) {
+    final h = handler.toLowerCase().trim();
+    if (h == 'sync' ||
+        h == 'outbox' ||
+        h == 'permission' ||
+        h == 'navigation' ||
+        h == 'auth' ||
+        h == 'tenant' ||
+        h == 'product_pricing' ||
+        h == 'product_catalog' ||
+        h == 'price_lists') {
+      return false;
+    }
+    final a = action.toLowerCase().trim();
+    if (a.startsWith('get') ||
+        a.startsWith('list') ||
+        a.startsWith('search') ||
+        a.startsWith('fetch') ||
+        a.startsWith('summary') ||
+        a.startsWith('check') ||
+        a.startsWith('validate')) {
+      return false;
+    }
+    return true;
+  }
+
   /// Dispatches any business logic call directly to Go core handlers.
   /// All business logic executes exclusively inside Go (packages/core/handler).
   Map<String, dynamic> callHandler({
@@ -246,7 +277,11 @@ class NembusBridge {
     final reqPtr = jsonEncode(reqMap).toNativeUtf8();
     try {
       final resPtr = fn(reqPtr);
-      return _parseAndFree(resPtr);
+      final parsed = _parseAndFree(resPtr);
+      if (parsed['success'] == true && _isMutatingHandlerCall(handler, action)) {
+        onMutatingHandlerCompleted?.call();
+      }
+      return parsed;
     } catch (e) {
       return {
         'success': false,
@@ -255,5 +290,26 @@ class NembusBridge {
     } finally {
       calloc.free(reqPtr);
     }
+  }
+
+  /// Runs [callHandler] inside a background Dart isolate so long-running Go FFI
+  /// calls (such as gRPC outbox sync) never block Flutter UI frames.
+  Future<Map<String, dynamic>> callHandlerAsync({
+    required String handler,
+    required String action,
+    Map<String, dynamic>? payload,
+  }) async {
+    final safePayload = payload == null ? null : Map<String, dynamic>.from(payload);
+    final result = await Isolate.run(() {
+      return NembusBridge().callHandler(
+        handler: handler,
+        action: action,
+        payload: safePayload,
+      );
+    });
+    if (result['success'] == true && _isMutatingHandlerCall(handler, action)) {
+      onMutatingHandlerCompleted?.call();
+    }
+    return result;
   }
 }

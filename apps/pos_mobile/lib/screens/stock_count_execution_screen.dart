@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../database/db_service.dart';
+import '../services/auto_sync_service.dart';
 
 class StockCountExecutionScreen extends StatefulWidget {
   final Map<String, dynamic> session;
@@ -425,7 +426,9 @@ class _StockCountExecutionScreenState extends State<StockCountExecutionScreen>
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(ctx).bottom.clamp(0.0, double.infinity),
+        ),
         child: Container(
           decoration: BoxDecoration(
             color: cardBgColor,
@@ -736,6 +739,8 @@ class _StockCountExecutionScreenState extends State<StockCountExecutionScreen>
           }
         } catch (_) {}
       });
+
+      AutoSyncService().notifyLocalChange();
 
       if (mounted) {
         _showCompletionDialog();

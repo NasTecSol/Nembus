@@ -1,11 +1,10 @@
 import 'dart:convert';
 import 'dart:developer' as developer;
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:http/http.dart' as http;
 import '../database/db_service.dart';
 import '../ffi/nembus_bridge.dart';
+import '../services/auto_sync_service.dart';
 import '../singleton/singleton_class.dart';
 import 'cashier_session_screen.dart';
 import 'login_screen.dart';
@@ -64,6 +63,7 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
   int _failedOutboxCount = 0;
   bool _isSyncingOutbox = false;
   bool _isPullingCloudData = false;
+  bool _isOnline = true;
   String? _lastSyncedAt;
 
   // Cashier Session State
@@ -75,16 +75,59 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
   int? _cashierId;
   String? _cashierCode;
 
+  void _handleAutoSyncStateChanged() {
+    if (!mounted) return;
+    final svc = AutoSyncService();
+    setState(() {
+      _isOnline = svc.isOnline.value;
+      _isSyncingOutbox = svc.isSyncing.value;
+      _pendingOutboxCount = svc.pendingCount.value;
+      _syncedOutboxCount = svc.syncedCount.value;
+      _failedOutboxCount = svc.failedCount.value;
+      _lastSyncedAt = svc.lastSyncedAt.value;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     _storeType = widget.storeType ?? SingletonClass().activeStoreType;
+    final syncSvc = AutoSyncService();
+    _isOnline = syncSvc.isOnline.value;
+    _isSyncingOutbox = syncSvc.isSyncing.value;
+    _pendingOutboxCount = syncSvc.pendingCount.value;
+    _syncedOutboxCount = syncSvc.syncedCount.value;
+    _failedOutboxCount = syncSvc.failedCount.value;
+    _lastSyncedAt = syncSvc.lastSyncedAt.value;
+
+    syncSvc.isOnline.addListener(_handleAutoSyncStateChanged);
+    syncSvc.isSyncing.addListener(_handleAutoSyncStateChanged);
+    syncSvc.pendingCount.addListener(_handleAutoSyncStateChanged);
+    syncSvc.syncedCount.addListener(_handleAutoSyncStateChanged);
+    syncSvc.failedCount.addListener(_handleAutoSyncStateChanged);
+    syncSvc.lastSyncedAt.addListener(_handleAutoSyncStateChanged);
+
     _resolveStoreTypeFromDb();
     _restoreActiveCashierSession();
     _fetchUserAssignedMenus();
-    _prepareAndSanitizeOutboxQueue().then((_) {
-      if (mounted) _fetchSyncQueueStatus();
-    });
+
+    final effectiveSlug = widget.tenantSlug.isNotEmpty
+        ? widget.tenantSlug
+        : SingletonClass().activeTenantSlug;
+    final effectiveStoreId = widget.storeId ?? SingletonClass().activeStoreId;
+    syncSvc.start(tenantSlug: effectiveSlug, storeId: effectiveStoreId);
+  }
+
+  @override
+  void dispose() {
+    final syncSvc = AutoSyncService();
+    syncSvc.isOnline.removeListener(_handleAutoSyncStateChanged);
+    syncSvc.isSyncing.removeListener(_handleAutoSyncStateChanged);
+    syncSvc.pendingCount.removeListener(_handleAutoSyncStateChanged);
+    syncSvc.syncedCount.removeListener(_handleAutoSyncStateChanged);
+    syncSvc.failedCount.removeListener(_handleAutoSyncStateChanged);
+    syncSvc.lastSyncedAt.removeListener(_handleAutoSyncStateChanged);
+    super.dispose();
   }
 
   /// Dynamically queries the local SQLite stores table to resolve store_type for the active store
@@ -281,6 +324,7 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
             'correlation_id': sessionNumber,
             'created_at': openedAt.toIso8601String(),
           });
+          AutoSyncService().notifyLocalChange();
         }
       }
 
@@ -410,6 +454,7 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
             'correlation_id': sessionNum,
             'created_at': now.toIso8601String(),
           });
+          AutoSyncService().notifyLocalChange();
         }
       }
       await _fetchSyncQueueStatus();
@@ -1048,25 +1093,11 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
     );
   }
 
-  /// Fetches local sync_queue statistics via Go SyncService
+  /// Refreshes local sync_queue statistics via AutoSyncService
   Future<void> _fetchSyncQueueStatus() async {
     try {
-      final resp = NembusBridge().callHandler(
-        handler: 'sync',
-        action: 'getSyncStatus',
-        payload: {},
-      );
-      if (resp['success'] == true && resp['data'] is Map) {
-        final data = Map<String, dynamic>.from(resp['data'] as Map);
-        if (mounted) {
-          setState(() {
-            _pendingOutboxCount = (data['pending_count'] as num?)?.toInt() ?? 0;
-            _syncedOutboxCount = (data['synced_count'] as num?)?.toInt() ?? 0;
-            _failedOutboxCount = (data['failed_count'] as num?)?.toInt() ?? 0;
-            _lastSyncedAt = data['last_synced_at']?.toString();
-          });
-        }
-      }
+      await AutoSyncService().refreshQueueStatus();
+      _handleAutoSyncStateChanged();
     } catch (e) {
       developer.log('Error fetching sync queue status: $e', name: 'PosDashboardScreen');
     }
@@ -1153,289 +1184,35 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
     );
   }
 
-  static final math.Random _random = math.Random.secure();
-
-  String _generateUuidV4() {
-    final bytes = List<int>.generate(16, (_) => _random.nextInt(256));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40; // Version 4
-    bytes[8] = (bytes[8] & 0x3f) | 0x80; // Variant 10
-    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20, 32)}';
-  }
-
-  /// Supported entity types by Cloud Server gRPC StreamPush (sync_server.go)
-  static const Set<String> _kSupportedSyncEntities = {
-    'customers',
-    'pos_transactions',
-    'pos_transaction_lines',
-    'pos_payments',
-    'cashier_sessions',
-    'sales_returns',
-    'sales_return_lines',
-    'stock_movements',
-    'carts',
-    'sales_orders_v2',
-    'sales_order_lines_v2',
-    'draft_cart_templates',
-    'restaurant_orders',
-    'restaurant_order_items',
-    'kiosk_sessions',
-    'stock_counts',
-    'stock_count_lines',
-    'waste_logs',
-  };
-
-  /// Sanitizes local SQLite records and the sync_queue before cloud push:
-  /// 1. Fixes invalid UUIDs in sales_order_lines_v2 and sync_queue (e.g. "LINE-...").
-  /// 2. Pushes offline-registered customers via Cloud HTTP REST API (/api/customers),
-  ///    captures their real Cloud UUID into sync_uuid_map (handling both 201 and 409 conflicts),
-  ///    and only marks them 'synced' when confirmed on Cloud (leaving failures pending for gRPC fallback).
-  /// 3. Marks unsupported entities (e.g. 'cashiers', 'restaurant_tables') in sync_queue as 'synced'
-  ///    so gRPC StreamPush skips them cleanly.
-  Future<void> _prepareAndSanitizeOutboxQueue() async {
-    try {
-      final db = DatabaseService().database;
-      final uuidRegex = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
-
-      // Ensure sync_uuid_map exists so HTTP-resolved Cloud UUIDs are preserved for Go gRPC outbox sync
-      await db.execute('''
-        CREATE TABLE IF NOT EXISTS sync_uuid_map (
-          entity_type TEXT NOT NULL,
-          local_id    TEXT NOT NULL,
-          cloud_uuid  TEXT NOT NULL,
-          created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          PRIMARY KEY (entity_type, local_id)
-        );
-      ''');
-
-      // -------------------------------------------------------------
-      // 1. Repair sales_order_lines_v2 table IDs that are not valid UUIDs
-      // -------------------------------------------------------------
-      final nonUuidLines = await db.query('sales_order_lines_v2');
-      for (final line in nonUuidLines) {
-        final curId = line['id']?.toString() ?? '';
-        if (!uuidRegex.hasMatch(curId)) {
-          final newId = _generateUuidV4();
-          await db.update(
-            'sales_order_lines_v2',
-            {'id': newId},
-            where: 'id = ?',
-            whereArgs: [curId],
-          );
-          // Also update any sync_queue item matching this line
-          final sqItems = await db.query(
-            'sync_queue',
-            where: "entity_type = 'sales_order_lines_v2' AND (entity_id = ? OR payload LIKE ?)",
-            whereArgs: [curId, '%$curId%'],
-          );
-          for (final sq in sqItems) {
-            try {
-              final payloadMap = jsonDecode(sq['payload'] as String) as Map<String, dynamic>;
-              payloadMap['id'] = newId;
-              await db.update(
-                'sync_queue',
-                {
-                  'entity_id': newId,
-                  'payload': jsonEncode(payloadMap),
-                  'status': 'pending',
-                  'last_error': null,
-                  'retry_count': 0,
-                },
-                where: 'id = ?',
-                whereArgs: [sq['id']],
-              );
-            } catch (_) {}
-          }
-        }
-      }
-
-      // Also scan sync_queue directly for sales_order_lines_v2 with non-UUID payloads
-      final sqLineRows = await db.query(
-        'sync_queue',
-        where: "entity_type = 'sales_order_lines_v2'",
-      );
-      for (final sq in sqLineRows) {
-        try {
-          final payloadMap = jsonDecode(sq['payload'] as String) as Map<String, dynamic>;
-          final lineId = payloadMap['id']?.toString() ?? '';
-          if (!uuidRegex.hasMatch(lineId)) {
-            final newId = _generateUuidV4();
-            payloadMap['id'] = newId;
-            await db.update(
-              'sync_queue',
-              {
-                'entity_id': newId,
-                'payload': jsonEncode(payloadMap),
-                'status': 'pending',
-                'last_error': null,
-                'retry_count': 0,
-              },
-              where: 'id = ?',
-              whereArgs: [sq['id']],
-            );
-            await db.update(
-              'sales_order_lines_v2',
-              {'id': newId},
-              where: 'id = ?',
-              whereArgs: [lineId],
-            );
-          }
-        } catch (_) {}
-      }
-
-      // -------------------------------------------------------------
-      // 2. Push any offline-created customers via HTTP REST API and
-      //    record the real Cloud UUID in sync_uuid_map for FK integrity
-      // -------------------------------------------------------------
-      final pendingCusts = await db.query(
-        'sync_queue',
-        where: "entity_type = 'customers' AND status IN ('pending', 'failed')",
-      );
-      if (pendingCusts.isNotEmpty) {
-        final tenantSlug = widget.tenantSlug.isNotEmpty
-            ? widget.tenantSlug
-            : (SingletonClass().activeTenantSlug ?? 'qitaf');
-        final baseUrl = SingletonClass().baseURL;
-        final authToken = SingletonClass().authToken;
-
-        for (final cItem in pendingCusts) {
-          bool syncedViaHttp = false;
-          String? cloudUuid;
-          final localEntityId = cItem['entity_id']?.toString().trim() ?? '';
-
-          try {
-            final payload = jsonDecode(cItem['payload'] as String) as Map<String, dynamic>;
-            final custCode = payload['customer_code']?.toString().trim() ?? '';
-            final custName = payload['name']?.toString().trim() ?? '';
-            final orgId = (payload['organization_id'] as num?)?.toInt() ?? 1;
-            if (custCode.isNotEmpty && custName.isNotEmpty) {
-              final headers = <String, String>{
-                'Accept': 'application/json',
-                'Content-Type': 'application/json',
-                'x-tenant-id': tenantSlug,
-                if (authToken != null && authToken.isNotEmpty)
-                  'Authorization': 'Bearer $authToken',
-              };
-              final body = jsonEncode({
-                'name': custName,
-                'customer_code': custCode,
-                'phone': payload['phone'] ?? '',
-                'email': payload['email'] ?? '',
-                'customer_type': payload['customer_type'] ?? 'retail',
-                'address': payload['address'] ?? '',
-                'credit_limit': (payload['credit_limit'] ?? 0.0).toString(),
-                'organization_id': orgId,
-              });
-
-              final resp = await http.post(
-                Uri.parse('$baseUrl/api/customers'),
-                headers: headers,
-                body: body,
-              ).timeout(const Duration(seconds: 6));
-
-              developer.log(
-                'Cloud HTTP Customer sync ($custCode): status=${resp.statusCode}',
-                name: 'PosDashboardScreen',
-              );
-
-              if (resp.statusCode == 200 || resp.statusCode == 201) {
-                syncedViaHttp = true;
-                try {
-                  final decoded = jsonDecode(resp.body);
-                  if (decoded is Map<String, dynamic>) {
-                    final data = decoded['data'];
-                    final rawId = (data is Map ? data['id'] : decoded['id'])?.toString().trim();
-                    if (rawId != null && uuidRegex.hasMatch(rawId)) {
-                      cloudUuid = rawId;
-                    }
-                  }
-                } catch (_) {}
-              } else if (resp.statusCode == 409) {
-                // Customer already exists on Cloud; fetch its real Cloud UUID by customer_code
-                try {
-                  final lookupResp = await http.get(
-                    Uri.parse('$baseUrl/api/customers/code/${Uri.encodeComponent(custCode)}?organization_id=$orgId'),
-                    headers: headers,
-                  ).timeout(const Duration(seconds: 6));
-                  if (lookupResp.statusCode == 200) {
-                    final decoded = jsonDecode(lookupResp.body);
-                    if (decoded is Map<String, dynamic>) {
-                      final data = decoded['data'];
-                      final rawId = (data is Map ? data['id'] : decoded['id'])?.toString().trim();
-                      if (rawId != null && uuidRegex.hasMatch(rawId)) {
-                        cloudUuid = rawId;
-                        syncedViaHttp = true;
-                      }
-                    }
-                  }
-                } catch (_) {}
-              }
-            }
-          } catch (e) {
-            developer.log('Customer HTTP upload note: $e', name: 'PosDashboardScreen');
-          }
-
-          if (cloudUuid != null && localEntityId.isNotEmpty) {
-            await db.rawInsert(
-              '''
-              INSERT INTO sync_uuid_map (entity_type, local_id, cloud_uuid, created_at)
-              VALUES ('customers', ?, ?, CURRENT_TIMESTAMP)
-              ON CONFLICT(entity_type, local_id) DO UPDATE SET cloud_uuid = excluded.cloud_uuid;
-              ''',
-              [localEntityId, cloudUuid],
-            );
-          }
-
-          if (syncedViaHttp) {
-            // Only mark customer synced once Cloud confirmed creation/existence
-            await db.update(
-              'sync_queue',
-              {
-                'status': 'synced',
-                'synced_at': DateTime.now().toIso8601String(),
-                'last_error': null,
-              },
-              where: 'id = ?',
-              whereArgs: [cItem['id']],
-            );
-          }
-        }
-      }
-
-      // -------------------------------------------------------------
-      // 3. Mark all unsupported entities in sync_queue as 'synced'
-      // -------------------------------------------------------------
-      final unsupportedItems = await db.query(
-        'sync_queue',
-        where: "status IN ('pending', 'failed')",
-      );
-      for (final item in unsupportedItems) {
-        final entType = item['entity_type']?.toString() ?? '';
-        if (!_kSupportedSyncEntities.contains(entType)) {
-          developer.log(
-            'Marking unsupported sync entity "$entType" (ID: ${item['id']}) as synced for local outbox',
-            name: 'PosDashboardScreen',
-          );
-          await db.update(
-            'sync_queue',
-            {
-              'status': 'synced',
-              'synced_at': DateTime.now().toIso8601String(),
-              'last_error': null,
-            },
-            where: 'id = ?',
-            whereArgs: [item['id']],
-          );
-        }
-      }
-    } catch (e) {
-      developer.log('Outbox queue preparation error: $e', name: 'PosDashboardScreen');
-    }
-  }
-
   /// Uploads offline local records from sync_queue to Cloud Server via gRPC (Push only)
   Future<void> _uploadOfflineOutboxToCloud() async {
     if (_isSyncingOutbox) return;
+
+    final isConnected = await AutoSyncService().checkInternetConnected();
+    if (!isConnected) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFF59E0B),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            content: Row(
+              children: [
+                const Icon(Icons.wifi_off_rounded, color: Colors.white),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    "You're in offline mode. Changes will auto-sync once internet is connected.",
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+      return;
+    }
 
     setState(() {
       _isSyncingOutbox = true;
@@ -1456,30 +1233,13 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
     final tenantSlug = widget.tenantSlug.isNotEmpty
         ? widget.tenantSlug
         : (SingletonClass().activeTenantSlug ?? 'qitaf');
-    final grpcAddr = SingletonClass().grpcAddress;
-
-    developer.log(
-      '🚀 [Outbox Queue Sync] Uploading offline outbox to Cloud Server for tenant "$tenantSlug" via gRPC ($grpcAddr)...',
-      name: 'PosDashboardScreen',
-    );
+    final storeId = widget.storeId ?? SingletonClass().activeStoreId ?? 1;
 
     try {
-      // 1. Sanitize offline outbox queue: fix sales_order_lines_v2 UUIDs, push offline customers via HTTP,
-      // and ensure unsupported master entities are marked synced so gRPC stream push succeeds without errors.
-      await _prepareAndSanitizeOutboxQueue();
-
-      // 2. Drain offline outbox queue to Cloud Server via gRPC StreamPush (Push only)
-      final syncResp = NembusBridge().callHandler(
-        handler: 'sync',
-        action: 'drainOutbox',
-        payload: {
-          'tenant_slug': tenantSlug,
-          'cloud_url': grpcAddr,
-          'http_url': SingletonClass().baseURL,
-          if (SingletonClass().authToken != null && SingletonClass().authToken!.isNotEmpty)
-            'auth_token': SingletonClass().authToken,
-          'store_id': widget.storeId ?? SingletonClass().activeStoreId ?? 1,
-        },
+      final syncResp = await AutoSyncService().syncNow(
+        force: true,
+        tenantSlug: tenantSlug,
+        storeId: storeId,
       );
 
       developer.log('Outbox Sync Result: $syncResp', name: 'PosDashboardScreen');
@@ -1547,7 +1307,7 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
     } finally {
       if (mounted) {
         setState(() {
-          _isSyncingOutbox = false;
+          _isSyncingOutbox = AutoSyncService().isSyncing.value;
         });
       }
     }
@@ -2004,8 +1764,8 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
                   Container(
                     width: 7,
                     height: 7,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF10B981),
+                    decoration: BoxDecoration(
+                      color: _isOnline ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -2154,6 +1914,41 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (!_isOnline)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.wifi_off_rounded,
+                                size: 14,
+                                color: Color(0xFFF59E0B),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                "You're in offline mode",
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFFFBBF24),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   // Welcome Hero Banner with Dine-In, Take-Away, and Session Controls (Screenshot 2)
                   Container(
                     margin: const EdgeInsets.only(bottom: 12),
