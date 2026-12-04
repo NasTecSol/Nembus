@@ -710,6 +710,37 @@ ON products(is_active, is_sellable) WHERE is_active = true AND is_sellable = tru
 -- POS VIEWS AND FUNCTIONS (with Type Fixes)
 -- =====================================================
 
+-- Resolve the tenant's default sales-eligible price list (never returns 'base' or 'purchase').
+CREATE OR REPLACE FUNCTION fn_resolve_default_sales_price_list_id()
+RETURNS INTEGER AS $$
+    SELECT id
+    FROM price_lists
+    WHERE is_active = true
+      AND COALESCE(price_list_type, 'retail') IN ('retail', 'wholesale')
+    ORDER BY
+        is_default DESC,
+        CASE WHEN code IN ('RETAIL_SAR', 'RETAIL') THEN 0 ELSE 1 END,
+        id ASC
+    LIMIT 1;
+$$ LANGUAGE sql STABLE;
+
+-- Resolve the active sales-eligible price list for a specific store (falling back to org default).
+CREATE OR REPLACE FUNCTION fn_resolve_store_sales_price_list_id(p_store_id INTEGER)
+RETURNS INTEGER AS $$
+    SELECT COALESCE(
+        (
+            SELECT pl.id
+            FROM stores st
+            JOIN price_lists pl ON pl.id = st.default_sales_price_list_id
+            WHERE st.id = p_store_id
+              AND pl.is_active = true
+              AND COALESCE(pl.price_list_type, 'retail') IN ('retail', 'wholesale')
+            LIMIT 1
+        ),
+        fn_resolve_default_sales_price_list_id()
+    );
+$$ LANGUAGE sql STABLE;
+
 CREATE OR REPLACE VIEW vw_pos_product_catalog AS
 SELECT
     -- Identity
@@ -794,29 +825,29 @@ LEFT JOIN product_barcodes      pb_base      ON p.id = pb_base.product_id AND pb
 -- Variant barcodes (FIX 9.1 / 9.4)
 LEFT JOIN product_barcodes      pb_variant   ON pv.id = pb_variant.product_variant_id AND pb_variant.is_primary = true
 LEFT JOIN tax_categories        tc           ON p.tax_category_id = tc.id
--- Retail price: base product
+-- Retail price: base product (strictly sales-eligible; never base/purchase)
 LEFT JOIN product_prices pp_retail
     ON p.id = pp_retail.product_id
     AND pp_retail.product_variant_id IS NULL
-    AND pp_retail.price_list_id = (SELECT id FROM price_lists WHERE code = 'RETAIL_SAR' AND is_active = true LIMIT 1)
+    AND pp_retail.price_list_id = fn_resolve_default_sales_price_list_id()
     AND pp_retail.is_active = true
 -- Retail price: variant (FIX 9.2 / 9.3)
 LEFT JOIN product_prices pp_retail_v
     ON p.id = pp_retail_v.product_id
     AND pp_retail_v.product_variant_id = pv.id
-    AND pp_retail_v.price_list_id = (SELECT id FROM price_lists WHERE code = 'RETAIL_SAR' AND is_active = true LIMIT 1)
+    AND pp_retail_v.price_list_id = fn_resolve_default_sales_price_list_id()
     AND pp_retail_v.is_active = true
 -- Promo price: base product
 LEFT JOIN product_prices pp_promo
     ON p.id = pp_promo.product_id
     AND pp_promo.product_variant_id IS NULL
-    AND pp_promo.price_list_id = (SELECT id FROM price_lists WHERE code = 'PROMO_SAR' AND is_active = true LIMIT 1)
+    AND pp_promo.price_list_id = (SELECT id FROM price_lists WHERE (code IN ('PROMO_SAR', 'PROMO') OR price_list_type IN ('promo', 'promotional')) AND is_active = true ORDER BY CASE WHEN code = 'PROMO_SAR' THEN 0 ELSE 1 END, id ASC LIMIT 1)
     AND pp_promo.is_active = true
 -- Promo price: variant
 LEFT JOIN product_prices pp_promo_v
     ON p.id = pp_promo_v.product_id
     AND pp_promo_v.product_variant_id = pv.id
-    AND pp_promo_v.price_list_id = (SELECT id FROM price_lists WHERE code = 'PROMO_SAR' AND is_active = true LIMIT 1)
+    AND pp_promo_v.price_list_id = (SELECT id FROM price_lists WHERE (code IN ('PROMO_SAR', 'PROMO') OR price_list_type IN ('promo', 'promotional')) AND is_active = true ORDER BY CASE WHEN code = 'PROMO_SAR' THEN 0 ELSE 1 END, id ASC LIMIT 1)
     AND pp_promo_v.is_active = true
 WHERE p.is_active = true
   AND p.is_sellable = true
@@ -882,9 +913,9 @@ BEGIN
         cat.barcode::VARCHAR,
         cat.uom_code::VARCHAR,
         cat.decimal_places::INTEGER,
-        cat.retail_price,
+        COALESCE(pp_store_retail.price, cat.retail_price) AS retail_price,
         COALESCE(cat.promo_price, promo_rule.calculated_promo_price) AS promo_price,
-        COALESCE(cat.promo_price, promo_rule.calculated_promo_price, cat.retail_price) AS effective_price,
+        COALESCE(cat.promo_price, promo_rule.calculated_promo_price, pp_store_retail.price, cat.retail_price) AS effective_price,
         (cat.has_active_promotion OR (promo_rule.promo_name IS NOT NULL)) AS has_promotion,
         COALESCE(cat.promotion_name, promo_rule.promo_name)::VARCHAR AS promotion_name,
         COALESCE(cat.discount_percent, promo_rule.calc_discount_percent)::VARCHAR AS discount_percent,
@@ -912,13 +943,19 @@ BEGIN
                 'price', (
                     SELECT ppv.price
                     FROM product_prices ppv
-                    INNER JOIN price_lists plv ON ppv.price_list_id = plv.id AND plv.is_active = true
+                    INNER JOIN price_lists plv ON ppv.price_list_id = plv.id
+                        AND plv.is_active = true
+                        AND COALESCE(plv.price_list_type, 'retail') IN ('retail', 'wholesale')
                     WHERE ppv.product_id = pv.product_id
                       AND ppv.product_variant_id = pv.id
                       AND ppv.is_active = true
                       AND (ppv.valid_from IS NULL OR ppv.valid_from <= CURRENT_DATE)
                       AND (ppv.valid_to   IS NULL OR ppv.valid_to   >= CURRENT_DATE)
-                    ORDER BY ppv.valid_from DESC NULLS LAST, ppv.id DESC
+                    ORDER BY
+                        CASE WHEN ppv.price_list_id = fn_resolve_store_sales_price_list_id(p_store_id) THEN 0 ELSE 1 END,
+                        plv.is_default DESC,
+                        ppv.valid_from DESC NULLS LAST,
+                        ppv.id DESC
                     LIMIT 1
                 ),
                 'is_active', pv.is_active,
@@ -960,7 +997,9 @@ BEGIN
                                                        OR (cat.product_variant_id IS NULL AND pb.product_variant_id IS NULL)))
                     ) AS rec
              FROM product_prices pp
-             INNER JOIN price_lists pl ON pp.price_list_id = pl.id AND pl.is_active = true
+             INNER JOIN price_lists pl ON pp.price_list_id = pl.id
+                 AND pl.is_active = true
+                 AND COALESCE(pl.price_list_type, 'retail') NOT IN ('base', 'purchase')
              LEFT JOIN units_of_measure uom ON pp.uom_id = uom.id
              WHERE pp.product_id = cat.product_id
                AND (pp.product_variant_id = cat.product_variant_id OR pp.product_variant_id IS NULL)
@@ -982,6 +1021,22 @@ BEGIN
              WHERE puc.product_id = cat.product_id
          ) AS conv)
     FROM vw_pos_product_catalog cat
+    LEFT JOIN LATERAL (
+        SELECT pp.price
+        FROM product_prices pp
+        WHERE pp.product_id = cat.product_id
+          AND (pp.product_variant_id = cat.product_variant_id
+               OR (cat.product_variant_id IS NULL AND pp.product_variant_id IS NULL))
+          AND pp.price_list_id = fn_resolve_store_sales_price_list_id(p_store_id)
+          AND pp.is_active = true
+          AND (pp.valid_from IS NULL OR pp.valid_from <= CURRENT_DATE)
+          AND (pp.valid_to   IS NULL OR pp.valid_to   >= CURRENT_DATE)
+        ORDER BY
+            CASE WHEN pp.uom_id IS NOT DISTINCT FROM cat.uom_id THEN 0 ELSE 1 END,
+            COALESCE(pp.min_quantity, 1) ASC,
+            pp.id ASC
+        LIMIT 1
+    ) pp_store_retail ON true
     LEFT JOIN LATERAL (
         SELECT 
             pr.name AS promo_name,
@@ -1333,12 +1388,12 @@ BEGIN
         SELECT code, decimal_places INTO v_uom_code, v_decimal_places
         FROM units_of_measure WHERE id = v_uom_id;
 
-        -- Fetch UOM-specific retail price
+        -- Fetch UOM-specific retail price (strictly store sales-eligible price list)
         SELECT price INTO v_retail_price
         FROM product_prices
         WHERE product_id = v_product_id
           AND (product_variant_id = v_variant_id OR (product_variant_id IS NULL AND v_variant_id IS NULL))
-          AND price_list_id IN (SELECT id FROM price_lists WHERE code IN ('RETAIL', 'RETAIL_SAR') AND is_active = true)
+          AND price_list_id = fn_resolve_store_sales_price_list_id(p_store_id)
           AND uom_id = v_uom_id
           AND is_active = true
           AND (valid_from IS NULL OR valid_from <= CURRENT_DATE)
@@ -1350,7 +1405,7 @@ BEGIN
         FROM product_prices
         WHERE product_id = v_product_id
           AND (product_variant_id = v_variant_id OR (product_variant_id IS NULL AND v_variant_id IS NULL))
-          AND price_list_id IN (SELECT id FROM price_lists WHERE code IN ('PROMO', 'PROMO_SAR') AND is_active = true)
+          AND price_list_id IN (SELECT id FROM price_lists WHERE (code IN ('PROMO', 'PROMO_SAR') OR price_list_type IN ('promo', 'promotional')) AND is_active = true)
           AND uom_id = v_uom_id
           AND is_active = true
           AND (valid_from IS NULL OR valid_from <= CURRENT_DATE)
@@ -1375,9 +1430,9 @@ BEGIN
         p_barcode::VARCHAR AS barcode, -- Return scanned barcode
         COALESCE(v_uom_code, cat.uom_code)::VARCHAR AS uom_code,
         COALESCE(v_decimal_places, cat.decimal_places)::INTEGER AS decimal_places,
-        COALESCE(v_retail_price, CASE WHEN v_uom_factor > 1 THEN ROUND(cat.retail_price * v_uom_factor, 2) ELSE cat.retail_price END) AS retail_price,
+        COALESCE(v_retail_price, CASE WHEN v_uom_factor > 1 THEN ROUND(COALESCE(pp_store_retail.price, cat.retail_price) * v_uom_factor, 2) ELSE COALESCE(pp_store_retail.price, cat.retail_price) END) AS retail_price,
         COALESCE(v_promo_price, COALESCE(cat.promo_price, promo_rule.calculated_promo_price)) AS promo_price,
-        COALESCE(v_promo_price, COALESCE(cat.promo_price, promo_rule.calculated_promo_price), COALESCE(v_retail_price, CASE WHEN v_uom_factor > 1 THEN ROUND(cat.retail_price * v_uom_factor, 2) ELSE cat.retail_price END)) AS effective_price,
+        COALESCE(v_promo_price, COALESCE(cat.promo_price, promo_rule.calculated_promo_price), COALESCE(v_retail_price, CASE WHEN v_uom_factor > 1 THEN ROUND(COALESCE(pp_store_retail.price, cat.retail_price) * v_uom_factor, 2) ELSE COALESCE(pp_store_retail.price, cat.retail_price) END)) AS effective_price,
         (cat.has_active_promotion OR (promo_rule.promo_name IS NOT NULL)) AS has_promotion,
         COALESCE(cat.promotion_name, promo_rule.promo_name)::VARCHAR AS promotion_name,
         COALESCE(cat.promo_min_quantity, promo_rule.promo_min_qty) AS promo_min_quantity,
@@ -1417,7 +1472,9 @@ BEGIN
                  ) AS rec
              FROM product_prices pp
              INNER JOIN products p ON pp.product_id = p.id
-             INNER JOIN price_lists pl ON pp.price_list_id = pl.id AND pl.is_active = true
+             INNER JOIN price_lists pl ON pp.price_list_id = pl.id
+                 AND pl.is_active = true
+                 AND COALESCE(pl.price_list_type, 'retail') NOT IN ('base', 'purchase')
              LEFT JOIN units_of_measure uom ON pp.uom_id = uom.id
              WHERE pp.product_id = cat.product_id
                AND pp.is_active = true
@@ -1438,6 +1495,22 @@ BEGIN
              WHERE puc.product_id = cat.product_id
          ) AS conv)
     FROM vw_pos_product_catalog cat
+    LEFT JOIN LATERAL (
+        SELECT pp.price
+        FROM product_prices pp
+        WHERE pp.product_id = cat.product_id
+          AND (pp.product_variant_id = cat.product_variant_id
+               OR (cat.product_variant_id IS NULL AND pp.product_variant_id IS NULL))
+          AND pp.price_list_id = fn_resolve_store_sales_price_list_id(p_store_id)
+          AND pp.is_active = true
+          AND (pp.valid_from IS NULL OR pp.valid_from <= CURRENT_DATE)
+          AND (pp.valid_to   IS NULL OR pp.valid_to   >= CURRENT_DATE)
+        ORDER BY
+            CASE WHEN pp.uom_id IS NOT DISTINCT FROM cat.uom_id THEN 0 ELSE 1 END,
+            COALESCE(pp.min_quantity, 1) ASC,
+            pp.id ASC
+        LIMIT 1
+    ) pp_store_retail ON true
     LEFT JOIN LATERAL (
         SELECT 
             pr.name AS promo_name,
@@ -1552,7 +1625,9 @@ BEGIN
                  ) AS rec
              FROM product_prices pp
              INNER JOIN products p ON pp.product_id = p.id
-             INNER JOIN price_lists pl ON pp.price_list_id = pl.id AND pl.is_active = true
+             INNER JOIN price_lists pl ON pp.price_list_id = pl.id
+                 AND pl.is_active = true
+                 AND COALESCE(pl.price_list_type, 'retail') NOT IN ('base', 'purchase')
              LEFT JOIN units_of_measure uom ON pp.uom_id = uom.id
              WHERE pp.product_id = cat.product_id
                AND pp.is_active = true
@@ -1653,7 +1728,9 @@ BEGIN
                  ) AS rec
              FROM product_prices pp
              INNER JOIN products p ON pp.product_id = p.id
-             INNER JOIN price_lists pl ON pp.price_list_id = pl.id AND pl.is_active = true
+             INNER JOIN price_lists pl ON pp.price_list_id = pl.id
+                 AND pl.is_active = true
+                 AND COALESCE(pl.price_list_type, 'retail') NOT IN ('base', 'purchase')
              LEFT JOIN units_of_measure uom ON pp.uom_id = uom.id
              WHERE pp.product_id = cat.product_id
                AND pp.is_active = true
@@ -1787,16 +1864,13 @@ SELECT
     uom.id                      AS uom_id,
     uom.code                    AS uom_code,
     uom.name                    AS uom_name,
-    pp.price                    AS unit_cost_estimate,
-    ROUND(ri.quantity * COALESCE(pp.price, 0), 4) AS line_cost_estimate
+    COALESCE(p.cost_price, 0)   AS unit_cost_estimate,
+    ROUND(ri.quantity * COALESCE(p.cost_price, 0), 4) AS line_cost_estimate
 FROM recipes r
 JOIN recipe_ingredients ri      ON r.id = ri.recipe_id
 JOIN products p                 ON ri.product_id = p.id
 LEFT JOIN product_variants pv   ON ri.product_variant_id = pv.id
 LEFT JOIN units_of_measure uom  ON ri.uom_id = uom.id
-LEFT JOIN product_prices pp     ON p.id = pp.product_id
-    AND pp.price_list_id        = (SELECT id FROM price_lists WHERE code = 'RETAIL_SAR' AND is_active = true LIMIT 1)
-    AND pp.is_active            = true
 WHERE r.is_active = true;
 
 DROP VIEW IF EXISTS vw_active_restaurant_orders CASCADE;
@@ -2766,31 +2840,24 @@ BEGIN
                 v_old_qty := 0;
             END IF;
 
-            -- Fetch current retail price from price lists ('RETAIL' or 'RETAIL_SAR')
-            SELECT price INTO v_current_price 
-            FROM product_prices 
-            WHERE product_id = v_item.product_id 
-              AND (product_variant_id = v_item.product_variant_id OR (product_variant_id IS NULL AND v_item.product_variant_id IS NULL))
-              AND price_list_id IN (SELECT id FROM price_lists WHERE code IN ('RETAIL', 'RETAIL_SAR') AND is_active = true)
-              AND is_active = true
-            LIMIT 1;
+            -- Fetch current product cost_price (NEVER touch retail selling price lists on GRN receipt)
+            SELECT cost_price INTO v_current_price
+            FROM products
+            WHERE id = v_item.product_id;
 
             v_incoming_price := COALESCE(v_item.unit_cost, 0);
 
-            IF v_old_qty = 0 OR v_current_price IS NULL THEN
-                v_new_price := v_incoming_price;
-            ELSE
-                v_new_price := ROUND(((v_old_qty * v_current_price) + (v_item.quantity_received * v_incoming_price)) / (v_old_qty + v_item.quantity_received), 2);
-            END IF;
+            IF v_incoming_price > 0 THEN
+                IF v_old_qty = 0 OR v_current_price IS NULL OR v_current_price <= 0 THEN
+                    v_new_price := v_incoming_price;
+                ELSE
+                    v_new_price := ROUND(((v_old_qty * v_current_price) + (v_item.quantity_received * v_incoming_price)) / (v_old_qty + v_item.quantity_received), 4);
+                END IF;
 
-            -- Update product prices for both RETAIL and RETAIL_SAR price lists
-            IF v_new_price > 0 THEN
-                UPDATE product_prices
-                SET price = v_new_price,
+                UPDATE products
+                SET cost_price = v_new_price,
                     updated_at = CURRENT_TIMESTAMP
-                WHERE product_id = v_item.product_id
-                  AND (product_variant_id = v_item.product_variant_id OR (product_variant_id IS NULL AND v_item.product_variant_id IS NULL))
-                  AND price_list_id IN (SELECT id FROM price_lists WHERE code IN ('RETAIL', 'RETAIL_SAR') AND is_active = true);
+                WHERE id = v_item.product_id;
             END IF;
         END IF;
     END LOOP;

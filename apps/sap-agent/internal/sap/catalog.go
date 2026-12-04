@@ -106,3 +106,44 @@ func (c *Client) FetchItems(ctx context.Context, updatedSince *time.Time, top, s
 	hasNext := resp.NextLink != "" || len(resp.Value) == top
 	return resp.Value, hasNext, nil
 }
+
+// SAPItemUpsertRequest is the Service Layer payload for creating or updating an Item (OITM).
+type SAPItemUpsertRequest struct {
+	ItemCode       string `json:"ItemCode,omitempty"`
+	ItemName       string `json:"ItemName"`
+	ForeignName    string `json:"ForeignName,omitempty"`
+	ItemsGroupCode *int   `json:"ItemsGroupCode,omitempty"`
+	SalesVATGroup  string `json:"SalesVATGroup,omitempty"`
+	InventoryItem  string `json:"InventoryItem,omitempty"`
+	SalesItem      string `json:"SalesItem,omitempty"`
+	PurchaseItem   string `json:"PurchaseItem,omitempty"`
+	Valid          string `json:"Valid,omitempty"`
+	Frozen         string `json:"Frozen,omitempty"`
+}
+
+// CreateItem creates a new Item master record in SAP B1 via POST /Items.
+func (c *Client) CreateItem(ctx context.Context, req *SAPItemUpsertRequest) (*SAPItem, error) {
+	if req == nil || req.ItemCode == "" {
+		return nil, fmt.Errorf("item code is required to create SAP Item")
+	}
+	var created SAPItem
+	if err := c.DoRequest(ctx, "POST", "Items", req, &created); err != nil {
+		return nil, fmt.Errorf("create SAP item %s: %w", req.ItemCode, err)
+	}
+	if created.ItemCode == "" {
+		created.ItemCode = req.ItemCode
+	}
+	return &created, nil
+}
+
+// UpdateItem updates an existing Item master record in SAP B1 via PATCH /Items('ItemCode').
+func (c *Client) UpdateItem(ctx context.Context, itemCode string, req *SAPItemUpsertRequest) error {
+	if itemCode == "" {
+		return fmt.Errorf("item code is required to update SAP Item")
+	}
+	endpoint := fmt.Sprintf("Items('%s')", url.PathEscape(itemCode))
+	if err := c.DoRequest(ctx, "PATCH", endpoint, req, nil); err != nil {
+		return fmt.Errorf("update SAP item %s: %w", itemCode, err)
+	}
+	return nil
+}

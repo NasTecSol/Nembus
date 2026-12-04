@@ -64,7 +64,7 @@ CREATE TABLE price_lists (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     code VARCHAR(50) UNIQUE NOT NULL,
-    price_list_type VARCHAR(50),
+    price_list_type VARCHAR(50) DEFAULT 'retail' CHECK (price_list_type IN ('base', 'purchase', 'retail', 'wholesale', 'promo', 'promotional', 'vip', 'member')),
     currency_code VARCHAR(3) DEFAULT 'USD',
     valid_from DATE,
     valid_to DATE,
@@ -74,6 +74,10 @@ CREATE TABLE price_lists (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE stores
+    ADD CONSTRAINT stores_default_sales_price_list_id_fkey
+    FOREIGN KEY (default_sales_price_list_id) REFERENCES price_lists(id) ON DELETE SET NULL;
 
 CREATE TABLE tax_categories (
     id SERIAL PRIMARY KEY,

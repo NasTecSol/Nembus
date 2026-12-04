@@ -177,6 +177,7 @@ func (e *CatalogExtractor) ExtractPriceListsWithDefault(ctx context.Context, def
 	defer rows.Close()
 
 	var lists []mappings.CanonicalPriceList
+	referencedAsBase := make(map[string]bool)
 	matchedDefault := false
 	for rows.Next() {
 		var pl mappings.SAPPriceList
@@ -187,25 +188,35 @@ func (e *CatalogExtractor) ExtractPriceListsWithDefault(ctx context.Context, def
 		pl.ListName = name.String
 		pl.Currency = currency.String
 		canonical := pl.ToCanonical()
+		if canonical.BasedOnCode != "" && canonical.BasedOnCode != canonical.Code {
+			referencedAsBase[canonical.BasedOnCode] = true
+		}
 		if defaultListNum > 0 && pl.ListNum == defaultListNum {
 			canonical.IsDefault = true
+			if canonical.PriceListType == "base" || canonical.PriceListType == "purchase" {
+				canonical.PriceListType = "retail"
+			}
 			matchedDefault = true
 		}
 		lists = append(lists, canonical)
+	}
+	// Any SAP price list referenced as BasedOn by another list is a base reference list unless explicitly configured as default.
+	for i := range lists {
+		if !lists[i].IsDefault && referencedAsBase[lists[i].Code] && lists[i].PriceListType == "retail" {
+			lists[i].PriceListType = "base"
+		}
 	}
 	if defaultListNum > 0 && !matchedDefault {
 		return nil, fmt.Errorf("configured default_price_list_num %d was not found in SAP OPLN", defaultListNum)
 	}
 	if !matchedDefault && len(lists) > 0 {
+		// Never auto-default a 'base' or 'purchase' price list; prefer an active retail/wholesale list.
 		for i := range lists {
-			if lists[i].IsActive {
+			if lists[i].IsActive && (lists[i].PriceListType == "retail" || lists[i].PriceListType == "wholesale") {
 				lists[i].IsDefault = true
 				matchedDefault = true
 				break
 			}
-		}
-		if !matchedDefault {
-			lists[0].IsDefault = true
 		}
 	}
 	return lists, nil

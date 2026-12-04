@@ -44,10 +44,13 @@
 
     // Initialize Application
     document.addEventListener('DOMContentLoaded', async () => {
+        setupThemeToggle();
         setupNavigation();
         setupWebSocket();
         await loadConfigAndStatus();
         await loadDomains();
+        loadCloudERPPolicy(false);
+        setInterval(() => loadCloudERPPolicy(false), 60000);
         setupOnboardingListeners();
         setupPipelineListeners();
         setupMigrationListeners();
@@ -101,6 +104,153 @@
         document.getElementById('btn-quick-sync')?.addEventListener('click', () => {
             triggerDownstreamSync();
         });
+
+        document.getElementById('header-policy-pill')?.addEventListener('click', () => {
+            switchTab('tab-cloud-policy');
+        });
+
+        document.getElementById('btn-refresh-cloud-policy')?.addEventListener('click', () => {
+            loadCloudERPPolicy(true);
+        });
+    }
+
+    function setupThemeToggle() {
+        const saved = localStorage.getItem('nembus_sap_agent_theme');
+        const applyTheme = (mode) => {
+            const isDark = mode === 'dark';
+            document.body.classList.toggle('dark-mode', isDark);
+            const sun = document.getElementById('theme-icon-sun');
+            const moon = document.getElementById('theme-icon-moon');
+            if (sun) sun.style.display = isDark ? 'block' : 'none';
+            if (moon) moon.style.display = isDark ? 'none' : 'block';
+        };
+        applyTheme(saved === 'dark' ? 'dark' : 'light');
+        document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {
+            const next = document.body.classList.contains('dark-mode') ? 'light' : 'dark';
+            localStorage.setItem('nembus_sap_agent_theme', next);
+            applyTheme(next);
+        });
+    }
+
+    async function loadCloudERPPolicy(forceRefresh) {
+        const pill = document.getElementById('header-policy-pill');
+        const pillLabel = document.getElementById('header-policy-label');
+        const navBadge = document.getElementById('nav-policy-badge');
+        const dashVer = document.getElementById('dash-policy-version');
+        const dashStores = document.getElementById('dash-policy-stores');
+        const sourceBadge = document.getElementById('policy-source-badge');
+        const intervalsBadge = document.getElementById('policy-intervals-badge');
+        const domainsEl = document.getElementById('policy-domains-container');
+        const storesEl = document.getElementById('policy-stores-container');
+        const storesCountEl = document.getElementById('policy-stores-count');
+
+        try {
+            const endpoint = forceRefresh ? '/api/v1/erp-policy/refresh' : '/api/v1/erp-policy';
+            const res = await fetch(endpoint, { method: forceRefresh ? 'POST' : 'GET' });
+            const data = await res.json();
+            const cfg = data.config;
+            const managed = Boolean(data.cloud_managed && cfg);
+
+            if (!managed) {
+                if (pill) pill.classList.add('fallback');
+                if (pillLabel) pillLabel.textContent = 'Local Fallback';
+                if (navBadge) navBadge.textContent = 'Local';
+                if (dashVer) dashVer.textContent = 'Local Fallback';
+                if (dashStores) dashStores.textContent = data.error ? 'Cloud unreachable (using local)' : 'Enable in Nembus Cloud';
+                if (sourceBadge) sourceBadge.textContent = 'Local Fallback';
+                if (intervalsBadge) intervalsBadge.textContent = 'Using local scheduler intervals';
+                if (domainsEl) {
+                    domainsEl.innerHTML = `<p class="help-text">Cloud ERP Policy is not active for this tenant yet. Configure <code>PUT /api/erp/integrations/sap_b1</code> in Nembus Cloud to enable centralized multi-store &amp; domain policies.</p>`;
+                }
+                if (storesEl) {
+                    storesEl.innerHTML = `<p class="help-text">Running in legacy single-store fallback mode using Local Connections settings.</p>`;
+                }
+                if (storesCountEl) storesCountEl.textContent = 'Legacy Mode';
+                return;
+            }
+
+            if (pill) pill.classList.remove('fallback');
+            if (pillLabel) pillLabel.textContent = `Cloud Policy v${cfg.config_version}`;
+            if (navBadge) navBadge.textContent = `v${cfg.config_version}`;
+            if (dashVer) dashVer.textContent = `Cloud v${cfg.config_version}`;
+
+            const stores = Array.isArray(cfg.store_mappings) ? cfg.store_mappings : [];
+            const enabledStores = stores.filter(s => s.is_sync_enabled);
+            if (dashStores) dashStores.textContent = `${enabledStores.length} of ${stores.length} stores active`;
+            if (sourceBadge) sourceBadge.textContent = data.source === 'cached' ? `Cloud v${cfg.config_version} (ETag Cached)` : `Cloud v${cfg.config_version} (Live)`;
+            if (intervalsBadge) {
+                intervalsBadge.textContent = `Downstream ${cfg.downstream_interval_sec}s · Upstream ${cfg.upstream_interval_sec}s · Audit ${cfg.reconciliation_interval_sec}s`;
+            }
+
+            const domainLabels = {
+                products: 'Master Products',
+                price_lists: 'Price Lists',
+                customers: 'Customers',
+                vendors: 'Vendors / Suppliers',
+                stock: 'Warehouse Stock',
+                pos_invoices: 'POS Invoices',
+                sales_orders: 'Sales Orders',
+                sales_returns: 'Sales Returns',
+                purchase_orders: 'Purchase Orders',
+                goods_receipts: 'Goods Receipts (GRN)'
+            };
+            const dirMeta = {
+                bidirectional: { cls: 'dir-bidirectional', label: '⇄ Bi-directional' },
+                erp_to_nembus: { cls: 'dir-downstream', label: '↓ SAP → Nembus' },
+                nembus_to_erp: { cls: 'dir-upstream', label: '↑ Nembus → SAP' },
+                disabled: { cls: 'dir-disabled', label: '○ Disabled' }
+            };
+
+            if (domainsEl) {
+                const policies = cfg.domain_policies || {};
+                const keys = Object.keys(domainLabels);
+                domainsEl.innerHTML = keys.map(k => {
+                    const p = policies[k] || { direction: 'disabled', conflict_policy: 'erp_wins' };
+                    const dm = dirMeta[p.direction] || dirMeta.disabled;
+                    return `
+                        <div class="policy-domain-card">
+                            <div class="policy-domain-title">
+                                <span>${domainLabels[k]}</span>
+                            </div>
+                            <div><span class="dir-badge ${dm.cls}">${dm.label}</span></div>
+                            <div class="policy-domain-meta">Conflict: ${(p.conflict_policy || 'erp_wins').replace('_', ' ')}</div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            if (storesCountEl) storesCountEl.textContent = `${enabledStores.length} Active / ${stores.length} Total`;
+            if (storesEl) {
+                if (stores.length === 0) {
+                    storesEl.innerHTML = `<p class="help-text">No store mappings configured in Nembus Cloud yet.</p>`;
+                } else {
+                    storesEl.innerHTML = stores.map(sm => `
+                        <div class="store-card">
+                            <div class="store-card-header">
+                                <div>
+                                    <div style="font-weight:600;font-size:0.9rem;">${sm.store_name || ('Store #' + sm.store_id)}</div>
+                                    <div style="font-size:0.74rem;color:var(--text-muted);">${sm.store_code || ('ID ' + sm.store_id)}</div>
+                                </div>
+                                <span class="badge ${sm.is_sync_enabled ? 'badge-success' : 'badge-outline'}">${sm.is_sync_enabled ? 'Sync Active' : 'Paused'}</span>
+                            </div>
+                            <div class="store-kv-list">
+                                <div class="store-kv"><span>SAP Warehouse</span><strong>${sm.external_warehouse_code || '—'}</strong></div>
+                                <div class="store-kv"><span>Branch (BPLId)</span><strong>${sm.external_branch_id ?? '—'}</strong></div>
+                                <div class="store-kv"><span>Walk-in Customer</span><strong>${sm.default_customer_code || '—'}</strong></div>
+                                <div class="store-kv"><span>Sales Price List</span><strong>${sm.default_sales_price_list_code || '—'}</strong></div>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            }
+            if (forceRefresh && typeof showToast === 'function') {
+                showToast(`Cloud ERP Policy v${cfg.config_version} refreshed`, 'success');
+            }
+        } catch (err) {
+            if (pill) pill.classList.add('fallback');
+            if (pillLabel) pillLabel.textContent = 'Policy Offline';
+            if (dashVer) dashVer.textContent = 'Offline';
+        }
     }
 
     function switchTab(tabId) {
@@ -116,7 +266,8 @@
         // Update headers based on view
         const titles = {
             'tab-onboarding': { title: 'Onboarding & Multi-Tenant Setup', sub: 'Configure automated database mapping, Migrator security layer, and migration pipelines' },
-            'tab-dashboard': { title: 'Executive Operations Center', sub: 'Real-time telemetry, synchronization streams, and agent health metrics' },
+            'tab-dashboard': { title: 'Overview', sub: 'Real-time telemetry, Cloud ERP policy status, and synchronization health' },
+            'tab-cloud-policy': { title: 'Cloud Policy & Store Topology', sub: 'Read-only view of centralized domain directions and multi-store SAP mappings from Nembus Cloud' },
             'tab-downstream': { title: 'Downstream Sync Studio (SAP → Nembus)', sub: 'Synchronize master catalog, price lists, barcodes, and partner records' },
             'tab-upstream': { title: 'Upstream Outbox Pipeline (POS → SAP)', sub: 'Flush completed POS retail transactions and post A/R invoices to SAP B1' },
             'tab-migration': { title: 'Migration Pipeline Studio (ETL)', sub: 'Extract, transform, validate, and batch ingest historical data across 22 domains' },
@@ -133,7 +284,8 @@
 
         // Trigger view-specific loads
         if (tabId === 'tab-history') loadHistory();
-        if (tabId === 'tab-dashboard') refreshDashboard();
+        if (tabId === 'tab-dashboard') { refreshDashboard(); loadCloudERPPolicy(false); }
+        if (tabId === 'tab-cloud-policy') loadCloudERPPolicy(false);
         if (tabId === 'tab-downstream') renderDownstreamDomains();
         if (tabId === 'tab-upstream') loadUpstreamOutbox();
     }

@@ -522,7 +522,7 @@ SELECT
     t.customer_id,
     t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
     t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata,
-    COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code
+    COALESCE(NULLIF(cust.metadata->>'sap_card_code', ''), NULLIF(cust.customer_code, ''), '')::text AS customer_sap_code
 FROM pos_transactions t
 LEFT JOIN cashiers cshr ON t.cashier_id = cshr.id
 LEFT JOIN users cashier ON cshr.user_id = cashier.id
@@ -530,6 +530,7 @@ LEFT JOIN cashier_sessions cs ON t.cashier_session_id = cs.id
 LEFT JOIN customers cust ON t.customer_id = cust.id
 WHERE t.store_id = $1
   AND t.status IN ('completed', 'partially_refunded', 'refunded')
+  AND EXISTS (SELECT 1 FROM pos_transaction_lines tl WHERE tl.transaction_id = t.id)
   AND t.metadata->>'sap_sync_state' = 'approved_pending_upload'
   AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
 ORDER BY t.id ASC
@@ -1311,7 +1312,7 @@ SELECT
     t.customer_id,
     t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
     t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata,
-    COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code
+    COALESCE(NULLIF(cust.metadata->>'sap_card_code', ''), NULLIF(cust.customer_code, ''), '')::text AS customer_sap_code
 FROM pos_transactions t
 LEFT JOIN cashiers cshr ON t.cashier_id = cshr.id
 LEFT JOIN users cashier ON cshr.user_id = cashier.id
@@ -1319,6 +1320,7 @@ LEFT JOIN cashier_sessions cs ON t.cashier_session_id = cs.id
 LEFT JOIN customers cust ON t.customer_id = cust.id
 WHERE t.store_id = $1
   AND t.status IN ('completed', 'partially_refunded', 'refunded')
+  AND EXISTS (SELECT 1 FROM pos_transaction_lines tl WHERE tl.transaction_id = t.id)
   AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
   AND (t.metadata->>'sap_sync_state' IS NULL OR t.metadata->>'sap_sync_state' NOT IN ('held_stock', 'adjustment_created_pending_force', 'approved_pending_upload', 'synced'))
   AND t.transaction_number NOT LIKE 'SIM-POS-%'

@@ -24,14 +24,10 @@ SELECT
     s.store_id,
     st.name AS store_name,
     COUNT(DISTINCT s.product_id) AS unique_products,
-    SUM(s.quantity_on_hand * COALESCE((
-        SELECT AVG(pp.price)
-        FROM product_prices pp
-        WHERE pp.product_id = s.product_id
-          AND pp.is_active = true
-    ), 0)) AS total_stock_value
+    SUM(s.quantity_on_hand * COALESCE(p.cost_price, 0)) AS total_stock_value
 FROM inventory_stock s
 JOIN stores st ON s.store_id = st.id
+JOIN products p ON s.product_id = p.id
 WHERE st.organization_id = sqlc.arg('org_id')
 GROUP BY s.store_id, st.name
 ORDER BY total_stock_value DESC;

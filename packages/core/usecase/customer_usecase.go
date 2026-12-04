@@ -198,6 +198,7 @@ func (uc *CustomerUseCase) CreateCustomer(
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, err.Error(), nil)
 	}
+	MarkERPEntityPendingPush(ctx, uc.repo, customer.OrganizationID, "customer", customer.ID.String())
 
 	if phoneVal.Valid && strings.TrimSpace(phoneVal.String) != "" {
 		payloadMap := map[string]interface{}{
@@ -465,6 +466,7 @@ func (uc *CustomerUseCase) UpdateCustomer(
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, err.Error(), nil)
 	}
+	MarkERPEntityPendingPush(ctx, uc.repo, customer.OrganizationID, "customer", customer.ID.String())
 
 	return utils.NewResponse(utils.CodeOK, "customer updated successfully", customerToOutput(customer))
 }

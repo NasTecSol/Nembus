@@ -137,9 +137,11 @@ func (s *Server) setupRoutes() {
 	// 3. REST API Routes
 	api := s.router.Group("/api/v1")
 	{
-		// Config
+		// Config & Cloud ERP Policy
 		api.GET("/config", s.handleGetConfig)
 		api.POST("/config", s.handleSaveConfig)
+		api.GET("/erp-policy", s.handleGetERPPolicy)
+		api.POST("/erp-policy/refresh", s.handleRefreshERPPolicy)
 
 		// Onboarding Wizard & Security Layer
 		api.GET("/onboarding/status", s.handleGetOnboardingStatus)
@@ -1770,7 +1772,57 @@ func (s *Server) runDownstreamSync(ctx context.Context, domains []contracts.Doma
 		return nil, err
 	}
 
-	stats, err := s.engine.ExecuteDownstreamSync(ctx, domains)
+	cloudCfg := s.resolveCloudERPConfig(ctx)
+	if cloudCfg != nil && cloudCfg.IsEnabled {
+		domains = filterDownstreamDomainsByCloudPolicy(domains, cloudCfg)
+		if len(domains) == 0 && !cloudCfg.AllowsDownstream("customers") {
+			return &etl.DownstreamStats{}, nil
+		}
+	}
+
+	var stats *etl.DownstreamStats
+	var err error
+	if len(domains) > 0 {
+		stats, err = s.engine.ExecuteDownstreamSync(ctx, domains)
+	} else {
+		stats = &etl.DownstreamStats{}
+	}
+	if err == nil && cloudCfg != nil && cloudCfg.IsEnabled {
+		pipeCfg := s.buildPipeConfig()
+		if sapClient, sErr := sap.NewClient(pipeCfg); sErr == nil {
+			httpClient := nembus.NewHTTPClient(pipeCfg, s.sqlite)
+			if cloudCfg.AllowsDownstream("customers") {
+				ms := pipeline.NewMasterSync(sapClient, httpClient, pipeCfg.DryRun)
+				if mStats, mErr := ms.SyncCustomersDownstream(ctx, cloudCfg, s.lastDownstreamTime); mErr != nil {
+					log.Printf("[SAP-AGENT] Downstream customers sync notice: %v", mErr)
+				} else if mStats != nil && mStats.CustomersPulled > 0 {
+					log.Printf("[SAP-AGENT] Downstream customers sync pulled %d customers (%d skipped)", mStats.CustomersPulled, mStats.CustomersSkipped)
+				}
+			}
+			ps := pipeline.NewPurchasingStockSync(sapClient, httpClient, pipeCfg.DryRun)
+			if cloudCfg.AllowsDownstream("vendors") {
+				if vStats, vErr := ps.SyncVendorsDownstream(ctx, cloudCfg, s.lastDownstreamTime); vErr != nil {
+					log.Printf("[SAP-AGENT] Downstream vendors sync notice: %v", vErr)
+				} else if vStats != nil && vStats.VendorsPulled > 0 {
+					log.Printf("[SAP-AGENT] Downstream vendors sync pulled %d vendors", vStats.VendorsPulled)
+				}
+			}
+			if cloudCfg.AllowsDownstream("stock") && len(cloudCfg.EnabledStores()) > 0 {
+				if stStats, stErr := ps.SyncMultiStoreStockDownstream(ctx, cloudCfg, s.lastDownstreamTime); stErr != nil {
+					log.Printf("[SAP-AGENT] Multi-store stock sync notice: %v", stErr)
+				} else if stStats != nil && stStats.StockItemsUpserted > 0 {
+					log.Printf("[SAP-AGENT] Multi-store stock sync updated %d items across %d stores", stStats.StockItemsUpserted, stStats.StockStoresSynced)
+				}
+			}
+			if cloudCfg.AllowsDownstream("purchase_orders") || cloudCfg.AllowsDownstream("goods_receipts") {
+				if pStats, pErr := ps.SyncPurchasingDownstream(ctx, cloudCfg, s.lastDownstreamTime); pErr != nil {
+					log.Printf("[SAP-AGENT] Downstream purchasing sync notice: %v", pErr)
+				} else if pStats != nil && (pStats.POsPulled+pStats.GRNsPulled) > 0 {
+					log.Printf("[SAP-AGENT] Downstream purchasing sync pulled %d POs, %d GRNs", pStats.POsPulled, pStats.GRNsPulled)
+				}
+			}
+		}
+	}
 	now := time.Now()
 	s.statusMu.Lock()
 	s.lastDownstreamTime = &now
@@ -1791,6 +1843,138 @@ func (s *Server) RunUpstreamOnce(ctx context.Context) (*pipeline.UpstreamStats, 
 	return s.runUpstreamSync(ctx)
 }
 
+func (s *Server) resolveCloudERPConfig(ctx context.Context) *nembus.CloudERPConfig {
+	pipeCfg := s.buildPipeConfig()
+	if strings.TrimSpace(pipeCfg.NembusAPIURL) == "" {
+		return nil
+	}
+	httpClient := nembus.NewHTTPClient(pipeCfg, s.sqlite)
+	cloudCfg, _, err := httpClient.FetchCloudERPConfig(ctx, "sap_b1")
+	if err != nil {
+		return nil
+	}
+	return cloudCfg
+}
+
+func (s *Server) respondERPPolicy(c *gin.Context, forceRefresh bool) {
+	pipeCfg := s.buildPipeConfig()
+	if strings.TrimSpace(pipeCfg.NembusAPIURL) == "" {
+		c.JSON(http.StatusOK, gin.H{
+			"source":        "local_fallback",
+			"cloud_managed": false,
+			"config":        nil,
+			"message":       "Nembus Cloud URL is not configured yet",
+		})
+		return
+	}
+	httpClient := nembus.NewHTTPClient(pipeCfg, s.sqlite)
+	cloudCfg, notModified, err := httpClient.FetchCloudERPConfig(c.Request.Context(), "sap_b1")
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"source":        "local_fallback",
+			"cloud_managed": false,
+			"config":        nil,
+			"error":         err.Error(),
+		})
+		return
+	}
+	source := "cloud"
+	if notModified && !forceRefresh {
+		source = "cached"
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"source":        source,
+		"cloud_managed": cloudCfg != nil && cloudCfg.IsEnabled,
+		"not_modified":  notModified,
+		"config":        cloudCfg,
+	})
+}
+
+func (s *Server) handleGetERPPolicy(c *gin.Context) {
+	s.respondERPPolicy(c, false)
+}
+
+func (s *Server) handleRefreshERPPolicy(c *gin.Context) {
+	s.respondERPPolicy(c, true)
+}
+
+func filterDownstreamDomainsByCloudPolicy(domains []contracts.DomainType, cloudCfg *nembus.CloudERPConfig) []contracts.DomainType {
+	if cloudCfg == nil || !cloudCfg.IsEnabled {
+		return domains
+	}
+	filtered := make([]contracts.DomainType, 0, len(domains))
+	for _, d := range domains {
+		policyDomain := ""
+		switch d {
+		case contracts.DomainProducts, contracts.DomainBarcodes, contracts.DomainCategories, contracts.DomainUOM, contracts.DomainUOMGroups, contracts.DomainBrands:
+			policyDomain = "products"
+		case contracts.DomainPriceLists:
+			policyDomain = "price_lists"
+		case contracts.DomainInventory:
+			policyDomain = "stock"
+		case contracts.DomainPartners, contracts.DomainBPAddresses:
+			if !cloudCfg.AllowsDownstream("customers") && !cloudCfg.AllowsDownstream("vendors") {
+				continue
+			}
+			filtered = append(filtered, d)
+			continue
+		case contracts.DomainPurchaseOrders:
+			policyDomain = "purchase_orders"
+		case contracts.DomainGoodsReceipts:
+			policyDomain = "goods_receipts"
+		}
+		if policyDomain == "" || cloudCfg.AllowsDownstream(policyDomain) {
+			filtered = append(filtered, d)
+		}
+	}
+	return filtered
+}
+
+func applyStoreMappingToPipeConfig(base *legacyconfig.Config, sm nembus.CloudERPStoreMapping) *legacyconfig.Config {
+	cp := *base
+	cp.NembusStoreID = sm.StoreID
+	if wh := strings.TrimSpace(sm.ExternalWarehouseCode); wh != "" {
+		cp.NembusDefaultWarehouse = wh
+	}
+	if sm.ExternalBranchID != nil {
+		cp.SAPBranchID = int(*sm.ExternalBranchID)
+	}
+	if cust := strings.TrimSpace(sm.DefaultCustomerCode); cust != "" {
+		cp.NembusDefaultCustomer = cust
+	}
+	if sm.InvoiceSeries != nil {
+		cp.SAPInvoiceSeries = int(*sm.InvoiceSeries)
+	}
+	if sm.CreditMemoSeries != nil {
+		cp.SAPCreditMemoSeries = int(*sm.CreditMemoSeries)
+	}
+	if sm.PaymentSeries != nil {
+		cp.SAPPaymentSeries = int(*sm.PaymentSeries)
+	}
+	if sm.CashAccount != "" {
+		cp.SAPCashAccount = sm.CashAccount
+	}
+	if sm.CardAccount != "" {
+		cp.SAPCardAccount = sm.CardAccount
+	}
+	if sm.BankTransferAccount != "" {
+		cp.SAPBankTransferAccount = sm.BankTransferAccount
+	}
+	if sm.CreditCardCode != nil {
+		cp.SAPCreditCardCode = int(*sm.CreditCardCode)
+	}
+	if sm.PaymentMethodCode != nil {
+		cp.SAPPaymentMethodCode = int(*sm.PaymentMethodCode)
+	}
+	if len(sm.PaymentAccounts) > 0 {
+		cp.SAPPaymentAccounts = sm.PaymentAccounts
+	}
+	if plNum := nembus.ParseSAPPriceListNum(sm.DefaultSalesPriceListCode); plNum > 0 {
+		cp.NembusPriceListID = plNum
+	}
+	return &cp
+}
+
 func (s *Server) runUpstreamSync(ctx context.Context) (*pipeline.UpstreamStats, error) {
 	if !config.Get().OnboardingCompleted {
 		return nil, fmt.Errorf("onboarding is not completed yet; complete onboarding to start upstream sync")
@@ -1798,6 +1982,48 @@ func (s *Server) runUpstreamSync(ctx context.Context) (*pipeline.UpstreamStats, 
 
 	s.upstreamMu.Lock()
 	defer s.upstreamMu.Unlock()
+
+	cloudCfg := s.resolveCloudERPConfig(ctx)
+	var customerPreflight pipeline.CustomerPreflightPusher
+	if cloudCfg != nil && cloudCfg.IsEnabled {
+		if cloudCfg.AllowsUpstream("products") || cloudCfg.AllowsUpstream("customers") || cloudCfg.AllowsUpstream("purchase_orders") || cloudCfg.AllowsUpstream("goods_receipts") {
+			pipeCfg := s.buildPipeConfig()
+			if sapClient, sErr := sap.NewClient(pipeCfg); sErr == nil {
+				httpClient := nembus.NewHTTPClient(pipeCfg, s.sqlite)
+				if cloudCfg.AllowsUpstream("products") || cloudCfg.AllowsUpstream("customers") {
+					ms := pipeline.NewMasterSync(sapClient, httpClient, pipeCfg.DryRun)
+					ms.SetLogger(func(domain, level, msg string) {
+						if s.sqlite != nil {
+							s.sqlite.Log(context.Background(), "upstream", domain, level, msg)
+						}
+					})
+					if _, mErr := ms.SyncMasterUpstream(ctx, cloudCfg); mErr != nil {
+						log.Printf("[SAP-AGENT] Master upstream sync notice: %v", mErr)
+					}
+					if cloudCfg.AllowsUpstream("customers") {
+						customerPreflight = ms
+					}
+				}
+				if cloudCfg.AllowsUpstream("purchase_orders") || cloudCfg.AllowsUpstream("goods_receipts") {
+					ps := pipeline.NewPurchasingStockSync(sapClient, httpClient, pipeCfg.DryRun)
+					ps.SetLogger(func(domain, level, msg string) {
+						if s.sqlite != nil {
+							s.sqlite.Log(context.Background(), "upstream", domain, level, msg)
+						}
+					})
+					if _, pErr := ps.SyncPurchasingUpstream(ctx, cloudCfg); pErr != nil {
+						log.Printf("[SAP-AGENT] Purchasing upstream sync notice: %v", pErr)
+					}
+				}
+			}
+		}
+		if !cloudCfg.AllowsUpstream("pos_invoices") && !cloudCfg.AllowsUpstream("sales_orders") && !cloudCfg.AllowsUpstream("sales_returns") {
+			return &pipeline.UpstreamStats{}, nil
+		}
+		if stores := cloudCfg.EnabledStores(); len(stores) > 0 {
+			return s.runMultiStoreUpstreamSync(ctx, stores, customerPreflight)
+		}
+	}
 
 	if s.upstreamSync == nil {
 		pipeCfg := s.buildPipeConfig()
@@ -1832,6 +2058,56 @@ func (s *Server) runUpstreamSync(ctx context.Context) (*pipeline.UpstreamStats, 
 	}
 
 	return s.upstreamSync.ProcessOutbox(ctx)
+}
+
+func (s *Server) runMultiStoreUpstreamSync(ctx context.Context, stores []nembus.CloudERPStoreMapping, customerPreflight pipeline.CustomerPreflightPusher) (*pipeline.UpstreamStats, error) {
+	start := time.Now()
+	baseCfg := s.buildPipeConfig()
+	agg := &pipeline.UpstreamStats{}
+	var firstErr error
+
+	for _, sm := range stores {
+		storeCfg := applyStoreMappingToPipeConfig(baseCfg, sm)
+		sapClient, err := sap.NewClient(storeCfg)
+		if err != nil {
+			agg.Errors++
+			if firstErr == nil {
+				firstErr = fmt.Errorf("store %d SAP client init: %w", sm.StoreID, err)
+			}
+			continue
+		}
+		var nembusClient pipeline.NembusClient
+		if pool, pErr := s.getPgPool(ctx); pErr == nil && pool != nil {
+			nembusClient = nembus.NewClientWithPool(storeCfg, pool)
+		} else {
+			nembusClient = nembus.NewHTTPClient(storeCfg, s.sqlite)
+		}
+		engine := pipeline.NewUpstreamSync(storeCfg, sapClient, nembusClient, s.sqlite)
+		if customerPreflight != nil {
+			engine.SetCustomerPreflightPusher(customerPreflight)
+		}
+		engine.SetLogger(func(domain, level, msg string) {
+			if s.sqlite != nil {
+				s.sqlite.Log(context.Background(), "upstream", domain, level, fmt.Sprintf("[store=%d] %s", sm.StoreID, msg))
+			}
+		})
+		st, err := engine.ProcessOutbox(ctx)
+		if err != nil && firstErr == nil {
+			firstErr = fmt.Errorf("store %d upstream sync: %w", sm.StoreID, err)
+		}
+		if st != nil {
+			agg.TransactionsPosted += st.TransactionsPosted
+			agg.TransactionsHeld += st.TransactionsHeld
+			agg.OrdersPosted += st.OrdersPosted
+			agg.OrdersHeld += st.OrdersHeld
+			agg.ReturnsPosted += st.ReturnsPosted
+			agg.PaymentsPosted += st.PaymentsPosted
+			agg.Errors += st.Errors
+			agg.Quarantined += st.Quarantined
+		}
+	}
+	agg.Duration = time.Since(start)
+	return agg, firstErr
 }
 
 func (s *Server) handleTestMSSQL(c *gin.Context) {

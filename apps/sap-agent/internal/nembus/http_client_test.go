@@ -329,3 +329,43 @@ func TestHTTPClient_SalesOrdersFallbackSkipsPOSAndPropagates500(t *testing.T) {
 		t.Fatalf("expected HTTP 500 from /api/orders fallback to return an error")
 	}
 }
+
+func TestHTTPClient_FetchTransactionLinesSkipsLeftJoinNullRow(t *testing.T) {
+	ctx := context.Background()
+	store, err := db.NewSQLiteStore(filepath.Join(t.TempDir(), "null_line_test.db"))
+	if err != nil {
+		t.Fatalf("NewSQLiteStore: %v", err)
+	}
+	defer store.Close()
+
+	token := testJWT(1, "1")
+	txID := uuid.New()
+
+	client := NewHTTPClient(&legacyconfig.Config{
+		NembusAPIURL:         "https://nembus.example.test",
+		NembusOrganizationID: 1,
+	}, store)
+	client.httpClient = &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			switch {
+			case r.Method == http.MethodPost && r.URL.Path == "/api/auth/login":
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"token":"` + token + `"}`)), Header: make(http.Header)}, nil
+			case r.Method == http.MethodGet && r.URL.Path == "/api/pos/transactions/"+txID.String()+"/full":
+				// Simulated LEFT JOIN row when pos_transaction_lines has 0 rows:
+				// row["id"] is the parent transaction UUID, while line_id/product_id/sku/quantity are null/empty.
+				body := fmt.Sprintf(`{"data":[{"id":%q,"transaction_number":"TXN-EMPTY-1","line_id":null,"product_id":null,"sku":"","product_name":"","quantity":null}]}`, txID.String())
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+			default:
+				return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{}`)), Header: make(http.Header)}, nil
+			}
+		}),
+	}
+
+	lines, err := client.FetchTransactionLines(ctx, txID)
+	if err != nil {
+		t.Fatalf("FetchTransactionLines: %v", err)
+	}
+	if len(lines) != 0 {
+		t.Fatalf("expected 0 lines for LEFT JOIN null row, got %d: %+v", len(lines), lines)
+	}
+}

@@ -9,21 +9,21 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
-<body class="dark-theme">
+<body class="apple-ui">
     <div class="app-layout">
         <!-- Sidebar Navigation -->
         <aside class="sidebar">
             <div class="sidebar-brand">
                 <div class="brand-logo">
-                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                         <polyline points="2 17 12 22 22 17"></polyline>
                         <polyline points="2 12 12 17 22 12"></polyline>
                     </svg>
                 </div>
                 <div class="brand-info">
-                    <div class="brand-title">NEMBUS <span class="brand-version">v2.4</span></div>
-                    <div class="brand-subtitle">SAP B1 Agent & Security Hub</div>
+                    <div class="brand-title">Nembus SAP <span class="brand-version">Agent</span></div>
+                    <div class="brand-subtitle">On-Prem ERP Bridge</div>
                 </div>
             </div>
 
@@ -31,66 +31,61 @@
             <div class="system-security-badge" id="migrator-security-pill">
                 <div class="pulse-ring"></div>
                 <div class="security-text">
-                    <span class="sec-label">SECURITY CONTEXT</span>
+                    <span class="sec-label">Security Context</span>
                     <span class="sec-val" id="sidebar-migrator-user">Migrator (auto-user)</span>
                 </div>
             </div>
 
-            <!-- Navigation Menu with Submenus -->
+            <!-- Streamlined macOS Sidebar Navigation -->
             <nav class="sidebar-nav">
-                <!-- ONBOARDING & SETUP -->
-                <div class="nav-section-label">ONBOARDING &amp; TENANTS</div>
-                <button class="nav-link active" data-tab="tab-onboarding" id="nav-onboarding">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-                    <span>Onboarding Wizard</span>
-                    <span class="badge badge-pulse" id="wizard-status-badge">Step 1</span>
-                </button>
-
-                <!-- DASHBOARDS -->
-                <div class="nav-section-label">OPERATIONS &amp; TELEMETRY</div>
+                <div class="nav-section-label">Overview</div>
                 <button class="nav-link" data-tab="tab-dashboard" id="nav-dashboard">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>
-                    <span>Executive Dashboard</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>
+                    <span>Overview</span>
+                </button>
+                <button class="nav-link" data-tab="tab-cloud-policy" id="nav-cloud-policy">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
+                    <span>Cloud Policy &amp; Stores</span>
+                    <span class="badge badge-accent" id="nav-policy-badge">Cloud</span>
                 </button>
 
-                <!-- SYNC PIPELINES -->
-                <div class="nav-section-label">SYNCHRONIZATION PIPELINES</div>
+                <div class="nav-section-label">Sync &amp; Data</div>
                 <button class="nav-link" data-tab="tab-downstream" id="nav-downstream">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path></svg>
-                    <span>Downstream Sync (SAP&rarr;Cloud)</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path></svg>
+                    <span>Downstream (SAP &rarr; Cloud)</span>
                 </button>
                 <button class="nav-link" data-tab="tab-upstream" id="nav-upstream">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 14 12 9 7 14"></polyline><line x1="12" y1="9" x2="12" y2="21"></line><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path></svg>
-                    <span>Upstream Outbox (POS&rarr;SAP)</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 14 12 9 7 14"></polyline><line x1="12" y1="9" x2="12" y2="21"></line><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path></svg>
+                    <span>Upstream (POS &rarr; SAP)</span>
                 </button>
-
-                <!-- MIGRATION & ETL -->
-                <div class="nav-section-label">MIGRATION STUDIO</div>
                 <button class="nav-link" data-tab="tab-migration" id="nav-migration">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                    <span>Migration Pipeline (ETL)</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                    <span>Initial Migration</span>
                 </button>
                 <button class="nav-link" data-tab="tab-reconciliation" id="nav-reconciliation">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-                    <span>Audit &amp; Reconciliation</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                    <span>Parity Audit</span>
                 </button>
 
-                <!-- HISTORY & LOGS -->
-                <div class="nav-section-label">DIAGNOSTICS &amp; LOGS</div>
+                <div class="nav-section-label">Diagnostics</div>
                 <button class="nav-link" data-tab="tab-history" id="nav-history">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                     <span>Run History</span>
                 </button>
                 <button class="nav-link" data-tab="tab-logs" id="nav-logs">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
-                    <span>Live Console &amp; Logs</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+                    <span>Live Console</span>
                 </button>
 
-                <!-- CONFIGURATION -->
-                <div class="nav-section-label">SETTINGS</div>
+                <div class="nav-section-label">Agent</div>
                 <button class="nav-link" data-tab="tab-config" id="nav-config">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-                    <span>System Settings &amp; Keys</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    <span>Local Connections</span>
+                </button>
+                <button class="nav-link active" data-tab="tab-onboarding" id="nav-onboarding">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
+                    <span>Setup Wizard</span>
+                    <span class="badge badge-pulse" id="wizard-status-badge">Step 1</span>
                 </button>
             </nav>
 
@@ -99,11 +94,11 @@
                 <div class="agent-status-card">
                     <div class="status-row">
                         <span class="status-indicator-dot online" id="ws-status-dot"></span>
-                        <span class="status-title" id="ws-status-text">Agent Daemon Online</span>
+                        <span class="status-title" id="ws-status-text">Agent Online</span>
                     </div>
                     <div class="status-meta">
-                        <span id="mssql-sidebar-status">MSSQL: Connected</span>
-                        <span id="cloud-sidebar-status">Cloud: Active</span>
+                        <span id="mssql-sidebar-status">MSSQL: Checking</span>
+                        <span id="cloud-sidebar-status">Cloud: Checking</span>
                     </div>
                 </div>
             </div>
@@ -114,21 +109,27 @@
             <!-- Top Header Bar -->
             <header class="top-nav-bar">
                 <div class="header-left">
-                    <h1 class="view-title" id="page-title">Onboarding &amp; Multi-Tenant Setup</h1>
-                    <p class="view-subtitle" id="page-subtitle">Configure automated database mapping, Migrator security layer, and migration pipelines</p>
+                    <h1 class="view-title" id="page-title">Nembus SAP Agent</h1>
+                    <p class="view-subtitle" id="page-subtitle">Cloud-managed multi-store ERP bridge for SAP Business One</p>
                 </div>
                 <div class="header-right">
+                    <button type="button" class="policy-status-pill" id="header-policy-pill" title="View Cloud ERP Policy &amp; Store Mappings">
+                        <span id="header-policy-label">Checking Cloud Policy…</span>
+                    </button>
                     <div class="tenant-selector-pill">
-                        <span class="pill-label">TENANT:</span>
-                        <span class="pill-val" id="header-tenant-name">Default Tenant</span>
+                        <span class="pill-label">TENANT</span>
+                        <span class="pill-val" id="header-tenant-name">Default</span>
                     </div>
                     <button class="btn btn-secondary btn-icon" id="btn-quick-sync" title="Trigger Instant Master Sync">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
                         <span>Sync Now</span>
                     </button>
                     <button class="btn btn-primary" id="btn-re-run-wizard">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                        <span>Run Wizard</span>
+                        <span>Setup Wizard</span>
+                    </button>
+                    <button type="button" class="theme-toggle-btn" id="btn-theme-toggle" title="Toggle Light / Dark Appearance" aria-label="Toggle Light / Dark Appearance">
+                        <svg id="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                        <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
                     </button>
                 </div>
             </header>
@@ -641,35 +642,35 @@
                     <!-- Metric Cards -->
                     <div class="metrics-row">
                         <div class="metric-card glass-panel">
-                            <div class="m-icon icon-blue">&#9881;</div>
+                            <div class="m-icon icon-blue">&#8645;</div>
                             <div class="m-content">
-                                <div class="m-label">Downstream Master Sync</div>
-                                <div class="m-value" id="dash-downstream-count">18,420 Items</div>
-                                <div class="m-sub text-success">&#10003; Last synced 3m ago</div>
+                                <div class="m-label">Downstream Sync</div>
+                                <div class="m-value" id="dash-downstream-count">&mdash;</div>
+                                <div class="m-sub" id="dash-downstream-sub">Waiting for status</div>
                             </div>
                         </div>
                         <div class="metric-card glass-panel">
-                            <div class="m-icon icon-emerald">&#128228;</div>
+                            <div class="m-icon icon-emerald">&#8593;</div>
                             <div class="m-content">
                                 <div class="m-label">Upstream POS Outbox</div>
-                                <div class="m-value" id="dash-upstream-count">142 Invoices</div>
-                                <div class="m-sub text-success">&#10003; 0 Pending in queue</div>
+                                <div class="m-value" id="dash-upstream-count">&mdash;</div>
+                                <div class="m-sub" id="dash-upstream-sub">Checking queue</div>
                             </div>
                         </div>
                         <div class="metric-card glass-panel">
-                            <div class="m-icon icon-purple">&#128270;</div>
+                            <div class="m-icon icon-purple">&#9729;</div>
                             <div class="m-content">
-                                <div class="m-label">Cross-DB Audit Parity</div>
-                                <div class="m-value" id="dash-recon-score">99.8% Match</div>
-                                <div class="m-sub text-success">&#10003; 0 Discrepancies</div>
+                                <div class="m-label">Cloud ERP Policy</div>
+                                <div class="m-value" id="dash-policy-version">Checking&hellip;</div>
+                                <div class="m-sub" id="dash-policy-stores">Loading store topology</div>
                             </div>
                         </div>
                         <div class="metric-card glass-panel">
                             <div class="m-icon icon-cyan">&#128274;</div>
                             <div class="m-content">
-                                <div class="m-label">Security Principal</div>
-                                <div class="m-value" id="dash-security-user">Migrator</div>
-                                <div class="m-sub text-cyan">Role: auto-user (Active)</div>
+                                <div class="m-label">Audit &amp; Identity</div>
+                                <div class="m-value" id="dash-recon-score">&mdash;</div>
+                                <div class="m-sub" id="dash-security-user">Migrator (Active)</div>
                             </div>
                         </div>
                     </div>
@@ -762,6 +763,44 @@
                 </div>
             </section>
 
+            <!-- TAB 2B: CLOUD POLICY & STORE TOPOLOGY (READ-ONLY FROM NEMBUS CLOUD) -->
+            <section id="tab-cloud-policy" class="tab-view">
+                <div class="cloud-policy-banner glass-panel">
+                    <div>
+                        <h2 style="font-size:1.1rem;font-weight:700;letter-spacing:-0.02em;">Cloud-Managed ERP Policy &amp; Store Topology</h2>
+                        <p class="help-text" id="policy-banner-subtitle" style="margin-top:3px;">
+                            Domain directions, store warehouse mappings, series, and GL accounts are managed centrally in Nembus Cloud and cached locally via ETag for offline resilience.
+                        </p>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <span class="badge badge-accent" id="policy-source-badge">Checking&hellip;</span>
+                        <button type="button" class="btn btn-primary btn-sm" id="btn-refresh-cloud-policy">
+                            <span>Refresh from Cloud</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="dash-box glass-panel" style="margin-bottom:18px;">
+                    <div class="dash-box-header">
+                        <h3>Domain Sync Directions</h3>
+                        <span class="badge badge-outline" id="policy-intervals-badge">Intervals: —</span>
+                    </div>
+                    <div class="policy-domain-grid" id="policy-domains-container">
+                        <p class="help-text">Loading Cloud domain policies…</p>
+                    </div>
+                </div>
+
+                <div class="dash-box glass-panel">
+                    <div class="dash-box-header">
+                        <h3>Mapped Stores &amp; SAP Warehouses</h3>
+                        <span class="badge badge-outline" id="policy-stores-count">0 Stores</span>
+                    </div>
+                    <div class="store-topology-grid" id="policy-stores-container">
+                        <p class="help-text">Loading mapped stores…</p>
+                    </div>
+                </div>
+            </section>
+
             <!-- TAB 3: DOWNSTREAM SYNC (SAP -> NEMBUS) -->
             <section id="tab-downstream" class="tab-view">
                 <div class="sync-panel glass-panel">
@@ -830,20 +869,7 @@
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td><code>TX-20260927-001</code></td>
-                                    <td>2026-09-27 16:30</td>
-                                    <td>SAR 245.50</td>
-                                    <td>10452</td>
-                                    <td>45201</td>
-                                    <td><span class="badge badge-success">Posted to SAP</span></td>
-                                </tr>
-                                <tr>
-                                    <td><code>TX-20260927-002</code></td>
-                                    <td>2026-09-27 16:35</td>
-                                    <td>SAR 1,180.00</td>
-                                    <td>10453</td>
-                                    <td>45202</td>
-                                    <td><span class="badge badge-success">Posted to SAP</span></td>
+                                    <td colspan="6" style="text-align:center;color:var(--text-muted);padding:22px;">Loading recent outbox dispatches…</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -1017,15 +1043,18 @@
             <section id="tab-config" class="tab-view">
                 <div class="settings-panel glass-panel">
                     <div class="settings-header">
-                        <h2>System Configuration, Security &amp; Endpoints</h2>
+                        <div>
+                            <h2>Local Connections &amp; Credentials</h2>
+                            <p class="help-text">On-premises secrets stay strictly on this host. Store mappings, GL accounts, and sync directions are managed in Nembus Cloud.</p>
+                        </div>
                         <button class="btn btn-primary" id="btn-save-settings">Save Changes</button>
                     </div>
                     <div class="form-grid-2">
                         <div class="form-box">
-                            <h3>SAP Business One Source</h3>
+                            <h3>SAP Business One (On-Premises)</h3>
                             <div class="form-group-row">
                                 <div class="form-group flex-2">
-                                    <label>Host</label>
+                                    <label>MSSQL Host</label>
                                     <input type="text" id="cfg-mssql-host">
                                 </div>
                                 <div class="form-group flex-1">
@@ -1035,11 +1064,11 @@
                             </div>
                             <div class="form-group-row">
                                 <div class="form-group flex-1">
-                                    <label>User</label>
+                                    <label>MSSQL User</label>
                                     <input type="text" id="cfg-mssql-user">
                                 </div>
                                 <div class="form-group flex-1">
-                                    <label>Password</label>
+                                    <label>MSSQL Password</label>
                                     <input type="password" id="cfg-mssql-password">
                                 </div>
                             </div>
@@ -1048,7 +1077,7 @@
                                 <input type="text" id="cfg-mssql-db">
                             </div>
                             <div class="form-group">
-                                <label>SAP Service Layer URL (Upstream Posting)</label>
+                                <label>SAP Service Layer URL</label>
                                 <input type="text" id="cfg-sl-url" placeholder="https://192.168.18.77:50000/b1s/v1">
                             </div>
                             <div class="form-group-row">
@@ -1064,23 +1093,19 @@
                         </div>
 
                         <div class="form-box">
-                            <h3>Nembus Cloud &amp; Security Layer</h3>
+                            <h3>Nembus Cloud Bridge</h3>
                             <div class="form-group">
-                                <label>Base URL</label>
+                                <label>Cloud API Base URL</label>
                                 <input type="text" id="cfg-cloud-url">
                             </div>
                             <div class="form-group-row">
                                 <div class="form-group flex-1">
-                                    <label>Tenant Partition Slug</label>
+                                    <label>Tenant Slug</label>
                                     <input type="text" id="cfg-tenant-slug">
                                 </div>
                                 <div class="form-group flex-1">
                                     <label>Organization ID</label>
                                     <input type="number" id="cfg-org-id">
-                                </div>
-                                <div class="form-group flex-1">
-                                    <label>Default Price List # (SAP OPLN)</label>
-                                    <input type="number" id="cfg-default-pricelist" min="1" placeholder="1">
                                 </div>
                             </div>
                             <div class="form-group-row">
@@ -1098,15 +1123,28 @@
                                 <input type="password" id="cfg-api-key">
                             </div>
                         </div>
+                    </div>
 
-                        <div class="form-box">
-                            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-                                <h3 style="margin:0;">SAP Payment Account Mapping (ORCT)</h3>
-                                <button type="button" class="btn btn-secondary" id="btn-refresh-sap-accounts">Refresh SAP Accounts</button>
+                    <!-- Legacy Single-Store Fallback (collapsed by default) -->
+                    <details class="legacy-disclosure">
+                        <summary>
+                            <span>Legacy Single-Store Fallback (used only when Cloud ERP Policy is disabled)</span>
+                            <span class="badge badge-outline">Optional</span>
+                        </summary>
+                        <div class="legacy-disclosure-body">
+                            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+                                <span class="help-text">When Cloud ERP Policy is enabled, these values are overridden per store by Nembus Cloud.</span>
+                                <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-sap-accounts">Refresh SAP Accounts</button>
                             </div>
-                            <div class="form-group">
-                                <label>Default SAP Walk-in Customer Code</label>
-                                <input type="text" id="cfg-default-customer" placeholder="e.g. C000001">
+                            <div class="form-group-row">
+                                <div class="form-group flex-1">
+                                    <label>Default SAP Walk-in Customer Code</label>
+                                    <input type="text" id="cfg-default-customer" placeholder="e.g. C000001">
+                                </div>
+                                <div class="form-group flex-1">
+                                    <label>Default Price List # (SAP OPLN)</label>
+                                    <input type="number" id="cfg-default-pricelist" min="1" placeholder="1">
+                                </div>
                             </div>
                             <div class="form-group-row">
                                 <div class="form-group flex-1">
@@ -1129,7 +1167,7 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
+                    </details>
                 </div>
             </section>
         </main>

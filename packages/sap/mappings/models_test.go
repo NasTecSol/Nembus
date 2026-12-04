@@ -835,3 +835,30 @@ func TestPriceListItemSourceMetadata(t *testing.T) {
 		t.Fatalf("expected sap_itm9 metadata with sap_auto=N, got %+v", itm9.Metadata)
 	}
 }
+
+func TestClassifySAPPriceListType(t *testing.T) {
+	cases := []struct {
+		name string
+		want string
+	}{
+		{"Base Price", "base"},
+		{"Last Evaluated Price", "base"},
+		{"Last Purchase Price", "purchase"},
+		{"Vendor Buying List", "purchase"},
+		{"Wholesale Dealers", "wholesale"},
+		{"Ramadan Promo Offer", "promo"},
+		{"Retail Sales SAR", "retail"},
+		{"Price List 02", "retail"},
+	}
+	for _, tc := range cases {
+		pl := (&mappings.SAPPriceList{
+			ListNum:  1,
+			ListName: tc.name,
+			Currency: "SAR",
+			ValidFor: "Y",
+		}).ToCanonical()
+		if pl.PriceListType != tc.want {
+			t.Errorf("ClassifySAPPriceListType(%q) = %q, want %q", tc.name, pl.PriceListType, tc.want)
+		}
+	}
+}

@@ -321,7 +321,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 }
 
 const getUserPrimaryStore = `-- name: GetUserPrimaryStore :one
-SELECT s.id, s.organization_id, s.parent_store_id, s.name, s.code, s.store_type, s.is_warehouse, s.is_pos_enabled, s.timezone, s.is_active, s.metadata, s.created_at, s.updated_at FROM stores s
+SELECT s.id, s.organization_id, s.parent_store_id, s.name, s.code, s.store_type, s.is_warehouse, s.is_pos_enabled, s.default_sales_price_list_id, s.timezone, s.is_active, s.metadata, s.created_at, s.updated_at FROM stores s
 INNER JOIN user_store_access usa ON s.id = usa.store_id
 WHERE usa.user_id = $1 AND usa.is_primary = true
 LIMIT 1
@@ -339,6 +339,7 @@ func (q *Queries) GetUserPrimaryStore(ctx context.Context, userID int32) (Store,
 		&i.StoreType,
 		&i.IsWarehouse,
 		&i.IsPosEnabled,
+		&i.DefaultSalesPriceListID,
 		&i.Timezone,
 		&i.IsActive,
 		&i.Metadata,
@@ -386,7 +387,7 @@ func (q *Queries) GetUserRoles(ctx context.Context, userID int32) ([]Role, error
 }
 
 const getUserStores = `-- name: GetUserStores :many
-SELECT s.id, s.organization_id, s.parent_store_id, s.name, s.code, s.store_type, s.is_warehouse, s.is_pos_enabled, s.timezone, s.is_active, s.metadata, s.created_at, s.updated_at FROM stores s
+SELECT s.id, s.organization_id, s.parent_store_id, s.name, s.code, s.store_type, s.is_warehouse, s.is_pos_enabled, s.default_sales_price_list_id, s.timezone, s.is_active, s.metadata, s.created_at, s.updated_at FROM stores s
 INNER JOIN user_store_access usa ON s.id = usa.store_id
 WHERE usa.user_id = $1
 ORDER BY usa.is_primary DESC, s.name
@@ -410,6 +411,7 @@ func (q *Queries) GetUserStores(ctx context.Context, userID int32) ([]Store, err
 			&i.StoreType,
 			&i.IsWarehouse,
 			&i.IsPosEnabled,
+			&i.DefaultSalesPriceListID,
 			&i.Timezone,
 			&i.IsActive,
 			&i.Metadata,

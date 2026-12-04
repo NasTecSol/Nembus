@@ -193,9 +193,46 @@ func (s *SQLiteStore) initSchema() error {
 		('products',    strftime('%Y-%m-%dT00:00:00Z', 'now'), 0),
 		('barcodes',    strftime('%Y-%m-%dT00:00:00Z', 'now'), 0),
 		('price_lists', strftime('%Y-%m-%dT00:00:00Z', 'now'), 0);
+
+	CREATE TABLE IF NOT EXISTS cached_cloud_erp_config (
+		provider TEXT PRIMARY KEY,
+		config_version INTEGER NOT NULL DEFAULT 0,
+		payload_json TEXT NOT NULL,
+		updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
 	`
 	_, err := s.db.Exec(schema)
 	return err
+}
+
+func (s *SQLiteStore) SaveCachedCloudERPConfig(ctx context.Context, provider string, version int64, payloadJSON string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO cached_cloud_erp_config (provider, config_version, payload_json, updated_at)
+		VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+		ON CONFLICT(provider) DO UPDATE SET
+			config_version = excluded.config_version,
+			payload_json = excluded.payload_json,
+			updated_at = CURRENT_TIMESTAMP
+	`, provider, version, payloadJSON)
+	return err
+}
+
+func (s *SQLiteStore) LoadCachedCloudERPConfig(ctx context.Context, provider string) (int64, string, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var version int64
+	var payload string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT config_version, payload_json
+		FROM cached_cloud_erp_config
+		WHERE provider = ?
+	`, provider).Scan(&version, &payload)
+	if err != nil {
+		return 0, "", err
+	}
+	return version, payload, nil
 }
 
 func (s *SQLiteStore) CreateRun(ctx context.Context, orgID int, mode contracts.MigrationMode, totalDomains int) (*MigrationRun, error) {

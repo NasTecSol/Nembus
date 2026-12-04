@@ -113,14 +113,23 @@ type retryEntry struct {
 	quarantined       bool
 }
 
+type CustomerPreflightPusher interface {
+	EnsureCustomerSyncedToSAP(ctx context.Context, customerID uuid.UUID) (string, error)
+}
+
 type UpstreamSync struct {
-	cfg           *config.Config
-	sapClient     SAPClient
-	nembusClient  NembusClient
-	sqlite        *db.SQLiteStore
-	logFunc       func(domain, level, msg string)
-	retryMu       sync.Mutex
-	failedRetries map[string]retryEntry
+	cfg             *config.Config
+	sapClient       SAPClient
+	nembusClient    NembusClient
+	sqlite          *db.SQLiteStore
+	customerPusher  CustomerPreflightPusher
+	logFunc         func(domain, level, msg string)
+	retryMu         sync.Mutex
+	failedRetries   map[string]retryEntry
+}
+
+func (s *UpstreamSync) SetCustomerPreflightPusher(p CustomerPreflightPusher) {
+	s.customerPusher = p
 }
 
 func NewUpstreamSync(cfg *config.Config, sapClient SAPClient, nembusClient NembusClient, sqliteStore ...*db.SQLiteStore) *UpstreamSync {
@@ -1123,6 +1132,11 @@ func (s *UpstreamSync) resolveCardCode(ctx context.Context, customerID *uuid.UUI
 	}
 	code, err := s.nembusClient.FetchCustomerSAPCode(ctx, *customerID)
 	if err != nil || strings.TrimSpace(code) == "" {
+		if s.customerPusher != nil {
+			if pushedCode, pErr := s.customerPusher.EnsureCustomerSyncedToSAP(ctx, *customerID); pErr == nil && strings.TrimSpace(pushedCode) != "" {
+				return strings.TrimSpace(pushedCode), nil
+			}
+		}
 		if defaultCustomer != "" {
 			return defaultCustomer, nil
 		}

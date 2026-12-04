@@ -907,6 +907,68 @@ type DraftCartTemplateItem struct {
 	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
 }
 
+type ErpDomainPolicy struct {
+	ID               int32            `json:"id"`
+	ErpIntegrationID int32            `json:"erp_integration_id"`
+	Domain           string           `json:"domain"`
+	Direction        string           `json:"direction"`
+	ConflictPolicy   string           `json:"conflict_policy"`
+	Options          json.RawMessage  `json:"options"`
+	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
+}
+
+type ErpEntitySyncState struct {
+	ID               int64            `json:"id"`
+	ErpIntegrationID int32            `json:"erp_integration_id"`
+	EntityType       string           `json:"entity_type"`
+	EntityID         string           `json:"entity_id"`
+	ExternalID       pgtype.Text      `json:"external_id"`
+	SyncStatus       string           `json:"sync_status"`
+	LastDirection    pgtype.Text      `json:"last_direction"`
+	PayloadHash      pgtype.Text      `json:"payload_hash"`
+	LastSyncedAt     pgtype.Timestamp `json:"last_synced_at"`
+	RetryCount       int32            `json:"retry_count"`
+	QuarantineUntil  pgtype.Timestamp `json:"quarantine_until"`
+	LastError        pgtype.Text      `json:"last_error"`
+	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
+}
+
+type ErpIntegration struct {
+	ID                        int32            `json:"id"`
+	OrganizationID            int32            `json:"organization_id"`
+	Provider                  string           `json:"provider"`
+	IsEnabled                 bool             `json:"is_enabled"`
+	ConfigVersion             int64            `json:"config_version"`
+	DownstreamIntervalSec     int32            `json:"downstream_interval_sec"`
+	UpstreamIntervalSec       int32            `json:"upstream_interval_sec"`
+	ReconciliationIntervalSec int32            `json:"reconciliation_interval_sec"`
+	DefaultSettings           json.RawMessage  `json:"default_settings"`
+	CreatedAt                 pgtype.Timestamp `json:"created_at"`
+	UpdatedAt                 pgtype.Timestamp `json:"updated_at"`
+}
+
+type ErpStoreMapping struct {
+	ID                    int32            `json:"id"`
+	ErpIntegrationID      int32            `json:"erp_integration_id"`
+	StoreID               int32            `json:"store_id"`
+	IsSyncEnabled         bool             `json:"is_sync_enabled"`
+	ExternalWarehouseCode string           `json:"external_warehouse_code"`
+	ExternalBranchID      pgtype.Int4      `json:"external_branch_id"`
+	DefaultCustomerCode   pgtype.Text      `json:"default_customer_code"`
+	InvoiceSeries         pgtype.Int4      `json:"invoice_series"`
+	CreditMemoSeries      pgtype.Int4      `json:"credit_memo_series"`
+	PaymentSeries         pgtype.Int4      `json:"payment_series"`
+	CashAccount           pgtype.Text      `json:"cash_account"`
+	CardAccount           pgtype.Text      `json:"card_account"`
+	BankTransferAccount   pgtype.Text      `json:"bank_transfer_account"`
+	CreditCardCode        pgtype.Int4      `json:"credit_card_code"`
+	PaymentMethodCode     pgtype.Int4      `json:"payment_method_code"`
+	PaymentAccounts       json.RawMessage  `json:"payment_accounts"`
+	Metadata              json.RawMessage  `json:"metadata"`
+	CreatedAt             pgtype.Timestamp `json:"created_at"`
+	UpdatedAt             pgtype.Timestamp `json:"updated_at"`
+}
+
 type ExchangeRate struct {
 	ID             int32            `json:"id"`
 	OrganizationID int32            `json:"organization_id"`
@@ -2828,19 +2890,20 @@ type StorageLocation struct {
 }
 
 type Store struct {
-	ID             int32            `json:"id"`
-	OrganizationID int32            `json:"organization_id"`
-	ParentStoreID  pgtype.Int4      `json:"parent_store_id"`
-	Name           string           `json:"name"`
-	Code           string           `json:"code"`
-	StoreType      pgtype.Text      `json:"store_type"`
-	IsWarehouse    pgtype.Bool      `json:"is_warehouse"`
-	IsPosEnabled   pgtype.Bool      `json:"is_pos_enabled"`
-	Timezone       pgtype.Text      `json:"timezone"`
-	IsActive       pgtype.Bool      `json:"is_active"`
-	Metadata       json.RawMessage  `json:"metadata"`
-	CreatedAt      pgtype.Timestamp `json:"created_at"`
-	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
+	ID                      int32            `json:"id"`
+	OrganizationID          int32            `json:"organization_id"`
+	ParentStoreID           pgtype.Int4      `json:"parent_store_id"`
+	Name                    string           `json:"name"`
+	Code                    string           `json:"code"`
+	StoreType               pgtype.Text      `json:"store_type"`
+	IsWarehouse             pgtype.Bool      `json:"is_warehouse"`
+	IsPosEnabled            pgtype.Bool      `json:"is_pos_enabled"`
+	DefaultSalesPriceListID pgtype.Int4      `json:"default_sales_price_list_id"`
+	Timezone                pgtype.Text      `json:"timezone"`
+	IsActive                pgtype.Bool      `json:"is_active"`
+	Metadata                json.RawMessage  `json:"metadata"`
+	CreatedAt               pgtype.Timestamp `json:"created_at"`
+	UpdatedAt               pgtype.Timestamp `json:"updated_at"`
 }
 
 type StoreReceiptSetting struct {

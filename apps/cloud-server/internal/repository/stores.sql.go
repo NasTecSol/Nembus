@@ -38,7 +38,7 @@ INSERT INTO stores (
     is_warehouse, is_pos_enabled, timezone, is_active, metadata
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
-) RETURNING id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, timezone, is_active, metadata, created_at, updated_at
+) RETURNING id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, default_sales_price_list_id, timezone, is_active, metadata, created_at, updated_at
 `
 
 type CreateStoreParams struct {
@@ -80,6 +80,7 @@ func (q *Queries) CreateStore(ctx context.Context, arg CreateStoreParams) (Store
 		&i.StoreType,
 		&i.IsWarehouse,
 		&i.IsPosEnabled,
+		&i.DefaultSalesPriceListID,
 		&i.Timezone,
 		&i.IsActive,
 		&i.Metadata,
@@ -189,7 +190,7 @@ func (q *Queries) GetStorageLocationHierarchy(ctx context.Context, arg GetStorag
 }
 
 const getStore = `-- name: GetStore :one
-SELECT id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, timezone, is_active, metadata, created_at, updated_at FROM stores WHERE id = $1 LIMIT 1
+SELECT id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, default_sales_price_list_id, timezone, is_active, metadata, created_at, updated_at FROM stores WHERE id = $1 LIMIT 1
 `
 
 func (q *Queries) GetStore(ctx context.Context, id int32) (Store, error) {
@@ -204,6 +205,7 @@ func (q *Queries) GetStore(ctx context.Context, id int32) (Store, error) {
 		&i.StoreType,
 		&i.IsWarehouse,
 		&i.IsPosEnabled,
+		&i.DefaultSalesPriceListID,
 		&i.Timezone,
 		&i.IsActive,
 		&i.Metadata,
@@ -214,7 +216,7 @@ func (q *Queries) GetStore(ctx context.Context, id int32) (Store, error) {
 }
 
 const getStoreByCode = `-- name: GetStoreByCode :one
-SELECT id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, timezone, is_active, metadata, created_at, updated_at FROM stores 
+SELECT id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, default_sales_price_list_id, timezone, is_active, metadata, created_at, updated_at FROM stores 
 WHERE organization_id = $1 AND code = $2 
 LIMIT 1
 `
@@ -236,6 +238,7 @@ func (q *Queries) GetStoreByCode(ctx context.Context, arg GetStoreByCodeParams) 
 		&i.StoreType,
 		&i.IsWarehouse,
 		&i.IsPosEnabled,
+		&i.DefaultSalesPriceListID,
 		&i.Timezone,
 		&i.IsActive,
 		&i.Metadata,
@@ -328,7 +331,7 @@ func (q *Queries) ListActiveSessionsByStoreId(ctx context.Context, id int32) ([]
 }
 
 const listPOSEnabledStores = `-- name: ListPOSEnabledStores :many
-SELECT id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, timezone, is_active, metadata, created_at, updated_at FROM stores
+SELECT id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, default_sales_price_list_id, timezone, is_active, metadata, created_at, updated_at FROM stores
 WHERE organization_id = $1
   AND is_pos_enabled = true
   AND is_active = true
@@ -353,6 +356,7 @@ func (q *Queries) ListPOSEnabledStores(ctx context.Context, organizationID int32
 			&i.StoreType,
 			&i.IsWarehouse,
 			&i.IsPosEnabled,
+			&i.DefaultSalesPriceListID,
 			&i.Timezone,
 			&i.IsActive,
 			&i.Metadata,
@@ -370,7 +374,7 @@ func (q *Queries) ListPOSEnabledStores(ctx context.Context, organizationID int32
 }
 
 const listStores = `-- name: ListStores :many
-SELECT id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, timezone, is_active, metadata, created_at, updated_at FROM stores
+SELECT id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, default_sales_price_list_id, timezone, is_active, metadata, created_at, updated_at FROM stores
 WHERE organization_id = $1
   AND is_active = COALESCE($4, is_active)
   AND store_type = COALESCE($5, store_type)
@@ -410,6 +414,7 @@ func (q *Queries) ListStores(ctx context.Context, arg ListStoresParams) ([]Store
 			&i.StoreType,
 			&i.IsWarehouse,
 			&i.IsPosEnabled,
+			&i.DefaultSalesPriceListID,
 			&i.Timezone,
 			&i.IsActive,
 			&i.Metadata,
@@ -427,7 +432,7 @@ func (q *Queries) ListStores(ctx context.Context, arg ListStoresParams) ([]Store
 }
 
 const listStoresByParent = `-- name: ListStoresByParent :many
-SELECT id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, timezone, is_active, metadata, created_at, updated_at FROM stores
+SELECT id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, default_sales_price_list_id, timezone, is_active, metadata, created_at, updated_at FROM stores
 WHERE parent_store_id = $1 
   AND is_active = COALESCE($2, is_active)
 ORDER BY name
@@ -456,6 +461,7 @@ func (q *Queries) ListStoresByParent(ctx context.Context, arg ListStoresByParent
 			&i.StoreType,
 			&i.IsWarehouse,
 			&i.IsPosEnabled,
+			&i.DefaultSalesPriceListID,
 			&i.Timezone,
 			&i.IsActive,
 			&i.Metadata,
@@ -473,7 +479,7 @@ func (q *Queries) ListStoresByParent(ctx context.Context, arg ListStoresByParent
 }
 
 const listWarehouseStores = `-- name: ListWarehouseStores :many
-SELECT id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, timezone, is_active, metadata, created_at, updated_at FROM stores
+SELECT id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, default_sales_price_list_id, timezone, is_active, metadata, created_at, updated_at FROM stores
 WHERE organization_id = $1
   AND is_warehouse = true
   AND is_active = true
@@ -498,6 +504,7 @@ func (q *Queries) ListWarehouseStores(ctx context.Context, organizationID int32)
 			&i.StoreType,
 			&i.IsWarehouse,
 			&i.IsPosEnabled,
+			&i.DefaultSalesPriceListID,
 			&i.Timezone,
 			&i.IsActive,
 			&i.Metadata,
@@ -526,7 +533,7 @@ SET
     is_active = COALESCE($7, is_active),
     metadata = COALESCE($8, metadata)
 WHERE id = $9
-RETURNING id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, timezone, is_active, metadata, created_at, updated_at
+RETURNING id, organization_id, parent_store_id, name, code, store_type, is_warehouse, is_pos_enabled, default_sales_price_list_id, timezone, is_active, metadata, created_at, updated_at
 `
 
 type UpdateStoreParams struct {
@@ -563,6 +570,7 @@ func (q *Queries) UpdateStore(ctx context.Context, arg UpdateStoreParams) (Store
 		&i.StoreType,
 		&i.IsWarehouse,
 		&i.IsPosEnabled,
+		&i.DefaultSalesPriceListID,
 		&i.Timezone,
 		&i.IsActive,
 		&i.Metadata,

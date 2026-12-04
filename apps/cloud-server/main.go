@@ -202,6 +202,8 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		router.RegisterStoreRoutes(api, storeHandler)
 		priceListsHandler := handler.NewPriceListsHandler(priceListsUC)
 		router.RegisterPriceListRoutes(api, priceListsHandler)
+		erpIntegrationHandler := handler.NewERPIntegrationHandler(usecase.NewERPIntegrationUseCase())
+		router.RegisterERPIntegrationRoutes(api, erpIntegrationHandler)
 		taxCategoriesHandler := handler.NewTaxCategoriesHandler(taxCategoriesUC)
 		router.RegisterTaxCategoryRoutes(api, taxCategoriesHandler)
 		uomHandler := handler.NewUOMHandler(uomUC)

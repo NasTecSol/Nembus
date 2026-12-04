@@ -378,6 +378,7 @@ func (uc *PosUseCase) AddProduct(ctx context.Context, in *PosAddProductInput) *r
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, err.Error(), nil)
 	}
+	MarkERPEntityPendingPush(ctx, uc.repo, prod.OrganizationID, "product", fmt.Sprintf("%d", prod.ID))
 	if in.Barcode != nil && *in.Barcode != "" {
 		exist, _ := uc.repo.CheckBarcodeExists(ctx, *in.Barcode)
 		if !exist {

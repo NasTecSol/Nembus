@@ -11,6 +11,7 @@ CREATE TABLE stores (
     store_type VARCHAR(50),
     is_warehouse BOOLEAN DEFAULT false,
     is_pos_enabled BOOLEAN DEFAULT false,
+    default_sales_price_list_id INTEGER,
     timezone VARCHAR(50) DEFAULT 'UTC',
     is_active BOOLEAN DEFAULT true,
     metadata JSONB DEFAULT '{}',

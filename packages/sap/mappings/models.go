@@ -1142,14 +1142,33 @@ type SAPPriceList struct {
 }
 
 type CanonicalPriceList struct {
-	Code         string                 `json:"code"`
-	Name         string                 `json:"name"`
-	CurrencyCode string                 `json:"currency_code"`
-	Factor       float64                `json:"factor"`
-	BasedOnCode  string                 `json:"based_on_code,omitempty"`
-	IsDefault    bool                   `json:"is_default"`
-	IsActive     bool                   `json:"is_active"`
-	Metadata     map[string]interface{} `json:"metadata"`
+	Code          string                 `json:"code"`
+	Name          string                 `json:"name"`
+	PriceListType string                 `json:"price_list_type,omitempty"`
+	CurrencyCode  string                 `json:"currency_code"`
+	Factor        float64                `json:"factor"`
+	BasedOnCode   string                 `json:"based_on_code,omitempty"`
+	IsDefault     bool                   `json:"is_default"`
+	IsActive      bool                   `json:"is_active"`
+	Metadata      map[string]interface{} `json:"metadata"`
+}
+
+// ClassifySAPPriceListType infers a safe Nembus price_list_type from an SAP OPLN list name.
+// Base, cost, and purchase lists are classified so POS checkout guardrails can hard-block them.
+func ClassifySAPPriceListType(name string) string {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	switch {
+	case strings.Contains(lower, "base") || strings.Contains(lower, "cost") || strings.Contains(lower, "evaluated") || strings.Contains(lower, "avg"):
+		return "base"
+	case strings.Contains(lower, "purchase") || strings.Contains(lower, "buying") || strings.Contains(lower, "vendor") || strings.Contains(lower, "supplier"):
+		return "purchase"
+	case strings.Contains(lower, "wholesale") || strings.Contains(lower, "dealer") || strings.Contains(lower, "distributor"):
+		return "wholesale"
+	case strings.Contains(lower, "promo") || strings.Contains(lower, "discount") || strings.Contains(lower, "offer"):
+		return "promo"
+	default:
+		return "retail"
+	}
 }
 
 func (pl *SAPPriceList) ToCanonical() CanonicalPriceList {
@@ -1157,14 +1176,16 @@ func (pl *SAPPriceList) ToCanonical() CanonicalPriceList {
 	if pl.BasedOn > 0 {
 		basedOnCode = fmt.Sprintf("PL-%d", pl.BasedOn)
 	}
+	name := strings.TrimSpace(pl.ListName)
 	return CanonicalPriceList{
-		Code:         fmt.Sprintf("PL-%d", pl.ListNum),
-		Name:         strings.TrimSpace(pl.ListName),
-		CurrencyCode: strings.TrimSpace(pl.Currency),
-		Factor:       pl.Factor,
-		BasedOnCode:  basedOnCode,
-		IsDefault:    false,
-		IsActive:     SAPBool(pl.ValidFor, true),
+		Code:          fmt.Sprintf("PL-%d", pl.ListNum),
+		Name:          name,
+		PriceListType: ClassifySAPPriceListType(name),
+		CurrencyCode:  strings.TrimSpace(pl.Currency),
+		Factor:        pl.Factor,
+		BasedOnCode:   basedOnCode,
+		IsDefault:     false,
+		IsActive:      SAPBool(pl.ValidFor, true),
 		Metadata: map[string]interface{}{
 			"sap_list_num": pl.ListNum,
 		},

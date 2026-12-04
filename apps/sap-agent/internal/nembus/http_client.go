@@ -701,9 +701,6 @@ func (c *HTTPClient) FetchTransactionLines(ctx context.Context, transactionID uu
 			sku, _ = row["product_sku"].(string)
 		}
 		lineID := parseFlexUUID(row["line_id"])
-		if lineID == uuid.Nil {
-			lineID = parseFlexUUID(row["id"])
-		}
 		productID := parseFlexInt64(row["product_id"])
 		qty := parseFlexFloat(row["quantity"])
 		if lineID == uuid.Nil && productID == 0 && sku == "" && qty == 0 {

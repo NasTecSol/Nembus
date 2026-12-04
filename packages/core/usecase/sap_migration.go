@@ -1029,18 +1029,23 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 			if pl.IsDefault {
 				defaultPriceListCode = pl.Code
 			}
+			plType := strings.TrimSpace(pl.PriceListType)
+			if plType == "" {
+				plType = "retail"
+			}
 			metaBytes, _ := json.Marshal(pl.Metadata)
 			q := `
-			INSERT INTO price_lists (name, code, currency_code, is_default, is_active, metadata)
-			VALUES ($1, $2, $3, $4, $5, $6)
+			INSERT INTO price_lists (name, code, price_list_type, currency_code, is_default, is_active, metadata)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
 			ON CONFLICT(code) DO UPDATE SET
 				name = excluded.name,
+				price_list_type = COALESCE(NULLIF(excluded.price_list_type, ''), price_lists.price_list_type, 'retail'),
 				currency_code = excluded.currency_code,
 				is_default = CASE WHEN excluded.is_default THEN true ELSE price_lists.is_default END,
 				is_active = excluded.is_active,
 				metadata = COALESCE(price_lists.metadata, '{}'::jsonb) || excluded.metadata;
 			`
-			if err := execWithSavepoint(ctx, tx, q, pl.Name, pl.Code, pl.CurrencyCode, pl.IsDefault, pl.IsActive, metaBytes); err != nil {
+			if err := execWithSavepoint(ctx, tx, q, pl.Name, pl.Code, plType, pl.CurrencyCode, pl.IsDefault, pl.IsActive, metaBytes); err != nil {
 				failed++
 				errs = append(errs, fmt.Sprintf("price_list %s error: %v", pl.Code, err))
 			} else {
