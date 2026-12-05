@@ -1,0 +1,218 @@
+<div class="mobile-shell flex min-h-dvh w-full flex-col bg-slate-50 text-slate-900">
+  <!-- Top Status Bar (Safe-Area Top) -->
+  @if (showShellChrome()) {
+    <header
+      class="mobile-status-bar sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-2 backdrop-blur-sm"
+      role="banner"
+    >
+      <div class="flex min-w-0 items-center gap-2">
+        <button
+          type="button"
+          class="hidden h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 md:inline-flex"
+          (click)="toggleRail()"
+          [attr.aria-expanded]="!railCollapsed()"
+          aria-label="Toggle navigation rail"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        <span class="truncate text-sm font-semibold tracking-tight text-slate-900">
+          Nembus POS
+        </span>
+      </div>
+
+      <div class="flex shrink-0 items-center gap-2">
+        <!-- Online / Offline Pill -->
+        <span
+          class="inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
+          [ngClass]="
+            isOnline()
+              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20'
+              : 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/25'
+          "
+          role="status"
+          aria-live="polite"
+        >
+          <span
+            class="h-2 w-2 rounded-full"
+            [ngClass]="isOnline() ? 'bg-emerald-500' : 'bg-amber-500'"
+          ></span>
+          <span>{{ isOnline() ? 'Online' : 'Offline' }}</span>
+        </span>
+
+        <!-- Sync / Local Engine Badge -->
+        <button
+          type="button"
+          class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
+          [ngClass]="
+            isEngineReady()
+              ? 'bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-600/20 hover:bg-sky-100'
+              : 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20 hover:bg-rose-100'
+          "
+          (click)="triggerHealthCheck()"
+          aria-label="Check local engine and sync status"
+        >
+          <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+            />
+          </svg>
+          <span class="hidden sm:inline">
+            {{ isEngineReady() ? 'Sync Ready' : 'Engine Offline' }}
+          </span>
+        </button>
+      </div>
+    </header>
+  }
+
+  <!-- Re-authentication Banner -->
+  @if (requiresOnlineReauth()) {
+    <div
+      class="flex items-center justify-between gap-3 border-b border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800"
+      role="alert"
+    >
+      <span class="font-medium">
+        Cloud sync session expired. Sign in online to resume synchronization.
+      </span>
+      <button
+        type="button"
+        class="min-h-[44px] min-w-[44px] shrink-0 rounded-md bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700"
+        (click)="goToReauth()"
+      >
+        Sign In
+      </button>
+    </div>
+  }
+
+  <!-- Offline-Only Notice Banner -->
+  @if (offlineOnlyNotice(); as notice) {
+    <div
+      class="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900"
+      role="status"
+    >
+      <span>{{ notice }}</span>
+      <button
+        type="button"
+        class="min-h-[44px] min-w-[44px] shrink-0 rounded-md px-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+        (click)="dismissOfflineNotice()"
+        aria-label="Dismiss offline notice"
+      >
+        Dismiss
+      </button>
+    </div>
+  }
+
+  <!-- Body: Collapsible Tablet Navigation Rail (>=768px) + Main Content -->
+  <div class="flex min-h-0 flex-1">
+    @if (showShellChrome()) {
+      <aside
+        class="mobile-nav-rail hidden shrink-0 flex-col border-e border-slate-200 bg-white py-3 transition-all duration-200 md:flex"
+        [ngClass]="railCollapsed() ? 'w-[72px]' : 'w-56'"
+        aria-label="Primary POS navigation"
+      >
+        <nav class="flex flex-1 flex-col gap-1 px-2">
+          @for (item of navItems; track item.id) {
+            <a
+              [routerLink]="item.route"
+              routerLinkActive="mobile-nav-active bg-sky-50 text-sky-700 font-semibold"
+              [routerLinkActiveOptions]="{ exact: !!item.exact }"
+              class="flex min-h-[44px] min-w-[44px] items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              [attr.title]="railCollapsed() ? item.label : null"
+            >
+              <span class="flex h-6 w-6 shrink-0 items-center justify-center">
+                @switch (item.icon) {
+                  @case ('retail') {
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                  }
+                  @case ('restaurant') {
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M6 10v8m12-8v8M9 14h6" />
+                    </svg>
+                  }
+                  @case ('kds') {
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                    </svg>
+                  }
+                  @case ('stock') {
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                    </svg>
+                  }
+                  @case ('more') {
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    </svg>
+                  }
+                }
+              </span>
+              @if (!railCollapsed()) {
+                <span class="truncate">{{ item.label }}</span>
+              }
+            </a>
+          }
+        </nav>
+      </aside>
+    }
+
+    <main
+      class="mobile-shell-content min-w-0 flex-1 overflow-y-auto"
+      [class.has-bottom-nav]="showShellChrome()"
+    >
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+
+  <!-- Bottom Navigation Bar (<768px) with >=44x44px touch targets & safe-area-inset-bottom -->
+  @if (showShellChrome()) {
+    <nav
+      class="mobile-bottom-nav fixed inset-x-0 bottom-0 z-30 flex items-stretch justify-around border-t border-slate-200 bg-white/95 backdrop-blur-sm md:hidden"
+      aria-label="Mobile bottom navigation"
+    >
+      @for (item of navItems; track item.id) {
+        <a
+          [routerLink]="item.route"
+          routerLinkActive="text-sky-600 font-semibold"
+          [routerLinkActiveOptions]="{ exact: !!item.exact }"
+          class="flex min-h-[48px] min-w-[48px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] text-slate-600 transition-colors hover:text-sky-600"
+        >
+          @switch (item.icon) {
+            @case ('retail') {
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+              </svg>
+            }
+            @case ('restaurant') {
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M6 10v8m12-8v8M9 14h6" />
+              </svg>
+            }
+            @case ('kds') {
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+              </svg>
+            }
+            @case ('stock') {
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+              </svg>
+            }
+            @case ('more') {
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+              </svg>
+            }
+          }
+          <span class="truncate">{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+  }
+
+  <app-printer-error-modal></app-printer-error-modal>
+</div>

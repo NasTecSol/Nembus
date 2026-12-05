@@ -1,0 +1,24 @@
+{
+  "name": "@nembus/pos-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dedicated Capacitor native wrapper for Nembus Mobile POS (iOS & Android)",
+  "scripts": {
+    "build:web": "npm --prefix ../frontend run build:mobile",
+    "build:web:dev": "npm --prefix ../frontend run build:mobile:dev",
+    "cap:sync": "cap sync",
+    "cap:ios": "cap sync ios && cap open ios",
+    "cap:android": "cap sync android && cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/ios": "^6.2.0",
+    "@capacitor/network": "^6.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
+    "typescript": "~5.7.2"
+  }
+}

@@ -9,7 +9,8 @@
   "files": [
     "src/main.ts",
     "src/main.pos.ts",
-    "src/main.cloud.ts"
+    "src/main.cloud.ts",
+    "src/main.mobile.ts"
   ],
   "include": [
     "src/**/*.d.ts"

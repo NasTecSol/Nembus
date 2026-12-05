@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.spec.json",
+  "include": [
+    "src/app/core/services/mobile-engine.service.spec.ts",
+    "src/app/core/interceptors/mobile-api.interceptor.spec.ts",
+    "src/**/*.d.ts"
+  ]
+}

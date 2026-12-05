@@ -163,7 +163,7 @@
               "sourceMap": true
             },
             "mobile-production": {
-              "browser": "src/main.pos.ts",
+              "browser": "src/main.mobile.ts",
               "outputPath": {
                 "base": "dist/mobile",
                 "browser": ""
@@ -189,7 +189,7 @@
               "outputHashing": "all"
             },
             "mobile-development": {
-              "browser": "src/main.pos.ts",
+              "browser": "src/main.mobile.ts",
               "outputPath": {
                 "base": "dist/mobile",
                 "browser": ""
