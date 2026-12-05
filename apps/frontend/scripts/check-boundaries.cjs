@@ -22,7 +22,10 @@ const CLOUD_ONLY_PREFIXES = [
 
 const POS_FORBIDDEN_IMPORTS = [
   /shells\/pos\b/,
+  /shells\/mobile\b/,
   /\bwailsjs\b/,
+  /^@capacitor\//,
+  /mobile-engine\b/,
   /printer-error-modal/,
   /features\/pos-dashboard\b/,
   /features\/pos-dashboard-layout\b/,
@@ -54,9 +57,12 @@ for (const file of files) {
   const rel = path.relative(SRC_ROOT, file).replace(/\\/g, '/');
   const content = fs.readFileSync(file, 'utf8');
 
-  // Rule 1: Disallow direct `environment.pos` checks inside src/app/
+  // Rule 1: Disallow direct `environment.pos` and `environment.mobile` checks inside src/app/
   if (rel.startsWith('app/') && /\benvironment\.pos\b/.test(content)) {
     violations.push(`[APP_CAPABILITIES] ${rel}: Use AppCapabilitiesService / APP_CAPABILITIES instead of environment.pos`);
+  }
+  if (rel.startsWith('app/') && /\benvironment\.mobile\b/.test(content)) {
+    violations.push(`[APP_CAPABILITIES] ${rel}: Use AppCapabilitiesService / APP_CAPABILITIES instead of environment.mobile`);
   }
 
   // Extract all static & dynamic import specifiers
@@ -88,7 +94,7 @@ for (const file of files) {
   // Rule 3: Shared UI components must not import from shells/
   if (rel.startsWith('app/shared/')) {
     for (const spec of imports) {
-      if (/shells\/(pos|cloud)\b/.test(spec)) {
+      if (/shells\/(pos|cloud|mobile)\b/.test(spec)) {
         violations.push(`[SHARED_BOUNDARY] ${rel}: Shared module must not import shell "${spec}"`);
       }
     }

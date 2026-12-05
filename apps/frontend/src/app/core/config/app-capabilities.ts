@@ -6,6 +6,12 @@ export interface AppCapabilities {
   readonly mode: AppMode;
   readonly isPos: boolean;
   readonly isCloud: boolean;
+  /** Capacitor Mobile POS runtime */
+  readonly isMobile: boolean;
+  /** Embedded local mobile engine (e.g. gomobile / local SQLite runtime) */
+  readonly usesLocalEngine: boolean;
+  /** Native mobile hardware bridges (Capacitor Bluetooth/USB printers, camera, NFC) */
+  readonly supportsNativeHardware: boolean;
   /** Thermal printers, biometric agents, and payment terminals */
   readonly hasLocalHardware: boolean;
   /** Desktop Wails Go bridge (window.go.main.App) */
@@ -19,13 +25,18 @@ export interface AppCapabilities {
 export function createAppCapabilities(
   mode: AppMode = environment.appMode
 ): AppCapabilities {
-  const isPos = mode === 'pos';
+  const isMobile = mode === 'mobile';
+  const isDesktopPos = mode === 'pos';
+  const isPos = isDesktopPos || isMobile;
   return {
     mode,
     isPos,
-    isCloud: !isPos,
+    isCloud: mode === 'cloud',
+    isMobile,
+    usesLocalEngine: isMobile,
+    supportsNativeHardware: isMobile,
     hasLocalHardware: isPos,
-    hasWailsBridge: isPos,
+    hasWailsBridge: isDesktopPos,
     hasCashierSession: isPos,
     hasLocalBackoffice: isPos,
   };
@@ -59,6 +70,18 @@ export class AppCapabilitiesService {
 
   get isCloud(): boolean {
     return this.capabilities.isCloud;
+  }
+
+  get isMobile(): boolean {
+    return this.capabilities.isMobile;
+  }
+
+  get usesLocalEngine(): boolean {
+    return this.capabilities.usesLocalEngine;
+  }
+
+  get supportsNativeHardware(): boolean {
+    return this.capabilities.supportsNativeHardware;
   }
 
   get hasLocalHardware(): boolean {
