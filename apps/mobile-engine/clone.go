@@ -394,7 +394,7 @@ type sqliteTableInfo struct {
 
 var (
 	copyHeaderRe   = regexp.MustCompile(`(?i)^\s*COPY\s+([^\s(]+)\s*\(([^)]+)\)\s+FROM\s+stdin\s*;\s*$`)
-	insertHeaderRe = regexp.MustCompile(`(?is)^\s*INSERT\s+INTO\s+([^\s(]+)\s*(?:\(([^)]+)\))?\s*VALUES\s*(.+?)\s*;?\s*$`)
+	insertHeaderRe = regexp.MustCompile(`(?is)^\s*INSERT\s+INTO\s+([^\s(]+)\s*(?:\(([^)]+)\))?\s*(?:OVERRIDING\s+(?:SYSTEM|USER)\s+VALUE\s+)?VALUES\s*(.+?)\s*;?\s*$`)
 )
 
 // applyPgDumpFileToSQLite parses a plain-SQL PostgreSQL pg_dump file (supporting both
@@ -455,6 +455,7 @@ func applyPgDumpFileToSQLite(db *sql.DB, dumpPath string) (int, error) {
 
 	var insertBuf strings.Builder
 	inInsert := false
+	dollarQuoteTag := ""
 
 	for {
 		line, readErr := reader.ReadString('\n')
@@ -496,6 +497,16 @@ func applyPgDumpFileToSQLite(db *sql.DB, dumpPath string) (int, error) {
 		}
 
 		trimmed := strings.TrimSpace(rawLine)
+
+		// Skip everything inside PostgreSQL dollar-quoted blocks (e.g. CREATE FUNCTION ... AS $_$ ... $_$;)
+		// so PL/pgSQL INSERT INTO statements inside trigger/function bodies are never mistaken for dump data.
+		if dollarQuoteTag != "" {
+			dollarQuoteTag = advanceDollarQuoteState(rawLine, dollarQuoteTag)
+			if errors.Is(readErr, io.EOF) {
+				break
+			}
+			continue
+		}
 
 		if inInsert {
 			if trimmed != "" && !strings.HasPrefix(trimmed, "--") {
@@ -569,6 +580,9 @@ func applyPgDumpFileToSQLite(db *sql.DB, dumpPath string) (int, error) {
 			} else {
 				inInsert = true
 			}
+		} else {
+			// Track entry into dollar-quoted DDL/function bodies (e.g. AS $_$ or DO $$).
+			dollarQuoteTag = advanceDollarQuoteState(rawLine, dollarQuoteTag)
 		}
 
 		if errors.Is(readErr, io.EOF) {
@@ -594,6 +608,81 @@ func hasPrefixFold(s, prefix string) bool {
 		return false
 	}
 	return strings.EqualFold(s[:len(prefix)], prefix)
+}
+
+// advanceDollarQuoteState scans a single SQL line and tracks PostgreSQL dollar-quoted
+// string tags (e.g. $$, $_$, $body$), ignoring single-quoted literals and -- comments
+// when outside a dollar-quoted block.
+func advanceDollarQuoteState(line, currentTag string) string {
+	n := len(line)
+	i := 0
+	inSingleQuote := false
+
+	for i < n {
+		if currentTag != "" {
+			if strings.HasPrefix(line[i:], currentTag) {
+				i += len(currentTag)
+				currentTag = ""
+				continue
+			}
+			i++
+			continue
+		}
+
+		ch := line[i]
+		if inSingleQuote {
+			if ch == '\'' {
+				if i+1 < n && line[i+1] == '\'' {
+					i += 2
+					continue
+				}
+				inSingleQuote = false
+			}
+			i++
+			continue
+		}
+
+		if ch == '-' && i+1 < n && line[i+1] == '-' {
+			break
+		}
+		if ch == '\'' {
+			inSingleQuote = true
+			i++
+			continue
+		}
+		if ch == '$' {
+			if tag, ok := matchPgDollarTag(line[i:]); ok {
+				currentTag = tag
+				i += len(tag)
+				continue
+			}
+		}
+		i++
+	}
+	return currentTag
+}
+
+func matchPgDollarTag(s string) (string, bool) {
+	if len(s) < 2 || s[0] != '$' {
+		return "", false
+	}
+	if s[1] == '$' {
+		return "$$", true
+	}
+	// First char after '$' in a named tag must be a letter or '_' (not a digit, so $1 positional params don't match).
+	if !((s[1] >= 'a' && s[1] <= 'z') || (s[1] >= 'A' && s[1] <= 'Z') || s[1] == '_') {
+		return "", false
+	}
+	for j := 2; j < len(s); j++ {
+		c := s[j]
+		if c == '$' {
+			return s[:j+1], true
+		}
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_') {
+			return "", false
+		}
+	}
+	return "", false
 }
 
 // normalizePgIdentifier strips optional schema prefixes (e.g. "public"."customers" or public.customers)

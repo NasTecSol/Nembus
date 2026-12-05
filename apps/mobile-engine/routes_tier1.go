@@ -38,17 +38,34 @@ func (e *EngineInstance) registerTier1Routes(api *gin.RouterGroup) {
 	api.GET("/customers/:id", e.handleGetCustomer)
 	api.PUT("/customers/:id", e.handleUpdateCustomer)
 
-	// Carts
+	// Carts & Cart Items
 	api.GET("/carts", e.handleListCarts)
 	api.POST("/carts", e.handleCreateCart)
+	api.GET("/carts/abandoned", e.handleListAbandonedCarts)
+	api.GET("/carts/drafts/by-cashier/:cashierId", e.handleListDraftCartsByCashier)
+	api.GET("/carts/by-number/:cartNumber", e.handleGetCartByNumber)
 	api.GET("/carts/:id", e.handleGetCart)
+	api.DELETE("/carts/:id", e.handleDeleteCart)
+	api.PUT("/carts/:id/status", e.handleUpdateCartStatus)
+	api.POST("/carts/:id/reopen", e.handleReopenCart)
+	api.POST("/carts/:id/checkout", e.handleCheckoutCart)
 	api.POST("/carts/:id/items", e.handleAddCartItem)
 	api.DELETE("/carts/:id/items/:itemId", e.handleDeleteCartItem)
+	api.DELETE("/cart-items/:itemId", e.handleDeleteCartItemByID)
+	api.PATCH("/cart-items/:itemId/quantity", e.handleUpdateCartItemQuantity)
+	api.PUT("/cart-items/:itemId/quantity", e.handleUpdateCartItemQuantity)
 
 	// Orders & POS Transactions
 	api.GET("/orders", e.handleListOrders)
 	api.POST("/orders", e.handleCreateOrder)
 	api.GET("/orders/:id", e.handleGetOrder)
+	api.DELETE("/orders/:id", e.handleDeleteOrder)
+	api.PUT("/orders/:id/payment-status", e.handleUpdateOrderPaymentStatus)
+	api.PUT("/orders/:id/fulfillment-status", e.handleUpdateOrderFulfillmentStatus)
+	api.PATCH("/orders/:id/fulfillment-status", e.handleUpdateOrderFulfillmentStatus)
+	api.PUT("/orders/:id/status", e.handleUpdateOrderStatus)
+	api.PATCH("/orders/:id/status", e.handleUpdateOrderStatus)
+	api.POST("/orders/:id/cancel", e.handleCancelOrder)
 	api.GET("/pos/transactions", e.handleListPOSTransactions)
 	api.POST("/pos/transactions", e.handleCreatePOSTransaction)
 	api.GET("/pos/transactions/:id", e.handleGetPOSTransaction)
@@ -1079,20 +1096,31 @@ type createCartRequest struct {
 	CartNumber      string      `json:"cart_number"`
 	OrganizationID  int64       `json:"organization_id"`
 	StoreID         *int64      `json:"store_id"`
-	CustomerID      string      `json:"customer_id"`
+	CustomerID      interface{} `json:"customer_id"`
 	GuestIdentifier string      `json:"guest_identifier"`
 	GuestEmail      string      `json:"guest_email"`
 	GuestPhone      string      `json:"guest_phone"`
 	CartStatus      string      `json:"cart_status"`
 	CartType        string      `json:"cart_type"`
 	Channel         string      `json:"channel"`
+	PaymentMethod   string      `json:"payment_method"`
+	PaymentGateway  string      `json:"payment_gateway"`
+	CreatedByUserID *int64      `json:"created_by_user_id"`
 	CashierID       *int64      `json:"cashier_id"`
 	POSTerminalID   *int64      `json:"pos_terminal_id"`
+	CouponCode      string      `json:"coupon_code"`
+	DiscountCode    string      `json:"discount_code"`
+	ShippingAddress interface{} `json:"shipping_address"`
+	BillingAddress  interface{} `json:"billing_address"`
+	ShippingMethod  string      `json:"shipping_method"`
+	ExpiresAt       string      `json:"expires_at"`
 	Notes           string      `json:"notes"`
 	Metadata        interface{} `json:"metadata"`
 }
 
 type addCartItemRequest struct {
+	OrganizationID   int64       `json:"organization_id"`
+	PriceListID      *int64      `json:"price_list_id"`
 	ProductID        int64       `json:"product_id"`
 	ProductVariantID *int64      `json:"product_variant_id"`
 	Quantity         float64     `json:"quantity"`
@@ -1105,6 +1133,92 @@ type addCartItemRequest struct {
 	Notes            string      `json:"notes"`
 	Metadata         interface{} `json:"metadata"`
 }
+
+type updateCartItemQtyRequest struct {
+	DeltaQuantity interface{} `json:"delta_quantity"`
+	Quantity      interface{} `json:"quantity"`
+}
+
+type updateCartStatusRequest struct {
+	CartStatus         string      `json:"cart_status"`
+	ConvertedAt        *string     `json:"converted_at"`
+	ConvertedToOrderID *string     `json:"converted_to_order_id"`
+	Notes              *string     `json:"notes"`
+	Metadata           interface{} `json:"metadata"`
+}
+
+func flexOptionalString(v interface{}) string {
+	if v == nil {
+		return ""
+	}
+	switch x := v.(type) {
+	case string:
+		s := strings.TrimSpace(x)
+		if s == "" || strings.EqualFold(s, "null") || s == "0" {
+			return ""
+		}
+		return s
+	case float64:
+		if x == 0 {
+			return ""
+		}
+		return strconv.FormatInt(int64(x), 10)
+	default:
+		s := strings.TrimSpace(fmt.Sprintf("%v", v))
+		if s == "" || strings.EqualFold(s, "null") || s == "0" {
+			return ""
+		}
+		return s
+	}
+}
+
+func parseFlexFloat(v interface{}) (float64, bool) {
+	if v == nil {
+		return 0, false
+	}
+	switch x := v.(type) {
+	case float64:
+		if math.IsNaN(x) || math.IsInf(x, 0) {
+			return 0, false
+		}
+		return x, true
+	case int:
+		return float64(x), true
+	case int64:
+		return float64(x), true
+	case json.Number:
+		f, err := x.Float64()
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+			return 0, false
+		}
+		return f, true
+	case string:
+		s := strings.TrimSpace(x)
+		if s == "" {
+			return 0, false
+		}
+		f, err := strconv.ParseFloat(s, 64)
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+			return 0, false
+		}
+		return f, true
+	default:
+		return 0, false
+	}
+}
+
+const cartSelectCols = `
+	id, cart_number, organization_id, store_id, customer_id,
+	COALESCE(guest_identifier, ''), COALESCE(guest_email, ''), COALESCE(guest_phone, ''),
+	cart_status, cart_type, COALESCE(channel, 'pos'),
+	COALESCE(payment_method, ''), COALESCE(payment_gateway, ''),
+	cashier_id, pos_terminal_id,
+	COALESCE(subtotal, 0), COALESCE(discount_amount, 0), COALESCE(tax_amount, 0),
+	COALESCE(total_amount, 0), COALESCE(coupon_code, ''), COALESCE(discount_code, ''),
+	COALESCE(converted_to_order_id, ''), COALESCE(converted_at, ''),
+	COALESCE(notes, ''), COALESCE(metadata, '{}'),
+	COALESCE(created_at, ''), COALESCE(updated_at, '')
+`
 
 func (e *EngineInstance) handleListCarts(c *gin.Context) {
 	db, ok := e.requireDB(c)
@@ -1126,16 +1240,12 @@ func (e *EngineInstance) handleListCarts(c *gin.Context) {
 	}
 
 	query := fmt.Sprintf(`
-		SELECT id, cart_number, organization_id, store_id, customer_id,
-		       COALESCE(guest_identifier, ''), cart_status, cart_type, COALESCE(channel, 'pos'),
-		       COALESCE(subtotal, 0), COALESCE(discount_amount, 0), COALESCE(tax_amount, 0),
-		       COALESCE(total_amount, 0), COALESCE(notes, ''), COALESCE(metadata, '{}'),
-		       COALESCE(created_at, ''), COALESCE(updated_at, '')
+		SELECT %s
 		FROM carts
 		WHERE %s
 		ORDER BY created_at DESC
 		LIMIT ? OFFSET ?
-	`, strings.Join(where, " AND "))
+	`, cartSelectCols, strings.Join(where, " AND "))
 	args = append(args, limit, offset)
 
 	rows, err := db.QueryContext(c.Request.Context(), query, args...)
@@ -1157,39 +1267,166 @@ func (e *EngineInstance) handleListCarts(c *gin.Context) {
 	respondOK(c, carts)
 }
 
+func (e *EngineInstance) handleListAbandonedCarts(c *gin.Context) {
+	db, ok := e.requireDB(c)
+	if !ok {
+		return
+	}
+	limit, offset := parsePagination(c, 50)
+	where := []string{"cart_status IN ('abandoned', 'draft')"}
+	args := []interface{}{}
+	if storeRaw := strings.TrimSpace(c.Query("store_id")); storeRaw != "" {
+		if sid, err := strconv.ParseInt(storeRaw, 10, 64); err == nil && sid > 0 {
+			where = append(where, "store_id = ?")
+			args = append(args, sid)
+		}
+	}
+	query := fmt.Sprintf(`
+		SELECT %s
+		FROM carts
+		WHERE %s
+		ORDER BY updated_at DESC, created_at DESC
+		LIMIT ? OFFSET ?
+	`, cartSelectCols, strings.Join(where, " AND "))
+	args = append(args, limit, offset)
+
+	rows, err := db.QueryContext(c.Request.Context(), query, args...)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_LIST_ABANDONED_CARTS")
+		return
+	}
+	defer rows.Close()
+
+	carts := make([]map[string]interface{}, 0)
+	for rows.Next() {
+		rec, err := scanCartRow(rows)
+		if err != nil {
+			respondErr(c, http.StatusInternalServerError, "FAILED_TO_SCAN_CART")
+			return
+		}
+		carts = append(carts, rec)
+	}
+	respondOK(c, carts)
+}
+
+func (e *EngineInstance) handleListDraftCartsByCashier(c *gin.Context) {
+	db, ok := e.requireDB(c)
+	if !ok {
+		return
+	}
+	cashierID, err := strconv.ParseInt(strings.TrimSpace(c.Param("cashierId")), 10, 64)
+	if err != nil || cashierID <= 0 {
+		respondErr(c, http.StatusBadRequest, "INVALID_CASHIER_ID")
+		return
+	}
+	limit, offset := parsePagination(c, 50)
+	query := fmt.Sprintf(`
+		SELECT %s
+		FROM carts
+		WHERE cart_status = 'draft' AND cashier_id = ?
+		ORDER BY updated_at DESC, created_at DESC
+		LIMIT ? OFFSET ?
+	`, cartSelectCols)
+
+	rows, err := db.QueryContext(c.Request.Context(), query, cashierID, limit, offset)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_LIST_DRAFT_CARTS")
+		return
+	}
+	defer rows.Close()
+
+	carts := make([]map[string]interface{}, 0)
+	for rows.Next() {
+		rec, err := scanCartRow(rows)
+		if err != nil {
+			respondErr(c, http.StatusInternalServerError, "FAILED_TO_SCAN_CART")
+			return
+		}
+		carts = append(carts, rec)
+	}
+	respondOK(c, carts)
+}
+
+func (e *EngineInstance) handleGetCartByNumber(c *gin.Context) {
+	db, ok := e.requireDB(c)
+	if !ok {
+		return
+	}
+	cartNum := strings.TrimSpace(c.Param("cartNumber"))
+	if cartNum == "" {
+		respondErr(c, http.StatusBadRequest, "CART_NUMBER_REQUIRED")
+		return
+	}
+	var cartID string
+	if err := db.QueryRowContext(c.Request.Context(), `SELECT id FROM carts WHERE cart_number = ?`, cartNum).Scan(&cartID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			respondErr(c, http.StatusNotFound, "CART_NOT_FOUND")
+			return
+		}
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_GET_CART")
+		return
+	}
+	cart, err := loadCartWithItems(c.Request.Context(), db, cartID)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_GET_CART")
+		return
+	}
+	respondOK(c, cart)
+}
+
 func scanCartRow(s rowScanner) (map[string]interface{}, error) {
 	var (
-		id, cartNumber, guestID, cartStatus, cartType, channel, notes, metadataRaw, createdAt, updatedAt string
-		orgID                                                                                            int64
-		storeID                                                                                          sql.NullInt64
-		customerID                                                                                       sql.NullString
-		subtotal, discount, tax, total                                                                   float64
+		id, cartNumber, guestID, guestEmail, guestPhone string
+		cartStatus, cartType, channel                   string
+		payMethod, payGateway                           string
+		couponCode, discountCode                        string
+		convertedToOrderID, convertedAt                 string
+		notes, metadataRaw, createdAt, updatedAt        string
+		orgID                                           int64
+		storeID, cashierID, terminalID                  sql.NullInt64
+		customerID                                      sql.NullString
+		subtotal, discount, tax, total                  float64
 	)
 	if err := s.Scan(
 		&id, &cartNumber, &orgID, &storeID, &customerID,
-		&guestID, &cartStatus, &cartType, &channel,
-		&subtotal, &discount, &tax, &total, &notes, &metadataRaw, &createdAt, &updatedAt,
+		&guestID, &guestEmail, &guestPhone,
+		&cartStatus, &cartType, &channel,
+		&payMethod, &payGateway,
+		&cashierID, &terminalID,
+		&subtotal, &discount, &tax, &total, &couponCode, &discountCode,
+		&convertedToOrderID, &convertedAt,
+		&notes, &metadataRaw, &createdAt, &updatedAt,
 	); err != nil {
 		return nil, err
 	}
 	rec := map[string]interface{}{
-		"id":               id,
-		"cart_number":      cartNumber,
-		"organization_id":  orgID,
-		"store_id":         nil,
-		"customer_id":      nil,
-		"guest_identifier": guestID,
-		"cart_status":      cartStatus,
-		"cart_type":        cartType,
-		"channel":          channel,
-		"subtotal":         round2(subtotal),
-		"discount_amount":  round2(discount),
-		"tax_amount":       round2(tax),
-		"total_amount":     round2(total),
-		"notes":            notes,
-		"metadata":         parseJSONMap(metadataRaw),
-		"created_at":       createdAt,
-		"updated_at":       updatedAt,
+		"id":                    id,
+		"cart_number":           cartNumber,
+		"organization_id":       orgID,
+		"store_id":              nil,
+		"customer_id":           nil,
+		"guest_identifier":      guestID,
+		"guest_email":           guestEmail,
+		"guest_phone":           guestPhone,
+		"cart_status":           cartStatus,
+		"cart_type":             cartType,
+		"channel":               channel,
+		"payment_method":        payMethod,
+		"payment_gateway":       payGateway,
+		"cashier_id":            nil,
+		"pos_terminal_id":       nil,
+		"subtotal":              round2(subtotal),
+		"discount_amount":       round2(discount),
+		"tax_amount":            round2(tax),
+		"total_amount":          round2(total),
+		"coupon_code":           couponCode,
+		"discount_code":         discountCode,
+		"converted_to_order_id": convertedToOrderID,
+		"converted_at":          convertedAt,
+		"notes":                 notes,
+		"metadata":              parseJSONMap(metadataRaw),
+		"created_at":            createdAt,
+		"updated_at":            updatedAt,
 	}
 	if storeID.Valid {
 		rec["store_id"] = storeID.Int64
@@ -1197,31 +1434,39 @@ func scanCartRow(s rowScanner) (map[string]interface{}, error) {
 	if customerID.Valid {
 		rec["customer_id"] = customerID.String
 	}
+	if cashierID.Valid {
+		rec["cashier_id"] = cashierID.Int64
+	}
+	if terminalID.Valid {
+		rec["pos_terminal_id"] = terminalID.Int64
+	}
 	return rec, nil
 }
 
 func loadCartWithItems(ctx context.Context, db *sql.DB, cartID string) (map[string]interface{}, error) {
-	row := db.QueryRowContext(ctx, `
-		SELECT id, cart_number, organization_id, store_id, customer_id,
-		       COALESCE(guest_identifier, ''), cart_status, cart_type, COALESCE(channel, 'pos'),
-		       COALESCE(subtotal, 0), COALESCE(discount_amount, 0), COALESCE(tax_amount, 0),
-		       COALESCE(total_amount, 0), COALESCE(notes, ''), COALESCE(metadata, '{}'),
-		       COALESCE(created_at, ''), COALESCE(updated_at, '')
+	row := db.QueryRowContext(ctx, fmt.Sprintf(`
+		SELECT %s
 		FROM carts
 		WHERE id = ?
-	`, cartID)
+	`, cartSelectCols), cartID)
 	cart, err := scanCartRow(row)
 	if err != nil {
 		return nil, err
 	}
 
 	rows, err := db.QueryContext(ctx, `
-		SELECT id, cart_id, organization_id, product_id, product_variant_id,
-		       quantity, uom_id, unit_price, COALESCE(discount_amount, 0),
-		       COALESCE(tax_amount, 0), line_total, COALESCE(notes, ''), COALESCE(metadata, '{}')
-		FROM cart_items
-		WHERE cart_id = ?
-		ORDER BY added_at ASC, id ASC
+		SELECT ci.id, ci.cart_id, ci.organization_id, ci.product_id, ci.product_variant_id,
+		       ci.quantity, ci.uom_id, ci.unit_price, COALESCE(ci.discount_amount, 0),
+		       COALESCE(ci.tax_amount, 0), ci.line_total, ci.price_list_id, ci.tax_category_id,
+		       COALESCE(ci.batch_number, ''), COALESCE(ci.serial_number, ''),
+		       COALESCE(ci.notes, ''), COALESCE(ci.metadata, '{}'),
+		       COALESCE(p.name, ''), COALESCE(p.sku, ''),
+		       COALESCE(u.name, ''), COALESCE(u.code, '')
+		FROM cart_items ci
+		LEFT JOIN products p ON p.id = ci.product_id
+		LEFT JOIN units_of_measure u ON u.id = ci.uom_id
+		WHERE ci.cart_id = ?
+		ORDER BY ci.added_at ASC, ci.id ASC
 	`, cartID)
 	if err != nil {
 		return nil, err
@@ -1231,12 +1476,19 @@ func loadCartWithItems(ctx context.Context, db *sql.DB, cartID string) (map[stri
 	items := make([]map[string]interface{}, 0)
 	for rows.Next() {
 		var (
-			id, cid, notes, metaRaw                     string
-			orgID, productID                            int64
-			variantID, uomID                            sql.NullInt64
-			qty, unitPrice, discount, tax, lineTotal    float64
+			id, cid, batchNum, serialNum, notes, metaRaw string
+			prodName, prodSKU, uomName, uomCode          string
+			orgID, productID                             int64
+			variantID, uomID, priceListID, taxCatID      sql.NullInt64
+			qty, unitPrice, discount, tax, lineTotal     float64
 		)
-		if err := rows.Scan(&id, &cid, &orgID, &productID, &variantID, &qty, &uomID, &unitPrice, &discount, &tax, &lineTotal, &notes, &metaRaw); err != nil {
+		if err := rows.Scan(
+			&id, &cid, &orgID, &productID, &variantID,
+			&qty, &uomID, &unitPrice, &discount,
+			&tax, &lineTotal, &priceListID, &taxCatID,
+			&batchNum, &serialNum, &notes, &metaRaw,
+			&prodName, &prodSKU, &uomName, &uomCode,
+		); err != nil {
 			return nil, err
 		}
 		item := map[string]interface{}{
@@ -1245,12 +1497,20 @@ func loadCartWithItems(ctx context.Context, db *sql.DB, cartID string) (map[stri
 			"organization_id":    orgID,
 			"product_id":         productID,
 			"product_variant_id": nil,
+			"product_name":       prodName,
+			"product_sku":        prodSKU,
 			"quantity":           qty,
 			"uom_id":             nil,
-			"unit_price":         unitPrice,
+			"uom_name":           uomName,
+			"uom_code":           uomCode,
+			"price_list_id":      nil,
+			"tax_category_id":    nil,
+			"unit_price":         round2(unitPrice),
 			"discount_amount":    round2(discount),
 			"tax_amount":         round2(tax),
 			"line_total":         round2(lineTotal),
+			"batch_number":       batchNum,
+			"serial_number":      serialNum,
 			"notes":              notes,
 			"metadata":           parseJSONMap(metaRaw),
 		}
@@ -1260,8 +1520,22 @@ func loadCartWithItems(ctx context.Context, db *sql.DB, cartID string) (map[stri
 		if uomID.Valid {
 			item["uom_id"] = uomID.Int64
 		}
+		if priceListID.Valid {
+			item["price_list_id"] = priceListID.Int64
+		}
+		if taxCatID.Valid {
+			item["tax_category_id"] = taxCatID.Int64
+		}
 		items = append(items, item)
 	}
+
+	// Provide both flat fields (for legacy callers/tests) and nested { cart, items }
+	// expected by Angular CartApiService.scheduleCartRefresh().
+	cartSummary := make(map[string]interface{}, len(cart))
+	for k, v := range cart {
+		cartSummary[k] = v
+	}
+	cart["cart"] = cartSummary
 	cart["items"] = items
 	return cart, nil
 }
@@ -1291,7 +1565,7 @@ func (e *EngineInstance) handleCreateCart(c *gin.Context) {
 	if cartNumber == "" {
 		cartNumber = fmt.Sprintf("CART-%d-%s", time.Now().UTC().UnixMilli(), cartID[:6])
 	}
-	customerID := strings.TrimSpace(req.CustomerID)
+	customerID := flexOptionalString(req.CustomerID)
 	guestID := strings.TrimSpace(req.GuestIdentifier)
 	if customerID == "" && guestID == "" {
 		guestID = "walk-in-" + cartID[:8]
@@ -1300,19 +1574,25 @@ func (e *EngineInstance) handleCreateCart(c *gin.Context) {
 	cartType := firstNonEmpty(req.CartType, "standard")
 	channel := firstNonEmpty(req.Channel, "pos")
 	metaJSON := marshalJSONOrDefault(req.Metadata, "{}")
+	shipJSON := marshalJSONOrDefault(req.ShippingAddress, "{}")
+	billJSON := marshalJSONOrDefault(req.BillingAddress, "{}")
 	now := nowRFC3339()
 
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO carts (
 			id, cart_number, organization_id, store_id, customer_id,
 			guest_identifier, guest_email, guest_phone,
-			cart_status, cart_type, channel, cashier_id, pos_terminal_id,
-			notes, metadata, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			cart_status, cart_type, channel, payment_method, payment_gateway,
+			created_by_user_id, cashier_id, pos_terminal_id,
+			coupon_code, discount_code, shipping_address, billing_address,
+			shipping_method, expires_at, notes, metadata, created_at, updated_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, cartID, cartNumber, orgID, nullInt64(req.StoreID), nullStr(customerID),
 		nullStr(guestID), nullStr(req.GuestEmail), nullStr(req.GuestPhone),
-		cartStatus, cartType, channel, nullInt64(req.CashierID), nullInt64(req.POSTerminalID),
-		req.Notes, metaJSON, now, now)
+		cartStatus, cartType, channel, nullStr(req.PaymentMethod), nullStr(req.PaymentGateway),
+		nullInt64(req.CreatedByUserID), nullInt64(req.CashierID), nullInt64(req.POSTerminalID),
+		nullStr(req.CouponCode), nullStr(req.DiscountCode), shipJSON, billJSON,
+		nullStr(req.ShippingMethod), nullStr(req.ExpiresAt), req.Notes, metaJSON, now, now)
 	if err != nil {
 		respondErr(c, http.StatusInternalServerError, fmt.Sprintf("FAILED_TO_CREATE_CART: %v", err))
 		return
@@ -1348,6 +1628,129 @@ func (e *EngineInstance) handleGetCart(c *gin.Context) {
 	respondOK(c, cart)
 }
 
+func (e *EngineInstance) handleDeleteCart(c *gin.Context) {
+	db, ok := e.requireDB(c)
+	if !ok {
+		return
+	}
+	cartID := strings.TrimSpace(c.Param("id"))
+	res, err := db.ExecContext(c.Request.Context(), `DELETE FROM carts WHERE id = ?`, cartID)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_DELETE_CART")
+		return
+	}
+	affected, _ := res.RowsAffected()
+	if affected == 0 {
+		respondErr(c, http.StatusNotFound, "CART_NOT_FOUND")
+		return
+	}
+	respondOK(c, map[string]interface{}{"deleted": true, "id": cartID})
+}
+
+func (e *EngineInstance) handleUpdateCartStatus(c *gin.Context) {
+	db, ok := e.requireDB(c)
+	if !ok {
+		return
+	}
+	cartID := strings.TrimSpace(c.Param("id"))
+	var req updateCartStatusRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondErr(c, http.StatusBadRequest, "INVALID_JSON_PAYLOAD")
+		return
+	}
+	status := strings.TrimSpace(req.CartStatus)
+	if status == "" {
+		respondErr(c, http.StatusBadRequest, "CART_STATUS_REQUIRED")
+		return
+	}
+
+	ctx := c.Request.Context()
+	sets := []string{"cart_status = ?", "updated_at = ?"}
+	args := []interface{}{status, nowRFC3339()}
+
+	if req.ConvertedAt != nil {
+		sets = append(sets, "converted_at = ?")
+		args = append(args, nullStr(*req.ConvertedAt))
+	}
+	if req.ConvertedToOrderID != nil {
+		sets = append(sets, "converted_to_order_id = ?")
+		args = append(args, nullStr(*req.ConvertedToOrderID))
+	}
+	if req.Notes != nil {
+		sets = append(sets, "notes = ?")
+		args = append(args, *req.Notes)
+	}
+	if req.Metadata != nil {
+		sets = append(sets, "metadata = ?")
+		args = append(args, marshalJSONOrDefault(req.Metadata, "{}"))
+	}
+	args = append(args, cartID)
+
+	res, err := db.ExecContext(ctx, fmt.Sprintf(`UPDATE carts SET %s WHERE id = ?`, strings.Join(sets, ", ")), args...)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_UPDATE_CART_STATUS")
+		return
+	}
+	affected, _ := res.RowsAffected()
+	if affected == 0 {
+		respondErr(c, http.StatusNotFound, "CART_NOT_FOUND")
+		return
+	}
+	cart, err := loadCartWithItems(ctx, db, cartID)
+	if err != nil {
+		respondOK(c, map[string]interface{}{"id": cartID, "cart_status": status})
+		return
+	}
+	respondOK(c, cart)
+}
+
+func (e *EngineInstance) handleReopenCart(c *gin.Context) {
+	db, ok := e.requireDB(c)
+	if !ok {
+		return
+	}
+	cartID := strings.TrimSpace(c.Param("id"))
+	ctx := c.Request.Context()
+
+	var currentStatus string
+	var orderID sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT cart_status, converted_to_order_id FROM carts WHERE id = ?`, cartID).Scan(&currentStatus, &orderID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			respondErr(c, http.StatusNotFound, "CART_NOT_FOUND")
+			return
+		}
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_LOAD_CART")
+		return
+	}
+
+	if orderID.Valid && strings.TrimSpace(orderID.String) != "" {
+		var orderStatus string
+		if err := db.QueryRowContext(ctx, `SELECT order_status FROM sales_orders_v2 WHERE id = ?`, orderID.String).Scan(&orderStatus); err == nil {
+			if strings.EqualFold(orderStatus, "fulfilled") || strings.EqualFold(orderStatus, "completed") {
+				respondErr(c, http.StatusBadRequest, "CANNOT_REOPEN_FULFILLED_ORDER_CART")
+				return
+			}
+		}
+	}
+
+	now := nowRFC3339()
+	if _, err := db.ExecContext(ctx, `
+		UPDATE carts
+		SET cart_status = 'active', converted_to_order_id = NULL, converted_at = NULL, updated_at = ?
+		WHERE id = ?
+	`, now, cartID); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_REOPEN_CART")
+		return
+	}
+
+	cart, err := loadCartWithItems(ctx, db, cartID)
+	if err != nil {
+		respondOK(c, map[string]interface{}{"id": cartID, "cart_status": "active"})
+		return
+	}
+	respondOK(c, cart)
+}
+
 func recalcCartTotalsTx(ctx context.Context, tx *sql.Tx, cartID string) error {
 	var subtotal, discount, tax, total float64
 	if err := tx.QueryRowContext(ctx, `
@@ -1361,13 +1764,185 @@ func recalcCartTotalsTx(ctx context.Context, tx *sql.Tx, cartID string) error {
 	`, cartID).Scan(&subtotal, &discount, &tax, &total); err != nil {
 		return err
 	}
+	now := nowRFC3339()
 	_, err := tx.ExecContext(ctx, `
 		UPDATE carts
 		SET subtotal = ?, discount_amount = ?, tax_amount = ?, total_amount = ?,
 		    last_activity_at = ?, updated_at = ?
 		WHERE id = ?
-	`, round2(subtotal), round2(discount), round2(tax), round2(total), nowRFC3339(), nowRFC3339(), cartID)
+	`, round2(subtotal), round2(discount), round2(tax), round2(total), now, now, cartID)
 	return err
+}
+
+type resolvedCartItemPricing struct {
+	unitPrice     float64
+	taxAmount     float64
+	lineTotal     float64
+	uomID         sql.NullInt64
+	priceListID   sql.NullInt64
+	taxCategoryID sql.NullInt64
+}
+
+func computeLineTaxAndTotalTx(ctx context.Context, tx *sql.Tx, qty, unitPrice, discount, requestedTax float64, taxCategoryID sql.NullInt64) (float64, float64) {
+	taxableBase := qty*unitPrice - discount
+	if taxableBase < 0 {
+		taxableBase = 0
+	}
+	if requestedTax > 0 {
+		tax := round2(requestedTax)
+		return tax, round2(taxableBase + tax)
+	}
+	if !taxCategoryID.Valid || taxCategoryID.Int64 <= 0 {
+		return 0, round2(taxableBase)
+	}
+	var (
+		taxRate     float64
+		isInclusive bool
+		isActive    bool
+	)
+	err := tx.QueryRowContext(ctx, `
+		SELECT COALESCE(tax_rate, 0), COALESCE(is_inclusive, 0), COALESCE(is_active, 1)
+		FROM tax_categories
+		WHERE id = ?
+	`, taxCategoryID.Int64).Scan(&taxRate, &isInclusive, &isActive)
+	if err != nil || !isActive || taxRate <= 0 {
+		return 0, round2(taxableBase)
+	}
+	if isInclusive {
+		tax := round2(taxableBase * (taxRate / (100.0 + taxRate)))
+		return tax, round2(taxableBase)
+	}
+	tax := round2(taxableBase * (taxRate / 100.0))
+	return tax, round2(taxableBase + tax)
+}
+
+func lookupProductPriceTx(ctx context.Context, tx *sql.Tx, productID int64, variantID, priceListID, uomID, baseUOMID sql.NullInt64, qty float64) (float64, sql.NullInt64, sql.NullInt64, bool) {
+	queryPrice := func(where string, args ...interface{}) (float64, sql.NullInt64, sql.NullInt64, bool) {
+		var (
+			p   float64
+			u   sql.NullInt64
+			pl  sql.NullInt64
+		)
+		sqlStmt := fmt.Sprintf(`
+			SELECT pp.price, pp.uom_id, pp.price_list_id
+			FROM product_prices pp
+			LEFT JOIN price_lists pl ON pl.id = pp.price_list_id
+			WHERE pp.product_id = ?
+			  AND COALESCE(pp.is_active, 1) = 1
+			  AND COALESCE(pp.min_quantity, 0) <= ?
+			  AND (pp.max_quantity IS NULL OR pp.max_quantity >= ?)
+			  %s
+			ORDER BY COALESCE(pl.is_default, 0) DESC, pp.min_quantity DESC, pp.id DESC
+			LIMIT 1
+		`, where)
+		fullArgs := append([]interface{}{productID, qty, qty}, args...)
+		if err := tx.QueryRowContext(ctx, sqlStmt, fullArgs...).Scan(&p, &u, &pl); err == nil {
+			return p, u, pl, true
+		}
+		return 0, sql.NullInt64{}, sql.NullInt64{}, false
+	}
+
+	// 1. Exact match: price_list_id + uom_id (+ variant if provided)
+	if priceListID.Valid && uomID.Valid {
+		if variantID.Valid {
+			if p, u, pl, ok := queryPrice(`AND pp.price_list_id = ? AND pp.uom_id = ? AND pp.product_variant_id = ?`, priceListID.Int64, uomID.Int64, variantID.Int64); ok {
+				return p, u, pl, true
+			}
+		}
+		if p, u, pl, ok := queryPrice(`AND pp.price_list_id = ? AND pp.uom_id = ? AND pp.product_variant_id IS NULL`, priceListID.Int64, uomID.Int64); ok {
+			return p, u, pl, true
+		}
+	}
+
+	// 2. Requested price_list_id + product base_uom_id (or NULL uom_id)
+	if priceListID.Valid && baseUOMID.Valid && (!uomID.Valid || baseUOMID.Int64 != uomID.Int64) {
+		if p, u, pl, ok := queryPrice(`AND pp.price_list_id = ? AND pp.uom_id = ?`, priceListID.Int64, baseUOMID.Int64); ok {
+			return p, u, pl, true
+		}
+	}
+
+	// 3. Requested price_list_id (any UOM)
+	if priceListID.Valid {
+		if p, u, pl, ok := queryPrice(`AND pp.price_list_id = ?`, priceListID.Int64); ok {
+			return p, u, pl, true
+		}
+	}
+
+	// 4. Requested uom_id (any active price list, default preferred)
+	if uomID.Valid {
+		if p, u, pl, ok := queryPrice(`AND pp.uom_id = ?`, uomID.Int64); ok {
+			return p, u, pl, true
+		}
+	}
+
+	// 5. Any active product_prices row for product_id (ignoring qty tier if min_quantity > qty)
+	var (
+		p  float64
+		u  sql.NullInt64
+		pl sql.NullInt64
+	)
+	if err := tx.QueryRowContext(ctx, `
+		SELECT pp.price, pp.uom_id, pp.price_list_id
+		FROM product_prices pp
+		LEFT JOIN price_lists pl ON pl.id = pp.price_list_id
+		WHERE pp.product_id = ? AND COALESCE(pp.is_active, 1) = 1
+		ORDER BY COALESCE(pl.is_default, 0) DESC, pp.min_quantity ASC, pp.id ASC
+		LIMIT 1
+	`, productID).Scan(&p, &u, &pl); err == nil {
+		return p, u, pl, true
+	}
+
+	return 0, sql.NullInt64{}, sql.NullInt64{}, false
+}
+
+func resolveCartItemPricingTx(ctx context.Context, tx *sql.Tx, req addCartItemRequest) (resolvedCartItemPricing, error) {
+	var (
+		baseUOMID     sql.NullInt64
+		taxCategoryID sql.NullInt64
+		costPrice     float64
+	)
+	if err := tx.QueryRowContext(ctx, `
+		SELECT base_uom_id, tax_category_id, COALESCE(cost_price, 0)
+		FROM products
+		WHERE id = ?
+	`, req.ProductID).Scan(&baseUOMID, &taxCategoryID, &costPrice); err != nil {
+		return resolvedCartItemPricing{}, err
+	}
+
+	variantID := nullInt64(req.ProductVariantID)
+	priceListID := nullInt64(req.PriceListID)
+	uomID := nullInt64(req.UOMID)
+
+	unitPrice := req.UnitPrice
+	resolvedUOM := uomID
+	resolvedPL := priceListID
+
+	if unitPrice <= 0 {
+		if p, matchedUOM, matchedPL, ok := lookupProductPriceTx(ctx, tx, req.ProductID, variantID, priceListID, uomID, baseUOMID, req.Quantity); ok {
+			unitPrice = p
+			if !resolvedUOM.Valid && matchedUOM.Valid {
+				resolvedUOM = matchedUOM
+			}
+			if matchedPL.Valid {
+				resolvedPL = matchedPL
+			}
+		} else if costPrice > 0 {
+			unitPrice = costPrice
+		}
+	}
+	if !resolvedUOM.Valid && baseUOMID.Valid {
+		resolvedUOM = baseUOMID
+	}
+
+	taxAmount, lineTotal := computeLineTaxAndTotalTx(ctx, tx, req.Quantity, unitPrice, req.DiscountAmount, req.TaxAmount, taxCategoryID)
+	return resolvedCartItemPricing{
+		unitPrice:     round2(unitPrice),
+		taxAmount:     taxAmount,
+		lineTotal:     lineTotal,
+		uomID:         resolvedUOM,
+		priceListID:   resolvedPL,
+		taxCategoryID: taxCategoryID,
+	}, nil
 }
 
 func (e *EngineInstance) handleAddCartItem(c *gin.Context) {
@@ -1381,8 +1956,12 @@ func (e *EngineInstance) handleAddCartItem(c *gin.Context) {
 		respondErr(c, http.StatusBadRequest, "INVALID_JSON_PAYLOAD")
 		return
 	}
-	if req.ProductID <= 0 || req.Quantity <= 0 {
+	if req.ProductID <= 0 || !isFinitePos(req.Quantity) {
 		respondErr(c, http.StatusBadRequest, "PRODUCT_ID_AND_POSITIVE_QUANTITY_REQUIRED")
+		return
+	}
+	if !isFiniteNonNeg(req.UnitPrice) || !isFiniteNonNeg(req.DiscountAmount) || !isFiniteNonNeg(req.TaxAmount) {
+		respondErr(c, http.StatusBadRequest, "INVALID_CART_ITEM_AMOUNT")
 		return
 	}
 
@@ -1404,24 +1983,74 @@ func (e *EngineInstance) handleAddCartItem(c *gin.Context) {
 		return
 	}
 
-	itemID := uuid.NewString()
-	lineTotal := round2(req.Quantity*req.UnitPrice - req.DiscountAmount + req.TaxAmount)
+	pricing, err := resolveCartItemPricingTx(ctx, tx, req)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			respondErr(c, http.StatusNotFound, "PRODUCT_NOT_FOUND")
+			return
+		}
+		respondErr(c, http.StatusInternalServerError, fmt.Sprintf("FAILED_TO_RESOLVE_PRODUCT_PRICE: %v", err))
+		return
+	}
+
+	variantID := nullInt64(req.ProductVariantID)
 	now := nowRFC3339()
 	metaJSON := marshalJSONOrDefault(req.Metadata, "{}")
 
-	_, err = tx.ExecContext(ctx, `
-		INSERT INTO cart_items (
-			id, cart_id, organization_id, product_id, product_variant_id,
-			quantity, uom_id, unit_price, discount_amount, tax_amount,
-			line_total, batch_number, serial_number, notes, metadata, added_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, itemID, cartID, orgID, req.ProductID, nullInt64(req.ProductVariantID),
-		req.Quantity, nullInt64(req.UOMID), req.UnitPrice, round2(req.DiscountAmount),
-		round2(req.TaxAmount), lineTotal, nullStr(req.BatchNumber), nullStr(req.SerialNumber),
-		req.Notes, metaJSON, now, now)
-	if err != nil {
-		respondErr(c, http.StatusInternalServerError, fmt.Sprintf("FAILED_TO_ADD_CART_ITEM: %v", err))
-		return
+	// Check if an identical line already exists in this cart; if so, increment quantity & recompute totals.
+	var (
+		existingID       string
+		existingQty      float64
+		existingDiscount float64
+	)
+	err = tx.QueryRowContext(ctx, `
+		SELECT id, quantity, COALESCE(discount_amount, 0)
+		FROM cart_items
+		WHERE cart_id = ?
+		  AND product_id = ?
+		  AND COALESCE(product_variant_id, 0) = COALESCE(?, 0)
+		  AND COALESCE(uom_id, 0) = COALESCE(?, 0)
+		  AND COALESCE(batch_number, '') = ?
+		  AND COALESCE(serial_number, '') = ?
+		LIMIT 1
+	`, cartID, req.ProductID, variantID, pricing.uomID, strings.TrimSpace(req.BatchNumber), strings.TrimSpace(req.SerialNumber)).
+		Scan(&existingID, &existingQty, &existingDiscount)
+
+	var itemID string
+	if err == nil && existingID != "" {
+		itemID = existingID
+		newQty := existingQty + req.Quantity
+		totalDiscount := round2(existingDiscount + req.DiscountAmount)
+		taxAmt, lineTotal := computeLineTaxAndTotalTx(ctx, tx, newQty, pricing.unitPrice, totalDiscount, 0, pricing.taxCategoryID)
+		_, err = tx.ExecContext(ctx, `
+			UPDATE cart_items
+			SET quantity = ?, unit_price = ?, discount_amount = ?, tax_amount = ?,
+			    line_total = ?, price_list_id = COALESCE(?, price_list_id),
+			    tax_category_id = COALESCE(?, tax_category_id), updated_at = ?
+			WHERE id = ?
+		`, newQty, pricing.unitPrice, totalDiscount, taxAmt, lineTotal, pricing.priceListID, pricing.taxCategoryID, now, itemID)
+		if err != nil {
+			respondErr(c, http.StatusInternalServerError, fmt.Sprintf("FAILED_TO_UPDATE_CART_ITEM: %v", err))
+			return
+		}
+	} else {
+		itemID = uuid.NewString()
+		_, err = tx.ExecContext(ctx, `
+			INSERT INTO cart_items (
+				id, cart_id, organization_id, product_id, product_variant_id,
+				quantity, uom_id, unit_price, discount_amount, tax_amount,
+				line_total, price_list_id, tax_category_id, batch_number, serial_number,
+				notes, metadata, added_at, updated_at
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`, itemID, cartID, orgID, req.ProductID, variantID,
+			req.Quantity, pricing.uomID, pricing.unitPrice, round2(req.DiscountAmount),
+			pricing.taxAmount, pricing.lineTotal, pricing.priceListID, pricing.taxCategoryID,
+			nullStr(req.BatchNumber), nullStr(req.SerialNumber),
+			req.Notes, metaJSON, now, now)
+		if err != nil {
+			respondErr(c, http.StatusInternalServerError, fmt.Sprintf("FAILED_TO_ADD_CART_ITEM: %v", err))
+			return
+		}
 	}
 
 	if err := recalcCartTotalsTx(ctx, tx, cartID); err != nil {
@@ -1435,11 +2064,120 @@ func (e *EngineInstance) handleAddCartItem(c *gin.Context) {
 
 	cart, err := loadCartWithItems(ctx, db, cartID)
 	if err != nil {
-		respondCreated(c, map[string]interface{}{"id": itemID, "cart_id": cartID})
+		respondCreated(c, map[string]interface{}{"id": itemID, "item_id": itemID, "added_item_id": itemID, "cart_id": cartID})
 		return
 	}
+	cart["item_id"] = itemID
 	cart["added_item_id"] = itemID
 	respondCreated(c, cart)
+}
+
+func (e *EngineInstance) handleUpdateCartItemQuantity(c *gin.Context) {
+	db, ok := e.requireDB(c)
+	if !ok {
+		return
+	}
+	itemID := strings.TrimSpace(c.Param("itemId"))
+	var req updateCartItemQtyRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondErr(c, http.StatusBadRequest, "INVALID_JSON_PAYLOAD")
+		return
+	}
+
+	var (
+		delta float64
+		valid bool
+	)
+	if req.DeltaQuantity != nil {
+		delta, valid = parseFlexFloat(req.DeltaQuantity)
+	} else if req.Quantity != nil {
+		delta, valid = parseFlexFloat(req.Quantity)
+	}
+	if !valid {
+		respondErr(c, http.StatusBadRequest, "DELTA_QUANTITY_REQUIRED")
+		return
+	}
+
+	ctx := c.Request.Context()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_BEGIN_TX")
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var (
+		cartID        string
+		productID     int64
+		currentQty    float64
+		unitPrice     float64
+		discount      float64
+		taxCategoryID sql.NullInt64
+	)
+	err = tx.QueryRowContext(ctx, `
+		SELECT ci.cart_id, ci.product_id, ci.quantity, ci.unit_price,
+		       COALESCE(ci.discount_amount, 0), COALESCE(ci.tax_category_id, p.tax_category_id)
+		FROM cart_items ci
+		LEFT JOIN products p ON p.id = ci.product_id
+		WHERE ci.id = ?
+	`, itemID).Scan(&cartID, &productID, &currentQty, &unitPrice, &discount, &taxCategoryID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			respondErr(c, http.StatusNotFound, "CART_ITEM_NOT_FOUND")
+			return
+		}
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_LOAD_CART_ITEM")
+		return
+	}
+
+	newQty := currentQty + delta
+	if newQty <= 0 {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM cart_items WHERE id = ?`, itemID); err != nil {
+			respondErr(c, http.StatusInternalServerError, "FAILED_TO_DELETE_CART_ITEM")
+			return
+		}
+		if err := recalcCartTotalsTx(ctx, tx, cartID); err != nil {
+			respondErr(c, http.StatusInternalServerError, "FAILED_TO_RECALC_CART")
+			return
+		}
+		if err := tx.Commit(); err != nil {
+			respondErr(c, http.StatusInternalServerError, "FAILED_TO_COMMIT_TX")
+			return
+		}
+		cart, err := loadCartWithItems(ctx, db, cartID)
+		if err != nil {
+			respondOK(c, map[string]interface{}{"deleted": true, "item_id": itemID})
+			return
+		}
+		respondOK(c, cart)
+		return
+	}
+
+	taxAmt, lineTotal := computeLineTaxAndTotalTx(ctx, tx, newQty, unitPrice, discount, 0, taxCategoryID)
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE cart_items
+		SET quantity = ?, tax_amount = ?, line_total = ?, updated_at = ?
+		WHERE id = ?
+	`, newQty, taxAmt, lineTotal, nowRFC3339(), itemID); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_UPDATE_CART_ITEM_QUANTITY")
+		return
+	}
+	if err := recalcCartTotalsTx(ctx, tx, cartID); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_RECALC_CART")
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_COMMIT_TX")
+		return
+	}
+
+	cart, err := loadCartWithItems(ctx, db, cartID)
+	if err != nil {
+		respondOK(c, map[string]interface{}{"id": itemID, "quantity": newQty, "line_total": lineTotal})
+		return
+	}
+	cart["item_id"] = itemID
+	respondOK(c, cart)
 }
 
 func (e *EngineInstance) handleDeleteCartItem(c *gin.Context) {
@@ -1484,6 +2222,326 @@ func (e *EngineInstance) handleDeleteCartItem(c *gin.Context) {
 		return
 	}
 	respondOK(c, cart)
+}
+
+func (e *EngineInstance) handleDeleteCartItemByID(c *gin.Context) {
+	db, ok := e.requireDB(c)
+	if !ok {
+		return
+	}
+	itemID := strings.TrimSpace(c.Param("itemId"))
+	ctx := c.Request.Context()
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_BEGIN_TX")
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var cartID string
+	if err := tx.QueryRowContext(ctx, `SELECT cart_id FROM cart_items WHERE id = ?`, itemID).Scan(&cartID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			respondErr(c, http.StatusNotFound, "CART_ITEM_NOT_FOUND")
+			return
+		}
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_LOAD_CART_ITEM")
+		return
+	}
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM cart_items WHERE id = ?`, itemID); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_DELETE_CART_ITEM")
+		return
+	}
+	if err := recalcCartTotalsTx(ctx, tx, cartID); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_RECALC_CART")
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_COMMIT_TX")
+		return
+	}
+
+	cart, err := loadCartWithItems(ctx, db, cartID)
+	if err != nil {
+		respondOK(c, map[string]interface{}{"deleted": true, "item_id": itemID})
+		return
+	}
+	respondOK(c, cart)
+}
+
+func (e *EngineInstance) handleCheckoutCart(c *gin.Context) {
+	db, ok := e.requireDB(c)
+	if !ok {
+		return
+	}
+	cartID := strings.TrimSpace(c.Param("id"))
+	ctx := c.Request.Context()
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_BEGIN_TX")
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var (
+		orgID                                                int64
+		storeID, cashierID, terminalID, createdByUserID      sql.NullInt64
+		customerID                                           sql.NullString
+		cartStatus, channel, guestEmail, guestPhone          string
+		payMethod, payGateway, couponCode                    string
+		shipAddr, billAddr, notes, metaRaw                   string
+		subtotal, discount, tax, total                       float64
+		existingConvertedOrderID                             sql.NullString
+	)
+	err = tx.QueryRowContext(ctx, `
+		SELECT organization_id, store_id, customer_id, cart_status, COALESCE(channel, 'pos'),
+		       COALESCE(guest_email, ''), COALESCE(guest_phone, ''),
+		       COALESCE(payment_method, ''), COALESCE(payment_gateway, ''),
+		       created_by_user_id, cashier_id, pos_terminal_id,
+		       COALESCE(subtotal, 0), COALESCE(discount_amount, 0), COALESCE(tax_amount, 0), COALESCE(total_amount, 0),
+		       COALESCE(coupon_code, ''), COALESCE(NULLIF(shipping_address, ''), '{}'),
+		       COALESCE(NULLIF(billing_address, ''), '{}'), COALESCE(notes, ''), COALESCE(metadata, '{}'),
+		       converted_to_order_id
+		FROM carts
+		WHERE id = ?
+	`, cartID).Scan(
+		&orgID, &storeID, &customerID, &cartStatus, &channel,
+		&guestEmail, &guestPhone,
+		&payMethod, &payGateway,
+		&createdByUserID, &cashierID, &terminalID,
+		&subtotal, &discount, &tax, &total,
+		&couponCode, &shipAddr, &billAddr, &notes, &metaRaw,
+		&existingConvertedOrderID,
+	)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			respondErr(c, http.StatusNotFound, "CART_NOT_FOUND")
+			return
+		}
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_LOAD_CART")
+		return
+	}
+
+	if strings.EqualFold(cartStatus, "converted") && existingConvertedOrderID.Valid && strings.TrimSpace(existingConvertedOrderID.String) != "" {
+		respondErr(c, http.StatusBadRequest, "CART_ALREADY_CONVERTED")
+		return
+	}
+
+	// Recompute totals inside tx to be 100% certain cart totals match its items
+	if err := recalcCartTotalsTx(ctx, tx, cartID); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_RECALC_CART")
+		return
+	}
+	_ = tx.QueryRowContext(ctx, `
+		SELECT COALESCE(subtotal, 0), COALESCE(discount_amount, 0), COALESCE(tax_amount, 0), COALESCE(total_amount, 0)
+		FROM carts WHERE id = ?
+	`, cartID).Scan(&subtotal, &discount, &tax, &total)
+
+	type checkoutItem struct {
+		productID     int64
+		variantID     sql.NullInt64
+		productName   string
+		productSKU    string
+		quantity      float64
+		uomID         sql.NullInt64
+		unitPrice     float64
+		discountAmt   float64
+		taxAmt        float64
+		lineTotal     float64
+		taxCategoryID sql.NullInt64
+		taxRate       sql.NullFloat64
+		batchNumber   sql.NullString
+		serialNumber  sql.NullString
+		notes         string
+		metadata      string
+	}
+
+	rows, err := tx.QueryContext(ctx, `
+		SELECT ci.product_id, ci.product_variant_id,
+		       COALESCE(p.name, ''), COALESCE(p.sku, ''),
+		       ci.quantity, ci.uom_id, ci.unit_price, COALESCE(ci.discount_amount, 0),
+		       COALESCE(ci.tax_amount, 0), ci.line_total,
+		       COALESCE(ci.tax_category_id, p.tax_category_id), tc.tax_rate,
+		       ci.batch_number, ci.serial_number,
+		       COALESCE(ci.notes, ''), COALESCE(ci.metadata, '{}')
+		FROM cart_items ci
+		LEFT JOIN products p ON p.id = ci.product_id
+		LEFT JOIN tax_categories tc ON tc.id = COALESCE(ci.tax_category_id, p.tax_category_id)
+		WHERE ci.cart_id = ?
+		ORDER BY ci.added_at ASC, ci.id ASC
+	`, cartID)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_LOAD_CART_ITEMS")
+		return
+	}
+	var items []checkoutItem
+	for rows.Next() {
+		var it checkoutItem
+		if err := rows.Scan(
+			&it.productID, &it.variantID, &it.productName, &it.productSKU,
+			&it.quantity, &it.uomID, &it.unitPrice, &it.discountAmt,
+			&it.taxAmt, &it.lineTotal, &it.taxCategoryID, &it.taxRate,
+			&it.batchNumber, &it.serialNumber, &it.notes, &it.metadata,
+		); err != nil {
+			rows.Close()
+			respondErr(c, http.StatusInternalServerError, "FAILED_TO_SCAN_CART_ITEM")
+			return
+		}
+		if strings.TrimSpace(it.productName) == "" {
+			it.productName = fmt.Sprintf("Product #%d", it.productID)
+		}
+		items = append(items, it)
+	}
+	rows.Close()
+
+	if len(items) == 0 {
+		respondErr(c, http.StatusBadRequest, "CART_IS_EMPTY")
+		return
+	}
+
+	// Resolve customer snapshot fields
+	metaMap := parseJSONMap(metaRaw)
+	customerName := strings.TrimSpace(flexOptionalString(metaMap["customer_name"]))
+	customerEmail := guestEmail
+	customerPhone := guestPhone
+	if customerID.Valid && strings.TrimSpace(customerID.String) != "" {
+		var cName, cEmail, cPhone string
+		if err := tx.QueryRowContext(ctx, `
+			SELECT COALESCE(name, ''), COALESCE(email, ''), COALESCE(phone, '')
+			FROM customers WHERE id = ?
+		`, customerID.String).Scan(&cName, &cEmail, &cPhone); err == nil {
+			if cName != "" {
+				customerName = cName
+			}
+			if cEmail != "" {
+				customerEmail = cEmail
+			}
+			if cPhone != "" {
+				customerPhone = cPhone
+			}
+		}
+	}
+	if customerName == "" {
+		customerName = "Walk-in Customer"
+	}
+
+	orderID := uuid.NewString()
+	orderNumber := fmt.Sprintf("ORD-%d-%s", time.Now().UTC().UnixMilli(), strings.ToUpper(orderID[:6]))
+	now := nowRFC3339()
+
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO sales_orders_v2 (
+			id, order_number, organization_id, store_id, customer_id,
+			customer_name, customer_email, customer_phone,
+			order_type, order_status, payment_status, fulfillment_status,
+			sales_channel, source_cart_id, created_by_user_id,
+			subtotal, discount_amount, tax_amount, total_amount, balance_due,
+			coupon_code, shipping_address, billing_address,
+			payment_method, payment_gateway,
+			pos_terminal_id, cashier_id, internal_notes, metadata,
+			order_date, created_at, updated_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'standard', 'pending', 'unpaid', 'unfulfilled', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, orderID, orderNumber, orgID, storeID, customerID,
+		customerName, customerEmail, customerPhone,
+		channel, cartID, createdByUserID,
+		round2(subtotal), round2(discount), round2(tax), round2(total), round2(total),
+		nullStr(couponCode), shipAddr, billAddr,
+		nullStr(payMethod), nullStr(payGateway),
+		terminalID, cashierID, notes, metaRaw,
+		now, now, now)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, fmt.Sprintf("FAILED_TO_CREATE_ORDER_FROM_CART: %v", err))
+		return
+	}
+
+	if err := enqueueOutboxTx(ctx, tx, "sales_orders_v2", orderID, "INSERT", map[string]interface{}{
+		"id":              orderID,
+		"order_number":    orderNumber,
+		"organization_id": orgID,
+		"store_id":        storeID.Int64,
+		"source_cart_id":  cartID,
+		"order_status":    "pending",
+		"payment_status":  "unpaid",
+		"subtotal":        round2(subtotal),
+		"discount_amount": round2(discount),
+		"tax_amount":      round2(tax),
+		"total_amount":    round2(total),
+		"created_at":      now,
+	}, 20, orderID); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_ENQUEUE_OUTBOX")
+		return
+	}
+
+	for idx, it := range items {
+		lineID := uuid.NewString()
+		var discountPct float64
+		if sub := it.quantity * it.unitPrice; sub > 0 && it.discountAmt > 0 {
+			discountPct = round2((it.discountAmt / sub) * 100.0)
+		}
+		var serialJSON sql.NullString
+		if it.serialNumber.Valid && strings.TrimSpace(it.serialNumber.String) != "" {
+			serialJSON = sql.NullString{String: marshalJSONOrDefault([]string{it.serialNumber.String}, "[]"), Valid: true}
+		}
+		_, err = tx.ExecContext(ctx, `
+			INSERT INTO sales_order_lines_v2 (
+				id, sales_order_id, organization_id, line_number,
+				product_id, product_variant_id, product_name, product_sku,
+				quantity_ordered, uom_id, unit_price, discount_amount, discount_percentage,
+				tax_amount, line_total, tax_category_id, tax_rate,
+				batch_number, serial_numbers, line_status, notes, metadata,
+				created_at, updated_at
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)
+		`, lineID, orderID, orgID, idx+1,
+			it.productID, it.variantID, it.productName, it.productSKU,
+			it.quantity, it.uomID, it.unitPrice, round2(it.discountAmt), discountPct,
+			round2(it.taxAmt), round2(it.lineTotal), it.taxCategoryID, it.taxRate,
+			it.batchNumber, serialJSON, it.notes, it.metadata, now, now)
+		if err != nil {
+			respondErr(c, http.StatusInternalServerError, fmt.Sprintf("FAILED_TO_CREATE_ORDER_LINE: %v", err))
+			return
+		}
+		if err := enqueueOutboxTx(ctx, tx, "sales_order_lines_v2", lineID, "INSERT", map[string]interface{}{
+			"id":             lineID,
+			"sales_order_id": orderID,
+			"product_id":     it.productID,
+			"quantity":       it.quantity,
+			"unit_price":     it.unitPrice,
+			"tax_amount":     round2(it.taxAmt),
+			"line_total":     round2(it.lineTotal),
+		}, 19, orderID); err != nil {
+			respondErr(c, http.StatusInternalServerError, "FAILED_TO_ENQUEUE_OUTBOX")
+			return
+		}
+	}
+
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE carts
+		SET cart_status = 'converted', converted_to_order_id = ?, converted_at = ?, updated_at = ?
+		WHERE id = ?
+	`, orderID, now, now, cartID); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_MARK_CART_CONVERTED")
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_COMMIT_TX")
+		return
+	}
+
+	respondCreated(c, map[string]interface{}{
+		"id":              orderID,
+		"order_id":        orderID,
+		"order_number":    orderNumber,
+		"cart_id":         cartID,
+		"subtotal":        round2(subtotal),
+		"discount_amount": round2(discount),
+		"tax_amount":      round2(tax),
+		"total_amount":    round2(total),
+		"order_status":    "pending",
+		"payment_status":  "unpaid",
+	})
 }
 
 // ============================================================================
@@ -1861,6 +2919,328 @@ func (e *EngineInstance) handleCreateOrder(c *gin.Context) {
 		return
 	}
 	respondCreated(c, order)
+}
+
+type updateOrderPaymentStatusRequest struct {
+	PaymentStatus  string      `json:"payment_status"`
+	PaidAmount     interface{} `json:"paid_amount"`
+	PaymentMethod  string      `json:"payment_method"`
+	PaymentGateway string      `json:"payment_gateway"`
+	AmountTendered interface{} `json:"amount_tendered"`
+	ChangeGiven    interface{} `json:"change_given"`
+}
+
+type updateOrderFulfillmentStatusRequest struct {
+	FulfillmentStatus string `json:"fulfillment_status"`
+}
+
+type updateOrderStatusRequest struct {
+	OrderStatus string `json:"order_status"`
+	Status      string `json:"status"`
+}
+
+func (e *EngineInstance) handleUpdateOrderPaymentStatus(c *gin.Context) {
+	db, ok := e.requireDB(c)
+	if !ok {
+		return
+	}
+	orderID := strings.TrimSpace(c.Param("id"))
+	var req updateOrderPaymentStatusRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondErr(c, http.StatusBadRequest, "INVALID_JSON_PAYLOAD")
+		return
+	}
+	payStatus := strings.TrimSpace(req.PaymentStatus)
+	if payStatus == "" {
+		respondErr(c, http.StatusBadRequest, "PAYMENT_STATUS_REQUIRED")
+		return
+	}
+	paidAmount, hasPaid := parseFlexFloat(req.PaidAmount)
+	if hasPaid && paidAmount < 0 {
+		respondErr(c, http.StatusBadRequest, "INVALID_PAID_AMOUNT")
+		return
+	}
+
+	ctx := c.Request.Context()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_BEGIN_TX")
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var totalAmount float64
+	var metaRaw string
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(total_amount, 0), COALESCE(metadata, '{}') FROM sales_orders_v2 WHERE id = ?`, orderID).Scan(&totalAmount, &metaRaw); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			respondErr(c, http.StatusNotFound, "ORDER_NOT_FOUND")
+			return
+		}
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_LOAD_ORDER")
+		return
+	}
+
+	if !hasPaid && (strings.EqualFold(payStatus, "paid") || strings.EqualFold(payStatus, "completed")) {
+		paidAmount = totalAmount
+	}
+	balanceDue := round2(totalAmount - paidAmount)
+	if balanceDue < 0 {
+		balanceDue = 0
+	}
+
+	meta := parseJSONMap(metaRaw)
+	if tendered, ok := parseFlexFloat(req.AmountTendered); ok && tendered >= 0 {
+		meta["amount_tendered"] = round2(tendered)
+	}
+	if change, ok := parseFlexFloat(req.ChangeGiven); ok && change >= 0 {
+		meta["change_given"] = round2(change)
+	}
+	newMetaJSON := marshalJSONOrDefault(meta, "{}")
+	now := nowRFC3339()
+
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE sales_orders_v2
+		SET payment_status = ?,
+		    paid_amount = ?,
+		    balance_due = ?,
+		    payment_method = COALESCE(NULLIF(?, ''), payment_method),
+		    payment_gateway = COALESCE(NULLIF(?, ''), payment_gateway),
+		    metadata = ?,
+		    updated_at = ?
+		WHERE id = ?
+	`, payStatus, round2(paidAmount), balanceDue, strings.TrimSpace(req.PaymentMethod), strings.TrimSpace(req.PaymentGateway), newMetaJSON, now, orderID); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_UPDATE_ORDER_PAYMENT_STATUS")
+		return
+	}
+
+	if err := enqueueOutboxTx(ctx, tx, "sales_orders_v2", orderID, "UPDATE", map[string]interface{}{
+		"id":              orderID,
+		"payment_status":  payStatus,
+		"paid_amount":     round2(paidAmount),
+		"balance_due":     balanceDue,
+		"payment_method":  strings.TrimSpace(req.PaymentMethod),
+		"payment_gateway": strings.TrimSpace(req.PaymentGateway),
+		"updated_at":      now,
+	}, 20, orderID); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_ENQUEUE_OUTBOX")
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_COMMIT_TX")
+		return
+	}
+
+	order, err := loadOrderWithLines(ctx, db, orderID)
+	if err != nil {
+		respondOK(c, map[string]interface{}{
+			"id":             orderID,
+			"payment_status": payStatus,
+			"paid_amount":    round2(paidAmount),
+			"balance_due":    balanceDue,
+		})
+		return
+	}
+	order["payment_status"] = payStatus
+	order["paid_amount"] = round2(paidAmount)
+	order["balance_due"] = balanceDue
+	respondOK(c, order)
+}
+
+func (e *EngineInstance) handleUpdateOrderFulfillmentStatus(c *gin.Context) {
+	db, ok := e.requireDB(c)
+	if !ok {
+		return
+	}
+	orderID := strings.TrimSpace(c.Param("id"))
+	var req updateOrderFulfillmentStatusRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondErr(c, http.StatusBadRequest, "INVALID_JSON_PAYLOAD")
+		return
+	}
+	status := strings.TrimSpace(req.FulfillmentStatus)
+	if status == "" {
+		respondErr(c, http.StatusBadRequest, "FULFILLMENT_STATUS_REQUIRED")
+		return
+	}
+
+	ctx := c.Request.Context()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_BEGIN_TX")
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	now := nowRFC3339()
+	res, err := tx.ExecContext(ctx, `
+		UPDATE sales_orders_v2
+		SET fulfillment_status = ?, updated_at = ?
+		WHERE id = ?
+	`, status, now, orderID)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_UPDATE_FULFILLMENT_STATUS")
+		return
+	}
+	if affected, _ := res.RowsAffected(); affected == 0 {
+		respondErr(c, http.StatusNotFound, "ORDER_NOT_FOUND")
+		return
+	}
+
+	if err := enqueueOutboxTx(ctx, tx, "sales_orders_v2", orderID, "UPDATE", map[string]interface{}{
+		"id":                 orderID,
+		"fulfillment_status": status,
+		"updated_at":         now,
+	}, 20, orderID); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_ENQUEUE_OUTBOX")
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_COMMIT_TX")
+		return
+	}
+
+	order, err := loadOrderWithLines(ctx, db, orderID)
+	if err != nil {
+		respondOK(c, map[string]interface{}{"id": orderID, "fulfillment_status": status})
+		return
+	}
+	order["fulfillment_status"] = status
+	respondOK(c, order)
+}
+
+func (e *EngineInstance) handleUpdateOrderStatus(c *gin.Context) {
+	db, ok := e.requireDB(c)
+	if !ok {
+		return
+	}
+	orderID := strings.TrimSpace(c.Param("id"))
+	var req updateOrderStatusRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondErr(c, http.StatusBadRequest, "INVALID_JSON_PAYLOAD")
+		return
+	}
+	status := firstNonEmpty(req.OrderStatus, req.Status)
+	if status == "" {
+		respondErr(c, http.StatusBadRequest, "ORDER_STATUS_REQUIRED")
+		return
+	}
+
+	ctx := c.Request.Context()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_BEGIN_TX")
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	now := nowRFC3339()
+	res, err := tx.ExecContext(ctx, `
+		UPDATE sales_orders_v2
+		SET order_status = ?, updated_at = ?
+		WHERE id = ?
+	`, status, now, orderID)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_UPDATE_ORDER_STATUS")
+		return
+	}
+	if affected, _ := res.RowsAffected(); affected == 0 {
+		respondErr(c, http.StatusNotFound, "ORDER_NOT_FOUND")
+		return
+	}
+
+	if err := enqueueOutboxTx(ctx, tx, "sales_orders_v2", orderID, "UPDATE", map[string]interface{}{
+		"id":           orderID,
+		"order_status": status,
+		"updated_at":   now,
+	}, 20, orderID); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_ENQUEUE_OUTBOX")
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_COMMIT_TX")
+		return
+	}
+
+	order, err := loadOrderWithLines(ctx, db, orderID)
+	if err != nil {
+		respondOK(c, map[string]interface{}{"id": orderID, "order_status": status})
+		return
+	}
+	respondOK(c, order)
+}
+
+func (e *EngineInstance) handleCancelOrder(c *gin.Context) {
+	db, ok := e.requireDB(c)
+	if !ok {
+		return
+	}
+	orderID := strings.TrimSpace(c.Param("id"))
+	ctx := c.Request.Context()
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_BEGIN_TX")
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	now := nowRFC3339()
+	res, err := tx.ExecContext(ctx, `
+		UPDATE sales_orders_v2
+		SET order_status = 'cancelled', cancelled_date = ?, updated_at = ?
+		WHERE id = ?
+	`, now, now, orderID)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_CANCEL_ORDER")
+		return
+	}
+	if affected, _ := res.RowsAffected(); affected == 0 {
+		respondErr(c, http.StatusNotFound, "ORDER_NOT_FOUND")
+		return
+	}
+
+	if err := enqueueOutboxTx(ctx, tx, "sales_orders_v2", orderID, "UPDATE", map[string]interface{}{
+		"id":             orderID,
+		"order_status":   "cancelled",
+		"cancelled_date": now,
+		"updated_at":     now,
+	}, 20, orderID); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_ENQUEUE_OUTBOX")
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_COMMIT_TX")
+		return
+	}
+
+	order, err := loadOrderWithLines(ctx, db, orderID)
+	if err != nil {
+		respondOK(c, map[string]interface{}{"id": orderID, "order_status": "cancelled"})
+		return
+	}
+	respondOK(c, order)
+}
+
+func (e *EngineInstance) handleDeleteOrder(c *gin.Context) {
+	db, ok := e.requireDB(c)
+	if !ok {
+		return
+	}
+	orderID := strings.TrimSpace(c.Param("id"))
+	res, err := db.ExecContext(c.Request.Context(), `DELETE FROM sales_orders_v2 WHERE id = ?`, orderID)
+	if err != nil {
+		respondErr(c, http.StatusInternalServerError, "FAILED_TO_DELETE_ORDER")
+		return
+	}
+	if affected, _ := res.RowsAffected(); affected == 0 {
+		respondErr(c, http.StatusNotFound, "ORDER_NOT_FOUND")
+		return
+	}
+	respondOK(c, map[string]interface{}{"deleted": true, "id": orderID})
 }
 
 // ============================================================================

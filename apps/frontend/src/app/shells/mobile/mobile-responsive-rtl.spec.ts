@@ -163,13 +163,15 @@ describe('Mobile Responsive & RTL Component Smoke Tests', () => {
       fixture.detectChanges();
     });
 
-    it('renders shell chrome without errors under both dir="ltr" and Arabic dir="rtl"', async () => {
+    it('renders frameless frontend shell without duplicate app bar or side menu under both dir="ltr" and Arabic dir="rtl"', async () => {
       doc.documentElement.setAttribute('dir', 'ltr');
       doc.documentElement.setAttribute('lang', 'en');
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.querySelector('header[role="banner"]')).not.toBeNull();
-      expect(fixture.nativeElement.querySelector('nav[aria-label="Mobile bottom navigation"]')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('header[role="banner"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('aside[aria-label="Primary POS navigation"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('nav[aria-label="Mobile bottom navigation"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('main.mobile-shell-content')).not.toBeNull();
       expect(doc.documentElement.getAttribute('dir')).toBe('ltr');
 
       localStorage.setItem('app_language', 'ar');
@@ -178,41 +180,25 @@ describe('Mobile Responsive & RTL Component Smoke Tests', () => {
 
       expect(doc.documentElement.getAttribute('dir')).toBe('rtl');
       expect(doc.documentElement.getAttribute('lang')).toBe('ar');
-      expect(fixture.nativeElement.querySelector('header[role="banner"]')).not.toBeNull();
-      expect(fixture.nativeElement.querySelector('aside[aria-label="Primary POS navigation"]')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('main.mobile-shell-content')).not.toBeNull();
     });
 
-    it('enforces >=44px touch target classes on interactive mobile navigation and header controls', () => {
-      const railToggle = fixture.nativeElement.querySelector(
-        'button[aria-label="Toggle navigation rail"]'
+    it('enforces >=44px touch target classes on reauth and offline notice banner controls', () => {
+      engineStub.requiresOnlineReauth.set(true);
+      engineStub.offlineOnlyNotice.set('Offline mode active');
+      fixture.detectChanges();
+
+      const reauthBtn = fixture.nativeElement.querySelector(
+        'div[role="alert"] button'
       ) as HTMLElement | null;
-      expect(railToggle).not.toBeNull();
-      expect(railToggle?.className).toContain('min-h-[44px]');
-      expect(railToggle?.className).toContain('min-w-[44px]');
+      expect(reauthBtn).not.toBeNull();
+      expect(hasMin44pxTouchTarget(reauthBtn!)).toBeTrue();
 
-      const railLinks: NodeListOf<HTMLAnchorElement> = fixture.nativeElement.querySelectorAll(
-        'aside[aria-label="Primary POS navigation"] a'
-      );
-      expect(railLinks.length).toBe(5);
-      railLinks.forEach((link) => {
-        expect(link.className).toContain('min-h-[44px]');
-        expect(link.className).toContain('min-w-[44px]');
-      });
-
-      const bottomNavLinks: NodeListOf<HTMLAnchorElement> = fixture.nativeElement.querySelectorAll(
-        'nav[aria-label="Mobile bottom navigation"] a'
-      );
-      expect(bottomNavLinks.length).toBe(5);
-      bottomNavLinks.forEach((link) => {
-        expect(hasMin44pxTouchTarget(link)).toBeTrue();
-      });
-
-      const syncPill = fixture.nativeElement.querySelector(
-        'button[aria-label="Open sync status drawer"]'
+      const dismissBtn = fixture.nativeElement.querySelector(
+        'button[aria-label="Dismiss offline notice"]'
       ) as HTMLElement | null;
-      expect(syncPill).not.toBeNull();
-      expect(syncPill?.className).toContain('min-h-[44px]');
-      expect(syncPill?.className).toContain('min-w-[44px]');
+      expect(dismissBtn).not.toBeNull();
+      expect(hasMin44pxTouchTarget(dismissBtn!)).toBeTrue();
     });
   });
 

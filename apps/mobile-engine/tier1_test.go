@@ -569,3 +569,189 @@ func TestTier1OfflinePOSWorkflowAndOutbox(t *testing.T) {
 		t.Fatalf("negative counted_quantity status = %d, want 400 (body=%s)", stNegSC, string(rawNegSC))
 	}
 }
+
+func TestTier1CartAuthoritativePricingAndCheckoutLifecycle(t *testing.T) {
+	const localToken = "tier1-cart-checkout-token-32b!!!"
+	dbPath := filepath.Join(t.TempDir(), "tier1_cart_checkout.db")
+
+	inst, err := StartEngineInstance(dbPath, "", "", localToken)
+	if err != nil {
+		t.Fatalf("StartEngineInstance failed: %v", err)
+	}
+	defer func() { _ = inst.Stop() }()
+
+	db := inst.dbConn()
+	seedSQL := `
+		INSERT INTO organizations (id, name, code) VALUES (1, 'Nembus Retail', 'NEMBUS');
+		INSERT INTO stores (id, organization_id, name, code, is_pos_enabled, is_active) VALUES (1, 1, 'Riyadh Flagship', 'RYD-01', 1, 1);
+		INSERT INTO pos_terminals (id, store_id, terminal_code, terminal_name, is_active) VALUES (1, 1, 'POS-01', 'Front Counter 1', 1);
+		INSERT INTO users (id, organization_id, username, email, password_hash, offline_password_hash, first_name, last_name, is_active, tenant_id)
+		VALUES (1, 1, 'cashier02', 'cashier02@nembus.sa', 'secret', 'secret', 'Cashier', 'Two', 1, 'ebt');
+		INSERT INTO cashiers (id, user_id, store_id, cashier_code, drawer_limit, discount_limit, is_active)
+		VALUES (1, 1, 1, 'CASH-02', 5000, 15, 1);
+		INSERT INTO units_of_measure (id, code, name, uom_type, is_active) VALUES (3, 'PCS', 'Piece', 'unit', 1);
+		INSERT INTO price_lists (id, name, code, is_default, is_active) VALUES (1, 'Retail', 'RETAIL', 1, 1);
+		INSERT INTO tax_categories (id, name, code, tax_rate, is_inclusive, is_active) VALUES (1, 'VAT 15%', 'VAT15', 15.0, 0, 1);
+		INSERT INTO products (id, organization_id, sku, name, base_uom_id, tax_category_id, is_active, is_sellable, cost_price)
+		VALUES (11, 1, 'SKU-549', 'Premium Espresso Machine', 3, 1, 1, 1, 300.00);
+		INSERT INTO product_prices (product_id, price_list_id, uom_id, price, is_active) VALUES (11, 1, 3, 549.00, 1);
+	`
+	if _, err := db.Exec(seedSQL); err != nil {
+		t.Fatalf("seed cart test data: %v", err)
+	}
+
+	baseURL := fmt.Sprintf("http://127.0.0.1:%d", inst.Port())
+	client := &http.Client{Timeout: 5 * time.Second}
+
+	// 1. Create cart matching Angular CartApiService payload (customer_id = null, cart_status = active)
+	stCreate, rawCreate := doAuthedJSON(t, client, http.MethodPost, baseURL+"/api/carts", localToken, map[string]interface{}{
+		"cart_number":        "CART-POS01-20261205-ABCDEF",
+		"cart_status":        "active",
+		"cart_type":          "standard",
+		"cashier_id":         1,
+		"channel":            "pos",
+		"created_by_user_id": 1,
+		"customer_id":        nil,
+		"guest_identifier":   "guest-1796472000",
+		"organization_id":    1,
+		"pos_terminal_id":    1,
+		"store_id":           1,
+		"metadata":           map[string]interface{}{"customer_name": "Walk-in Guest"},
+	})
+	if stCreate != http.StatusCreated {
+		t.Fatalf("POST /api/carts status = %d, body = %s", stCreate, string(rawCreate))
+	}
+	_, _, createdData := decodeEnvelope(t, rawCreate)
+	cartID := stringVal(createdData["id"])
+	if _, err := uuid.Parse(cartID); err != nil {
+		t.Fatalf("cart id %q invalid UUID", cartID)
+	}
+
+	// 2. Add item WITHOUT unit_price or tax_amount (Angular CartApiService.addItemToCart contract)
+	stAdd, rawAdd := doAuthedJSON(t, client, http.MethodPost, baseURL+"/api/carts/"+cartID+"/items", localToken, map[string]interface{}{
+		"organization_id": 1,
+		"price_list_id":   1,
+		"product_id":      11,
+		"quantity":        1,
+		"uom_id":          3,
+	})
+	if stAdd != http.StatusCreated {
+		t.Fatalf("POST /api/carts/:id/items status = %d, body = %s", stAdd, string(rawAdd))
+	}
+	_, _, addData := decodeEnvelope(t, rawAdd)
+	itemID := stringVal(addData["item_id"])
+	if itemID == "" || itemID == cartID {
+		t.Fatalf("expected distinct item_id in add response, got item_id=%q cart_id=%q", itemID, cartID)
+	}
+
+	// 3. GET /api/carts/:id must return nested data.cart + enriched data.items with authoritative price & VAT
+	stGet, rawGet := doAuthedJSON(t, client, http.MethodGet, baseURL+"/api/carts/"+cartID, localToken, nil)
+	if stGet != http.StatusOK {
+		t.Fatalf("GET /api/carts/:id status = %d, body = %s", stGet, string(rawGet))
+	}
+	_, _, getData := decodeEnvelope(t, rawGet)
+	nestedCart, ok := getData["cart"].(map[string]interface{})
+	if !ok {
+		t.Fatalf("expected nested data.cart object, got %T (%s)", getData["cart"], string(rawGet))
+	}
+	if float64Val(nestedCart["subtotal"]) != 549.00 {
+		t.Fatalf("cart subtotal = %v, want 549.00", nestedCart["subtotal"])
+	}
+	if float64Val(nestedCart["tax_amount"]) != 82.35 {
+		t.Fatalf("cart tax_amount = %v, want 82.35 (15%% of 549)", nestedCart["tax_amount"])
+	}
+	if float64Val(nestedCart["total_amount"]) != 631.35 {
+		t.Fatalf("cart total_amount = %v, want 631.35", nestedCart["total_amount"])
+	}
+	itemsSlice, _ := getData["items"].([]interface{})
+	if len(itemsSlice) != 1 {
+		t.Fatalf("expected 1 cart item, got %d", len(itemsSlice))
+	}
+	firstItem := itemsSlice[0].(map[string]interface{})
+	if float64Val(firstItem["unit_price"]) != 549.00 || stringVal(firstItem["product_name"]) != "Premium Espresso Machine" {
+		t.Fatalf("unexpected enriched cart item: %+v", firstItem)
+	}
+
+	// 4. PATCH /api/cart-items/:itemId/quantity with string delta "+1.00" -> qty=2, subtotal=1098, tax=164.70, total=1262.70
+	stQty, rawQty := doAuthedJSON(t, client, http.MethodPatch, baseURL+"/api/cart-items/"+itemID+"/quantity", localToken, map[string]interface{}{
+		"delta_quantity": "1.00",
+	})
+	if stQty != http.StatusOK {
+		t.Fatalf("PATCH /api/cart-items/:itemId/quantity status = %d, body = %s", stQty, string(rawQty))
+	}
+	_, _, qtyData := decodeEnvelope(t, rawQty)
+	qtyCart := qtyData["cart"].(map[string]interface{})
+	if float64Val(qtyCart["subtotal"]) != 1098.00 || float64Val(qtyCart["tax_amount"]) != 164.70 || float64Val(qtyCart["total_amount"]) != 1262.70 {
+		t.Fatalf("unexpected totals after delta +1: subtotal=%v tax=%v total=%v", qtyCart["subtotal"], qtyCart["tax_amount"], qtyCart["total_amount"])
+	}
+
+	// 5. Park cart as draft -> verify drafts/by-cashier and by-number -> revert to active
+	stDraft, rawDraft := doAuthedJSON(t, client, http.MethodPut, baseURL+"/api/carts/"+cartID+"/status", localToken, map[string]interface{}{
+		"cart_status": "draft",
+	})
+	if stDraft != http.StatusOK {
+		t.Fatalf("PUT /api/carts/:id/status status = %d, body = %s", stDraft, string(rawDraft))
+	}
+	stByCashier, rawByCashier := doAuthedJSON(t, client, http.MethodGet, baseURL+"/api/carts/drafts/by-cashier/1", localToken, nil)
+	if stByCashier != http.StatusOK || !strings.Contains(string(rawByCashier), cartID) {
+		t.Fatalf("GET /api/carts/drafts/by-cashier/1 status = %d, body = %s", stByCashier, string(rawByCashier))
+	}
+	stByNum, rawByNum := doAuthedJSON(t, client, http.MethodGet, baseURL+"/api/carts/by-number/CART-POS01-20261205-ABCDEF", localToken, nil)
+	if stByNum != http.StatusOK || !strings.Contains(string(rawByNum), cartID) {
+		t.Fatalf("GET /api/carts/by-number status = %d, body = %s", stByNum, string(rawByNum))
+	}
+	stActive, _ := doAuthedJSON(t, client, http.MethodPut, baseURL+"/api/carts/"+cartID+"/status", localToken, map[string]interface{}{
+		"cart_status": "active",
+	})
+	if stActive != http.StatusOK {
+		t.Fatalf("revert cart to active status = %d", stActive)
+	}
+
+	// 6. Checkout cart -> POST /api/carts/:id/checkout -> 201 Created with order_id + id
+	stCheckout, rawCheckout := doAuthedJSON(t, client, http.MethodPost, baseURL+"/api/carts/"+cartID+"/checkout", localToken, map[string]interface{}{})
+	if stCheckout != http.StatusCreated {
+		t.Fatalf("POST /api/carts/:id/checkout status = %d, body = %s", stCheckout, string(rawCheckout))
+	}
+	_, _, checkoutData := decodeEnvelope(t, rawCheckout)
+	orderID := stringVal(checkoutData["order_id"])
+	if orderID == "" || orderID != stringVal(checkoutData["id"]) {
+		t.Fatalf("expected matching id and order_id in checkout response, got %+v", checkoutData)
+	}
+	if float64Val(checkoutData["total_amount"]) != 1262.70 {
+		t.Fatalf("checkout total_amount = %v, want 1262.70", checkoutData["total_amount"])
+	}
+
+	// 7. Complete order 3-step sequence (PUT payment-status -> PUT fulfillment-status -> PUT status)
+	stPay, rawPay := doAuthedJSON(t, client, http.MethodPut, baseURL+"/api/orders/"+orderID+"/payment-status", localToken, map[string]interface{}{
+		"payment_status":  "paid",
+		"paid_amount":     "1262.70",
+		"payment_method":  "cash",
+		"payment_gateway": "pos",
+		"amount_tendered": "1300.00",
+		"change_given":    "37.30",
+	})
+	if stPay != http.StatusOK {
+		t.Fatalf("PUT /api/orders/:id/payment-status status = %d, body = %s", stPay, string(rawPay))
+	}
+	stFulfill, rawFulfill := doAuthedJSON(t, client, http.MethodPut, baseURL+"/api/orders/"+orderID+"/fulfillment-status", localToken, map[string]interface{}{
+		"fulfillment_status": "fulfilled",
+	})
+	if stFulfill != http.StatusOK {
+		t.Fatalf("PUT /api/orders/:id/fulfillment-status status = %d, body = %s", stFulfill, string(rawFulfill))
+	}
+	stOrdStatus, rawOrdStatus := doAuthedJSON(t, client, http.MethodPut, baseURL+"/api/orders/"+orderID+"/status", localToken, map[string]interface{}{
+		"order_status": "fulfilled",
+	})
+	if stOrdStatus != http.StatusOK {
+		t.Fatalf("PUT /api/orders/:id/status status = %d, body = %s", stOrdStatus, string(rawOrdStatus))
+	}
+
+	// Verify order lines and outbox sync events persisted
+	var lineCnt, outboxCnt int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sales_order_lines_v2 WHERE sales_order_id = ?`, orderID).Scan(&lineCnt); err != nil || lineCnt != 1 {
+		t.Fatalf("expected 1 order line, got %d (err=%v)", lineCnt, err)
+	}
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sync_queue WHERE correlation_id = ? AND status = 'pending'`, orderID).Scan(&outboxCnt); err != nil || outboxCnt < 2 {
+		t.Fatalf("expected >= 2 pending outbox rows for order %s, got %d (err=%v)", orderID, outboxCnt, err)
+	}
+}

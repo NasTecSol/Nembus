@@ -29,6 +29,7 @@ const (
 )
 
 type loginRequest struct {
+	UserLogin  string `json:"user_login"`
 	Username   string `json:"username"`
 	Email      string `json:"email"`
 	Password   string `json:"password"`
@@ -139,10 +140,18 @@ func parseLoginRequest(c *gin.Context) ([]byte, loginRequest, bool) {
 		return nil, loginRequest{}, false
 	}
 
+	req.UserLogin = strings.TrimSpace(req.UserLogin)
 	req.Username = strings.TrimSpace(req.Username)
 	req.Email = strings.TrimSpace(req.Email)
 	req.TenantSlug = strings.TrimSpace(req.TenantSlug)
 	req.TenantID = strings.TrimSpace(req.TenantID)
+
+	if req.Username == "" && req.UserLogin != "" {
+		req.Username = req.UserLogin
+	}
+	if req.Email == "" && strings.Contains(req.UserLogin, "@") {
+		req.Email = req.UserLogin
+	}
 
 	if (req.Username == "" && req.Email == "") || req.Password == "" {
 		c.JSON(http.StatusBadRequest, apiResponse{
@@ -627,6 +636,11 @@ func extractTokenFromAuthResponse(respBody []byte) string {
 	if err := json.Unmarshal(respBody, &root); err != nil {
 		return ""
 	}
+	if dataStr, ok := root["data"].(string); ok {
+		if trimmed := strings.TrimSpace(dataStr); trimmed != "" {
+			return trimmed
+		}
+	}
 	if dataMap, ok := root["data"].(map[string]interface{}); ok {
 		if tok := firstNonEmpty(
 			stringVal(dataMap["token"]),
@@ -643,10 +657,36 @@ func extractTokenFromAuthResponse(respBody []byte) string {
 	)
 }
 
+func decodeJWTPayloadClaims(token string) map[string]interface{} {
+	parts := strings.Split(strings.TrimSpace(token), ".")
+	if len(parts) != 3 {
+		return nil
+	}
+	payloadBytes, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return nil
+	}
+	var claims map[string]interface{}
+	if err := json.Unmarshal(payloadBytes, &claims); err != nil {
+		return nil
+	}
+	return claims
+}
+
 func extractUserProfileFromCloudResponse(respBody []byte) map[string]interface{} {
 	var root map[string]interface{}
 	if err := json.Unmarshal(respBody, &root); err != nil {
 		return map[string]interface{}{}
+	}
+	if dataStr, ok := root["data"].(string); ok {
+		if claims := decodeJWTPayloadClaims(dataStr); claims != nil {
+			if _, hasID := claims["id"]; !hasID {
+				if uid, ok := claims["user_id"]; ok {
+					claims["id"] = uid
+				}
+			}
+			return claims
+		}
 	}
 	if dataMap, ok := root["data"].(map[string]interface{}); ok {
 		if userMap, ok := dataMap["user"].(map[string]interface{}); ok {
