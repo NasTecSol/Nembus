@@ -6,11 +6,11 @@
       <select class="input border-white-light" [(ngModel)]="selectedTaxId" (ngModelChange)="onTaxChange($event)"
         [ngModelOptions]="{ standalone: true }">
 
-        <option>
+        <option [ngValue]="null">
           {{ "INVENTORY.SELECT_TAX" | translate }}
         </option>
 
-        <option *ngFor="let store of tax" [value]="store.id">
+        <option *ngFor="let store of tax" [ngValue]="store.id">
           {{ store.name }}
         </option>
       </select>

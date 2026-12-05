@@ -1,0 +1,252 @@
+<section>
+  <div class="container px-3 py-1">
+    <!-- Page Header with Action Buttons -->
+    <div class="mb-3 flex items-center justify-between">
+      <h2 translate>STORAGE_LOCATIONS.ADD_NEW_LOCATION</h2>
+      
+      <!-- Action Buttons in Header -->
+      <div class="flex gap-2">
+        <button
+          (click)="cancel()"
+          class="btn-submit border-primary text-primary border bg-white"
+          [disabled]="isSubmitting"
+        >
+          <span translate>STORAGE_LOCATIONS.CANCEL</span>
+        </button>
+        
+        <button
+          (click)="createStorageLocation()"
+          class="btn-submit"
+          [disabled]="!canCreateLocation || isSubmitting"
+          [class.opacity-50]="!canCreateLocation || isSubmitting"
+          [class.cursor-not-allowed]="!canCreateLocation || isSubmitting"
+        >
+          <span *ngIf="!isSubmitting" translate>STORAGE_LOCATIONS.CREATE_LOCATION</span>
+          <span *ngIf="isSubmitting" class="flex items-center gap-2">
+            <i class="fas fa-spinner fa-spin"></i>
+            <span translate>STORAGE_LOCATIONS.CREATING_LOCATION</span>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <div class="dashboard-card border-secondary flex-grow overflow-x-auto rounded-2xl shadow-lg md:mb-10">
+      
+      <!-- Form Card -->
+      <div class="dashboard-card relative flex min-h-[70vh] flex-col justify-between border-0 px-2 pt-0">
+        <form class="mb-2 flex-grow">
+          
+          <!-- Store Selection Section -->
+          <div class="mb-6">
+            <h3 class="mb-4 text-lg font-semibold text-primary" translate>STORAGE_LOCATIONS.SELECT_STORE</h3>
+            <div class="add-store-row">
+              <div class="form-group">
+                <label translate>STORAGE_LOCATIONS.STORE<span class="text-red-500">*</span></label>
+                <select
+                  class="input general-input"
+                  [(ngModel)]="locationData.store_id"
+                  name="store_id"
+                  required
+                >
+                  <option [value]="null" disabled selected>
+                    {{ isLoadingStores ? ('STORAGE_LOCATIONS.LOADING_STORES' | translate) : ('STORAGE_LOCATIONS.SELECT_STORE_PLACEHOLDER' | translate) }}
+                  </option>
+                  <option *ngFor="let store of stores" [value]="store.id">
+                    {{ store.name }} ({{ store.code }})
+                  </option>
+                </select>
+                <p class="mt-1 text-xs text-slate-500" translate>STORAGE_LOCATIONS.SELECT_STORE_DESC</p>
+              </div>
+            </div>
+          </div>
+
+          <hr class="my-6" />
+
+          <!-- Basic Information Section -->
+          <div class="mb-6">
+            <h3 class="mb-4 text-lg font-semibold text-primary" translate>STORAGE_LOCATIONS.BASIC_INFO</h3>
+            <div class="add-store-row">
+              <!-- Location Code -->
+              <div class="form-group">
+                <label translate>STORAGE_LOCATIONS.LOCATION_CODE<span class="text-red-500">*</span></label>
+                <input
+                  class="input general-input"
+                  type="text"
+                  [(ngModel)]="locationData.code"
+                  name="code"
+                  [placeholder]="'STORAGE_LOCATIONS.LOCATION_CODE_PLACEHOLDER' | translate"
+                  required
+                />
+              </div>
+
+              <!-- Location Name -->
+              <div class="form-group">
+                <label translate>STORAGE_LOCATIONS.LOCATION_NAME<span class="text-red-500">*</span></label>
+                <input
+                  class="input general-input"
+                  type="text"
+                  [(ngModel)]="locationData.name"
+                  name="name"
+                  [placeholder]="'STORAGE_LOCATIONS.LOCATION_NAME_PLACEHOLDER' | translate"
+                  required
+                />
+              </div>
+
+              <!-- Location Type -->
+              <div class="form-group">
+                <label translate>STORAGE_LOCATIONS.LOCATION_TYPE<span class="text-red-500">*</span></label>
+                <select
+                  class="input general-input"
+                  [(ngModel)]="locationData.location_type"
+                  name="location_type"
+                >
+                  <option value="shelf" translate>STORAGE_LOCATIONS.SHELF</option>
+                  <option value="bin" translate>STORAGE_LOCATIONS.BIN</option>
+                  <option value="rack" translate>STORAGE_LOCATIONS.RACK</option>
+                  <option value="zone" translate>STORAGE_LOCATIONS.ZONE</option>
+                  <option value="pallet" translate>STORAGE_LOCATIONS.PALLET</option>
+                </select>
+              </div>
+
+              <!-- Active Status Toggle -->
+              <div class="form-group flex items-end">
+                <div class="flex items-center gap-3 mb-2">
+                  <button
+                    type="button"
+                    (click)="locationData.is_active = !locationData.is_active"
+                    class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors"
+                    [class.bg-selectedobj]="locationData.is_active"
+                    [class.bg-slate-300]="!locationData.is_active"
+                  >
+                    <span
+                      class="inline-block h-5 w-5 transform rounded-full bg-white transition-transform"
+                      [class.translate-x-5]="locationData.is_active"
+                      [class.translate-x-1]="!locationData.is_active"
+                    ></span>
+                  </button>
+                  <label class="cursor-pointer text-slate-gray" translate>
+                    STORAGE_LOCATIONS.ACTIVE
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <hr class="my-6" />
+
+          <!-- Position Details Section -->
+          <div class="mb-6">
+            <h3 class="mb-4 text-lg font-semibold text-primary" translate>STORAGE_LOCATIONS.POSITION_DETAILS</h3>
+            <p class="mb-4 text-sm text-slate-500" translate>STORAGE_LOCATIONS.POSITION_DETAILS_DESC</p>
+            <div class="add-store-row">
+              <!-- Aisle -->
+              <div class="form-group">
+                <label translate>STORAGE_LOCATIONS.AISLE</label>
+                <input
+                  class="input general-input"
+                  type="text"
+                  [(ngModel)]="locationData.aisle"
+                  name="aisle"
+                  [placeholder]="'STORAGE_LOCATIONS.AISLE_PLACEHOLDER' | translate"
+                />
+              </div>
+
+              <!-- Shelf -->
+              <div class="form-group">
+                <label translate>STORAGE_LOCATIONS.SHELF</label>
+                <input
+                  class="input general-input"
+                  type="text"
+                  [(ngModel)]="locationData.shelf"
+                  name="shelf"
+                  [placeholder]="'STORAGE_LOCATIONS.SHELF_PLACEHOLDER' | translate"
+                />
+              </div>
+
+              <!-- Bin -->
+              <div class="form-group">
+                <label translate>STORAGE_LOCATIONS.BIN</label>
+                <input
+                  class="input general-input"
+                  type="text"
+                  [(ngModel)]="locationData.bin"
+                  name="bin"
+                  [placeholder]="'STORAGE_LOCATIONS.BIN_PLACEHOLDER' | translate"
+                />
+              </div>
+            </div>
+          </div>
+
+          <hr class="my-6" />
+
+          <!-- Additional Configuration Section -->
+          <div class="mb-6">
+            <h3 class="mb-4 text-lg font-semibold text-primary" translate>STORAGE_LOCATIONS.ADDITIONAL_CONFIG</h3>
+            
+            <div class="add-store-row">
+              <!-- Capacity (Optional) -->
+              <div class="form-group">
+                <label translate>STORAGE_LOCATIONS.CAPACITY</label>
+                <input
+                  class="input general-input"
+                  type="number"
+                  [(ngModel)]="locationData.metadata.capacity"
+                  name="capacity"
+                  [placeholder]="'STORAGE_LOCATIONS.CAPACITY_PLACEHOLDER' | translate"
+                  min="0"
+                />
+                <p class="mt-1 text-xs text-slate-500" translate>STORAGE_LOCATIONS.CAPACITY_DESC</p>
+              </div>
+
+              <!-- Weight Limit (Optional) -->
+              <div class="form-group">
+                <label translate>STORAGE_LOCATIONS.WEIGHT_LIMIT</label>
+                <input
+                  class="input general-input"
+                  type="number"
+                  [(ngModel)]="locationData.metadata.weight_limit"
+                  name="weight_limit"
+                  [placeholder]="'STORAGE_LOCATIONS.WEIGHT_LIMIT_PLACEHOLDER' | translate"
+                  min="0"
+                  step="0.01"
+                />
+                <p class="mt-1 text-xs text-slate-500" translate>STORAGE_LOCATIONS.WEIGHT_LIMIT_DESC</p>
+              </div>
+
+              <!-- Temperature Controlled (Optional) -->
+              <div class="form-group">
+                <label translate>STORAGE_LOCATIONS.TEMPERATURE_ZONE</label>
+                <select
+                  class="input general-input"
+                  [(ngModel)]="locationData.metadata.temperature_zone"
+                  name="temperature_zone"
+                >
+                  <option value="">{{ 'STORAGE_LOCATIONS.NONE' | translate }}</option>
+                  <option value="ambient" translate>STORAGE_LOCATIONS.AMBIENT</option>
+                  <option value="refrigerated" translate>STORAGE_LOCATIONS.REFRIGERATED</option>
+                  <option value="frozen" translate>STORAGE_LOCATIONS.FROZEN</option>
+                </select>
+                <p class="mt-1 text-xs text-slate-500" translate>STORAGE_LOCATIONS.TEMPERATURE_ZONE_DESC</p>
+              </div>
+            </div>
+
+            <!-- Notes -->
+            <div class="add-store-row mt-4">
+              <div class="form-group md:col-span-3">
+                <label translate>STORAGE_LOCATIONS.NOTES</label>
+                <textarea
+                  class="input general-input"
+                  [(ngModel)]="locationData.metadata.notes"
+                  name="notes"
+                  rows="3"
+                  [placeholder]="'STORAGE_LOCATIONS.NOTES_PLACEHOLDER' | translate"
+                ></textarea>
+              </div>
+            </div>
+          </div>
+
+        </form>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,46 @@
+<div class="bofc-page-header">
+  <nav *ngIf="breadcrumbs.length" class="bofc-breadcrumbs" aria-label="Breadcrumb">
+    <ng-container *ngFor="let crumb of breadcrumbs; let last = last">
+      <span *ngIf="!last && crumb.link">
+        <a [attr.href]="crumb.link" class="hover:text-gray-600">{{ crumb.label }}</a>
+      </span>
+      <span *ngIf="!last && !crumb.link">{{ crumb.label }}</span>
+      <span *ngIf="last" class="text-gray-600">{{ crumb.label }}</span>
+      <i *ngIf="!last" class="fas fa-chevron-right bofc-breadcrumb-sep"></i>
+    </ng-container>
+  </nav>
+
+  <div class="bofc-page-title-row">
+    <div class="bofc-page-title-group">
+      <div class="bofc-page-icon">
+        <i [ngClass]="[icon, 'text-lg']"></i>
+      </div>
+      <div>
+        <h1 class="bofc-page-title">{{ title }}</h1>
+        <p *ngIf="subtitle" class="bofc-page-subtitle">{{ subtitle }}</p>
+      </div>
+    </div>
+
+    <div *ngIf="showSearch || showNewButton" class="flex items-center gap-3">
+      <div *ngIf="showSearch" class="relative">
+        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
+        <input
+          type="search"
+          [value]="searchValue"
+          (input)="onSearchInput($event)"
+          [placeholder]="searchPlaceholder"
+          class="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-9 pr-4 text-sm outline-none focus:border-selectedobj focus:ring-2 focus:ring-selectedobj/20 sm:w-56"
+        />
+      </div>
+      <button
+        *ngIf="showNewButton"
+        type="button"
+        (click)="newClick.emit()"
+        class="btn-pill-primary whitespace-nowrap"
+      >
+        <i class="fas fa-plus text-xs"></i>
+        <span>{{ newButtonLabel }}</span>
+      </button>
+    </div>
+  </div>
+</div>

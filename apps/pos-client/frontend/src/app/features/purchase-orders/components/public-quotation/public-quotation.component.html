@@ -1,0 +1,288 @@
+<!-- Main Portal Container -->
+<div class="min-h-screen bg-slate-50 flex flex-col font-sans">
+  
+  <!-- Portal Header Branding -->
+  <header class="bg-white border-b border-slate-200 px-4 py-4 md:py-5 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+      <!-- Logo and Portal Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-[var(--color-primary)] flex items-center justify-center text-white">
+          <span class="material-icons text-2xl">local_shipping</span>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-[var(--color-primary)] uppercase tracking-wider">Nembus Logistics</h1>
+          <p class="text-xs font-semibold text-[var(--color-gray-border)] uppercase tracking-widest">Supplier RFQ Portal</p>
+        </div>
+      </div>
+      
+      <!-- System Support Indicator -->
+      <div class="flex items-center gap-2 text-xs font-bold text-[var(--color-gray)] bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200" *ngIf="rfq && !rfqNotFound && !submitSuccess">
+        <span class="w-2 h-2 rounded-full bg-[var(--color-emerald)] animate-pulse"></span>
+        Secure Quotation Session
+      </div>
+    </div>
+  </header>
+
+  <!-- VIEW A: SUCCESS SCREEN -->
+  <main class="flex-grow flex items-center justify-center px-4 py-12" *ngIf="submitSuccess && rfq">
+    <div class="w-full max-w-xl bg-white border border-slate-200 rounded-3xl p-8 text-center shadow-lg transition-all animate-in zoom-in-95 duration-300">
+      <div class="w-16 h-16 bg-[var(--color-emerald)]/10 text-[var(--color-emerald)] rounded-full flex items-center justify-center mx-auto mb-6">
+        <span class="material-icons text-4xl animate-bounce">check_circle</span>
+      </div>
+      <h2 class="text-2xl font-bold text-[var(--color-primary)]">Quotation Submitted!</h2>
+      <p class="text-sm text-[var(--color-gray)] mt-2">
+        Thank you. Your quotation for <span class="font-bold text-[var(--color-primary)]">{{ rfq.id }}</span> has been submitted to Nembus Logistics procurement department.
+      </p>
+
+      <!-- Summary Card -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 my-6 text-left text-sm space-y-3">
+        <div class="flex justify-between border-b border-slate-200/60 pb-2">
+          <span class="text-[var(--color-gray)] font-medium">RFQ Reference:</span>
+          <span class="font-mono font-bold text-[var(--color-primary)]">{{ rfq.id }}</span>
+        </div>
+        <div class="flex justify-between border-b border-slate-200/60 pb-2">
+          <span class="text-[var(--color-gray)] font-medium">Contact Person:</span>
+          <span class="font-bold text-[var(--color-primary)]">{{ vendorDetails.contactName }}</span>
+        </div>
+        <div class="flex justify-between border-b border-slate-200/60 pb-2">
+          <span class="text-[var(--color-gray)] font-medium">Est. Delivery Date:</span>
+          <span class="font-bold text-[var(--color-emerald)]">{{ vendorDetails.deliveryDate }}</span>
+        </div>
+        <div class="flex justify-between pt-1">
+          <span class="text-[var(--color-gray)] font-semibold">Total Quoted Value:</span>
+          <span class="font-bold text-base text-[var(--color-selectedobj)]">${{ grandTotal | number:'1.2-2' }}</span>
+        </div>
+      </div>
+
+      <p class="text-xs text-[var(--color-gray-light)]">
+        A confirmation has been sent to our logistics officers. You may now close this tab or browser window.
+      </p>
+    </div>
+  </main>
+
+  <!-- VIEW B: NOT FOUND ERROR SCREEN -->
+  <main class="flex-grow flex items-center justify-center px-4 py-12" *ngIf="rfqNotFound">
+    <div class="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-8 text-center shadow-lg">
+      <div class="w-16 h-16 bg-[var(--color-red)]/10 text-[var(--color-red)] rounded-full flex items-center justify-center mx-auto mb-6">
+        <span class="material-icons text-4xl">error_outline</span>
+      </div>
+      <h2 class="text-xl font-bold text-[var(--color-primary)]">RFQ Request Not Found</h2>
+      <p class="text-sm text-[var(--color-gray)] mt-2 leading-relaxed">
+        The link you followed is invalid, has expired, or the quotation request has been deleted by our procurement department.
+      </p>
+      <div class="mt-6">
+        <p class="text-xs text-[var(--color-gray-light)] leading-relaxed">
+          If you believe this is an error, please contact your Nembus procurement representative directly.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <!-- VIEW C: QUOTATION SUBMISSION FORM -->
+  <main class="flex-grow max-w-7xl mx-auto w-full px-4 py-6 md:py-8" *ngIf="rfq && !rfqNotFound && !submitSuccess">
+    <!-- Readonly indicator if portal is closed/already submitted -->
+    <div class="bg-amber-500/10 border border-amber-500/20 text-amber-800 rounded-xl p-4 mb-6 flex items-start gap-3 text-sm font-medium" *ngIf="isClosed">
+      <span class="material-icons text-amber-600 flex-shrink-0 mt-0.5">lock</span>
+      <div>
+        <h4 class="font-bold">Submission Closed (Read-Only)</h4>
+        <p class="text-xs text-amber-700/90 mt-0.5 leading-relaxed">
+          This quotation has already been submitted and is currently being processed by the Nembus Logistics procurement board. The details below are shown for reference purposes only and cannot be modified.
+        </p>
+      </div>
+    </div>
+
+    <!-- RFQ Overview Header Card -->
+    <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs mb-8 flex flex-col md:flex-row justify-between gap-6">
+      <div class="space-y-2">
+        <div class="flex items-center flex-wrap gap-2.5">
+          <span class="text-xs font-mono font-bold text-[var(--color-gray-light)] uppercase tracking-wider">RFQ REFERENCE</span>
+          <span class="bg-[var(--color-primary)]/5 text-[var(--color-primary)] px-2.5 py-0.5 rounded text-xs font-mono font-bold">
+            {{ rfq.id }}
+          </span>
+        </div>
+        <h2 class="text-xl font-bold text-[var(--color-primary)]">Request for Quotation</h2>
+        <p class="text-xs text-[var(--color-gray)] font-medium max-w-xl">
+          Please input your best competitive unit prices, delivery timelines, and standard terms. Fields marked with <span class="text-red-500">*</span> are mandatory.
+        </p>
+      </div>
+
+      <!-- Dates & Vendor Details -->
+      <div class="grid grid-cols-2 gap-x-6 gap-y-3 bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs h-fit self-center">
+        <div>
+          <span class="block text-[var(--color-gray-light)] font-bold uppercase tracking-wider mb-0.5">Deadline</span>
+          <span class="font-bold text-[var(--color-red)] text-sm flex items-center gap-1">
+            <span class="material-icons text-sm">alarm</span>
+            {{ rfq.deadline }}
+          </span>
+        </div>
+        <div>
+          <span class="block text-[var(--color-gray-light)] font-bold uppercase tracking-wider mb-0.5">Issued To</span>
+          <span class="font-bold text-[var(--color-primary)] text-sm">{{ rfq.vendorName }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Grid Layout: Table (Left) + Form (Right) -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+      
+      <!-- Left Area: Items List Table -->
+      <div class="lg:col-span-2 space-y-6">
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+          <div class="border-b border-slate-200 px-6 py-4">
+            <h3 class="text-sm font-bold text-[var(--color-primary)] uppercase tracking-wider">Requested Line Items</h3>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-xs font-bold text-[var(--color-gray-border)] uppercase tracking-wider bg-slate-50/50">
+                  <th class="py-3 px-6 w-[55%]">Product Specifications</th>
+                  <th class="py-3 px-4 text-center w-[15%]">Req. Qty</th>
+                  <th class="py-3 px-4 w-[15%] text-right">Unit Price ($)</th>
+                  <th class="py-3 px-6 w-[15%] text-right">Total ($)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr *ngFor="let item of rfq.items" class="hover:bg-slate-50/50 transition-colors">
+                  <!-- Name & SKU -->
+                  <td class="py-4 px-6">
+                    <div class="font-bold text-[var(--color-primary)]">{{ item.productName }}</div>
+                    <div class="text-xs text-[var(--color-gray-light)] font-mono mt-0.5">SKU / Code: {{ item.sku }}</div>
+                  </td>
+                  
+                  <!-- Quantity -->
+                  <td class="py-4 px-4 text-center font-semibold text-[var(--color-primary)]">
+                    {{ item.qty }}
+                  </td>
+                  
+                  <!-- Price Input -->
+                  <td class="py-4 px-4">
+                    <div class="relative w-28 ml-auto">
+                      <span class="absolute left-2.5 top-2.5 text-xs text-[var(--color-gray-light)] font-bold">$</span>
+                      <input type="number" min="0.01" step="0.01" placeholder="0.00"
+                        [(ngModel)]="item.unitPrice" (ngModelChange)="updateItemTotal(item)"
+                        [disabled]="isClosed"
+                        class="w-full border border-slate-200 rounded-lg py-1.5 pl-6 pr-2 text-sm text-right focus:outline-none focus:border-[var(--color-selectedobj)] disabled:bg-slate-100 disabled:text-slate-500 font-semibold" />
+                    </div>
+                  </td>
+                  
+                  <!-- Computed Total -->
+                  <td class="py-4 px-6 text-right font-bold text-[var(--color-primary)] font-mono">
+                    <span *ngIf="item.unitPrice && item.unitPrice > 0">
+                      ${{ (item.unitPrice * item.qty) | number:'1.2-2' }}
+                    </span>
+                    <span *ngIf="!item.unitPrice || item.unitPrice <= 0" class="text-slate-300 italic text-xs font-normal">
+                      $0.00
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Procurement Instructions Box -->
+        <div class="bg-[var(--color-primary)]/5 border border-[var(--color-primary)]/10 rounded-2xl p-5 flex gap-4 items-start">
+          <span class="material-icons text-[var(--color-primary)] flex-shrink-0 mt-0.5">info</span>
+          <div class="text-xs text-[var(--color-gray)] leading-relaxed space-y-1.5">
+            <strong class="font-bold text-[var(--color-primary)] uppercase tracking-wider block">Submission Instructions</strong>
+            <p>1. Price quotation must remain valid for a minimum of 30 days from the submission deadline.</p>
+            <p>2. Quoted prices should include standard logistics and handling. Exceptional shipping charges must be declared in the Remarks field.</p>
+            <p>3. If approved, this pricing will automatically draft a Purchase Order (PO) to your corresponding logistics node.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Area: Contact Info & Submission panel -->
+      <div class="space-y-6">
+        <!-- Contact & Terms Card -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+          <h3 class="text-sm font-bold text-[var(--color-primary)] uppercase tracking-wider border-b border-slate-100 pb-3">
+            Contact & Shipping details
+          </h3>
+
+          <!-- Contact Person -->
+          <div>
+            <label class="block text-xs font-bold text-[var(--color-gray)] mb-1.5">Contact Person Name <span class="text-red-500">*</span></label>
+            <input type="text" placeholder="e.g. John Doe" [(ngModel)]="vendorDetails.contactName" [disabled]="isClosed"
+              class="w-full border border-slate-200 rounded-lg p-2.5 text-sm bg-white focus:outline-none focus:border-[var(--color-selectedobj)] disabled:bg-slate-100 disabled:text-slate-500" />
+          </div>
+
+          <!-- Email -->
+          <div>
+            <label class="block text-xs font-bold text-[var(--color-gray)] mb-1.5">Contact Email <span class="text-red-500">*</span></label>
+            <input type="email" placeholder="e.g. supplier@domain.com" [(ngModel)]="vendorDetails.contactEmail" [disabled]="isClosed"
+              class="w-full border border-slate-200 rounded-lg p-2.5 text-sm bg-white focus:outline-none focus:border-[var(--color-selectedobj)] disabled:bg-slate-100 disabled:text-slate-500" />
+          </div>
+
+          <!-- Phone -->
+          <div>
+            <label class="block text-xs font-bold text-[var(--color-gray)] mb-1.5">Contact Phone <span class="text-red-500">*</span></label>
+            <input type="tel" placeholder="e.g. +1-555-0100" [(ngModel)]="vendorDetails.contactPhone" [disabled]="isClosed"
+              class="w-full border border-slate-200 rounded-lg p-2.5 text-sm bg-white focus:outline-none focus:border-[var(--color-selectedobj)] disabled:bg-slate-100 disabled:text-slate-500" />
+          </div>
+
+          <!-- Delivery Date -->
+          <div>
+            <label class="block text-xs font-bold text-[var(--color-gray)] mb-1.5">Est. Delivery Date <span class="text-red-500">*</span></label>
+            <input type="date" [(ngModel)]="vendorDetails.deliveryDate" [disabled]="isClosed"
+              class="w-full border border-slate-200 rounded-lg p-2.5 text-sm bg-white focus:outline-none focus:border-[var(--color-selectedobj)] disabled:bg-slate-100 disabled:text-slate-500" />
+          </div>
+
+          <!-- Remarks -->
+          <div>
+            <label class="block text-xs font-bold text-[var(--color-gray)] mb-1.5">Remarks / Payment Terms (Optional)</label>
+            <textarea rows="3" placeholder="Specify warranty information, bulk discount conditions, payment terms, etc." 
+              [(ngModel)]="vendorDetails.remarks" [disabled]="isClosed"
+              class="w-full border border-slate-200 rounded-lg p-2.5 text-sm bg-white focus:outline-none focus:border-[var(--color-selectedobj)] disabled:bg-slate-100 disabled:text-slate-500"></textarea>
+          </div>
+        </div>
+
+        <!-- Sticky Pricing Sheet & Submission Trigger -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+          <h3 class="text-sm font-bold text-[var(--color-primary)] uppercase tracking-wider border-b border-slate-100 pb-3">
+            Financial Summary
+          </h3>
+
+          <div class="space-y-2.5 text-sm">
+            <div class="flex justify-between">
+              <span class="text-[var(--color-gray)] font-medium">Subtotal:</span>
+              <span class="font-bold text-[var(--color-primary)] font-mono">${{ subtotal | number:'1.2-2' }}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[var(--color-gray)] font-medium">Estimated Taxes (8%):</span>
+              <span class="font-bold text-[var(--color-primary)] font-mono">${{ taxTotal | number:'1.2-2' }}</span>
+            </div>
+            <div class="flex justify-between border-t border-slate-100 pt-3 font-bold text-base">
+              <span class="text-[var(--color-primary)]">Grand Total:</span>
+              <span class="text-[var(--color-selectedobj)] font-mono">${{ grandTotal | number:'1.2-2' }}</span>
+            </div>
+          </div>
+
+          <!-- Submit Button (Hidden or disabled if closed) -->
+          <div class="pt-3">
+            <button (click)="submitQuotation()" *ngIf="!isClosed"
+              [disabled]="isSubmitting"
+              class="w-full flex items-center justify-center gap-2 rounded-xl bg-[var(--color-selectedobj)] py-3 px-4 text-sm font-bold text-white hover:opacity-95 transition-opacity shadow-sm cursor-pointer disabled:opacity-50 border-0">
+              <span class="material-icons text-lg animate-spin" *ngIf="isSubmitting">sync</span>
+              <span class="material-icons text-lg" *ngIf="!isSubmitting">send</span>
+              {{ isSubmitting ? 'Submitting quote...' : 'Submit Price Quote' }}
+            </button>
+            
+            <div class="text-center py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-[var(--color-gray)]" *ngIf="isClosed">
+              Quotation Closed
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Footer Info -->
+  <footer class="bg-white border-t border-slate-200 py-6 px-4 mt-12 text-center text-xs text-[var(--color-gray-light)]">
+    <div class="max-w-7xl mx-auto">
+      &copy; 2026 Nembus ERP Back-Office Logistics Portal. All rights reserved.
+    </div>
+  </footer>
+</div>

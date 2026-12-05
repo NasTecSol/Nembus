@@ -1,0 +1,13 @@
+.notification-rules-container {
+  /* Smooth transitions for interactive elements */
+  input,
+  select,
+  button {
+    transition: all 0.15s ease-in-out;
+  }
+
+  table {
+    border-spacing: 0;
+  }
+}
+

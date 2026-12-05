@@ -1,0 +1,40 @@
+html.pos-theme {
+  --app-font-barlow: "Barlow", sans-serif;
+  --app-font-mono: "Roboto Mono", monospace, sans-serif;
+
+  --app-color-primary: #0F172B;
+  --app-color-secondary: #f0efeb;
+  --app-color-selectedobj: #009689;
+
+  --app-color-default-black: #191919;
+
+  --app-color-gray: #666666;
+  --app-color-gray-light: #9d9d9d;
+  --app-color-gray-light2: #e5e7eb;
+  --app-color-gray-light3: #f3f3f3;
+  --app-color-gray-border: #888ea8;
+
+  --app-color-white-light: #e0e6ed;
+  --app-color-white-snow: #fefefe;
+
+  --app-color-yellow: #f79009;
+  --app-color-yellow-light: #fcc538;
+  --app-color-yellow-dark: #f7931a;
+
+  --app-color-emerald: #10b981;
+  --app-color-orange: #f68b00;
+
+  --app-color-blue: #06aed4;
+  --app-color-blue-light: #ebf4ff;
+
+  --app-color-red: #c32300;
+  --app-color-red-bright: #cd1407;
+  --app-color-red-difference: #ff380d;
+  --app-color-red-crimson: #ea2929;
+
+  --app-color-purple: #9747ff;
+  --app-color-teal: #2d9596;
+  --app-color-sidebar: #e6e6e6;
+
+  --app-text-vsm: 12px;
+}

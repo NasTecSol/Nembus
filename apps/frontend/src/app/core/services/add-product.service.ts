@@ -12,9 +12,9 @@ export class AddProductService {
   private productPayload: any = {
     allow_decimal_quantity: true,
     barcode: null,
-    base_uom_id: 0,
-    brand_id: 0,
-    category_id: 0,
+    base_uom_id: null,
+    brand_id: null,
+    category_id: null,
     description: '',
     is_active: true,
     is_batch_managed: false,
@@ -22,12 +22,12 @@ export class AddProductService {
     is_sellable: true,
     is_serialized: false,
     name: '',
-    organization_id: 0,
+    organization_id: null,
     product_type: '',
     has_variants: true,
     retail_price: '1',
     sku: '',
-    tax_category_id: 0,
+    tax_category_id: null,
     track_inventory: true
   };
 

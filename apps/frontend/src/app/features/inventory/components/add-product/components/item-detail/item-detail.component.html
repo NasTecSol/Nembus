@@ -23,7 +23,7 @@
           {{ "INVENTORY.SELECT_BRAND" | translate }}
         </option>
 
-        <option *ngFor="let brand of brands" [value]="brand.id">
+        <option *ngFor="let brand of brands" [ngValue]="brand.id">
           {{ brand.name }}
         </option>
       </select>
