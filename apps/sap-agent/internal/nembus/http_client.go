@@ -481,7 +481,7 @@ func (c *HTTPClient) parseTransactionRow(row map[string]any, fallbackStoreID int
 		return POSTransaction{}, false
 	}
 	st, _ := row["status"].(string)
-	if st != "" && st != "completed" {
+	if st != "" && st != "completed" && st != "partially_refunded" && st != "refunded" {
 		return POSTransaction{}, false
 	}
 	metaRaw := parseMetadataRaw(row["metadata"])
@@ -499,6 +499,8 @@ func (c *HTTPClient) parseTransactionRow(row map[string]any, fallbackStoreID int
 		cashierID = 1
 	}
 	sessionID := parseFlexUUID(row["cashier_session_id"])
+	cashierName, _ := row["cashier_name"].(string)
+	sessionNumber, _ := row["session_number"].(string)
 	custSAPCode, _ := row["customer_sap_code"].(string)
 	total := parseFlexFloat(row["total_amount"])
 	amountPaid := parseFlexFloat(row["amount_paid"])
@@ -507,7 +509,9 @@ func (c *HTTPClient) parseTransactionRow(row map[string]any, fallbackStoreID int
 		ID:                parseFlexUUID(row["id"]),
 		StoreID:           storeID,
 		CashierID:         cashierID,
+		CashierName:       strings.TrimSpace(cashierName),
 		CashierSessionID:  sessionID,
+		SessionNumber:     strings.TrimSpace(sessionNumber),
 		CustomerID:        parseOptionalFlexUUID(row["customer_id"]),
 		CustomerSAPCode:   strings.TrimSpace(custSAPCode),
 		TransactionNumber: txNum,
@@ -880,15 +884,17 @@ func (c *HTTPClient) FetchUnpostedSalesReturns(ctx context.Context, limit int) (
 		if reason, ok := row["return_reason"].(string); ok && strings.TrimSpace(reason) != "" {
 			reasonPtr = &reason
 		}
+		origTxNum, _ := row["original_transaction_number"].(string)
 		list = append(list, SalesReturn{
-			ID:                    parseFlexUUID(row["id"]),
-			ReturnNumber:          retNum,
-			StoreID:               int32(parseFlexInt64(row["store_id"])),
-			CashierID:             parseOptionalInt32(row["cashier_id"]),
-			CustomerID:            parseOptionalFlexUUID(row["customer_id"]),
-			CustomerSAPCode:       strings.TrimSpace(custSAPCode),
-			OriginalTransactionID: parseOptionalFlexUUID(row["original_transaction_id"]),
-			OriginalSAPDocEntry:   int(parseFlexInt64(row["original_sap_doc_entry"])),
+			ID:                        parseFlexUUID(row["id"]),
+			ReturnNumber:              retNum,
+			StoreID:                   int32(parseFlexInt64(row["store_id"])),
+			CashierID:                 parseOptionalInt32(row["cashier_id"]),
+			CustomerID:                parseOptionalFlexUUID(row["customer_id"]),
+			CustomerSAPCode:           strings.TrimSpace(custSAPCode),
+			OriginalTransactionID:     parseOptionalFlexUUID(row["original_transaction_id"]),
+			OriginalTransactionNumber: strings.TrimSpace(origTxNum),
+			OriginalSAPDocEntry:       int(parseFlexInt64(row["original_sap_doc_entry"])),
 			ReturnDate:            parseFlexTime(row["return_date"]),
 			ReturnReason:          reasonPtr,
 			Status:                "completed",

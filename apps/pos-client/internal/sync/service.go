@@ -158,6 +158,8 @@ type SyncService struct {
 	connMu               sync.Mutex
 	conn                 *grpc.ClientConn
 	sessionPullAckCh     chan int64
+	dbDownFailures       int
+	dbNextRetry          time.Time
 }
 
 type QuarantinedOutboxItem struct {
@@ -499,6 +501,9 @@ func (s *SyncService) performSync() {
 		return
 	}
 	started := time.Now()
+	if !s.checkLocalDBHealth(started) {
+		return
+	}
 	if s.orderSubmitter != nil {
 		if !s.orderAutomationReady.Load() {
 			if _, err := s.masterPool.Exec(s.ctx, orderautomationschema.DDL); err != nil {
@@ -550,6 +555,50 @@ func (s *SyncService) performSync() {
 	if pushed > 0 || pulled > 0 || pushErr || pullErr || elapsed >= 2*time.Second {
 		log.Printf("[gRPC SYNC] Cycle finished in %s (tenant=%s pushed=%d pulled=%d)", elapsed, s.tenantSlug, pushed, pulled)
 	}
+}
+
+// localDBBackoffDuration returns the exponential backoff interval when embedded
+// PostgreSQL is temporarily unreachable (15s -> 30s -> 60s -> 120s max).
+func localDBBackoffDuration(failures int) time.Duration {
+	if failures <= 1 {
+		return 15 * time.Second
+	}
+	shift := failures - 1
+	if shift > 3 {
+		shift = 3
+	}
+	d := 15 * time.Second << shift
+	if d > 120*time.Second {
+		return 120 * time.Second
+	}
+	return d
+}
+
+// checkLocalDBHealth verifies embedded PostgreSQL is reachable before running
+// ZATCA and gRPC sync workers. On failure it backs off exponentially and logs
+// once per backoff window instead of flooding 3 worker errors every 15s.
+func (s *SyncService) checkLocalDBHealth(now time.Time) bool {
+	if s.dbDownFailures > 0 && now.Before(s.dbNextRetry) {
+		return false
+	}
+	pingCtx, cancel := context.WithTimeout(s.ctx, 2*time.Second)
+	defer cancel()
+	if err := s.masterPool.Ping(pingCtx); err != nil {
+		if s.ctx.Err() != nil {
+			return false
+		}
+		s.dbDownFailures++
+		backoff := localDBBackoffDuration(s.dbDownFailures)
+		s.dbNextRetry = now.Add(backoff)
+		log.Printf("⚠️ [POS DB] Local PostgreSQL unreachable for tenant %s (attempt %d, retrying in %v): %v", s.tenantSlug, s.dbDownFailures, backoff, err)
+		return false
+	}
+	if s.dbDownFailures > 0 {
+		log.Printf("✅ [POS DB] Local PostgreSQL recovered for tenant %s after %d failed health checks", s.tenantSlug, s.dbDownFailures)
+		s.dbDownFailures = 0
+		s.dbNextRetry = time.Time{}
+	}
+	return true
 }
 
 func (s *SyncService) recordOutboxMetrics() {
@@ -653,7 +702,16 @@ func (s *SyncService) drainOutboxGRPC() (int, bool) {
 	}
 
 	pushStart := time.Now()
-	log.Printf("[gRPC SYNC] Pushing %d pending outbox entries across %d correlation batch(es)", len(items), len(batches))
+	readyItems := 0
+	for _, b := range batches {
+		readyItems += len(b.Events)
+	}
+	heldItems := len(items) - readyItems
+	if heldItems > 0 {
+		log.Printf("[gRPC SYNC] Pushing %d ready outbox entries (%d held) across %d correlation batch(es)", readyItems, heldItems, len(batches))
+	} else {
+		log.Printf("[gRPC SYNC] Pushing %d pending outbox entries across %d correlation batch(es)", readyItems, len(batches))
+	}
 
 	storeID, deviceID, syncToken, _ := ReadLocalDeviceCredentials(ctx, s.masterPool)
 

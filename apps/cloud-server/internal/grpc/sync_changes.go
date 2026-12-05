@@ -37,6 +37,30 @@ CREATE TABLE IF NOT EXISTS change_log_meta (
 INSERT INTO change_log_meta (id, compacted_up_to_seq, min_retained_seq)
 VALUES (1, 0, 0)
 ON CONFLICT (id) DO NOTHING;
+
+DO $$
+BEGIN
+	IF to_regclass('public.menu_categories') IS NOT NULL
+	   AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'trg_record_change_log') THEN
+		IF NOT EXISTS (
+			SELECT 1 FROM pg_trigger
+			WHERE tgname = 'trg_change_log_menu_categories'
+			  AND tgrelid = 'public.menu_categories'::regclass
+		) THEN
+			CREATE TRIGGER trg_change_log_menu_categories
+			AFTER INSERT OR UPDATE ON public.menu_categories
+			FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('menu_categories');
+		END IF;
+
+		INSERT INTO change_log (entity_type, entity_id, op, payload)
+		SELECT 'menu_categories', t.id::text, 'INSERT', to_jsonb(t)
+		FROM public.menu_categories t
+		WHERE NOT EXISTS (
+			SELECT 1 FROM change_log c
+			WHERE c.entity_type = 'menu_categories' AND c.entity_id = t.id::text
+		);
+	END IF;
+END $$;
 `
 
 func ensureChangeLogSchema(ctx context.Context, pool *pgxpool.Pool) {

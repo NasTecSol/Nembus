@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	clientbackup "github.com/NasTecSol/nembus-client/client"
@@ -59,6 +60,7 @@ type App struct {
 	otelEndpoint    string
 	otelToken       string
 	otelShutdown    func(context.Context) error
+	backendRunning  atomic.Bool
 }
 
 // NewApp creates a new App application struct
@@ -408,10 +410,78 @@ func (a *App) FetchCloudTenants(slug string) interface{} {
 	return result.Data
 }
 
-// CloneTenant clones a specific tenant and its master data from the cloud
+// countLocalUnsyncedOutbox returns the number of pending/failed/quarantined rows
+// in the local tenant's sync_queue table. Returns (0, nil) when the tenant DB or
+// sync_queue table does not exist yet (fresh install), and fails closed (error)
+// on unexpected database errors so a destructive restore cannot proceed blindly.
+func (a *App) countLocalUnsyncedOutbox(slug string) (int64, error) {
+	if a.masterRepo == nil || strings.TrimSpace(slug) == "" {
+		return 0, nil
+	}
+	if a.tenantManager == nil {
+		a.tenantManager = manager.NewManager(a.masterRepo)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	// Check masterdb directly first so a fresh install does not poison
+	// TenantManager's negative cache before CloneTenant inserts the tenant.
+	if _, err := a.masterRepo.GetTenantBySlug(ctx, slug); err != nil {
+		return 0, nil
+	}
+	pool, err := a.tenantManager.GetPool(ctx, slug)
+	if err != nil || pool == nil {
+		// Tenant not yet cloned locally -> safe to proceed.
+		return 0, nil
+	}
+	var count int64
+	if err := pool.QueryRow(ctx, `
+		SELECT COUNT(*) FROM sync_queue
+		WHERE status IN ('pending', 'failed', 'quarantined')
+	`).Scan(&count); err != nil {
+		// Table doesn't exist yet on fresh tenant DB (SQLSTATE 42P01) -> 0 pending.
+		if strings.Contains(err.Error(), "42P01") || strings.Contains(strings.ToLower(err.Error()), "does not exist") {
+			return 0, nil
+		}
+		return -1, err
+	}
+	return count, nil
+}
+
+// CloneTenant clones a specific tenant and its master data from the cloud.
+// It refuses to overwrite a local database that still has un-synced rows in
+// sync_queue; call CloneTenantWithOptions(slug, true) to force-overwrite.
 func (a *App) CloneTenant(slug string) string {
+	return a.CloneTenantWithOptions(slug, false)
+}
+
+// CloneTenantWithOptions clones a specific tenant from the cloud. When force is
+// false and the local tenant database has pending/failed/quarantined sync_queue
+// rows, it aborts with a structured JSON error so the UI can warn the operator.
+func (a *App) CloneTenantWithOptions(slug string, force bool) string {
 	if a.masterRepo == nil {
 		return "Error: Local database not started"
+	}
+
+	if !force {
+		pendingCount, checkErr := a.countLocalUnsyncedOutbox(slug)
+		if checkErr != nil {
+			payload, _ := json.Marshal(map[string]interface{}{
+				"error":         "unsynced_check_failed",
+				"pending_count": -1,
+				"message":       fmt.Sprintf("Could not verify local sync_queue for [%s] (%v); retry or confirm force overwrite.", slug, checkErr),
+			})
+			log.Printf("CloneTenant: blocked destructive restore for [%s] (sync_queue check failed: %v)", slug, checkErr)
+			return string(payload)
+		}
+		if pendingCount > 0 {
+			payload, _ := json.Marshal(map[string]interface{}{
+				"error":         "unsynced_local_data",
+				"pending_count": pendingCount,
+				"message":       fmt.Sprintf("Local tenant [%s] has %d un-synced outbox entries; sync or confirm force overwrite before re-cloning.", slug, pendingCount),
+			})
+			log.Printf("CloneTenant: blocked destructive restore for [%s] (%d un-synced sync_queue entries)", slug, pendingCount)
+			return string(payload)
+		}
 	}
 
 	emitProgress := func(phase string, percent int, bytes int64, speed string, estSecs int, msg string) {
@@ -529,12 +599,13 @@ func (a *App) CloneTenant(slug string) string {
 	}
 
 	log.Printf("CloneTenant: downloading backup for [%s] via gRPC from %s", tenant.Slug, a.cfg.GRPCAddr)
-	backupPath, err := clientbackup.DownloadBackupWithProgress(
+	backupPath, err := clientbackup.DownloadBackupWithProgressTransport(
 		a.cfg.GRPCAddr,
 		tenant.Slug,
 		backupToken,
 		backupDir,
 		tenantDBURL,
+		a.cfg.GRPCInsecure,
 		func(stage string, percent int, bytesTransferred int64, speed string, estimatedSecs int, message string) {
 			emitProgress(stage, percent, bytesTransferred, speed, estimatedSecs, message)
 		},
@@ -588,6 +659,9 @@ func (a *App) CloneTenant(slug string) string {
 	emitProgress("complete", 100, 0, "", 0, "Organization cloned successfully!")
 
 	// 6. Start sync service for this tenant
+	if a.tenantManager != nil {
+		a.tenantManager.InvalidateNegativeCache(tenant.Slug)
+	}
 	a.StartSyncService(tenant.Slug)
 
 	return "Success"
@@ -612,6 +686,7 @@ func (a *App) StartSyncService(slug string) {
 		log.Printf("[SyncService] Cannot resolve tenant database for [%s]", slug)
 		return
 	}
+	a.tenantManager.InvalidateNegativeCache(slug)
 	tenantPool, err := a.tenantManager.GetPool(bgCtx, slug)
 	if err != nil || tenantPool == nil {
 		log.Printf("[SyncService] Cannot resolve tenant database for [%s]: %v", slug, err)
@@ -679,6 +754,12 @@ func (a *App) InitializeSync() {
 }
 
 func (a *App) runBackend(masterPool *pgxpool.Pool) {
+	if !a.backendRunning.CompareAndSwap(false, true) {
+		log.Printf("Gin HTTP server already running on port %s, skipping duplicate start", a.cfg.Port)
+		return
+	}
+	defer a.backendRunning.Store(false)
+
 	// reuse the pool
 	a.tenantManager = manager.NewManager(a.masterRepo)
 	tenantManager := a.tenantManager
@@ -880,6 +961,7 @@ func (a *App) SaveDeviceConfig(configJSON string) string {
 	if identityErr != nil && !errors.Is(identityErr, sync.ErrDeviceConfigIncomplete) {
 		return fmt.Sprintf("Error: %v", identityErr)
 	}
+	var resolvedSlug string
 	if identityErr == nil {
 		if a.masterRepo == nil {
 			return "Error: local database is not ready to save device configuration"
@@ -902,6 +984,8 @@ func (a *App) SaveDeviceConfig(configJSON string) string {
 			}
 			slug = tenants[0].Slug
 		}
+		resolvedSlug = slug
+		a.tenantManager.InvalidateNegativeCache(slug)
 		pool, err := a.tenantManager.GetPool(ctx, slug)
 		if err != nil {
 			return fmt.Sprintf("Error: cannot open tenant database: %v", err)
@@ -922,10 +1006,14 @@ func (a *App) SaveDeviceConfig(configJSON string) string {
 		return fmt.Sprintf("Error: cannot create dir: %v", err)
 	}
 	path := filepath.Join(dir, "device_config.json")
-	if err := os.WriteFile(path, []byte(configJSON), 0644); err != nil {
-		return fmt.Sprintf("Error: cannot write config: %v", err)
+	if existing, readErr := os.ReadFile(path); readErr == nil && string(existing) == configJSON {
+		// Unchanged on disk: skip redundant write and log noise.
+	} else {
+		if err := os.WriteFile(path, []byte(configJSON), 0644); err != nil {
+			return fmt.Sprintf("Error: cannot write config: %v", err)
+		}
+		log.Printf("SaveDeviceConfig: config saved to %s", path)
 	}
-	log.Printf("SaveDeviceConfig: config saved to %s", path)
 
 	if identityErr == nil {
 		markerPath := filepath.Join(dir, ".setup_done")
@@ -934,6 +1022,8 @@ func (a *App) SaveDeviceConfig(configJSON string) string {
 		}
 		if a.syncService != nil {
 			a.syncService.SyncNow()
+		} else if resolvedSlug != "" {
+			a.StartSyncService(resolvedSlug)
 		}
 	}
 

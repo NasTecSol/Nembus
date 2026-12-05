@@ -1290,7 +1290,13 @@ func (h *RestaurantHandler) ListOrders(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.ListOrders(c.Request.Context(), int32(storeID))
+	includeItems := strings.EqualFold(strings.TrimSpace(c.Query("include_items")), "true") || strings.TrimSpace(c.Query("include_items")) == "1"
+	var resp *repository.Response
+	if includeItems {
+		resp = h.useCase.ListOrdersWithItems(c.Request.Context(), int32(storeID))
+	} else {
+		resp = h.useCase.ListOrders(c.Request.Context(), int32(storeID))
+	}
 	c.JSON(resp.StatusCode, resp)
 }
 

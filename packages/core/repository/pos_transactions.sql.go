@@ -515,14 +515,21 @@ func (q *Queries) GetPosTransactionFull(ctx context.Context, id uuid.UUID) ([]Ge
 
 const listApprovedPendingPosTransactionsForSAP = `-- name: ListApprovedPendingPosTransactionsForSAP :many
 SELECT 
-    t.id, t.store_id, t.cashier_id, t.cashier_session_id, t.customer_id,
+    t.id, t.store_id, t.cashier_id,
+    COALESCE(NULLIF(TRIM(CONCAT_WS(' ', cashier.first_name, cashier.last_name)), ''), NULLIF(cashier.username, ''), NULLIF(cshr.cashier_code, ''), '')::text AS cashier_name,
+    t.cashier_session_id,
+    COALESCE(cs.session_number, '')::text AS session_number,
+    t.customer_id,
     t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
     t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata,
     COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code
 FROM pos_transactions t
+LEFT JOIN cashiers cshr ON t.cashier_id = cshr.id
+LEFT JOIN users cashier ON cshr.user_id = cashier.id
+LEFT JOIN cashier_sessions cs ON t.cashier_session_id = cs.id
 LEFT JOIN customers cust ON t.customer_id = cust.id
 WHERE t.store_id = $1
-  AND t.status = 'completed'
+  AND t.status IN ('completed', 'partially_refunded', 'refunded')
   AND t.metadata->>'sap_sync_state' = 'approved_pending_upload'
   AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
 ORDER BY t.id ASC
@@ -538,7 +545,9 @@ type ListApprovedPendingPosTransactionsForSAPRow struct {
 	ID                uuid.UUID        `json:"id"`
 	StoreID           int32            `json:"store_id"`
 	CashierID         int32            `json:"cashier_id"`
+	CashierName       string           `json:"cashier_name"`
 	CashierSessionID  uuid.UUID        `json:"cashier_session_id"`
+	SessionNumber     string           `json:"session_number"`
 	CustomerID        pgtype.UUID      `json:"customer_id"`
 	TransactionNumber string           `json:"transaction_number"`
 	TransactionDate   pgtype.Timestamp `json:"transaction_date"`
@@ -565,7 +574,9 @@ func (q *Queries) ListApprovedPendingPosTransactionsForSAP(ctx context.Context, 
 			&i.ID,
 			&i.StoreID,
 			&i.CashierID,
+			&i.CashierName,
 			&i.CashierSessionID,
+			&i.SessionNumber,
 			&i.CustomerID,
 			&i.TransactionNumber,
 			&i.TransactionDate,
@@ -1205,7 +1216,7 @@ SELECT
     t.amount_paid,
     t.status,
     t.metadata,
-    COALESCE(cashier.first_name || ' ' || cashier.last_name, '') AS cashier_name,
+    COALESCE(NULLIF(TRIM(CONCAT_WS(' ', cashier.first_name, cashier.last_name)), ''), NULLIF(cashier.username, ''), NULLIF(cshr.cashier_code, ''), '')::text AS cashier_name,
     COALESCE(term.terminal_name, '') AS terminal_name,
     COALESCE(COUNT(tl.id), 0) AS items_count,
     COALESCE(SUM(tl.quantity), 0) AS total_quantity
@@ -1216,7 +1227,7 @@ LEFT JOIN pos_terminals term ON t.pos_terminal_id = term.id
 LEFT JOIN customers cust ON t.customer_id = cust.id
 LEFT JOIN pos_transaction_lines tl ON tl.transaction_id = t.id
 WHERE t.store_id = $1
-GROUP BY t.id, cashier.first_name, cashier.last_name, term.terminal_name, cust.name, cust.customer_code, cust.metadata
+GROUP BY t.id, cashier.first_name, cashier.last_name, cashier.username, cshr.cashier_code, term.terminal_name, cust.name, cust.customer_code, cust.metadata
 ORDER BY t.transaction_date DESC, t.id DESC
 LIMIT $2 OFFSET $3
 `
@@ -1244,7 +1255,7 @@ type ListTodaysPosTransactionsRow struct {
 	AmountPaid        pgtype.Numeric   `json:"amount_paid"`
 	Status            pgtype.Text      `json:"status"`
 	Metadata          json.RawMessage  `json:"metadata"`
-	CashierName       interface{}      `json:"cashier_name"`
+	CashierName       string           `json:"cashier_name"`
 	TerminalName      string           `json:"terminal_name"`
 	ItemsCount        interface{}      `json:"items_count"`
 	TotalQuantity     interface{}      `json:"total_quantity"`
@@ -1293,14 +1304,21 @@ func (q *Queries) ListTodaysPosTransactions(ctx context.Context, arg ListTodaysP
 
 const listUnpostedPosTransactionsForSAP = `-- name: ListUnpostedPosTransactionsForSAP :many
 SELECT 
-    t.id, t.store_id, t.cashier_id, t.cashier_session_id, t.customer_id,
+    t.id, t.store_id, t.cashier_id,
+    COALESCE(NULLIF(TRIM(CONCAT_WS(' ', cashier.first_name, cashier.last_name)), ''), NULLIF(cashier.username, ''), NULLIF(cshr.cashier_code, ''), '')::text AS cashier_name,
+    t.cashier_session_id,
+    COALESCE(cs.session_number, '')::text AS session_number,
+    t.customer_id,
     t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
     t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata,
     COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code
 FROM pos_transactions t
+LEFT JOIN cashiers cshr ON t.cashier_id = cshr.id
+LEFT JOIN users cashier ON cshr.user_id = cashier.id
+LEFT JOIN cashier_sessions cs ON t.cashier_session_id = cs.id
 LEFT JOIN customers cust ON t.customer_id = cust.id
 WHERE t.store_id = $1
-  AND t.status = 'completed'
+  AND t.status IN ('completed', 'partially_refunded', 'refunded')
   AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
   AND (t.metadata->>'sap_sync_state' IS NULL OR t.metadata->>'sap_sync_state' NOT IN ('held_stock', 'adjustment_created_pending_force', 'approved_pending_upload', 'synced'))
   AND t.transaction_number NOT LIKE 'SIM-POS-%'
@@ -1317,7 +1335,9 @@ type ListUnpostedPosTransactionsForSAPRow struct {
 	ID                uuid.UUID        `json:"id"`
 	StoreID           int32            `json:"store_id"`
 	CashierID         int32            `json:"cashier_id"`
+	CashierName       string           `json:"cashier_name"`
 	CashierSessionID  uuid.UUID        `json:"cashier_session_id"`
+	SessionNumber     string           `json:"session_number"`
 	CustomerID        pgtype.UUID      `json:"customer_id"`
 	TransactionNumber string           `json:"transaction_number"`
 	TransactionDate   pgtype.Timestamp `json:"transaction_date"`
@@ -1344,7 +1364,9 @@ func (q *Queries) ListUnpostedPosTransactionsForSAP(ctx context.Context, arg Lis
 			&i.ID,
 			&i.StoreID,
 			&i.CashierID,
+			&i.CashierName,
 			&i.CashierSessionID,
+			&i.SessionNumber,
 			&i.CustomerID,
 			&i.TransactionNumber,
 			&i.TransactionDate,

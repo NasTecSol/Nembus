@@ -73,7 +73,8 @@ UPDATE sales_returns SET metadata = $2, updated_at = CURRENT_TIMESTAMP WHERE id 
 -- name: ListUnpostedSalesReturnsForSAP :many
 SELECT sr.*,
     COALESCE(NULLIF(c.customer_code, ''), NULLIF(c.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
-    COALESCE(NULLIF(pt.metadata->>'sap_doc_entry', ''), '0')::int AS original_sap_doc_entry
+    COALESCE(NULLIF(pt.metadata->>'sap_doc_entry', ''), '0')::int AS original_sap_doc_entry,
+    COALESCE(pt.transaction_number, '')::text AS original_transaction_number
 FROM sales_returns sr
 LEFT JOIN customers c ON c.id = sr.customer_id
 LEFT JOIN pos_transactions pt ON pt.id = sr.original_transaction_id

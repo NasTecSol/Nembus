@@ -26,7 +26,9 @@ type POSTransaction struct {
 	ID                uuid.UUID       `json:"id"`
 	StoreID           int32           `json:"store_id"`
 	CashierID         int32           `json:"cashier_id"`
+	CashierName       string          `json:"cashier_name,omitempty"`
 	CashierSessionID  uuid.UUID       `json:"cashier_session_id"`
+	SessionNumber     string          `json:"session_number,omitempty"`
 	CustomerID        *uuid.UUID      `json:"customer_id"`
 	CustomerSAPCode   string          `json:"customer_sap_code,omitempty"`
 	TransactionNumber string          `json:"transaction_number"`
@@ -77,8 +79,9 @@ type SalesReturn struct {
 	CashierID             *int32          `json:"cashier_id"`
 	CustomerID            *uuid.UUID      `json:"customer_id"`
 	CustomerSAPCode       string          `json:"customer_sap_code,omitempty"`
-	OriginalTransactionID *uuid.UUID      `json:"original_transaction_id"`
-	OriginalSAPDocEntry   int             `json:"original_sap_doc_entry,omitempty"`
+	OriginalTransactionID     *uuid.UUID      `json:"original_transaction_id"`
+	OriginalTransactionNumber string          `json:"original_transaction_number,omitempty"`
+	OriginalSAPDocEntry       int             `json:"original_sap_doc_entry,omitempty"`
 	ReturnDate            time.Time       `json:"return_date"`
 	ReturnReason          *string         `json:"return_reason"`
 	Status                string          `json:"status"`
@@ -320,13 +323,20 @@ func parseOptionalIntString(raw string) *int {
 
 func (c *Client) FetchUnpostedPOSTransactions(ctx context.Context, limit int) ([]POSTransaction, error) {
 	query := `
-		SELECT t.id, t.store_id, t.cashier_id, t.cashier_session_id, t.customer_id,
+		SELECT t.id, t.store_id, t.cashier_id,
+		       COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), NULLIF(u.username, ''), NULLIF(cshr.cashier_code, ''), '')::text AS cashier_name,
+		       t.cashier_session_id,
+		       COALESCE(cs.session_number, '')::text AS session_number,
+		       t.customer_id,
 		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
 		       t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
 		       t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata
 		FROM pos_transactions t
+		LEFT JOIN cashiers cshr ON cshr.id = t.cashier_id
+		LEFT JOIN users u ON u.id = cshr.user_id
+		LEFT JOIN cashier_sessions cs ON cs.id = t.cashier_session_id
 		LEFT JOIN customers cust ON cust.id = t.customer_id
-		WHERE t.status = 'completed'
+		WHERE t.status IN ('completed', 'partially_refunded', 'refunded')
 		  AND t.transaction_number NOT LIKE 'SIM-POS-%'
 		  AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
 		  AND (t.metadata->>'sap_sync_state' IS NULL OR t.metadata->>'sap_sync_state' NOT IN ('held_stock', 'adjustment_created_pending_force', 'approved_pending_upload', 'synced'))
@@ -424,7 +434,8 @@ func (c *Client) FetchUnpostedSalesReturns(ctx context.Context, limit int) ([]Sa
 	query := `
 		SELECT sr.id, sr.return_number, sr.store_id, sr.cashier_id, sr.customer_id,
 		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
-		       sr.original_transaction_id, COALESCE(NULLIF(pt.metadata->>'sap_doc_entry', ''), '0')::int AS original_sap_doc_entry,
+		       sr.original_transaction_id, COALESCE(pt.transaction_number, '')::text AS original_transaction_number,
+		       COALESCE(NULLIF(pt.metadata->>'sap_doc_entry', ''), '0')::int AS original_sap_doc_entry,
 		       sr.return_date, sr.return_reason, sr.status,
 		       sr.subtotal, sr.tax_amount, sr.total_refund_amount, sr.metadata
 		FROM sales_returns sr
@@ -446,7 +457,7 @@ func (c *Client) FetchUnpostedSalesReturns(ctx context.Context, limit int) ([]Sa
 		var r SalesReturn
 		if err := rows.Scan(
 			&r.ID, &r.ReturnNumber, &r.StoreID, &r.CashierID, &r.CustomerID,
-			&r.CustomerSAPCode, &r.OriginalTransactionID, &r.OriginalSAPDocEntry,
+			&r.CustomerSAPCode, &r.OriginalTransactionID, &r.OriginalTransactionNumber, &r.OriginalSAPDocEntry,
 			&r.ReturnDate, &r.ReturnReason, &r.Status,
 			&r.Subtotal, &r.TaxAmount, &r.TotalRefundAmount, &r.Metadata,
 		); err != nil {
@@ -724,13 +735,20 @@ func (c *Client) SubmitPriceApprovalRequest(ctx context.Context, productID int32
 
 func (c *Client) FetchApprovedPendingPOSTransactions(ctx context.Context, limit int) ([]POSTransaction, error) {
 	query := `
-		SELECT t.id, t.store_id, t.cashier_id, t.cashier_session_id, t.customer_id,
+		SELECT t.id, t.store_id, t.cashier_id,
+		       COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), NULLIF(u.username, ''), NULLIF(cshr.cashier_code, ''), '')::text AS cashier_name,
+		       t.cashier_session_id,
+		       COALESCE(cs.session_number, '')::text AS session_number,
+		       t.customer_id,
 		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
 		       t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
 		       t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata
 		FROM pos_transactions t
+		LEFT JOIN cashiers cshr ON cshr.id = t.cashier_id
+		LEFT JOIN users u ON u.id = cshr.user_id
+		LEFT JOIN cashier_sessions cs ON cs.id = t.cashier_session_id
 		LEFT JOIN customers cust ON cust.id = t.customer_id
-		WHERE t.status = 'completed'
+		WHERE t.status IN ('completed', 'partially_refunded', 'refunded')
 		  AND t.metadata->>'sap_sync_state' = 'approved_pending_upload'
 		  AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
 		ORDER BY t.id ASC
@@ -750,7 +768,7 @@ func (c *Client) scanPOSTransactions(ctx context.Context, query string, limit in
 	for rows.Next() {
 		var t POSTransaction
 		if err := rows.Scan(
-			&t.ID, &t.StoreID, &t.CashierID, &t.CashierSessionID, &t.CustomerID, &t.CustomerSAPCode,
+			&t.ID, &t.StoreID, &t.CashierID, &t.CashierName, &t.CashierSessionID, &t.SessionNumber, &t.CustomerID, &t.CustomerSAPCode,
 			&t.TransactionNumber, &t.TransactionDate, &t.Subtotal, &t.DiscountAmount,
 			&t.TaxAmount, &t.TotalAmount, &t.AmountPaid, &t.Status, &t.Metadata,
 		); err != nil {

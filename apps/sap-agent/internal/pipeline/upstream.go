@@ -68,6 +68,11 @@ type NembusClient interface {
 type stockHoldPolicy struct {
 	requiresApproval bool
 	holdOnZeroStock  bool
+	waitForBinStock  bool
+}
+
+type binStockChecker interface {
+	CheckItemBinStock(ctx context.Context, itemCode, warehouseCode string) (binManaged bool, totalBinStock float64, err error)
 }
 
 func (s *UpstreamSync) loadStockHoldPolicy(ctx context.Context) stockHoldPolicy {
@@ -153,6 +158,11 @@ func (s *UpstreamSync) shouldBackoff(key string, now time.Time) (bool, time.Time
 	}
 	if !ok || entry.attempts == 0 {
 		return false, time.Time{}, false
+	}
+	// Quarantined permanent errors stay quarantined until an operator explicitly
+	// triggers a manual retry (eliminating infinite 6-hour re-quarantine loops).
+	if entry.quarantined {
+		return true, entry.nextRetry, true
 	}
 	if now.Before(entry.nextRetry) {
 		return true, entry.nextRetry, entry.quarantined
@@ -263,11 +273,44 @@ func (s *UpstreamSync) Close() error {
 	return nil
 }
 
-func (s *UpstreamSync) attachBinAllocations(ctx context.Context, docLine *sap.SAPDocumentLine, lineNum int, isReturn bool) error {
-	if docLine == nil || docLine.ItemCode == "" || docLine.WarehouseCode == "" || docLine.Quantity <= 0 {
+// computeSAPBaseQuantity converts a document line quantity into SAP Inventory
+// (Base) UoM units, which SAP B1 requires for DocumentLinesBinAllocations even
+// when the line itself is billed in a non-base Sales UoM (UoMEntry > 0).
+func computeSAPBaseQuantity(docLine *sap.SAPDocumentLine, rawQty, convFactor float64, isBaseUoM bool) float64 {
+	if docLine == nil {
+		return rawQty
+	}
+	if docLine.UseBaseUnits == "tYES" {
+		// applySAPUoM already converted docLine.Quantity to base units.
+		return docLine.Quantity
+	}
+	if !isBaseUoM && convFactor > 0 && convFactor != 1 {
+		return rawQty * convFactor
+	}
+	return docLine.Quantity
+}
+
+func (s *UpstreamSync) checkApprovedBinStock(ctx context.Context, itemCode, warehouseCode string, baseQty float64) error {
+	if baseQty <= 0 || itemCode == "" || warehouseCode == "" {
 		return nil
 	}
-	allocs, err := s.sapClient.ResolveWarehouseBinAllocations(ctx, docLine.ItemCode, docLine.WarehouseCode, docLine.Quantity, isReturn)
+	if checker, ok := s.sapClient.(binStockChecker); ok {
+		binManaged, totalBinStock, err := checker.CheckItemBinStock(ctx, itemCode, warehouseCode)
+		if err != nil {
+			return fmt.Errorf("failed to verify SAP bin stock for item %s whs %s: %w", itemCode, warehouseCode, err)
+		}
+		if binManaged && totalBinStock+1e-9 < baseQty {
+			return fmt.Errorf("%w: item %s whs %s bin stock %.3f < required %.3f", errWaitingForSAPStock, itemCode, warehouseCode, totalBinStock, baseQty)
+		}
+	}
+	return nil
+}
+
+func (s *UpstreamSync) attachBinAllocations(ctx context.Context, docLine *sap.SAPDocumentLine, lineNum int, baseQty float64, isReturn bool) error {
+	if docLine == nil || docLine.ItemCode == "" || docLine.WarehouseCode == "" || baseQty <= 0 {
+		return nil
+	}
+	allocs, err := s.sapClient.ResolveWarehouseBinAllocations(ctx, docLine.ItemCode, docLine.WarehouseCode, baseQty, isReturn)
 	if err != nil {
 		return fmt.Errorf("bin allocation lookup failed for item %s in warehouse %s: %w", docLine.ItemCode, docLine.WarehouseCode, err)
 	}
@@ -303,10 +346,145 @@ func (s *UpstreamSync) emitLog(domain, level, msg string) {
 }
 
 var (
-	ErrTransactionHeldForReview = errors.New("transaction held for stock review")
-	ErrOrderHeldForReview       = errors.New("sales order held for stock review")
-	errNoLineItems              = errors.New("no line items")
+	ErrTransactionHeldForReview  = errors.New("transaction held for stock review")
+	ErrOrderHeldForReview        = errors.New("sales order held for stock review")
+	errNoLineItems               = errors.New("no line items")
+	errWaitingForSAPStock        = errors.New("waiting for SAP stock replenishment")
+	errWaitingForOriginalInvoice = errors.New("waiting for original invoice to post to SAP")
 )
+
+type baseLineHintResolver interface {
+	ResolveInvoiceBaseLineWithHint(ctx context.Context, baseDocEntry int, itemCode string, preferredLineNum int) (*int, error)
+}
+
+type duplicateInvoiceFinder interface {
+	FindInvoiceByNumAtCard(ctx context.Context, numAtCard string) (*sap.ExistingSAPInvoice, error)
+}
+
+func isSAPDuplicateRefError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "10001467") ||
+		strings.Contains(msg, "duplicated customer/vendor reference number") ||
+		strings.Contains(msg, "duplicate customer/vendor reference")
+}
+
+func isSAPClosedBaseDocumentError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "base document") && strings.Contains(msg, "closed") ||
+		strings.Contains(msg, "document is closed") ||
+		strings.Contains(msg, "target document") && strings.Contains(msg, "closed") ||
+		strings.Contains(msg, "10000105")
+}
+
+func isCardPaymentMethod(method string) bool {
+	switch strings.ToLower(strings.TrimSpace(method)) {
+	case "card", "credit_card", "debit_card", "mada", "apple_pay", "stc_pay", "pos_card", "visa", "mastercard":
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *UpstreamSync) resolveFallbackTransferAccount(ctx context.Context) string {
+	if resolver, ok := s.sapClient.(interface {
+		ResolveDefaultTransferAccount(context.Context) (string, error)
+	}); ok {
+		if resolved, rErr := resolver.ResolveDefaultTransferAccount(ctx); rErr == nil {
+			return strings.TrimSpace(resolved)
+		}
+	}
+	return ""
+}
+
+// applyPaymentMethodAccount routes an incoming POS payment (ORCT) to the
+// tenant's explicitly configured SAP Cash G/L, Card Clearing G/L / SAP Credit
+// Card (OCRC), or Bank Transfer G/L account.
+func (s *UpstreamSync) applyPaymentMethodAccount(ctx context.Context, payReq *sap.SAPPaymentRequest, p nembus.POSPayment, sumApplied float64, txNumber, invDate string) {
+	method := strings.ToLower(strings.TrimSpace(p.PaymentMethod))
+	ref := txNumber
+	if p.Reference != nil && strings.TrimSpace(*p.Reference) != "" {
+		ref = strings.TrimSpace(*p.Reference)
+	}
+
+	// 1. Optional per-method G/L override map (e.g. mada, apple_pay, stc_pay)
+	if s.cfg != nil && len(s.cfg.SAPPaymentAccounts) > 0 {
+		if mapped := strings.TrimSpace(s.cfg.SAPPaymentAccounts[method]); mapped != "" {
+			if method == "cash" {
+				payReq.CashSum = sumApplied
+				payReq.CashAccount = mapped
+			} else {
+				payReq.TransferSum = sumApplied
+				payReq.TransferDate = invDate
+				payReq.TransferAccount = mapped
+				payReq.TransferReference = ref
+			}
+			return
+		}
+	}
+
+	// 2. Cash payments
+	if method == "cash" {
+		payReq.CashSum = sumApplied
+		if s.cfg != nil && strings.TrimSpace(s.cfg.SAPCashAccount) != "" {
+			payReq.CashAccount = strings.TrimSpace(s.cfg.SAPCashAccount)
+		} else {
+			log.Printf("⚠️ [SAP-Payment] sap_cash_account is not configured; SAP will fall back to company default cash account for %s", txNumber)
+		}
+		return
+	}
+
+	// 3. Card / POS terminal payments (CreditCard voucher mode OR Card Clearing G/L)
+	if isCardPaymentMethod(method) {
+		if s.cfg != nil && s.cfg.SAPCreditCardCode > 0 {
+			cardEntry := sap.SAPPaymentCard{
+				CreditCard:        s.cfg.SAPCreditCardCode,
+				CreditCardNumber:  "0000",
+				CardValidUntil:    "2099-12-31",
+				CreditSum:         sumApplied,
+				VoucherNum:        ref,
+				PaymentMethodCode: s.cfg.SAPPaymentMethodCode,
+			}
+			payReq.PaymentCreditCards = []sap.SAPPaymentCard{cardEntry}
+			return
+		}
+		payReq.TransferSum = sumApplied
+		payReq.TransferDate = invDate
+		payReq.TransferReference = ref
+		if s.cfg != nil && strings.TrimSpace(s.cfg.SAPCardAccount) != "" {
+			payReq.TransferAccount = strings.TrimSpace(s.cfg.SAPCardAccount)
+			return
+		}
+		if s.cfg != nil && strings.TrimSpace(s.cfg.SAPBankTransferAccount) != "" {
+			log.Printf("⚠️ [SAP-Payment] sap_card_account / sap_credit_card_code not configured; routing %s payment (%s) to sap_bank_transfer_account", method, txNumber)
+			payReq.TransferAccount = strings.TrimSpace(s.cfg.SAPBankTransferAccount)
+			return
+		}
+		log.Printf("⚠️ [SAP-Payment] No card or bank transfer account configured for %s (%s); falling back to SAP default transfer account", method, txNumber)
+		if fallback := s.resolveFallbackTransferAccount(ctx); fallback != "" {
+			payReq.TransferAccount = fallback
+		}
+		return
+	}
+
+	// 4. Bank transfers and all other non-cash methods
+	payReq.TransferSum = sumApplied
+	payReq.TransferDate = invDate
+	payReq.TransferReference = ref
+	if s.cfg != nil && strings.TrimSpace(s.cfg.SAPBankTransferAccount) != "" {
+		payReq.TransferAccount = strings.TrimSpace(s.cfg.SAPBankTransferAccount)
+		return
+	}
+	log.Printf("⚠️ [SAP-Payment] sap_bank_transfer_account not configured for %s (%s); falling back to SAP default transfer account", method, txNumber)
+	if fallback := s.resolveFallbackTransferAccount(ctx); fallback != "" {
+		payReq.TransferAccount = fallback
+	}
+}
 
 func (s *UpstreamSync) recordSkippedDispatch(ctx context.Context, docNum string, docDate time.Time, amount float64, reason string) {
 	if s.sqlite != nil {
@@ -408,7 +586,11 @@ func (s *UpstreamSync) ProcessOutbox(ctx context.Context) (*UpstreamStats, error
 			stats.Errors++
 			continue
 		}
-		if err := s.postTransactionToSAP(ctx, &tx, stockHoldPolicy{}); err != nil {
+		if err := s.postTransactionToSAP(ctx, &tx, stockHoldPolicy{waitForBinStock: true}); err != nil {
+			if errors.Is(err, errWaitingForSAPStock) {
+				s.emitLog("pos_transactions", "INFO", fmt.Sprintf("[Upstream] Deferring approved %s until SAP bin stock is replenished: %v", tx.TransactionNumber, err))
+				continue
+			}
 			quarantinedNow := s.recordRetryFailure(retryKey, start, err)
 			if quarantinedNow {
 				s.recordFailedDispatch(ctx, tx.TransactionNumber, tx.TransactionDate, tx.TotalAmount, err.Error())
@@ -443,7 +625,11 @@ func (s *UpstreamSync) ProcessOutbox(ctx context.Context) (*UpstreamStats, error
 			stats.Errors++
 			continue
 		}
-		if err := s.postSalesOrderToSAP(ctx, &order, stockHoldPolicy{}); err != nil {
+		if err := s.postSalesOrderToSAP(ctx, &order, stockHoldPolicy{waitForBinStock: true}); err != nil {
+			if errors.Is(err, errWaitingForSAPStock) {
+				s.emitLog("sales_orders", "INFO", fmt.Sprintf("[Upstream] Deferring approved %s until SAP bin stock is replenished: %v", order.OrderNumber, err))
+				continue
+			}
 			quarantinedNow := s.recordRetryFailure(retryKey, start, err)
 			if quarantinedNow {
 				s.recordFailedDispatch(ctx, order.OrderNumber, order.OrderDate, order.TotalAmount, err.Error())
@@ -614,6 +800,10 @@ func (s *UpstreamSync) ProcessOutbox(ctx context.Context) (*UpstreamStats, error
 				continue
 			}
 			if err := s.postSalesReturnToSAP(ctx, &ret); err != nil {
+				if errors.Is(err, errWaitingForOriginalInvoice) {
+					s.emitLog("sales_returns", "INFO", fmt.Sprintf("[Upstream] sales_returns: deferring %s until original invoice posts to SAP: %v", ret.ReturnNumber, err))
+					continue
+				}
 				if errors.Is(err, errNoLineItems) {
 					s.clearRetry(retryKey)
 					log.Printf("⚠️ Skipping sales return %s (ID: %s): %v", ret.ReturnNumber, ret.ID.String(), err)
@@ -685,10 +875,19 @@ func (s *UpstreamSync) postTransactionToSAP(ctx context.Context, tx *nembus.POST
 			unitPriceNet = line.UnitPrice
 		}
 
+		itemCode := strings.TrimSpace(line.ProductSKU)
+		if itemCode == "" {
+			return &sap.APIError{
+				StatusCode: 400,
+				Code:       -5002,
+				Message:    fmt.Sprintf("pre-flight validation failed: transaction %s line %d (%s) is missing SAP ItemCode", tx.TransactionNumber, idx+1, line.ProductName),
+			}
+		}
+
 		lineNum := idx
 		docLine := sap.SAPDocumentLine{
 			LineNum:         &lineNum,
-			ItemCode:        line.ProductSKU,
+			ItemCode:        itemCode,
 			ItemDescription: line.ProductName,
 			Quantity:        line.Quantity,
 			UnitPrice:       unitPriceNet,
@@ -697,7 +896,34 @@ func (s *UpstreamSync) postTransactionToSAP(ctx context.Context, tx *nembus.POST
 			WarehouseCode:   s.cfg.NembusDefaultWarehouse,
 		}
 		applySAPUoM(&docLine, line.SAPUoMEntry, line.SAPUgpEntry, line.UoMConversionFactor, line.IsBaseUoM)
-		if err := s.attachBinAllocations(ctx, &docLine, lineNum, false); err != nil {
+		baseQty := computeSAPBaseQuantity(&docLine, line.Quantity, line.UoMConversionFactor, line.IsBaseUoM)
+		if policy.waitForBinStock {
+			if err := s.checkApprovedBinStock(ctx, docLine.ItemCode, docLine.WarehouseCode, baseQty); err != nil {
+				return err
+			}
+		}
+		if err := s.attachBinAllocations(ctx, &docLine, lineNum, baseQty, false); err != nil {
+			var binShortfall *sap.BinStockShortfallError
+			if errors.As(err, &binShortfall) {
+				if policy.waitForBinStock {
+					return fmt.Errorf("%w: %v", errWaitingForSAPStock, binShortfall)
+				}
+				if policy.requiresApproval {
+					shortages := []nembus.ShortageItem{{
+						ProductSKU:  binShortfall.ItemCode,
+						ProductName: line.ProductName,
+						Quantity:    binShortfall.RequiredQty,
+						SAPOnHand:   binShortfall.AvailableQty,
+					}}
+					summary := fmt.Sprintf("SAP bin shortfall for %s in whs %s (required %.3f, available %.3f)", binShortfall.ItemCode, binShortfall.WarehouseCode, binShortfall.RequiredQty, binShortfall.AvailableQty)
+					if holdErr := s.nembusClient.HoldTransactionForStockReview(ctx, tx.ID, tx.TransactionNumber, tx.StoreID, binShortfall.WarehouseCode, tx.TotalAmount, shortages, summary); holdErr == nil {
+						if s.sqlite != nil {
+							_ = s.sqlite.RecordUpstreamDispatch(ctx, tx.TransactionNumber, tx.TransactionDate, tx.TotalAmount, nil, nil, "held", summary)
+						}
+						return ErrTransactionHeldForReview
+					}
+				}
+			}
 			return err
 		}
 		docLines = append(docLines, docLine)
@@ -717,7 +943,7 @@ func (s *UpstreamSync) postTransactionToSAP(ctx context.Context, tx *nembus.POST
 		TaxDate:       invDate,
 		NumAtCard:     tx.TransactionNumber,
 		Reference2:    tx.TransactionNumber,
-		Comments:      fmt.Sprintf("Nembus POS Tx: %s | Shift: %d | Cashier: %d", tx.TransactionNumber, tx.CashierSessionID, tx.CashierID),
+		Comments:      formatPOSInvoiceComments(*tx),
 		DocumentLines: docLines,
 	}
 	s.applyDocumentHeaderMeta(ctx, invReq, "13")
@@ -757,8 +983,28 @@ func (s *UpstreamSync) postTransactionToSAP(ctx context.Context, tx *nembus.POST
 		return nil
 	}
 
-	// 4. Post Invoice to SAP (with reactive negative inventory interception)
+	// 4. Post Invoice to SAP (with reactive negative inventory interception & 10001467 duplicate recovery)
 	sapInv, err := s.sapClient.PostInvoice(ctx, invReq)
+	skipPaymentForRecoveredPaidInvoice := false
+	if err != nil {
+		if isSAPDuplicateRefError(err) {
+			if finder, ok := s.sapClient.(duplicateInvoiceFinder); ok {
+				if existing, findErr := finder.FindInvoiceByNumAtCard(ctx, tx.TransactionNumber); findErr == nil && existing != nil && existing.DocEntry > 0 {
+					log.Printf("♻️ Recovered existing SAP Invoice DocEntry=%d, DocNum=%d for %s (10001467 duplicate ref; status=%s, paid=%.2f)",
+						existing.DocEntry, existing.DocNum, tx.TransactionNumber, existing.DocStatus, existing.PaidToDate)
+					sapInv = &sap.SAPInvoiceResponse{
+						DocEntry: existing.DocEntry,
+						DocNum:   existing.DocNum,
+						DocTotal: existing.DocTotal,
+					}
+					if existing.PaidToDate > 0 || !strings.EqualFold(existing.DocStatus, "O") {
+						skipPaymentForRecoveredPaidInvoice = true
+					}
+					err = nil
+				}
+			}
+		}
+	}
 	if err != nil {
 		if policy.requiresApproval && !skipSAPStockPreflight(tx.Metadata) && isSAPNegativeInventoryError(err) {
 			summary := fmt.Sprintf("SAP Negative Inventory Rejection on %s: %v", tx.TransactionNumber, err)
@@ -795,8 +1041,8 @@ func (s *UpstreamSync) postTransactionToSAP(ctx context.Context, tx *nembus.POST
 		_ = s.sqlite.RecordUpstreamDispatch(ctx, tx.TransactionNumber, tx.TransactionDate, tx.TotalAmount, &sapInv.DocEntry, &sapInv.DocNum, "posted", "")
 	}
 
-	// 5. Post matching payment in SAP if paid
-	if tx.AmountPaid > 0 || tx.TotalAmount > 0 {
+	// 5. Post matching payment in SAP if paid (skip if recovered duplicate invoice is already paid/closed)
+	if !skipPaymentForRecoveredPaidInvoice && (tx.AmountPaid > 0 || tx.TotalAmount > 0) {
 		payments, err := s.nembusClient.FetchTransactionPayments(ctx, tx.ID)
 		if err == nil && len(payments) > 0 {
 			var totalPaid float64
@@ -836,36 +1082,7 @@ func (s *UpstreamSync) postTransactionToSAP(ctx context.Context, tx *nembus.POST
 					payReq.Series = paySeries
 				}
 
-				if strings.EqualFold(strings.TrimSpace(p.PaymentMethod), "cash") {
-					payReq.CashSum = sumApplied
-					if s.cfg != nil && strings.TrimSpace(s.cfg.SAPCashAccount) != "" {
-						payReq.CashAccount = strings.TrimSpace(s.cfg.SAPCashAccount)
-					}
-				} else {
-					payReq.TransferSum = sumApplied
-					payReq.TransferDate = invDate
-					transferAcct := ""
-					if s.cfg != nil {
-						transferAcct = strings.TrimSpace(s.cfg.SAPBankTransferAccount)
-					}
-					if transferAcct == "" {
-						if resolver, ok := s.sapClient.(interface {
-							ResolveDefaultTransferAccount(context.Context) (string, error)
-						}); ok {
-							if resolved, rErr := resolver.ResolveDefaultTransferAccount(ctx); rErr == nil {
-								transferAcct = strings.TrimSpace(resolved)
-							}
-						}
-					}
-					if transferAcct != "" {
-						payReq.TransferAccount = transferAcct
-					}
-					if p.Reference != nil && strings.TrimSpace(*p.Reference) != "" {
-						payReq.TransferReference = strings.TrimSpace(*p.Reference)
-					} else {
-						payReq.TransferReference = tx.TransactionNumber
-					}
-				}
+				s.applyPaymentMethodAccount(ctx, payReq, p, sumApplied, tx.TransactionNumber, invDate)
 
 				if payResp, payErr := s.sapClient.PostIncomingPayment(ctx, payReq); payErr == nil {
 					log.Printf("  Incoming Payment created in SAP! DocEntry: %d, Sum: %.2f",
@@ -932,8 +1149,21 @@ func (s *UpstreamSync) postSalesReturnToSAP(ctx context.Context, ret *nembus.Sal
 	} else if ret.OriginalTransactionID != nil && *ret.OriginalTransactionID != uuid.Nil {
 		if entry, err := s.nembusClient.FetchOriginalSAPDocEntry(ctx, *ret.OriginalTransactionID); err == nil && entry > 0 {
 			baseDocEntry = &entry
-		} else {
-			log.Printf("⚠️ [SalesReturn %s] Original transaction ID %s has no SAP DocEntry (err: %v); posting as standalone credit memo", ret.ReturnNumber, ret.OriginalTransactionID.String(), err)
+		} else if s.sqlite != nil && strings.TrimSpace(ret.OriginalTransactionNumber) != "" {
+			if localEntry, _, lErr := s.sqlite.GetPostedSAPDocEntryByTransactionNumber(ctx, strings.TrimSpace(ret.OriginalTransactionNumber)); lErr == nil && localEntry > 0 {
+				entry := localEntry
+				baseDocEntry = &entry
+				log.Printf("ℹ️ [SalesReturn %s] Recovered original SAP DocEntry=%d for %s from local SQLite fallback", ret.ReturnNumber, localEntry, ret.OriginalTransactionNumber)
+			}
+		}
+		if baseDocEntry == nil {
+			// Defer linked return until the original A/R Invoice is posted to SAP
+			// rather than silently posting an unlinked standalone Credit Memo.
+			reason := fmt.Sprintf("waiting for original transaction %s (%s) to post to SAP", ret.OriginalTransactionNumber, ret.OriginalTransactionID.String())
+			if s.sqlite != nil {
+				_ = s.sqlite.RecordUpstreamDispatch(ctx, ret.ReturnNumber, ret.ReturnDate, ret.TotalRefundAmount, nil, nil, "waiting_original_invoice", reason)
+			}
+			return fmt.Errorf("%w: return %s references unposted original transaction %s", errWaitingForOriginalInvoice, ret.ReturnNumber, ret.OriginalTransactionID.String())
 		}
 	}
 
@@ -945,11 +1175,19 @@ func (s *UpstreamSync) postSalesReturnToSAP(ctx context.Context, ret *nembus.Sal
 		if line.RefundAmount < 0 {
 			return fmt.Errorf("sales return %s line %d has negative refund amount: %.2f", ret.ReturnNumber, idx, line.RefundAmount)
 		}
+		itemCode := strings.TrimSpace(line.ProductSKU)
+		if itemCode == "" {
+			return &sap.APIError{
+				StatusCode: 400,
+				Code:       -5002,
+				Message:    fmt.Sprintf("pre-flight validation failed: sales return %s line %d (%s) is missing SAP ItemCode", ret.ReturnNumber, idx+1, line.ProductName),
+			}
+		}
 		lineNum := idx
 		priceAfterVAT := line.RefundAmount / line.Quantity
 		docLine := sap.SAPDocumentLine{
 			LineNum:         &lineNum,
-			ItemCode:        line.ProductSKU,
+			ItemCode:        itemCode,
 			ItemDescription: line.ProductName,
 			Quantity:        line.Quantity,
 			UnitPrice:       line.UnitPrice,
@@ -961,12 +1199,17 @@ func (s *UpstreamSync) postSalesReturnToSAP(ctx context.Context, ret *nembus.Sal
 			baseType := 13 // 13 = A/R Invoice
 			docLine.BaseEntry = baseDocEntry
 			docLine.BaseType = &baseType
-			if baseLine, blErr := s.sapClient.ResolveInvoiceBaseLine(ctx, *baseDocEntry, line.ProductSKU); blErr == nil && baseLine != nil {
+			if hintResolver, ok := s.sapClient.(baseLineHintResolver); ok {
+				if baseLine, blErr := hintResolver.ResolveInvoiceBaseLineWithHint(ctx, *baseDocEntry, itemCode, idx); blErr == nil && baseLine != nil {
+					docLine.BaseLine = baseLine
+				}
+			} else if baseLine, blErr := s.sapClient.ResolveInvoiceBaseLine(ctx, *baseDocEntry, itemCode); blErr == nil && baseLine != nil {
 				docLine.BaseLine = baseLine
 			}
 		}
 		applySAPUoM(&docLine, line.SAPUoMEntry, line.SAPUgpEntry, line.UoMConversionFactor, line.IsBaseUoM)
-		if err := s.attachBinAllocations(ctx, &docLine, lineNum, true); err != nil {
+		baseQty := computeSAPBaseQuantity(&docLine, line.Quantity, line.UoMConversionFactor, line.IsBaseUoM)
+		if err := s.attachBinAllocations(ctx, &docLine, lineNum, baseQty, true); err != nil {
 			return err
 		}
 		docLines = append(docLines, docLine)
@@ -1000,6 +1243,16 @@ func (s *UpstreamSync) postSalesReturnToSAP(ctx context.Context, ret *nembus.Sal
 	}
 
 	sapMemo, err := s.sapClient.PostCreditMemo(ctx, memoReq)
+	if err != nil && baseDocEntry != nil && isSAPClosedBaseDocumentError(err) {
+		log.Printf("⚠️ [SalesReturn %s] Base A/R Invoice DocEntry=%d is closed in SAP B1 (%v); retrying Credit Memo with header reference", ret.ReturnNumber, *baseDocEntry, err)
+		for i := range memoReq.DocumentLines {
+			memoReq.DocumentLines[i].BaseEntry = nil
+			memoReq.DocumentLines[i].BaseType = nil
+			memoReq.DocumentLines[i].BaseLine = nil
+		}
+		memoReq.Comments = fmt.Sprintf("%s | Orig SAP Invoice DocEntry: %d", memoReq.Comments, *baseDocEntry)
+		sapMemo, err = s.sapClient.PostCreditMemo(ctx, memoReq)
+	}
 	if err != nil {
 		if s.sqlite != nil {
 			_ = s.sqlite.RecordUpstreamDispatch(ctx, ret.ReturnNumber, ret.ReturnDate, ret.TotalRefundAmount, nil, nil, "failed", err.Error())
@@ -1038,10 +1291,19 @@ func (s *UpstreamSync) postSalesOrderToSAP(ctx context.Context, order *nembus.Sa
 		} else {
 			unitPriceNet = line.UnitPrice
 		}
+		itemCode := strings.TrimSpace(line.ProductSKU)
+		if itemCode == "" {
+			return &sap.APIError{
+				StatusCode: 400,
+				Code:       -5002,
+				Message:    fmt.Sprintf("pre-flight validation failed: sales order %s line %d (%s) is missing SAP ItemCode", order.OrderNumber, idx+1, line.ProductName),
+			}
+		}
+
 		lineNum := idx
 		docLine := sap.SAPDocumentLine{
 			LineNum:         &lineNum,
-			ItemCode:        line.ProductSKU,
+			ItemCode:        itemCode,
 			ItemDescription: line.ProductName,
 			Quantity:        line.Quantity,
 			UnitPrice:       unitPriceNet,
@@ -1050,7 +1312,34 @@ func (s *UpstreamSync) postSalesOrderToSAP(ctx context.Context, order *nembus.Sa
 			WarehouseCode:   s.cfg.NembusDefaultWarehouse,
 		}
 		applySAPUoM(&docLine, line.SAPUoMEntry, line.SAPUgpEntry, line.UoMConversionFactor, line.IsBaseUoM)
-		if err := s.attachBinAllocations(ctx, &docLine, lineNum, false); err != nil {
+		baseQty := computeSAPBaseQuantity(&docLine, line.Quantity, line.UoMConversionFactor, line.IsBaseUoM)
+		if policy.waitForBinStock {
+			if err := s.checkApprovedBinStock(ctx, docLine.ItemCode, docLine.WarehouseCode, baseQty); err != nil {
+				return err
+			}
+		}
+		if err := s.attachBinAllocations(ctx, &docLine, lineNum, baseQty, false); err != nil {
+			var binShortfall *sap.BinStockShortfallError
+			if errors.As(err, &binShortfall) {
+				if policy.waitForBinStock {
+					return fmt.Errorf("%w: %v", errWaitingForSAPStock, binShortfall)
+				}
+				if policy.requiresApproval {
+					shortages := []nembus.ShortageItem{{
+						ProductSKU:  binShortfall.ItemCode,
+						ProductName: line.ProductName,
+						Quantity:    binShortfall.RequiredQty,
+						SAPOnHand:   binShortfall.AvailableQty,
+					}}
+					summary := fmt.Sprintf("SAP bin shortfall for %s in whs %s (required %.3f, available %.3f)", binShortfall.ItemCode, binShortfall.WarehouseCode, binShortfall.RequiredQty, binShortfall.AvailableQty)
+					if holdErr := s.nembusClient.HoldSalesOrderForStockReview(ctx, order.ID, order.OrderNumber, order.StoreID, binShortfall.WarehouseCode, order.TotalAmount, shortages, summary); holdErr == nil {
+						if s.sqlite != nil {
+							_ = s.sqlite.RecordUpstreamDispatch(ctx, order.OrderNumber, order.OrderDate, order.TotalAmount, nil, nil, "held", summary)
+						}
+						return ErrOrderHeldForReview
+					}
+				}
+			}
 			return err
 		}
 		docLines = append(docLines, docLine)
@@ -1145,4 +1434,16 @@ func (s *UpstreamSync) postSalesOrderToSAP(ctx context.Context, order *nembus.Sa
 	}
 
 	return s.nembusClient.MarkSalesOrderPostedToSAP(ctx, order.ID, sapInv.DocEntry, sapInv.DocNum)
+}
+
+func formatPOSInvoiceComments(tx nembus.POSTransaction) string {
+	shift := strings.TrimSpace(tx.SessionNumber)
+	if shift == "" {
+		shift = tx.CashierSessionID.String()
+	}
+	cashierName := strings.TrimSpace(tx.CashierName)
+	if cashierName != "" {
+		return fmt.Sprintf("Nembus POS Tx: %s | Shift: %s | Cashier: %s (ID: %d)", tx.TransactionNumber, shift, cashierName, tx.CashierID)
+	}
+	return fmt.Sprintf("Nembus POS Tx: %s | Shift: %s | Cashier: %d", tx.TransactionNumber, shift, tx.CashierID)
 }
