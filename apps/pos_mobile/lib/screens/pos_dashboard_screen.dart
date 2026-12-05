@@ -9,6 +9,7 @@ import '../singleton/singleton_class.dart';
 import 'cashier_session_screen.dart';
 import 'login_screen.dart';
 import 'pos_product_list_screen.dart';
+import 'printer_test_screen.dart';
 import 'restaurant_pos_screen.dart';
 import 'stock_count_list_screen.dart';
 import 'zatca_onboarding_screen.dart';
@@ -1853,6 +1854,18 @@ class _PosDashboardScreenState extends State<PosDashboardScreen> {
               onPressed: () async {
                 await _fetchUserAssignedMenus();
                 await _fetchSyncQueueStatus();
+              },
+            ),
+            // Printer Configuration & Test Print Button
+            IconButton(
+              tooltip: 'Printer Configuration & Test',
+              icon: const Icon(Icons.print_rounded, color: Colors.white70),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const PrinterTestScreen(),
+                  ),
+                );
               },
             ),
             // ZATCA Phase 2 Settings Button

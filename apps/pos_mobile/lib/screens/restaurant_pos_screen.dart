@@ -10,6 +10,7 @@ import '../ffi/nembus_bridge.dart';
 import '../services/pos_receipt_engine.dart';
 import '../singleton/singleton_class.dart';
 import '../widgets/thermal_receipt_widget.dart';
+import 'printer_test_screen.dart';
 
 class RestaurantPosScreen extends StatefulWidget {
   final String tenantSlug;
@@ -1901,6 +1902,19 @@ class _RestaurantPosScreenState extends State<RestaurantPosScreen> {
             final nextView = _currentView == 'bills' ? 'tables' : 'bills';
             setState(() => _currentView = nextView);
             if (nextView == 'bills') _fetchBills();
+          },
+        ),
+        IconButton(
+          tooltip: 'Printer Configuration & Test',
+          icon: const Icon(Icons.print_rounded, color: Colors.white70, size: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          constraints: const BoxConstraints(),
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const PrinterTestScreen(),
+              ),
+            );
           },
         ),
         const SizedBox(width: 6),
