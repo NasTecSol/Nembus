@@ -463,6 +463,8 @@ func (e *EngineInstance) handleOfflineLoginFallback(c *gin.Context, req loginReq
 		return
 	}
 
+	e.PauseSyncForAuth("offline session requires online re-authentication before cloud sync")
+
 	c.JSON(http.StatusOK, apiResponse{
 		Code:    http.StatusOK,
 		Message: "OK",

@@ -8,6 +8,7 @@
     "src/app/core/interceptors/mobile-api.interceptor.spec.ts",
     "src/app/shells/mobile/components/mobile-reauth-modal/mobile-reauth-modal.component.spec.ts",
     "src/app/shells/mobile/components/local-zatca-qr/local-zatca-qr.component.spec.ts",
+    "src/app/shells/mobile/mobile-responsive-rtl.spec.ts",
     "src/**/*.d.ts"
   ]
 }

@@ -151,6 +151,34 @@ func (e *EngineInstance) SetSyncAuthToken(jwt string) {
 	w.SetSyncAuthToken(jwt)
 }
 
+// PauseSyncForAuth pauses background sync and clears any stale online token
+// until a fresh Cloud JWT is supplied (e.g. via POST /api/auth/reauth).
+func (e *EngineInstance) PauseSyncForAuth(reason string) {
+	if e == nil || !e.IsRunning() {
+		return
+	}
+	w := getOrCreateSyncWorker(e)
+	if w == nil {
+		return
+	}
+	w.pauseForAuth(reason)
+}
+
+func (w *MobileSyncWorker) pauseForAuth(reason string) {
+	if w == nil {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.pausedForAuth = true
+	w.authToken = ""
+	if trimmed := strings.TrimSpace(reason); trimmed != "" {
+		w.lastError = trimmed
+	} else if w.lastError == "" {
+		w.lastError = "authentication required before cloud sync"
+	}
+}
+
 // SetSyncAuthToken updates the worker's in-memory Cloud JWT, clears
 // paused_for_auth when a fresh non-offline JWT is provided, and triggers an
 // async outbox drain.
@@ -301,8 +329,18 @@ func (e *EngineInstance) handleSyncNow(c *gin.Context) {
 	)
 
 	bearerToken := extractBearerToken(c.GetHeader("Authorization"))
+	if bearerToken != "" && isOfflineJWT(bearerToken) {
+		w.pauseForAuth("offline JWT cannot authenticate cloud sync; online reauth required")
+		status := w.Status(c.Request.Context())
+		c.JSON(http.StatusUnauthorized, apiResponse{
+			Code:    http.StatusUnauthorized,
+			Message: "SYNC_UNAUTHENTICATED",
+			Data:    status,
+		})
+		return
+	}
 	freshTokenProvided := false
-	if bearerToken != "" && isWellFormedJWT(bearerToken) && !isOfflineJWT(bearerToken) {
+	if bearerToken != "" && isWellFormedJWT(bearerToken) {
 		freshTokenProvided = w.setAuthToken(bearerToken)
 	}
 
