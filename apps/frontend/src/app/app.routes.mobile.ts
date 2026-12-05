@@ -8,6 +8,61 @@ const MOBILE_AUTH_ROUTES: Routes = [
   },
 ];
 
+const MOBILE_SHELL_ROUTES: Routes = [
+  {
+    path: 'mobile',
+    children: [
+      {
+        path: 'clone',
+        loadComponent: () =>
+          import(
+            './shells/mobile/components/mobile-clone-progress/mobile-clone-progress.component'
+          ).then((m) => m.MobileCloneProgressComponent),
+      },
+      {
+        path: 'retail',
+        pathMatch: 'full',
+        redirectTo: '/dashboard/pos',
+      },
+      {
+        path: 'restaurant',
+        pathMatch: 'full',
+        redirectTo: '/dashboard/restaurant-tables',
+      },
+      {
+        path: 'kds',
+        pathMatch: 'full',
+        redirectTo: '/dashboard/kitchen-orders',
+      },
+      {
+        path: 'sessions',
+        pathMatch: 'full',
+        redirectTo: '/dashboard/sessions/active',
+      },
+      {
+        path: 'sessions/history',
+        pathMatch: 'full',
+        redirectTo: '/dashboard/sessions/history',
+      },
+      {
+        path: 'stock-counts',
+        pathMatch: 'full',
+        redirectTo: '/backoffice/inventory/counts/list',
+      },
+      {
+        path: 'stock-counts/new',
+        pathMatch: 'full',
+        redirectTo: '/backoffice/inventory/counts/new',
+      },
+      {
+        path: '',
+        pathMatch: 'full',
+        redirectTo: 'clone',
+      },
+    ],
+  },
+];
+
 const MOBILE_PUBLIC_ROUTES: Routes = [
   {
     path: 'public/quotation/:id',
@@ -41,6 +96,7 @@ const MOBILE_PUBLIC_ROUTES: Routes = [
 
 export const MOBILE_ROUTES: Routes = [
   ...MOBILE_AUTH_ROUTES,
+  ...MOBILE_SHELL_ROUTES,
   ...MOBILE_PUBLIC_ROUTES,
   {
     path: 'dashboard',

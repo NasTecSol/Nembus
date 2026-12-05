@@ -27,6 +27,9 @@ const shutdownTimeout = 5 * time.Second
 // route registrations to inspect config, DB, and router without global leakage.
 type EngineInstance struct {
 	mu         sync.RWMutex
+	ctx        context.Context
+	cancel     context.CancelFunc
+	wg         sync.WaitGroup
 	dbPath     string
 	cloudURL   string
 	grpcAddr   string
@@ -175,7 +178,11 @@ func StartEngineInstance(dbPath, cloudURL, grpcAddr, localToken string) (*Engine
 		return nil, errors.New("mobile engine: failed to resolve bound ephemeral port")
 	}
 
+	ctx, cancel := context.WithCancel(context.Background())
+
 	inst := &EngineInstance{
+		ctx:        ctx,
+		cancel:     cancel,
 		dbPath:     cleanDBPath,
 		cloudURL:   cleanCloudURL,
 		grpcAddr:   cleanGRPCAddr,
@@ -218,18 +225,24 @@ func (e *EngineInstance) Stop() error {
 	ln := e.listener
 	db := e.db
 	done := e.serveDone
+	cancel := e.cancel
 	e.running = false
 	e.port = 0
 	e.httpServer = nil
 	e.listener = nil
 	e.db = nil
+	e.cancel = nil
 	e.mu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
 
 	var errs []error
 
 	if srv != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-		defer cancel()
+		ctx, shutdownCancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer shutdownCancel()
 		if err := srv.Shutdown(ctx); err != nil {
 			errs = append(errs, fmt.Errorf("mobile engine: http shutdown: %w", err))
 			_ = srv.Close()
@@ -246,11 +259,15 @@ func (e *EngineInstance) Stop() error {
 		}
 	}
 
+	e.wg.Wait()
+
 	if db != nil {
 		if err := db.Close(); err != nil {
 			errs = append(errs, fmt.Errorf("mobile engine: close sqlite: %w", err))
 		}
 	}
+
+	cleanupCloneState(e)
 
 	return errors.Join(errs...)
 }
@@ -324,6 +341,19 @@ func (e *EngineInstance) ginRouter() *gin.Engine {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	return e.router
+}
+
+func (e *EngineInstance) baseContext() context.Context {
+	if e == nil {
+		return context.Background()
+	}
+	e.mu.RLock()
+	ctx := e.ctx
+	e.mu.RUnlock()
+	if ctx == nil {
+		return context.Background()
+	}
+	return ctx
 }
 
 func (e *EngineInstance) token() string {

@@ -1,4 +1,4 @@
-import { Component, Inject, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, Inject, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Subject } from 'rxjs';
@@ -11,6 +11,7 @@ import { DeviceConfigService } from '../../core/services/device-config.service';
 import { MobileEngineService } from '../../core/services/mobile-engine.service';
 import { UiThemeService } from '../../core/services/ui-theme.service';
 import { PrinterErrorModalComponent } from '../../shared/printer-error-modal/printer-error-modal.component';
+import { MobileReauthModalComponent } from './components/mobile-reauth-modal/mobile-reauth-modal.component';
 
 export interface MobileNavItem {
   id: 'retail' | 'restaurant' | 'kds' | 'stock' | 'more';
@@ -29,6 +30,7 @@ export interface MobileNavItem {
     RouterLink,
     RouterLinkActive,
     PrinterErrorModalComponent,
+    MobileReauthModalComponent,
   ],
   templateUrl: './mobile-app.component.html',
   styleUrls: ['./mobile-app.component.scss'],
@@ -38,7 +40,7 @@ export class MobileAppComponent implements OnInit, OnDestroy {
     { id: 'retail', label: 'Retail', route: '/dashboard/pos', icon: 'retail' },
     { id: 'restaurant', label: 'Restaurant', route: '/dashboard/restaurant-tables', icon: 'restaurant' },
     { id: 'kds', label: 'KDS', route: '/dashboard/kitchen-orders', icon: 'kds' },
-    { id: 'stock', label: 'Stock', route: '/backoffice/products', icon: 'stock' },
+    { id: 'stock', label: 'Stock', route: '/backoffice/inventory/counts/list', icon: 'stock' },
     { id: 'more', label: 'More', route: '/dashboard', icon: 'more', exact: true },
   ];
 
@@ -51,6 +53,7 @@ export class MobileAppComponent implements OnInit, OnDestroy {
     }
     return !(
       url.startsWith('/auth') ||
+      url.startsWith('/mobile/clone') ||
       url.startsWith('/customer-display') ||
       url.startsWith('/order-receipt') ||
       url.startsWith('/public/')
@@ -58,6 +61,7 @@ export class MobileAppComponent implements OnInit, OnDestroy {
   });
 
   readonly mobileEngine = inject(MobileEngineService);
+  readonly reauthModal = viewChild(MobileReauthModalComponent);
   readonly isOnline = this.mobileEngine.isOnline;
   readonly isEngineReady = this.mobileEngine.isReady;
   readonly requiresOnlineReauth = this.mobileEngine.requiresOnlineReauth;
@@ -111,7 +115,7 @@ export class MobileAppComponent implements OnInit, OnDestroy {
       } else {
         this.authService.logout();
         this.cashierSessionService.clearSession();
-        if (!currentPath.startsWith('/auth')) {
+        if (!currentPath.startsWith('/auth') && !currentPath.startsWith('/mobile/clone')) {
           await this.router.navigate(['/auth/login']);
         }
       }
@@ -134,6 +138,12 @@ export class MobileAppComponent implements OnInit, OnDestroy {
   }
 
   goToReauth(): void {
+    const modal = this.reauthModal();
+    if (modal) {
+      this.mobileEngine.markRequiresOnlineReauth(true);
+      modal.open();
+      return;
+    }
     this.mobileEngine.markRequiresOnlineReauth(false);
     void this.router.navigate(['/auth/login']);
   }

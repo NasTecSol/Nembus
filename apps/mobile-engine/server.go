@@ -47,8 +47,11 @@ func newMobileRouter(inst *EngineInstance) *gin.Engine {
 
 	router.GET("/health", inst.handleHealth)
 
-	// Placeholder /api group ready for M2/M3 domain and sync route registration.
-	_ = router.Group("/api")
+	api := router.Group("/api")
+	inst.registerAuthRoutes(api)
+	inst.registerTier1Routes(api)
+	inst.registerCloneRoutes(api)
+	inst.registerProxyRoutes(router, api)
 
 	return router
 }
