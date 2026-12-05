@@ -12,6 +12,7 @@ import { MobileEngineService } from '../../core/services/mobile-engine.service';
 import { UiThemeService } from '../../core/services/ui-theme.service';
 import { PrinterErrorModalComponent } from '../../shared/printer-error-modal/printer-error-modal.component';
 import { MobileReauthModalComponent } from './components/mobile-reauth-modal/mobile-reauth-modal.component';
+import { MobileSyncDrawerComponent } from './components/mobile-sync-drawer/mobile-sync-drawer.component';
 
 export interface MobileNavItem {
   id: 'retail' | 'restaurant' | 'kds' | 'stock' | 'more';
@@ -31,6 +32,7 @@ export interface MobileNavItem {
     RouterLinkActive,
     PrinterErrorModalComponent,
     MobileReauthModalComponent,
+    MobileSyncDrawerComponent,
   ],
   templateUrl: './mobile-app.component.html',
   styleUrls: ['./mobile-app.component.scss'],

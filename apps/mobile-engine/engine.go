@@ -259,6 +259,7 @@ func (e *EngineInstance) Stop() error {
 		}
 	}
 
+	cleanupSyncWorker(e)
 	e.wg.Wait()
 
 	if db != nil {

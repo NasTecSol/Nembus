@@ -66,6 +66,9 @@ func (e *EngineInstance) handleAuthLogin(c *gin.Context) {
 				if db := e.dbConn(); db != nil {
 					_ = e.cacheOnlineLoginUser(c.Request.Context(), db, req, respBody)
 				}
+				if tok := extractTokenFromAuthResponse(respBody); tok != "" {
+					e.SetSyncAuthToken(tok)
+				}
 				writeSanitizedUpstreamResponse(c, statusCode, contentType, respBody)
 				return
 			}
@@ -107,6 +110,9 @@ func (e *EngineInstance) handleAuthReauth(c *gin.Context) {
 	if statusCode >= 200 && statusCode < 300 {
 		if db := e.dbConn(); db != nil {
 			_ = e.cacheOnlineLoginUser(c.Request.Context(), db, req, respBody)
+		}
+		if tok := extractTokenFromAuthResponse(respBody); tok != "" {
+			e.SetSyncAuthToken(tok)
 		}
 	}
 	writeSanitizedUpstreamResponse(c, statusCode, contentType, respBody)
@@ -612,6 +618,27 @@ func VerifyLocalOfflineJWT(db *sql.DB, tokenStr string) (map[string]interface{},
 	}
 
 	return claims, nil
+}
+
+func extractTokenFromAuthResponse(respBody []byte) string {
+	var root map[string]interface{}
+	if err := json.Unmarshal(respBody, &root); err != nil {
+		return ""
+	}
+	if dataMap, ok := root["data"].(map[string]interface{}); ok {
+		if tok := firstNonEmpty(
+			stringVal(dataMap["token"]),
+			stringVal(dataMap["access_token"]),
+			stringVal(dataMap["jwt"]),
+		); tok != "" {
+			return tok
+		}
+	}
+	return firstNonEmpty(
+		stringVal(root["token"]),
+		stringVal(root["access_token"]),
+		stringVal(root["jwt"]),
+	)
 }
 
 func extractUserProfileFromCloudResponse(respBody []byte) map[string]interface{} {

@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { APP_CAPABILITIES, createAppCapabilities } from '../../../../core/config/app-capabilities';
 import { MobileEngineService } from '../../../../core/services/mobile-engine.service';
+import { MobileSyncService } from '../../../../core/services/mobile-sync.service';
 import { MobileReauthModalComponent } from './mobile-reauth-modal.component';
 
 describe('MobileReauthModalComponent', () => {
@@ -60,11 +61,13 @@ describe('MobileReauthModalComponent', () => {
     expect(mobileEngine.requiresOnlineReauth()).toBeTrue();
   });
 
-  it('posts credentials to /api/auth/reauth, saves refreshed JWT via mobileEngine.setJwt, and clears requiresOnlineReauth', async () => {
+  it('posts credentials to /api/auth/reauth, saves refreshed JWT via mobileEngine.setJwt, clears requiresOnlineReauth, and triggers syncNow', async () => {
     mobileEngine.markRequiresOnlineReauth(true);
     fixture.detectChanges();
 
+    const mobileSync = TestBed.inject(MobileSyncService);
     const setJwtSpy = spyOn(mobileEngine, 'setJwt').and.callThrough();
+    const syncNowSpy = spyOn(mobileSync, 'syncNow').and.callThrough();
 
     component.form.setValue({
       username: 'cashier@nembus.sa',
@@ -90,7 +93,20 @@ describe('MobileReauthModalComponent', () => {
     await submitPromise;
     fixture.detectChanges();
 
+    const syncReq = httpMock.expectOne('/api/mobile/sync/now');
+    expect(syncReq.request.method).toBe('POST');
+    syncReq.flush({
+      pending_count: 0,
+      synced_count: 5,
+      failed_count: 0,
+      is_syncing: false,
+      paused_for_auth: false,
+      last_sync_at: '2026-12-05T10:40:00Z',
+      last_error: null,
+    });
+
     expect(setJwtSpy).toHaveBeenCalledWith('refreshed-cloud-jwt-999');
+    expect(syncNowSpy).toHaveBeenCalledTimes(1);
     expect(mobileEngine.getCachedJwt()).toBe('refreshed-cloud-jwt-999');
     expect(localStorage.getItem('token')).toBeNull();
     expect(mobileEngine.requiresOnlineReauth()).toBeFalse();

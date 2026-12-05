@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -22,9 +23,12 @@ import (
 	"github.com/NasTecSol/nembus-core/grpc/syncpb"
 	"github.com/google/uuid"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -121,6 +125,47 @@ func grpcTransportCredentials(target string) credentials.TransportCredentials {
 	return credentials.NewTLS(&tls.Config{
 		MinVersion: tls.VersionTLS12,
 	})
+}
+
+// IsUnauthenticatedError reports whether err represents a gRPC Unauthenticated
+// (or HTTP 401 / expired token) authentication rejection from upstream Cloud.
+func IsUnauthenticatedError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if status.Code(err) == codes.Unauthenticated {
+		return true
+	}
+	lower := strings.ToLower(err.Error())
+	return strings.Contains(lower, "unauthenticated") ||
+		strings.Contains(lower, "http 401") ||
+		strings.Contains(lower, "status 401") ||
+		strings.Contains(lower, "code = unauthenticated")
+}
+
+// outgoingSyncContext attaches Bearer JWT, terminal sync token, device, store,
+// and tenant metadata to outgoing gRPC sync streams.
+func (s *SyncService) outgoingSyncContext(parent context.Context, deviceID string) context.Context {
+	pairs := make([]string, 0, 10)
+	if token := strings.TrimSpace(s.authToken); token != "" {
+		pairs = append(pairs,
+			"authorization", "Bearer "+token,
+			syncpb.SyncTokenMetadataKey, token,
+		)
+	}
+	if trimmedDevice := strings.TrimSpace(deviceID); trimmedDevice != "" {
+		pairs = append(pairs, syncpb.SyncDeviceIDMetadataKey, trimmedDevice)
+	}
+	if s.storeID > 0 {
+		pairs = append(pairs, syncpb.SyncStoreIDMetadataKey, strconv.Itoa(int(s.storeID)))
+	}
+	if slug := strings.TrimSpace(s.tenantSlug); slug != "" {
+		pairs = append(pairs, "x-tenant-slug", slug)
+	}
+	if len(pairs) == 0 {
+		return parent
+	}
+	return metadata.NewOutgoingContext(parent, metadata.Pairs(pairs...))
 }
 
 func dialGRPCWithTimeout(ctx context.Context, target string, timeout time.Duration) (*grpc.ClientConn, error) {
@@ -1093,38 +1138,58 @@ func (s *SyncService) DrainOutboxGRPC() map[string]interface{} {
 		return items[i].ID < items[j].ID
 	})
 
+	if strings.TrimSpace(s.grpcAddr) == "" {
+		return map[string]interface{}{
+			"success":         false,
+			"pushed_count":    0,
+			"unauthenticated": false,
+			"errors":          []string{"gRPC sync address is not configured"},
+		}
+	}
+
 	conn, err := dialGRPCWithTimeout(s.ctx, s.grpcAddr, 15*time.Second)
 	if err != nil {
 		log.Printf("[gRPC OUTBOX SYNC] Connection failed to %s: %v", s.grpcAddr, err)
 		s.recordOutboxFailure(items, err.Error())
 		return map[string]interface{}{
-			"success":      false,
-			"pushed_count": 0,
-			"errors":       []string{fmt.Sprintf("gRPC connection failed to %s: %v", s.grpcAddr, err)},
+			"success":         false,
+			"pushed_count":    0,
+			"unauthenticated": false,
+			"errors":          []string{fmt.Sprintf("gRPC connection failed to %s: %v", s.grpcAddr, err)},
 		}
 	}
 	defer conn.Close()
 
-	pushCtx, pushCancel := context.WithTimeout(s.ctx, 90*time.Second)
+	deviceID := s.resolveDeviceID()
+	deviceSeed := s.getOrCreateDeviceSeed()
+
+	pushCtx, pushCancel := context.WithTimeout(s.outgoingSyncContext(s.ctx, deviceID), 90*time.Second)
 	defer pushCancel()
 
 	client := syncpb.NewSyncServiceClient(conn)
 	stream, err := client.StreamPush(pushCtx)
 	if err != nil {
 		log.Printf("[gRPC OUTBOX SYNC] StreamPush initialization error: %v", err)
+		if IsUnauthenticatedError(err) {
+			return map[string]interface{}{
+				"success":         false,
+				"pushed_count":    0,
+				"unauthenticated": true,
+				"errors":          []string{err.Error()},
+			}
+		}
 		s.recordOutboxFailure(items, err.Error())
 		return map[string]interface{}{
-			"success":      false,
-			"pushed_count": 0,
-			"errors":       []string{fmt.Sprintf("StreamPush init error: %v", err)},
+			"success":         false,
+			"pushed_count":    0,
+			"unauthenticated": false,
+			"errors":          []string{fmt.Sprintf("StreamPush init error: %v", err)},
 		}
 	}
 
-	deviceID := s.resolveDeviceID()
-	deviceSeed := s.getOrCreateDeviceSeed()
-
 	var syncedIDs []int64
 	var pushErrors []string
+	unauthenticated := false
 
 	for _, item := range items {
 		payloadBytes, entityKey, normErr := s.normalizeOutboxPayload(item)
@@ -1182,6 +1247,16 @@ func (s *SyncService) DrainOutboxGRPC() map[string]interface{} {
 		}
 
 		if err := stream.Send(event); err != nil {
+			if errors.Is(err, io.EOF) {
+				if _, recvErr := stream.Recv(); recvErr != nil {
+					err = recvErr
+				}
+			}
+			if IsUnauthenticatedError(err) {
+				unauthenticated = true
+				pushErrors = append(pushErrors, err.Error())
+				break
+			}
 			errMsg := fmt.Sprintf("Send error for item %d (%s): %v", item.ID, item.EntityType, err)
 			log.Printf("[gRPC OUTBOX SYNC] %s", errMsg)
 			s.recordOutboxFailure([]OutboxItem{item}, errMsg)
@@ -1191,6 +1266,11 @@ func (s *SyncService) DrainOutboxGRPC() map[string]interface{} {
 
 		ack, err := stream.Recv()
 		if err != nil {
+			if IsUnauthenticatedError(err) {
+				unauthenticated = true
+				pushErrors = append(pushErrors, err.Error())
+				break
+			}
 			errMsg := fmt.Sprintf("Recv error for item %d (%s): %v", item.ID, item.EntityType, err)
 			log.Printf("[gRPC OUTBOX SYNC] %s", errMsg)
 			s.recordOutboxFailure([]OutboxItem{item}, errMsg)
@@ -1206,6 +1286,15 @@ func (s *SyncService) DrainOutboxGRPC() map[string]interface{} {
 				WHERE id = ?;
 			`, item.ID)
 		} else {
+			if !ack.Success && IsUnauthenticatedError(errors.New(ack.ErrorMessage)) {
+				unauthenticated = true
+				errMsg := strings.TrimSpace(ack.ErrorMessage)
+				if errMsg == "" {
+					errMsg = "upstream gRPC authentication failed"
+				}
+				pushErrors = append(pushErrors, errMsg)
+				break
+			}
 			errMsg := fmt.Sprintf("Server rejected item %d (%s): %s", item.ID, item.EntityType, ack.ErrorMessage)
 			log.Printf("[gRPC OUTBOX SYNC] %s", errMsg)
 			s.recordOutboxFailure([]OutboxItem{item}, errMsg)
@@ -1215,13 +1304,14 @@ func (s *SyncService) DrainOutboxGRPC() map[string]interface{} {
 
 	_ = stream.CloseSend()
 
-	log.Printf("[gRPC OUTBOX SYNC] Pushed %d/%d items upstream to Cloud via gRPC stream (errors=%d)", len(syncedIDs), len(items), len(pushErrors))
+	log.Printf("[gRPC OUTBOX SYNC] Pushed %d/%d items upstream to Cloud via gRPC stream (errors=%d, unauthenticated=%v)", len(syncedIDs), len(items), len(pushErrors), unauthenticated)
 
 	return map[string]interface{}{
-		"success":      len(pushErrors) == 0,
-		"pushed_count": len(syncedIDs),
-		"failed_count": len(pushErrors),
-		"errors":       pushErrors,
+		"success":         len(pushErrors) == 0,
+		"pushed_count":    len(syncedIDs),
+		"failed_count":    len(pushErrors),
+		"unauthenticated": unauthenticated,
+		"errors":          pushErrors,
 	}
 }
 
@@ -1239,6 +1329,23 @@ func (s *SyncService) recordOutboxFailure(items []OutboxItem, errMsg string) {
 
 // FetchDeltaGRPC pulls updated entities from Cloud via gRPC StreamPull using sync watermarks.
 func (s *SyncService) FetchDeltaGRPC() map[string]interface{} {
+	if s.db == nil {
+		return map[string]interface{}{
+			"success":         false,
+			"pulled_count":    0,
+			"unauthenticated": false,
+			"errors":          []string{"Database connection is not initialized"},
+		}
+	}
+	if strings.TrimSpace(s.grpcAddr) == "" {
+		return map[string]interface{}{
+			"success":         false,
+			"pulled_count":    0,
+			"unauthenticated": false,
+			"errors":          []string{"gRPC sync address is not configured"},
+		}
+	}
+
 	var lastSyncAtStr sql.NullString
 	_ = s.db.QueryRowContext(s.ctx, `
 		SELECT last_zatca_sync_at FROM local_device_config LIMIT 1;
@@ -1256,14 +1363,15 @@ func (s *SyncService) FetchDeltaGRPC() map[string]interface{} {
 	conn, err := dialGRPCWithTimeout(s.ctx, s.grpcAddr, 15*time.Second)
 	if err != nil {
 		return map[string]interface{}{
-			"success":      false,
-			"pulled_count": 0,
-			"errors":       []string{fmt.Sprintf("gRPC connection failed to %s: %v", s.grpcAddr, err)},
+			"success":         false,
+			"pulled_count":    0,
+			"unauthenticated": false,
+			"errors":          []string{fmt.Sprintf("gRPC connection failed to %s: %v", s.grpcAddr, err)},
 		}
 	}
 	defer conn.Close()
 
-	pullCtx, pullCancel := context.WithTimeout(s.ctx, 60*time.Second)
+	pullCtx, pullCancel := context.WithTimeout(s.outgoingSyncContext(s.ctx, s.resolveDeviceID()), 60*time.Second)
 	defer pullCancel()
 
 	client := syncpb.NewSyncServiceClient(conn)
@@ -1282,16 +1390,27 @@ func (s *SyncService) FetchDeltaGRPC() map[string]interface{} {
 
 	stream, err := client.StreamPull(pullCtx, req)
 	if err != nil {
+		if status.Code(err) == codes.Unimplemented {
+			return map[string]interface{}{
+				"success":         true,
+				"pulled_count":    0,
+				"unimplemented":   true,
+				"unauthenticated": false,
+				"errors":          []string{},
+			}
+		}
 		log.Printf("[gRPC DELTA SYNC] StreamPull request error: %v", err)
 		return map[string]interface{}{
-			"success":      false,
-			"pulled_count": 0,
-			"errors":       []string{fmt.Sprintf("StreamPull request error: %v", err)},
+			"success":         false,
+			"pulled_count":    0,
+			"unauthenticated": IsUnauthenticatedError(err),
+			"errors":          []string{fmt.Sprintf("StreamPull request error: %v", err)},
 		}
 	}
 
 	pulledCount := 0
 	var pullErrors []string
+	unauthenticated := false
 
 	for {
 		event, err := stream.Recv()
@@ -1299,6 +1418,18 @@ func (s *SyncService) FetchDeltaGRPC() map[string]interface{} {
 			break
 		}
 		if err != nil {
+			if status.Code(err) == codes.Unimplemented {
+				return map[string]interface{}{
+					"success":         true,
+					"pulled_count":    pulledCount,
+					"unimplemented":   true,
+					"unauthenticated": false,
+					"errors":          []string{},
+				}
+			}
+			if IsUnauthenticatedError(err) {
+				unauthenticated = true
+			}
 			pullErrors = append(pullErrors, fmt.Sprintf("Error receiving delta stream: %v", err))
 			break
 		}
@@ -1327,9 +1458,10 @@ func (s *SyncService) FetchDeltaGRPC() map[string]interface{} {
 	}
 
 	return map[string]interface{}{
-		"success":      pulledCount > 0 || len(pullErrors) == 0,
-		"pulled_count": pulledCount,
-		"errors":       pullErrors,
+		"success":         !unauthenticated && (pulledCount > 0 || len(pullErrors) == 0),
+		"pulled_count":    pulledCount,
+		"unauthenticated": unauthenticated,
+		"errors":          pullErrors,
 	}
 }
 

@@ -4,6 +4,7 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { MobileEngineService } from '../../../../core/services/mobile-engine.service';
+import { MobileSyncService } from '../../../../core/services/mobile-sync.service';
 
 interface ReauthResponsePayload {
   token?: string;
@@ -26,6 +27,7 @@ interface ReauthResponsePayload {
 export class MobileReauthModalComponent {
   private readonly fb = inject(FormBuilder);
   private readonly http = inject(HttpClient);
+  private readonly mobileSync = inject(MobileSyncService, { optional: true });
   readonly mobileEngine = inject(MobileEngineService);
 
   readonly isSubmitting = signal<boolean>(false);
@@ -94,6 +96,7 @@ export class MobileReauthModalComponent {
       }
 
       await this.mobileEngine.setJwt(token);
+      void this.mobileSync?.syncNow();
 
       this.form.controls.password.reset('');
       this.minimized.set(false);

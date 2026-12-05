@@ -50,6 +50,9 @@ func newMobileRouter(inst *EngineInstance) *gin.Engine {
 	api := router.Group("/api")
 	inst.registerAuthRoutes(api)
 	inst.registerTier1Routes(api)
+	inst.registerRestaurantRoutes(api)
+	inst.registerPrintingRoutes(api)
+	inst.registerSyncRoutes(api)
 	inst.registerCloneRoutes(api)
 	inst.registerProxyRoutes(router, api)
 
