@@ -11,6 +11,8 @@ export function CheckForUpdates():Promise<updater.UpdateInfo>;
 
 export function CloneTenant(arg1:string):Promise<string>;
 
+export function CloneTenantWithOptions(arg1:string,arg2:boolean):Promise<string>;
+
 export function CreateInitialAdmin(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string):Promise<string>;
 
 export function CreateInitialOrganization(arg1:string,arg2:string):Promise<string>;

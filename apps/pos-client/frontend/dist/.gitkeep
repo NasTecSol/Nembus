@@ -1,2 +1,1 @@
-# Keeps apps/pos-client/frontend/dist present so Go //go:embed all:frontend/dist compiles on clean checkouts.
-# Built POS frontend assets are written here by `npm run build:pos` in apps/frontend/ and are gitignored.
+# Keeps dist dir tracked for Go go:embed

@@ -1065,21 +1065,35 @@ func calcPosTotalPages(totalCount int64, limit int32) int32 {
 }
 
 // ListTodaysTransactions returns POS transactions for a store with pagination.
-func (uc *PosUseCase) ListTodaysTransactions(ctx context.Context, storeID int32, page, limit int32) *repository.Response {
+func (uc *PosUseCase) ListTodaysTransactions(ctx context.Context, storeID int32, page, limit int32, fromDate, toDate *time.Time) *repository.Response {
 	if uc.repo == nil {
 		return utils.NewResponse(utils.CodeError, "repository not set", nil)
 	}
 	p, l, offset := calcPosPagination(page, limit)
 
-	totalCount, err := uc.repo.CountTodaysPosTransactions(ctx, storeID)
+	var fromDateParam, toDateParam pgtype.Timestamp
+	if fromDate != nil {
+		fromDateParam = pgtype.Timestamp{Time: *fromDate, Valid: true}
+	}
+	if toDate != nil {
+		toDateParam = pgtype.Timestamp{Time: *toDate, Valid: true}
+	}
+
+	totalCount, err := uc.repo.CountTodaysPosTransactions(ctx, repository.CountTodaysPosTransactionsParams{
+		StoreID:  storeID,
+		FromDate: fromDateParam,
+		ToDate:   toDateParam,
+	})
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, err.Error(), nil)
 	}
 
 	rows, err := uc.repo.ListTodaysPosTransactions(ctx, repository.ListTodaysPosTransactionsParams{
-		StoreID: storeID,
-		Limit:   l,
-		Offset:  offset,
+		StoreID:  storeID,
+		FromDate: fromDateParam,
+		ToDate:   toDateParam,
+		Limit:    l,
+		Offset:   offset,
 	})
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, err.Error(), nil)
