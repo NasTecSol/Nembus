@@ -1,6 +1,6 @@
 import { AppEnvironment } from './environment.model';
 
-const isLocalDev = false;
+const isLocalDev = true;
 
 export const environment: AppEnvironment = {
   production: false,

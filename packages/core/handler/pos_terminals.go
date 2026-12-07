@@ -270,6 +270,41 @@ func (h *PosTerminalsHandler) ListActivePOSTerminalsByStore(c *gin.Context) {
 	c.JSON(resp.StatusCode, resp)
 }
 
+// GetPOSTerminalsByCashier handles GET /api/pos/stores/:store_id/terminals/cashier/:cashier_id
+// @Summary      Get POS terminals assigned to a cashier
+// @Description  Returns terminals in a store whose assigned_cashier_ids metadata contains the cashier ID
+// @Tags         pos-terminals
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        store_id   path  int  true  "Store ID"
+// @Param        cashier_id path  int  true  "Cashier ID"
+// @Success      200        {object} SuccessResponse
+// @Failure      400        {object} ErrorResponse
+// @Failure      404        {object} ErrorResponse
+// @Router       /api/pos/stores/{store_id}/terminals/cashier/{cashier_id} [get]
+func (h *PosTerminalsHandler) GetPOSTerminalsByCashier(c *gin.Context) {
+	repo := h.getRepositoryFromContext(c)
+	if repo == nil {
+		return
+	}
+	h.useCase.SetRepository(repo)
+
+	storeID, err := strconv.ParseInt(c.Param("store_id"), 10, 32)
+	if err != nil || storeID <= 0 {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid store_id", nil))
+		return
+	}
+	cashierID, err := strconv.ParseInt(c.Param("cashier_id"), 10, 32)
+	if err != nil || cashierID <= 0 {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid cashier_id", nil))
+		return
+	}
+
+	resp := h.useCase.GetPOSTerminalsByCashier(c.Request.Context(), int32(storeID), int32(cashierID))
+	c.JSON(resp.StatusCode, resp)
+}
+
 // UpdatePOSTerminal handles PUT /api/pos/terminals/:id
 // @Summary      Update POS terminal
 // @Description  Updates an existing POS terminal
