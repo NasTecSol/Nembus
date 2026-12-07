@@ -33,6 +33,38 @@ const (
 // LAN IPs (RFC 1918 / RFC 4193 ULA).
 var allowLoopbackPrinterForTest bool
 
+func isFiniteNonNeg(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0
+}
+
+func isFinitePos(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0) && v > 0
+}
+
+func round2(v float64) float64 {
+	return math.Round(v*100) / 100
+}
+
+func nowRFC3339() string {
+	return time.Now().UTC().Format(time.RFC3339)
+}
+
+func respondOK(c *gin.Context, data interface{}) {
+	c.JSON(http.StatusOK, apiResponse{
+		Code:    http.StatusOK,
+		Message: "OK",
+		Data:    data,
+	})
+}
+
+func respondErr(c *gin.Context, status int, msg string) {
+	c.JSON(status, apiResponse{
+		Code:    status,
+		Message: msg,
+		Data:    nil,
+	})
+}
+
 // registerPrintingRoutes registers mobile ESC/POS receipt generation (for
 // Capacitor Bluetooth streaming) and direct TCP LAN thermal printing routes.
 func (e *EngineInstance) registerPrintingRoutes(api *gin.RouterGroup) {

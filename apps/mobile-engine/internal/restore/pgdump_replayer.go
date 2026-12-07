@@ -130,6 +130,10 @@ func ReplayPlainDump(ctx context.Context, pool *pgxpool.Pool, r io.Reader) (*Sta
 		}
 	}
 
+	// Restore default search_path because pg_dump sets search_path to '' at the
+	// top of plain dumps and single-connection PGlite pools reuse this session.
+	_, _ = conn.Exec(ctx, `SET search_path TO public;`)
+
 	return stats, nil
 }
 
@@ -313,6 +317,8 @@ func shouldSkipStatement(stmt string) bool {
 	case strings.HasPrefix(upper, "COMMENT ON EXTENSION "):
 		return true
 	case strings.HasPrefix(upper, "CREATE EXTENSION "):
+		return true
+	case upper == "CREATE SCHEMA PUBLIC;" || upper == `CREATE SCHEMA "PUBLIC";`:
 		return true
 	case strings.HasPrefix(upper, "\\"):
 		return true

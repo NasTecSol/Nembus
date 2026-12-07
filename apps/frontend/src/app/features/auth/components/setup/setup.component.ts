@@ -241,6 +241,30 @@ export class SetupComponent implements OnInit, OnDestroy {
 
             if (wailsApp?.FetchCloudTenants) {
                 result = await wailsApp.FetchCloudTenants(query);
+            } else if (this.isMobileMode) {
+                // Follow the exact pos-client cloud lookup flow via the local mobile engine proxy:
+                // 1. Direct slug lookup (GET ${cloudURL}/api/tenants/:slug with x-tenant-id: masterdb)
+                // 2. Fallback to active tenants list filtered by slug or name.
+                try {
+                    const directResp = await firstValueFrom(
+                        this.http.get<any>(`/api/mobile/cloud/tenants/${encodeURIComponent(query)}`)
+                    );
+                    result = directResp?.data ?? directResp;
+                } catch {
+                    const activeResp = await firstValueFrom(
+                        this.http.get<any>('/api/mobile/cloud/tenants/active')
+                    );
+                    const activeList: any[] = Array.isArray(activeResp?.data)
+                        ? activeResp.data
+                        : Array.isArray(activeResp)
+                            ? activeResp
+                            : [];
+                    const normalizedQuery = query.toLowerCase();
+                    result = activeList.filter((tenant) =>
+                        String(tenant?.tenant_name || '').toLowerCase().includes(normalizedQuery) ||
+                        String(tenant?.slug || '').toLowerCase().includes(normalizedQuery)
+                    );
+                }
             } else {
                 // Browser development uses the same active tenant API as sign-in,
                 // then filters real tenant records locally by name or slug.
@@ -342,20 +366,20 @@ export class SetupComponent implements OnInit, OnDestroy {
                     this.cloneSimInterval = null;
                 }
                 this.clonePhase = 'initializing';
-                this.cloneMessage = 'Verifying embedded local SQLite engine...';
+                this.cloneMessage = 'Verifying embedded local PGlite (PostgreSQL) engine...';
                 this.clonePercent = 8;
 
                 if (this.mobileEngine) {
                     await this.mobileEngine.initialize();
                     const healthy = await this.mobileEngine.ensureHealthy();
                     if (!healthy) {
-                        throw new Error('Local mobile SQLite engine is not responding. Restart the app and try again.');
+                        throw new Error('Local mobile PGlite engine is not responding. Restart the app and try again.');
                     }
                 }
 
                 const m2mToken = this.m2mTokenService.getToken(tenantId) || undefined;
                 this.clonePhase = 'downloading';
-                this.cloneMessage = `Cloning ${this.selectedTenant.tenant_name || tenantId} into local SQLite database...`;
+                this.cloneMessage = `Cloning ${this.selectedTenant.tenant_name || tenantId} into local PGlite database...`;
                 await this.runMobileCloneToCompletion(tenantId, m2mToken);
             } else {
                 // 1. Auto-start database if in Wails
