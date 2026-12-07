@@ -28,15 +28,19 @@ import (
 	biometricsetup "github.com/NasTecSol/nembus-core/biometrics/setup"
 	"github.com/NasTecSol/nembus-core/middleware"
 	"github.com/NasTecSol/nembus-core/middleware/manager"
+	"github.com/NasTecSol/nembus-core/poshttp"
 	"github.com/NasTecSol/nembus-core/repository"
 	"github.com/NasTecSol/nembus-core/telemetry"
 	"github.com/NasTecSol/nembus-core/usecase"
 	corezatca "github.com/NasTecSol/nembus-core/zatca"
 
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -753,6 +757,28 @@ func (a *App) InitializeSync() {
 	}
 }
 
+func buildDesktopRouter(tenantManager *manager.Manager, masterRepo *repository.Queries, cfg *config.Config) *gin.Engine {
+	r := poshttp.NewEngine(tenantManager, masterRepo, poshttp.Config{
+		Env:           cfg.Env,
+		ServiceName:   "nembus-pos-client",
+		CloudURL:      cfg.CloudURL,
+		ZatcaEnv:      cfg.ZatcaEnv,
+		ZatcaBaseURL:  cfg.ZatcaBaseURL,
+		ZatcaOrgVATID: cfg.ZatcaOrgVATID,
+		ZatcaRecoverFunc: func(ctx context.Context, repo *repository.Queries, cloudURL, tenant, serial string, orgID int32) error {
+			err := sync.RecoverZatcaDevice(ctx, repo, cloudURL, tenant, serial, orgID)
+			if errors.Is(err, sync.ErrZatcaBackupMissing) {
+				return nil
+			}
+			return err
+		},
+		EnableBiometrics:    true,
+		EnablePublicTenants: true,
+	})
+	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	return r
+}
+
 func (a *App) runBackend(masterPool *pgxpool.Pool) {
 	if !a.backendRunning.CompareAndSwap(false, true) {
 		log.Printf("Gin HTTP server already running on port %s, skipping duplicate start", a.cfg.Port)
@@ -762,51 +788,7 @@ func (a *App) runBackend(masterPool *pgxpool.Pool) {
 
 	// reuse the pool
 	a.tenantManager = manager.NewManager(a.masterRepo)
-	tenantManager := a.tenantManager
-
-	// Initialize Use Cases
-	userUC := usecase.NewUserUseCase()
-	orgUC := usecase.NewOrganizationUseCase()
-	authUC := usecase.NewAuthUseCase()
-	moduleUC := usecase.NewModuleUseCase()
-	imageUC := usecase.NewImageUseCase()
-	navigationUC := usecase.NewNavigationUseCase()
-	permissionUC := usecase.NewPermissionUseCase()
-	roleUC := usecase.NewRoleUseCase()
-	menuUC := usecase.NewMenuUseCase()
-	submenuUC := usecase.NewSubmenuUseCase()
-	posUC := usecase.NewPosUseCase()
-	posPaymentUC := usecase.NewPosPaymentUseCase()
-	salesReturnUC := usecase.NewSalesReturnUseCase()
-	posTerminalsUC := usecase.NewPosTerminalsUseCase()
-	storageLocationsUC := usecase.NewStorageLocationsUseCase()
-	tenantUC := usecase.NewTenantUseCase()
-	storesUC := usecase.NewStoreUseCase()
-	cartUC := usecase.NewCartUseCase()
-	orderUC := usecase.NewOrderUseCase()
-	restaurantUC := usecase.NewRestaurantUseCase()
-	customerUC := usecase.NewCustomerUseCase()
-	businessPartnerUC := usecase.NewBusinessPartnerUseCase()
-	bpPriceContractUC := usecase.NewBPPriceContractUseCase()
-	uomUC := usecase.NewUOMUseCase()
-	priceListsUC := usecase.NewPriceListsUseCase()
-	taxCategoriesUC := usecase.NewTaxCategoriesUseCase()
-	cashierSessionUC := usecase.NewCashierSessionUseCase()
-	brandUC := usecase.NewBrandUseCase()
-	cashierUC := usecase.NewCashierUseCase()
-	productBarcodeUC := usecase.NewProductBarcodeUseCase()
-	productPricingUC := usecase.NewProductPricingUseCase()
-	inventoryStockUC := usecase.NewInventoryStockUseCase()
-	productVariantUC := usecase.NewProductVariantUseCase()
-	promotionUC := usecase.NewPromotionUseCase()
-	loyaltyUC := usecase.NewLoyaltyUseCase()
-	productCatalogUC := usecase.NewProductCatalogUseCase()
-	printUC := usecase.NewPrintUseCase()
-	paymentTermsUC := usecase.NewPaymentTermsUseCase()
-	purchaseOrdersUC := usecase.NewPurchaseOrdersUseCase()
-	invoiceUC := usecase.NewInvoiceUseCase()
-
-	r := setupRouter(tenantManager, a.masterRepo, userUC, orgUC, authUC, moduleUC, imageUC, navigationUC, permissionUC, roleUC, menuUC, submenuUC, posUC, posPaymentUC, salesReturnUC, posTerminalsUC, storageLocationsUC, tenantUC, storesUC, cartUC, orderUC, invoiceUC, restaurantUC, customerUC, uomUC, priceListsUC, taxCategoriesUC, cashierSessionUC, brandUC, cashierUC, productBarcodeUC, productPricingUC, inventoryStockUC, productVariantUC, promotionUC, loyaltyUC, productCatalogUC, printUC, businessPartnerUC, bpPriceContractUC, paymentTermsUC, purchaseOrdersUC, a.cfg)
+	r := buildDesktopRouter(a.tenantManager, a.masterRepo, a.cfg)
 	r.Static("/images", "./images")
 
 	log.Printf("Starting Gin HTTP server on port %s (Swagger: http://localhost:%s/swagger/index.html)", a.cfg.Port, a.cfg.Port)
