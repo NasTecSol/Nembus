@@ -163,44 +163,18 @@ export class GoodsReceiptService {
 
   /**
    * Get Goods Receipt Lines / Items
-   * GET /api/goods-receipt-notes/{id}/lines
+   * GET /api/goods-receipt-notes/{id}
    */
   getGoodsReceiptLines(id: number): Observable<any[]> {
-    return this.http.get<any>(`${this.apiUrl}/${id}/lines`).pipe(
+    return this.getGoodsReceiptById(id).pipe(
       map(res => {
-        let items: any[] = [];
-        if (res?.data) {
-          if (Array.isArray(res.data)) {
-            items = res.data;
-          } else if (Array.isArray(res.data.data)) {
-            items = res.data.data;
-          } else if (Array.isArray(res.data.lines)) {
-            items = res.data.lines;
-          } else if (Array.isArray(res.data.items)) {
-            items = res.data.items;
-          }
-        } else if (Array.isArray(res)) {
-          items = res;
-        } else if (Array.isArray(res?.lines)) {
-          items = res.lines;
-        } else if (Array.isArray(res?.items)) {
-          items = res.items;
-        }
-        return items;
+        const data = res?.data || res;
+        if (data?.items && Array.isArray(data.items)) return data.items;
+        if (data?.lines && Array.isArray(data.lines)) return data.lines;
+        if (Array.isArray(data)) return data;
+        return [];
       }),
-      catchError(err => {
-        console.warn(`Lines endpoint failed for GRN #${id}, falling back to single GRN details:`, err);
-        return this.getGoodsReceiptById(id).pipe(
-          map(res => {
-            const data = res?.data || res;
-            if (data?.items && Array.isArray(data.items)) return data.items;
-            if (data?.lines && Array.isArray(data.lines)) return data.lines;
-            if (Array.isArray(data)) return data;
-            return [];
-          }),
-          catchError(() => of([]))
-        );
-      })
+      catchError(() => of([]))
     );
   }
 

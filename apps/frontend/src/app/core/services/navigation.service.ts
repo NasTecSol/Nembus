@@ -105,7 +105,7 @@ export class NavigationService {
 
     private getHeaders(): HttpHeaders {
         const tenantId = localStorage.getItem('tenantId') || '';
-        const token = localStorage.getItem('authToken') || '';
+        const token = localStorage.getItem('token') || localStorage.getItem('authToken') || '';
         return new HttpHeaders({
             'Content-Type': 'application/json',
             'x-tenant-id': tenantId,
