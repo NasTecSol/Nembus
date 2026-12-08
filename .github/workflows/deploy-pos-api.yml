@@ -4,6 +4,16 @@ on:
   push:
     branches:
       - development
+    paths:
+      - 'apps/cloud-server/**'
+      - 'packages/core/**'
+      - 'packages/sap/**'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'go.work'
+      - 'deploy/alloy/**'
+      - '.github/workflows/deploy-pos-api.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,22 +21,16 @@ permissions:
 
 jobs:
   build-and-deploy:
+    name: Build & Deploy POS API (dev)
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          submodules: false
 
       - name: Set GHCR owner lowercase
         shell: bash
         run: echo "OWNER_LC=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
-
-      - name: Show image name
-        run: |
-          echo "Image will be:"
-          echo "ghcr.io/${{ env.OWNER_LC }}/pos-api:dev"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -44,6 +48,8 @@ jobs:
           context: .
           file: Dockerfile
           push: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
           tags: |
             ghcr.io/${{ env.OWNER_LC }}/pos-api:dev
             ghcr.io/${{ env.OWNER_LC }}/pos-api:dev-${{ github.sha }}
@@ -78,7 +84,7 @@ jobs:
               docker compose up -d
             else
               echo "[WARN] Skipping Alloy startup: /opt/apps/alloy/.env is not configured yet"
-              docker network create nembus-observability-net || true
+              docker network create nembus-observability-net 2>/dev/null || true
             fi
 
             cd /opt/apps/pos
@@ -89,6 +95,13 @@ jobs:
 
             docker compose pull postgres pos-api
             docker compose up -d postgres
+
+            # Run tenant & master migrations before restarting API
+            docker compose run --rm pos-api /app/migrate-tenants
+
             docker compose up -d --no-deps pos-api
             docker network connect nembus-observability-net "$(docker compose ps -q pos-api)" 2>/dev/null || true
+
+            sleep 3
+            docker compose ps pos-api
             docker image prune -f

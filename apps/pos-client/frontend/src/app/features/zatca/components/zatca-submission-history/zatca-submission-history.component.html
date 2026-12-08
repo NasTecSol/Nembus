@@ -1,0 +1,692 @@
+<div class="min-h-screen bg-slate-50 text-slate-800 p-4 md:p-6 lg:p-8 font-sans">
+
+  <!-- ═══ BREADCRUMB & HEADER SECTION ═════════════════════════════════════ -->
+  <header class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-6">
+    <div class="max-w-3xl">
+      <!-- Breadcrumb -->
+      <nav class="flex items-center gap-2 text-xs text-slate-500 mb-2">
+        <span class="hover:text-slate-700 cursor-pointer">Reports &amp; Analytics</span>
+        <i class="fa fa-chevron-right text-[10px] text-slate-300"></i>
+        <span class="hover:text-slate-700 cursor-pointer">ZATCA Phase 2</span>
+        <i class="fa fa-chevron-right text-[10px] text-slate-300"></i>
+        <span class="text-slate-800 font-semibold">Reported Invoices History</span>
+      </nav>
+
+      <!-- Title Row -->
+      <div class="flex flex-wrap items-center gap-3 mb-1.5">
+        <div class="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-500/20">
+          <i class="fa fa-file-invoice-dollar text-base"></i>
+        </div>
+        <h1 class="text-2xl font-black tracking-tight text-slate-900 m-0">ZATCA Reported Invoices</h1>
+      </div>
+
+      <p class="text-sm text-slate-500 m-0 leading-relaxed">
+        Audit trail of Phase 2 simplified tax invoices and B2C sales successfully reported to the ZATCA portal.
+      </p>
+    </div>
+
+    <!-- Header Action Buttons -->
+    <div class="flex items-center gap-2.5 flex-wrap">
+      <button
+        type="button"
+        (click)="loadDocuments()"
+        [disabled]="isLoading()"
+        class="inline-flex items-center gap-2 h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-bold uppercase tracking-wider text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition shadow-xs cursor-pointer disabled:opacity-50"
+        title="Refresh reported documents"
+      >
+        <i class="fa fa-rotate-right text-slate-400" [class.fa-spin]="isLoading()"></i>
+        <span>Refresh</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="exportCsv()"
+        [disabled]="!filteredDocuments().length"
+        class="inline-flex items-center gap-2 h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-bold uppercase tracking-wider text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition shadow-xs cursor-pointer disabled:opacity-50"
+        title="Export reported documents to CSV"
+      >
+        <i class="fa fa-download text-slate-400"></i>
+        <span>Export CSV</span>
+      </button>
+
+      <button
+        type="button"
+        class="inline-flex items-center gap-2 h-9 px-4 rounded-xl border-none bg-gradient-to-r from-emerald-600 to-teal-600 text-xs font-bold uppercase tracking-wider text-white hover:from-emerald-700 hover:to-teal-700 shadow-md shadow-emerald-500/20 transition cursor-pointer"
+        title="ZATCA Gateway Reporting Status"
+      >
+        <i class="fa fa-shield-halved text-xs"></i>
+        <span>Reporting Status</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ═══ KPI SUMMARY CARDS (SPECIFIC TO REPORTED DOCUMENTS) ═══════════════ -->
+  <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+    
+    <!-- KPI 1: Total Reported Documents -->
+    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 transition duration-150">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Reported Documents</span>
+        <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
+          <i class="fa fa-file-circle-check"></i>
+        </div>
+      </div>
+      <div>
+        <div class="flex items-baseline gap-2 mb-1">
+          <span class="text-2xl font-black font-mono text-emerald-600">{{ kpiTotalReported() }}</span>
+          <span class="text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-0.5 rounded-full">
+            Status: Reported
+          </span>
+        </div>
+        <div class="pt-2 border-t border-slate-100 text-xs text-slate-400">
+          Showing {{ filteredDocuments().length }} matching active filters
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI 2: Valid Pass Count -->
+    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 transition duration-150">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Valid XML Structure</span>
+        <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-sm">
+          <i class="fa fa-shield-check"></i>
+        </div>
+      </div>
+      <div>
+        <div class="flex items-baseline gap-2 mb-1">
+          <span class="text-2xl font-black font-mono text-blue-600">{{ kpiValidCount() }}</span>
+          <span class="text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-100 px-2 py-0.5 rounded-full">
+            Compliant
+          </span>
+        </div>
+        <div class="pt-2 border-t border-slate-100 text-xs text-slate-400">
+          ZATCA validation rule verified
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI 3: Validation Rate -->
+    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 transition duration-150">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Validation Pass Rate</span>
+        <div class="w-8 h-8 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center text-sm">
+          <i class="fa fa-percent"></i>
+        </div>
+      </div>
+      <div>
+        <div class="flex items-baseline gap-2 mb-1">
+          <span class="text-2xl font-black font-mono text-teal-700">{{ kpiValidRate() }}</span>
+          <span class="text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-100 px-2 py-0.5 rounded-full">
+            Pass Rate
+          </span>
+        </div>
+        <div class="pt-2 border-t border-slate-100 text-xs text-slate-400">
+          Percentage of valid reported invoices
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI 4: Workstation Coverage -->
+    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 transition duration-150">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Origin Coverage</span>
+        <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm">
+          <i class="fa fa-network-wired"></i>
+        </div>
+      </div>
+      <div>
+        <div class="flex items-baseline gap-2 mb-1">
+          <span class="text-xl font-black font-mono text-indigo-700">
+            {{ kpiUniqueStores() }} <span class="text-xs font-semibold text-slate-500">Stores</span>
+          </span>
+          <span class="text-xs font-bold text-slate-400">&bull;</span>
+          <span class="text-xl font-black font-mono text-indigo-700">
+            {{ kpiUniqueTerminals() }} <span class="text-xs font-semibold text-slate-500">POS</span>
+          </span>
+        </div>
+        <div class="pt-2 border-t border-slate-100 text-xs text-slate-400">
+          Active source stores &amp; terminals
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ═══ FILTER & QUERY TOOLBAR ═══════════════════════════════════════════ -->
+  <section class="bg-white border border-slate-200 rounded-2xl p-4 mb-5 shadow-xs">
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 items-center">
+      
+      <!-- Search Input (UUID / Entity ID / Doc ID / ICV) -->
+      <div class="relative xl:col-span-2">
+        <i class="fa fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+        <input
+          type="text"
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+          placeholder="Search by UUID, Entity ID, Doc ID, ICV..."
+          class="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 placeholder-slate-400 outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition"
+        />
+      </div>
+
+      <!-- Store Filter Dropdown (Dynamic from GET /api/stores) -->
+      <div class="relative">
+        <i class="fa fa-store absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+        <select
+          (change)="onStoreChange($event)"
+          [disabled]="isLoadingStores()"
+          class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 appearance-none outline-none focus:bg-white focus:border-emerald-500 cursor-pointer transition disabled:opacity-50"
+          title="Filter by Store"
+        >
+          <option value="" [selected]="selectedStoreId() === null">
+            {{ isLoadingStores() ? 'Loading stores...' : 'All Stores' }}
+          </option>
+          @for (store of stores(); track store.id) {
+            <option [value]="store.id" [selected]="selectedStoreId() === store.id">
+              {{ store.name || ('Store #' + store.id) }}
+            </option>
+          }
+        </select>
+        <i class="fa fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none"></i>
+      </div>
+
+      <!-- POS Terminal Filter Dropdown (Dynamic from GET /api/pos/terminals or /api/pos/stores/{id}/terminals) -->
+      <div class="relative">
+        <i class="fa fa-desktop absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+        <select
+          (change)="onTerminalChange($event)"
+          [disabled]="isLoadingTerminals()"
+          class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 appearance-none outline-none focus:bg-white focus:border-emerald-500 cursor-pointer transition disabled:opacity-50"
+          title="Filter by POS Terminal"
+        >
+          <option value="" [selected]="selectedTerminalId() === null">
+            {{ isLoadingTerminals() ? 'Loading terminals...' : (selectedStoreId() ? 'All Terminals in Store' : 'All POS Terminals') }}
+          </option>
+          @for (term of terminals(); track term.id) {
+            <option [value]="term.id" [selected]="selectedTerminalId() === term.id">
+              {{ term.terminal_name || term.terminal_code || ('Terminal #' + term.id) }}
+            </option>
+          }
+        </select>
+        <i class="fa fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none"></i>
+      </div>
+
+      <!-- Status Indicator Pill (Locked to Reported) -->
+      <div class="relative">
+        <div class="w-full h-9 px-3 rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-bold text-emerald-800 flex items-center justify-between select-none" title="This register strictly displays reported ZATCA documents">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+            <span class="truncate">Status: Reported</span>
+          </div>
+          <i class="fa fa-lock text-[10px] text-emerald-600"></i>
+        </div>
+      </div>
+
+      <!-- Reset Filter Button -->
+      <button
+        type="button"
+        (click)="resetFilters()"
+        class="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 hover:bg-red-50 hover:border-red-200 hover:text-red-600 transition cursor-pointer"
+        title="Reset all search filters"
+      >
+        <i class="fa fa-filter-circle-xmark"></i>
+        <span>Reset Filters</span>
+      </button>
+
+    </div>
+  </section>
+
+  <!-- ═══ ERROR BANNER ═════════════════════════════════════════════════════ -->
+  @if (error(); as err) {
+    <div class="mb-5 p-4 rounded-xl border border-red-200 bg-red-50 flex items-center justify-between text-xs text-red-700">
+      <div class="flex items-center gap-2">
+        <i class="fa fa-triangle-exclamation text-red-500 text-sm"></i>
+        <span><strong>Error:</strong> {{ err }}</span>
+      </div>
+      <button
+        type="button"
+        (click)="loadDocuments()"
+        class="font-bold underline hover:text-red-900 cursor-pointer"
+      >
+        Retry
+      </button>
+    </div>
+  }
+
+  <!-- ═══ SPLIT VIEW: MAIN TABLE + DETAIL INSPECTOR DRAWER ═════════════════ -->
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+    <!-- LEFT / MAIN TABLE (8 Cols on XL) -->
+    <div class="xl:col-span-8 bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden flex flex-col">
+      
+      <!-- Table Header Bar -->
+      <div class="flex items-center justify-between p-4 border-b border-slate-200 flex-wrap gap-2 bg-white">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h2 class="text-sm font-bold text-slate-900 m-0">Reported Documents Register</h2>
+          <span class="text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-0.5 rounded-md">
+            {{ filteredDocuments().length }} Reported
+          </span>
+          <span class="text-xs text-slate-500">
+            Page {{ page() }} of {{ totalPages() }} &bull; Source Total: {{ total() }}
+          </span>
+        </div>
+
+        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 px-2.5 py-0.5 rounded-full">
+          <i class="fa fa-fingerprint text-slate-400"></i>
+          Tenant Authenticated
+        </span>
+      </div>
+
+      <!-- Responsive Table Container -->
+      <div class="overflow-x-auto min-h-[320px]">
+        @if (isLoading()) {
+          <div class="flex flex-col items-center justify-center p-16 gap-3 text-slate-500">
+            <i class="fa fa-spinner fa-spin text-3xl text-emerald-600"></i>
+            <span class="text-xs font-semibold">Loading reported ZATCA documents from server...</span>
+          </div>
+        } @else if (filteredDocuments().length === 0) {
+          <div class="flex flex-col items-center justify-center p-16 gap-3 text-slate-400">
+            <i class="fa fa-folder-open text-4xl text-slate-300"></i>
+            <span class="text-sm font-bold text-slate-700">No reported ZATCA documents found</span>
+            <span class="text-xs text-slate-500">Only documents with status "reported" are displayed here.</span>
+          </div>
+        } @else {
+          <table class="w-full border-collapse text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200">
+              <tr class="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                <th class="py-3 px-4">Doc ID / ICV</th>
+                <th class="py-3 px-4">ZATCA UUID &amp; Entity</th>
+                <th class="py-3 px-4">Store &amp; Terminal</th>
+                <th class="py-3 px-4">ZATCA Status</th>
+                <th class="py-3 px-4">Timestamps</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @for (doc of filteredDocuments(); track doc.id) {
+                <tr
+                  (click)="selectDocument(doc)"
+                  [class]="selectedDocument()?.id === doc.id
+                    ? 'hover:bg-slate-50/80 bg-emerald-50/25 border-l-4 border-emerald-500 transition cursor-pointer'
+                    : 'hover:bg-slate-50/80 transition cursor-pointer'"
+                >
+                  <!-- ID / ICV -->
+                  <td class="py-3.5 px-4 whitespace-nowrap">
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-extrabold font-mono text-sm text-slate-900">#{{ doc.id }}</span>
+                      <span class="font-mono text-[11px] font-bold bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded">
+                        ICV: {{ doc.icv }}
+                      </span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 block mt-0.5">
+                      Device Config: {{ doc.device_config_id ?? 'N/A' }}
+                    </span>
+                  </td>
+
+                  <!-- UUID & Entity -->
+                  <td class="py-3.5 px-4">
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-mono font-bold text-slate-800 text-[11px] truncate max-w-[150px]" [title]="doc.zatca_uuid">
+                        {{ doc.zatca_uuid }}
+                      </span>
+                      <button
+                        type="button"
+                        (click)="copyText(doc.zatca_uuid, 'ZATCA UUID'); $event.stopPropagation()"
+                        class="text-slate-400 hover:text-emerald-600 transition p-0.5 cursor-pointer"
+                        title="Copy UUID"
+                      >
+                        <i class="fa fa-copy text-[11px]"></i>
+                      </button>
+                    </div>
+                    <div class="flex items-center gap-1.5 mt-1">
+                      <span class="font-mono text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.2 rounded">
+                        {{ doc.entity_type }}
+                      </span>
+                      <span class="font-mono text-[10px] text-slate-400 truncate max-w-[100px]" [title]="doc.entity_id">
+                        ent: {{ doc.entity_id }}
+                      </span>
+                    </div>
+                  </td>
+
+                  <!-- Store & Terminal (Resolves dynamic name from store/terminal services) -->
+                  <td class="py-3.5 px-4 whitespace-nowrap">
+                    <div class="flex flex-col gap-0.5">
+                      <span class="text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1" [title]="'Store ID: ' + doc.store_id">
+                        <i class="fa fa-store text-slate-400 text-[10px]"></i>
+                        {{ getStoreName(doc.store_id) }}
+                      </span>
+                      <span class="text-[11px] font-semibold text-slate-600 inline-flex items-center gap-1" [title]="'Terminal ID: ' + doc.pos_terminal_id">
+                        <i class="fa fa-desktop text-slate-400 text-[10px]"></i>
+                        {{ getTerminalName(doc.pos_terminal_id) }}
+                      </span>
+                    </div>
+                  </td>
+
+                  <!-- Status: Guaranteed Reported -->
+                  <td class="py-3.5 px-4 whitespace-nowrap">
+                    <div class="flex flex-col gap-1 items-start">
+                      <span class="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold px-2 py-0.5 rounded-full capitalize">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        Reported
+                      </span>
+
+                      @if (doc.zatca_status?.valid) {
+                        <span class="inline-flex items-center gap-1 text-[10px] font-bold bg-slate-50 border border-slate-200 text-slate-700 px-1.5 py-0.2 rounded">
+                          <i class="fa fa-circle-check text-emerald-600 text-[9px]"></i>
+                          Valid
+                        </span>
+                      } @else {
+                        <span class="inline-flex items-center gap-1 text-[10px] font-bold bg-red-50 border border-red-200 text-red-700 px-1.5 py-0.2 rounded">
+                          <i class="fa fa-circle-xmark text-red-600 text-[9px]"></i>
+                          Invalid
+                        </span>
+                      }
+                    </div>
+                  </td>
+
+                  <!-- Timestamps -->
+                  <td class="py-3.5 px-4 whitespace-nowrap">
+                    <div class="flex flex-col text-[11px]">
+                      <span class="font-medium text-slate-700 flex items-center gap-1">
+                        <i class="fa fa-paper-plane text-[9px] text-slate-400"></i>
+                        {{ doc.submitted_at ? (doc.submitted_at | date:'MMM d, y, hh:mm a') : '—' }}
+                      </span>
+                      @if (doc.cleared_at) {
+                        <span class="font-mono text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                          <i class="fa fa-check text-[9px] text-emerald-500"></i>
+                          Clr: {{ doc.cleared_at | date:'MMM d, hh:mm a' }}
+                        </span>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </div>
+
+      <!-- ═══ PAGINATION FOOTER ════════════════════════════════════════════ -->
+      <footer class="flex items-center justify-between p-3.5 border-t border-slate-200 bg-slate-50 text-xs text-slate-500 flex-wrap gap-3">
+        <div class="flex items-center gap-1.5">
+          <span>
+            Showing <strong class="text-slate-800">{{ filteredDocuments().length }}</strong> reported documents on this page
+          </span>
+          <span class="text-slate-400">(Page {{ page() }} of {{ totalPages() }})</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span>Limit per page:</span>
+          <select
+            [value]="limit()"
+            (change)="onLimitChange($event)"
+            class="h-8 px-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-700 outline-none cursor-pointer"
+          >
+            <option [value]="25">25</option>
+            <option [value]="50">50</option>
+            <option [value]="100">100</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            (click)="goToPage(page() - 1)"
+            [disabled]="page() <= 1"
+            class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+          >
+            <i class="fa fa-chevron-left text-[10px]"></i>
+            <span>Prev</span>
+          </button>
+
+          @for (p of pagesArray(); track p) {
+            <button
+              type="button"
+              (click)="goToPage(p)"
+              [class]="p === page()
+                ? 'w-8 h-8 rounded-lg bg-emerald-600 border border-emerald-600 text-white font-bold text-xs'
+                : 'w-8 h-8 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-100 transition cursor-pointer'"
+            >
+              {{ p }}
+            </button>
+          }
+
+          <button
+            type="button"
+            (click)="goToPage(page() + 1)"
+            [disabled]="!hasNextPage() && page() >= totalPages()"
+            class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+            title="Next page"
+          >
+            <span>Next</span>
+            <i class="fa fa-chevron-right text-[10px]"></i>
+          </button>
+        </div>
+      </footer>
+
+    </div>
+
+    <!-- RIGHT / INSPECTOR DRAWER ASIDE (4 Cols on XL) -->
+    <aside class="xl:col-span-4 bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden flex flex-col">
+      
+      @if (selectedDocument(); as doc) {
+        <!-- Drawer Header -->
+        <div class="flex items-center justify-between p-4 border-b border-slate-200 bg-slate-50">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-sm shadow-xs">
+              <i class="fa fa-file-shield"></i>
+            </div>
+            <div>
+              <h3 class="text-xs font-bold text-slate-900 m-0">Reported Document Audit</h3>
+              <span class="text-[11px] font-mono text-slate-500">Doc ID: #{{ doc.id }} &bull; ICV: {{ doc.icv }}</span>
+            </div>
+          </div>
+          <span class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold px-2 py-0.5 rounded-full capitalize">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            Reported
+          </span>
+        </div>
+
+        <!-- Drawer Body -->
+        <div class="p-4 space-y-3.5 max-h-[820px] overflow-y-auto">
+          
+          <!-- SECTION 1: Identity & UUID -->
+          <div class="p-3.5 rounded-xl border border-slate-100 bg-slate-50/60">
+            <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+              <i class="fa fa-fingerprint text-slate-400"></i>
+              <span>ZATCA Identity &amp; UUID</span>
+            </div>
+
+            <div class="space-y-1.5 text-xs">
+              <div class="flex justify-between items-center py-1 border-b border-dashed border-slate-200">
+                <span class="text-slate-500 text-[11px]">ZATCA UUID</span>
+                <div class="flex items-center gap-1 max-w-[65%]">
+                  <span class="font-mono text-[11px] font-bold text-slate-800 truncate" [title]="doc.zatca_uuid">
+                    {{ doc.zatca_uuid }}
+                  </span>
+                  <button type="button" (click)="copyText(doc.zatca_uuid, 'UUID')" class="text-slate-400 hover:text-emerald-600 p-0.5 cursor-pointer">
+                    <i class="fa fa-copy text-[11px]"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex justify-between items-center py-1 border-b border-dashed border-slate-200">
+                <span class="text-slate-500 text-[11px]">Entity Type</span>
+                <span class="font-mono text-emerald-700 font-bold text-[11px]">{{ doc.entity_type }}</span>
+              </div>
+
+              <div class="flex justify-between items-center py-1 border-b border-dashed border-slate-200">
+                <span class="text-slate-500 text-[11px]">Entity ID</span>
+                <div class="flex items-center gap-1 max-w-[65%]">
+                  <span class="font-mono text-slate-700 text-[10px] truncate" [title]="doc.entity_id">
+                    {{ doc.entity_id }}
+                  </span>
+                  <button type="button" (click)="copyText(doc.entity_id, 'Entity ID')" class="text-slate-400 hover:text-emerald-600 p-0.5 cursor-pointer">
+                    <i class="fa fa-copy text-[11px]"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex justify-between items-center py-1">
+                <span class="text-slate-500 text-[11px]">Organization ID</span>
+                <span class="font-mono font-bold text-slate-800 text-xs">{{ doc.organization_id ?? 'N/A' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 2: Workstation Origin -->
+          <div class="p-3.5 rounded-xl border border-slate-100 bg-slate-50/60">
+            <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+              <i class="fa fa-network-wired text-slate-400"></i>
+              <span>Workstation &amp; Origin Config</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div class="p-2 rounded-lg bg-white border border-slate-200">
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">Store</span>
+                <span class="text-xs font-bold text-slate-900 block mt-0.5 truncate" [title]="getStoreName(doc.store_id)">
+                  {{ getStoreName(doc.store_id) }}
+                </span>
+                <span class="text-[10px] font-mono text-slate-400">ID: {{ doc.store_id ?? '—' }}</span>
+              </div>
+              <div class="p-2 rounded-lg bg-white border border-slate-200">
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">POS Terminal</span>
+                <span class="text-xs font-bold text-slate-900 block mt-0.5 truncate" [title]="getTerminalName(doc.pos_terminal_id)">
+                  {{ getTerminalName(doc.pos_terminal_id) }}
+                </span>
+                <span class="text-[10px] font-mono text-slate-400">ID: {{ doc.pos_terminal_id ?? '—' }}</span>
+              </div>
+              <div class="p-2 rounded-lg bg-white border border-slate-200">
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">Device Config ID</span>
+                <span class="text-sm font-extrabold font-mono text-slate-900 block mt-0.5">{{ doc.device_config_id ?? '—' }}</span>
+              </div>
+              <div class="p-2 rounded-lg bg-white border border-slate-200">
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">ICV Counter</span>
+                <span class="text-sm font-extrabold font-mono text-slate-900 block mt-0.5">{{ doc.icv }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 3: Cryptographic Chain & Hashes -->
+          <div class="p-3.5 rounded-xl border border-slate-100 bg-slate-50/60">
+            <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+              <i class="fa fa-shield-halved text-slate-400"></i>
+              <span>Cryptographic Chain &amp; Hashes</span>
+            </div>
+
+            <!-- XML Hash -->
+            <div class="mb-2">
+              <span class="text-[11px] font-semibold text-slate-500 block mb-1">XML Hash (SHA-256)</span>
+              <div class="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200">
+                <span class="font-mono text-[10px] text-slate-700 truncate max-w-[85%]" [title]="doc.xml_hash">
+                  {{ doc.xml_hash || 'No hash recorded' }}
+                </span>
+                <button
+                  type="button"
+                  (click)="copyText(doc.xml_hash, 'XML Hash')"
+                  [disabled]="!doc.xml_hash"
+                  class="text-slate-400 hover:text-emerald-600 disabled:opacity-40 cursor-pointer"
+                >
+                  <i class="fa fa-copy text-xs"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- PIH -->
+            <div>
+              <span class="text-[11px] font-semibold text-slate-500 block mb-1">Previous Invoice Hash (PIH)</span>
+              <div class="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200">
+                <span class="font-mono text-[10px] text-slate-700 truncate max-w-[85%]" [title]="doc.pih">
+                  {{ doc.pih || 'First in sequence (no PIH)' }}
+                </span>
+                <button
+                  type="button"
+                  (click)="copyText(doc.pih, 'PIH')"
+                  [disabled]="!doc.pih"
+                  class="text-slate-400 hover:text-emerald-600 disabled:opacity-40 cursor-pointer"
+                >
+                  <i class="fa fa-copy text-xs"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 4: QR Code TLV Visualizer -->
+          <div class="p-3.5 rounded-xl border border-slate-100 bg-slate-50/60">
+            <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+              <i class="fa fa-qrcode text-slate-400"></i>
+              <span>ZATCA Phase 2 QR Code</span>
+            </div>
+
+            <div class="flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 bg-white">
+              <div class="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                <i class="fa fa-qrcode text-2xl text-slate-800"></i>
+              </div>
+              <div class="min-w-0">
+                <span class="text-xs font-bold text-slate-900 block">
+                  {{ doc.qr_code_base64 ? 'Base64 TLV Encoded' : 'QR Not Present' }}
+                </span>
+                <span class="text-[10px] text-slate-500 block font-mono truncate">
+                  {{ doc.qr_code_base64 ? 'TLV QR string available' : 'Awaiting generation' }}
+                </span>
+                @if (doc.qr_code_base64) {
+                  <button
+                    type="button"
+                    (click)="copyText(doc.qr_code_base64, 'Base64 QR')"
+                    class="text-[11px] font-bold text-emerald-600 hover:text-emerald-800 mt-0.5 inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <i class="fa fa-copy text-[9px]"></i>
+                    Copy Base64 QR
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 5: Gateway Response Payload -->
+          <div class="p-3.5 rounded-xl border border-slate-100 bg-slate-50/60">
+            <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+              <i class="fa fa-terminal text-slate-400"></i>
+              <span>ZATCA Gateway Response</span>
+            </div>
+
+            <pre class="m-0 p-2.5 rounded-lg bg-slate-900 text-emerald-300 font-mono text-[10px] leading-relaxed overflow-x-auto">{{ getFormattedResponse(doc.zatca_response) }}</pre>
+          </div>
+
+          <!-- Quick Action Buttons -->
+          <div class="flex flex-col gap-2 pt-1 pb-2">
+            <button
+              type="button"
+              (click)="downloadSignedXml(doc)"
+              class="w-full h-9 rounded-xl border-none bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition cursor-pointer"
+            >
+              <i class="fa fa-file-code"></i>
+              <span>Download Signed UBL 2.1 XML</span>
+            </button>
+            <button
+              type="button"
+              (click)="downloadJson(doc)"
+              class="w-full h-9 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <i class="fa fa-code"></i>
+              <span>View Full Raw Document JSON</span>
+            </button>
+          </div>
+
+        </div>
+      } @else {
+        <!-- Empty State Prompt -->
+        <div class="flex flex-col items-center justify-center p-12 text-center text-slate-400 gap-3 min-h-[400px]">
+          <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center text-2xl">
+            <i class="fa fa-receipt"></i>
+          </div>
+          <span class="text-sm font-bold text-slate-700">No Document Selected</span>
+          <p class="text-xs text-slate-500 max-w-xs">
+            Click on any reported document row in the register to inspect its ZATCA UUID, cryptographic hashes, QR code, and gateway responses.
+          </p>
+        </div>
+      }
+
+    </aside>
+
+  </div>
+
+</div>

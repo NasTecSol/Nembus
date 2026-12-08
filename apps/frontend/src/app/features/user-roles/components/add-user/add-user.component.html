@@ -1,0 +1,296 @@
+<section class="animate-fade-in w-full min-w-0 pb-8">
+  <form (ngSubmit)="submit()" novalidate class="w-full min-w-0 px-3 py-1">
+    <!-- Page Header with Actions -->
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <button
+          type="button"
+          (click)="goBack()"
+          class="flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-2xs transition hover:bg-gray-50"
+          aria-label="Go back"
+        >
+          <i class="fa fa-arrow-left text-xs"></i>
+        </button>
+        <h2 class="m-0 text-xl font-bold text-dark-bold" translate>USER_ROLES.ADD_NEW_USER</h2>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button
+          type="button"
+          (click)="goBack()"
+          [disabled]="isSubmitting"
+          class="btn-secondary h-10 px-4"
+        >
+          {{ "COMMON.CANCEL" | translate }}
+        </button>
+        <button
+          type="submit"
+          [disabled]="isSubmitting || !isFormValid"
+          class="btn-submit inline-flex h-10 items-center gap-2 px-5 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          @if (isSubmitting) {
+            <i class="fa fa-spinner fa-spin"></i>
+          }
+          <span>{{ "USER_ROLES.SUBMIT" | translate }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Single Unified Form -->
+    <div
+      class="dashboard-card custom-shadow rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6"
+    >
+      <!-- Account & Personal Information -->
+      <div>
+        <h3 class="mb-4 text-xs font-bold uppercase tracking-wider text-gray-500">
+          {{ "USER_ROLES.USER_DETAILS" | translate }}
+        </h3>
+
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div class="form-group">
+            <label for="firstName" class="mb-1.5 block text-xs font-semibold text-gray-700">
+              {{ "USER_ROLES.FIRST_NAME" | translate }}
+              <span class="text-red">*</span>
+            </label>
+            <input
+              id="firstName"
+              class="input border-white-light w-full"
+              type="text"
+              [placeholder]="'USER_ROLES.ENTER' | translate"
+              required
+              [(ngModel)]="firstName"
+              name="firstName"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="lastName" class="mb-1.5 block text-xs font-semibold text-gray-700">
+              {{ "USER_ROLES.SURNAME" | translate }}
+              <span class="text-red">*</span>
+            </label>
+            <input
+              id="lastName"
+              class="input border-white-light w-full"
+              type="text"
+              [placeholder]="'USER_ROLES.ENTER' | translate"
+              required
+              [(ngModel)]="lastName"
+              name="lastName"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="email" class="mb-1.5 block text-xs font-semibold text-gray-700">
+              {{ "USER_ROLES.EMAIL" | translate }}
+              <span class="text-red">*</span>
+            </label>
+            <input
+              id="email"
+              class="input border-white-light w-full"
+              type="email"
+              [placeholder]="'USER_ROLES.ENTER_EMAIL' | translate"
+              required
+              [(ngModel)]="email"
+              name="email"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="phoneNumber" class="mb-1.5 block text-xs font-semibold text-gray-700">
+              {{ "USER_ROLES.PHONE_NUMBER" | translate }}
+            </label>
+            <div class="border-white-light mt-2 flex w-full items-center overflow-hidden rounded-lg border bg-white focus-within:border-primary">
+              <select
+                class="shrink-0 border-e border-gray-200 bg-gray-50 px-2 py-2 text-xs outline-none"
+                [(ngModel)]="selectedDialCode"
+                name="dialCode"
+                aria-label="Country dial code"
+              >
+                @for (country of countries; track country.code) {
+                  <option [value]="country.dial_code">
+                    {{ country.flag }} {{ country.code }}
+                  </option>
+                }
+              </select>
+              <span class="shrink-0 ps-2.5 text-xs font-medium text-slate-gray">
+                {{ selectedDialCode }}
+              </span>
+              <input
+                id="phoneNumber"
+                class="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm outline-none"
+                type="tel"
+                [(ngModel)]="phoneNumber"
+                name="phoneNumber"
+              />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="loginId" class="mb-1.5 block text-xs font-semibold text-gray-700">
+              {{ "USER_ROLES.LOGIN_ID" | translate }}
+            </label>
+            <input
+              id="loginId"
+              class="input border-white-light w-full"
+              type="text"
+              placeholder="ID"
+              [(ngModel)]="loginId"
+              name="loginId"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="password" class="mb-1.5 block text-xs font-semibold text-gray-700">
+              {{ "USER_ROLES.PASSWORD" | translate }}
+              <span class="text-red">*</span>
+            </label>
+            <div class="relative">
+              <input
+                id="password"
+                class="input border-white-light w-full pe-10"
+                [type]="showPassword ? 'text' : 'password'"
+                [placeholder]="'USER_ROLES.ENTER_PASSWORD' | translate"
+                required
+                [(ngModel)]="password"
+                name="password"
+              />
+              <button
+                type="button"
+                (click)="togglePasswordVisibility()"
+                class="absolute end-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+              >
+                <i class="fa" [class.fa-eye-slash]="showPassword" [class.fa-eye]="!showPassword"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Role & Store Access -->
+      <div class="mt-6 border-t border-gray-100 pt-6">
+        <h3 class="mb-4 text-xs font-bold uppercase tracking-wider text-gray-500">
+          {{ "USER_ROLES.ROLE" | translate }} &amp; {{ "USER_ROLES.STORE" | translate }}
+        </h3>
+
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div class="form-group">
+            <label for="role" class="mb-1.5 block text-xs font-semibold text-gray-700">
+              {{ "USER_ROLES.ROLE" | translate }}
+              <span class="text-red">*</span>
+            </label>
+            <select
+              id="role"
+              class="input border-white-light w-full"
+              [(ngModel)]="selectedRole"
+              name="role"
+              required
+            >
+              <option [ngValue]="null" disabled>Select Role</option>
+              @for (role of roles; track role.id) {
+                <option [ngValue]="role.id">{{ role.name }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="store" class="mb-1.5 block text-xs font-semibold text-gray-700">
+              {{ "USER_ROLES.STORE" | translate }}
+              <span class="text-red">*</span>
+            </label>
+            <select
+              id="store"
+              class="input border-white-light w-full"
+              [(ngModel)]="selectedStore"
+              name="store"
+              required
+            >
+              <option [ngValue]="null" disabled>{{ "USER_ROLES.SELECT_STORE" | translate }}</option>
+              @for (store of stores; track store.id) {
+                <option [ngValue]="store.id">{{ store.name }}</option>
+              }
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Address Section -->
+      <div class="mt-6 border-t border-gray-100 pt-6">
+        <h3 class="mb-4 text-xs font-bold uppercase tracking-wider text-gray-500">
+          {{ "USER_ROLES.ADDRESS" | translate }}
+        </h3>
+
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div class="form-group md:col-span-2">
+            <label for="address" class="mb-1.5 block text-xs font-semibold text-gray-700">
+              {{ "USER_ROLES.ADDRESS" | translate }}
+            </label>
+            <input
+              id="address"
+              class="input border-white-light w-full"
+              type="text"
+              [placeholder]="'USER_ROLES.ENTER_ADDRESS' | translate"
+              [(ngModel)]="address"
+              name="address"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="city" class="mb-1.5 block text-xs font-semibold text-gray-700">
+              {{ "USER_ROLES.CITY" | translate }}
+            </label>
+            <input
+              id="city"
+              class="input border-white-light w-full"
+              type="text"
+              [placeholder]="'USER_ROLES.ENTER_CITY' | translate"
+              [(ngModel)]="city"
+              name="city"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="address2" class="mb-1.5 block text-xs font-semibold text-gray-700">
+              {{ "USER_ROLES.ADDRESS2" | translate }}
+            </label>
+            <input
+              id="address2"
+              class="input border-white-light w-full"
+              type="text"
+              [placeholder]="'USER_ROLES.ENTER_ADDRESS2' | translate"
+              [(ngModel)]="address2"
+              name="address2"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="state" class="mb-1.5 block text-xs font-semibold text-gray-700">
+              {{ "USER_ROLES.STATE" | translate }}
+            </label>
+            <input
+              id="state"
+              class="input border-white-light w-full"
+              type="text"
+              [(ngModel)]="state"
+              name="state"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="zip" class="mb-1.5 block text-xs font-semibold text-gray-700">
+              {{ "USER_ROLES.ZIP" | translate }}
+            </label>
+            <input
+              id="zip"
+              class="input border-white-light w-full"
+              type="text"
+              [placeholder]="'USER_ROLES.ENTER_ZIP' | translate"
+              [(ngModel)]="zip"
+              name="zip"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+</section>

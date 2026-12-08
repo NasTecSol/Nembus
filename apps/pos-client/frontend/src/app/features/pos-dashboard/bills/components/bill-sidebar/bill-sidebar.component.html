@@ -1,0 +1,261 @@
+<div class="h-full flex flex-col min-h-0 bg-white border border-slate-100 rounded-2xl shadow-xs overflow-hidden">
+  
+  <!-- No Bill Selected -->
+  <div *ngIf="!showBillItem" class="flex-1 flex flex-col items-center justify-center p-6 text-center">
+    <div class="w-16 h-16 rounded-full bg-slate-50 text-slate-400 flex items-center justify-center text-2xl mb-4">
+      <i class="fa fa-receipt"></i>
+    </div>
+    <h3 class="text-sm font-bold text-slate-800 mb-1.5">{{ 'POS.BILLS.BILL_ITEMS' | translate }}</h3>
+    <p class="text-xs text-slate-500 max-w-[200px] leading-relaxed">
+      {{ 'POS.BILLS.CLICK_BILL_VIEW' | translate }}
+    </p>
+  </div>
+
+  <!-- Bill Detail View -->
+  <div *ngIf="showBillItem && transaction" class="flex flex-col flex-1 min-h-0 p-4">
+
+    <!-- Header info -->
+    <div class="flex-shrink-0 mb-4 pb-3 border-b border-slate-100">
+      <div class="flex items-center justify-between mb-2.5">
+        <h3 class="text-sm font-bold text-slate-800">{{ 'POS.BILLS.BILL_DETAILS' | translate }}</h3>
+        <span [ngClass]="{
+                'bg-emerald-50 text-emerald-700 border-emerald-100': effectiveStatus === 'completed',
+                'bg-red-50 text-red-700 border-red-200': effectiveStatus === 'voided',
+                'bg-amber-50 text-amber-700 border-amber-100': effectiveStatus === 'pending',
+                'bg-purple-50 text-purple-700 border-purple-100': effectiveStatus === 'refunded',
+                'bg-indigo-50 text-indigo-700 border-indigo-100': effectiveStatus === 'partially_refunded'
+              }"
+              class="px-2.5 py-0.5 rounded-md text-[9px] font-bold uppercase border">
+          {{ 'POS.BILLS.STATUS_' + effectiveStatus.toUpperCase() | translate }}
+        </span>
+      </div>
+
+      <!-- Quick Meta Grid -->
+      <div class="bg-slate-50/50 rounded-xl p-3 border border-slate-100 text-xs space-y-2">
+        <div class="flex justify-between items-center">
+          <span class="text-slate-500">{{ 'POS.BILLS.BILL_NO_DOT' | translate }}</span>
+          <span class="font-mono font-bold text-slate-800 text-[11px] truncate max-w-[160px]" [title]="transaction.transaction_number">
+            {{ transaction.transaction_number }}
+          </span>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-slate-500">{{ 'POS.BILLS.DATE' | translate }}</span>
+          <span class="text-slate-700 font-medium">{{ formatDate(transaction.transaction_date) }}</span>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-slate-500">{{ 'POS.BILLS.TERMINAL' | translate }}</span>
+          <span class="text-slate-700 font-bold">#{{ transaction.pos_terminal_id }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active View Area -->
+    <div class="flex-1 min-h-0 flex flex-col">
+
+      <!-- View 1: Line Items -->
+      <ng-container *ngIf="!isLogBill && !isEditBill">
+        <div class="flex-shrink-0 flex items-center justify-between mb-2">
+          <h4 class="text-xs font-bold text-slate-800">{{ 'POS.BILLS.ITEMS' | translate }}</h4>
+          <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-650 text-[10px] font-bold">
+            {{ displayLines.length }}
+          </span>
+        </div>
+
+        <div *ngIf="displayLines.length === 0" class="flex-1 flex items-center justify-center p-6 border border-dashed border-slate-200 rounded-xl">
+          <p class="text-xs text-slate-400 font-semibold">{{ 'POS.BILLS.NO_ITEMS' | translate }}</p>
+        </div>
+
+        <!-- Scrollable Items List -->
+        <ul *ngIf="displayLines.length > 0" class="overflow-y-auto flex-1 slim-scroll-light pr-1 space-y-2 mb-3">
+          <li *ngFor="let item of displayLines"
+              [ngClass]="(effectiveStatus === 'refunded' || item.fullyReturned) ? 'bg-red-50/20 border-red-100' : 'bg-slate-50/30 border-slate-100'"
+              class="p-2.5 rounded-xl border flex flex-col gap-1.5 transition-all">
+            <div class="flex justify-between items-start gap-3">
+              <div class="flex items-center gap-1.5 flex-1 min-w-0 flex-wrap">
+                <p class="font-bold text-xs text-slate-800 leading-snug break-words" [class.line-through]="effectiveStatus === 'refunded' || item.fullyReturned">
+                  {{ item.name }}
+                </p>
+                <span *ngIf="effectiveStatus === 'refunded' || item.fullyReturned" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-red-50 text-red-700 border border-red-200 shrink-0">
+                  {{ 'POS.BILLS.FULLY_REFUNDED' | translate }}
+                </span>
+                <span *ngIf="effectiveStatus !== 'refunded' && item.partiallyReturned" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                  {{ 'POS.BILLS.RETURNED_COUNT' | translate: { returned: item.returnedQuantity, total: item.totalQuantity } }}
+                </span>
+              </div>
+              <p class="font-extrabold text-xs text-slate-900 shrink-0" [class.line-through]="effectiveStatus === 'refunded' || item.fullyReturned">
+                <bdi>{{ formatAmount(item.lineTotal) }}</bdi>
+              </p>
+            </div>
+            <div class="flex items-center justify-between text-[10px]">
+              <span *ngIf="!item.isCombo" class="text-slate-400 font-mono text-[9px]" dir="ltr">SKU: {{ item.sku }}</span>
+              <span *ngIf="item.isCombo" class="text-slate-500 font-medium">Includes: {{ item.components.join(', ') }}</span>
+              <div class="text-slate-550 flex items-center gap-1.5">
+                <bdi *ngIf="item.isCombo" class="font-medium">
+                  {{ item.quantity }} deal &times; {{ formatAmount(item.unitPrice) }} subtotal
+                </bdi>
+                <bdi *ngIf="!item.isCombo" class="font-medium">
+                  <span class="font-bold text-slate-700">{{ item.quantity }}</span> &times; {{ formatAmount(item.unitPrice) }}
+                </bdi>
+                <span *ngIf="effectiveStatus !== 'refunded' && item.returnedQuantity > 0 && item.remainingQuantity > 0" class="text-red-600 font-semibold">
+                  <bdi>({{ 'POS.BILLS.REMAINING_COUNT' | translate: { count: item.remainingQuantity } }})</bdi>
+                </span>
+              </div>
+            </div>
+          </li>
+        </ul>
+
+        <!-- Totals breakdown (fixed) -->
+        <div class="flex-shrink-0 border-t border-slate-100 pt-3 space-y-1.5 text-xs text-slate-600 bg-white">
+          <div class="flex justify-between items-center">
+            <span class="text-slate-500">{{ 'POS.BILLS.SUBTOTAL' | translate }}</span>
+            <div class="text-end">
+              <span class="font-semibold text-slate-800">{{ formatAmount(getNetSubtotal()) }}</span>
+              <span *ngIf="getTotalRefundedAmount() > 0" class="ms-1.5 text-[10px] text-slate-400 line-through">
+                {{ formatAmount(transaction.subtotal) }}
+              </span>
+            </div>
+          </div>
+          <div *ngIf="transaction.discount_amount > 0" class="flex justify-between items-center">
+            <span class="text-slate-500">{{ 'POS.BILLS.DISCOUNT' | translate }}</span>
+            <span class="font-semibold text-red-600">-{{ formatAmount(transaction.discount_amount) }}</span>
+          </div>
+          <div *ngIf="transaction.tax_amount > 0" class="flex justify-between items-center">
+            <span class="text-slate-500">{{ 'POS.BILLS.TAX' | translate }}</span>
+            <div class="text-end">
+              <span class="font-semibold text-slate-800">{{ formatAmount(getNetTax()) }}</span>
+              <span *ngIf="getTotalRefundedAmount() > 0" class="ms-1.5 text-[10px] text-slate-400 line-through">
+                {{ formatAmount(transaction.tax_amount) }}
+              </span>
+            </div>
+          </div>
+          <div class="flex justify-between items-center text-xs font-semibold border-t border-slate-100 pt-2 text-slate-600">
+            <span>{{ (getTotalRefundedAmount() > 0 ? 'POS.BILLS.ORIGINAL_TOTAL' : 'POS.BILLS.TOTAL') | translate }}</span>
+            <span [class.line-through]="getTotalRefundedAmount() > 0" [class.text-slate-400]="getTotalRefundedAmount() > 0" class="font-bold text-slate-800">{{ formatAmount(transaction.total_amount) }}</span>
+          </div>
+          <div *ngIf="getTotalRefundedAmount() > 0" class="flex justify-between items-center text-xs font-bold text-red-600 border-t border-dashed border-red-200 pt-1.5 mt-1">
+            <span>{{ 'POS.BILLS.TOTAL_REFUND' | translate }}</span>
+            <span class="font-black">-{{ formatAmount(getTotalRefundedAmount()) }}</span>
+          </div>
+          <div *ngIf="getTotalRefundedAmount() > 0" class="flex justify-between items-center text-sm font-extrabold border-t border-slate-200 pt-2 mt-1 text-slate-900">
+            <span>{{ 'POS.BILLS.NET_TOTAL' | translate }}</span>
+            <span class="text-teal-650 text-base font-black">{{ formatAmount(getNetTotalAmount()) }}</span>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- View 2: Log Bill View -->
+      <ng-container *ngIf="isLogBill">
+        <div class="flex-shrink-0 flex items-center justify-between mb-2">
+          <h4 class="text-xs font-bold text-slate-800">{{ 'POS.BILLS.TRANSACTION_LOG' | translate }}</h4>
+          <button class="text-teal-600 hover:text-teal-700 text-xs font-bold flex items-center gap-1" (click)="backToItems()">
+            <i class="fa fa-arrow-left rtl:rotate-180"></i> {{ 'POS.BILLS.BACK_TO_ITEMS' | translate }}
+          </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto slim-scroll-light pr-1 bg-slate-50/50 rounded-xl border border-slate-100 p-3 space-y-3 text-xs">
+          <div class="flex flex-col gap-1">
+            <span class="text-slate-400 font-semibold uppercase text-[9px] tracking-wider">{{ 'POS.BILLS.TRANSACTION_NO' | translate }}</span>
+            <span class="font-mono text-slate-800 font-bold break-all">{{ transaction.transaction_number }}</span>
+          </div>
+          <div class="flex flex-col gap-1 border-t border-slate-100/80 pt-2">
+            <span class="text-slate-400 font-semibold uppercase text-[9px] tracking-wider">{{ 'POS.BILLS.SALES_ORDER' | translate }}</span>
+            <span class="font-mono text-slate-800 break-all">{{ transaction.sales_order_id || '—' }}</span>
+          </div>
+          <div class="flex flex-col gap-1 border-t border-slate-100/80 pt-2">
+            <span class="text-slate-400 font-semibold uppercase text-[9px] tracking-wider">{{ 'POS.BILLS.CART_ID' | translate }}</span>
+            <span class="font-mono text-slate-800 break-all">{{ transaction.source_cart_id || '—' }}</span>
+          </div>
+          <div class="flex flex-col gap-1 border-t border-slate-100/80 pt-2">
+            <span class="text-slate-400 font-semibold uppercase text-[9px] tracking-wider">{{ 'POS.BILLS.CREATED_AT' | translate }}</span>
+            <span class="text-slate-800">{{ formatDate(transaction.created_at) }}</span>
+          </div>
+          <div class="flex flex-col gap-1 border-t border-slate-100/80 pt-2">
+            <span class="text-slate-400 font-semibold uppercase text-[9px] tracking-wider">{{ 'POS.BILLS.AMOUNT_PAID' | translate }}</span>
+            <span class="font-bold text-slate-800">{{ formatAmount(transaction.amount_paid) }}</span>
+          </div>
+          <div class="flex flex-col gap-1 border-t border-slate-100/80 pt-2">
+            <span class="text-slate-400 font-semibold uppercase text-[9px] tracking-wider">{{ 'POS.BILLS.CHANGE_GIVEN' | translate }}</span>
+            <span class="text-slate-800">{{ formatAmount(transaction.change_given) }}</span>
+          </div>
+          <div *ngIf="transaction.voided_at" class="flex flex-col gap-1 border-t border-slate-100/80 pt-2 text-red-600">
+            <span class="font-semibold uppercase text-[9px] tracking-wider">{{ 'POS.BILLS.VOIDED_AT' | translate }}</span>
+            <span class="font-bold">{{ formatDate(transaction.voided_at!) }}</span>
+          </div>
+          <ng-container *ngIf="localReturnRecords.length > 0">
+            <div *ngFor="let ret of localReturnRecords" class="flex flex-col gap-1 border-t border-purple-100 pt-2 text-purple-700 bg-purple-50/40 p-2 rounded-lg">
+              <span class="font-semibold uppercase text-[9px] tracking-wider">{{ 'POS.BILLS.RETURN_REF_NO' | translate }}</span>
+              <span class="font-mono font-bold">{{ ret.returnReference }}</span>
+              <div class="flex justify-between text-[10px] mt-1 text-slate-600">
+                <span>{{ 'POS.BILLS.REFUND_METHOD' | translate }}: {{ ret.refundMethod | uppercase }}</span>
+                <span class="font-bold text-red-600">-{{ formatAmount(ret.totalRefund) }}</span>
+              </div>
+              <p *ngIf="ret.notes" class="text-[10px] text-slate-500 italic mt-0.5">
+                Note: {{ ret.notes }}
+              </p>
+            </div>
+          </ng-container>
+          <div *ngIf="localReturnRecords.length === 0 && transaction.metadata?.return" class="flex flex-col gap-1 border-t border-purple-100 pt-2 text-purple-700 bg-purple-50/40 p-2 rounded-lg">
+            <span class="font-semibold uppercase text-[9px] tracking-wider">{{ 'POS.BILLS.RETURN_REF_NO' | translate }}</span>
+            <span class="font-mono font-bold">{{ transaction.metadata.return.returnReference }}</span>
+            <div class="flex justify-between text-[10px] mt-1 text-slate-600">
+              <span>{{ 'POS.BILLS.REFUND_METHOD' | translate }}: {{ transaction.metadata.return.refundMethod | uppercase }}</span>
+              <span class="font-bold text-red-600">-{{ formatAmount(transaction.metadata.return.totalRefund) }}</span>
+            </div>
+            <p *ngIf="transaction.metadata.return.notes" class="text-[10px] text-slate-500 italic mt-0.5">
+              Note: {{ transaction.metadata.return.notes }}
+            </p>
+          </div>
+        </div>
+      </ng-container>
+
+    </div>
+
+    <!-- Actions Section (fixed at bottom) -->
+    <div class="flex-shrink-0 border-t border-slate-100 pt-3 mt-3 bg-white">
+      <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">{{ 'POS.BILLS.ACTIONS' | translate }}</h4>
+      <div class="flex items-center justify-between gap-2.5">
+        
+        <!-- Log Bill -->
+        <button
+          (click)="toggleLogBill()"
+          [ngClass]="activeTab === 'log' ? 'bg-slate-900 border-slate-900 text-white shadow-xs' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'"
+          class="flex-1 py-3.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5">
+          <i class="fa fa-info-circle text-[13px]"></i>
+          <span>{{ 'POS.BILLS.LOG_BILL' | translate }}</span>
+        </button>
+
+        <!-- Return Bill -->
+        <button 
+          (click)="openReturnModal()"
+          [disabled]="effectiveStatus === 'voided' || effectiveStatus === 'refunded'"
+          [ngClass]="effectiveStatus === 'voided' || effectiveStatus === 'refunded'
+            ? 'border-slate-100 bg-slate-50/50 text-slate-350 cursor-not-allowed' 
+            : 'border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-800'"
+          class="flex-1 py-3.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-2xs disabled:opacity-40">
+          <i class="fa fa-undo text-[13px]"></i>
+          <span>{{ effectiveStatus === 'refunded' ? ('POS.BILLS.ALREADY_REFUNDED' | translate) : ('POS.BILLS.RETURN_BILL' | translate) }}</span>
+        </button>
+
+        <!-- Print -->
+        <button
+          (click)="printBill()"
+          [disabled]="isPrinting"
+          class="flex-1 py-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 disabled:opacity-55">
+          <i class="fa text-[13px]" [class.fa-print]="!isPrinting" [class.fa-spinner]="isPrinting" [class.animate-spin]="isPrinting"></i>
+          <span>{{ isPrinting ? ('POS.BILLS.PRINTING' | translate) : ('POS.BILLS.PRINT' | translate) }}</span>
+        </button>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Return / Refund Modal -->
+  <app-return-modal
+    [isVisible]="showReturnModal"
+    [transaction]="transaction"
+    (closed)="showReturnModal = false"
+    (returnProcessed)="onReturnCompleted($event)"
+    (exchangeInCart)="onExchangeInCart($event)"
+  ></app-return-modal>
+</div>

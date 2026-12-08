@@ -15,7 +15,7 @@ definitions:
       reference_number:
         type: string
       transaction_id:
-        type: integer
+        type: string
     type: object
   handler.AddProductRequest:
     properties:
@@ -532,8 +532,8 @@ definitions:
         example: 10
         type: number
       id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       metadata:
         type: object
       serial_number:
@@ -1048,8 +1048,8 @@ definitions:
         example: 1
         type: integer
       customer_id:
-        example: 123
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       device_info:
         type: object
       discount_code:
@@ -1538,8 +1538,8 @@ definitions:
         example: 5
         type: integer
       customer_id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       guest_email:
         example: guest@example.com
         type: string
@@ -1578,8 +1578,8 @@ definitions:
         example: customer@example.com
         type: string
       customer_id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       customer_name:
         example: Online Customer
         type: string
@@ -1876,9 +1876,9 @@ definitions:
       cashier_id:
         type: integer
       cashier_session_id:
-        type: integer
+        type: string
       customer_id:
-        type: integer
+        type: string
       discount_amount:
         type: string
       lines:
@@ -1898,6 +1898,8 @@ definitions:
       subtotal:
         type: string
       tax_amount:
+        type: string
+      terminal_code:
         type: string
       total_amount:
         type: string
@@ -2375,8 +2377,8 @@ definitions:
         example: 1
         type: integer
       cashier_session_id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       change_given:
         example: "0.00"
         type: string
@@ -2387,8 +2389,8 @@ definitions:
         example: guest@example.com
         type: string
       customer_id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       customer_name:
         example: Walk-in Guest
         type: string
@@ -2405,7 +2407,7 @@ definitions:
           $ref: '#/definitions/handler.RestaurantLineItemRequest'
         type: array
       kiosk_session_id:
-        type: integer
+        type: string
       metadata:
         example: '{}'
         type: string
@@ -2431,7 +2433,7 @@ definitions:
         example: 8
         type: integer
       pos_transaction_id:
-        type: integer
+        type: string
       source_cart_id:
         example: ""
         type: string
@@ -2698,8 +2700,8 @@ definitions:
         example: john@example.com
         type: string
       customer_id:
-        example: 123
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       customer_name:
         example: John Doe
         type: string
@@ -2861,8 +2863,8 @@ definitions:
         example: "10.5"
         type: string
       reference_id:
-        example: 100
-        type: integer
+        example: "100"
+        type: string
       reference_type:
         example: purchase_order
         type: string
@@ -3176,7 +3178,7 @@ definitions:
       metadata:
         type: string
       order_id:
-        type: integer
+        type: string
       product_id:
         type: integer
       quantity:
@@ -3314,8 +3316,8 @@ definitions:
             example: Right Index
             type: string
           id:
-            example: 1
-            type: integer
+            example: 550e8400-e29b-41d4-a716-446655440000
+            type: string
           is_active:
             example: true
             type: boolean
@@ -4310,8 +4312,8 @@ definitions:
         example: resalable
         type: string
       original_line_id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       product_id:
         example: 10
         type: integer
@@ -4344,14 +4346,17 @@ definitions:
         example: 1
         type: integer
       customer_id:
-        example: 5
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       lines:
         items:
           $ref: '#/definitions/handler.ProcessReturnLineRequest'
         type: array
       original_transaction_id:
-        example: 100
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      pos_terminal_id:
+        example: 1
         type: integer
       refund_method:
         example: cash
@@ -4363,8 +4368,8 @@ definitions:
         example: Defective
         type: string
       session_id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       store_id:
         example: 1
         type: integer
@@ -4373,6 +4378,9 @@ definitions:
         type: string
       tax_amount:
         example: "5.00"
+        type: string
+      terminal_code:
+        example: T01
         type: string
       total_refund_amount:
         example: "55.00"
@@ -4890,8 +4898,8 @@ definitions:
         example: 1
         type: integer
       customer_id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       customization_details:
         type: object
       discount_amount:
@@ -4910,7 +4918,7 @@ definitions:
         example: "0500000000"
         type: string
       kiosk_session_id:
-        type: integer
+        type: string
       menu_item_id:
         example: 10
         type: integer
@@ -4968,8 +4976,8 @@ definitions:
         example: 1
         type: integer
       cashier_session_id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       coupon_code:
         example: PIZZA20
         type: string
@@ -4980,8 +4988,8 @@ definitions:
         example: guest@example.com
         type: string
       customer_id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       customer_name:
         example: Walk-in Guest
         type: string
@@ -4994,7 +5002,7 @@ definitions:
         example: PIZZA20-PROMO
         type: string
       kiosk_session_id:
-        type: integer
+        type: string
       metadata:
         type: object
       notes:
@@ -5022,7 +5030,7 @@ definitions:
         example: 8
         type: integer
       pos_transaction_id:
-        type: integer
+        type: string
       reference_number:
         example: ""
         type: string
@@ -5054,8 +5062,8 @@ definitions:
         example: 1
         type: integer
       customer_id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       delivery_address:
         type: object
       device_info:
@@ -5082,7 +5090,7 @@ definitions:
           $ref: '#/definitions/handler.RestaurantLineItemRequest'
         type: array
       kiosk_session_id:
-        type: integer
+        type: string
       metadata:
         type: object
       notes:
@@ -5163,8 +5171,8 @@ definitions:
   handler.RestaurantMergeCartRequest:
     properties:
       customer_id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       guest_identifier:
         example: guest-abc-123
         type: string
@@ -5221,8 +5229,8 @@ definitions:
         example: PIZZA20
         type: string
       customer_id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       delivery_address:
         type: object
       discount_code:
@@ -5297,8 +5305,8 @@ definitions:
         example: 1
         type: integer
       cashier_session_id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       metadata:
         type: object
       payment_gateway:
@@ -5311,7 +5319,7 @@ definitions:
         example: 8
         type: integer
       pos_transaction_id:
-        type: integer
+        type: string
       reference_number:
         example: SETTLE-001
         type: string
@@ -5427,8 +5435,8 @@ definitions:
         example: "10.000"
         type: string
       id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       metadata:
         type: object
       product_id:
@@ -5446,8 +5454,8 @@ definitions:
       serial_number:
         type: string
       stock_count_id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       storage_location_id:
         example: 1
         type: integer
@@ -5525,8 +5533,8 @@ definitions:
         example: "2026-09-16T08:00:00Z"
         type: string
       id:
-        example: 1
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       lines:
         items:
           $ref: '#/definitions/handler.StockCountLineResponse'
@@ -6092,8 +6100,8 @@ definitions:
   handler.UpdateCartCustomerRequest:
     properties:
       customer_id:
-        example: 123
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
     required:
     - customer_id
     type: object
@@ -6579,6 +6587,8 @@ definitions:
       legal_name:
         example: Acme Corporation Inc.
         type: string
+      metadata:
+        type: object
       name:
         example: Acme Corporation
         type: string
@@ -7096,8 +7106,8 @@ definitions:
         example: john@example.com
         type: string
       customer_id:
-        example: 123
-        type: integer
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
       customer_name:
         example: John Doe
         type: string
@@ -8259,7 +8269,7 @@ definitions:
       customer_email:
         type: string
       customer_id:
-        type: integer
+        type: string
       customer_name:
         type: string
       customer_phone:
@@ -8395,7 +8405,7 @@ definitions:
       fmd_format:
         type: string
       id:
-        type: integer
+        type: string
       is_active:
         type: boolean
       organization_id:
@@ -8823,7 +8833,7 @@ definitions:
       closed_at:
         type: string
       id:
-        type: integer
+        type: string
       number:
         type: string
       opened_at:
@@ -14397,7 +14407,7 @@ paths:
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       produces:
       - application/json
       responses:
@@ -14446,7 +14456,7 @@ paths:
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       - description: Close session payload
         in: body
         name: body
@@ -14501,7 +14511,7 @@ paths:
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       produces:
       - application/json
       responses:
@@ -18181,11 +18191,11 @@ paths:
         name: Authorization
         required: true
         type: string
-      - description: Customer ID
+      - description: Customer ID (UUID)
         in: path
         name: customer_id
         required: true
-        type: integer
+        type: string
       - description: Organization ID
         in: query
         name: organization_id
@@ -24151,6 +24161,52 @@ paths:
       summary: Update role permission scope
       tags:
       - permissions
+  /api/permissions/search:
+    get:
+      consumes:
+      - application/json
+      description: Search permissions by name, code, or description. Returns all matching
+        permissions without pagination.
+      parameters:
+      - description: Tenant identifier
+        in: header
+        name: x-tenant-id
+        required: true
+        type: string
+      - description: Bearer token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Search term
+        in: query
+        name: q
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Search permissions
+      tags:
+      - permissions
   /api/permissions/submenu/{submenu_id}:
     get:
       consumes:
@@ -25244,6 +25300,43 @@ paths:
       summary: List active POS terminals by store
       tags:
       - pos-terminals
+  /api/pos/stores/{store_id}/terminals/cashier/{cashier_id}:
+    get:
+      consumes:
+      - application/json
+      description: Returns terminals in a store whose assigned_cashier_ids metadata
+        contains the cashier ID
+      parameters:
+      - description: Store ID
+        in: path
+        name: store_id
+        required: true
+        type: integer
+      - description: Cashier ID
+        in: path
+        name: cashier_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get POS terminals assigned to a cashier
+      tags:
+      - pos-terminals
   /api/pos/stores/{store_id}/terminals/code/{code}:
     get:
       consumes:
@@ -25302,7 +25395,8 @@ paths:
     get:
       consumes:
       - application/json
-      description: Returns POS transactions for a store with pagination
+      description: Returns POS transactions for a store with pagination and optional
+        date range filters
       parameters:
       - description: Tenant identifier
         in: header
@@ -25329,6 +25423,14 @@ paths:
         in: query
         name: limit
         type: integer
+      - description: Start date (YYYY-MM-DD or RFC 3339)
+        in: query
+        name: from_date
+        type: string
+      - description: End date (YYYY-MM-DD or RFC 3339)
+        in: query
+        name: to_date
+        type: string
       produces:
       - application/json
       responses:
@@ -26082,10 +26184,10 @@ paths:
         in: query
         name: cashier_id
         type: integer
-      - description: Cashier Session ID
+      - description: Cashier Session ID (UUID)
         in: query
         name: cashier_session_id
-        type: integer
+        type: string
       - description: Start date (RFC3339)
         in: query
         name: start_date
@@ -26145,11 +26247,11 @@ paths:
         name: Authorization
         required: true
         type: string
-      - description: Customer ID
+      - description: Customer ID (UUID)
         in: path
         name: customer_id
         required: true
-        type: integer
+        type: string
       - default: 1
         description: Page number
         in: query
@@ -32641,11 +32743,11 @@ paths:
         name: x-tenant-id
         required: true
         type: string
-      - description: Order ID
+      - description: Order ID (UUID)
         in: path
         name: order_id
         required: true
-        type: integer
+        type: string
       produces:
       - application/json
       responses:
@@ -32770,11 +32872,11 @@ paths:
         name: x-tenant-id
         required: true
         type: string
-      - description: Order ID
+      - description: Order ID (UUID)
         in: path
         name: order_id
         required: true
-        type: integer
+        type: string
       - description: Order line item payload
         in: body
         name: body
@@ -32813,11 +32915,11 @@ paths:
         name: x-tenant-id
         required: true
         type: string
-      - description: Order ID
+      - description: Order ID (UUID)
         in: path
         name: order_id
         required: true
-        type: integer
+        type: string
       - description: Payment status payload
         in: body
         name: body
@@ -35359,11 +35461,11 @@ paths:
         name: Authorization
         required: true
         type: string
-      - description: Stock Count ID
+      - description: Stock Count ID (UUID)
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       produces:
       - application/json
       responses:
@@ -35448,11 +35550,11 @@ paths:
         name: Authorization
         required: true
         type: string
-      - description: Stock Count ID
+      - description: Stock Count ID (UUID)
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       - description: Stock count update payload
         in: body
         name: body
@@ -35499,11 +35601,11 @@ paths:
         name: Authorization
         required: true
         type: string
-      - description: Stock Count ID
+      - description: Stock Count ID (UUID)
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       - description: Approver payload
         in: body
         name: body
@@ -35546,11 +35648,11 @@ paths:
         name: Authorization
         required: true
         type: string
-      - description: Stock Count ID
+      - description: Stock Count ID (UUID)
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       produces:
       - application/json
       responses:
@@ -35588,11 +35690,11 @@ paths:
         name: Authorization
         required: true
         type: string
-      - description: Stock Count ID
+      - description: Stock Count ID (UUID)
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       produces:
       - application/json
       responses:
@@ -35630,11 +35732,11 @@ paths:
         name: Authorization
         required: true
         type: string
-      - description: Stock Count ID
+      - description: Stock Count ID (UUID)
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       - description: Line item creation payload
         in: body
         name: body
@@ -35677,11 +35779,11 @@ paths:
         name: Authorization
         required: true
         type: string
-      - description: Stock Count ID
+      - description: Stock Count ID (UUID)
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       - description: Bulk update payload
         in: body
         name: body
@@ -35724,16 +35826,16 @@ paths:
         name: Authorization
         required: true
         type: string
-      - description: Stock Count ID
+      - description: Stock Count ID (UUID)
         in: path
         name: id
         required: true
-        type: integer
-      - description: Line Item ID
+        type: string
+      - description: Line Item ID (UUID)
         in: path
         name: line_id
         required: true
-        type: integer
+        type: string
       produces:
       - application/json
       responses:
@@ -35773,16 +35875,16 @@ paths:
         name: Authorization
         required: true
         type: string
-      - description: Stock Count ID
+      - description: Stock Count ID (UUID)
         in: path
         name: id
         required: true
-        type: integer
-      - description: Line Item ID
+        type: string
+      - description: Line Item ID (UUID)
         in: path
         name: line_id
         required: true
-        type: integer
+        type: string
       produces:
       - application/json
       responses:
@@ -35823,16 +35925,16 @@ paths:
         name: Authorization
         required: true
         type: string
-      - description: Stock Count ID
+      - description: Stock Count ID (UUID)
         in: path
         name: id
         required: true
-        type: integer
-      - description: Line Item ID
+        type: string
+      - description: Line Item ID (UUID)
         in: path
         name: line_id
         required: true
-        type: integer
+        type: string
       - description: Line item update payload
         in: body
         name: body
@@ -35880,11 +35982,11 @@ paths:
         name: Authorization
         required: true
         type: string
-      - description: Stock Count ID
+      - description: Stock Count ID (UUID)
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       produces:
       - application/json
       responses:
@@ -35922,11 +36024,11 @@ paths:
         name: Authorization
         required: true
         type: string
-      - description: Stock Count ID
+      - description: Stock Count ID (UUID)
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       produces:
       - application/json
       responses:
@@ -35964,11 +36066,11 @@ paths:
         name: Authorization
         required: true
         type: string
-      - description: Stock Count ID
+      - description: Stock Count ID (UUID)
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       produces:
       - application/json
       responses:

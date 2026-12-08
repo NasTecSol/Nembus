@@ -11,6 +11,7 @@ COPY go.work go.work.sum* ./
 COPY packages/core/go.mod packages/core/go.sum* ./packages/core/
 COPY packages/sap/go.mod packages/sap/go.sum* ./packages/sap/
 COPY apps/cloud-server/go.mod apps/cloud-server/go.sum* ./apps/cloud-server/
+COPY apps/mobile-engine/go.mod apps/mobile-engine/go.sum* ./apps/mobile-engine/
 COPY apps/pos-client/go.mod apps/pos-client/go.sum* ./apps/pos-client/
 COPY apps/sap-agent/go.mod apps/sap-agent/go.sum* ./apps/sap-agent/
 COPY apps/biometric-agent/go.mod apps/biometric-agent/go.sum* ./apps/biometric-agent/

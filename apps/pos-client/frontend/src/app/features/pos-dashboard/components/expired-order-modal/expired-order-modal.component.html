@@ -1,0 +1,89 @@
+<div *ngIf="isOpen" class="fixed inset-0 bg-black/60 bg-opacity-50 flex items-center justify-center z-50 p-4">
+  <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-amber-100 animate-fadeIn">
+    
+    <!-- Modal Header -->
+    <div class="bg-gradient-to-r from-amber-500 to-amber-600 px-6 py-4 flex items-center justify-between text-white">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+          <i class="fas fa-clock text-xl text-white"></i>
+        </div>
+        <div>
+          <h3 class="font-bold text-lg leading-tight">
+            {{ 'POS.EXPIRED_ORDER.TITLE' | translate }}
+          </h3>
+          <p class="text-xs text-amber-100">
+            {{ 'POS.EXPIRED_ORDER.SUBTITLE' | translate }}
+          </p>
+        </div>
+      </div>
+      <button (click)="closeModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors">
+        <i class="fas fa-times text-sm text-white"></i>
+      </button>
+    </div>
+
+    <!-- Modal Body -->
+    <div class="p-6">
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-5 text-amber-800 flex items-start gap-3">
+        <i class="fas fa-exclamation-triangle text-amber-500 text-xl mt-0.5 shrink-0"></i>
+        <div class="text-sm space-y-1">
+          <p class="font-semibold">
+            {{ 'POS.EXPIRED_ORDER.LIMIT_REACHED_MSG' | translate: { hours: expiryHours } }}
+          </p>
+          <p class="text-xs text-amber-700">
+            {{ 'POS.EXPIRED_ORDER.SUPERVISOR_REQUIRED_MSG' | translate }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Order Details Summary -->
+      <div *ngIf="cartNumber" class="bg-gray-50 border border-gray-200 rounded-xl p-4 mb-6 text-sm space-y-2">
+        <div class="flex justify-between items-center pb-2 border-b border-gray-200">
+          <span class="text-gray-500">{{ 'POS.EXPIRED_ORDER.ORDER_NO' | translate }}:</span>
+          <span class="font-bold text-gray-800">#{{ cartNumber }}</span>
+        </div>
+        <div *ngIf="customerName" class="flex justify-between items-center pb-2 border-b border-gray-200">
+          <span class="text-gray-500">{{ 'POS.EXPIRED_ORDER.CUSTOMER' | translate }}:</span>
+          <span class="font-medium text-gray-700">{{ customerName }}</span>
+        </div>
+        <div *ngIf="amount > 0" class="flex justify-between items-center pb-2 border-b border-gray-200">
+          <span class="text-gray-500">{{ 'POS.EXPIRED_ORDER.TOTAL_AMOUNT' | translate }}:</span>
+          <span class="font-bold text-primary">SAR {{ amount | number:'1.2-2' }}</span>
+        </div>
+        <div *ngIf="createdAt" class="flex justify-between items-center">
+          <span class="text-gray-500">{{ 'POS.EXPIRED_ORDER.CREATED_AT' | translate }}:</span>
+          <span class="text-xs text-gray-600">{{ createdAt | date:'dd/MM/yyyy h:mm a' }}</span>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button (click)="closeModal()" 
+                type="button" 
+                class="py-2.5 px-4 border border-gray-300 rounded-xl text-gray-700 font-semibold text-sm hover:bg-gray-50 transition-colors">
+          {{ 'POS.EXPIRED_ORDER.CANCEL' | translate }}
+        </button>
+        <button (click)="onClearOrderClick()" 
+                type="button" 
+                class="flex-1 py-2.5 px-3 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-semibold text-sm rounded-xl shadow-md transition-colors flex items-center justify-center gap-1.5">
+          <i class="fas fa-trash-alt"></i>
+          <span>{{ 'POS.EXPIRED_ORDER.CLEAR_ORDER_BTN' | translate }}</span>
+        </button>
+        <button (click)="onCompleteOrderClick()" 
+                type="button" 
+                class="flex-1 py-2.5 px-3 bg-green-600 hover:bg-green-700 active:bg-green-800 text-white font-semibold text-sm rounded-xl shadow-md transition-colors flex items-center justify-center gap-1.5">
+          <i class="fas fa-check-circle"></i>
+          <span>{{ 'POS.EXPIRED_ORDER.COMPLETE_ORDER_BTN' | translate }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Supervisor Auth Modal child -->
+<app-supervisor-auth-modal
+  [isOpen]="showSupervisorModal"
+  [title]="'POS.SUPERVISOR_AUTH.VOID_TITLE' | translate"
+  [message]="'POS.SUPERVISOR_AUTH.VOID_MESSAGE' | translate"
+  (authorized)="onSupervisorAuthorized()"
+  (close)="onSupervisorClose()">
+</app-supervisor-auth-modal>
