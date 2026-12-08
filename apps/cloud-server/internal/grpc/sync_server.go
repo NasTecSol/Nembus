@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -268,6 +269,51 @@ func (s *SyncServer) handleSinglePushEventWithAuth(ctx context.Context, event *s
 
 // processPushBatch validates and applies an entire correlation batch inside one atomic PostgreSQL transaction
 // with idempotent sync_inbox deduplication keyed by outbox_uuid.
+// sortBatchEventsParentFirst returns a stably sorted copy of a correlation batch so parent
+// rows (carts, cashier_sessions, pos_transactions, sales_orders_v2) are applied before
+// child rows (cart_items, pos_transaction_lines, pos_payments, sales_order_lines_v2),
+// preventing foreign-key violations (SQLSTATE 23503) on out-of-order client batches.
+func sortBatchEventsParentFirst(events []*syncpb.SyncEvent) []*syncpb.SyncEvent {
+	if len(events) <= 1 {
+		return events
+	}
+	ordered := make([]*syncpb.SyncEvent, len(events))
+	copy(ordered, events)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		return upstreamBatchEntityRank(ordered[i].GetEntityType()) < upstreamBatchEntityRank(ordered[j].GetEntityType())
+	})
+	return ordered
+}
+
+func upstreamBatchEntityRank(entityType string) int {
+	switch strings.ToLower(strings.TrimSpace(entityType)) {
+	case "customers", "business_partners":
+		return 10
+	case "cashier_sessions":
+		return 20
+	case "carts":
+		return 30
+	case "cart_items":
+		return 40
+	case "pos_transactions":
+		return 50
+	case "pos_transaction_lines":
+		return 60
+	case "pos_payments":
+		return 70
+	case "sales_orders_v2":
+		return 80
+	case "sales_order_lines_v2":
+		return 90
+	case "sales_returns":
+		return 100
+	case "sales_return_lines":
+		return 110
+	default:
+		return 200
+	}
+}
+
 func (s *SyncServer) processPushBatch(ctx context.Context, events []*syncpb.SyncEvent) *syncpb.SyncAck {
 	return s.processPushBatchWithAuth(ctx, events, 0, 0)
 }
@@ -403,7 +449,8 @@ func (s *SyncServer) processPushBatchWithAuth(ctx context.Context, events []*syn
 	}
 	var hooks []postCommitHook
 
-	for idx, ev := range events {
+	orderedEvents := sortBatchEventsParentFirst(events)
+	for idx, ev := range orderedEvents {
 		seqInBatch := int32(idx + 1)
 		if ev.SeqInBatch > 0 {
 			seqInBatch = ev.SeqInBatch

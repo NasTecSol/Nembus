@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/NasTecSol/nembus-sap/contracts"
+	"github.com/NasTecSol/nembus-sap/mappings"
 )
 
 type SAPMigrationUseCase struct {
@@ -766,6 +767,7 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 		}
 
 	case contracts.DomainProducts:
+		touchedProductSKUs := make([]string, 0, len(payload.Products))
 		enforceGovernance := strings.EqualFold(payload.RunID, "downstream") || !uc.BypassCatalogPriceApproval
 		var requiresApproval bool
 		var requiredPerm string
@@ -821,7 +823,7 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				(SELECT id FROM product_categories WHERE code = $5),
 				(SELECT id FROM brands WHERE code = $6),
 				(SELECT id FROM units_of_measure WHERE code = $7 LIMIT 1),
-				$8, $9, $10, $11, $12, $13, $14, $15, $16, $17
+				$8, $9, $10, $11, $12, false, $13, $14, $15, $16
 			)
 			ON CONFLICT(organization_id, sku) DO UPDATE SET
 				name = excluded.name,
@@ -832,16 +834,16 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				tax_category_id = COALESCE(products.tax_category_id, excluded.tax_category_id),
 				product_type = excluded.product_type,
 				is_active = excluded.is_active,
-				is_sellable = excluded.is_sellable,
 				track_inventory = excluded.track_inventory,
 				cost_price = excluded.cost_price,
-				metadata = excluded.metadata;
+				metadata = COALESCE(products.metadata, '{}'::jsonb) || excluded.metadata;
 			`
-			if err := execWithSavepoint(ctx, tx, q, payload.OrganizationID, p.SKU, p.Name, p.Description, p.CategoryCode, p.BrandCode, p.BaseUOMCode, taxCategoryID, p.ProductType, p.IsSerialized, p.IsBatchManaged, p.IsActive, p.IsSellable, p.IsPurchasable, p.TrackInventory, costToApply, metaBytes); err != nil {
+			if err := execWithSavepoint(ctx, tx, q, payload.OrganizationID, p.SKU, p.Name, p.Description, p.CategoryCode, p.BrandCode, p.BaseUOMCode, taxCategoryID, p.ProductType, p.IsSerialized, p.IsBatchManaged, p.IsActive, p.IsPurchasable, p.TrackInventory, costToApply, metaBytes); err != nil {
 				failed++
 				errs = append(errs, fmt.Sprintf("product %s error: %v", p.SKU, err))
 			} else {
 				staged++
+				touchedProductSKUs = append(touchedProductSKUs, p.SKU)
 				if holdCost && existingProductID > 0 {
 					oldC, newC := oldCost, p.CostPrice
 					entityID := fmt.Sprintf("%d:cost", existingProductID)
@@ -961,6 +963,11 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				}
 			}
 		}
+		if len(touchedProductSKUs) > 0 {
+			if _, sErr := recomputeProductSellabilityTx(ctx, tx, payload.OrganizationID, touchedProductSKUs); sErr != nil {
+				errs = append(errs, fmt.Sprintf("recompute products sellability warning: %v", sErr))
+			}
+		}
 
 	case contracts.DomainBarcodes:
 		for _, b := range payload.Barcodes {
@@ -1026,21 +1033,29 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 
 		defaultPriceListCode := ""
 		for _, pl := range payload.PriceLists {
-			if pl.IsDefault {
+			plType := mappings.NormalizePriceListType(pl.PriceListType)
+			isDefault := pl.IsDefault && mappings.IsSellingPriceListType(plType)
+			if isDefault {
 				defaultPriceListCode = pl.Code
 			}
 			metaBytes, _ := json.Marshal(pl.Metadata)
 			q := `
-			INSERT INTO price_lists (name, code, currency_code, is_default, is_active, metadata)
-			VALUES ($1, $2, $3, $4, $5, $6)
+			INSERT INTO price_lists (name, code, price_list_type, currency_code, is_default, is_active, metadata)
+			VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6, $7)
 			ON CONFLICT(code) DO UPDATE SET
 				name = excluded.name,
+				price_list_type = COALESCE(NULLIF(price_lists.price_list_type, ''), NULLIF(excluded.price_list_type, '')),
 				currency_code = excluded.currency_code,
-				is_default = CASE WHEN excluded.is_default THEN true ELSE price_lists.is_default END,
+				is_default = CASE
+					WHEN excluded.is_default
+					 AND COALESCE(NULLIF(price_lists.price_list_type, ''), NULLIF(excluded.price_list_type, '')) IN ('retail', 'wholesale', 'promotional')
+					THEN true
+					ELSE price_lists.is_default
+				END,
 				is_active = excluded.is_active,
 				metadata = COALESCE(price_lists.metadata, '{}'::jsonb) || excluded.metadata;
 			`
-			if err := execWithSavepoint(ctx, tx, q, pl.Name, pl.Code, pl.CurrencyCode, pl.IsDefault, pl.IsActive, metaBytes); err != nil {
+			if err := execWithSavepoint(ctx, tx, q, pl.Name, pl.Code, plType, pl.CurrencyCode, isDefault, pl.IsActive, metaBytes); err != nil {
 				failed++
 				errs = append(errs, fmt.Sprintf("price_list %s error: %v", pl.Code, err))
 			} else {
@@ -1052,7 +1067,8 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				UPDATE price_lists
 				SET is_default = (code = $1),
 				    updated_at = CURRENT_TIMESTAMP
-				WHERE is_default = true OR code = $1;
+				WHERE (is_default = true OR code = $1)
+				  AND (code <> $1 OR price_list_type IN ('retail', 'wholesale', 'promotional'));
 			`, defaultPriceListCode)
 		}
 
@@ -1222,21 +1238,27 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 			}
 		}
 
-		// Auto-derive UoM-relative product_prices (base_price * conversion_factor) for product UoMs
-		// that do not have an explicit SAP ITM9 override.
+		// Auto-derive UoM-relative product_prices (base_price * conversion_factor) ONLY on selling
+		// price lists (retail, wholesale, promotional) for product UoMs without an explicit SAP ITM9 override.
 		if !enforcePriceGovernance && payload.IsLastBatch {
 			if derived, dErr := deriveMissingUoMProductPricesTx(ctx, tx, payload.OrganizationID, nil); dErr != nil {
 				errs = append(errs, fmt.Sprintf("derive uom product prices warning: %v", dErr))
 			} else if derived > 0 {
 				log.Printf("[SAPMigration] org=%d derived %d UoM-relative product_prices rows from product_uom_conversions", payload.OrganizationID, derived)
 			}
-		} else if enforcePriceGovernance && len(touchedSKUs) > 0 {
+			if _, sErr := recomputeProductSellabilityTx(ctx, tx, payload.OrganizationID, nil); sErr != nil {
+				errs = append(errs, fmt.Sprintf("recompute sellability warning: %v", sErr))
+			}
+		} else if len(touchedSKUs) > 0 {
 			skuSlice := make([]string, 0, len(touchedSKUs))
 			for sku := range touchedSKUs {
 				skuSlice = append(skuSlice, sku)
 			}
 			if _, dErr := deriveMissingUoMProductPricesTx(ctx, tx, payload.OrganizationID, skuSlice); dErr != nil {
 				errs = append(errs, fmt.Sprintf("derive downstream uom product prices warning: %v", dErr))
+			}
+			if _, sErr := recomputeProductSellabilityTx(ctx, tx, payload.OrganizationID, skuSlice); sErr != nil {
+				errs = append(errs, fmt.Sprintf("recompute downstream sellability warning: %v", sErr))
 			}
 		}
 
@@ -2409,6 +2431,10 @@ func deriveMissingUoMProductPricesTx(ctx context.Context, tx pgx.Tx, orgID int, 
 				'conversion_factor', puc.conversion_factor
 			)
 		FROM product_prices base_pp
+		JOIN price_lists pl
+		  ON pl.id = base_pp.price_list_id
+		 AND pl.is_active = true
+		 AND pl.price_list_type IN ('retail', 'wholesale', 'promotional')
 		JOIN products p ON p.id = base_pp.product_id
 		JOIN product_uom_conversions puc
 		  ON puc.product_id = p.id
@@ -2448,6 +2474,10 @@ func deriveMissingUoMProductPricesTx(ctx context.Context, tx pgx.Tx, orgID int, 
 		    ),
 		    updated_at = CURRENT_TIMESTAMP
 		FROM product_prices base_pp
+		JOIN price_lists pl
+		  ON pl.id = base_pp.price_list_id
+		 AND pl.is_active = true
+		 AND pl.price_list_type IN ('retail', 'wholesale', 'promotional')
 		JOIN products p ON p.id = base_pp.product_id
 		JOIN product_uom_conversions puc
 		  ON puc.product_id = p.id
@@ -2487,6 +2517,10 @@ func deriveMissingUoMProductPricesTx(ctx context.Context, tx pgx.Tx, orgID int, 
 				'conversion_factor', puc.conversion_factor
 			)
 		FROM product_prices base_pp
+		JOIN price_lists pl
+		  ON pl.id = base_pp.price_list_id
+		 AND pl.is_active = true
+		 AND pl.price_list_type IN ('retail', 'wholesale', 'promotional')
 		JOIN products p ON p.id = base_pp.product_id
 		JOIN product_uom_conversions puc
 		  ON puc.product_id = p.id
@@ -2514,4 +2548,39 @@ func deriveMissingUoMProductPricesTx(ctx context.Context, tx pgx.Tx, orgID int, 
 		return updTag.RowsAffected(), insErr
 	}
 	return updTag.RowsAffected() + insTag.RowsAffected(), nil
+}
+
+// recomputeProductSellabilityTx enforces Rule 3 identically for both product sync and price sync:
+// is_sellable = (SAP SellItem = true) AND (at least one active price > 0 on a retail/wholesale/promotional list).
+func recomputeProductSellabilityTx(ctx context.Context, tx pgx.Tx, orgID int, skus []string) (int64, error) {
+	skuFilter := ""
+	args := []interface{}{orgID}
+	if len(skus) > 0 {
+		skuFilter = " AND p.sku = ANY($2)"
+		args = append(args, skus)
+	}
+	q := fmt.Sprintf(`
+		UPDATE products p
+		SET is_sellable = (
+			COALESCE((p.metadata->>'sap_sell_item')::boolean, true)
+			AND EXISTS (
+				SELECT 1
+				FROM product_prices pp
+				JOIN price_lists pl ON pl.id = pp.price_list_id
+				WHERE pp.product_id = p.id
+				  AND pp.is_active = true
+				  AND pp.price > 0
+				  AND pl.is_active = true
+				  AND pl.price_list_type IN ('retail', 'wholesale', 'promotional')
+			)
+		),
+		updated_at = CURRENT_TIMESTAMP
+		WHERE p.organization_id = $1
+		  %s;
+	`, skuFilter)
+	tag, err := execWithSavepointRows(ctx, tx, q, args...)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
 }

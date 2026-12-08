@@ -303,10 +303,10 @@ export class ApprovalWorkspaceComponent implements OnInit {
   }
   private responseMessage(response: any, fallback: string): string {
     const message =
-      response?.message ??
-      response?.data?.message ??
       response?.error?.message ??
-      response?.error?.data?.message;
+      response?.error?.data?.message ??
+      response?.message ??
+      response?.data?.message;
     return typeof message === 'string' && message.trim()
       ? message.trim()
       : this.translate.instant(fallback);
@@ -505,6 +505,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
         .subscribe({
           next: (response) => {
             request.status = decision;
+            this.patchLiveRequest(request);
             this.toasty.success(
               this.responseMessage(
                 response,

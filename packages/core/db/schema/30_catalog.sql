@@ -64,7 +64,7 @@ CREATE TABLE price_lists (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     code VARCHAR(50) UNIQUE NOT NULL,
-    price_list_type VARCHAR(50),
+    price_list_type VARCHAR(50) CHECK (price_list_type IS NULL OR price_list_type IN ('base', 'purchase', 'retail', 'wholesale', 'promotional')),
     currency_code VARCHAR(3) DEFAULT 'USD',
     valid_from DATE,
     valid_to DATE,
@@ -74,6 +74,11 @@ CREATE TABLE price_lists (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE stores
+    ADD COLUMN default_price_list_id INTEGER REFERENCES price_lists(id) ON DELETE SET NULL;
+
+CREATE INDEX idx_stores_default_price_list_id ON stores(default_price_list_id);
 
 CREATE TABLE tax_categories (
     id SERIAL PRIMARY KEY,
