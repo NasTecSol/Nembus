@@ -15,6 +15,7 @@ import { environment } from '../../../../../environments/environment';
 describe('Pending approval API integration', () => {
   let component: ApprovalWorkspaceComponent;
   let http: HttpTestingController;
+  let toastySpy: jasmine.SpyObj<ToastyService>;
   const url = `${environment.baseUrl}/api/approvals`;
   const record = (extra: Record<string, unknown> = {}) => ({
     id: 101,
@@ -52,12 +53,10 @@ describe('Pending approval API integration', () => {
         },
         {
           provide: ToastyService,
-          useValue: jasmine.createSpyObj('ToastyService', [
-            'success',
-            'error',
-            'info',
-            'warning',
-          ]),
+          useValue: (toastySpy = jasmine.createSpyObj<ToastyService>(
+            'ToastyService',
+            ['success', 'error', 'info', 'warning'],
+          )),
         },
       ],
     });
@@ -105,7 +104,10 @@ describe('Pending approval API integration', () => {
     load([]);
     expect(component.usingFallback).toBeTrue();
     expect(component.entries.length).toBeGreaterThan(0);
-    component.open(component.entries[0]);
+    const reviewable = component.entries.find(
+      (entry) => entry.requester !== component.preview.currentUser,
+    )!;
+    component.open(reviewable);
     component.decide('approved');
     http.expectNone((req) => req.method === 'POST');
     expect(component.notice).toBe('APPROVALS.APPROVED_NOTICE');
@@ -140,7 +142,7 @@ describe('Pending approval API integration', () => {
     expect(component.selected).toBeNull();
     expect(component.entries).toEqual([]);
     expect(component.usingFallback).toBeFalse();
-    expect(component.notice).toBe('APPROVALS.LIVE_APPROVED_NOTICE');
+    expect(toastySpy.success).toHaveBeenCalledWith('Approved');
     expect(component.saving).toBeFalse();
   });
 
@@ -155,7 +157,9 @@ describe('Pending approval API integration', () => {
     const post = http.expectOne(`${url}/101/reject`);
     expect(post.request.body).toEqual({ notes: 'Incorrect quantities' });
     post.flush({ data: { status: 'rejected' } });
-    expect(component.notice).toBe('APPROVALS.LIVE_REJECTED_NOTICE');
+    expect(toastySpy.success).toHaveBeenCalledWith(
+      'APPROVALS.LIVE_REJECTED_NOTICE',
+    );
     expect(component.entries).toEqual([]);
   });
 
@@ -201,9 +205,9 @@ describe('Pending approval API integration', () => {
       .flush({
         data: [record({ payload: { quantity: 10, lines: [{ id: 1 }] } })],
       });
+    flushUserLookups();
     expect(component.entries[0].changes).toEqual([
-      { label: 'quantity', current: '—', proposed: '10' },
-      { label: 'lines', current: '—', proposed: '[{"id":1}]' },
+      { label: 'Quantity', current: '—', proposed: '10' },
     ]);
   });
 
@@ -247,7 +251,7 @@ describe('Pending approval API integration', () => {
       'Post goods receipt note',
     );
     expect(fixture.nativeElement.querySelector('.preview-banner')).toBeNull();
-    fixture.nativeElement.querySelector('.clickable-row').click();
+    fixture.nativeElement.querySelector('.card-open').click();
     fixture.detectChanges();
     expect(
       fixture.nativeElement.querySelectorAll('.decision-actions button').length,

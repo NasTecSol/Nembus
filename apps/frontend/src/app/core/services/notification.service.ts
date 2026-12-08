@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { BehaviorSubject, Observable, Subscription, catchError, of, tap } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
 import { environment } from '../../../environments/environment';
+import { AppCapabilitiesService } from '../config/app-capabilities';
 import { AuthService } from './auth.service';
 
 export interface AppNotification {
@@ -70,7 +71,8 @@ export class NotificationService implements OnDestroy {
   constructor(
     private http: HttpClient,
     private authService: AuthService,
-    private toastr: ToastrService
+    private toastr: ToastrService,
+    private capabilities: AppCapabilitiesService
   ) {
     this.refresh();
     this.initWebSocket();
@@ -95,6 +97,7 @@ export class NotificationService implements OnDestroy {
   }
 
   public loadRecentNotifications(limit = 10): void {
+    if (!this.authService.getToken()) return;
     const params = new HttpParams().set('limit', limit.toString());
     this.http.get<any>(this.baseUrl, { params }).pipe(
       catchError(() => of({ data: [] }))
@@ -105,6 +108,7 @@ export class NotificationService implements OnDestroy {
   }
 
   public refreshUnreadCount(): void {
+    if (!this.authService.getToken()) return;
     this.http.get<any>(`${this.baseUrl}/unread-count`).pipe(
       catchError(() => of({ count: 0 }))
     ).subscribe(res => {
@@ -191,7 +195,7 @@ export class NotificationService implements OnDestroy {
   // ----------------------------------------------------
 
   private initWebSocket(): void {
-    if (this.isDestroyed) return;
+    if (this.isDestroyed || this.capabilities.isPos) return;
 
     const token = this.authService.getToken();
     if (!token) {
@@ -199,7 +203,17 @@ export class NotificationService implements OnDestroy {
       return;
     }
 
-    const tenantId = localStorage.getItem('tenant_slug') || localStorage.getItem('tenant_id') || 'nastecsol';
+    const tenantId =
+      localStorage.getItem('tenantId') ||
+      localStorage.getItem('last_cloned_tenant') ||
+      localStorage.getItem('pos_m2m_tenant_id') ||
+      localStorage.getItem('tenant_slug') ||
+      localStorage.getItem('tenant_id') ||
+      '';
+    if (!tenantId) {
+      this.scheduleReconnect(10000);
+      return;
+    }
 
     try {
       const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';

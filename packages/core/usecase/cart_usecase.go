@@ -628,9 +628,83 @@ func (uc *CartUseCase) GetCartItemByProduct(ctx context.Context, arg repository.
 	return utils.NewResponse(utils.CodeOK, "cart item fetched", cartItemToOutput(item))
 }
 
+func isSellingPriceListType(t string) bool {
+	switch strings.ToLower(strings.TrimSpace(t)) {
+	case "retail", "wholesale", "promotional":
+		return true
+	default:
+		return false
+	}
+}
+
+func hasManagerDiscountApproval(metadata []byte) bool {
+	if len(metadata) == 0 {
+		return false
+	}
+	var m map[string]any
+	if err := json.Unmarshal(metadata, &m); err != nil {
+		return false
+	}
+	if approved, ok := m["manager_override_approved"].(bool); ok && approved {
+		return true
+	}
+	if approverID, ok := m["manager_approved_by"].(float64); ok && approverID > 0 {
+		return true
+	}
+	return false
+}
+
 func (uc *CartUseCase) UpdateCartItem(ctx context.Context, arg repository.UpdateCartItemParams) *repository.Response {
 	if resp := uc.repoOrErr(); resp != nil {
 		return resp
+	}
+	// Rule 2: Manual line discount below cost_price requires manager approval.
+	if arg.DiscountAmount.Valid {
+		discF, _ := arg.DiscountAmount.Float64Value()
+		if discF.Valid && discF.Float64 > 0 {
+			existing, err := uc.repo.GetCartItem(ctx, arg.ID)
+			if err != nil {
+				return utils.NewResponse(utils.CodeNotFound, "cart item not found", nil)
+			}
+			product, pErr := uc.repo.GetProduct(ctx, existing.ProductID)
+			if pErr == nil && product.CostPrice.Valid {
+				costF, _ := product.CostPrice.Float64Value()
+				if costF.Valid && costF.Float64 > 0 {
+					unitPriceF := 0.0
+					if arg.UnitPrice.Valid {
+						if f, _ := arg.UnitPrice.Float64Value(); f.Valid {
+							unitPriceF = f.Float64
+						}
+					} else if existing.UnitPrice.Valid {
+						if f, _ := existing.UnitPrice.Float64Value(); f.Valid {
+							unitPriceF = f.Float64
+						}
+					}
+					qtyF := 1.0
+					if arg.Quantity.Valid {
+						if f, _ := arg.Quantity.Float64Value(); f.Valid && f.Float64 > 0 {
+							qtyF = f.Float64
+						}
+					} else if existing.Quantity.Valid {
+						if f, _ := existing.Quantity.Float64Value(); f.Valid && f.Float64 > 0 {
+							qtyF = f.Float64
+						}
+					}
+					effectiveUnitPrice := unitPriceF - (discF.Float64 / qtyF)
+					if effectiveUnitPrice < costF.Float64 && !hasManagerDiscountApproval(arg.Metadata) {
+						return utils.NewResponse(
+							utils.CodeForbidden,
+							fmt.Sprintf("manual discount reduces unit price (%.2f) below cost price (%.2f); manager approval is required", effectiveUnitPrice, costF.Float64),
+							map[string]any{
+								"requires_manager_approval": true,
+								"effective_unit_price":      effectiveUnitPrice,
+								"cost_price":                costF.Float64,
+							},
+						)
+					}
+				}
+			}
+		}
 	}
 	item, err := uc.repo.UpdateCartItem(ctx, arg)
 	if err != nil {
@@ -810,7 +884,21 @@ func (uc *CartUseCase) AddToCart(ctx context.Context, cartID uuid.UUID, orgID in
 		}
 	}
 
-	// 3. Get price using GetProductPriceForList with uom_id and price_list_id
+	// 2b. Rule 2: Only active selling price lists (retail, wholesale, promotional) may be used in Cart/POS.
+	pl, plErr := uc.repo.GetPriceList(ctx, priceListID)
+	if plErr != nil {
+		return utils.NewResponse(utils.CodeError, fmt.Sprintf("price list %d not found", priceListID), nil)
+	}
+	if !pl.IsActive.Bool || !isSellingPriceListType(pl.PriceListType.String) {
+		return utils.NewResponse(
+			utils.CodeError,
+			fmt.Sprintf("price list %q (%s) is not an active selling price list (retail, wholesale, or promotional)", pl.Code, pl.PriceListType.String),
+			nil,
+		)
+	}
+
+	// 3. Rule 1: Get exact active price for (product, price_list, uom).
+	// Never fall back to BaseUomID when a pack/carton UoM has no active price.
 	productPrice, err := uc.repo.GetProductPriceForList(ctx, repository.GetProductPriceForListParams{
 		ProductID:        productID,
 		PriceListID:      priceListID,
@@ -818,18 +906,12 @@ func (uc *CartUseCase) AddToCart(ctx context.Context, cartID uuid.UUID, orgID in
 		ProductVariantID: variantParam,
 		Quantity:         qtyNumeric,
 	})
-	if err != nil && product.BaseUomID.Valid && product.BaseUomID.Int32 != uomID {
-		// Fallback: If price not found for requested package UOM, try fetching price for product's BaseUomID
-		productPrice, err = uc.repo.GetProductPriceForList(ctx, repository.GetProductPriceForListParams{
-			ProductID:        productID,
-			PriceListID:      priceListID,
-			UomID:            product.BaseUomID,
-			ProductVariantID: variantParam,
-			Quantity:         qtyNumeric,
-		})
-	}
 	if err != nil {
-		return utils.NewResponse(utils.CodeError, fmt.Sprintf("product price not found for the specified price list and UOM: %v", err), nil)
+		return utils.NewResponse(
+			utils.CodeError,
+			fmt.Sprintf("no selling price configured for the requested unit on price list %q", pl.Code),
+			nil,
+		)
 	}
 
 	// 4. Calculate line total (quantity * unit price)

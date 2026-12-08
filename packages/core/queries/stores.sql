@@ -13,6 +13,15 @@ INSERT INTO stores (
 -- name: GetStore :one
 SELECT * FROM stores WHERE id = $1 LIMIT 1;
 
+-- name: GetStoreDefaultSellingPriceList :one
+SELECT pl.*
+FROM stores s
+JOIN price_lists pl ON pl.id = s.default_price_list_id
+WHERE s.id = $1
+  AND pl.is_active = true
+  AND pl.price_list_type IN ('retail', 'wholesale', 'promotional')
+LIMIT 1;
+
 -- name: GetStoreByCode :one
 SELECT * FROM stores 
 WHERE organization_id = $1 AND code = $2 
@@ -54,6 +63,7 @@ SET
     store_type = COALESCE(sqlc.narg(store_type), store_type),
     is_warehouse = COALESCE(sqlc.narg(is_warehouse), is_warehouse),
     is_pos_enabled = COALESCE(sqlc.narg(is_pos_enabled), is_pos_enabled),
+    default_price_list_id = COALESCE(sqlc.narg(default_price_list_id), default_price_list_id),
     timezone = COALESCE(sqlc.narg(timezone), timezone),
     is_active = COALESCE(sqlc.narg(is_active), is_active),
     metadata = COALESCE(sqlc.narg(metadata), metadata)
