@@ -57,6 +57,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
   saving = false;
   loadError = '';
   @Input() view: ApprovalView = 'pending';
+  viewMode: 'grid' | 'list' = 'list';
   search = '';
   domainFilter = '';
   statusFilter = '';
@@ -106,6 +107,34 @@ export class ApprovalWorkspaceComponent implements OnInit {
     { domain: 'Price Changes', icon: 'fa-tags' },
     { domain: 'Oversell Invoices', icon: 'fa-file-invoice' },
   ];
+  private readonly domainIconMap = new Map(this.allDomains.map(d => [d.domain, d.icon]));
+  getDomainIcon(domain: string): string {
+    return this.domainIconMap.get(domain) ?? 'fa-layer-group';
+  }
+  getCatalogDetail(request: ApprovalRequest): string {
+    const prices = request.structuredDetail?.catalogPrices;
+    if (!prices?.length) return '';
+    return prices.map(p => `${p.productName} · ${p.uom}`).join(', ');
+  }
+  getSapShortageDetail(request: ApprovalRequest): string {
+    const items = request.structuredDetail?.sapShortage?.items;
+    const wh = request.rawPayload?.['warehouse_code'];
+    if (!items?.length) return '';
+    return `${items.length} item(s) short · WH ${wh ?? '—'}`;
+  }
+  getSummaryPrefix(request: ApprovalRequest): string {
+    const idx = request.title.indexOf(':');
+    return idx > 0 ? request.title.slice(0, idx) : request.title;
+  }
+  getStatusDotClass(status: string): string {
+    const map: Record<string, string> = {
+      pending: 'status-pending',
+      approved: 'status-approved',
+      rejected: 'status-rejected',
+      cancelled: 'status-cancelled',
+    };
+    return map[status] ?? '';
+  }
   get domainCardGroups(): {
     title: string;
     hint: string;
@@ -269,6 +298,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
             `User #${row.reviewed_by}`),
       decided: row.reviewed_at ? toUtcIso(row.reviewed_at) : undefined,
       decisionNote: row.decision_notes || undefined,
+      action: row.action,
     };
   }
   private resolveUserNames(rows: ApiApprovalRequest[]): Observable<void> {
