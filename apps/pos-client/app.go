@@ -378,13 +378,13 @@ func (a *App) migrate(dbURL string) error {
 	return nil
 }
 
-// FetchCloudTenants fetches available tenants from the cloud URL
-func (a *App) FetchCloudTenants(slug string) interface{} {
-	url := fmt.Sprintf("%s/api/tenants/%s", a.getCloudURL(), slug)
-	log.Printf("Fetching cloud tenant from: %s", url)
+// FetchCloudTenants searches active cloud tenants by tenant name or slug.
+func (a *App) FetchCloudTenants(query string) interface{} {
+	url := fmt.Sprintf("%s/api/tenants/active", strings.TrimRight(a.getCloudURL(), "/"))
+	log.Printf("Searching cloud tenants at: %s", url)
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
-		return fmt.Sprintf("Error creating request: %v", err)
+		return map[string]string{"error": fmt.Sprintf("could not create cloud tenant request: %v", err)}
 	}
 
 	req.Header.Set("x-tenant-id", "masterdb")
@@ -392,22 +392,41 @@ func (a *App) FetchCloudTenants(slug string) interface{} {
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		log.Printf("FetchCloudTenants Error: %v", err)
-		return fmt.Sprintf("Error fetching tenant: %v", err)
+		return map[string]string{"error": fmt.Sprintf("could not fetch active tenants: %v", err)}
 	}
 	defer resp.Body.Close()
 
 	log.Printf("Cloud API returned status: %d", resp.StatusCode)
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Sprintf("Error: Cloud API returned status %d", resp.StatusCode)
+		return map[string]string{"error": fmt.Sprintf("cloud API returned status %d", resp.StatusCode)}
 	}
 
 	var result repository.Response
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return fmt.Sprintf("Error decoding response: %v", err)
+		return map[string]string{"error": fmt.Sprintf("could not decode active tenant response: %v", err)}
 	}
 
-	return result.Data
+	query = strings.ToLower(strings.TrimSpace(query))
+	activeTenants, ok := result.Data.([]interface{})
+	if !ok {
+		return map[string]string{"error": "cloud API returned an unexpected active tenant response"}
+	}
+
+	matches := make([]interface{}, 0)
+	for _, item := range activeTenants {
+		tenant, ok := item.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		name, _ := tenant["tenant_name"].(string)
+		slug, _ := tenant["slug"].(string)
+		if strings.Contains(strings.ToLower(name), query) || strings.Contains(strings.ToLower(slug), query) {
+			matches = append(matches, tenant)
+		}
+	}
+
+	return matches
 }
 
 // countLocalUnsyncedOutbox returns the number of pending/failed/quarantined rows

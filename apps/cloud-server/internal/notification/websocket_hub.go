@@ -88,7 +88,9 @@ func (h *WebSocketHub) Run(stopCh <-chan struct{}) {
 					}
 				}
 				close(client.Send)
-				_ = client.Conn.Close()
+				if client.Conn != nil {
+					_ = client.Conn.Close()
+				}
 			}
 			clientCount := int64(len(h.clients))
 			h.mu.Unlock()

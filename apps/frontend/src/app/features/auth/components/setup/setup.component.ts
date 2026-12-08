@@ -228,6 +228,10 @@ export class SetupComponent implements OnInit, OnDestroy {
                 );
             }
 
+            if (result && !Array.isArray(result) && typeof result === 'object' && result.error) {
+                throw new Error(String(result.error));
+            }
+
             if (result && typeof result === 'object' && !Array.isArray(result)) {
                 this.tenants = [result];
                 await this.selectTenant(result);
