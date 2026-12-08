@@ -724,10 +724,10 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 		ext := extractors.NewCatalogExtractor(mssqlClient)
 		var totalStaged int64
 
-		// Sync OPLN price list headers (and is_default selection) whenever they change so
-		// post-onboarding default_price_list_num edits take effect on the next downstream tick.
-		defaultPriceListNum := config.Get().DefaultPriceListNum
-		priceLists, plErr := ext.ExtractPriceListsWithDefault(ctx, defaultPriceListNum)
+		// Sync OPLN price list headers (and operator-configured price_list_type / default)
+		// whenever they change so onboarding or config edits take effect on the next downstream tick.
+		agentCfg := config.Get()
+		priceLists, plErr := ext.ExtractPriceListsWithMappings(ctx, agentCfg.DefaultPriceListNum, agentCfg.PriceListMappings)
 		if plErr != nil {
 			return 0, plErr
 		}
@@ -755,11 +755,35 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 			}
 		}
 
-		priceItems, err := ext.ExtractPriceListItemsDelta(ctx, since)
-		if err != nil {
-			return totalStaged, err
+		// Rule 4: Reconcile ITM1 & ITM9 directly on selling price lists (retail, wholesale, promotional)
+		// so edits made via SAP Inventory -> Price Lists (without bumping OITM.UpdateDate) are always detected.
+		// Base and purchase lists are excluded from this reconcile.
+		var priceItems []mappings.CanonicalPriceListItem
+		var sellingHash string
+		var hasSellingHash bool
+		const sellingPriceItemsDomain contracts.DomainType = "price_lists_selling_items"
+		sellingNums := agentCfg.SellingPriceListNums()
+		if len(sellingNums) > 0 {
+			var err error
+			priceItems, err = ext.ExtractSellingPriceListItems(ctx, sellingNums)
+			if err != nil {
+				return totalStaged, err
+			}
+			sellingHash, hasSellingHash = computePayloadHash(priceItems)
+			if hasSellingHash && e.isDownstreamPayloadUnchanged(sellingPriceItemsDomain, sellingHash) {
+				return totalStaged, nil
+			}
+		} else {
+			var err error
+			priceItems, err = ext.ExtractPriceListItemsDelta(ctx, since)
+			if err != nil {
+				return totalStaged, err
+			}
 		}
 		if len(priceItems) == 0 {
+			if hasSellingHash {
+				e.setDownstreamPayloadHash(sellingPriceItemsDomain, sellingHash)
+			}
 			return totalStaged, nil
 		}
 
@@ -778,9 +802,13 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 		}
 
 		if len(directItems) == 0 {
+			if hasSellingHash {
+				e.setDownstreamPayloadHash(sellingPriceItemsDomain, sellingHash)
+			}
 			return totalStaged, nil
 		}
 
+		allBatchesSucceeded := true
 		for i := 0; i < len(directItems); i += batchSize {
 			end := i + batchSize
 			if end > len(directItems) {
@@ -802,6 +830,12 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 				return totalStaged, err
 			}
 			totalStaged += int64(resp.RecordsStaged)
+			if !isBatchFullySucceeded(resp) {
+				allBatchesSucceeded = false
+			}
+		}
+		if hasSellingHash && allBatchesSucceeded {
+			e.setDownstreamPayloadHash(sellingPriceItemsDomain, sellingHash)
 		}
 		return totalStaged, nil
 
@@ -1864,8 +1898,8 @@ func (e *Engine) executeDomainStep(ctx context.Context, runID string, domain con
 
 	case contracts.DomainPriceLists:
 		ext := extractors.NewCatalogExtractor(mssqlClient)
-		defaultPriceListNum := config.Get().DefaultPriceListNum
-		priceLists, err := ext.ExtractPriceListsWithDefault(ctx, defaultPriceListNum)
+		agentCfg := config.Get()
+		priceLists, err := ext.ExtractPriceListsWithMappings(ctx, agentCfg.DefaultPriceListNum, agentCfg.PriceListMappings)
 		if err != nil {
 			return 0, 0, "", err
 		}

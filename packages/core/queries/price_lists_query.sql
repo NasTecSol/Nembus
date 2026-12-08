@@ -39,7 +39,9 @@ ORDER BY name;
 
 -- name: GetDefaultPriceList :one
 SELECT * FROM price_lists
-WHERE is_default = true AND is_active = true
+WHERE is_default = true
+  AND is_active = true
+  AND price_list_type IN ('retail', 'wholesale', 'promotional')
 LIMIT 1;
 
 -- name: UpdatePriceList :one

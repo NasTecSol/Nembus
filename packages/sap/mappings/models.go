@@ -531,6 +531,7 @@ func (p *SAPProduct) ToCanonical() CanonicalProduct {
 		UOMConversions: conversions,
 		Metadata: map[string]interface{}{
 			"sap_item_code":    p.ItemCode,
+			"sap_sell_item":    SAPBool(p.SellItem, true),
 			"sap_vat_group":    p.VatGourpSa,
 			"sap_asset_item":   p.AssetItem,
 			"sap_item_type":    p.ItemType,
@@ -1142,14 +1143,36 @@ type SAPPriceList struct {
 }
 
 type CanonicalPriceList struct {
-	Code         string                 `json:"code"`
-	Name         string                 `json:"name"`
-	CurrencyCode string                 `json:"currency_code"`
-	Factor       float64                `json:"factor"`
-	BasedOnCode  string                 `json:"based_on_code,omitempty"`
-	IsDefault    bool                   `json:"is_default"`
-	IsActive     bool                   `json:"is_active"`
-	Metadata     map[string]interface{} `json:"metadata"`
+	Code          string                 `json:"code"`
+	Name          string                 `json:"name"`
+	PriceListType string                 `json:"price_list_type,omitempty"`
+	CurrencyCode  string                 `json:"currency_code"`
+	Factor        float64                `json:"factor"`
+	BasedOnCode   string                 `json:"based_on_code,omitempty"`
+	IsDefault     bool                   `json:"is_default"`
+	IsActive      bool                   `json:"is_active"`
+	Metadata      map[string]interface{} `json:"metadata"`
+}
+
+// NormalizePriceListType normalizes a price_list_type value into the canonical set
+// ("base", "purchase", "retail", "wholesale", "promotional") or returns "" if invalid.
+func NormalizePriceListType(t string) string {
+	switch strings.ToLower(strings.TrimSpace(t)) {
+	case "base", "purchase", "retail", "wholesale", "promotional":
+		return strings.ToLower(strings.TrimSpace(t))
+	default:
+		return ""
+	}
+}
+
+// IsSellingPriceListType reports whether a price list type is allowed for POS/Cart/Sales Orders.
+func IsSellingPriceListType(t string) bool {
+	switch NormalizePriceListType(t) {
+	case "retail", "wholesale", "promotional":
+		return true
+	default:
+		return false
+	}
 }
 
 func (pl *SAPPriceList) ToCanonical() CanonicalPriceList {

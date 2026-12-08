@@ -82,7 +82,9 @@ func (q *Queries) DeletePriceList(ctx context.Context, id int32) error {
 
 const getDefaultPriceList = `-- name: GetDefaultPriceList :one
 SELECT id, name, code, price_list_type, currency_code, valid_from, valid_to, is_default, is_active, metadata, created_at, updated_at FROM price_lists
-WHERE is_default = true AND is_active = true
+WHERE is_default = true
+  AND is_active = true
+  AND price_list_type IN ('retail', 'wholesale', 'promotional')
 LIMIT 1
 `
 
