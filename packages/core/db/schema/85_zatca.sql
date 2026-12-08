@@ -589,4 +589,18 @@ CREATE TABLE change_log_meta (
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Delayed ZATCA order submission queue (sales_orders_v2)
+CREATE TABLE zatca_order_jobs (
+    order_id        UUID PRIMARY KEY REFERENCES sales_orders_v2(id) ON DELETE CASCADE,
+    revision        BIGINT NOT NULL DEFAULT 1,
+    status          TEXT NOT NULL DEFAULT 'pending',
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_error      TEXT,
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_zatca_order_jobs_ready ON zatca_order_jobs(next_attempt_at) WHERE status = 'pending';
+
+
 

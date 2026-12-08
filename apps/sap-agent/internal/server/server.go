@@ -25,6 +25,7 @@ import (
 	"github.com/NasTecSol/nembus-sap-agent/internal/db"
 	"github.com/NasTecSol/nembus-sap-agent/internal/discovery"
 	"github.com/NasTecSol/nembus-sap-agent/internal/etl"
+	"github.com/NasTecSol/nembus-sap-agent/internal/etl/extractors"
 	"github.com/NasTecSol/nembus-sap-agent/internal/nembus"
 	"github.com/NasTecSol/nembus-sap-agent/internal/pipeline"
 	"github.com/NasTecSol/nembus-sap-agent/internal/reconciliation"
@@ -147,6 +148,7 @@ func (s *Server) setupRoutes() {
 		api.POST("/onboarding/sap-entities", s.handleOnboardingSAPEntities)
 		api.POST("/onboarding/login", s.handleOnboardingLogin)
 		api.POST("/onboarding/complete", s.handleOnboardingComplete)
+		api.GET("/sap/price-lists", s.handleGetSAPPriceLists)
 
 		// Connection & Schema Discovery
 		api.POST("/test-connection/mssql", s.handleTestMSSQL)
@@ -618,6 +620,18 @@ func (s *Server) handleSaveConfig(c *gin.Context) {
 	}
 	if req.DefaultPriceListNum > 0 {
 		current.DefaultPriceListNum = req.DefaultPriceListNum
+	}
+	if len(req.PriceListMappings) > 0 {
+		if current.PriceListMappings == nil {
+			current.PriceListMappings = make(map[int64]string, len(req.PriceListMappings))
+		}
+		for k, v := range req.PriceListMappings {
+			current.PriceListMappings[k] = strings.ToLower(strings.TrimSpace(v))
+		}
+	}
+	if err := current.ValidatePriceListConfig(); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 	if req.DefaultStoreCode != "" {
 		current.DefaultStoreCode = req.DefaultStoreCode
@@ -1131,6 +1145,7 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 		ReconciliationAutoRun     bool                      `json:"reconciliation_auto_run"`
 		NembusStoreID             int                       `json:"nembus_store_id"`
 		DefaultPriceListNum       int64                     `json:"default_price_list_num"`
+		PriceListMappings         map[int64]string          `json:"price_list_mappings"`
 		DefaultStoreCode          string                    `json:"default_store_code"`
 		DefaultCustomerCode       string                    `json:"default_customer_code"`
 		SAPCashAccount            string                    `json:"sap_cash_account"`
@@ -1241,6 +1256,18 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 	}
 	if req.DefaultPriceListNum > 0 {
 		current.DefaultPriceListNum = req.DefaultPriceListNum
+	}
+	if len(req.PriceListMappings) > 0 {
+		if current.PriceListMappings == nil {
+			current.PriceListMappings = make(map[int64]string, len(req.PriceListMappings))
+		}
+		for k, v := range req.PriceListMappings {
+			current.PriceListMappings[k] = strings.ToLower(strings.TrimSpace(v))
+		}
+	}
+	if err := current.ValidatePriceListConfig(); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 	if req.DefaultStoreCode != "" {
 		current.DefaultStoreCode = req.DefaultStoreCode
@@ -2231,5 +2258,38 @@ func (s *Server) handleApplyUpdate(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"status":  "updating",
 		"message": "Update initiated. SAP Agent is downloading binary, verifying checksum, and restarting.",
+	})
+}
+
+// handleGetSAPPriceLists fetches live SAP OPLN price lists along with the agent's current
+// price_list_mappings and default_price_list_num so onboarding can classify each list once.
+func (s *Server) handleGetSAPPriceLists(c *gin.Context) {
+	cfg := config.Get()
+	mssqlClient := s.mssql
+	if mssqlClient == nil || mssqlClient.DB == nil {
+		if cfg.MSSQL.Host == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "SAP MSSQL connection is not configured"})
+			return
+		}
+		var err error
+		mssqlClient, err = db.NewMSSQLClient(cfg.MSSQL)
+		if err != nil {
+			c.JSON(http.StatusBadGateway, gin.H{"error": fmt.Sprintf("failed to connect to SAP MSSQL: %v", err)})
+			return
+		}
+		defer mssqlClient.Close()
+	}
+
+	ext := extractors.NewCatalogExtractor(mssqlClient)
+	lists, err := ext.ExtractPriceListsWithMappings(c.Request.Context(), cfg.DefaultPriceListNum, cfg.PriceListMappings)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": fmt.Sprintf("failed to read SAP OPLN price lists: %v", err)})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"price_lists":            lists,
+		"price_list_mappings":    cfg.PriceListMappings,
+		"default_price_list_num": cfg.DefaultPriceListNum,
 	})
 }

@@ -94,10 +94,10 @@ jobs:
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u "${{ secrets.GHCR_USER }}" --password-stdin
 
             docker compose pull postgres pos-api
-            docker compose up -d postgres
+            docker compose up -d --wait postgres
 
             # Run tenant & master migrations before restarting API
-            docker compose run --rm pos-api /app/migrate-tenants
+            docker compose run --rm pos-api /app/migrate-tenants -host-override=""
 
             docker compose up -d --no-deps pos-api
             docker network connect nembus-observability-net "$(docker compose ps -q pos-api)" 2>/dev/null || true

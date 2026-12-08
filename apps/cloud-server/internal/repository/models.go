@@ -2828,19 +2828,20 @@ type StorageLocation struct {
 }
 
 type Store struct {
-	ID             int32            `json:"id"`
-	OrganizationID int32            `json:"organization_id"`
-	ParentStoreID  pgtype.Int4      `json:"parent_store_id"`
-	Name           string           `json:"name"`
-	Code           string           `json:"code"`
-	StoreType      pgtype.Text      `json:"store_type"`
-	IsWarehouse    pgtype.Bool      `json:"is_warehouse"`
-	IsPosEnabled   pgtype.Bool      `json:"is_pos_enabled"`
-	Timezone       pgtype.Text      `json:"timezone"`
-	IsActive       pgtype.Bool      `json:"is_active"`
-	Metadata       json.RawMessage  `json:"metadata"`
-	CreatedAt      pgtype.Timestamp `json:"created_at"`
-	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
+	ID                 int32            `json:"id"`
+	OrganizationID     int32            `json:"organization_id"`
+	ParentStoreID      pgtype.Int4      `json:"parent_store_id"`
+	Name               string           `json:"name"`
+	Code               string           `json:"code"`
+	StoreType          pgtype.Text      `json:"store_type"`
+	IsWarehouse        pgtype.Bool      `json:"is_warehouse"`
+	IsPosEnabled       pgtype.Bool      `json:"is_pos_enabled"`
+	Timezone           pgtype.Text      `json:"timezone"`
+	IsActive           pgtype.Bool      `json:"is_active"`
+	Metadata           json.RawMessage  `json:"metadata"`
+	CreatedAt          pgtype.Timestamp `json:"created_at"`
+	UpdatedAt          pgtype.Timestamp `json:"updated_at"`
+	DefaultPriceListID pgtype.Int4      `json:"default_price_list_id"`
 }
 
 type StoreReceiptSetting struct {
@@ -3576,4 +3577,14 @@ type ZatcaDocumentChain struct {
 	ClearedAt      pgtype.Timestamptz `json:"cleared_at"`
 	CreatedAt      pgtype.Timestamp   `json:"created_at"`
 	UpdatedAt      pgtype.Timestamp   `json:"updated_at"`
+}
+
+type ZatcaOrderJob struct {
+	OrderID       uuid.UUID   `json:"order_id"`
+	Revision      int64       `json:"revision"`
+	Status        string      `json:"status"`
+	Attempts      int32       `json:"attempts"`
+	NextAttemptAt time.Time   `json:"next_attempt_at"`
+	LastError     pgtype.Text `json:"last_error"`
+	UpdatedAt     time.Time   `json:"updated_at"`
 }

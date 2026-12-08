@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/NasTecSol/nembus-core/middleware"
 	"github.com/NasTecSol/nembus-core/repository"
@@ -102,7 +103,7 @@ func (h *TenantHandler) GetTenantBySlug(c *gin.Context) {
 	}
 	h.useCase.SetRepository(repo)
 
-	slug := c.Param("slug")
+	slug := strings.ToLower(strings.TrimSpace(c.Param("slug")))
 	resp := h.useCase.GetTenantBySlug(c.Request.Context(), slug)
 
 	c.JSON(resp.StatusCode, resp)
