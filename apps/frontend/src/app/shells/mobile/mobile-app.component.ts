@@ -8,6 +8,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { BofcLayoutService } from '../../core/services/bofc-layout.service';
 import { CashierSessionService } from '../../core/services/cashier-session.service';
 import { DeviceConfigService } from '../../core/services/device-config.service';
+import { MobileAnalyticsService } from '../../core/services/mobile-analytics.service';
 import { MobileEngineService } from '../../core/services/mobile-engine.service';
 import { UiThemeService } from '../../core/services/ui-theme.service';
 import { PrinterErrorModalComponent } from '../../shared/printer-error-modal/printer-error-modal.component';
@@ -59,6 +60,7 @@ export class MobileAppComponent implements OnInit, OnDestroy {
   });
 
   readonly mobileEngine = inject(MobileEngineService);
+  private readonly mobileAnalytics = inject(MobileAnalyticsService);
   readonly reauthModal = viewChild(MobileReauthModalComponent);
   readonly isOnline = this.mobileEngine.isOnline;
   readonly isEngineReady = this.mobileEngine.isReady;
@@ -85,6 +87,7 @@ export class MobileAppComponent implements OnInit, OnDestroy {
       .subscribe((event) => {
         const url = event.urlAfterRedirects || event.url || '';
         this.currentUrl.set(url);
+        this.mobileAnalytics.trackScreenView(url);
 
         const isBackoffice = url.includes('/backoffice');
         const root = this.document.documentElement;
@@ -100,6 +103,7 @@ export class MobileAppComponent implements OnInit, OnDestroy {
   async ngOnInit(): Promise<void> {
     try {
       await this.mobileEngine.initialize();
+      this.mobileAnalytics.initialize();
       await this.deviceConfig.restore();
       this.initPersistentLanguage();
       this.uiTheme.applyFromNavigationStorage();
@@ -137,6 +141,7 @@ export class MobileAppComponent implements OnInit, OnDestroy {
         }
       }
     } catch (err) {
+      this.mobileAnalytics.trackError(err, { errorType: 'mobile_app_init' });
       console.error('Error in MobileAppComponent initialization:', err);
     }
   }
@@ -155,6 +160,7 @@ export class MobileAppComponent implements OnInit, OnDestroy {
   }
 
   goToReauth(): void {
+    this.mobileAnalytics.trackReauthPrompt();
     const modal = this.reauthModal();
     if (modal) {
       this.mobileEngine.markRequiresOnlineReauth(true);

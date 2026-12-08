@@ -30,8 +30,16 @@ type metricInstruments struct {
 	biometricCapturesTotal    metric.Int64Counter
 	biometricDurationMs       metric.Float64Histogram
 	biometricDevicesConnected metric.Int64Gauge
-	wsClientsActive           metric.Int64Gauge
-	notificationsTotal        metric.Int64Counter
+	wsClientsActive            metric.Int64Gauge
+	notificationsTotal         metric.Int64Counter
+	mobileCloneTotal           metric.Int64Counter
+	mobileCloneDurationMs      metric.Float64Histogram
+	mobilePrintTotal           metric.Int64Counter
+	mobilePrintDurationMs      metric.Float64Histogram
+	mobilePGliteInitMs         metric.Float64Histogram
+	mobileAnalyticsEventsTotal metric.Int64Counter
+	mobileUIErrorsTotal        metric.Int64Counter
+	mobileCheckoutsTotal       metric.Int64Counter
 }
 
 var instrumentsPtr atomic.Pointer[metricInstruments]
@@ -73,6 +81,15 @@ func refreshInstruments() {
 
 	inst.wsClientsActive, _ = m.Int64Gauge("nembus.websocket.clients_active")
 	inst.notificationsTotal, _ = m.Int64Counter("nembus.notifications.dispatched_total")
+
+	inst.mobileCloneTotal, _ = m.Int64Counter("nembus.mobile.clone_total")
+	inst.mobileCloneDurationMs, _ = m.Float64Histogram("nembus.mobile.clone.duration_ms", metric.WithUnit("ms"))
+	inst.mobilePrintTotal, _ = m.Int64Counter("nembus.mobile.print_total")
+	inst.mobilePrintDurationMs, _ = m.Float64Histogram("nembus.mobile.print.duration_ms", metric.WithUnit("ms"))
+	inst.mobilePGliteInitMs, _ = m.Float64Histogram("nembus.mobile.pglite.init.duration_ms", metric.WithUnit("ms"))
+	inst.mobileAnalyticsEventsTotal, _ = m.Int64Counter("nembus.mobile.analytics.events_total")
+	inst.mobileUIErrorsTotal, _ = m.Int64Counter("nembus.mobile.ui.errors_total")
+	inst.mobileCheckoutsTotal, _ = m.Int64Counter("nembus.mobile.checkouts_total")
 
 	instrumentsPtr.Store(inst)
 }
@@ -205,6 +222,94 @@ func RecordNotificationDispatched(ctx context.Context, channel, status string) {
 		inst.notificationsTotal.Add(ctx, 1, metric.WithAttributes(
 			attribute.String("channel", channel),
 			attribute.String("status", status),
+		))
+	}
+}
+
+// RecordMobileClone records mobile PGlite initial branch clone outcomes and duration.
+func RecordMobileClone(ctx context.Context, tenantSlug, status string, durationMs float64) {
+	inst := getInstruments()
+	attrs := metric.WithAttributes(
+		attribute.String("nembus.tenant.slug", tenantSlug),
+		attribute.String("status", status),
+	)
+	if inst.mobileCloneTotal != nil {
+		inst.mobileCloneTotal.Add(ctx, 1, attrs)
+	}
+	if inst.mobileCloneDurationMs != nil {
+		inst.mobileCloneDurationMs.Record(ctx, durationMs, attrs)
+	}
+}
+
+// RecordMobilePrint records mobile receipt printing (Bluetooth ESC/POS or LAN TCP) outcomes and latency.
+func RecordMobilePrint(ctx context.Context, tenantSlug, transport, status string, durationMs float64) {
+	inst := getInstruments()
+	attrs := metric.WithAttributes(
+		attribute.String("nembus.tenant.slug", tenantSlug),
+		attribute.String("transport", transport),
+		attribute.String("status", status),
+	)
+	if inst.mobilePrintTotal != nil {
+		inst.mobilePrintTotal.Add(ctx, 1, attrs)
+	}
+	if inst.mobilePrintDurationMs != nil {
+		inst.mobilePrintDurationMs.Record(ctx, durationMs, attrs)
+	}
+}
+
+// RecordMobilePGliteInit records WebView PGlite bootstrap + migration duration.
+func RecordMobilePGliteInit(ctx context.Context, tenantSlug, status string, durationMs float64) {
+	inst := getInstruments()
+	attrs := metric.WithAttributes(
+		attribute.String("nembus.tenant.slug", tenantSlug),
+		attribute.String("status", status),
+	)
+	if inst.mobilePGliteInitMs != nil {
+		inst.mobilePGliteInitMs.Record(ctx, durationMs, attrs)
+	}
+}
+
+// RecordMobileAnalyticsEvent records a bounded-cardinality mobile UI analytics event counter.
+func RecordMobileAnalyticsEvent(ctx context.Context, tenantSlug, platform, category, eventName, status string) {
+	inst := getInstruments()
+	if inst.mobileAnalyticsEventsTotal != nil {
+		inst.mobileAnalyticsEventsTotal.Add(ctx, 1, metric.WithAttributes(
+			attribute.String("nembus.tenant.slug", tenantSlug),
+			attribute.String("platform", platform),
+			attribute.String("category", category),
+			attribute.String("event_name", eventName),
+			attribute.String("status", status),
+		))
+	}
+}
+
+// RecordMobileCheckout records mobile POS checkout counts broken down by mode, payment method, and offline state.
+func RecordMobileCheckout(ctx context.Context, tenantSlug, platform, mode, paymentMethod string, offline bool, status string) {
+	inst := getInstruments()
+	if inst.mobileCheckoutsTotal != nil {
+		offlineLabel := "online"
+		if offline {
+			offlineLabel = "offline"
+		}
+		inst.mobileCheckoutsTotal.Add(ctx, 1, metric.WithAttributes(
+			attribute.String("nembus.tenant.slug", tenantSlug),
+			attribute.String("platform", platform),
+			attribute.String("mode", mode),
+			attribute.String("payment_method", paymentMethod),
+			attribute.String("connectivity", offlineLabel),
+			attribute.String("status", status),
+		))
+	}
+}
+
+// RecordMobileUIError records unhandled frontend/WebView error counts by platform and error category.
+func RecordMobileUIError(ctx context.Context, tenantSlug, platform, errorType string) {
+	inst := getInstruments()
+	if inst.mobileUIErrorsTotal != nil {
+		inst.mobileUIErrorsTotal.Add(ctx, 1, metric.WithAttributes(
+			attribute.String("nembus.tenant.slug", tenantSlug),
+			attribute.String("platform", platform),
+			attribute.String("error_type", errorType),
 		))
 	}
 }

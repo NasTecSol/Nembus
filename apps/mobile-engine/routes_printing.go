@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/NasTecSol/nembus-core/printing"
+	"github.com/NasTecSol/nembus-core/telemetry"
 	"github.com/gin-gonic/gin"
 )
 
@@ -420,6 +421,17 @@ func (e *EngineInstance) handleGenerateESCPOS(c *gin.Context) {
 }
 
 func (e *EngineInstance) handlePrintLAN(c *gin.Context) {
+	printStart := time.Now()
+	printStatus := "error"
+	defer func() {
+		durMs := float64(time.Since(printStart).Microseconds()) / 1000.0
+		tenant := strings.TrimSpace(c.GetHeader("x-tenant-id"))
+		if tenant == "" {
+			tenant = telemetry.DynamicTenantSlug()
+		}
+		telemetry.RecordMobilePrint(c.Request.Context(), tenant, "lan", printStatus, durMs)
+	}()
+
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxPrintRequestBodyBytes)
 	var req lanPrintRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -505,6 +517,7 @@ func (e *EngineInstance) handlePrintLAN(c *gin.Context) {
 		}
 	}
 
+	printStatus = "ok"
 	respondOK(c, map[string]interface{}{
 		"host":          host,
 		"port":          port,

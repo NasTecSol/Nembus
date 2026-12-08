@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	goruntime "runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -41,6 +42,7 @@ type Config struct {
 	Environment    string
 	TenantSlug     string
 	InstanceID     string
+	OSType         string
 	OTLPEndpoint   string
 	IngestToken    string
 	SpoolDir       string
@@ -130,6 +132,9 @@ func Init(ctx context.Context, cfg Config) (func(context.Context) error, error) 
 			cfg.InstanceID = host
 		}
 	}
+	if cfg.OSType == "" {
+		cfg.OSType = goruntime.GOOS
+	}
 	if cfg.TenantSlug != "" {
 		SetDynamicTenantSlug(cfg.TenantSlug)
 	}
@@ -196,6 +201,9 @@ func Init(ctx context.Context, cfg Config) (func(context.Context) error, error) 
 	}
 	if cfg.InstanceID != "" {
 		attrs = append(attrs, attribute.String("service.instance.id", cfg.InstanceID))
+	}
+	if cfg.OSType != "" {
+		attrs = append(attrs, attribute.String("os.type", cfg.OSType))
 	}
 	if cfg.TenantSlug != "" {
 		attrs = append(attrs, attribute.String("nembus.tenant.slug", cfg.TenantSlug))

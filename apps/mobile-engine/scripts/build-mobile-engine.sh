@@ -22,6 +22,26 @@ ANDROID_OUT_DIR="${REPO_ROOT}/apps/pos-mobile/android/app/libs"
 IOS_ARTIFACT="${IOS_OUT_DIR}/NembusMobileEngine.xcframework"
 ANDROID_ARTIFACT="${ANDROID_OUT_DIR}/nembus-mobile-engine.aar"
 
+# Optional build-time OpenTelemetry injection (matches pos-client release builds).
+# Defaults to the EC2 OTLP gateway (https://otel.nashrms.com); set OTEL_ENDPOINT=none to disable.
+OTEL_ENDPOINT="${OTEL_ENDPOINT:-https://otel.nashrms.com}"
+if [[ "${OTEL_ENDPOINT}" == "none" ]]; then
+    OTEL_ENDPOINT=""
+fi
+OTEL_INGEST_TOKEN="${OTEL_INGEST_TOKEN:-}"
+SERVICE_VERSION="${SERVICE_VERSION:-dev}"
+SERVICE_ENV="${SERVICE_ENV:-production}"
+
+LDFLAGS="-s -w"
+LDFLAGS="${LDFLAGS} -X ${PKG_PATH}.serviceVersion=${SERVICE_VERSION}"
+LDFLAGS="${LDFLAGS} -X ${PKG_PATH}.serviceEnvironment=${SERVICE_ENV}"
+if [[ -n "${OTEL_ENDPOINT}" ]]; then
+    LDFLAGS="${LDFLAGS} -X ${PKG_PATH}.otelEndpoint=${OTEL_ENDPOINT}"
+fi
+if [[ -n "${OTEL_INGEST_TOKEN}" ]]; then
+    LDFLAGS="${LDFLAGS} -X ${PKG_PATH}.otelToken=${OTEL_INGEST_TOKEN}"
+fi
+
 require_cmd() {
     if ! command -v "$1" >/dev/null 2>&1; then
         echo "[mobile-engine] ERROR: required command '$1' not found in PATH." >&2
@@ -50,7 +70,7 @@ build_ios() {
             -target=ios \
             -iosversion=14.0 \
             -prefix=Nembus \
-            -ldflags="-s -w" \
+            -ldflags="${LDFLAGS}" \
             -o "${IOS_ARTIFACT}" \
             "${PKG_PATH}"
     )
@@ -74,7 +94,7 @@ build_android() {
             -target=android \
             -androidapi=24 \
             -javapkg=com.nembus.mobileengine \
-            -ldflags="-s -w" \
+            -ldflags="${LDFLAGS}" \
             -o "${ANDROID_ARTIFACT}" \
             "${PKG_PATH}"
     )

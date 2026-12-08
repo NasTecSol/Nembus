@@ -20,6 +20,7 @@ import (
 	"github.com/NasTecSol/nembus-core/middleware/manager"
 	"github.com/NasTecSol/nembus-core/poshttp"
 	"github.com/NasTecSol/nembus-core/repository"
+	"github.com/NasTecSol/nembus-core/telemetry"
 	"github.com/NasTecSol/nembus-mobile-engine/internal/possync"
 	"github.com/NasTecSol/nembus-mobile-engine/migrations"
 	"github.com/gin-gonic/gin"
@@ -74,6 +75,7 @@ type EngineInstance struct {
 	bridge       *pgliteWireBridge
 	pool         *pgxpool.Pool
 	syncService  *possync.SyncService
+	otelShutdown func(context.Context) error
 	activeRouter http.Handler
 	httpServer   *http.Server
 	listener     net.Listener
@@ -161,14 +163,18 @@ func StartEngineInstance(dbPath, cloudURL, grpcAddr, localToken string) (*Engine
 
 	// Ensure relative runtime config paths (e.g. config/m2m_clients.json) write
 	// inside the writable mobile app sandbox instead of iOS's read-only "/".
+	var dataDir string
 	if cleanDB := strings.TrimSpace(dbPath); cleanDB != "" && cleanDB != ":memory:" {
-		dataDir := filepath.Dir(cleanDB)
-		if dataDir != "" && dataDir != "." && dataDir != "/" {
-			if err := os.MkdirAll(dataDir, 0o750); err == nil {
-				_ = os.Chdir(dataDir)
+		resolved := filepath.Dir(cleanDB)
+		if resolved != "" && resolved != "." && resolved != "/" {
+			if err := os.MkdirAll(resolved, 0o750); err == nil {
+				_ = os.Chdir(resolved)
+				dataDir = resolved
 			}
 		}
 	}
+
+	otelShutdown := initMobileTelemetry(dataDir)
 
 	cleanCloudURL := strings.TrimSpace(cloudURL)
 	if cleanCloudURL == "" {
@@ -200,17 +206,18 @@ func StartEngineInstance(dbPath, cloudURL, grpcAddr, localToken string) (*Engine
 	ctx, cancel := context.WithCancel(context.Background())
 
 	inst := &EngineInstance{
-		ctx:        ctx,
-		cancel:     cancel,
-		dbPath:     strings.TrimSpace(dbPath),
-		cloudURL:   cleanCloudURL,
-		grpcAddr:   cleanGRPCAddr,
-		localToken: cleanToken,
-		port:       tcpAddr.Port,
-		bridge:     bridge,
-		listener:   ln,
-		running:    true,
-		serveDone:  make(chan struct{}),
+		ctx:          ctx,
+		cancel:       cancel,
+		dbPath:       strings.TrimSpace(dbPath),
+		cloudURL:     cleanCloudURL,
+		grpcAddr:     cleanGRPCAddr,
+		localToken:   cleanToken,
+		port:         tcpAddr.Port,
+		bridge:       bridge,
+		otelShutdown: otelShutdown,
+		listener:     ln,
+		running:      true,
+		serveDone:    make(chan struct{}),
 	}
 
 	inst.activeRouter = inst.buildBootstrapRouter()
@@ -254,6 +261,7 @@ func (e *EngineInstance) buildBootstrapRouter() *gin.Engine {
 	e.registerPrintingRoutes(api)
 	e.registerSyncRoutes(api)
 	e.registerCloneRoutes(api)
+	e.registerTelemetryRoutes(api)
 
 	return r
 }
@@ -297,8 +305,17 @@ func mobileRequestTimingMiddleware() gin.HandlerFunc {
 func (e *EngineInstance) handleInitPGlite(c *gin.Context) {
 	e.initMu.Lock()
 	defer e.initMu.Unlock()
+	initStart := time.Now()
+	initStatus := "error"
+	defer func() {
+		if initStatus != "skipped" {
+			durMs := float64(time.Since(initStart).Microseconds()) / 1000.0
+			telemetry.RecordMobilePGliteInit(c.Request.Context(), telemetry.DynamicTenantSlug(), initStatus, durMs)
+		}
+	}()
 
 	if e.isDBReady() {
+		initStatus = "skipped"
 		c.JSON(http.StatusOK, apiResponse{
 			Code:    http.StatusOK,
 			Message: "OK",
@@ -388,6 +405,7 @@ func (e *EngineInstance) handleInitPGlite(c *gin.Context) {
 	// reconnects/clones) while caching parameter OIDs so pgx encodes types like
 	// pgtype.Numeric -> int4 (e.g. COALESCE($5, 1)) identically to Postgres.
 	poolCfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeCacheDescribe
+	telemetry.AttachPoolTracer(poolCfg, "mobile-pglite")
 
 	pool, err := pgxpool.NewWithConfig(e.baseContext(), poolCfg)
 	if err != nil {
@@ -398,6 +416,7 @@ func (e *EngineInstance) handleInitPGlite(c *gin.Context) {
 		})
 		return
 	}
+	telemetry.RegisterPoolMetrics(pool, "mobile-pglite")
 
 	if err := manager.PatchDatabase(c.Request.Context(), pool); err != nil {
 		pool.Close()
@@ -415,11 +434,11 @@ func (e *EngineInstance) handleInitPGlite(c *gin.Context) {
 
 	r := poshttp.NewEngine(tenantMgr, tenantRepo, poshttp.Config{
 		Env:                 "production",
-		ServiceName:         "nembus-mobile-engine",
+		ServiceName:         mobileServiceName,
 		CloudURL:            e.CloudURL(),
 		EnableBiometrics:    false,
 		EnablePublicTenants: false,
-		DisableOTel:         true,
+		DisableOTel:         false,
 		CORSHandler:         pgliteMobileCORSMiddleware(),
 		ExtraMiddleware:     []gin.HandlerFunc{e.mobileTokenMiddleware(), mobileRequestTimingMiddleware()},
 	})
@@ -431,6 +450,7 @@ func (e *EngineInstance) handleInitPGlite(c *gin.Context) {
 	e.registerPrintingRoutes(api)
 	e.registerSyncRoutes(api)
 	e.registerCloneRoutes(api)
+	e.registerTelemetryRoutes(api)
 
 	e.mu.Lock()
 	if e.pool != nil {
@@ -443,6 +463,7 @@ func (e *EngineInstance) handleInitPGlite(c *gin.Context) {
 
 	e.applyOutboxDDL(c.Request.Context(), pool)
 	e.restoreSavedDeviceConfig(c.Request.Context(), pool)
+	initStatus = "ok"
 
 	c.JSON(http.StatusOK, apiResponse{
 		Code:    http.StatusOK,
@@ -487,7 +508,7 @@ func (e *EngineInstance) proxyCloudTenantGET(c *gin.Context, path string) {
 	req.Header.Set("x-tenant-id", "masterdb")
 	req.Header.Set("Accept", "application/json")
 
-	httpClient := &http.Client{Timeout: 15 * time.Second}
+	httpClient := telemetry.WrapHTTPClient(&http.Client{Timeout: 15 * time.Second})
 	resp, err := httpClient.Do(req)
 	if err != nil {
 		c.JSON(http.StatusBadGateway, apiResponse{Code: http.StatusBadGateway, Message: fmt.Sprintf("cloud tenant lookup failed: %v", err), Data: nil})
@@ -556,6 +577,7 @@ func (e *EngineInstance) Stop() error {
 	bridge := e.bridge
 	done := e.serveDone
 	cancel := e.cancel
+	otelShutdown := e.otelShutdown
 	e.running = false
 	e.dbReady = false
 	e.port = 0
@@ -564,6 +586,7 @@ func (e *EngineInstance) Stop() error {
 	e.pool = nil
 	e.bridge = nil
 	e.cancel = nil
+	e.otelShutdown = nil
 	e.mu.Unlock()
 
 	if cancel != nil {
@@ -602,6 +625,11 @@ func (e *EngineInstance) Stop() error {
 	}
 
 	cleanupCloneState(e)
+	if otelShutdown != nil {
+		otelCtx, otelCancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		_ = otelShutdown(otelCtx)
+		otelCancel()
+	}
 	return errors.Join(errs...)
 }
 

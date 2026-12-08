@@ -516,7 +516,7 @@ func (s *SyncService) performSync() {
 			orderCtx, cancel := context.WithTimeout(telemetry.WithTenantSlug(s.ctx, s.tenantSlug), 60*time.Second)
 			zatcaStart := time.Now()
 			if err := processPOSOrderAutomationBatch(orderCtx, s.masterPool, s.orderSubmitter); err != nil && orderCtx.Err() == nil {
-				telemetry.RecordZatcaSubmission(orderCtx, "nembus-pos-client", s.tenantSlug, "error", float64(time.Since(zatcaStart).Microseconds())/1000.0)
+				telemetry.RecordZatcaSubmission(orderCtx, "nembus-mobile-engine", s.tenantSlug, "error", float64(time.Since(zatcaStart).Microseconds())/1000.0)
 				log.Printf("[ZATCA ORDER] Automatic submission failed: %v", err)
 			}
 			cancel()

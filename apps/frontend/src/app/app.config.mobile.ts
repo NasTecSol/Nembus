@@ -1,5 +1,6 @@
 import {
   ApplicationConfig,
+  ErrorHandler,
   importProvidersFrom,
   inject,
   provideAppInitializer,
@@ -16,6 +17,7 @@ import { createAppConfig } from './app.config';
 import { MOBILE_ROUTES } from './app.routes.mobile';
 import { mobileApiInterceptor } from './core/interceptors/mobile-api.interceptor';
 import { MobileEngineService } from './core/services/mobile-engine.service';
+import { MobileErrorHandler } from './core/services/mobile-error-handler';
 import { CartState } from './core/store/cart/cart.state';
 import { RestaurantOrderState } from './core/store/restaurant/restaurant-order.state';
 
@@ -28,6 +30,7 @@ export const mobileAppConfig: ApplicationConfig = createAppConfig(
       withInterceptorsFromDi()
     ),
     provideAppInitializer(() => inject(MobileEngineService).initialize()),
+    { provide: ErrorHandler, useClass: MobileErrorHandler },
     importProvidersFrom(
       NgxsModule.forRoot([CartState, RestaurantOrderState], {
         developmentMode: !environment.production,

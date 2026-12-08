@@ -13,6 +13,7 @@ import (
 
 	"github.com/NasTecSol/nembus-core/grpc/backuppb"
 	"github.com/NasTecSol/nembus-core/middleware/manager"
+	"github.com/NasTecSol/nembus-core/telemetry"
 	"github.com/NasTecSol/nembus-mobile-engine/internal/restore"
 	"github.com/gin-gonic/gin"
 	"google.golang.org/grpc"
@@ -169,7 +170,16 @@ func (e *EngineInstance) handleCloneStatus(c *gin.Context) {
 }
 
 func (e *EngineInstance) runPGliteClone(ctx context.Context, state *instanceCloneState, tenantSlug, grpcAddr, authHeader string) {
+	cloneStart := time.Now()
+	telemetry.SetDynamicTenantSlug(tenantSlug)
+	ctx = telemetry.WithTenantSlug(ctx, tenantSlug)
+	ctx, span := telemetry.Tracer("nembus/mobile-clone").Start(ctx, "mobile.pglite.clone")
+	defer span.End()
+
 	fail := func(err error) {
+		durMs := float64(time.Since(cloneStart).Microseconds()) / 1000.0
+		telemetry.RecordMobileClone(ctx, tenantSlug, "error", durMs)
+		telemetry.LogError(ctx, "mobile_clone_failed", err)
 		state.mu.Lock()
 		state.status.Status = "failed"
 		state.status.Error = err.Error()
@@ -197,7 +207,7 @@ func (e *EngineInstance) runPGliteClone(ctx context.Context, state *instanceClon
 		dialOpt = grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12}))
 	}
 
-	conn, err := grpc.NewClient(cleanAddr, dialOpt)
+	conn, err := grpc.NewClient(cleanAddr, dialOpt, grpc.WithStatsHandler(telemetry.GRPCClientStatsHandler()))
 	if err != nil {
 		fail(fmt.Errorf("dial cloud gRPC (%s): %w", cleanAddr, err))
 		return
@@ -292,6 +302,9 @@ SET search_path TO public;
 
 	e.applyOutboxDDL(ctx, pool)
 	e.ensureSyncService(tenantSlug)
+
+	durMs := float64(time.Since(cloneStart).Microseconds()) / 1000.0
+	telemetry.RecordMobileClone(ctx, tenantSlug, "ok", durMs)
 
 	state.mu.Lock()
 	state.status.Status = "completed"

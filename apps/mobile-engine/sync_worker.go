@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/NasTecSol/nembus-core/telemetry"
 	"github.com/NasTecSol/nembus-core/usecase"
 	localzatca "github.com/NasTecSol/nembus-core/zatca/client"
 	"github.com/NasTecSol/nembus-mobile-engine/internal/possync"
@@ -68,6 +69,7 @@ func (e *EngineInstance) ensureSyncService(tenantSlug string) *possync.SyncServi
 	if slug == "" {
 		return nil
 	}
+	telemetry.SetDynamicTenantSlug(slug)
 
 	pool := e.pgPool()
 	if pool == nil {
