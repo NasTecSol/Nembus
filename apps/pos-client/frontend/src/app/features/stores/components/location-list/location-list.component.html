@@ -1,0 +1,590 @@
+<section class="animate-fade-in">
+  <div class="container px-3 py-1">
+
+    <!-- Page Header -->
+    <div class="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+      <div>
+        <h2 class="text-2xl font-bold text-gray-900" translate>STORAGE_LOCATIONS.TITLE</h2>
+        <p class="mt-1 text-sm text-gray-600" translate>STORAGE_LOCATIONS.SUBTITLE</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <button (click)="onExport()" class="btn-secondary flex items-center gap-2">
+          <i class="fa fa-download"></i>
+          <span translate>STORAGE_LOCATIONS.EXPORT</span>
+        </button>
+        <button (click)="navigateToAddStorageLocation()" class="btn-submit flex items-center gap-2">
+          <i class="fa fa-circle-plus"></i>
+          <span translate>STORAGE_LOCATIONS.ADD_LOCATION</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Search & Filter Card -->
+    <div class="dashboard-card custom-shadow mb-4 bg-white">
+      <div class="flex flex-col gap-4 md:flex-row">
+        <!-- Search Input -->
+        <div class="flex-1">
+          <div class="relative">
+            <input
+              [(ngModel)]="searchQuery"
+              type="text"
+              placeholder="{{ 'STORAGE_LOCATIONS.SEARCH_PLACEHOLDER' | translate }}"
+              class="w-full rounded-lg border-1 border-gray-300 px-4 py-2 pl-10 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+            <i class="fa fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+          </div>
+        </div>
+
+        <!-- Filter Controls -->
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Store Filter -->
+          <label class="text-sm font-medium text-gray-700" translate>STORAGE_LOCATIONS.STORE</label>
+          <select
+            [(ngModel)]="selectedStoreId"
+            (change)="onStoreFilterChange()"
+            class="rounded-lg border-1 border-gray-300 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+          >
+            <option [value]="null">{{ 'STORAGE_LOCATIONS.ALL_STORES' | translate }}</option>
+            <option *ngFor="let store of stores" [value]="store.id">
+              {{ store.name }} ({{ store.code }})
+            </option>
+          </select>
+
+          <!-- Status Filter -->
+          <label class="text-sm font-medium text-gray-700" translate>STORAGE_LOCATIONS.STATUS</label>
+          <select
+            [(ngModel)]="filterStatus"
+            (change)="applyFilters()"
+            class="rounded-lg border-1 border-gray-300 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+          >
+            <option value="all" translate>STORAGE_LOCATIONS.ALL_STATUS</option>
+            <option value="active" translate>STORAGE_LOCATIONS.ACTIVE</option>
+            <option value="inactive" translate>STORAGE_LOCATIONS.INACTIVE</option>
+          </select>
+
+          <!-- Location Type Filter -->
+          <!-- <label class="text-sm font-medium text-gray-700" translate>STORAGE_LOCATIONS.TYPE</label>
+          <select
+            [(ngModel)]="filterLocationType"
+            (change)="applyFilters()"
+            class="rounded-lg border-1 border-gray-300 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+          >
+            <option value="all" translate>STORAGE_LOCATIONS.ALL_TYPES</option>
+            <option value="shelf" translate>STORAGE_LOCATIONS.SHELF</option>
+            <option value="bin" translate>STORAGE_LOCATIONS.BIN</option>
+            <option value="rack" translate>STORAGE_LOCATIONS.RACK</option>
+            <option value="zone" translate>STORAGE_LOCATIONS.ZONE</option>
+            <option value="pallet" translate>STORAGE_LOCATIONS.PALLET</option>
+          </select> -->
+
+          <button class="btn-secondary flex items-center gap-2">
+            <i class="fa fa-filter"></i>
+            <span translate>STORAGE_LOCATIONS.FILTERS</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Storage Locations Table -->
+    <div class="custom-shadow border-white-light relative my-6 bg-white">
+      <div class="">
+        <table class="w-full">
+          <thead class="border-b-1 border-gray-200 bg-gray-50">
+            <tr>
+              <th class="px-6 py-4 text-left text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.LOCATION</th>
+              <th class="px-6 py-4 text-left text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.STORE</th>
+              <!-- <th class="px-6 py-4 text-left text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.LOCATION_DETAILS</th> -->
+              <th class="px-6 py-4 text-left text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.TYPE</th>
+              <th class="px-6 py-4 text-left text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.STATUS</th>
+              <th class="px-6 py-4 text-right text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.ACTIONS</th>
+            </tr>
+          </thead>
+
+          <tbody class="divide-y divide-gray-200">
+
+            <!-- Loading State -->
+            <tr *ngIf="loading">
+              <td colspan="6" class="px-6 py-10 text-center">
+                <i class="fa fa-spinner fa-spin text-primary me-2"></i>
+                <span class="text-sm text-gray-500" translate>STORAGE_LOCATIONS.LOADING</span>
+              </td>
+            </tr>
+
+            <!-- Empty State -->
+            <tr *ngIf="!loading && filteredStorageLocations.length === 0">
+              <td colspan="6" class="px-6 py-12 text-center">
+                <div class="mx-auto flex w-full max-w-xs flex-col items-center gap-2">
+                  <div class="flex h-12 w-12 items-center justify-center rounded-full bg-gray-100">
+                    <i class="fa fa-warehouse text-gray-400"></i>
+                  </div>
+                  <p class="text-sm font-medium text-gray-600" translate>STORAGE_LOCATIONS.NO_RESULTS</p>
+                  <p class="text-xs text-gray-400" translate>STORAGE_LOCATIONS.TRY_ADJUSTING_FILTERS</p>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Data Rows -->
+            <tr
+              *ngFor="let location of filteredStorageLocations"
+              class="transition-colors hover:bg-gray-50"
+            >
+              <!-- Location Name + Code -->
+              <td class="px-6 py-4">
+                <div class="flex items-center gap-3">
+                  <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <i class="fa fa-map-marker-alt text-sm"></i>
+                  </div>
+                  <div>
+                    <div class="text-sm font-semibold text-gray-900">{{ location.name }}</div>
+                    <div class="mt-0.5 text-xs text-gray-500">
+                      <span translate>STORAGE_LOCATIONS.CODE</span>: {{ location.code }}
+                    </div>
+                  </div>
+                </div>
+              </td>
+
+              <!-- Store -->
+              <td class="px-6 py-4">
+                <div class="flex items-center gap-2">
+                  <i class="fa fa-store text-gray-400"></i>
+                  <div>
+                    <div class="text-sm text-gray-900">{{ getStoreName(location.store_id) }}</div>
+                    <div class="text-xs text-gray-500">{{ getStoreCode(location.store_id) }}</div>
+                  </div>
+                </div>
+              </td>
+
+              <!-- Location Details (Aisle, Shelf, Bin) -->
+              <!-- <td class="px-6 py-4">
+                <div class="flex flex-col gap-1">
+                  <div *ngIf="location.aisle" class="flex items-center gap-1.5 text-xs text-gray-600">
+                    <i class="fa fa-arrows-alt-h text-gray-400"></i>
+                    <span translate>STORAGE_LOCATIONS.AISLE</span>: <span class="font-medium">{{ location.aisle }}</span>
+                  </div>
+                  <div *ngIf="location.shelf" class="flex items-center gap-1.5 text-xs text-gray-600">
+                    <i class="fa fa-layer-group text-gray-400"></i>
+                    <span translate>STORAGE_LOCATIONS.SHELF</span>: <span class="font-medium">{{ location.shelf }}</span>
+                  </div>
+                  <div *ngIf="location.bin" class="flex items-center gap-1.5 text-xs text-gray-600">
+                    <i class="fa fa-box text-gray-400"></i>
+                    <span translate>STORAGE_LOCATIONS.BIN</span>: <span class="font-medium">{{ location.bin }}</span>
+                  </div>
+                  <div *ngIf="!location.aisle && !location.shelf && !location.bin" class="text-xs text-gray-400">
+                    —
+                  </div>
+                </div>
+              </td> -->
+
+              <!-- Location Type -->
+              <td class="px-6 py-4">
+                <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
+                  [ngClass]="{
+                    'bg-blue-100 text-blue-800': location.location_type === 'shelf',
+                    'bg-purple-100 text-purple-800': location.location_type === 'bin',
+                    'bg-green-100 text-green-800': location.location_type === 'rack',
+                    'bg-orange-100 text-orange-800': location.location_type === 'zone',
+                    'bg-indigo-100 text-indigo-800': location.location_type === 'pallet',
+                    'bg-gray-100 text-gray-800': !location.location_type
+                  }">
+                  <i class="fa fa-tag text-xs"></i>
+                  {{ (location.location_type || 'N/A') | titlecase }}
+                </span>
+              </td>
+
+              <!-- Status -->
+              <td class="px-6 py-4">
+                <span
+                  *ngIf="location.is_active"
+                  class="rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-800">
+                  <i class="fa fa-check-circle me-1"></i>
+                  <span translate>STORAGE_LOCATIONS.STATUS_ACTIVE</span>
+                </span>
+                <span
+                  *ngIf="!location.is_active"
+                  class="rounded-full bg-red-100 px-2.5 py-1 text-xs font-medium text-red-800">
+                  <i class="fa fa-times-circle me-1"></i>
+                  <span translate>STORAGE_LOCATIONS.STATUS_INACTIVE</span>
+                </span>
+              </td>
+
+              <!-- Actions -->
+              <td class="px-6 py-4 text-right">
+                <div class="relative inline-block">
+                  <button
+                    (click)="toggleDropdown(location.id!)"
+                    class="flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700">
+                    <i class="fa fa-ellipsis-v text-sm"></i>
+                  </button>
+
+                  <!-- Dropdown Menu -->
+                  <div
+                    *ngIf="isDropdownOpen(location.id!)"
+                    class="absolute right-0 z-50 mt-1 w-48 rounded-lg border-1 border-gray-200 bg-white py-1 shadow-lg"
+                  >
+                    <button
+                      (click)="navigateToEditLocation(location)"
+                      class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                    >
+                      <i class="fa fa-edit w-4 text-center text-gray-400"></i>
+                      <span translate>STORAGE_LOCATIONS.EDIT_LOCATION</span>
+                    </button>
+                    <button
+                      (click)="viewLocationDetails(location)"
+                      class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                    >
+                      <i class="fa fa-eye w-4 text-center text-gray-400"></i>
+                      <span translate>STORAGE_LOCATIONS.VIEW_DETAILS</span>
+                    </button>
+                    <div class="border-t border-gray-100 my-0.5"></div>
+                    <button
+                      (click)="deleteLocation(location)"
+                      class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+                    >
+                      <i class="fa fa-trash w-4 text-center text-red-400"></i>
+                      <span translate>STORAGE_LOCATIONS.DELETE_LOCATION</span>
+                    </button>
+                  </div>
+                </div>
+              </td>
+            </tr>
+
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- Backdrop for dropdown -->
+<div
+  *ngIf="actionMenuOpen !== null"
+  (click)="closeDropdown()"
+  class="">
+</div>
+
+<!-- Custom Delete Confirmation Modal -->
+<div
+  *ngIf="confirmDeleteLocation"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+  (click)="confirmDeleteLocation = null">
+  <div
+    class="mx-4 w-full max-w-md rounded-lg bg-white p-6 shadow-xl"
+    (click)="$event.stopPropagation()">
+    <h3 class="mb-2 text-lg font-semibold text-gray-900" translate>STORAGE_LOCATIONS.CONFIRM_DELETE</h3>
+    <p class="mb-6 text-sm text-gray-600">
+      <span translate>STORAGE_LOCATIONS.DELETE_MESSAGE</span> "<strong>{{ confirmDeleteLocation.name }}</strong>"?
+      <span translate>STORAGE_LOCATIONS.DELETE_WARNING</span>
+    </p>
+    <div class="flex justify-end gap-3">
+      <button
+        (click)="confirmDeleteLocation = null"
+        class="btn-secondary">
+        <span translate>STORAGE_LOCATIONS.CANCEL</span>
+      </button>
+      <button
+        (click)="performDelete()"
+        class="btn-submit !bg-red-600 hover:!bg-red-700">
+        <i class="fa fa-trash me-2"></i>
+        <span translate>STORAGE_LOCATIONS.DELETE</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- View Location Details Modal -->
+<div
+  *ngIf="showViewModal && selectedLocation"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+  (click)="closeViewModal()">
+  <div
+    class="w-full max-w-2xl rounded-lg bg-white shadow-xl"
+    (click)="$event.stopPropagation()">
+    <!-- Modal Header -->
+    <div class="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+      <div>
+        <h3 class="text-xl font-semibold text-gray-900" translate>STORAGE_LOCATIONS.LOCATION_DETAILS</h3>
+        <p class="mt-1 text-sm text-gray-500">{{ selectedLocation.code }}</p>
+      </div>
+      <button
+        (click)="closeViewModal()"
+        class="text-gray-400 hover:text-gray-600">
+        <i class="fa fa-times text-xl"></i>
+      </button>
+    </div>
+
+    <!-- Modal Body -->
+    <div class="max-h-[70vh] overflow-y-auto px-6 py-4">
+      <div class="space-y-6">
+        <!-- Basic Information -->
+        <div>
+          <h4 class="mb-3 text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.BASIC_INFO</h4>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="block text-xs font-medium text-gray-500" translate>STORAGE_LOCATIONS.LOCATION_NAME</label>
+              <p class="mt-1 text-sm text-gray-900">{{ selectedLocation.name }}</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-500" translate>STORAGE_LOCATIONS.LOCATION_CODE</label>
+              <p class="mt-1 text-sm text-gray-900">{{ selectedLocation.code }}</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-500" translate>STORAGE_LOCATIONS.STORE</label>
+              <p class="mt-1 text-sm text-gray-900">{{ getStoreName(selectedLocation.store_id) }}</p>
+              <p class="text-xs text-gray-500">{{ getStoreCode(selectedLocation.store_id) }}</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-500" translate>STORAGE_LOCATIONS.LOCATION_TYPE</label>
+              <p class="mt-1">
+                <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
+                  [ngClass]="{
+                    'bg-blue-100 text-blue-800': selectedLocation.location_type === 'shelf',
+                    'bg-purple-100 text-purple-800': selectedLocation.location_type === 'bin',
+                    'bg-green-100 text-green-800': selectedLocation.location_type === 'rack',
+                    'bg-orange-100 text-orange-800': selectedLocation.location_type === 'zone',
+                    'bg-indigo-100 text-indigo-800': selectedLocation.location_type === 'pallet',
+                    'bg-gray-100 text-gray-800': !selectedLocation.location_type
+                  }">
+                  <i class="fa fa-tag text-xs"></i>
+                  {{ (selectedLocation.location_type || 'N/A') | titlecase }}
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Position Details -->
+        <div>
+          <h4 class="mb-3 text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.POSITION_DETAILS</h4>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label class="block text-xs font-medium text-gray-500" translate>STORAGE_LOCATIONS.AISLE</label>
+              <p class="mt-1 text-sm text-gray-900">{{ selectedLocation.aisle || '—' }}</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-500" translate>STORAGE_LOCATIONS.SHELF</label>
+              <p class="mt-1 text-sm text-gray-900">{{ selectedLocation.shelf || '—' }}</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-500" translate>STORAGE_LOCATIONS.BIN</label>
+              <p class="mt-1 text-sm text-gray-900">{{ selectedLocation.bin || '—' }}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status & Timestamps -->
+        <div>
+          <h4 class="mb-3 text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.STATUS_INFO</h4>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="block text-xs font-medium text-gray-500" translate>STORAGE_LOCATIONS.STATUS</label>
+              <p class="mt-1">
+                <span
+                  *ngIf="selectedLocation.is_active"
+                  class="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-800">
+                  <i class="fa fa-check-circle"></i>
+                  <span translate>STORAGE_LOCATIONS.STATUS_ACTIVE</span>
+                </span>
+                <span
+                  *ngIf="!selectedLocation.is_active"
+                  class="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-1 text-xs font-medium text-red-800">
+                  <i class="fa fa-times-circle"></i>
+                  <span translate>STORAGE_LOCATIONS.STATUS_INACTIVE</span>
+                </span>
+              </p>
+            </div>
+            <div *ngIf="selectedLocation.created_at">
+              <label class="block text-xs font-medium text-gray-500" translate>STORAGE_LOCATIONS.CREATED_AT</label>
+              <p class="mt-1 text-sm text-gray-900">{{ selectedLocation.created_at | date:'medium' }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Footer -->
+    <div class="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
+      <button
+        (click)="closeViewModal()"
+        class="btn-secondary">
+        <span translate>STORAGE_LOCATIONS.CLOSE</span>
+      </button>
+      <button
+        (click)="closeViewModal(); navigateToEditLocation(selectedLocation)"
+        class="btn-submit">
+        <i class="fa fa-edit me-2"></i>
+        <span translate>STORAGE_LOCATIONS.EDIT_LOCATION</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Location Modal -->
+<div
+  *ngIf="showEditModal && selectedLocation"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+  (click)="closeEditModal()">
+  <div
+    class="w-full max-w-2xl rounded-lg bg-white shadow-xl"
+    (click)="$event.stopPropagation()">
+    <!-- Modal Header -->
+    <div class="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+      <div>
+        <h3 class="text-xl font-semibold text-gray-900" translate>STORAGE_LOCATIONS.EDIT_LOCATION</h3>
+        <p class="mt-1 text-sm text-gray-500">{{ selectedLocation.code }}</p>
+      </div>
+      <button
+        (click)="closeEditModal()"
+        class="text-gray-400 hover:text-gray-600">
+        <i class="fa fa-times text-xl"></i>
+      </button>
+    </div>
+
+    <!-- Modal Body -->
+    <div class="max-h-[70vh] overflow-y-auto px-6 py-4">
+      <form class="space-y-6">
+        <!-- Basic Information -->
+        <div>
+          <h4 class="mb-3 text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.BASIC_INFO</h4>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <!-- Location Name -->
+            <div class="md:col-span-2">
+              <label class="mb-2 block text-sm font-medium text-gray-700" translate>
+                STORAGE_LOCATIONS.LOCATION_NAME<span class="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                [(ngModel)]="editFormData.name"
+                name="name"
+                class="input general-input w-full"
+                placeholder="{{ 'STORAGE_LOCATIONS.LOCATION_NAME_PLACEHOLDER' | translate }}"
+                required
+              />
+            </div>
+
+            <!-- Location Code -->
+            <div>
+              <label class="mb-2 block text-sm font-medium text-gray-700" translate>
+                STORAGE_LOCATIONS.LOCATION_CODE<span class="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                [(ngModel)]="editFormData.code"
+                name="code"
+                class="input general-input w-full"
+                placeholder="{{ 'STORAGE_LOCATIONS.LOCATION_CODE_PLACEHOLDER' | translate }}"
+                required
+              />
+            </div>
+
+            <!-- Location Type -->
+            <div>
+              <label class="mb-2 block text-sm font-medium text-gray-700" translate>
+                STORAGE_LOCATIONS.LOCATION_TYPE
+              </label>
+              <select
+                [(ngModel)]="editFormData.location_type"
+                name="location_type"
+                class="input general-input w-full"
+              >
+                <option value="shelf" translate>STORAGE_LOCATIONS.SHELF</option>
+                <option value="bin" translate>STORAGE_LOCATIONS.BIN</option>
+                <option value="rack" translate>STORAGE_LOCATIONS.RACK</option>
+                <option value="zone" translate>STORAGE_LOCATIONS.ZONE</option>
+                <option value="pallet" translate>STORAGE_LOCATIONS.PALLET</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Position Details -->
+        <div>
+          <h4 class="mb-3 text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.POSITION_DETAILS</h4>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <!-- Aisle -->
+            <div>
+              <label class="mb-2 block text-sm font-medium text-gray-700" translate>
+                STORAGE_LOCATIONS.AISLE
+              </label>
+              <input
+                type="text"
+                [(ngModel)]="editFormData.aisle"
+                name="aisle"
+                class="input general-input w-full"
+                placeholder="{{ 'STORAGE_LOCATIONS.AISLE_PLACEHOLDER' | translate }}"
+              />
+            </div>
+
+            <!-- Shelf -->
+            <div>
+              <label class="mb-2 block text-sm font-medium text-gray-700" translate>
+                STORAGE_LOCATIONS.SHELF
+              </label>
+              <input
+                type="text"
+                [(ngModel)]="editFormData.shelf"
+                name="shelf"
+                class="input general-input w-full"
+                placeholder="{{ 'STORAGE_LOCATIONS.SHELF_PLACEHOLDER' | translate }}"
+              />
+            </div>
+
+            <!-- Bin -->
+            <div>
+              <label class="mb-2 block text-sm font-medium text-gray-700" translate>
+                STORAGE_LOCATIONS.BIN
+              </label>
+              <input
+                type="text"
+                [(ngModel)]="editFormData.bin"
+                name="bin"
+                class="input general-input w-full"
+                placeholder="{{ 'STORAGE_LOCATIONS.BIN_PLACEHOLDER' | translate }}"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Status -->
+        <div>
+          <h4 class="mb-3 text-sm font-semibold text-gray-900" translate>STORAGE_LOCATIONS.STATUS</h4>
+          <div class="flex items-center gap-3">
+            <button
+              type="button"
+              (click)="editFormData.is_active = !editFormData.is_active"
+              class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors"
+              [class.bg-selectedobj]="editFormData.is_active"
+              [class.bg-slate-300]="!editFormData.is_active"
+            >
+              <span
+                class="inline-block h-5 w-5 transform rounded-full bg-white transition-transform"
+                [class.translate-x-5]="editFormData.is_active"
+                [class.translate-x-1]="!editFormData.is_active"
+              ></span>
+            </button>
+            <label class="cursor-pointer font-medium text-gray-700" translate>
+              STORAGE_LOCATIONS.ACTIVE
+            </label>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- Modal Footer -->
+    <div class="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
+      <button
+        (click)="closeEditModal()"
+        class="btn-secondary">
+        <span translate>STORAGE_LOCATIONS.CANCEL</span>
+      </button>
+      <button
+        (click)="saveEditedLocation()"
+        class="btn-submit"
+        [disabled]="!isEditFormValid()"
+        [class.opacity-50]="!isEditFormValid()">
+        <i class="fa fa-save me-2"></i>
+        <span translate>STORAGE_LOCATIONS.SAVE_CHANGES</span>
+      </button>
+    </div>
+  </div>
+</div>

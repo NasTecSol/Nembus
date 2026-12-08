@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.spec.json",
+  "include": [
+    "src/app/core/services/mobile-engine.service.spec.ts",
+    "src/app/core/services/mobile-clone.service.spec.ts",
+    "src/app/core/services/mobile-sync.service.spec.ts",
+    "src/app/core/services/native-printer.service.spec.ts",
+    "src/app/core/interceptors/mobile-api.interceptor.spec.ts",
+    "src/app/shells/mobile/components/mobile-reauth-modal/mobile-reauth-modal.component.spec.ts",
+    "src/app/shells/mobile/components/local-zatca-qr/local-zatca-qr.component.spec.ts",
+    "src/app/shells/mobile/mobile-responsive-rtl.spec.ts",
+    "src/**/*.d.ts"
+  ]
+}

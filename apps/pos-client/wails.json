@@ -2,8 +2,12 @@
   "$schema": "https://wails.io/schemas/config.v2.json",
   "name": "NEMBUS",
   "outputfilename": "NEMBUS",
-  "frontend:install": "npm install --legacy-peer-deps",
-  "frontend:build": "npm run build -- --output-path=dist",
+  "frontend:dir": "../frontend",
+  "wailsjsdir": "../frontend",
+  "frontend:install": "npm ci --legacy-peer-deps",
+  "frontend:build": "npm run build:pos",
+  "frontend:dev:watcher": "npm run start:pos",
+  "frontend:dev:serverUrl": "http://localhost:4200",
   "author": {
     "name": "NasTecSol",
     "email": "nastecsol@gmail.com"

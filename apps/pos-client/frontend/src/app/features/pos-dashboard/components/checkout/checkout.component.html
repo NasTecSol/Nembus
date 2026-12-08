@@ -1,0 +1,490 @@
+<div class="fixed inset-0 bg-gray-50 z-50 flex flex-col overflow-hidden">
+  <!-- Header (Fixed top) -->
+  <div class="bg-white border-b border-gray-200 px-4 py-2.5 sm:px-6 sm:py-3 flex items-center justify-between shrink-0 shadow-sm z-20">
+    <div class="w-16 sm:w-24"></div> <!-- Spacer for center alignment -->
+    <h1 class="text-base sm:text-lg font-bold" [ngClass]="isRefundMode ? 'text-red-600' : 'text-gray-800'">
+      {{ (isRefundMode ? 'POS.CHECKOUT.REFUND_CHECKOUT' : 'POS.CHECKOUT.CHECKOUT') | translate }}
+    </h1>
+    <div class="w-16 sm:w-24"></div> <!-- Spacer for center alignment -->
+  </div>
+
+  <div *ngIf="fulfillmentPendingMessage" role="alert" class="mx-4 mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 sm:mx-6">
+    <i class="fas fa-triangle-exclamation me-2"></i>{{ fulfillmentPendingMessage }}
+  </div>
+
+  <!-- Single Master Body Container (Side-by-side above 900px) -->
+  <div class="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-6">
+    <div class="w-full max-w-[1600px] mx-auto flex flex-col min-[900px]:flex-row gap-4 lg:gap-6 items-start pb-4">
+      
+      <!-- Left Side: Current Order (Card) -->
+      <div class="w-full min-[900px]:w-80 min-[1200px]:w-96 min-[1500px]:w-[420px] shrink-0 bg-white border border-gray-200 rounded-2xl shadow-sm flex flex-col overflow-hidden">
+        <div class="p-3 sm:p-4 border-b border-gray-200 bg-gray-50/50 flex items-center justify-between">
+          <h2 class="text-xs lg:text-sm font-bold uppercase tracking-wide" [ngClass]="isRefundMode ? 'text-red-700' : 'text-gray-500'">
+            {{ (isRefundMode ? 'POS.CHECKOUT.RETURN_ORDER' : 'POS.CHECKOUT.CURRENT_ORDER') | translate }}
+          </h2>
+          <span *ngIf="isRefundMode" class="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200">
+            {{ 'POS.CHECKOUT.RETURN_BADGE' | translate }}
+          </span>
+        </div>
+        
+        <!-- Order Items List -->
+        <div class="p-3 sm:p-4 space-y-2.5 max-h-48 min-[900px]:max-h-[360px] lg:max-h-[440px] overflow-y-auto">
+          <div *ngFor="let item of cart?.items" class="flex justify-between text-xs lg:text-sm pb-2 border-b border-gray-100 last:border-0 items-center">
+            <div class="flex-1 min-w-0 me-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span *ngIf="item.isReturn" class="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700 border border-red-200 shrink-0">
+                  {{ 'POS.CHECKOUT.RETURN_BADGE' | translate }}
+                </span>
+                <p class="font-semibold text-gray-800 truncate">{{ item.name }} <span class="text-gray-500 font-normal">x {{ item.quantity }}</span></p>
+              </div>
+              <p *ngIf="item.size" class="text-[10px] lg:text-xs text-gray-400 truncate">{{ item.size }}</p>
+            </div>
+            <p class="font-bold shrink-0" [ngClass]="item.isReturn ? 'text-red-600' : 'text-gray-800'">
+              {{ item.isReturn ? '-' : '' }}SAR {{ (item.price * item.quantity).toFixed(2) }}
+            </p>
+          </div>
+        </div>
+
+        <!-- Order Summary Breakdown -->
+        <div class="border-t border-gray-200 p-3 sm:p-4 space-y-2 bg-gray-50/80">
+          <div class="flex justify-between text-xs lg:text-sm text-gray-600">
+            <span>{{ 'POS.CHECKOUT.SUBTOTAL' | translate }}</span>
+            <span class="font-semibold" [ngClass]="(cart?.subTotal || 0) < 0 ? 'text-red-600' : ''">
+              {{ (cart?.subTotal || 0) < 0 ? '-' : '' }}SAR {{ displaySubtotal | number:'1.2-2' }}
+            </span>
+          </div>
+          <div *ngIf="!isRefundMode || calculateTax() > 0" class="flex justify-between text-xs lg:text-sm text-gray-600">
+            <span>{{ 'POS.CHECKOUT.TAX_VAT' | translate }}</span>
+            <span class="font-semibold">SAR {{ calculateTax() | number:'1.2-2' }}</span>
+          </div>
+          <div *ngIf="hasDiscount()" class="flex justify-between text-xs lg:text-sm text-green-600">
+            <span>
+              <ng-container *ngIf="cart?.couponCode; else standardDiscountLabel">
+                {{ 'POS.CART.DISCOUNTS_OFFERS' | translate }}: {{ cart?.couponCode }}
+              </ng-container>
+              <ng-template #standardDiscountLabel>
+                {{ 'POS.CHECKOUT.DISCOUNT' | translate }}<ng-container *ngIf="cart?.discount"> ({{ cart?.discount }}%)</ng-container>
+              </ng-template>
+            </span>
+            <span class="font-semibold">-SAR {{ calculateDiscount() | number:'1.2-2' }}</span>
+          </div>
+          <div class="flex justify-between text-sm sm:text-base lg:text-lg font-bold pt-2 border-t border-gray-200"
+               [ngClass]="isRefundMode ? 'text-red-700' : 'text-gray-900'">
+            <span>{{ (isRefundMode ? 'POS.CHECKOUT.REFUND_DUE' : 'POS.CHECKOUT.TOTAL_DUE') | translate }}</span>
+            <span [ngClass]="isRefundMode ? 'text-red-600 font-black' : 'text-primary'">
+              SAR {{ (isRefundMode ? refundDue : getTotal()) | number:'1.2-2' }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Loyalty Member Info -->
+        <div *ngIf="cart?.customer?.id" class="border-t border-gray-200 p-3 sm:p-4 bg-emerald-50/70">
+          <div class="flex items-center gap-1.5 mb-1">
+            <i class="fas fa-star text-emerald-600 text-xs"></i>
+            <span class="text-xs font-semibold text-emerald-800">{{ 'POS.CHECKOUT.LOYALTY_MEMBER' | translate }}</span>
+          </div>
+          <p class="text-xs lg:text-sm font-bold text-gray-900 truncate">{{ cart?.customer?.name }}</p>
+          <p class="text-[10px] lg:text-xs text-gray-500">{{ 'POS.CHECKOUT.MEMBER_NO' | translate }} {{ cart?.customer?.id }}</p>
+        </div>
+      </div>
+
+      <!-- Right Side: Payment Methods & Inputs Container -->
+      <div class="flex-1 w-full bg-white border border-gray-200 rounded-2xl shadow-sm p-4 sm:p-5 lg:p-6 space-y-4">
+        
+        <!-- Payment Methods Selection -->
+        <div>
+          <h3 class="text-xs lg:text-sm font-bold uppercase tracking-wide mb-2.5"
+              [ngClass]="isRefundMode ? 'text-red-700' : 'text-gray-700'">
+            {{ (isRefundMode ? 'POS.CHECKOUT.SELECT_REFUND_METHOD' : 'POS.CHECKOUT.SELECT_PAYMENT') | translate }}
+          </h3>
+          <div class="grid grid-cols-3 sm:grid-cols-4 min-[900px]:grid-cols-3 min-[1150px]:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2 sm:gap-2.5 lg:gap-3">
+            <button
+              *ngFor="let option of paymentOptions"
+              (click)="selectPaymentMethod(option)"
+              [class.border-transparent]="isPaymentMethodSelected(option)"
+              [class.bg-pos-gradient]="isPaymentMethodSelected(option) && !isRefundMode"
+              [class.bg-gradient-to-r]="isPaymentMethodSelected(option) && isRefundMode"
+              [class.from-red-600]="isPaymentMethodSelected(option) && isRefundMode"
+              [class.to-red-700]="isPaymentMethodSelected(option) && isRefundMode"
+              [class.border-gray-300]="!isPaymentMethodSelected(option)"
+              [class.bg-white]="!isPaymentMethodSelected(option)"
+              class="border-2 rounded-xl p-2.5 min-[1150px]:p-3 hover:shadow-sm transition-all flex flex-col items-center justify-center gap-1 min-h-[68px] min-[1150px]:min-h-[80px]">
+              <div 
+                [class.text-white]="isPaymentMethodSelected(option)"
+                [class.text-gray-500]="!isPaymentMethodSelected(option)"
+                class="text-xl min-[1150px]:text-2xl">
+                <i [class]="'fas ' + getPaymentIcon(option)"></i>
+              </div>
+              <span 
+                [class.text-white]="isPaymentMethodSelected(option)"
+                [class.text-gray-700]="!isPaymentMethodSelected(option)"
+                class="font-bold text-[10px] min-[1150px]:text-xs truncate max-w-full text-center">
+                {{ getPaymentName(option) }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Payment Inputs & Numberpad Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6 items-start">
+          
+          <!-- Sub-column 1: Standard Amount Tendered & Quick Cash (Single Payment Mode) -->
+          <div *ngIf="!isPartialPaymentSelected()" class="flex flex-col gap-3">
+            <!-- Amount Tendered Box -->
+            <div 
+              [ngClass]="isRefundMode ? 'border-red-500/80 bg-red-50/30' : 'border-emerald-500/80 bg-white'"
+              class="border-2 rounded-xl p-3 sm:p-4 shadow-sm">
+              <label 
+                [ngClass]="isRefundMode ? 'text-red-700' : 'text-emerald-700'"
+                class="text-[10px] lg:text-xs font-bold uppercase tracking-wider mb-1 block">
+                {{ (isRefundMode ? 'POS.CHECKOUT.REFUND_AMOUNT' : 'POS.CHECKOUT.AMOUNT_TENDERED') | translate }}
+              </label>
+              <div class="flex items-baseline">
+                <span 
+                  [ngClass]="isRefundMode ? 'text-red-700' : 'text-emerald-700'"
+                  class="text-base lg:text-lg font-bold me-2">SAR</span>
+                <span class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-gray-900 truncate">
+                  {{ amountTendered || '0.00' }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Quick Cash Buttons -->
+            <div>
+              <label class="text-[11px] lg:text-xs text-gray-500 font-bold uppercase tracking-wide mb-2 block">
+                {{ (isRefundMode ? 'POS.CHECKOUT.EXACT_REFUND' : 'POS.CHECKOUT.QUICK_CASH') | translate }}
+              </label>
+              <div class="grid grid-cols-2 gap-2">
+                <button
+                  *ngFor="let amount of quickCashAmounts"
+                  (click)="setQuickCash(amount)"
+                  [ngClass]="isRefundMode ? 'hover:border-red-400 hover:bg-red-50/50' : 'hover:border-primary hover:bg-blue-50/50'"
+                  class="bg-white border border-gray-200 rounded-lg py-2 lg:py-2.5 font-bold text-gray-800 transition-colors text-xs lg:text-sm shadow-sm">
+                  SAR {{ amount.toFixed(2) }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-column 1: Partial / Split Payments Controls (Partial Payment Mode) -->
+          <div *ngIf="isPartialPaymentSelected()" class="flex flex-col gap-3">
+            
+            <!-- Split Method Selector -->
+            <div>
+              <label class="text-[10px] lg:text-xs text-gray-500 font-bold uppercase tracking-wider mb-1.5 block">
+                {{ 'POS.CHECKOUT.SELECT_SPLIT_METHOD' | translate }}
+              </label>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  *ngFor="let m of getAvailableSplitMethods()"
+                  (click)="selectSplitMethod(m)"
+                  [class.bg-pos-gradient]="selectedSplitMethod?.id === m.id"
+                  [class.text-white]="selectedSplitMethod?.id === m.id"
+                  [class.border-transparent]="selectedSplitMethod?.id === m.id"
+                  [class.bg-slate-50]="selectedSplitMethod?.id !== m.id"
+                  [class.text-slate-700]="selectedSplitMethod?.id !== m.id"
+                  [class.border-slate-200]="selectedSplitMethod?.id !== m.id"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 border shadow-2xs">
+                  <i [class]="'fas ' + getPaymentIcon(m)"></i>
+                  <span>{{ getPaymentName(m) }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Split Amount Input Box & Action Buttons -->
+            <div class="bg-emerald-50/40 border-2 border-emerald-500/80 rounded-xl p-3 shadow-sm space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="text-[10px] lg:text-xs text-emerald-800 font-bold uppercase tracking-wider block">
+                  {{ 'POS.CHECKOUT.ADD_PAYMENT' | translate }} ({{ selectedSplitMethod ? getPaymentName(selectedSplitMethod) : '' }})
+                </label>
+                <button
+                  (click)="fillRemainingSplitAmount()"
+                  class="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 bg-white px-2 py-0.5 rounded border border-emerald-300 hover:border-emerald-500 transition-all shadow-2xs">
+                  <i class="fas fa-magic me-1"></i>{{ 'POS.CHECKOUT.PAY_REMAINING' | translate }}
+                </button>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <div class="flex-1 bg-white border border-emerald-300 rounded-lg px-3 py-1.5 flex items-baseline shadow-2xs">
+                  <span class="text-xs font-bold text-emerald-700 me-1.5">SAR</span>
+                  <span class="text-lg font-extrabold text-gray-900 truncate">
+                    {{ splitAmountInput || '0.00' }}
+                  </span>
+                </div>
+                <button
+                  (click)="addSplitPayment()"
+                  [disabled]="!splitAmountInput || parseAmount(splitAmountInput) <= 0"
+                  [class.opacity-50]="!splitAmountInput || parseAmount(splitAmountInput) <= 0"
+                  class="btn-pos-gradient text-white font-bold text-xs px-3.5 py-2.5 rounded-lg transition-all flex items-center gap-1 shadow-sm shrink-0">
+                  <i class="fas fa-plus-circle"></i>
+                  <span>{{ 'POS.CHECKOUT.ADD_PAYMENT' | translate }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Split Payments List -->
+            <div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+              <label class="text-[10px] text-gray-500 font-bold uppercase tracking-wide block">
+                {{ 'POS.CHECKOUT.SPLIT_PAYMENTS' | translate }} ({{ splitPayments.length }})
+              </label>
+              
+              <div *ngIf="splitPayments.length === 0" class="text-center py-3 bg-gray-50 rounded-lg border border-dashed border-gray-200 text-gray-400 text-xs font-medium">
+                No partial payments added yet.
+              </div>
+
+              <div
+                *ngFor="let split of splitPayments; let idx = index"
+                class="flex items-center justify-between p-2 rounded-lg bg-white border border-gray-200 text-xs shadow-2xs">
+                <div class="flex items-center gap-2 min-w-0">
+                  <div class="w-6 h-6 rounded-full bg-emerald-100/80 text-emerald-800 flex items-center justify-center text-xs shrink-0">
+                    <i [class]="'fas ' + split.icon"></i>
+                  </div>
+                  <span class="font-semibold text-gray-800 truncate">{{ split.name }}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="font-bold text-emerald-700">SAR {{ split.amount.toFixed(2) }}</span>
+                  <button (click)="removeSplitPayment(idx)" class="text-red-500 hover:text-red-700 p-1">
+                    <i class="fas fa-trash-alt text-xs"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Split Totals Summary Bar -->
+            <div class="grid grid-cols-2 gap-2 text-xs font-semibold p-2.5 bg-slate-100/90 border border-slate-200 rounded-xl shadow-2xs">
+              <div class="flex justify-between">
+                <span class="text-slate-500">{{ 'POS.CHECKOUT.TOTAL_PAID' | translate }}:</span>
+                <span class="font-extrabold text-slate-900">SAR {{ getTotalSplitPaid() | number:'1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">{{ 'POS.CHECKOUT.REMAINING' | translate }}:</span>
+                <span class="font-extrabold text-emerald-700">SAR {{ getRemainingBalance() | number:'1.2-2' }}</span>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Sub-column 2: Numberpad -->
+          <div class="flex flex-col gap-2">
+            <div class="grid grid-cols-3 gap-2 lg:gap-2.5">
+              <!-- Row 1 -->
+              <button (click)="addDigit('1')" class="h-10 lg:h-12 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 active:bg-gray-200 text-base lg:text-lg font-bold flex items-center justify-center transition-colors shadow-sm">1</button>
+              <button (click)="addDigit('2')" class="h-10 lg:h-12 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 active:bg-gray-200 text-base lg:text-lg font-bold flex items-center justify-center transition-colors shadow-sm">2</button>
+              <button (click)="addDigit('3')" class="h-10 lg:h-12 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 active:bg-gray-200 text-base lg:text-lg font-bold flex items-center justify-center transition-colors shadow-sm">3</button>
+              
+              <!-- Row 2 -->
+              <button (click)="addDigit('4')" class="h-10 lg:h-12 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 active:bg-gray-200 text-base lg:text-lg font-bold flex items-center justify-center transition-colors shadow-sm">4</button>
+              <button (click)="addDigit('5')" class="h-10 lg:h-12 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 active:bg-gray-200 text-base lg:text-lg font-bold flex items-center justify-center transition-colors shadow-sm">5</button>
+              <button (click)="addDigit('6')" class="h-10 lg:h-12 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 active:bg-gray-200 text-base lg:text-lg font-bold flex items-center justify-center transition-colors shadow-sm">6</button>
+              
+              <!-- Row 3 -->
+              <button (click)="addDigit('7')" class="h-10 lg:h-12 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 active:bg-gray-200 text-base lg:text-lg font-bold flex items-center justify-center transition-colors shadow-sm">7</button>
+              <button (click)="addDigit('8')" class="h-10 lg:h-12 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 active:bg-gray-200 text-base lg:text-lg font-bold flex items-center justify-center transition-colors shadow-sm">8</button>
+              <button (click)="addDigit('9')" class="h-10 lg:h-12 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 active:bg-gray-200 text-base lg:text-lg font-bold flex items-center justify-center transition-colors shadow-sm">9</button>
+              
+              <!-- Row 4 -->
+              <button (click)="addDigit('.')" class="h-10 lg:h-12 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 active:bg-gray-200 text-base lg:text-lg font-bold flex items-center justify-center transition-colors shadow-sm">.</button>
+              <button (click)="addDigit('0')" class="h-10 lg:h-12 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 active:bg-gray-200 text-base lg:text-lg font-bold flex items-center justify-center transition-colors shadow-sm">0</button>
+              <button (click)="clearAmount()" class="h-10 lg:h-12 rounded-lg bg-red-100 hover:bg-red-200 active:bg-red-300 text-red-600 font-bold flex items-center justify-center transition-colors shadow-sm">
+                <i class="fas fa-backspace text-base lg:text-lg"></i>
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Bottom Action Bar: Side-by-Side Change Due, Suspend, & Complete Order Button -->
+        <div class="flex flex-col sm:flex-row items-stretch gap-3 lg:gap-4 pt-1">
+          
+          <!-- Change Due Display (Side-by-side Box) -->
+          <div 
+            [class.bg-emerald-50]="changeDue >= 0"
+            [class.border-emerald-300]="changeDue >= 0"
+            [class.bg-red-50]="changeDue < 0"
+            [class.border-red-300]="changeDue < 0"
+            class="flex-1 border-2 rounded-xl p-3 lg:p-3.5 flex items-center justify-between min-h-[52px] lg:min-h-[58px]">
+            <div>
+              <label class="text-[10px] lg:text-xs font-bold uppercase tracking-wider block leading-tight"
+                     [class.text-emerald-800]="changeDue >= 0"
+                     [class.text-red-800]="changeDue < 0">
+                {{ changeDue >= 0 ? (isRefundMode && changeDue === 0 ? ('POS.CHECKOUT.EXACT_REFUND' | translate) : ('POS.CHECKOUT.CHANGE_DUE' | translate)) : ('POS.CHECKOUT.AMOUNT_SHORT' | translate) }}
+              </label>
+              <p *ngIf="changeDue < 0" class="text-[10px] lg:text-xs text-red-600 font-semibold leading-tight">
+                {{ 'POS.CHECKOUT.INSUFFICIENT' | translate }}
+              </p>
+            </div>
+            <div class="text-lg sm:text-xl lg:text-2xl font-extrabold shrink-0"
+                 [class.text-emerald-700]="changeDue >= 0"
+                 [class.text-red-600]="changeDue < 0">
+              SAR {{ changeDue >= 0 ? changeDue.toFixed(2) : (changeDue * -1).toFixed(2) }}
+            </div>
+          </div>
+
+          <!-- Suspend Button -->
+          <button 
+            (click)="openSuspendModal()"
+            class="flex-1 h-12 lg:h-14 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold rounded-xl transition-all shadow-md text-xs sm:text-sm lg:text-base flex items-center justify-center gap-2">
+            <i class="fas fa-pause text-base sm:text-lg lg:text-xl"></i>
+            <span>{{ 'POS.CHECKOUT.SUSPEND' | translate }}</span>
+          </button>
+
+          <!-- Complete Order / Refund Button -->
+          <button 
+            (click)="completeOrder()"
+            [disabled]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder || (isPartialPaymentSelected() && splitPayments.length === 0)"
+            [class.opacity-50]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder || (isPartialPaymentSelected() && splitPayments.length === 0)"
+            [class.cursor-not-allowed]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder || (isPartialPaymentSelected() && splitPayments.length === 0)"
+            [ngClass]="isRefundMode ? 'bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 shadow-red-200' : 'btn-pos-gradient'"
+            class="flex-[2] h-12 lg:h-14 text-white font-bold rounded-xl transition-all shadow-md text-xs sm:text-sm lg:text-base flex items-center justify-center gap-2">
+            <ng-container *ngIf="!isCompletingOrder">
+              <i [class]="isRefundMode ? 'fas fa-undo text-base sm:text-lg lg:text-xl' : 'fas fa-check-circle text-base sm:text-lg lg:text-xl'"></i>
+              <span>{{ (isRefundMode ? 'POS.CHECKOUT.COMPLETE_REFUND' : 'POS.CHECKOUT.COMPLETE_ORDER') | translate }}</span>
+            </ng-container>
+            <ng-container *ngIf="isCompletingOrder">
+              <i class="fas fa-spinner fa-spin text-base sm:text-lg lg:text-xl"></i>
+              <span>{{ 'POS.CHECKOUT.PROCESSING' | translate }}</span>
+            </ng-container>
+          </button>
+
+        </div>
+
+      </div>
+
+    </div>
+  <!-- Suspend Order Modal Overlay -->
+  <div *ngIf="showSuspendModal" class="fixed inset-0 bg-gray-900/60 flex items-center justify-center z-50 p-4 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl overflow-hidden border border-gray-100 animate-in fade-in zoom-in-95 duration-150">
+      <div class="p-5 border-b border-gray-150 bg-gray-50 flex items-center gap-3">
+        <div class="p-2.5 bg-primary/10 text-primary rounded-xl">
+          <i class="fas fa-pause text-lg"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-gray-900">{{ 'POS.CHECKOUT.SUSPEND_ORDER_TITLE' | translate }}</h3>
+          <p class="text-xs text-gray-500 mt-0.5">{{ 'POS.CHECKOUT.SUSPEND_ORDER_DESC' | translate }}</p>
+        </div>
+      </div>
+      
+      <div class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+            {{ 'POS.CHECKOUT.REMARKS_LABEL' | translate }}
+          </label>
+          <textarea
+            [(ngModel)]="suspendRemarks"
+            [placeholder]="'POS.CHECKOUT.REMARKS_PLACEHOLDER' | translate"
+            rows="3"
+            class="w-full px-4 py-2.5 border border-gray-205 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm bg-gray-50 resize-none">
+          </textarea>
+        </div>
+      </div>
+
+      <div class="p-5 border-t border-gray-150 bg-gray-50 flex gap-3">
+        <button
+          (click)="confirmSuspend()"
+          [disabled]="isSuspending"
+          class="flex-1 py-3 text-white rounded-xl font-bold text-xs sm:text-sm transition-all shadow-sm flex items-center justify-center gap-2 btn-pos-gradient">
+          <i *ngIf="isSuspending" class="fas fa-spinner fa-spin"></i>
+          <span>{{ 'POS.CHECKOUT.CONFIRM_SUSPEND' | translate }}</span>
+        </button>
+        <button
+          (click)="closeSuspendModal()"
+          [disabled]="isSuspending"
+          class="px-5 py-3 border border-gray-200 hover:bg-gray-100 bg-white text-gray-700 rounded-xl font-bold text-xs sm:text-sm transition-colors">
+          {{ 'POS.CHECKOUT.CANCEL' | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Geidea Card Processing Modal Overlay -->
+  <div *ngIf="isProcessingCard" class="fixed inset-0 bg-gray-900/70 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-in fade-in duration-200">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-gray-150 transform transition-all text-center">
+      <!-- Header Gradient Bar -->
+      <div class="bg-gradient-to-r from-blue-600 via-indigo-600 to-primary p-6 text-white relative">
+        <div class="w-16 h-16 mx-auto bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center mb-3 shadow-inner ring-4 ring-white/10">
+          <i class="fas fa-credit-card text-3xl animate-pulse"></i>
+        </div>
+        <h3 class="text-lg font-black tracking-wide">
+          {{ isRefundMode ? 'Processing Card Refund' : 'Card Payment in Progress' }}
+        </h3>
+        <p class="text-xs text-blue-100 mt-1">
+          {{ isRefundMode ? 'معالجة استرجاع المبلغ عبر البطاقة' : 'معالجة الدفع عبر بطاقة مدى / البطاقة المصرفية' }}
+        </p>
+      </div>
+
+      <!-- Content / Terminal Status -->
+      <div class="p-6 space-y-5">
+        <!-- Live Bilingual Status Badge -->
+        <div class="bg-blue-50 border border-blue-200/60 rounded-2xl p-4 space-y-1.5">
+          <div class="flex items-center justify-center gap-2 text-primary font-bold text-sm">
+            <span class="relative flex h-2.5 w-2.5">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
+            </span>
+            <span>{{ geideaStatusMessage || 'Connecting to Terminal...' }}</span>
+          </div>
+          <p *ngIf="geideaStatusArabic" class="text-xs text-slate-500 font-medium font-arabic">
+            {{ geideaStatusArabic }}
+          </p>
+        </div>
+
+        <!-- Amount and Countdown Display -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-150">
+            <span class="text-[10px] uppercase font-bold text-slate-500 block">Total Amount</span>
+            <span class="text-base font-extrabold text-slate-900">
+              SAR {{ (isRefundMode ? refundDue : getTotal()) | number:'1.2-2' }}
+            </span>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-150">
+            <span class="text-[10px] uppercase font-bold text-slate-500 block">Timeout Countdown</span>
+            <span class="text-base font-extrabold" [ngClass]="geideaCountdown < 15 ? 'text-red-600' : 'text-slate-900'">
+              <i class="fas fa-clock mr-1 text-slate-400"></i>{{ geideaCountdown }}s
+            </span>
+          </div>
+        </div>
+
+        <!-- Terminal Animation Graphic -->
+        <div class="flex items-center justify-center gap-4 text-slate-400 py-1">
+          <div class="flex flex-col items-center gap-1">
+            <i class="fas fa-wifi text-xl text-primary animate-bounce"></i>
+            <span class="text-[10px] font-semibold">Tap (NFC)</span>
+          </div>
+          <span class="text-slate-300">•</span>
+          <div class="flex flex-col items-center gap-1">
+            <i class="fas fa-microchip text-xl text-indigo-500"></i>
+            <span class="text-[10px] font-semibold">Insert (Chip)</span>
+          </div>
+          <span class="text-slate-300">•</span>
+          <div class="flex flex-col items-center gap-1">
+            <i class="fas fa-key text-xl text-emerald-500"></i>
+            <span class="text-[10px] font-semibold">Enter PIN</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Button (Cancel) -->
+      <div class="p-5 border-t border-slate-100 bg-slate-50 flex gap-3">
+        <button
+          type="button"
+          (click)="cancelCardPayment()"
+          class="w-full py-3 bg-white hover:bg-red-50 text-red-600 border border-red-200 hover:border-red-300 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 shadow-xs">
+          <i class="fas fa-times-circle"></i>
+          <span>Cancel Transaction / إلغاء العملية</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Geidea Recovery Modal -->
+  <app-geidea-recovery-modal
+    *ngIf="showGeideaRecoveryModal"
+    [paymentId]="geideaPaymentContext?.paymentId || 0"
+    [ecrRef]="geideaPaymentContext?.ecrRef || ''"
+    [amount]="geideaPaymentContext?.amount || 0"
+    [initialError]="geideaErrorMessage"
+    (resolved)="onGeideaResolved($event)"
+    (cancel)="showGeideaRecoveryModal = false">
+  </app-geidea-recovery-modal>
+
+</div>

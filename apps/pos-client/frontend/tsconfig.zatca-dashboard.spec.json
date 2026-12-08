@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.spec.json",
+  "include": ["src/app/features/zatca/dashboard/*.spec.ts", "src/**/*.d.ts"]
+}

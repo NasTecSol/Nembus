@@ -1,0 +1,318 @@
+<div class="w-full bg-white border-b border-gray-200 shadow-sm p-2 sm:p-2.5 relative">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <!-- Main Left/Center Toolbar Items in Single Responsive Flex Container -->
+    <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap min-w-0 flex-1">
+      
+      <!-- Hamburger Menu Button -->
+      <div class="relative shrink-0">
+        <button
+          role="tab"
+          type="button"
+          class="h-9 w-9 sm:h-9.5 sm:w-9.5 shrink-0 flex items-center justify-center rounded-lg bg-primary text-white hover:bg-primary/90 transition-colors shadow-sm"
+          (click)="isDropdownOpen=!isDropdownOpen"
+          title="Menu"
+        >
+          <i class="fa fa-bars text-lg"></i>
+        </button>
+
+        <div *ngIf="isDropdownOpen" class="dropdown-wrapper">
+          <div class="dropdown-content">
+            <ul>
+              <!-- Dynamic permission-based menu items -->
+              <li *ngFor="let item of hamburgerMenuItems">
+                <a [routerLink]="item.route" (click)="isDropdownOpen = false">
+                  <i [class]="'fas ' + item.icon + ' text-primary'"></i>
+                  <span>{{ item.label }}</span>
+                </a>
+              </li>
+
+              <!-- Customer Facing Display -->
+              <li>
+                <a (click)="openCustomerDisplay(); isDropdownOpen = false" class="cursor-pointer">
+                  <i class="fas fa-desktop text-primary"></i>
+                  <span>{{ 'POS.HEADER.CUSTOMER_DISPLAY' | translate }}</span>
+                </a>
+              </li>
+
+              <!-- Kitchen Display Window — in restaurant mode -->
+              <li *ngIf="isRestaurantMode">
+                <a (click)="openKitchenDisplay(); isDropdownOpen = false" class="cursor-pointer">
+                  <i class="fas fa-tv text-primary"></i>
+                  <span>{{ 'POS.HEADER.KITCHEN_DISPLAY' | translate }}</span>
+                </a>
+              </li>
+
+              <!-- Cash Collection — gated by CASH_REGISTER permission -->
+              <li *ngIf="canAccessCashRegister">
+                <a routerLink="/dashboard/cashcollection" (click)="setActiveTab('cashcollection'); isDropdownOpen = false">
+                  <i class="fa fa-dollar text-primary"></i>
+                  <span>{{ 'POS.HEADER.CASH_COLLECTION' | translate }}</span>
+                </a>
+              </li>
+
+              <!-- Close Shift — only if cashier is logged in with an active session -->
+              <li *ngIf="canCloseSession && isCashierMode && hasActiveSession">
+                <a (click)="openCloseSessionModal()">
+                  <i class="fas fa-sign-hanging text-primary"></i>
+                  <span>{{ 'POS.HEADER.CLOSE_SHIFT' | translate }}</span>
+                </a>
+              </li>
+
+              <!-- Always-visible: Settings -->
+              <li>
+                <a routerLink="/dashboard/settings" (click)="isDropdownOpen=false" class="cursor-pointer">
+                  <i class="fa fa-gear text-primary"></i>
+                  <span>{{ 'POS.HEADER.SETTINGS' | translate }}</span>
+                </a>
+              </li>
+
+              <!-- Always-visible: Logout -->
+              <li class="border-b-0">
+                <a (click)="logout()">
+                  <i class="fa fa-sign-out-alt text-primary"></i>
+                  <span>{{ 'POS.HEADER.LOGOUT' | translate }}</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Home Button (Icon-only below 981px) -->
+      <button
+        role="tab"
+        type="button"
+        class="h-9 sm:h-9.5 px-2.5 shrink-0 flex items-center justify-center gap-1.5 rounded-lg border text-xs sm:text-sm font-medium transition-colors shadow-sm"
+        [ngClass]="{
+          'bg-primary text-white border-primary': activeTab === 'home',
+          'bg-secondary text-primary border-primary/20 hover:bg-secondary/80': activeTab !== 'home'
+        }"
+        (click)="navigateToHome()"
+        title="Home"
+      >
+        <i class="fa fa-home text-sm"></i>
+        <span class="hidden min-[981px]:inline">{{ 'POS.HEADER.HOME' | translate }}</span>
+      </button>
+
+      <!-- Search Input (Auto-adjusts to grant space to buttons) -->
+      <div class="relative flex-1 min-w-[90px] max-w-[130px] sm:max-w-xs md:max-w-sm lg:max-w-md h-9 sm:h-9.5 rounded-lg bg-secondary text-slate-gray flex items-center">
+        <span class="absolute start-2.5 text-gray-400 pointer-events-none">
+          <i class="fas fa-search text-xs"></i>
+        </span>
+        <input
+          #searchInput
+          id="search"
+          type="text"
+          [placeholder]="'POS.HEADER.SEARCH_PLACEHOLDER' | translate"
+          class="w-full h-full bg-transparent ps-7 pe-2 text-xs text-gray-800 placeholder-gray-400 outline-none rounded-lg focus:ring-1 focus:ring-primary"
+          [value]="searchQuery"
+          (input)="onSearchInput($any($event.target).value)"
+          (keydown.enter)="onSearchSubmit()"
+          autocomplete="off"
+        />
+      </div>
+
+      <!-- Check Pricing Button -->
+      <button
+        type="button"
+        class="h-9 sm:h-9.5 px-2.5 shrink-0 flex items-center justify-center gap-1.5 rounded-lg border text-xs sm:text-sm font-medium transition-colors shadow-sm bg-secondary text-slate-gray border-primary/20 hover:bg-secondary/80"
+        (click)="openCheckPricingModal()"
+        [title]="'POS.HEADER.CHECK_PRICING' | translate"
+      >
+        <i class="fas fa-tag text-sm text-primary"></i>
+        <span class="hidden min-[981px]:inline">{{ 'POS.HEADER.CHECK_PRICING' | translate }}</span>
+      </button>
+
+      <!-- Kitchen Display Button (Restaurant Mode) -->
+      <button
+        *ngIf="isRestaurantMode"
+        type="button"
+        class="h-9 sm:h-9.5 px-2.5 shrink-0 flex items-center justify-center gap-1.5 rounded-lg border text-xs sm:text-sm font-medium transition-colors shadow-sm bg-secondary text-slate-gray border-primary/20 hover:bg-secondary/80"
+        (click)="openKitchenDisplay()"
+        [title]="'POS.HEADER.KITCHEN_DISPLAY' | translate"
+      >
+        <i class="fas fa-tv text-sm text-primary"></i>
+        <span class="hidden min-[981px]:inline">{{ 'POS.HEADER.KITCHEN_DISPLAY' | translate }}</span>
+      </button>
+
+      <!-- Item View Switcher (only when user can access items and not in restaurant mode) -->
+      <div
+        *ngIf="canAccessItems && !isDashboardHomeRoute && activeTab === 'items' && !isRestaurantMode"
+        role="tablist"
+        class="flex items-center h-9 sm:h-9.5 rounded-lg border border-primary/30 overflow-hidden bg-white shrink-0"
+      >
+        <!-- Grid View -->
+        <button
+          routerLink="/dashboard/items-grid"
+          role="tab"
+          class="h-full px-2.5 flex items-center justify-center transition-colors"
+          [ngClass]="{
+            'bg-primary text-white': activeItemTab === 'grid' && activeTab ==='items',
+            'bg-transparent text-primary hover:bg-gray-100': activeItemTab !== 'grid'
+          }"
+          (click)="setItemView('grid')"
+          [disabled]="activeTab !== 'items'"
+          title="Grid View"
+        >
+          <i class="fa fa-grip text-base"></i>
+        </button>
+
+        <!-- List View -->
+        <button
+          routerLink="/dashboard/items-list"
+          role="tab"
+          class="h-full px-2.5 flex items-center justify-center transition-colors border-s border-primary/20"
+          [ngClass]="{
+            'bg-primary text-white': activeItemTab === 'list' && activeTab ==='items',
+            'bg-transparent text-primary hover:bg-gray-100': activeItemTab !== 'list'
+          }"
+          (click)="setItemView('list')"
+          [disabled]="activeTab !== 'items'"
+          title="List View"
+        >
+          <i class="fa fa-list text-base"></i>
+        </button>
+      </div>
+
+      <!-- Main Tab Switcher -->
+      <div role="tablist" class="flex items-center h-9 sm:h-9.5 rounded-lg border border-primary/30 overflow-hidden bg-white text-xs sm:text-sm font-medium shrink-0">
+        <!-- Items / Menu Tab -->
+        <a
+          *ngIf="canAccessItems"
+          role="tab"
+          class="h-full px-2.5 sm:px-3 flex items-center justify-center cursor-pointer transition-colors"
+          [ngClass]="{
+            'bg-primary text-white': activeTab === 'items',
+            'text-primary hover:bg-gray-100': activeTab !== 'items'
+          }"
+          (click)="navigateToItemsDefault()"
+        >
+          <span>{{ isRestaurantMode ? ('POS.HEADER.MENU' | translate) : ('POS.HEADER.ITEMS' | translate) }}</span>
+        </a>
+
+
+        <!-- Bills Tab -->
+        <a
+          *ngIf="canAccessBills"
+          routerLink="/dashboard/bills"
+          role="tab"
+          class="h-full px-2.5 sm:px-3 flex items-center justify-center cursor-pointer transition-colors border-s border-primary/20"
+          [ngClass]="{
+            'bg-primary text-white': activeTab === 'bills',
+            'text-primary hover:bg-gray-100': activeTab !== 'bills'
+          }"
+          (click)="setActiveTab('bills')"
+        >
+          <span>{{ 'POS.HEADER.BILLS' | translate }}</span>
+        </a>
+
+          <a
+            *ngIf="canAccessBills && canAccessZatca"
+            routerLink="/dashboard/zatca-documents"
+            role="tab"
+            class="h-full px-2.5 sm:px-3 flex items-center justify-center gap-1.5 cursor-pointer transition-colors border-s border-primary/20"
+            [ngClass]="activeTab === 'zatca' ? 'bg-primary text-white' : 'text-primary hover:bg-gray-100'"
+            (click)="setActiveTab('zatca')"
+            title="ZATCA invoices">
+            <i class="fa fa-file-invoice"></i>
+            <span>ZATCA</span>
+          </a>
+      </div>
+
+
+
+      <!-- Scan Tab (Icon-only below 981px) -->
+      <div role="tablist" class="flex items-center h-9 sm:h-9.5 rounded-lg border border-primary/30 overflow-hidden bg-white text-xs sm:text-sm font-medium shrink-0">
+        <a
+          routerLink="/dashboard/fingerprint"
+          role="tab"
+          class="h-full px-2.5 flex items-center gap-1.5 cursor-pointer transition-colors"
+          [ngClass]="{
+            'bg-primary text-white': activeTab === 'scan',
+            'text-primary bg-secondary hover:bg-secondary/80': activeTab !== 'scan'
+          }"
+          (click)="setActiveTab('scan')"
+          title="Scan"
+        >
+          <i class="fa fa-qrcode text-sm"></i>
+          <span class="hidden min-[981px]:inline">{{ 'POS.HEADER.SCAN' | translate }}</span>
+        </a>
+      </div>
+
+
+    </div>
+
+    <!-- Right Status & Profile Group -->
+    <div class="flex items-center gap-2 shrink-0 ms-auto">
+      <!-- Drawer Amount Badge (Icon + Amount only below 981px) -->
+      <div
+        *ngIf="isCashierMode && hasActiveSession"
+        class="h-9 sm:h-9.5 flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-xs shrink-0"
+      >
+        <i class="fas fa-wallet text-emerald-600 text-xs sm:text-sm"></i>
+        <span class="font-semibold uppercase tracking-wide text-emerald-700 hidden min-[981px]:inline">{{ 'POS.HEADER.DRAWER' | translate }}</span>
+        <span class="font-bold text-emerald-700">SAR {{ drawerAmount | number:'1.2-2' }}</span>
+      </div>
+
+      <!-- Language Selector Dropdown -->
+      <div class="relative shrink-0">
+        <button
+          type="button"
+          class="h-9 sm:h-9.5 px-2 rounded-lg bg-primary text-white text-xs sm:text-sm font-semibold hover:bg-primary/90 transition-colors flex items-center gap-1 shadow-sm"
+          (click)="toggleLanguageDropdown()"
+        >
+          <span>{{ selectedLanguage === 'ar' ? 'AR' : 'EN' }}</span>
+          <i class="fas fa-chevron-down text-[10px]"></i>
+        </button>
+
+        <div
+          *ngIf="isLanguageDropdownOpen"
+          class="absolute end-0 z-50 mt-1 min-w-28 rounded-lg border border-gray-200 bg-white shadow-xl py-1 text-xs sm:text-sm"
+        >
+          <button
+            type="button"
+            class="block w-full px-3 py-1.5 text-start hover:bg-gray-100 transition-colors"
+            (click)="changeLanguage('en')"
+          >
+            English
+          </button>
+          <button
+            type="button"
+            class="block w-full px-3 py-1.5 text-start hover:bg-gray-100 transition-colors"
+            (click)="changeLanguage('ar')"
+          >
+            العربية
+          </button>
+        </div>
+      </div>
+
+      <!-- User Profile (Avatar only below 981px) -->
+      <div class="flex items-center gap-1.5 shrink-0 min-w-0 max-w-[120px] sm:max-w-[160px]">
+        <img src="https://i.pravatar.cc/300" alt="Avatar" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover shrink-0 ring-2 ring-gray-100" />
+        <div class="hidden min-[981px]:flex flex-col min-w-0 truncate">
+          <p class="text-xs font-bold text-gray-900 truncate leading-tight">{{ displayUserName }}</p>
+          <p class="text-[10px] text-gray-500 truncate leading-tight">{{ displayUserRole }}</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+  <!-- Session Start Modal -->
+  <app-cashier-session-modal
+    [isVisible]="showSessionModal"
+    [allowCancel]="true"
+    (sessionStarted)="onSessionStarted($event)"
+    (cancelled)="onSessionStartCancelled()"
+  ></app-cashier-session-modal>
+
+  <!-- Close Session Modal -->
+  <app-close-session-modal
+    [isVisible]="showCloseSessionModal"
+    (sessionClosed)="onSessionClosed($event)"
+    (startNewSession)="onStartNewSession()"
+    (logout)="onLogoutAfterClose()"
+    (cancelled)="onCloseSessionCancelled()"
+    (closed)="onCloseSessionCancelled()"
+  ></app-close-session-modal>

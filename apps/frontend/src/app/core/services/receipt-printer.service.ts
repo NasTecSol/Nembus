@@ -1,0 +1,151 @@
+import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
+import { ToastrService } from 'ngx-toastr';
+
+export interface PrintPayload {
+  org_id?: number;
+  printer?: { mode: string; printer_name: string };
+  receipt: any;
+}
+
+export type PrintResult = 'success' | 'proceed' | 'cancel';
+
+export interface PrinterModalState {
+  isOpen: boolean;
+  payload: PrintPayload | null;
+  isRetrying: boolean;
+  errorMessage: string;
+  showPreview: boolean;
+  resolve?: (value: PrintResult) => void;
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class ReceiptPrinterService {
+  private modalStateSubject = new BehaviorSubject<PrinterModalState>({
+    isOpen: false,
+    payload: null,
+    isRetrying: false,
+    errorMessage: '',
+    showPreview: false
+  });
+
+  public modalState$ = this.modalStateSubject.asObservable();
+
+  constructor(
+    private http: HttpClient,
+    private toastr: ToastrService
+  ) {}
+
+  /**
+   * Main entry point to send print requests to localhost:8080 thermal printer.
+   * If request fails, opens the Printer Error / Receipt Preview modal.
+   */
+  async printReceipt(payload: PrintPayload): Promise<PrintResult> {
+    const url = 'http://localhost:8080/api/print/receipt';
+    
+    try {
+      console.log('🖨️ Sending print payload to thermal printer:', payload);
+      const response = await firstValueFrom(this.http.post<any>(url, payload));
+      this.notifyReceiptPrinted(response);
+      return 'success';
+    } catch (err: any) {
+      console.warn('⚠️ Thermal print request failed:', err);
+      return this.openPrinterErrorModal(payload, this.printErrorMessage(err));
+    }
+  }
+
+  private notifyReceiptPrinted(response: any): void {
+    if (response?.data?.qr_status === 'not_reported' || response?.data?.qr_status === 'unavailable') {
+      this.toastr.warning('Receipt printed without ZATCA QR; reporting is still pending or unavailable');
+    } else {
+      this.toastr.success('Receipt printed successfully');
+    }
+  }
+
+  private printErrorMessage(err: any): string {
+    return err?.error?.message || err?.message || 'Printer service offline at localhost:8080';
+  }
+
+  /**
+   * Opens the error modal and returns a Promise that resolves when user acts.
+   */
+  private openPrinterErrorModal(payload: PrintPayload, errorMessage: string): Promise<PrintResult> {
+    return new Promise<PrintResult>((resolve) => {
+      this.modalStateSubject.next({
+        isOpen: true,
+        payload,
+        isRetrying: false,
+        errorMessage,
+        showPreview: false,
+        resolve
+      });
+    });
+  }
+
+  /**
+   * Retries hitting the thermal print endpoint.
+   */
+  async retryPrint(): Promise<boolean> {
+    const currentState = this.modalStateSubject.value;
+    if (!currentState.payload) return false;
+
+    this.modalStateSubject.next({ ...currentState, isRetrying: true });
+
+    const url = 'http://localhost:8080/api/print/receipt';
+    try {
+      const response = await firstValueFrom(this.http.post<any>(url, currentState.payload));
+      this.notifyReceiptPrinted(response);
+      
+      // Close modal and resolve promise with success
+      if (currentState.resolve) {
+        currentState.resolve('success');
+      }
+      this.closeModal();
+      return true;
+    } catch (err: any) {
+      console.warn('⚠️ Retry print failed:', err);
+      this.toastr.error(this.printErrorMessage(err));
+      this.modalStateSubject.next({
+        ...currentState,
+        isRetrying: false,
+        errorMessage: this.printErrorMessage(err)
+      });
+      return false;
+    }
+  }
+
+  /**
+   * Switches modal state to show digital receipt preview on screen.
+   */
+  togglePreview(show: boolean): void {
+    const currentState = this.modalStateSubject.value;
+    this.modalStateSubject.next({ ...currentState, showPreview: show });
+  }
+
+  /**
+   * User chooses to proceed without printing.
+   */
+  proceedWithoutPrinting(): void {
+    const currentState = this.modalStateSubject.value;
+    if (currentState.resolve) {
+      currentState.resolve('proceed');
+    }
+    this.closeModal();
+  }
+
+  /**
+   * Close modal and reset state.
+   */
+  closeModal(): void {
+    this.modalStateSubject.next({
+      isOpen: false,
+      payload: null,
+      isRetrying: false,
+      errorMessage: '',
+      showPreview: false
+    });
+  }
+}

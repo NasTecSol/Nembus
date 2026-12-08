@@ -1,0 +1,93 @@
+<nav
+  data-bofc-top-nav
+  class="relative flex items-center gap-1 overflow-x-auto overflow-y-visible px-4 pb-3 scrollbar-hide"
+>
+  <ng-container *ngFor="let vm of viewModels">
+    <!-- Mega-menu module: hover + click -->
+    <div
+      *ngIf="vm.hasMegaMenu"
+      class="relative shrink-0"
+      (mouseenter)="onModuleEnter(vm, $event)"
+      (mouseleave)="onModuleLeave()"
+    >
+      <button
+        type="button"
+        (click)="openFromClick(vm, $event)"
+        class="bofc-nav-tab"
+        [class.bofc-nav-tab-active]="isModuleActive(vm) || openModuleId === vm.module.id"
+        [attr.aria-expanded]="openModuleId === vm.module.id"
+      >
+        <i [ngClass]="[vm.module.icon, 'text-sm']"></i>
+        <span>{{ vm.displayName }}</span>
+        <i class="fas fa-chevron-down text-[10px] opacity-60"></i>
+      </button>
+    </div>
+
+    <!-- Single destination -->
+    <a
+      *ngIf="!vm.hasMegaMenu && vm.directPath"
+      [routerLink]="vm.directPath"
+      routerLinkActive="bofc-nav-tab-active"
+      class="bofc-nav-tab shrink-0"
+    >
+      <i [ngClass]="[vm.module.icon, 'text-sm']"></i>
+      <span>{{ vm.displayName }}</span>
+    </a>
+  </ng-container>
+</nav>
+
+<!-- Fixed flyout so parent overflow does not clip the mega-menu -->
+<div
+  *ngIf="flyoutModule"
+  data-bofc-mega-flyout
+  class="bofc-mega-menu fixed"
+  [style.left.px]="flyoutLeft"
+  [style.top.px]="flyoutTop"
+  (mouseenter)="onFlyoutEnter()"
+  (mouseleave)="onFlyoutLeave()"
+  (click)="$event.stopPropagation()"
+>
+  <div class="mb-3 flex items-center gap-3 border-b border-gray-100 pb-3">
+    <div class="bofc-mega-icon">
+      <i [ngClass]="flyoutModule.module.icon"></i>
+    </div>
+    <div>
+      <p class="text-sm font-bold text-gray-900">{{ flyoutModule.displayName }}</p>
+      <p *ngIf="flyoutModule.module.description" class="text-xs text-gray-500">
+        {{ flyoutModule.module.description }}
+      </p>
+    </div>
+  </div>
+
+  <div
+    class="grid gap-6"
+    [ngClass]="flyoutModule.columns.length > 1 ? 'grid-cols-2' : 'grid-cols-1'"
+  >
+    <div *ngFor="let col of flyoutModule.columns">
+      <p *ngIf="col.label" class="mb-2 text-[10px] font-bold tracking-widest text-gray-400">
+        {{ col.label }}
+      </p>
+      <div class="space-y-0.5">
+        <a
+          *ngFor="let item of col.items"
+          [routerLink]="item.path"
+          routerLinkActive
+          #rla="routerLinkActive"
+          (click)="onNavLinkClick()"
+          class="bofc-mega-item"
+          [ngClass]="{ 'bg-selectedobj/10': rla.isActive }"
+        >
+          <div class="bofc-mega-icon" [ngClass]="{ '!bg-selectedobj !text-white': rla.isActive }">
+            <i [ngClass]="[item.icon, 'text-sm']"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-gray-900">{{ itemLabel(item) }}</p>
+            <p *ngIf="itemDescription(item)" class="mt-0.5 text-xs text-gray-500">
+              {{ itemDescription(item) }}
+            </p>
+          </div>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>

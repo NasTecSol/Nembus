@@ -1,0 +1,1412 @@
+<div class="bofc-theme p-4 md:p-8 w-full mx-auto">
+  <!-- Header -->
+  <div class="flex items-center justify-between border-b border-gray-light2 pb-6 mb-10">
+    <div class="mb-4 md:mb-0">
+      <h2 class="text-3xl font-black text-primary tracking-tight">
+        {{ 'CREATE_PROMOTION.CREATE_PROMOTION' | translate }}
+      </h2>
+      <p class="text-gray-border text-sm mt-2 font-medium">
+        {{ 'CREATE_PROMOTION.CONFIGURE_RULES' | translate }}
+      </p>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
+    <!-- Main form -->
+    <div class="lg:col-span-2 min-w-0">
+      <!-- General information -->
+      <section class="bg-white w-full rounded-2xl p-7 shadow-sm border border-gray-100">
+        <ng-container *ngTemplateOutlet="sectionTitleTemplate; context: {
+          icon: 'fa-circle-info',
+          title: 'CREATE_PROMOTION.GENERAL_INFO'
+        }"></ng-container>
+
+        <div class="mb-6">
+          <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+            {{ 'CREATE_PROMOTION.PROMOTION_NAME' | translate }}
+            <span class="text-red-500 ml-1">*</span>
+          </label>
+          <input
+            type="text"
+            [(ngModel)]="name"
+            [placeholder]="'CREATE_PROMOTION.PLACEHOLDER_NAME' | translate"
+            class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+          <div>
+            <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+              {{ 'CREATE_PROMOTION.PROMOTION_CODE' | translate }}
+              <span class="text-red-500 ml-1">*</span>
+            </label>
+            <input type="text" placeholder="PROMO-SUM-24" [(ngModel)]="code" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+          </div>
+
+          <div>
+            <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+              {{ 'CREATE_PROMOTION.COUPON_CODE' | translate }}
+            </label>
+            <input type="text" placeholder="SUMMER20" [(ngModel)]="couponCode" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+          </div>
+
+          <div>
+            <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">{{ 'CREATE_PROMOTION.STATUS' | translate }}</label>
+            <label class="flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" class="sr-only peer" [(ngModel)]="isActive">
+              <span class="w-11 h-6 bg-gray-light2 rounded-full peer peer-focus:ring-4 peer-focus:ring-selectedobj/20 peer-checked:bg-selectedobj
+                after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:w-5 after:h-5 after:bg-white
+                after:border after:border-gray-light2 after:rounded-full after:transition-all peer-checked:after:translate-x-full relative">
+              </span>
+              <span class="text-sm font-bold" [ngClass]="isActive ? 'text-selectedobj' : 'text-gray-border'">
+                {{ isActive ? ('CREATE_PROMOTION.ACTIVE' | translate) : ('CREATE_PROMOTION.INACTIVE' | translate) }}
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div class="mb-6">
+          <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">{{ 'CREATE_PROMOTION.DESCRIPTION' | translate }}</label>
+          <textarea
+            rows="3"
+            [(ngModel)]="description"
+            [placeholder]="'CREATE_PROMOTION.PLACEHOLDER_DESC' | translate"
+            class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium resize-none"></textarea>
+        </div>
+
+        <!-- Stores -->
+        <div class="mb-6">
+          <div class="flex items-center justify-between mb-2">
+            <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+              {{ 'CREATE_PROMOTION.APPLICABLE_STORES' | translate }}
+              <span class="text-red-500 ml-1">*</span>
+            </label>
+
+            <div class="flex items-center gap-3">
+              <button
+                *ngIf="availableStores.length > 1"
+                type="button"
+                (click)="selectAllStores()"
+                class="text-xs font-bold text-selectedobj hover:underline">
+                {{ 'CREATE_PROMOTION.SELECT_ALL' | translate }}
+              </button>
+
+              <button
+                *ngIf="availableStores.length > 1"
+                type="button"
+                (click)="clearAllStores()"
+                class="text-xs font-bold text-gray-border hover:text-red-500">
+                {{ 'CREATE_PROMOTION.CLEAR_ALL' | translate }}
+              </button>
+
+              <span class="text-xs font-bold text-selectedobj bg-selectedobj/10 px-2.5 py-1 rounded-lg">
+                {{ selectedStoreIds.length }} {{ 'CREATE_PROMOTION.STORES_SELECTED' | translate }}
+              </span>
+            </div>
+          </div>
+
+          <div class="p-4 bg-gray-light3/30 rounded-xl border border-gray-light2/50">
+            <div *ngIf="isLoadingStores" class="text-xs text-gray-border flex items-center gap-2 py-2">
+              <i class="fa-solid fa-circle-notch fa-spin text-selectedobj"></i>
+              <span>{{ 'CREATE_PROMOTION.LOADING_STORES' | translate }}</span>
+            </div>
+
+            <div *ngIf="!isLoadingStores && availableStores.length" class="flex flex-wrap gap-2.5">
+              <button
+                *ngFor="let store of availableStores"
+                type="button"
+                (click)="toggleStoreSelection(store.id)"
+                class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-all duration-200 cursor-pointer select-none"
+                [ngClass]="isStoreSelected(store.id)
+                  ? 'bg-selectedobj text-white border-selectedobj shadow-sm'
+                  : 'bg-white text-primary border-gray-light2 hover:border-selectedobj/50'">
+                <i
+                  class="fa-solid"
+                  [ngClass]="isStoreSelected(store.id)
+                    ? 'fa-square-check text-white'
+                    : 'fa-square text-gray-light'">
+                </i>
+                <span>{{ store.name }}</span>
+              </button>
+            </div>
+
+            <div *ngIf="!isLoadingStores && !availableStores.length" class="text-xs text-gray-border py-2">
+              {{ 'CREATE_PROMOTION.NO_STORES_FOUND' | translate }}
+            </div>
+          </div>
+        </div>
+
+        <!-- Stackable -->
+        <label class="flex items-center gap-4 p-5 bg-gray-light3/30 rounded-xl border border-gray-light2/50 cursor-pointer">
+          <input type="checkbox" class="sr-only peer" [(ngModel)]="isStackable">
+          <span class="w-11 h-6 bg-gray-light2 rounded-full peer peer-focus:ring-4 peer-focus:ring-selectedobj/20 peer-checked:bg-selectedobj
+            after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-light2
+            after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full relative">
+          </span>
+          <span class="text-sm font-bold text-primary">
+            {{ 'CREATE_PROMOTION.IS_STACKABLE' | translate }}
+            <span class="text-gray-border font-medium ml-1">
+              {{ 'CREATE_PROMOTION.ALLOW_COMBINING_PROMOS' | translate }}
+            </span>
+          </span>
+        </label>
+      </section>
+    </div>
+
+    <!-- Customer-Facing Real-Time Promotion Preview -->
+    <div class="lg:col-span-1 min-w-0 h-full flex flex-col">
+      <div class="flex items-center justify-between px-1 mb-3">
+        <h3 class="text-xl font-bold text-primary flex items-center gap-2">
+          <i class="fa-regular fa-eye text-selectedobj"></i>
+          {{ 'CREATE_PROMOTION.LIVE_PREVIEW' | translate }}
+        </h3>
+        <span
+          class="text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 transition-all"
+          [ngClass]="isActive ? 'bg-emerald/10 text-emerald' : 'bg-gray-100 text-gray-border'">
+          <span class="w-2 h-2 rounded-full" [ngClass]="isActive ? 'bg-emerald' : 'bg-gray-400'"></span>
+          {{ (isActive ? 'CREATE_PROMOTION.ACTIVE' : 'CREATE_PROMOTION.INACTIVE') | translate }}
+        </span>
+      </div>
+
+      <div class="bg-white flex-1 min-h-0 rounded-3xl shadow-sm border border-gray-100 overflow-hidden flex flex-col transition-all duration-300">
+        <!-- 1. Top Hero Offer Section (Visual Focal Point) -->
+        <div class="bg-gradient-to-br from-selectedobj to-teal p-7 text-center text-white relative overflow-hidden flex-shrink-0">
+          <!-- Background ambient shapes -->
+          <div class="absolute top-0 right-0 -mr-8 -mt-8 w-32 h-32 rounded-full bg-white opacity-10 pointer-events-none"></div>
+          <div class="absolute bottom-0 left-0 -ml-8 -mb-8 w-24 h-24 rounded-full bg-white opacity-10 pointer-events-none"></div>
+
+          <!-- Type Badge -->
+          <div class="relative z-10 flex justify-center mb-3">
+            <span class="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-md px-3.5 py-1 rounded-full text-[10px] font-black tracking-widest uppercase shadow-xs">
+              <i *ngIf="selectedType === 'bucket_combo'" class="fa-solid fa-boxes-stacked text-amber-300"></i>
+              <i *ngIf="selectedType === 'buy_x_get_y'" class="fa-solid fa-gift text-amber-300"></i>
+              <i *ngIf="selectedType === 'happy_hour'" class="fa-solid fa-clock text-amber-300"></i>
+              <i *ngIf="selectedType === 'percentage_discount'" class="fa-solid fa-percent text-amber-300"></i>
+              <i *ngIf="selectedType === 'fixed_discount'" class="fa-solid fa-tag text-amber-300"></i>
+
+              <ng-container [ngSwitch]="selectedType">
+                <span *ngSwitchCase="'bucket_combo'">{{ 'CREATE_PROMOTION.BUCKET_COMBO' | translate }}</span>
+                <span *ngSwitchCase="'buy_x_get_y'">{{ 'CREATE_PROMOTION.BUY_X_GET_Y' | translate }}</span>
+                <span *ngSwitchCase="'happy_hour'">{{ 'CREATE_PROMOTION.HAPPY_HOUR' | translate }}</span>
+                <span *ngSwitchCase="'percentage_discount'">{{ 'CREATE_PROMOTION.PERCENTAGE' | translate }}</span>
+                <span *ngSwitchCase="'fixed_discount'">{{ 'CREATE_PROMOTION.FIXED_AMOUNT' | translate }}</span>
+                <span *ngSwitchDefault>{{ 'CREATE_PROMOTION.LIMITED_TIME_OFFER' | translate }}</span>
+              </ng-container>
+            </span>
+          </div>
+
+          <!-- Hero Headline by Promotion Type -->
+          <h4 class="text-4xl lg:text-5xl font-black mb-2 tracking-tight relative z-10 leading-none">
+            <ng-container [ngSwitch]="selectedType">
+              <!-- Percentage Discount -->
+              <ng-container *ngSwitchCase="'percentage_discount'">
+                <span>{{ discountValue || 20 }}%</span>
+                <span class="text-2xl font-bold ml-1.5 uppercase">{{ 'CREATE_PROMOTION.OFF' | translate }}</span>
+              </ng-container>
+
+              <!-- Fixed Discount -->
+              <ng-container *ngSwitchCase="'fixed_discount'">
+                <span>{{ discountValue || 20 }}</span>
+                <span class="text-xl font-bold ml-1">SAR</span>
+                <span class="text-2xl font-bold ml-1.5 uppercase">{{ 'CREATE_PROMOTION.OFF' | translate }}</span>
+              </ng-container>
+
+              <!-- Buy X Get Y -->
+              <ng-container *ngSwitchCase="'buy_x_get_y'">
+                <div class="flex items-center justify-center gap-2">
+                  <span>{{ 'CREATE_PROMOTION.BUY' | translate }} {{ minQuantity || 2 }},</span>
+                  <span>{{ 'CREATE_PROMOTION.GET' | translate }} {{ getQuantity || 1 }}</span>
+                </div>
+              </ng-container>
+
+              <!-- Happy Hour -->
+              <ng-container *ngSwitchCase="'happy_hour'">
+                <span>{{ discountValue || 50 }}%</span>
+                <span class="text-2xl font-bold ml-1.5 uppercase">{{ 'CREATE_PROMOTION.OFF' | translate }}</span>
+              </ng-container>
+
+              <!-- Bucket Combo -->
+              <ng-container *ngSwitchCase="'bucket_combo'">
+                <ng-container [ngSwitch]="comboType">
+                  <ng-container *ngSwitchCase="'fixed_price'">
+                    <span>{{ comboPrice || 35 }}</span>
+                    <span class="text-2xl font-bold ml-1">SAR</span>
+                    <span class="text-2xl font-bold ml-1.5 uppercase">COMBO</span>
+                  </ng-container>
+                  <ng-container *ngSwitchCase="'percentage'">
+                    <span>{{ comboDiscountValue || 20 }}%</span>
+                    <span class="text-2xl font-bold ml-1.5 uppercase">{{ 'CREATE_PROMOTION.OFF' | translate }}</span>
+                  </ng-container>
+                  <ng-container *ngSwitchCase="'fixed_discount'">
+                    <span>{{ comboDiscountValue || 15 }}</span>
+                    <span class="text-xl font-bold ml-1">SAR</span>
+                    <span class="text-2xl font-bold ml-1.5 uppercase">{{ 'CREATE_PROMOTION.OFF' | translate }}</span>
+                  </ng-container>
+                </ng-container>
+              </ng-container>
+            </ng-container>
+          </h4>
+
+          <!-- Subtitle / Benefit Summary -->
+          <p class="text-xs font-semibold opacity-90 relative z-10 tracking-wide">
+            <ng-container [ngSwitch]="selectedType">
+              <span *ngSwitchCase="'bucket_combo'">
+                <ng-container *ngIf="comboType === 'fixed_price'">{{ 'CREATE_PROMOTION.BUNDLE_VALUE' | translate }}</ng-container>
+                <ng-container *ngIf="comboType !== 'fixed_price'">{{ 'CREATE_PROMOTION.COMBO_DEAL' | translate }}</ng-container>
+              </span>
+              <span *ngSwitchCase="'buy_x_get_y'">
+                {{ discountOnY === 100 ? (('CREATE_PROMOTION.FREE' | translate) + ' ' + ('CREATE_PROMOTION.REWARD_ITEM' | translate)) : (discountOnY + '% ' + ('CREATE_PROMOTION.OFF_SECOND_ITEM' | translate)) }}
+              </span>
+              <span *ngSwitchCase="'happy_hour'">
+                {{ 'CREATE_PROMOTION.HAPPY_HOUR_SPECIAL' | translate }}
+              </span>
+              <span *ngSwitchDefault>{{ 'CREATE_PROMOTION.SPECIAL_PROMOTION' | translate }}</span>
+            </ng-container>
+          </p>
+        </div>
+
+        <!-- 2. Promotion Card Body -->
+        <div class="p-6 relative flex-1 flex flex-col justify-between space-y-5">
+          <div>
+            <!-- Promotion Name & Internal/Customer Note -->
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex-1 min-w-0">
+                <h5 class="text-lg font-bold text-primary leading-snug truncate">
+                  {{ name || ('CREATE_PROMOTION.PLACEHOLDER_NAME' | translate) }}
+                </h5>
+                <p class="text-xs text-gray-border mt-0.5 line-clamp-2" *ngIf="description">
+                  {{ description }}
+                </p>
+              </div>
+              <div class="w-10 h-10 bg-amber-50 rounded-full flex items-center justify-center border border-amber-200 shadow-sm flex-shrink-0">
+                <i class="fa-solid fa-certificate text-orange text-lg"></i>
+              </div>
+            </div>
+
+            <!-- Promotion Code Voucher Box with Immediate 'Use code' affordance -->
+            <div class="relative mt-4">
+              <div class="relative flex items-center justify-between bg-white border border-dashed border-selectedobj/40 rounded-2xl p-3.5 shadow-xs">
+                <div class="flex flex-col min-w-0 pr-2">
+                  <span class="text-[9px] font-black uppercase text-gray-light tracking-wider flex items-center gap-1.5">
+                    <i class="fa-solid fa-ticket text-selectedobj"></i>
+                    {{ (couponCode ? 'CREATE_PROMOTION.COUPON_CODE' : 'CREATE_PROMOTION.PROMO_CODE') | translate }}
+                  </span>
+                  <div class="flex items-center gap-1.5 mt-0.5">
+                    <span class="text-xs text-gray-border font-medium">{{ 'CREATE_PROMOTION.USE_CODE' | translate }}</span>
+                    <span class="font-mono font-black text-base text-primary tracking-wider truncate">
+                      {{ couponCode || code || 'PROMO-SUM-24' }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TYPE-SPECIFIC DETAIL HIGHLIGHTS -->
+
+            <!-- 1. BUY X GET Y Visual Preview: Buys X Burgers -> Gets Y Fries FREE -->
+            <div *ngIf="selectedType === 'buy_x_get_y'" class="mt-4 p-3.5 bg-gray-light3/50 rounded-2xl border border-gray-light2/60">
+              <div class="flex items-center justify-between text-xs gap-2">
+                <!-- Customer Buys -->
+                <div class="flex-1 bg-white p-2.5 rounded-xl border border-gray-light2/40 shadow-xs min-w-0">
+                  <div class="text-[10px] font-bold uppercase text-gray-border">{{ 'CREATE_PROMOTION.CUSTOMER_BUYS' | translate }}</div>
+                  <div class="font-bold text-primary text-xs truncate mt-0.5">
+                    {{ minQuantity || 1 }}× {{ buyProductNamePreview }}
+                  </div>
+                </div>
+
+                <div class="text-selectedobj font-black text-sm flex-shrink-0">
+                  <i class="fa-solid fa-arrow-right"></i>
+                </div>
+
+                <!-- Customer Gets -->
+                <div class="flex-1 bg-white p-2.5 rounded-xl border border-emerald/30 shadow-xs min-w-0">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold uppercase text-emerald">{{ 'CREATE_PROMOTION.CUSTOMER_GETS' | translate }}</span>
+                    <span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald text-white">
+                      {{ discountOnY === 100 ? ('CREATE_PROMOTION.FREE' | translate) : (discountOnY + '%') }}
+                    </span>
+                  </div>
+                  <div class="font-bold text-primary text-xs truncate mt-0.5">
+                    {{ getQuantity || 1 }}× {{ getProductNamePreview }}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. BUCKET COMBO Item List Preview -->
+            <div *ngIf="selectedType === 'bucket_combo'" class="mt-4 p-3.5 bg-gray-light3/50 rounded-2xl border border-gray-light2/60">
+              <div class="flex items-center justify-between text-xs mb-2">
+                <span class="font-bold text-primary flex items-center gap-1.5">
+                  <i class="fa-solid fa-basket-shopping text-selectedobj"></i>
+                  {{ 'CREATE_PROMOTION.YOUR_BUCKET' | translate }}
+                </span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-selectedobj/10 text-selectedobj">
+                  {{ bucketItems.length }} {{ 'CREATE_PROMOTION.SELECTED' | translate }}
+                </span>
+              </div>
+
+              <!-- List of configured items -->
+              <div *ngIf="bucketItems.length" class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                <div
+                  *ngFor="let item of bucketItems"
+                  class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-light2/50 text-xs">
+                  <span class="font-medium text-primary truncate max-w-[190px]">
+                    <span class="font-bold text-selectedobj">{{ item.quantity }} ×</span>
+                    {{ item.product_name }}
+                    <small *ngIf="item.base_uom_name" class="text-gray-border">({{ item.base_uom_name }})</small>
+                    <small *ngIf="item.variant_name" class="text-gray-border">({{ item.variant_name }})</small>
+                  </span>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span *ngIf="getBucketItemBasePrice(item)" class="text-[11px] font-semibold text-primary">
+                      {{ getBucketItemBasePrice(item) }} SAR
+                    </span>
+                    <i class="fa-solid fa-check text-emerald text-[11px]"></i>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Empty state placeholder -->
+              <div *ngIf="!bucketItems.length" class="text-center py-3 text-xs text-gray-border italic bg-white rounded-lg border border-dashed border-gray-light2">
+                {{ 'CREATE_PROMOTION.MIN_TWO_ITEMS_HINT' | translate }}
+              </div>
+            </div>
+
+            <!-- 3. HAPPY HOUR Schedule Preview: Days + Time Window -->
+            <div *ngIf="selectedType === 'happy_hour'" class="mt-4 p-3.5 bg-orange/5 rounded-2xl border border-orange/20">
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="font-bold text-primary flex items-center gap-1.5">
+                  <i class="fa-solid fa-clock text-orange"></i>
+                  {{ 'CREATE_PROMOTION.PROMO_SCHEDULE' | translate }}
+                </span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange/15 text-orange uppercase">
+                  {{ 'CREATE_PROMOTION.ACTIVE' | translate }}
+                </span>
+              </div>
+              <div class="text-xs font-semibold text-primary">
+                {{ happyHourDaysFormatted }}
+              </div>
+              <div class="text-[11px] text-gray-border font-medium mt-0.5">
+                {{ happyHourStartTime ? formatTime(happyHourStartTime) : '4:00 PM' }}
+                –
+                {{ happyHourEndTime ? formatTime(happyHourEndTime) : '7:00 PM' }}
+              </div>
+            </div>
+
+            <!-- Checklist & Conditions (Clean, Contextual & Clutter-Free) -->
+            <ul class="flex flex-col gap-2 mt-4 text-xs font-medium text-gray-border">
+              <!-- Validity Window -->
+              <li *ngIf="validTo || validFrom" class="flex items-center gap-2">
+                <i class="fa-regular fa-calendar text-emerald flex-shrink-0"></i>
+                <span>
+                  <ng-container *ngIf="validFrom && validTo">
+                    {{ 'CREATE_PROMOTION.VALID_FROM_TO' | translate }}
+                    <b class="text-primary">{{ validFrom | date:'mediumDate' }}</b>
+                    -
+                    <b class="text-primary">{{ validTo | date:'mediumDate' }}</b>
+                  </ng-container>
+                  <ng-container *ngIf="validTo && !validFrom">
+                    {{ 'CREATE_PROMOTION.VALID_UNTIL' | translate }}
+                    <b class="text-primary">{{ validTo | date:'mediumDate' }}</b>
+                  </ng-container>
+                  <ng-container *ngIf="validFrom && !validTo">
+                    {{ 'CREATE_PROMOTION.STARTS' | translate }}: <b class="text-primary">{{ validFrom | date:'mediumDate' }}</b>
+                  </ng-container>
+                </span>
+              </li>
+
+              <!-- Minimum Order (Only when applicable and not bucket combo) -->
+              <li *ngIf="selectedType !== 'bucket_combo'" class="flex items-center gap-2">
+                <i class="fa-solid fa-circle-check text-emerald flex-shrink-0"></i>
+                <span *ngIf="hasMinOrderAmount">
+                  {{ 'CREATE_PROMOTION.MIN_PURCHASE_OF' | translate }}
+                  <b class="text-primary">{{ minOrderAmount }} SAR</b>
+                </span>
+                <span *ngIf="!hasMinOrderAmount">
+                  {{ 'CREATE_PROMOTION.NO_MIN_PURCHASE' | translate }}
+                </span>
+              </li>
+
+              <!-- Applicable Scope (Products / Categories / Entire Cart) -->
+              <li *ngIf="selectedType !== 'bucket_combo'" class="flex items-center gap-2">
+                <i class="fa-solid fa-circle-check text-emerald flex-shrink-0"></i>
+                <span class="truncate">
+                  {{ 'CREATE_PROMOTION.APPLICABLE_ON' | translate }}
+                  <b class="text-primary" *ngIf="appliesTo === 'product' && selectedProducts.length">
+                    {{ selectedProducts.length }} {{ 'CREATE_PROMOTION.PRODUCTS' | translate }}
+                  </b>
+                  <b class="text-primary" *ngIf="appliesTo === 'category' && selectedCategories.length">
+                    {{ selectedCategories.length }} {{ 'CREATE_PROMOTION.CATEGORIES' | translate }}
+                  </b>
+                  <b class="text-primary" *ngIf="(appliesTo === 'product' && !selectedProducts.length) || (appliesTo === 'category' && !selectedCategories.length)">
+                    {{ 'CREATE_PROMOTION.ALL_PRODUCTS' | translate }}
+                  </b>
+                  <b class="text-primary" *ngIf="appliesTo === 'order'">
+                    {{ 'CREATE_PROMOTION.ENTIRE_CART' | translate }}
+                  </b>
+                </span>
+              </li>
+
+              <!-- Stores Availability -->
+              <li class="flex items-center gap-2">
+                <i class="fa-solid fa-circle-check text-emerald flex-shrink-0"></i>
+                <span class="truncate">
+                  {{ 'CREATE_PROMOTION.STORE_AVAILABILITY' | translate }}:
+                  <b class="text-primary">{{ previewStoreSummary }}</b>
+                </span>
+              </li>
+
+              <!-- Usage Limit (Only shown when configured) -->
+              <li *ngIf="usageLimit || usagePerCustomer" class="flex items-center gap-2">
+                <i class="fa-solid fa-circle-check text-emerald flex-shrink-0"></i>
+                <span>
+                  <ng-container *ngIf="usageLimit">
+                    {{ 'CREATE_PROMOTION.LIMIT' | translate }}: <b class="text-primary">{{ usageLimit }}</b> {{ 'CREATE_PROMOTION.TOTAL_USES' | translate }}
+                  </ng-container>
+                  <ng-container *ngIf="usagePerCustomer">
+                    <span *ngIf="usageLimit"> · </span>
+                    <b class="text-primary">{{ usagePerCustomer }}</b> {{ 'CREATE_PROMOTION.PER_CUSTOMER' | translate }}
+                  </ng-container>
+                </span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Promotion type -->
+    <section class="lg:col-span-3 bg-white rounded-2xl p-7 shadow-sm border border-gray-100">
+        <ng-container *ngTemplateOutlet="sectionTitleTemplate; context: {
+          icon: 'fa-shapes',
+          title: 'CREATE_PROMOTION.PROMOTION_TYPE'
+        }"></ng-container>
+
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+          <button
+            *ngFor="let type of promotionTypes"
+            type="button"
+            (click)="onSelectPromotionType(type.value)"
+            class="border-2 rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer transition-all duration-300 relative group"
+            [ngClass]="selectedType === type.value
+              ? 'border-selectedobj bg-selectedobj/5 ring-4 ring-selectedobj/10 shadow-md'
+              : 'border-gray-light2 bg-gray-light3/50 hover:border-selectedobj/50 hover:bg-white hover:shadow-lg'">
+
+            <span *ngIf="selectedType === type.value" class="absolute top-2 right-2 text-selectedobj text-sm">
+              <i class="fa-solid fa-circle-check"></i>
+            </span>
+
+            <span
+              class="w-10 h-10 rounded-full flex items-center justify-center mb-2"
+              [ngClass]="selectedType === type.value
+                ? 'bg-selectedobj text-white'
+                : 'bg-gray-light3 text-gray-border group-hover:bg-selectedobj/10 group-hover:text-selectedobj'">
+              <span *ngIf="type.icon === 'percent'" class="text-xl font-black">%</span>
+              <i *ngIf="type.icon !== 'percent'" class="fa-solid" [ngClass]="type.icon"></i>
+            </span>
+
+            <span
+              class="text-xs font-bold"
+              [ngClass]="selectedType === type.value
+                ? 'text-selectedobj'
+                : 'text-gray-border group-hover:text-primary'">
+              {{ type.label | translate }}
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Discount details -->
+      <section class="lg:col-span-3 bg-white rounded-2xl p-7 shadow-sm border border-gray-100">
+        <ng-container *ngTemplateOutlet="sectionTitleTemplate; context: {
+          icon: 'fa-tag',
+          title: 'CREATE_PROMOTION.DISCOUNT_DETAILS'
+        }"></ng-container>
+
+        <div *ngIf="selectedType !== 'bucket_combo'" class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <div *ngIf="selectedType === 'percentage_discount' || selectedType === 'fixed_discount'">
+            <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+              {{ 'CREATE_PROMOTION.DISCOUNT_VALUE' | translate }}
+              <span class="text-red-500 ml-1">*</span>
+            </label>
+            <div class="relative">
+              <input type="number" placeholder="20" [(ngModel)]="discountValue" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium pr-12">
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 bg-gray-light2 rounded-md px-2 py-1 font-black text-gray-border text-xs">
+                {{ selectedType === 'percentage_discount' ? '%' : 'SAR' }}
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">{{ 'CREATE_PROMOTION.MIN_PURCHASE_AMOUNT' | translate }}</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 bg-gray-light2 rounded-md px-2 py-1 font-black text-gray-border text-xs">SAR</span>
+              <input type="number" placeholder="50.00" [(ngModel)]="minOrderAmount" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium pl-14">
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">{{ 'CREATE_PROMOTION.MIN_QUANTITY' | translate }}</label>
+            <input type="number" placeholder="2" [(ngModel)]="minQuantity" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+          </div>
+        </div>
+
+        <div class="bg-gray-light3/30 p-6 rounded-xl border border-gray-light2/50">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div>
+              <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">{{ 'CREATE_PROMOTION.TOTAL_USAGE' | translate }}</label>
+              <input type="number" min="1" placeholder="100" [(ngModel)]="usageLimit" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+            </div>
+
+            <div>
+              <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">{{ 'CREATE_PROMOTION.USAGE_PER_CUSTOMER' | translate }}</label>
+              <input type="number" min="1" placeholder="1" [(ngModel)]="usagePerCustomer" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Standard targeting -->
+      <section
+        *ngIf="selectedType !== 'buy_x_get_y' && selectedType !== 'happy_hour' && selectedType !== 'bucket_combo'"
+        class="lg:col-span-3 bg-white rounded-2xl p-7 shadow-sm border border-gray-100">
+        <ng-container *ngTemplateOutlet="sectionTitleTemplate; context: {
+          icon: 'fa-list-check',
+          title: 'CREATE_PROMOTION.TARGETING_SCHEDULE'
+        }"></ng-container>
+
+        <ng-container *ngTemplateOutlet="scheduleTemplate"></ng-container>
+        <ng-container *ngTemplateOutlet="targetingTemplate"></ng-container>
+      </section>
+
+      <!-- Buy X Get Y -->
+      <section *ngIf="selectedType === 'buy_x_get_y'" class="lg:col-span-3 bg-white rounded-2xl p-7 shadow-sm border border-gray-100">
+        <ng-container *ngTemplateOutlet="sectionTitleTemplate; context: {
+          icon: 'fa-box-open',
+          title: 'CREATE_PROMOTION.PRODUCT_CONFIG_SCHEDULE'
+        }"></ng-container>
+
+        <ng-container *ngTemplateOutlet="scheduleTemplate"></ng-container>
+
+        <div class="mb-8 border border-gray-light2 rounded-xl bg-gray-light3/20 p-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-2xl">
+            <ng-container *ngTemplateOutlet="customerTierDropdownTemplate"></ng-container>
+            <ng-container *ngTemplateOutlet="customerTypeDropdownTemplate"></ng-container>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <ng-container
+            *ngTemplateOutlet="buyGetCardTemplate; context: {
+              title: 'CREATE_PROMOTION.CUSTOMER_BUYS',
+              icon: 'fa-cart-shopping',
+              searchText: buySearchText,
+              filteredProducts: buyFilteredProducts,
+              search: 'buy',
+              quantityLabel: 'CREATE_PROMOTION.REQUIRED_QUANTITY'
+            }">
+          </ng-container>
+
+          <ng-container
+            *ngTemplateOutlet="buyGetCardTemplate; context: {
+              title: 'CREATE_PROMOTION.CUSTOMER_GETS',
+              icon: 'fa-gift',
+              searchText: getSearchText,
+              filteredProducts: getFilteredProducts,
+              search: 'get',
+              quantityLabel: 'CREATE_PROMOTION.QUANTITY'
+            }">
+          </ng-container>
+        </div>
+      </section>
+
+      <!-- Happy hour -->
+      <section *ngIf="selectedType === 'happy_hour'" class="lg:col-span-3 bg-white rounded-2xl p-7 shadow-sm border border-gray-100">
+        <ng-container *ngTemplateOutlet="sectionTitleTemplate; context: {
+          icon: 'fa-clock',
+          title: 'CREATE_PROMOTION.HAPPY_HOUR_CONFIG'
+        }"></ng-container>
+
+        <p class="text-xs text-gray-border -mt-6 mb-8">
+          {{ 'CREATE_PROMOTION.HAPPY_HOUR_DESC' | translate }}
+        </p>
+
+        <div class="mb-8">
+          <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+            {{ 'CREATE_PROMOTION.ACTIVE_DAYS' | translate }}
+            <span class="text-red-500 ml-1">*</span>
+          </label>
+
+          <div class="flex flex-wrap gap-3">
+            <button
+              *ngFor="let day of weekDays"
+              type="button"
+              (click)="toggleHappyHourDay(day)"
+              class="px-5 py-2.5 rounded-xl border-2 font-bold text-xs transition-all duration-300"
+              [ngClass]="happyHourDays.includes(day)
+                ? 'bg-selectedobj text-white border-selectedobj shadow-md'
+                : 'bg-white text-gray-border border-gray-light2 hover:border-selectedobj hover:text-selectedobj'">
+              {{ day.substring(0, 1) }}
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+          <div>
+            <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+              {{ 'CREATE_PROMOTION.START_TIME' | translate }}
+              <span class="text-red-500 ml-1">*</span>
+            </label>
+            <input type="time" [(ngModel)]="happyHourStartTime" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+          </div>
+
+          <div>
+            <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+              {{ 'CREATE_PROMOTION.END_TIME' | translate }}
+              <span class="text-red-500 ml-1">*</span>
+            </label>
+            <input type="time" [(ngModel)]="happyHourEndTime" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+          </div>
+        </div>
+
+        <div class="mb-8 border border-gray-light2 rounded-xl bg-gray-light3/20 p-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-2xl">
+            <ng-container *ngTemplateOutlet="customerTierDropdownTemplate"></ng-container>
+            <ng-container *ngTemplateOutlet="customerTypeDropdownTemplate"></ng-container>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <div class="border-2 border-selectedobj/20 bg-selectedobj/5 rounded-2xl p-6 relative">
+            <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">{{ 'CREATE_PROMOTION.APPLIES_TO' | translate }}</label>
+            <select [(ngModel)]="appliesTo" (ngModelChange)="changeAppliesTo()" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+              <option value="product">{{ 'CREATE_PROMOTION.PRODUCTS' | translate }}</option>
+              <option value="category">{{ 'CREATE_PROMOTION.CATEGORIES' | translate }}</option>
+            </select>
+
+            <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs mt-5">{{ 'CREATE_PROMOTION.PRODUCT_CATEGORY' | translate }}</label>
+            <ng-container *ngTemplateOutlet="targetSearchTemplate"></ng-container>
+          </div>
+
+          <div class="border-2 border-selectedobj/20 bg-selectedobj/5 rounded-2xl p-6 relative">
+            <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">{{ 'CREATE_PROMOTION.DISCOUNT_PERCENTAGE' | translate }}</label>
+            <div class="relative">
+              <input type="number" min="0" max="100" placeholder="50" [(ngModel)]="discountValue" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium pr-12">
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 bg-gray-light2 rounded-md px-2 py-1 font-black text-gray-border text-xs">%</span>
+            </div>
+            <p class="text-xs text-gray-border mt-3">
+              {{ 'CREATE_PROMOTION.DISCOUNT_APPLIED_DESC' | translate }}
+            </p>
+          </div>
+        </div>
+
+        <ng-container *ngTemplateOutlet="targetsTableTemplate"></ng-container>
+      </section>
+
+      <!-- Bucket combo -->
+      <section *ngIf="selectedType === 'bucket_combo'" class="lg:col-span-3 bg-white rounded-2xl p-7 shadow-sm border border-gray-100">
+        <ng-container *ngTemplateOutlet="sectionTitleTemplate; context: {
+          icon: 'fa-layer-group',
+          title: 'CREATE_PROMOTION.BUCKET_COMBO_CONFIG'
+        }"></ng-container>
+
+        <p class="text-xs text-gray-border -mt-6 mb-8">
+          {{ 'CREATE_PROMOTION.BUCKET_COMBO_DESC' | translate }}
+        </p>
+
+        <ng-container *ngTemplateOutlet="scheduleTemplate"></ng-container>
+
+        <div class="mb-8 border border-gray-light2 rounded-xl bg-gray-light3/20 p-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-2xl">
+            <ng-container *ngTemplateOutlet="customerTierDropdownTemplate"></ng-container>
+            <ng-container *ngTemplateOutlet="customerTypeDropdownTemplate"></ng-container>
+          </div>
+        </div>
+
+        <!-- Pricing -->
+        <div class="mb-8 p-6 bg-gray-light3/30 rounded-2xl border border-gray-light2/60">
+          <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+            {{ 'CREATE_PROMOTION.COMBO_TYPE' | translate }}
+            <span class="text-red-500 ml-1">*</span>
+          </label>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <button
+              *ngFor="let option of comboOptions"
+              type="button"
+              (click)="comboType = option.value"
+              class="relative flex items-start gap-3.5 p-4 rounded-xl border-2 cursor-pointer transition-all duration-300 text-left group"
+              [ngClass]="comboType === option.value
+                ? 'border-selectedobj bg-white shadow-md ring-4 ring-selectedobj/10'
+                : 'border-gray-light2 bg-white/70 hover:bg-white hover:border-selectedobj/40 hover:shadow-sm'">
+
+              <!-- Icon Container -->
+              <div
+                class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors duration-300"
+                [ngClass]="comboType === option.value
+                  ? 'bg-selectedobj text-white shadow-sm'
+                  : 'bg-gray-light3/70 text-gray-border group-hover:bg-selectedobj/10 group-hover:text-selectedobj'">
+                <i class="fa-solid text-base" [ngClass]="option.icon"></i>
+              </div>
+
+              <!-- Content -->
+              <div class="flex-1 min-w-0 pr-6">
+                <span
+                  class="block text-sm font-bold transition-colors duration-200 truncate"
+                  [ngClass]="comboType === option.value ? 'text-primary' : 'text-primary/90 group-hover:text-primary'">
+                  {{ option.label | translate }}
+                </span>
+                <span class="block text-xs text-gray-border mt-0.5 leading-snug">
+                  {{ option.description | translate }}
+                </span>
+              </div>
+
+              <!-- Selected Check Badge -->
+              <span
+                *ngIf="comboType === option.value"
+                class="absolute top-3.5 right-3.5 text-selectedobj text-sm">
+                <i class="fa-solid fa-circle-check"></i>
+              </span>
+            </button>
+          </div>
+
+          <div class="max-w-md">
+            <ng-container *ngIf="comboType === 'fixed_price'">
+              <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+                {{ 'CREATE_PROMOTION.COMBO_PRICE' | translate }} (SAR)
+                <span class="text-red-500 ml-1">*</span>
+              </label>
+              <div class="relative">
+                <input type="number" placeholder="35.00" [(ngModel)]="comboPrice" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium pr-14">
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 bg-gray-light2 rounded-md px-2 py-1 font-black text-gray-border text-xs">SAR</span>
+              </div>
+            </ng-container>
+
+            <ng-container *ngIf="comboType === 'percentage'">
+              <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+                {{ 'CREATE_PROMOTION.DISCOUNT_PERCENTAGE' | translate }}
+                <span class="text-red-500 ml-1">*</span>
+              </label>
+              <div class="relative">
+                <input type="number" min="1" max="100" placeholder="20" [(ngModel)]="comboDiscountValue" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium pr-12">
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 bg-gray-light2 rounded-md px-2 py-1 font-black text-gray-border text-xs">%</span>
+              </div>
+            </ng-container>
+
+            <ng-container *ngIf="comboType === 'fixed_discount'">
+              <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+                {{ 'CREATE_PROMOTION.DISCOUNT_AMOUNT' | translate }} (SAR)
+                <span class="text-red-500 ml-1">*</span>
+              </label>
+              <div class="relative">
+                <input type="number" placeholder="15.00" [(ngModel)]="comboDiscountValue" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium pr-14">
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 bg-gray-light2 rounded-md px-2 py-1 font-black text-gray-border text-xs">SAR</span>
+              </div>
+            </ng-container>
+          </div>
+        </div>
+
+        <!-- Bucket items -->
+        <div class="border-2 border-selectedobj/20 bg-selectedobj/5 rounded-2xl p-6 relative">
+          <div class="absolute -top-4 left-6 bg-selectedobj text-white text-[10px] font-black uppercase tracking-widest px-4 py-1.5 rounded-full shadow-sm">
+            {{ 'CREATE_PROMOTION.BUCKET_ITEMS' | translate }}
+          </div>
+
+          <p class="text-xs text-gray-border mb-6 mt-2">
+            {{ 'CREATE_PROMOTION.MIN_TWO_ITEMS_HINT' | translate }}
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end bg-white p-5 rounded-xl border border-gray-light2/80 shadow-sm mb-6">
+            <div class="md:col-span-5 relative bucket-search-container">
+              <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+                {{ 'CREATE_PROMOTION.PRODUCT_NAME' | translate }}
+                <span class="text-red-500 ml-1">*</span>
+              </label>
+
+              <div class="relative flex items-center">
+                <input
+                  type="text"
+                  [placeholder]="'CREATE_PROMOTION.SEARCH_PRODUCT' | translate"
+                  [(ngModel)]="bucketSearchText"
+                  (input)="filterBucketProducts()"
+                  (focus)="onFocusBucketSearch()"
+                  (keydown)="onSearchKeydown($event, 'bucket')"
+                  class="w-full px-5 py-3 pr-14 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+
+                <button
+                  *ngIf="bucketSearchText"
+                  type="button"
+                  (click)="clearBucketProduct()"
+                  class="absolute right-8 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-gray-border hover:text-red-500 hover:bg-gray-100 transition-colors">
+                  <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+
+                <div *ngIf="isLoadingBucketSearch" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-selectedobj pointer-events-none">
+                  <i class="fa-solid fa-circle-notch fa-spin text-sm"></i>
+                </div>
+              </div>
+
+              <div
+                *ngIf="bucketFilteredProducts.length"
+                class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-light2 rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto divide-y divide-gray-100">
+                <div
+                  *ngFor="let product of bucketFilteredProducts; let idx = index"
+                  (click)="selectBucketProduct(product)"
+                  [ngClass]="{'bg-selectedobj/10': activeBucketIndex === idx}"
+                  class="px-4 py-2.5 hover:bg-gray-light3/80 cursor-pointer text-sm flex items-center justify-between transition-colors">
+                  <div class="min-w-0 flex-1">
+                    <div class="font-semibold text-primary truncate flex items-center gap-2">
+                      <span>{{ product.name }}</span>
+                      <span *ngIf="product.category_name" class="text-[10px] bg-gray-100 text-gray-border px-1.5 py-0.5 rounded font-normal">
+                        {{ product.category_name }}
+                      </span>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs text-gray-400 font-mono mt-0.5">
+                      <span *ngIf="product.sku">SKU: {{ product.sku }}</span>
+                      <span *ngIf="product.barcode">BC: {{ product.barcode }}</span>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0 ml-3">
+                    <span *ngIf="getBasePrice(product)" class="text-xs font-bold text-selectedobj">
+                      {{ getBasePrice(product) }} SAR
+                    </span>
+                    <span *ngIf="isProductInBucket(product.id)" class="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full font-semibold">
+                      {{ 'CREATE_PROMOTION.IN_BUCKET' | translate }}
+                    </span>
+                    <span *ngIf="(product?.variants?.length ?? 0) > 0" class="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-semibold">
+                      {{ product?.variants?.length ?? 0 }} {{ 'CREATE_PROMOTION.VARIANT' | translate }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="md:col-span-3">
+              <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+                {{ 'CREATE_PROMOTION.VARIANT' | translate }}
+                <span *ngIf="selectedBucketProductBasePrice" class="text-selectedobj font-semibold normal-case ml-1">
+                  ({{ 'CREATE_PROMOTION.BASE_PRICE' | translate }}: {{ selectedBucketProductBasePrice }} SAR)
+                </span>
+              </label>
+              <select
+                [(ngModel)]="selectedBucketVariantId"
+                [disabled]="!selectedBucketProduct?.variants?.length"
+                class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+                <option [ngValue]="null">
+                  {{ selectedBucketProduct?.variants?.length
+                    ? ('CREATE_PROMOTION.SELECT_VARIANT' | translate)
+                    : ('CREATE_PROMOTION.NO_VARIANTS' | translate) }}
+                </option>
+                <option
+                  *ngFor="let variant of selectedBucketProduct?.variants"
+                  [ngValue]="variant.id">
+                  {{ variant.variant_name || variant.name }}
+                </option>
+              </select>
+            </div>
+
+            <div class="md:col-span-2">
+              <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+                {{ 'CREATE_PROMOTION.QUANTITY' | translate }}
+                <span class="text-red-500 ml-1">*</span>
+              </label>
+              <input type="number" min="1" placeholder="1" [(ngModel)]="bucketItemQuantity" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+            </div>
+
+            <div class="md:col-span-2">
+              <button
+                type="button"
+                (click)="addBucketItem()"
+                class="w-full py-2.5 px-4 rounded-xl bg-selectedobj text-white font-bold text-xs hover:bg-teal transition-all shadow-sm">
+                <i class="fa-solid fa-plus mr-1"></i>
+                {{ 'CREATE_PROMOTION.ADD_TO_BUCKET' | translate }}
+              </button>
+            </div>
+          </div>
+
+          <div *ngIf="bucketItems.length" class="border border-gray-light2 rounded-xl bg-white overflow-hidden shadow-sm">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-gray-light3/50 text-gray-border text-xs uppercase tracking-wider">
+                  <th class="px-5 py-3.5 font-bold">#</th>
+                  <th class="px-5 py-3.5 font-bold">{{ 'CREATE_PROMOTION.PRODUCT_NAME' | translate }}</th>
+                  <th class="px-5 py-3.5 font-bold">{{ 'CREATE_PROMOTION.VARIANT' | translate }}</th>
+                  <th class="px-5 py-3.5 font-bold">{{ 'CREATE_PROMOTION.BASE_PRICE' | translate }}</th>
+                  <th class="px-5 py-3.5 font-bold w-32">{{ 'CREATE_PROMOTION.QUANTITY' | translate }}</th>
+                  <th class="px-5 py-3.5 font-bold text-right w-20">{{ 'CREATE_PROMOTION.ACTION' | translate }}</th>
+                </tr>
+              </thead>
+
+              <tbody class="divide-y divide-gray-light2">
+                <tr *ngFor="let item of bucketItems; let idx = index">
+                  <td class="px-5 py-3.5 text-xs text-gray-border font-bold">{{ idx + 1 }}</td>
+                  <td class="px-5 py-3.5 text-xs font-bold text-primary">
+                    <div>{{ item.product_name }}</div>
+                    <div *ngIf="item.base_uom_name" class="mt-0.5 text-[11px] font-medium text-gray-border">
+                      {{ item.base_uom_name }}
+                    </div>
+                  </td>
+                  <td class="px-5 py-3.5">
+                    <select
+                      [(ngModel)]="item.product_variant_id"
+                      (ngModelChange)="onBucketItemVariantChange(item)"
+                      [disabled]="!item.variants.length"
+                      class="w-full min-w-[130px] px-3 py-1.5 border border-gray-light2 rounded-lg text-xs bg-gray-light3/50 hover:bg-white text-primary font-medium outline-none focus:border-selectedobj focus:ring-2 focus:ring-selectedobj/10 transition-all disabled:opacity-60 disabled:cursor-not-allowed">
+                      <option [ngValue]="null">
+                        {{ item.variants.length
+                          ? ('CREATE_PROMOTION.SELECT_VARIANT' | translate)
+                          : ('CREATE_PROMOTION.NO_VARIANTS' | translate) }}
+                      </option>
+                      <option *ngFor="let variant of item.variants" [ngValue]="variant.id">
+                        {{ variant.variant_name || variant.name }}
+                      </option>
+                    </select>
+                  </td>
+                  <td class="px-5 py-3.5 text-xs text-primary font-medium">
+                    {{ getBucketItemBasePrice(item) || '-' }}
+                  </td>
+                  <td class="px-5 py-3.5">
+                    <input type="number" min="1" [(ngModel)]="item.quantity" class="w-20 px-2.5 py-1.5 border border-gray-light2 rounded-lg text-xs font-bold text-primary">
+                  </td>
+                  <td class="px-5 py-3.5 text-right">
+                    <button
+                      type="button"
+                      (click)="removeBucketItem(idx)"
+                      class="w-7 h-7 rounded-full bg-red-50 text-red-500 hover:bg-red-500 hover:text-white flex items-center justify-center ml-auto"
+                      [title]="'CREATE_PROMOTION.REMOVE' | translate">
+                      <i class="fa-solid fa-trash text-xs"></i>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div *ngIf="!bucketItems.length" class="text-center py-6 bg-white/70 border border-dashed border-gray-light2 rounded-xl text-gray-border text-xs">
+            <i class="fa-solid fa-basket-shopping text-2xl mb-2 text-gray-light"></i>
+            <p>{{ 'CREATE_PROMOTION.NO_BUCKET_ITEMS_HINT' | translate }}</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Action buttons -->
+      <div class="lg:col-span-3 flex items-center justify-end gap-4 mt-2 pt-6 border-t border-gray-light2">
+        <button
+          type="button"
+          (click)="goBack()"
+          class="px-6 py-3 rounded-xl border-2 border-gray-light2 text-gray-border font-bold bg-white hover:bg-gray-light3 hover:text-primary text-sm">
+          {{ 'CREATE_PROMOTION.DISCARD' | translate }}
+        </button>
+
+        <button
+          type="button"
+          (click)="createPromotion()"
+          class="flex items-center justify-center gap-2 px-8 py-3 rounded-xl bg-selectedobj text-white font-bold hover:bg-teal shadow-md active:scale-95 text-sm">
+          <i class="fa-solid fa-floppy-disk"></i>
+          {{ 'CREATE_PROMOTION.SAVE_PROMOTION' | translate }}
+        </button>
+    </div>
+
+    <!-- Preview -->
+
+  </div>
+</div>
+
+<!-- Shared templates -->
+
+<ng-template #sectionTitleTemplate let-icon="icon" let-title="title">
+  <div class="flex items-center gap-3 mb-8 border-b border-gray-light3 pb-4">
+    <div class="bg-selectedobj/10 p-2 rounded-lg">
+      <i class="fa-solid {{ icon }} text-selectedobj text-xl"></i>
+    </div>
+    <h3 class="text-xl font-bold text-primary">{{ title | translate }}</h3>
+  </div>
+</ng-template>
+
+<ng-template #scheduleTemplate>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+    <div>
+      <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">{{ 'CREATE_PROMOTION.START_DATE_TIME' | translate }}</label>
+      <input type="datetime-local" [(ngModel)]="validFrom" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+    </div>
+
+    <div>
+      <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">{{ 'CREATE_PROMOTION.END_DATE_TIME' | translate }}</label>
+      <input type="datetime-local" [(ngModel)]="validTo" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #targetingTemplate>
+  <div class="border border-gray-light2 rounded-xl bg-gray-light3/20 p-5">
+    <div class="grid grid-cols-12 gap-5">
+      <!-- Applies To -->
+      <div class="col-span-12 md:col-span-4">
+        <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">{{ 'CREATE_PROMOTION.APPLIES_TO' | translate }}</label>
+        <select [(ngModel)]="appliesTo" (ngModelChange)="changeAppliesTo()" class="w-full px-4 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+          <option value="product">{{ 'CREATE_PROMOTION.PRODUCTS' | translate }}</option>
+          <option value="category">{{ 'CREATE_PROMOTION.CATEGORIES' | translate }}</option>
+          <option value="order">{{ 'CREATE_PROMOTION.ORDER' | translate }}</option>
+        </select>
+      </div>
+
+      <!-- Customer Tier Multi-Select Dropdown -->
+      <div class="col-span-12 md:col-span-4">
+        <ng-container *ngTemplateOutlet="customerTierDropdownTemplate"></ng-container>
+      </div>
+
+      <!-- Customer Type Multi-Select Dropdown -->
+      <div class="col-span-12 md:col-span-4">
+        <ng-container *ngTemplateOutlet="customerTypeDropdownTemplate"></ng-container>
+      </div>
+
+      <!-- Products / Categories Search (Full-width second row) -->
+      <div *ngIf="appliesTo !== 'order'" class="col-span-12">
+        <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+          {{ (appliesTo === 'product'
+            ? 'CREATE_PROMOTION.PRODUCTS'
+            : 'CREATE_PROMOTION.CATEGORIES') | translate }}
+        </label>
+        <ng-container *ngTemplateOutlet="targetSearchTemplate"></ng-container>
+      </div>
+    </div>
+  </div>
+
+  <ng-container *ngTemplateOutlet="targetsTableTemplate"></ng-container>
+</ng-template>
+
+<ng-template #customerTierDropdownTemplate>
+  <div class="customer-tier-container relative">
+    <div class="flex items-center justify-between mb-2">
+      <label class="block font-bold text-gray-border uppercase tracking-wide text-xs">
+        {{ 'CREATE_PROMOTION.CUSTOMER_TIER' | translate }}
+      </label>
+      <button
+        *ngIf="selectedCustomerTiers.length"
+        type="button"
+        (click)="clearAllCustomerTiers()"
+        class="text-[11px] font-bold text-gray-border hover:text-red-500 cursor-pointer">
+        {{ 'CREATE_PROMOTION.CLEAR_ALL' | translate }}
+      </button>
+    </div>
+
+    <!-- Dropdown Trigger Button -->
+    <button
+      type="button"
+      (click)="toggleCustomerTierDropdown()"
+      class="w-full px-4 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium flex items-center justify-between cursor-pointer text-left">
+      <span class="truncate pr-2" [ngClass]="selectedCustomerTiers.length ? 'text-primary font-semibold' : 'text-gray-border'">
+        {{ getCustomerTiersDisplayLabel() }}
+      </span>
+      <i class="fa-solid fa-chevron-down text-xs text-gray-light transition-transform duration-200" [ngClass]="{'rotate-180': showCustomerTierDropdown}"></i>
+    </button>
+
+    <!-- Dropdown Menu -->
+    <div
+      *ngIf="showCustomerTierDropdown"
+      class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-light2 rounded-xl shadow-lg z-50 p-2 space-y-1">
+      <div
+        *ngFor="let tier of customerTierOptions"
+        (click)="toggleCustomerTier(tier.value)"
+        class="flex items-center justify-between px-3 py-2.5 rounded-lg hover:bg-gray-light3/60 cursor-pointer transition-colors text-sm select-none">
+        <span class="font-medium text-primary">{{ tier.label | translate }}</span>
+        <i
+          class="fa-solid"
+          [ngClass]="isCustomerTierSelected(tier.value) ? 'fa-square-check text-selectedobj' : 'fa-square text-gray-light'">
+        </i>
+      </div>
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #customerTypeDropdownTemplate>
+  <div class="customer-type-container relative">
+    <div class="flex items-center justify-between mb-2">
+      <label class="block font-bold text-gray-border uppercase tracking-wide text-xs">
+        {{ 'CREATE_PROMOTION.CUSTOMER_TYPE' | translate }}
+      </label>
+      <button
+        *ngIf="selectedCustomerTypes.length"
+        type="button"
+        (click)="clearAllCustomerTypes()"
+        class="text-[11px] font-bold text-gray-border hover:text-red-500 cursor-pointer">
+        {{ 'CREATE_PROMOTION.CLEAR_ALL' | translate }}
+      </button>
+    </div>
+
+    <!-- Dropdown Trigger Button -->
+    <button
+      type="button"
+      (click)="toggleCustomerTypeDropdown()"
+      class="w-full px-4 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium flex items-center justify-between cursor-pointer text-left">
+      <span class="truncate pr-2" [ngClass]="selectedCustomerTypes.length ? 'text-primary font-semibold' : 'text-gray-border'">
+        {{ getCustomerTypesDisplayLabel() }}
+      </span>
+      <i class="fa-solid fa-chevron-down text-xs text-gray-light transition-transform duration-200" [ngClass]="{'rotate-180': showCustomerTypeDropdown}"></i>
+    </button>
+
+    <!-- Dropdown Menu -->
+    <div
+      *ngIf="showCustomerTypeDropdown"
+      class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-light2 rounded-xl shadow-lg z-50 p-2 space-y-1">
+      <div
+        *ngFor="let option of customerTypeOptions"
+        (click)="toggleCustomerType(option.value)"
+        class="flex items-center justify-between px-3 py-2.5 rounded-lg hover:bg-gray-light3/60 cursor-pointer transition-colors text-sm select-none">
+        <span class="font-medium text-primary">{{ option.label | translate }}</span>
+        <i
+          class="fa-solid"
+          [ngClass]="isCustomerTypeSelected(option.value) ? 'fa-square-check text-selectedobj' : 'fa-square text-gray-light'">
+        </i>
+      </div>
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #targetSearchTemplate>
+  <div class="relative border border-gray-light2 rounded-xl bg-white px-3 py-2 min-h-[48px]">
+    <div class="relative flex items-center">
+      <input
+        type="text"
+        [(ngModel)]="searchText"
+        (input)="filterOptions()"
+        [placeholder]="appliesTo === 'product'
+          ? ('CREATE_PROMOTION.SEARCH_PRODUCTS' | translate)
+          : ('CREATE_PROMOTION.SEARCH_CATEGORIES' | translate)"
+        class="w-full outline-none bg-transparent text-sm text-primary font-medium py-2 pr-8">
+
+      <div *ngIf="isLoadingTargetSearch && appliesTo === 'product'" class="absolute right-1 text-selectedobj pointer-events-none">
+        <i class="fa-solid fa-circle-notch fa-spin text-sm"></i>
+      </div>
+    </div>
+
+    <div *ngIf="filteredOptions.length" class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-light2 rounded-xl shadow-lg z-50 max-h-48 overflow-y-auto">
+      <div
+        *ngFor="let item of filteredOptions"
+        (click)="selectOption(item)"
+        class="px-4 py-2.5 hover:bg-gray-light3 cursor-pointer text-sm flex items-center justify-between border-b border-gray-100 last:border-b-0">
+        <div class="min-w-0 flex-1">
+          <div class="font-medium text-primary truncate">{{ appliesTo === 'product' ? item.name : item.category_name }}</div>
+          <div *ngIf="appliesTo === 'product' && item.sku" class="text-xs text-gray-400 font-mono">
+            SKU: {{ item.sku }}
+          </div>
+        </div>
+        <span *ngIf="appliesTo === 'product' && item.variants?.length" class="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-semibold ml-2 shrink-0">
+          {{ item.variants?.length }} {{ 'CREATE_PROMOTION.VARIANT' | translate }}
+        </span>
+      </div>
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #targetsTableTemplate>
+  <div
+    *ngIf="appliesTo !== 'order' && (selectedProducts.length || selectedCategories.length)"
+    class="mt-8 border border-gray-light2 rounded-2xl bg-gray-light3/20 overflow-hidden shadow-sm">
+
+    <div class="p-5 border-b border-gray-light2 bg-white flex items-center gap-3">
+      <div class="bg-selectedobj/10 p-2 rounded-lg">
+        <i class="fa-solid fa-bullseye text-selectedobj text-sm"></i>
+      </div>
+      <h4 class="text-base font-bold text-primary">
+        {{ 'CREATE_PROMOTION.SELECTED' | translate }}
+        {{ (appliesTo === 'product'
+          ? 'CREATE_PROMOTION.PRODUCTS'
+          : 'CREATE_PROMOTION.CATEGORIES') | translate }}
+      </h4>
+    </div>
+
+    <ng-container *ngIf="appliesTo === 'product'">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-gray-light3/50 text-gray-border text-xs uppercase tracking-wider">
+              <th class="px-6 py-4 font-bold">{{ 'CREATE_PROMOTION.PRODUCT_NAME' | translate }}</th>
+              <th class="px-6 py-4 font-bold">{{ 'CREATE_PROMOTION.UOM' | translate }}</th>
+              <th *ngIf="selectedType !== 'happy_hour'" class="px-6 py-4 font-bold">
+                {{ 'CREATE_PROMOTION.VARIANT' | translate }}
+              </th>
+              <th *ngIf="selectedType !== 'happy_hour'" class="px-6 py-4 font-bold">
+                {{ 'CREATE_PROMOTION.BASE_PRICE' | translate }}
+              </th>
+              <th *ngIf="selectedType !== 'happy_hour'" class="px-6 py-4 font-bold">
+                {{ 'CREATE_PROMOTION.PROMO_PRICE' | translate }}
+              </th>
+              <th class="px-6 py-4 font-bold text-right w-24">
+                {{ 'CREATE_PROMOTION.ACTION' | translate }}
+              </th>
+            </tr>
+          </thead>
+
+          <tbody class="divide-y divide-gray-light2 bg-white">
+            <tr *ngFor="let product of selectedProducts">
+              <td class="px-6 py-4 text-sm font-bold text-primary">{{ product.name }}</td>
+
+              <td class="px-6 py-4">
+                <select [(ngModel)]="product.selectedUomId" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+                  <option [ngValue]="null">{{ 'CREATE_PROMOTION.SELECT_UOM' | translate }}</option>
+                  <option *ngFor="let uom of product.uoms" [ngValue]="uom.id">
+                    {{ uom.name }} ({{ uom.code }})
+                  </option>
+                </select>
+              </td>
+
+              <td *ngIf="selectedType !== 'happy_hour'" class="px-6 py-4">
+                <select
+                  [(ngModel)]="product.selectedVariantId"
+                  [disabled]="!product.variants?.length"
+                  class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+                  <option [ngValue]="null">
+                    {{ product.variants?.length
+                      ? ('CREATE_PROMOTION.SELECT_VARIANT' | translate)
+                      : ('CREATE_PROMOTION.NO_VARIANTS' | translate) }}
+                  </option>
+                  <option *ngFor="let variant of product.variants" [ngValue]="variant.id">
+                    {{ variant.variant_name || variant.name }}
+                  </option>
+                </select>
+              </td>
+
+              <td *ngIf="selectedType !== 'happy_hour'" class="px-6 py-4 text-sm text-primary font-medium">
+                {{ getBasePrice(product) || '-' }}
+              </td>
+
+              <td *ngIf="selectedType !== 'happy_hour'" class="px-6 py-4 text-sm text-primary font-medium">
+                {{ getPromoPrice(product) }}
+              </td>
+
+              <td class="px-6 py-4 text-right">
+                <button
+                  type="button"
+                  (click)="removeOption(product)"
+                  class="w-8 h-8 rounded-full bg-red-50 text-red-500 flex items-center justify-center ml-auto"
+                  [title]="'CREATE_PROMOTION.REMOVE' | translate">
+                  <i class="fa-solid fa-trash text-xs"></i>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </ng-container>
+
+    <ng-container *ngIf="appliesTo === 'category'">
+      <div class="p-6 bg-white flex flex-wrap gap-3">
+        <span
+          *ngFor="let category of selectedCategories"
+          class="flex items-center gap-2 bg-selectedobj/10 text-selectedobj border border-selectedobj/20 font-bold text-xs px-4 py-2 rounded-xl">
+          {{ category.category_name }}
+
+          <button
+            type="button"
+            (click)="removeOption(category)"
+            class="w-5 h-5 rounded-full bg-selectedobj/20 flex items-center justify-center hover:bg-selectedobj hover:text-white">
+            <i class="fa-solid fa-xmark text-[10px]"></i>
+          </button>
+        </span>
+      </div>
+    </ng-container>
+  </div>
+</ng-template>
+
+<ng-template #buyGetCardTemplate let-title="title" let-icon="icon" let-searchText="searchText"
+  let-filteredProducts="filteredProducts" let-search="search" let-quantityLabel="quantityLabel">
+
+  <div class="border-2 border-selectedobj/20 bg-selectedobj/5 rounded-2xl p-6 relative">
+    <div class="absolute -top-4 left-6 bg-selectedobj text-white text-[10px] font-black uppercase tracking-widest px-4 py-1.5 rounded-full shadow-sm">
+      {{ title | translate }}
+    </div>
+
+    <div class="flex justify-end mb-4 text-selectedobj/30">
+      <i class="fa-solid {{ icon }} text-3xl"></i>
+    </div>
+
+    <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+      {{ 'CREATE_PROMOTION.PRODUCT_NAME' | translate }}
+      <span class="text-red-500 ml-1">*</span>
+    </label>
+
+    <div class="relative mb-5" [ngClass]="search === 'buy' ? 'buy-search-container' : 'get-search-container'">
+      <div class="relative flex items-center">
+        <input
+          type="text"
+          [placeholder]="'CREATE_PROMOTION.SEARCH_PRODUCT' | translate"
+          [ngModel]="search === 'buy' ? buySearchText : getSearchText"
+          (ngModelChange)="updateBuyGetSearch(search, $event)"
+          (focus)="search === 'buy' ? onFocusBuySearch() : onFocusGetSearch()"
+          (keydown)="onSearchKeydown($event, search)"
+          class="w-full px-5 py-3 pr-14 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+
+        <!-- Clear button -->
+        <button
+          *ngIf="(search === 'buy' ? buySearchText : getSearchText)"
+          type="button"
+          (click)="search === 'buy' ? clearBuyProduct() : clearGetProduct()"
+          class="absolute right-8 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-gray-border hover:text-red-500 hover:bg-gray-100 transition-colors">
+          <i class="fa-solid fa-xmark text-xs"></i>
+        </button>
+
+        <!-- Loading spinner -->
+        <div *ngIf="(search === 'buy' ? isLoadingBuySearch : isLoadingGetSearch)" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-selectedobj pointer-events-none">
+          <i class="fa-solid fa-circle-notch fa-spin text-sm"></i>
+        </div>
+      </div>
+
+      <!-- Dropdown Results -->
+      <div *ngIf="filteredProducts.length" class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-light2 rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto divide-y divide-gray-100">
+        <div
+          *ngFor="let product of filteredProducts; let idx = index"
+          (click)="search === 'buy' ? selectBuyProduct(product) : selectGetProduct(product)"
+          [ngClass]="{'bg-selectedobj/10': (search === 'buy' ? activeBuyIndex : activeGetIndex) === idx}"
+          class="px-4 py-2.5 hover:bg-gray-light3/80 cursor-pointer text-sm flex items-center justify-between transition-colors">
+          <div class="min-w-0 flex-1">
+            <div class="font-semibold text-primary truncate flex items-center gap-2">
+              <span>{{ product.name }}</span>
+              <span *ngIf="product.category_name" class="text-[10px] bg-gray-100 text-gray-border px-1.5 py-0.5 rounded font-normal">
+                {{ product.category_name }}
+              </span>
+            </div>
+            <div class="flex items-center gap-3 text-xs text-gray-400 font-mono mt-0.5">
+              <span *ngIf="product.sku">SKU: {{ product.sku }}</span>
+              <span *ngIf="product.barcode">BC: {{ product.barcode }}</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0 ml-3">
+            <span *ngIf="getBasePrice(product)" class="text-xs font-bold text-selectedobj">
+              {{ getBasePrice(product) }} SAR
+            </span>
+            <span *ngIf="product.variants?.length" class="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-semibold">
+              {{ product.variants?.length }} {{ 'CREATE_PROMOTION.VARIANT' | translate }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <ng-container *ngIf="search === 'buy'; else getFields">
+      <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+        {{ quantityLabel | translate }}
+        <span class="text-red-500 ml-1">*</span>
+      </label>
+      <input type="number" placeholder="2" [(ngModel)]="minQuantity" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+    </ng-container>
+
+    <ng-template #getFields>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">
+            {{ quantityLabel | translate }}
+            <span class="text-red-500 ml-1">*</span>
+          </label>
+          <input type="number" placeholder="1" [(ngModel)]="getQuantity" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium">
+        </div>
+
+        <div>
+          <label class="block font-bold text-gray-border mb-2 uppercase tracking-wide text-xs">{{ 'CREATE_PROMOTION.DISCOUNT_PERCENT' | translate }}</label>
+          <div class="relative">
+            <input type="number" placeholder="100" [(ngModel)]="discountOnY" class="w-full px-5 py-3 border border-gray-light2 rounded-xl outline-none focus:border-selectedobj focus:ring-4 focus:ring-selectedobj/10 transition-all duration-300 text-sm bg-gray-light3/50 hover:bg-white text-primary font-medium pr-10">
+            <span class="absolute right-3 top-1/2 -translate-y-1/2 bg-gray-light2 rounded-md px-2 py-1 font-black text-gray-border text-xs">%</span>
+          </div>
+        </div>
+      </div>
+    </ng-template>
+  </div>
+</ng-template>

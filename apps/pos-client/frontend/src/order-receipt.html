@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Order Receipt — NasPOS</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      color: #e2e8f0;
+    }
+
+    .card {
+      background: rgba(2, 6, 23, 0.85);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 1.25rem;
+      max-width: 420px;
+      width: 100%;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.5);
+    }
+
+    /* Header */
+    .card-header {
+      background: linear-gradient(90deg, #0d9488, #14b8a6);
+      padding: 1.25rem 1.5rem;
+      text-align: center;
+    }
+    .card-header .check-icon {
+      width: 2.5rem; height: 2.5rem;
+      background: rgba(255,255,255,0.15);
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 0.5rem;
+    }
+    .card-header .check-icon svg { width: 1.25rem; height: 1.25rem; }
+    .card-header h1 { font-size: 1.1rem; font-weight: 800; color: #fff; letter-spacing: 0.03em; }
+    .card-header p  { font-size: 0.75rem; color: rgba(255,255,255,0.75); margin-top: 0.2rem; }
+
+    /* Meta section */
+    .meta {
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      margin-bottom: 0.4rem;
+      color: #94a3b8;
+    }
+    .meta-row span:last-child { color: #e2e8f0; font-weight: 500; }
+    .meta-row .badge {
+      background: rgba(20,184,166,0.15);
+      color: #2dd4bf;
+      border: 1px solid rgba(20,184,166,0.3);
+      padding: 0.1rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .prep-timer {
+      display: none;
+      margin: 1rem 1.5rem 0;
+      padding: 0.9rem 1rem;
+      border: 1px solid rgba(45,212,191,0.25);
+      border-radius: 0.8rem;
+      background: rgba(20,184,166,0.08);
+      text-align: center;
+    }
+    .prep-timer-label { color: #94a3b8; font-size: 0.7rem; text-transform: uppercase; letter-spacing: .08em; }
+    .prep-timer-value { color: #2dd4bf; font-size: 1.7rem; font-weight: 800; font-variant-numeric: tabular-nums; margin: .2rem 0; }
+    .prep-timer-state { color: #94a3b8; font-size: .75rem; }
+    .sound-button { margin-top: .55rem; border: 1px solid rgba(45,212,191,.35); border-radius: 999px; color: #99f6e4; background: rgba(15,23,42,.65); padding: .35rem .75rem; font-size: .7rem; cursor: pointer; }
+
+    /* Items */
+    .items-section { padding: 1rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .items-label {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #64748b;
+      font-weight: 700;
+      margin-bottom: 0.6rem;
+    }
+    .item-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 0.45rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      font-size: 0.85rem;
+    }
+    .item-row:last-child { border-bottom: none; }
+    .item-left  { display: flex; align-items: baseline; gap: 0.5rem; min-width: 0; }
+    .item-qty   { color: #2dd4bf; font-weight: 700; font-size: 0.75rem; flex-shrink: 0; }
+    .item-name  { color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .item-price { color: #f1f5f9; font-weight: 600; flex-shrink: 0; padding-left: 0.5rem; }
+    .item-details { color: #94a3b8; font-size: 0.7rem; padding: 0 0 0.55rem 1.9rem; line-height: 1.45; }
+
+    /* Totals */
+    .totals { padding: 1rem 1.5rem; }
+    .totals-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-bottom: 0.4rem;
+    }
+    .totals-row.discount { color: #2dd4bf; }
+    .totals-divider {
+      border: none;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      margin: 0.75rem 0;
+    }
+    .totals-grand {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .totals-grand .label { font-size: 0.8rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+    .totals-grand .amount { font-size: 1.75rem; font-weight: 900; color: #2dd4bf; }
+    .payment-method {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: #64748b;
+      margin-top: 0.4rem;
+    }
+
+    /* Footer */
+    .card-footer {
+      background: rgba(0,0,0,0.3);
+      border-top: 1px solid rgba(255,255,255,0.05);
+      padding: 1rem 1.5rem;
+      text-align: center;
+    }
+    .card-footer p { font-size: 0.75rem; color: #64748b; }
+    .card-footer p:first-child { color: #94a3b8; margin-bottom: 0.2rem; }
+
+    /* Error */
+    .error-card {
+      background: rgba(69,10,10,0.6);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 1.25rem;
+      padding: 2.5rem 2rem;
+      text-align: center;
+      max-width: 360px;
+      width: 100%;
+    }
+    .error-card .icon { font-size: 3rem; margin-bottom: 1rem; }
+    .error-card h2 { font-size: 1.1rem; font-weight: 700; color: #fca5a5; margin-bottom: 0.5rem; }
+    .error-card p  { font-size: 0.85rem; color: #f87171; }
+
+    /* Items scroll on small screens */
+    .items-scroll { max-height: 240px; overflow-y: auto; }
+    .items-scroll::-webkit-scrollbar { width: 4px; }
+    .items-scroll::-webkit-scrollbar-track { background: transparent; }
+    .items-scroll::-webkit-scrollbar-thumb { background: rgba(94,234,212,0.2); border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    (function () {
+      var root = document.getElementById('app');
+
+      // ── Decode order data from ?d= param ─────────────────────────────────
+      function getOrderData() {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var raw = params.get('d');
+          if (!raw) return null;
+          var bytes = Uint8Array.from(atob(raw), function(char) { return char.charCodeAt(0); });
+          return JSON.parse(new TextDecoder().decode(bytes));
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function fmt(num) {
+        return (parseFloat(num) || 0).toFixed(2);
+      }
+
+      function fmtDate(iso) {
+        if (!iso) return '';
+        try {
+          return new Date(parseTimestamp(iso)).toLocaleString('en-US', {
+            year: 'numeric', month: 'short', day: 'numeric',
+            hour: '2-digit', minute: '2-digit'
+          });
+        } catch (e) { return iso; }
+      }
+
+      // The API sometimes returns UTC timestamps without a timezone suffix.
+      // Treat those as UTC so browsers in other timezones don't shift the timer.
+      function parseTimestamp(value) {
+        var timestamp = String(value || '').trim();
+        if (!timestamp) return NaN;
+        if (/^\d{4}-\d{2}-\d{2}[T ]/.test(timestamp)
+          && !/(Z|[+-]\d{2}:?\d{2})$/i.test(timestamp)) {
+          timestamp += 'Z';
+        }
+        return Date.parse(timestamp);
+      }
+
+      function esc(str) {
+        var d = document.createElement('div');
+        d.textContent = String(str || '');
+        return d.innerHTML;
+      }
+
+      function itemDetails(item) {
+        var components = (item.selectedComboComponents || item.comboComponents || item.combo_components || [])
+          .map(function(component) { return typeof component === 'string' ? component : component.name; })
+          .filter(Boolean);
+        var modifiers = (item.selectedModifiers || item.modifiers || [])
+          .map(function(modifier) { return typeof modifier === 'string' ? modifier : modifier.name; })
+          .filter(Boolean);
+        var details = [];
+        if (components.length) details.push('Includes: ' + components.map(esc).join(', '));
+        if (modifiers.length) details.push('Options: ' + modifiers.map(esc).join(', '));
+        return details.length ? '<div class="item-details">' + details.join('<br>') + '</div>' : '';
+      }
+
+      // ── Render error ──────────────────────────────────────────────────────
+      function renderError(msg) {
+        root.innerHTML =
+          '<div class="error-card">' +
+            '<div class="icon">⚠️</div>' +
+            '<h2>Invalid Receipt</h2>' +
+            '<p>' + esc(msg) + '</p>' +
+          '</div>';
+      }
+
+      // ── Render order ──────────────────────────────────────────────────────
+      function renderOrder(o) {
+        var currency = o.currency || 'SAR';
+        var orderId  = o.orderNumber || o.order_number || (o.orderId ? String(o.orderId).slice(0, 12) : 'N/A');
+        var items    = Array.isArray(o.items) ? o.items : [];
+
+        // Meta rows
+        var metaRows = '<div class="meta-row"><span>Order #</span><span style="font-family:monospace">' + esc(orderId) + '</span></div>';
+        if (o.completedAt) metaRows += '<div class="meta-row"><span>Date</span><span>' + esc(fmtDate(o.completedAt)) + '</span></div>';
+        if (o.customerName) metaRows += '<div class="meta-row"><span>Customer</span><span>' + esc(o.customerName) + '</span></div>';
+        if (o.orderType) metaRows += '<div class="meta-row"><span>Type</span><span class="badge">' + esc(o.orderType) + '</span></div>';
+        if (o.tableName) metaRows += '<div class="meta-row"><span>Table</span><span>' + esc(o.tableName) + '</span></div>';
+        var preparationMinutes = o.preparationTimeMinutes || o.preparation_time_min || o.estimatedPreparationTimeMin || Math.max(
+          0,
+          ...items.map(function(item) { return Number(item.preparationTimeMin || item.preparation_time_min) || 0; })
+        );
+        if (preparationMinutes) metaRows += '<div class="meta-row"><span>Estimated preparation</span><span>' + esc(preparationMinutes) + ' min</span></div>';
+        var kitchenSentAt = o.kitchenSentAt || o.kitchen_sent_at || o.orderedAt || o.ordered_at || null;
+        var isRestaurantOrder = /dine.?in|take.?away|restaurant/i.test(String(o.orderType || o.order_type || ''));
+        var hasPrepTimer = isRestaurantOrder && Number(preparationMinutes) > 0 && kitchenSentAt && Number.isFinite(parseTimestamp(kitchenSentAt));
+        var timerHtml = hasPrepTimer
+          ? '<div class="prep-timer" id="prep-timer"><div class="prep-timer-label">Estimated preparation time remaining</div><div class="prep-timer-value" id="prep-timer-value">--:--</div><div class="prep-timer-state" id="prep-timer-state"></div><button class="sound-button" id="enable-sound" type="button">Enable sound alert</button></div>'
+          : '';
+
+        // Items
+        var itemsHtml = items.map(function(i) {
+          return '<div class="item-row">' +
+            '<div class="item-left">' +
+              '<span class="item-qty">' + esc(i.quantity) + '×</span>' +
+              '<span class="item-name">' + esc(i.name) + '</span>' +
+            '</div>' +
+            '<span class="item-price">' + fmt(i.price * i.quantity) + '</span>' +
+          '</div>' + itemDetails(i);
+        }).join('');
+
+        // Totals
+        var totalsHtml = '';
+        if (o.subTotal != null) totalsHtml += '<div class="totals-row"><span>Subtotal</span><span>' + currency + ' ' + fmt(o.subTotal) + '</span></div>';
+        if (o.taxAmount)        totalsHtml += '<div class="totals-row"><span>VAT (15%)</span><span>' + currency + ' ' + fmt(o.taxAmount) + '</span></div>';
+        if (o.serviceCharge)    totalsHtml += '<div class="totals-row"><span>Service Charge</span><span>' + currency + ' ' + fmt(o.serviceCharge) + '</span></div>';
+        if (o.discountAmount)   totalsHtml += '<div class="totals-row discount"><span>Discount</span><span>-' + currency + ' ' + fmt(o.discountAmount) + '</span></div>';
+
+        var paymentRow = o.paymentMethod
+          ? '<div class="payment-method"><span>Payment</span><span style="text-transform:uppercase">' + esc(o.paymentMethod) + '</span></div>'
+          : '';
+
+        root.innerHTML =
+          '<div class="card">' +
+            '<div class="card-header">' +
+              '<div class="check-icon">' +
+                '<svg fill="none" stroke="white" stroke-width="3" viewBox="0 0 24 24">' +
+                  '<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>' +
+                '</svg>' +
+              '</div>' +
+              '<h1>Order Confirmed</h1>' +
+              '<p>' + esc(o.storeName || 'NasPOS') + '</p>' +
+            '</div>' +
+
+            '<div class="meta">' + metaRows + '</div>' +
+
+            timerHtml +
+
+            '<div class="items-section">' +
+              '<div class="items-label">Items</div>' +
+              '<div class="items-scroll">' + (itemsHtml || '<p style="color:#64748b;font-size:.8rem">No items</p>') + '</div>' +
+            '</div>' +
+
+            '<div class="totals">' +
+              totalsHtml +
+              '<hr class="totals-divider"/>' +
+              '<div class="totals-grand">' +
+                '<span class="label">Total Paid</span>' +
+                '<span class="amount">' + currency + ' ' + fmt(o.totalAmount) + '</span>' +
+              '</div>' +
+              paymentRow +
+            '</div>' +
+
+            '<div class="card-footer">' +
+              '<p>Thank you for your business! 🎉</p>' +
+              '<p>Powered by NasPOS</p>' +
+            '</div>' +
+          '</div>';
+
+        if (hasPrepTimer) startPrepTimer(kitchenSentAt, Number(preparationMinutes));
+      }
+
+      function startPrepTimer(sentAt, minutes) {
+        var box = document.getElementById('prep-timer');
+        var value = document.getElementById('prep-timer-value');
+        var state = document.getElementById('prep-timer-state');
+        var soundButton = document.getElementById('enable-sound');
+        var deadline = parseTimestamp(sentAt) + minutes * 60 * 1000;
+        var audioContext = null;
+        var finished = Date.now() >= deadline;
+        box.style.display = 'block';
+
+        function render() {
+          var remaining = Math.max(0, deadline - Date.now());
+          var seconds = Math.ceil(remaining / 1000);
+          value.textContent = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+          if (remaining === 0) {
+            state.textContent = 'Estimated preparation time reached';
+            if (!finished) {
+              finished = true;
+              if (audioContext) beep(audioContext);
+            }
+          } else {
+            state.textContent = 'Countdown started when the order was sent to the kitchen';
+          }
+        }
+
+        soundButton.addEventListener('click', function() {
+          try {
+            var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) throw new Error('Audio unavailable');
+            audioContext = new AudioContextClass();
+            audioContext.resume();
+            soundButton.textContent = 'Sound alert enabled';
+            soundButton.disabled = true;
+            if (finished) beep(audioContext);
+          } catch (error) {
+            soundButton.textContent = 'Sound alert unavailable';
+            soundButton.disabled = true;
+          }
+        });
+
+        render();
+        window.setInterval(render, 1000);
+      }
+
+      function beep(context) {
+        [0, 0.35, 0.7].forEach(function(offset) {
+          var oscillator = context.createOscillator();
+          var gain = context.createGain();
+          oscillator.type = 'sine';
+          oscillator.frequency.value = 880;
+          gain.gain.setValueAtTime(0.0001, context.currentTime + offset);
+          gain.gain.exponentialRampToValueAtTime(0.18, context.currentTime + offset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + offset + 0.22);
+          oscillator.connect(gain);
+          gain.connect(context.destination);
+          oscillator.start(context.currentTime + offset);
+          oscillator.stop(context.currentTime + offset + 0.24);
+        });
+      }
+
+      // ── Boot ──────────────────────────────────────────────────────────────
+      var order = getOrderData();
+      if (!order) {
+        renderError('No order data found in this link. The QR code may be invalid or expired.');
+      } else {
+        renderOrder(order);
+      }
+    })();
+  </script>
+</body>
+</html>

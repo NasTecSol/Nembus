@@ -576,7 +576,7 @@ func (h *PosHandler) ProcessPayment(c *gin.Context) {
 
 // ListTodayTransactions handles GET /api/pos/stores/:store_id/transactions
 // @Summary      List POS transactions for a store
-// @Description  Returns POS transactions for a store with pagination
+// @Description  Returns POS transactions for a store with pagination and optional date range filters
 // @Tags         pos
 // @Accept       json
 // @Produce      json
@@ -586,6 +586,8 @@ func (h *PosHandler) ProcessPayment(c *gin.Context) {
 // @Param        store_id      path      int     true   "Store ID"
 // @Param        page          query     int     false  "Page number" default(1)
 // @Param        limit         query     int     false  "Number of records per page" default(50)
+// @Param        from_date     query     string  false  "Start date (YYYY-MM-DD or RFC 3339)"
+// @Param        to_date       query     string  false  "End date (YYYY-MM-DD or RFC 3339)"
 // @Success      200           {object}  SuccessResponse
 // @Failure      400           {object}  ErrorResponse
 // @Failure      401           {object}  ErrorResponse
@@ -608,8 +610,44 @@ func (h *PosHandler) ListTodayTransactions(c *gin.Context) {
 	page, _ := strconv.ParseInt(pageStr, 10, 32)
 	limit, _ := strconv.ParseInt(limitStr, 10, 32)
 
-	resp := h.useCase.ListTodaysTransactions(c.Request.Context(), int32(storeID), int32(page), int32(limit))
+	var fromDate, toDate *time.Time
+	if fromStr := c.Query("from_date"); fromStr != "" {
+		parsed, err := parsePosTransactionDate(fromStr, false)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid from_date; use YYYY-MM-DD or RFC 3339", nil))
+			return
+		}
+		fromDate = &parsed
+	}
+	if toStr := c.Query("to_date"); toStr != "" {
+		parsed, err := parsePosTransactionDate(toStr, true)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid to_date; use YYYY-MM-DD or RFC 3339", nil))
+			return
+		}
+		toDate = &parsed
+	}
+	if fromDate != nil && toDate != nil && fromDate.After(*toDate) {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "from_date must be before or equal to to_date", nil))
+		return
+	}
+
+	resp := h.useCase.ListTodaysTransactions(c.Request.Context(), int32(storeID), int32(page), int32(limit), fromDate, toDate)
 	c.JSON(resp.StatusCode, resp)
+}
+
+func parsePosTransactionDate(value string, endOfDay bool) (time.Time, error) {
+	if parsed, err := time.Parse(time.RFC3339, value); err == nil {
+		return parsed, nil
+	}
+	parsed, err := time.Parse("2006-01-02", value)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if endOfDay {
+		parsed = parsed.Add(24*time.Hour - time.Microsecond)
+	}
+	return parsed, nil
 }
 
 // ListUnpostedTransactionsForSAP handles GET /api/pos/stores/:store_id/transactions/unposted

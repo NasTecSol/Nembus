@@ -217,7 +217,9 @@ LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
 -- name: CountTodaysPosTransactions :one
 SELECT COUNT(*)
 FROM pos_transactions t
-WHERE t.store_id = $1;
+WHERE t.store_id = sqlc.arg('store_id')
+  AND (sqlc.narg('from_date')::timestamp IS NULL OR t.transaction_date >= sqlc.narg('from_date'))
+  AND (sqlc.narg('to_date')::timestamp IS NULL OR t.transaction_date <= sqlc.narg('to_date'));
 
 -- name: ListTodaysPosTransactions :many
 SELECT 
@@ -247,10 +249,12 @@ LEFT JOIN users cashier ON cshr.user_id = cashier.id
 LEFT JOIN pos_terminals term ON t.pos_terminal_id = term.id
 LEFT JOIN customers cust ON t.customer_id = cust.id
 LEFT JOIN pos_transaction_lines tl ON tl.transaction_id = t.id
-WHERE t.store_id = $1
+WHERE t.store_id = sqlc.arg('store_id')
+  AND (sqlc.narg('from_date')::timestamp IS NULL OR t.transaction_date >= sqlc.narg('from_date'))
+  AND (sqlc.narg('to_date')::timestamp IS NULL OR t.transaction_date <= sqlc.narg('to_date'))
 GROUP BY t.id, cashier.first_name, cashier.last_name, cashier.username, cshr.cashier_code, term.terminal_name, cust.name, cust.customer_code, cust.metadata
 ORDER BY t.transaction_date DESC, t.id DESC
-LIMIT $2 OFFSET $3;
+LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
 
 -- name: VoidPosTransaction :execrows
 UPDATE pos_transactions

@@ -185,7 +185,7 @@ func (uc *OrganizationUseCase) ListOrganizations(ctx context.Context, limit, off
 }
 
 // UpdateOrganization updates an organization
-func (uc *OrganizationUseCase) UpdateOrganization(ctx context.Context, id string, name, legalName, taxID, currencyCode, fiscalYearVariant *string, isActive *bool) *repository.Response {
+func (uc *OrganizationUseCase) UpdateOrganization(ctx context.Context, id string, name, legalName, taxID, currencyCode, fiscalYearVariant *string, isActive *bool, metadata *json.RawMessage) *repository.Response {
 	if uc.repo == nil {
 		return utils.NewResponse(utils.CodeError, "repository not set", nil)
 	}
@@ -227,6 +227,11 @@ func (uc *OrganizationUseCase) UpdateOrganization(ctx context.Context, id string
 		isActiveBool = pgtype.Bool{Bool: *isActive, Valid: true}
 	}
 
+	var metadataJSON json.RawMessage
+	if metadata != nil {
+		metadataJSON = *metadata
+	}
+
 	// Call repository
 	org, err := uc.repo.UpdateOrganization(ctx, repository.UpdateOrganizationParams{
 		ID:                int32(orgID),
@@ -236,7 +241,7 @@ func (uc *OrganizationUseCase) UpdateOrganization(ctx context.Context, id string
 		CurrencyCode:      currencyCodeText,
 		FiscalYearVariant: fiscalYearVariantText,
 		IsActive:          isActiveBool,
-		Metadata:          []byte("{}"), // Default metadata
+		Metadata:          metadataJSON,
 	})
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, err.Error(), nil)

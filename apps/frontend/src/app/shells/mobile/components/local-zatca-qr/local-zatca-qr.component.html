@@ -1,0 +1,35 @@
+<div class="local-zatca-qr inline-flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-3 text-center">
+  @if (svgHtml(); as svg) {
+    <div
+      class="qr-svg-container overflow-hidden rounded-lg bg-white"
+      [style.width.px]="size()"
+      [style.height.px]="size()"
+      [innerHTML]="svg"
+      role="img"
+      [attr.aria-label]="caption()"
+    ></div>
+  } @else if (renderError()) {
+    <div
+      class="flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700"
+      [style.width.px]="size()"
+      [style.height.px]="size()"
+      role="alert"
+    >
+      {{ renderError() }}
+    </div>
+  } @else {
+    <div
+      class="flex items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-xs text-slate-500"
+      [style.width.px]="size()"
+      [style.height.px]="size()"
+    >
+      No ZATCA QR data
+    </div>
+  }
+
+  @if (caption()) {
+    <span class="mt-2 text-[11px] font-medium text-slate-600">
+      {{ caption() }}
+    </span>
+  }
+</div>

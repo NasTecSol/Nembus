@@ -1,0 +1,157 @@
+<div class="space-y-6 pt-4">
+  <!-- WhatsApp Settings Card -->
+  <div class="rounded-xl border border-gray-200 bg-white shadow-xs p-6">
+    <div class="flex items-center justify-between pb-4 border-b border-gray-100">
+      <div class="flex items-center gap-3">
+        <div class="flex items-center justify-center w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 text-lg">
+          <i class="fab fa-whatsapp"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-semibold text-gray-900">Meta WhatsApp Cloud API</h3>
+          <p class="text-xs text-gray-500">Dispatch digital e-receipts and supplier PO approvals via direct Meta Cloud API</p>
+        </div>
+      </div>
+      <label class="relative inline-flex items-center cursor-pointer">
+        <input type="checkbox" [(ngModel)]="whatsapp.enabled" class="sr-only peer">
+        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+        <span class="ml-3 text-xs font-medium text-gray-700">{{ whatsapp.enabled ? 'Active' : 'Disabled' }}</span>
+      </label>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+      <div>
+        <label class="block text-xs font-medium text-gray-700 mb-1">Phone Number ID</label>
+        <input
+          type="text"
+          [(ngModel)]="whatsapp.phone_number_id"
+          placeholder="e.g. 109876543210987"
+          class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+        />
+        <p class="text-[11px] text-gray-400 mt-1">Found in Meta WhatsApp App Dashboard > API Setup</p>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-gray-700 mb-1">WhatsApp Business Account ID (WABA ID)</label>
+        <input
+          type="text"
+          [(ngModel)]="whatsapp.waba_id"
+          placeholder="e.g. 101234567890123"
+          class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+        />
+      </div>
+
+      <div class="md:col-span-2">
+        <label class="block text-xs font-medium text-gray-700 mb-1">System User Access Token</label>
+        <input
+          type="password"
+          [(ngModel)]="whatsapp.access_token"
+          placeholder="EAAG..."
+          class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-mono"
+        />
+        <p class="text-[11px] text-gray-400 mt-1">Permanent System User Token with whatsapp_business_messaging permissions</p>
+      </div>
+    </div>
+
+    <div class="mt-5 flex justify-end">
+      <button
+        (click)="saveWhatsApp()"
+        [disabled]="savingWhatsApp"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors disabled:opacity-50">
+        <i *ngIf="savingWhatsApp" class="fas fa-spinner fa-spin"></i>
+        <span>Save WhatsApp Settings</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- AWS SES / Email Settings Card -->
+  <div class="rounded-xl border border-gray-200 bg-white shadow-xs p-6">
+    <div class="flex items-center justify-between pb-4 border-b border-gray-100">
+      <div class="flex items-center gap-3">
+        <div class="flex items-center justify-center w-10 h-10 rounded-lg bg-blue-50 text-blue-600 text-lg">
+          <i class="fas fa-envelope"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-semibold text-gray-900">AWS SES & SMTP Email</h3>
+          <p class="text-xs text-gray-500">Deliver formal Purchase Order PDFs and management email notifications</p>
+        </div>
+      </div>
+      <label class="relative inline-flex items-center cursor-pointer">
+        <input type="checkbox" [(ngModel)]="email.enabled" class="sr-only peer">
+        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+        <span class="ml-3 text-xs font-medium text-gray-700">{{ email.enabled ? 'Active' : 'Disabled' }}</span>
+      </label>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+      <div>
+        <label class="block text-xs font-medium text-gray-700 mb-1">From Email Address</label>
+        <input
+          type="email"
+          [(ngModel)]="email.from_email"
+          placeholder="noreply@yourdomain.com"
+          class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+        />
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-gray-700 mb-1">Sender Display Name</label>
+        <input
+          type="text"
+          [(ngModel)]="email.from_name"
+          placeholder="Nembus ERP"
+          class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+        />
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-gray-700 mb-1">SMTP Host</label>
+        <input
+          type="text"
+          [(ngModel)]="email.smtp_host"
+          placeholder="email-smtp.us-east-1.amazonaws.com"
+          class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+        />
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-gray-700 mb-1">SMTP Port</label>
+        <input
+          type="number"
+          [(ngModel)]="email.smtp_port"
+          placeholder="587"
+          class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+        />
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-gray-700 mb-1">SMTP Username</label>
+        <input
+          type="text"
+          [(ngModel)]="email.smtp_username"
+          placeholder="AKIA..."
+          class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+        />
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-gray-700 mb-1">SMTP Password</label>
+        <input
+          type="password"
+          [(ngModel)]="email.smtp_password"
+          placeholder="SES SMTP Credentials"
+          class="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+        />
+      </div>
+    </div>
+
+    <div class="mt-5 flex justify-end">
+      <button
+        (click)="saveEmail()"
+        [disabled]="savingEmail"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors disabled:opacity-50">
+        <i *ngIf="savingEmail" class="fas fa-spinner fa-spin"></i>
+        <span>Save Email Settings</span>
+      </button>
+    </div>
+  </div>
+</div>
