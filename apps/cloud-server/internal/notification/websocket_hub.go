@@ -55,7 +55,9 @@ func (h *WebSocketHub) Run(stopCh <-chan struct{}) {
 			h.mu.Lock()
 			for client := range h.clients {
 				close(client.Send)
-				_ = client.Conn.Close()
+				if client.Conn != nil {
+					_ = client.Conn.Close()
+				}
 			}
 			h.clients = make(map[*Client]bool)
 			h.orgClients = make(map[int32]map[*Client]bool)
@@ -86,7 +88,9 @@ func (h *WebSocketHub) Run(stopCh <-chan struct{}) {
 					}
 				}
 				close(client.Send)
-				_ = client.Conn.Close()
+				if client.Conn != nil {
+					_ = client.Conn.Close()
+				}
 			}
 			clientCount := int64(len(h.clients))
 			h.mu.Unlock()
