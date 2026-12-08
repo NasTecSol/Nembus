@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -72,6 +73,7 @@ func TenantMiddleware(tm *manager.Manager) gin.HandlerFunc {
 				}
 			}
 		}
+		tenantID = strings.ToLower(strings.TrimSpace(tenantID))
 		if tenantID == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "x-tenant-id header required"})
 			c.Abort()
