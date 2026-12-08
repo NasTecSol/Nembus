@@ -242,28 +242,61 @@ export class SetupComponent implements OnInit, OnDestroy {
             if (wailsApp?.FetchCloudTenants) {
                 result = await wailsApp.FetchCloudTenants(query);
             } else if (this.isMobileMode) {
-                // Follow the exact pos-client cloud lookup flow via the local mobile engine proxy:
-                // 1. Direct slug lookup (GET ${cloudURL}/api/tenants/:slug with x-tenant-id: masterdb)
-                // 2. Fallback to active tenants list filtered by slug or name.
-                try {
-                    const directResp = await firstValueFrom(
-                        this.http.get<any>(`/api/mobile/cloud/tenants/${encodeURIComponent(query)}`)
-                    );
-                    result = directResp?.data ?? directResp;
-                } catch {
-                    const activeResp = await firstValueFrom(
-                        this.http.get<any>('/api/mobile/cloud/tenants/active')
-                    );
-                    const activeList: any[] = Array.isArray(activeResp?.data)
-                        ? activeResp.data
-                        : Array.isArray(activeResp)
-                            ? activeResp
+                const cloudBase = (environment.cloudBaseUrl || 'https://nembus.nashrms.com').replace(/\/+$/, '');
+                const normalizedQuery = query.toLowerCase();
+                const filterTenantList = (payload: any): any[] => {
+                    const list: any[] = Array.isArray(payload?.data)
+                        ? payload.data
+                        : Array.isArray(payload)
+                            ? payload
                             : [];
-                    const normalizedQuery = query.toLowerCase();
-                    result = activeList.filter((tenant) =>
+                    return list.filter((tenant) =>
                         String(tenant?.tenant_name || '').toLowerCase().includes(normalizedQuery) ||
                         String(tenant?.slug || '').toLowerCase().includes(normalizedQuery)
                     );
+                };
+
+                if (this.mobileEngine && !this.mobileEngine.isReady()) {
+                    await this.mobileEngine.initialize();
+                }
+
+                // Prefer the local mobile engine cloud proxy (which forwards to https://nembus.nashrms.com)
+                // when the embedded engine is ready; otherwise query https://nembus.nashrms.com directly
+                // so tenant search never falls back to http://localhost:8080.
+                const canUseLocalProxy = Boolean(this.mobileEngine?.isReady());
+                const directCloudLookup = async () => {
+                    const cloudHeaders = { 'x-tenant-id': 'masterdb' };
+                    try {
+                        const directResp = await firstValueFrom(
+                            this.http.get<any>(`${cloudBase}/api/tenants/${encodeURIComponent(query)}`, { headers: cloudHeaders })
+                        );
+                        return directResp?.data ?? directResp;
+                    } catch {
+                        const activeResp = await firstValueFrom(
+                            this.http.get<any>(`${cloudBase}/api/tenants/active`, { headers: cloudHeaders })
+                        );
+                        return filterTenantList(activeResp);
+                    }
+                };
+
+                if (canUseLocalProxy) {
+                    try {
+                        const directResp = await firstValueFrom(
+                            this.http.get<any>(`/api/mobile/cloud/tenants/${encodeURIComponent(query)}`)
+                        );
+                        result = directResp?.data ?? directResp;
+                    } catch {
+                        try {
+                            const activeResp = await firstValueFrom(
+                                this.http.get<any>('/api/mobile/cloud/tenants/active')
+                            );
+                            result = filterTenantList(activeResp);
+                        } catch {
+                            result = await directCloudLookup();
+                        }
+                    }
+                } else {
+                    result = await directCloudLookup();
                 }
             } else {
                 // Browser development uses the same active tenant API as sign-in,

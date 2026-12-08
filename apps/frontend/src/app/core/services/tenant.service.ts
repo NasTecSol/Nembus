@@ -25,7 +25,7 @@ export interface TenantApiResponse {
   providedIn: 'root'
 })
 export class TenantService {
-  private baseUrl = environment.baseUrl;
+  private baseUrl = (environment.cloudBaseUrl || environment.baseUrl).replace(/\/+$/, '');
 
   constructor(private http: HttpClient) {}
 
@@ -36,7 +36,7 @@ export class TenantService {
       console.log('🔵 Fetching active tenants from:', url);
 
       const response = await firstValueFrom(
-        this.http.get<any>(url).pipe(
+        this.http.get<any>(url, { headers: { 'x-tenant-id': 'masterdb' } }).pipe(
           map((apiResponse) => {
             console.log('✅ Tenants API Response:', apiResponse);
             
