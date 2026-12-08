@@ -6,7 +6,7 @@ COPY . .
 RUN npm run build:cloud
 
 FROM nginx:alpine
-ENV API_BASE_URL=https://www.nasli8.com
+ENV API_BASE_URL=https://nembus.nashrms.com
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist-cloud /usr/share/nginx/html
 COPY nginx/40-nembus-env.sh /docker-entrypoint.d/40-nembus-env.sh

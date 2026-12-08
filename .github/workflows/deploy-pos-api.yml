@@ -4,64 +4,25 @@ on:
   push:
     branches:
       - development
-      - main
     paths:
       - 'apps/cloud-server/**'
       - 'packages/core/**'
+      - 'packages/sap/**'
       - 'Dockerfile'
+      - '.dockerignore'
       - 'go.work'
       - 'deploy/alloy/**'
       - '.github/workflows/deploy-pos-api.yml'
   workflow_dispatch:
-    inputs:
-      target_env:
-        description: 'Target deployment environment'
-        required: true
-        type: choice
-        options:
-          - development
-          - production
-        default: development
 
 permissions:
   contents: read
   packages: write
 
 jobs:
-  resolve-env:
-    name: Resolve Target Environment
-    runs-on: ubuntu-latest
-    outputs:
-      env_name: ${{ steps.set.outputs.env_name }}
-      image_tag: ${{ steps.set.outputs.image_tag }}
-      deploy_dir: ${{ steps.set.outputs.deploy_dir }}
-    steps:
-      - id: set
-        shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TARGET="${{ inputs.target_env }}"
-          elif [ "${{ github.ref_name }}" = "main" ]; then
-            TARGET="production"
-          else
-            TARGET="development"
-          fi
-
-          if [ "$TARGET" = "production" ]; then
-            echo "env_name=production" >> "$GITHUB_OUTPUT"
-            echo "image_tag=prod" >> "$GITHUB_OUTPUT"
-            echo "deploy_dir=/opt/apps/nembus/prod" >> "$GITHUB_OUTPUT"
-          else
-            echo "env_name=development" >> "$GITHUB_OUTPUT"
-            echo "image_tag=dev" >> "$GITHUB_OUTPUT"
-            echo "deploy_dir=/opt/apps/nembus/dev" >> "$GITHUB_OUTPUT"
-          fi
-
   build-and-deploy:
-    name: Build & Deploy POS API (${{ needs.resolve-env.outputs.env_name }})
-    needs: resolve-env
+    name: Build & Deploy POS API (dev)
     runs-on: ubuntu-latest
-    environment: ${{ needs.resolve-env.outputs.env_name }}
 
     steps:
       - name: Checkout code
@@ -87,11 +48,27 @@ jobs:
           context: .
           file: Dockerfile
           push: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
           tags: |
-            ghcr.io/${{ env.OWNER_LC }}/pos-api:${{ needs.resolve-env.outputs.image_tag }}
-            ghcr.io/${{ env.OWNER_LC }}/pos-api:${{ needs.resolve-env.outputs.image_tag }}-${{ github.sha }}
+            ghcr.io/${{ env.OWNER_LC }}/pos-api:dev
+            ghcr.io/${{ env.OWNER_LC }}/pos-api:dev-${{ github.sha }}
 
-      - name: Deploy on EC2 (Amazon RDS backed)
+      - name: Sync Grafana Alloy configs to EC2
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        shell: bash
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/id_ec2
+          chmod 600 ~/.ssh/id_ec2
+          tar -czf - -C deploy/alloy . | ssh -i ~/.ssh/id_ec2 -o StrictHostKeyChecking=no "${EC2_USER}@${EC2_HOST}" \
+            "sudo mkdir -p /opt/apps/alloy && sudo chown -R \$(id -un):\$(id -gn) /opt/apps/alloy && tar -xzf - -C /opt/apps/alloy"
+          rm -f ~/.ssh/id_ec2
+
+      - name: Deploy on EC2
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.EC2_HOST }}
@@ -100,17 +77,31 @@ jobs:
           port: 22
           script: |
             set -e
-            DEPLOY_DIR="${{ vars.DEPLOY_DIR || needs.resolve-env.outputs.deploy_dir }}"
-            cd "$DEPLOY_DIR"
+
+            if [ -f /opt/apps/alloy/docker-compose.yml ] && [ -f /opt/apps/alloy/.env ]; then
+              cd /opt/apps/alloy
+              docker compose pull || true
+              docker compose up -d
+            else
+              echo "[WARN] Skipping Alloy startup: /opt/apps/alloy/.env is not configured yet"
+              docker network create nembus-observability-net 2>/dev/null || true
+            fi
+
+            cd /opt/apps/pos
+            export OTEL_EXPORTER_OTLP_ENDPOINT="${OTEL_EXPORTER_OTLP_ENDPOINT:-http://alloy:4318}"
+            export OTEL_SERVICE_NAME="nembus-cloud-server"
 
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u "${{ secrets.GHCR_USER }}" --password-stdin
 
-            docker compose pull pos-api
-            # Run tenant & master migrations against Amazon RDS before restarting API
-            docker compose run --rm pos-api /app/migrate-tenants || true
-            docker compose up -d --no-deps pos-api
+            docker compose pull postgres pos-api
+            docker compose up -d postgres
 
-            # Basic post-deploy health check
+            # Run tenant & master migrations before restarting API
+            docker compose run --rm pos-api /app/migrate-tenants
+
+            docker compose up -d --no-deps pos-api
+            docker network connect nembus-observability-net "$(docker compose ps -q pos-api)" 2>/dev/null || true
+
             sleep 3
             docker compose ps pos-api
             docker image prune -f

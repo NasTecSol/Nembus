@@ -4,60 +4,19 @@ on:
   push:
     branches:
       - development
-      - main
     paths:
       - 'apps/frontend/**'
       - '.github/workflows/deploy-pos-web.yml'
   workflow_dispatch:
-    inputs:
-      target_env:
-        description: 'Target deployment environment'
-        required: true
-        type: choice
-        options:
-          - development
-          - production
-        default: development
 
 permissions:
   contents: read
   packages: write
 
 jobs:
-  resolve-env:
-    name: Resolve Target Environment
-    runs-on: ubuntu-latest
-    outputs:
-      env_name: ${{ steps.set.outputs.env_name }}
-      image_tag: ${{ steps.set.outputs.image_tag }}
-      deploy_dir: ${{ steps.set.outputs.deploy_dir }}
-    steps:
-      - id: set
-        shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TARGET="${{ inputs.target_env }}"
-          elif [ "${{ github.ref_name }}" = "main" ]; then
-            TARGET="production"
-          else
-            TARGET="development"
-          fi
-
-          if [ "$TARGET" = "production" ]; then
-            echo "env_name=production" >> "$GITHUB_OUTPUT"
-            echo "image_tag=prod" >> "$GITHUB_OUTPUT"
-            echo "deploy_dir=/opt/apps/nembus/prod" >> "$GITHUB_OUTPUT"
-          else
-            echo "env_name=development" >> "$GITHUB_OUTPUT"
-            echo "image_tag=dev" >> "$GITHUB_OUTPUT"
-            echo "deploy_dir=/opt/apps/nembus/dev" >> "$GITHUB_OUTPUT"
-          fi
-
   build-and-deploy:
-    name: Build & Deploy POS Web (${{ needs.resolve-env.outputs.env_name }})
-    needs: resolve-env
+    name: Build & Deploy POS Web (dev)
     runs-on: ubuntu-latest
-    environment: ${{ needs.resolve-env.outputs.env_name }}
 
     steps:
       - name: Checkout code
@@ -83,9 +42,11 @@ jobs:
           context: apps/frontend
           file: apps/frontend/Dockerfile
           push: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
           tags: |
-            ghcr.io/${{ env.OWNER_LC }}/pos-web:${{ needs.resolve-env.outputs.image_tag }}
-            ghcr.io/${{ env.OWNER_LC }}/pos-web:${{ needs.resolve-env.outputs.image_tag }}-${{ github.sha }}
+            ghcr.io/${{ env.OWNER_LC }}/pos-web:dev
+            ghcr.io/${{ env.OWNER_LC }}/pos-web:dev-${{ github.sha }}
 
       - name: Deploy on EC2
         uses: appleboy/ssh-action@v1.2.0
@@ -96,8 +57,7 @@ jobs:
           port: 22
           script: |
             set -e
-            DEPLOY_DIR="${{ vars.DEPLOY_DIR || needs.resolve-env.outputs.deploy_dir }}"
-            cd "$DEPLOY_DIR"
+            cd /opt/apps/pos
 
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u "${{ secrets.GHCR_USER }}" --password-stdin
 

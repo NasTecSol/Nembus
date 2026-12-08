@@ -13,7 +13,7 @@ const runtimeBaseUrl =
   window.__NEMBUS_ENV__?.baseUrl &&
   !window.__NEMBUS_ENV__.baseUrl.includes('${')
     ? window.__NEMBUS_ENV__.baseUrl
-    : 'https://www.nasli8.com';
+    : 'https://nembus.nashrms.com';
 
 export const environment: AppEnvironment = {
   production: true,
