@@ -70,11 +70,14 @@ jobs:
 
       - name: Deploy on EC2
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          MASTER_DB_URL: ${{ secrets.MASTER_DB_URL }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
+          envs: MASTER_DB_URL
           script: |
             set -e
 
@@ -96,8 +99,35 @@ jobs:
             docker compose pull postgres pos-api
             docker compose up -d postgres
 
+            # Wait for PostgreSQL before starting the one-off migration container.
+            for attempt in $(seq 1 30); do
+              postgres_id="$(docker compose ps -q postgres)"
+              postgres_health="$(docker inspect --format='{{.State.Health.Status}}' "$postgres_id" 2>/dev/null || true)"
+              [ "$postgres_health" = "healthy" ] && break
+              sleep 2
+            done
+            if [ "$postgres_health" != "healthy" ]; then
+              echo "PostgreSQL did not become healthy before tenant migration"
+              docker compose logs --tail=100 postgres
+              exit 1
+            fi
+
             # Run tenant & master migrations before restarting API
-            docker compose run --rm pos-api /app/migrate-tenants
+            # The deployment secret targets localhost for host-side migrations;
+            # inside this container, localhost is the container itself.
+            if [ -z "$MASTER_DB_URL" ]; then
+              echo "MASTER_DB_URL is required to run tenant migrations"
+              exit 1
+            fi
+            if printf '%s' "$MASTER_DB_URL" | grep -q '://'; then
+              master_db_url_container="$(printf '%s' "$MASTER_DB_URL" | sed -E 's#(://([^/@]*@)?)(localhost|127\.0\.0\.1)(:[0-9]+)?/#\1postgres:5432/#')"
+            else
+              master_db_url_container="$(printf '%s' "$MASTER_DB_URL" | sed -E 's/(^|[[:space:]])host=(localhost|127\.0\.0\.1)([[:space:]]|$)/\1host=postgres\3/g')"
+            fi
+            docker compose run --rm \
+              -e MASTER_DB_URL="$master_db_url_container" \
+              -e DATABASE_URL="$master_db_url_container" \
+              pos-api /app/migrate-tenants
 
             docker compose up -d --no-deps pos-api
             docker network connect nembus-observability-net "$(docker compose ps -q pos-api)" 2>/dev/null || true

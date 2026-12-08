@@ -9,6 +9,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ApprovalWorkspaceComponent } from './approval-workspace.component';
 import { ApprovalPreviewService } from './approval-preview.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { ToastyService } from '../../../../core/services/toasty.service';
 import { environment } from '../../../../../environments/environment';
 
 describe('Pending approval API integration', () => {
@@ -49,6 +50,15 @@ describe('Pending approval API integration', () => {
             getDecodedToken: () => ({ user_id: 99, name: 'Reviewer' }),
           },
         },
+        {
+          provide: ToastyService,
+          useValue: jasmine.createSpyObj('ToastyService', [
+            'success',
+            'error',
+            'info',
+            'warning',
+          ]),
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -57,6 +67,7 @@ describe('Pending approval API integration', () => {
         new ApprovalWorkspaceComponent(
           TestBed.inject(ApprovalPreviewService),
           TestBed.inject(TranslateService),
+          TestBed.inject(ToastyService),
         ),
     );
   });
