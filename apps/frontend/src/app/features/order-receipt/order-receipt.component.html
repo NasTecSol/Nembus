@@ -1,0 +1,101 @@
+<!-- Order Receipt Page — rendered when customer scans QR -->
+<div class="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-slate-100 flex items-center justify-center p-4 font-sans">
+
+  <!-- Error State -->
+  <div *ngIf="error" class="max-w-sm w-full bg-red-950/60 border border-red-500/30 rounded-2xl p-8 text-center shadow-2xl">
+    <div class="text-red-400 text-5xl mb-4">⚠️</div>
+    <h2 class="text-xl font-bold text-red-300 mb-2">Invalid Receipt</h2>
+    <p class="text-sm text-red-400">{{ error }}</p>
+  </div>
+
+  <!-- Order Card -->
+  <div *ngIf="order && !error" class="max-w-sm w-full bg-slate-950/80 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
+
+    <!-- Header -->
+    <div class="bg-gradient-to-r from-teal-600 to-teal-500 px-6 py-5 text-center">
+      <div class="flex items-center justify-center gap-2 mb-1">
+        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <span class="text-white font-black text-lg tracking-wide">Order Confirmed</span>
+      </div>
+      <p class="text-teal-100 text-xs opacity-80">{{ order.storeName || 'NasPOS' }}</p>
+    </div>
+
+    <!-- Order Meta -->
+    <div class="px-6 pt-5 pb-3 border-b border-white/5">
+      <div class="flex justify-between text-xs text-slate-400 mb-1">
+        <span>Order #</span>
+        <span class="font-mono text-slate-200">{{ (order.orderId || 'N/A') | slice:0:12 }}</span>
+      </div>
+      <div class="flex justify-between text-xs text-slate-400 mb-1" *ngIf="orderDate">
+        <span>Date</span>
+        <span class="text-slate-200">{{ orderDate }}</span>
+      </div>
+      <div class="flex justify-between text-xs text-slate-400" *ngIf="order.customerName">
+        <span>Customer</span>
+        <span class="text-slate-200">{{ order.customerName }}</span>
+      </div>
+      <div class="flex justify-between text-xs text-slate-400 mt-1" *ngIf="order.orderType">
+        <span>Type</span>
+        <span class="text-teal-400 capitalize">{{ order.orderType }}</span>
+      </div>
+      <div class="flex justify-between text-xs text-slate-400 mt-1" *ngIf="order.tableName">
+        <span>Table</span>
+        <span class="text-slate-200">{{ order.tableName }}</span>
+      </div>
+    </div>
+
+    <!-- Items -->
+    <div class="px-6 py-3 border-b border-white/5 max-h-64 overflow-y-auto">
+      <h3 class="text-xs text-slate-500 uppercase tracking-widest font-semibold mb-3">Items</h3>
+      <div *ngFor="let item of order.items; trackBy: trackByIdx" class="flex justify-between items-baseline py-1.5 border-b border-white/5 last:border-0">
+        <div class="flex items-baseline gap-2 min-w-0">
+          <span class="text-teal-500 font-bold text-xs shrink-0">{{ item.quantity }}×</span>
+          <span class="text-sm text-slate-200 truncate">{{ item.name }}</span>
+        </div>
+        <span class="text-sm font-semibold text-slate-100 shrink-0 pl-3">
+          {{ (item.price * item.quantity) | number:'1.2-2' }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Totals -->
+    <div class="px-6 py-4 space-y-1.5">
+      <div class="flex justify-between text-xs text-slate-400" *ngIf="order.subTotal != null">
+        <span>Subtotal</span>
+        <span>{{ order.subTotal | number:'1.2-2' }}</span>
+      </div>
+      <div class="flex justify-between text-xs text-slate-400" *ngIf="order.taxAmount">
+        <span>VAT (15%)</span>
+        <span>{{ order.taxAmount | number:'1.2-2' }}</span>
+      </div>
+      <div class="flex justify-between text-xs text-teal-400" *ngIf="order.discountAmount">
+        <span>Discount</span>
+        <span>-{{ order.discountAmount | number:'1.2-2' }}</span>
+      </div>
+      <div class="flex justify-between text-xs text-slate-400" *ngIf="order.serviceCharge">
+        <span>Service Charge</span>
+        <span>{{ order.serviceCharge | number:'1.2-2' }}</span>
+      </div>
+      <!-- Grand Total -->
+      <div class="flex justify-between items-baseline pt-3 border-t border-white/10 mt-2">
+        <span class="text-sm font-bold text-slate-300 uppercase tracking-wider">Total Paid</span>
+        <span class="text-2xl font-black text-teal-400">
+          {{ order.currency || 'SAR' }} {{ order.totalAmount | number:'1.2-2' }}
+        </span>
+      </div>
+      <div class="flex justify-between text-xs text-slate-500 mt-1" *ngIf="order.paymentMethod">
+        <span>Payment</span>
+        <span class="uppercase">{{ order.paymentMethod }}</span>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="bg-slate-950/50 px-6 py-4 text-center border-t border-white/5">
+      <p class="text-xs text-slate-500">Thank you for your business! 🎉</p>
+      <p class="text-[10px] text-slate-600 mt-1">Powered by NasPOS</p>
+    </div>
+  </div>
+
+</div>

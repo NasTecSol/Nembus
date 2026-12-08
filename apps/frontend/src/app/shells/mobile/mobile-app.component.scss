@@ -1,0 +1,27 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+}
+
+.mobile-shell {
+  padding-inline-start: env(safe-area-inset-left, 0px);
+  padding-inline-end: env(safe-area-inset-right, 0px);
+}
+
+.mobile-status-bar {
+  padding-block-start: calc(0.5rem + env(safe-area-inset-top, 0px));
+}
+
+.mobile-bottom-nav {
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+}
+
+.mobile-shell-content.has-bottom-nav {
+  padding-block-end: calc(4rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 768px) {
+  .mobile-shell-content.has-bottom-nav {
+    padding-block-end: env(safe-area-inset-bottom, 0px);
+  }
+}

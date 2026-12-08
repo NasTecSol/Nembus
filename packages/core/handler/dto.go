@@ -171,6 +171,7 @@ type UpdateOrganizationRequest struct {
 	CurrencyCode      *string `json:"currency_code,omitempty" example:"USD"`
 	FiscalYearVariant *string `json:"fiscal_year_variant,omitempty" example:"FY"`
 	IsActive          *bool   `json:"is_active,omitempty" example:"true"`
+	Metadata          *json.RawMessage `json:"metadata,omitempty" swaggertype:"object"`
 }
 
 // ModuleResponse represents a module in API responses

@@ -1,0 +1,692 @@
+<section class="space-y-5 px-2 md:px-6 py-4">
+  <div class="w-full">
+
+    <!-- ============================================ -->
+    <!-- 1. LIST VIEW: Shown when no request is selected -->
+    <!-- ============================================ -->
+    <div *ngIf="!selectedTransfer" class="space-y-6">
+      
+      <!-- Header / Breadcrumbs -->
+      <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[#98a2b3]">
+            <span>{{ 'SIDEBAR.STOCK_MANAGEMENT' | translate }}</span>
+            <i class="fa fa-angle-right text-[9px]"></i>
+            <span>{{ 'INVENTORY.TRANSFER_REQUEST_HISTORY' | translate }}</span>
+          </div>
+          <h1 class="mt-2 text-2xl font-bold text-gray-900">{{ 'INVENTORY.TRANSFER_REQUEST_HISTORY' | translate }}</h1>
+          <p class="text-sm text-gray-500">{{ 'INVENTORY.TRANSFER_REQUEST_SUB' | translate }}</p>
+        </div>
+
+        <!-- Quick Export Button -->
+        <div>
+          <button 
+            type="button" 
+            (click)="exportCSV()"
+            class="flex items-center gap-2 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-colors cursor-pointer">
+            <i class="fas fa-file-export text-gray-400"></i>
+            <span>{{ 'INVENTORY.EXPORT_CSV' | translate }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Statistics Row -->
+      <div class="grid grid-cols-1 gap-5 sm:grid-cols-3">
+        
+        <!-- Total Transfers -->
+        <div class="rounded-2xl border border-white-light bg-white p-5 shadow-sm flex items-center gap-4">
+          <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <i class="fas fa-history text-lg"></i>
+          </div>
+          <div>
+            <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ 'INVENTORY.TOTAL_TRANSFERS' | translate }}</span>
+            <span class="mt-1 block text-2xl font-bold text-gray-900">{{ totalTransfersCount }}</span>
+          </div>
+        </div>
+
+        <!-- In Transit / Shipped -->
+        <div class="rounded-2xl border border-white-light bg-white p-5 shadow-sm flex items-center gap-4">
+          <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+            <i class="fas fa-truck text-lg"></i>
+          </div>
+          <div>
+            <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ 'INVENTORY.IN_TRANSIT_SHIPPED' | translate }}</span>
+            <span class="mt-1 block text-2xl font-bold text-gray-900">{{ inTransitCount }}</span>
+          </div>
+        </div>
+
+        <!-- Completed / Received -->
+        <div class="rounded-2xl border border-white-light bg-white p-5 shadow-sm flex items-center gap-4">
+          <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <i class="fas fa-check-circle text-lg"></i>
+          </div>
+          <div>
+            <span class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ 'INVENTORY.COMPLETED_RECEIVED' | translate }}</span>
+            <span class="mt-1 block text-2xl font-bold text-emerald-600">{{ completedCount }}</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Filters Panel Card -->
+      <div class="rounded-2xl border border-white-light bg-white p-5 shadow-sm">
+        <div class="mb-4 flex items-center justify-between border-b border-gray-100 pb-3">
+          <h2 class="text-sm font-bold text-gray-900 flex items-center gap-2">
+            <i class="fas fa-filter text-primary"></i>
+            <span>{{ 'INVENTORY.FILTERS_TITLE' | translate }}</span>
+          </h2>
+          <button 
+            type="button" 
+            (click)="clearFilters()"
+            class="text-xs font-semibold text-primary hover:text-primary-bold transition-colors cursor-pointer">
+            {{ 'INVENTORY.CLEAR' | translate }}
+          </button>
+        </div>
+
+        <!-- Filters Grid -->
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
+          
+          <!-- Search Input -->
+          <div class="lg:col-span-2">
+            <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2">{{ 'INVENTORY.SEARCH_TRANSFER_SKU' | translate }}</label>
+            <div class="relative">
+              <input 
+                type="text" 
+                [(ngModel)]="searchQuery"
+                (input)="applyFilters()"
+                placeholder="e.g. TRF-COKE, SKU, product, notes..."
+                class="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-3 pr-8 text-sm text-gray-800 placeholder-gray-400 focus:border-primary focus:bg-white focus:outline-none transition-all duration-200" />
+              <div class="absolute right-3 top-3 text-gray-400">
+                <i class="fas fa-search text-xs"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- From Store Filter -->
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2">{{ 'INVENTORY.FROM_STORE' | translate }}</label>
+            <select 
+              [(ngModel)]="selectedFromStoreId" 
+              (change)="applyFilters()"
+              class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-800 focus:border-primary focus:bg-white focus:outline-none transition-all duration-200">
+              <option value="all">{{ 'INVENTORY.ALL_STORES' | translate }}</option>
+              <option *ngFor="let s of stores" [value]="s.id">{{ s.name }}</option>
+            </select>
+          </div>
+
+          <!-- To Store Filter -->
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2">{{ 'INVENTORY.TO_STORE' | translate }}</label>
+            <select 
+              [(ngModel)]="selectedToStoreId"
+              (change)="applyFilters()"
+              class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-800 focus:border-primary focus:bg-white focus:outline-none transition-all duration-200">
+              <option value="all">{{ 'INVENTORY.ALL_STORES' | translate }}</option>
+              <option *ngFor="let s of stores" [value]="s.id">{{ s.name }}</option>
+            </select>
+          </div>
+
+          <!-- Status Filter -->
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2">{{ 'INVENTORY.STATUS' | translate }}</label>
+            <select 
+              [(ngModel)]="selectedStatus"
+              (change)="applyFilters()"
+              class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-800 focus:border-primary focus:bg-white focus:outline-none transition-all duration-200">
+              <option value="All">{{ 'INVENTORY.ALL_STATUSES' | translate }}</option>
+              <option value="draft">{{ 'INVENTORY.STATUS_DRAFT' | translate }}</option>
+              <option value="approved">{{ 'INVENTORY.STATUS_APPROVED' | translate }}</option>
+              <option value="shipped">{{ 'INVENTORY.STATUS_SHIPPED' | translate }}</option>
+              <option value="received">{{ 'INVENTORY.STATUS_RECEIVED' | translate }}</option>
+            </select>
+          </div>
+
+          <!-- Date Range: From -->
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2">{{ 'INVENTORY.FROM_DATE_LABEL' | translate }}</label>
+            <input 
+              type="date" 
+              [(ngModel)]="startDate"
+              (change)="applyFilters()"
+              class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-800 focus:border-primary focus:bg-white focus:outline-none transition-all duration-200" />
+          </div>
+
+          <!-- Date Range: To -->
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2">{{ 'INVENTORY.TO_DATE_LABEL' | translate }}</label>
+            <input 
+              type="date" 
+              [(ngModel)]="endDate"
+              (change)="applyFilters()"
+              class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-800 focus:border-primary focus:bg-white focus:outline-none transition-all duration-200" />
+          </div>
+
+        </div>
+      </div>
+
+      <!-- History Movements Table Card -->
+      <div class="rounded-2xl border border-white-light bg-white shadow-sm overflow-hidden flex flex-col min-h-[400px]">
+        
+        <!-- Table Loading State -->
+        <div *ngIf="isLoadingTransfers" class="flex flex-col items-center justify-center flex-1 py-12">
+          <i class="fas fa-circle-notch fa-spin text-3xl text-primary mb-3"></i>
+          <span class="text-sm text-gray-500">Loading historical transfer records...</span>
+        </div>
+
+        <!-- Empty State -->
+        <div *ngIf="filteredTransfers.length === 0 && !isLoadingTransfers" class="flex flex-col items-center justify-center flex-1 py-12 text-center px-4">
+          <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-50 text-gray-400">
+            <i class="fas fa-clipboard-list text-2xl"></i>
+          </div>
+          <h3 class="text-base font-semibold text-gray-800">{{ 'INVENTORY.NO_HISTORY_FOUND' | translate }}</h3>
+          <p class="mt-1 text-sm text-gray-500 max-w-xs">{{ 'INVENTORY.NO_TRANSFER_RECORDS' | translate }}</p>
+        </div>
+
+        <!-- Table Content -->
+        <div *ngIf="filteredTransfers.length > 0 && !isLoadingTransfers" class="flex-1 overflow-x-auto">
+          <table class="w-full table-auto border-collapse text-left text-sm text-gray-800">
+            <thead>
+              <tr class="border-b border-gray-100 bg-gray-50/70 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                <th class="px-5 py-3.5">{{ 'INVENTORY.DATE_TIME' | translate }}</th>
+                <th class="px-4 py-3.5">{{ 'INVENTORY.TRANSFER_NUMBER' | translate }}</th>
+                <th class="px-4 py-3.5">{{ 'INVENTORY.SOURCE_STORE_FROM' | translate }}</th>
+                <th class="px-4 py-3.5">{{ 'INVENTORY.DEST_STORE_TO' | translate }}</th>
+                <th class="px-4 py-3.5 text-center">{{ 'INVENTORY.ITEMS_COUNT' | translate }}</th>
+                <th class="px-4 py-3.5">{{ 'INVENTORY.NOTES' | translate }}</th>
+                <th class="px-4 py-3.5">{{ 'INVENTORY.STATUS' | translate }}</th>
+                <th class="px-5 py-3.5 text-center">{{ 'INVENTORY.ACTION' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+              <tr *ngFor="let record of paginatedTransfers" class="hover:bg-gray-50/50 transition-colors duration-150">
+                
+                <!-- Date/Time -->
+                <td class="px-5 py-4 whitespace-nowrap text-xs text-gray-600">
+                  {{ (record.request_date || record.created_at) | date:'yyyy-MM-dd HH:mm' }}
+                </td>
+
+                <!-- Transfer Number -->
+                <td class="px-4 py-4 whitespace-nowrap text-xs font-semibold text-gray-700">
+                  {{ record.transfer_number }}
+                </td>
+
+                <!-- Source Store -->
+                <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-600">
+                  {{ record.from_store_name }}
+                </td>
+
+                <!-- Destination Store -->
+                <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-600">
+                  {{ record.to_store_name }}
+                </td>
+
+                <!-- Items Count -->
+                <td class="px-4 py-4 whitespace-nowrap text-center font-bold text-gray-700">
+                  {{ getItemsCount(record) }}
+                </td>
+
+                <!-- Notes -->
+                <td class="px-4 py-4 text-xs text-gray-500 max-w-[200px] truncate" [title]="record.notes">
+                  {{ record.notes || 'No notes included' }}
+                </td>
+
+                <!-- Status Badge -->
+                <td class="px-4 py-4 whitespace-nowrap text-xs">
+                  <span 
+                    [ngClass]="{
+                      'bg-gray-100 text-gray-700 border border-gray-200': (record.status || '').toLowerCase() === 'draft',
+                      'bg-blue-50 text-blue-700 border border-blue-100': (record.status || '').toLowerCase() === 'approved',
+                      'bg-amber-50 text-amber-700 border border-amber-100': (record.status || '').toLowerCase() === 'shipped',
+                      'bg-emerald-50 text-emerald-700 border border-emerald-100': (record.status || '').toLowerCase() === 'received'
+                    }"
+                    class="rounded-full px-2.5 py-0.5 text-xs font-semibold border">
+                    {{ 'INVENTORY.STATUS_' + (record.status || '').toUpperCase() | translate }}
+                  </span>
+                </td>
+
+                <!-- Actions -->
+                <td class="px-5 py-4 whitespace-nowrap text-center">
+                  <button 
+                    type="button" 
+                    (click)="openDetailsModal(record)"
+                    class="text-primary hover:text-primary-bold text-xs font-semibold transition-colors cursor-pointer">
+                    {{ 'INVENTORY.DETAILS_HISTORY' | translate }}
+                  </button>
+                </td>
+
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div *ngIf="filteredTransfers.length > 0 && !isLoadingTransfers" class="border-t border-gray-100 bg-gray-50/50 px-5 py-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div class="text-xs text-gray-500 text-center sm:text-left">
+            Showing <span class="font-bold text-gray-800">{{ showingFrom }}</span> to <span class="font-bold text-gray-800">{{ showingTo }}</span> of <span class="font-bold text-gray-800">{{ totalCount }}</span> entries
+          </div>
+
+          <div class="flex items-center justify-center gap-2">
+            <!-- Page size selector -->
+            <div class="flex items-center gap-2 mr-4">
+              <span class="text-xs text-gray-500">Rows:</span>
+              <select 
+                [(ngModel)]="pageSize"
+                (ngModelChange)="onPageSizeChange($event)"
+                class="rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 focus:outline-none cursor-pointer">
+                <option *ngFor="let opt of pageSizeOptions" [value]="opt">{{ opt }}</option>
+              </select>
+            </div>
+
+            <!-- Page buttons -->
+            <div class="flex items-center rounded-lg border border-gray-200 bg-white">
+              <button 
+                type="button"
+                (click)="setPage(currentPage - 1)"
+                [disabled]="currentPage === 1 || isLoadingTransfers"
+                class="flex h-8 w-8 items-center justify-center text-gray-500 hover:text-gray-800 disabled:opacity-40 transition-colors rounded-l-lg cursor-pointer disabled:cursor-not-allowed">
+                <i class="fas fa-chevron-left text-xs"></i>
+              </button>
+              <ng-container *ngFor="let page of pageTokens">
+                <button 
+                  type="button"
+                  *ngIf="page !== '...'"
+                  (click)="setPage(+page)"
+                  [disabled]="isLoadingTransfers"
+                  [ngClass]="currentPage === page ? 'bg-primary text-white font-bold' : 'text-gray-700 hover:bg-gray-50'"
+                  class="flex h-8 w-8 items-center justify-center text-xs transition-colors cursor-pointer">
+                  {{ page }}
+                </button>
+                <span *ngIf="page === '...'" class="flex h-8 w-8 items-center justify-center text-xs text-gray-400 font-bold select-none">&hellip;</span>
+              </ng-container>
+              <button 
+                type="button"
+                (click)="setPage(currentPage + 1)"
+                [disabled]="currentPage === totalPages || isLoadingTransfers"
+                class="flex h-8 w-8 items-center justify-center text-gray-500 hover:text-gray-800 disabled:opacity-40 transition-colors rounded-r-lg cursor-pointer disabled:cursor-not-allowed">
+                <i class="fas fa-chevron-right text-xs"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- ============================================ -->
+    <!-- 2. DETAIL VIEW: Shown when a request is active -->
+    <!-- ============================================ -->
+    <div *ngIf="selectedTransfer" class="space-y-6">
+      
+      <!-- Back Header Block -->
+      <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[#98a2b3]">
+            <span>{{ 'SIDEBAR.STOCK_MANAGEMENT' | translate }}</span>
+            <i class="fa fa-angle-right text-[9px]"></i>
+            <span class="hover:text-primary cursor-pointer" (click)="closeDetailsModal()">{{ 'INVENTORY.TRANSFER_REQUEST_HISTORY' | translate }}</span>
+            <i class="fa fa-angle-right text-[9px]"></i>
+            <span>{{ selectedTransfer.transfer_number }}</span>
+          </div>
+          
+          <div class="mt-2 flex items-center gap-3">
+            <button 
+              type="button" 
+              (click)="closeDetailsModal()"
+              class="flex items-center justify-center h-10 w-10 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 text-gray-600 shadow-sm transition-colors cursor-pointer">
+              <i class="fas fa-arrow-left text-xs"></i>
+            </button>
+            <div>
+              <h1 class="text-2xl font-bold text-gray-900">{{ selectedTransfer.transfer_number }}</h1>
+              <p class="text-sm text-gray-500">{{ 'INVENTORY.TRANSFER_DETAILS_SUB' | translate }}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span 
+            [ngClass]="{
+              'bg-gray-100 text-gray-700': (selectedTransfer.status || '').toLowerCase() === 'draft',
+              'bg-blue-50 text-blue-700': (selectedTransfer.status || '').toLowerCase() === 'approved',
+              'bg-amber-50 text-amber-700': (selectedTransfer.status || '').toLowerCase() === 'shipped',
+              'bg-emerald-50 text-emerald-700': (selectedTransfer.status || '').toLowerCase() === 'received'
+            }"
+            class="rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider border">
+            {{ 'INVENTORY.STATUS_' + (selectedTransfer.status || '').toUpperCase() | translate }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Enhanced Data Cards (Full Page Grid) -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        
+        <!-- Card 1: Route details -->
+        <div class="rounded-2xl border border-white-light bg-white p-5 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center gap-3 mb-3">
+            <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+              <i class="fas fa-exchange-alt text-sm"></i>
+            </div>
+            <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ 'INVENTORY.TRANSFER_ROUTE' | translate }}</span>
+          </div>
+          <div class="space-y-2">
+            <div>
+              <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">{{ 'INVENTORY.FROM_SOURCE_STORE' | translate }}</span>
+              <span class="text-sm font-semibold text-gray-900">{{ selectedTransfer.from_store_name }}</span>
+            </div>
+            <div class="border-t border-gray-50 pt-2">
+              <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">{{ 'INVENTORY.TO_DEST_STORE' | translate }}</span>
+              <span class="text-sm font-semibold text-gray-900">{{ selectedTransfer.to_store_name }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Timeline Dates -->
+        <div class="rounded-2xl border border-white-light bg-white p-5 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center gap-3 mb-3">
+            <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <i class="fas fa-calendar-alt text-sm"></i>
+            </div>
+            <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ 'INVENTORY.LIFECYCLE_DATES' | translate }}</span>
+          </div>
+          <div class="space-y-1.5 text-xs text-gray-700 font-medium">
+            <div class="flex justify-between">
+              <span class="text-gray-500">{{ 'INVENTORY.REQUESTED' | translate }}:</span>
+              <span class="font-mono">{{ (selectedTransfer.request_date || selectedTransfer.created_at) | date:'yyyy-MM-dd HH:mm' }}</span>
+            </div>
+            <div class="flex justify-between border-t border-gray-50/50 pt-1.5" *ngIf="selectedTransfer.shipped_at">
+              <span class="text-gray-500">{{ 'INVENTORY.SHIPPED' | translate }}:</span>
+              <span class="font-mono">{{ selectedTransfer.shipped_at | date:'yyyy-MM-dd HH:mm' }}</span>
+            </div>
+            <div class="flex justify-between border-t border-gray-50/50 pt-1.5" *ngIf="selectedTransfer.received_at">
+              <span class="text-gray-500">{{ 'INVENTORY.RECEIVED' | translate }}:</span>
+              <span class="font-mono">{{ selectedTransfer.received_at | date:'yyyy-MM-dd HH:mm' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Authorized Signatures -->
+        <div class="rounded-2xl border border-white-light bg-white p-5 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center gap-3 mb-3">
+            <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+              <i class="fas fa-users-cog text-sm"></i>
+            </div>
+            <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ 'INVENTORY.SIGNATURES' | translate }}</span>
+          </div>
+          <div class="space-y-1.5 text-xs text-gray-700 font-medium">
+            <div class="flex justify-between" *ngIf="getRequestedByName(selectedTransfer)">
+              <span class="text-gray-500">{{ 'INVENTORY.REQUESTED_BY' | translate }}:</span>
+              <span>{{ getRequestedByName(selectedTransfer) }}</span>
+            </div>
+            <div class="flex justify-between border-t border-gray-50/50 pt-1.5" *ngIf="getApprovedByName(selectedTransfer)">
+              <span class="text-gray-500">{{ 'INVENTORY.APPROVED_BY' | translate }}:</span>
+              <span>{{ getApprovedByName(selectedTransfer) }}</span>
+            </div>
+            <div class="flex justify-between border-t border-gray-50/50 pt-1.5" *ngIf="getShippedByName(selectedTransfer)">
+              <span class="text-gray-500">{{ 'INVENTORY.SHIPPED_BY' | translate }}:</span>
+              <span class="font-semibold">{{ getShippedByName(selectedTransfer) }}</span>
+            </div>
+            <div class="flex justify-between border-t border-gray-50/50 pt-1.5" *ngIf="getReceivedByName(selectedTransfer)">
+              <span class="text-gray-500">{{ 'INVENTORY.RECEIVED_BY' | translate }}:</span>
+              <span class="font-semibold">{{ getReceivedByName(selectedTransfer) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 4: Request Remarks -->
+        <div class="rounded-2xl border border-white-light bg-white p-5 shadow-sm flex flex-col">
+          <div class="flex items-center gap-3 mb-3">
+            <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-50 text-purple-600">
+              <i class="fas fa-sticky-note text-sm"></i>
+            </div>
+            <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ 'INVENTORY.ORIGINAL_NOTES' | translate }}</span>
+          </div>
+          <p class="text-xs text-gray-600 leading-relaxed overflow-y-auto max-h-[70px]" [title]="selectedTransfer.notes">
+            {{ selectedTransfer.notes || 'No remarks provided.' }}
+          </p>
+        </div>
+
+      </div>
+
+      <!-- Main Audit Layout (Timeline vs Details) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-[450px]">
+        
+        <!-- Timeline Pane (Left) -->
+        <div class="lg:col-span-4 border border-gray-100 rounded-xl p-5 bg-gray-50/50 flex flex-col">
+          <h4 class="text-xs font-bold text-gray-600 uppercase tracking-wider mb-4 flex items-center gap-1.5">
+            <i class="fas fa-history text-primary"></i>
+            <span>{{ 'INVENTORY.TIMELINE' | translate }}</span>
+          </h4>
+
+          <!-- Empty Timeline state -->
+          <div *ngIf="!selectedTransfer.metadata?.history || selectedTransfer.metadata?.history?.length === 0" class="flex-1 flex flex-col items-center justify-center py-12 text-center text-gray-400">
+            <i class="fas fa-exclamation-circle text-xl mb-1.5"></i>
+            <span class="text-xs">{{ 'INVENTORY.NO_TIMELINE_HISTORY' | translate }}</span>
+          </div>
+
+          <!-- Timeline items -->
+          <div *ngIf="selectedTransfer.metadata?.history" class="relative flex-1 overflow-y-auto max-h-[450px] pr-2 pl-4">
+            <!-- Continuous Timeline Line -->
+            <div class="absolute left-[16px] top-4 bottom-4 w-0.5 bg-gray-200"></div>
+
+            <div class="space-y-4">
+              <div 
+                *ngFor="let step of (selectedTransfer.metadata?.history || []); let i = index" 
+                (click)="selectTimelineStep(i)"
+                [ngClass]="{
+                  'border-primary bg-white shadow-sm ring-1 ring-primary/20': activeTimelineStepIndex === i,
+                  'border-gray-100 hover:border-gray-300 hover:bg-white bg-transparent': activeTimelineStepIndex !== i
+                }"
+                class="relative pl-8 py-3 border cursor-pointer transition-all duration-200 rounded-xl">
+                
+                <!-- Timeline node icon circle -->
+                <div 
+                  [ngClass]="{
+                    'bg-primary border-primary text-white scale-110 shadow-md': activeTimelineStepIndex === i,
+                    'bg-white border-gray-200 text-gray-400': activeTimelineStepIndex !== i
+                  }"
+                  class="absolute -left-[14px] top-[14px] h-7 w-7 rounded-full border-2 flex items-center justify-center transition-all duration-200 z-10 text-[10px] bg-white">
+                  <i [ngClass]="{
+                    'fas fa-file-alt': (step.status || '').toLowerCase() === 'draft',
+                    'fas fa-check': (step.status || '').toLowerCase() === 'approved',
+                    'fas fa-shipping-fast': (step.status || '').toLowerCase() === 'shipped',
+                    'fas fa-box-open': (step.status || '').toLowerCase() === 'received'
+                  }"></i>
+                </div>
+
+                <!-- Content details -->
+                <div class="flex items-center justify-between">
+                  <span 
+                    [ngClass]="{
+                      'bg-gray-100 text-gray-700': (step.status || '').toLowerCase() === 'draft',
+                      'bg-blue-50 text-blue-700': (step.status || '').toLowerCase() === 'approved',
+                      'bg-amber-50 text-amber-700': (step.status || '').toLowerCase() === 'shipped',
+                      'bg-emerald-50 text-emerald-700': (step.status || '').toLowerCase() === 'received'
+                    }"
+                    class="rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider border">
+                    {{ 'INVENTORY.STATUS_' + (step.status || '').toUpperCase() | translate }}
+                  </span>
+                  <span class="text-[10px] text-gray-400">
+                    {{ step.changed_at | date:'yyyy-MM-dd HH:mm' }}
+                  </span>
+                </div>
+                
+                <div class="mt-2 text-xs font-semibold text-gray-800">
+                  {{ 'INVENTORY.CHANGED_BY' | translate }}: <span class="font-mono text-gray-600 text-[11px]">{{ step.user_details.username || 'system' }}</span>
+                </div>
+                <p class="mt-1 text-xs text-gray-500 line-clamp-2" [title]="step.notes">
+                  {{ step.notes || 'No remarks at this stage.' }}
+                </p>
+
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Selected History Step Details Pane (Right) -->
+        <div class="lg:col-span-8 flex flex-col border border-gray-100 rounded-xl p-5 bg-white shadow-sm overflow-hidden">
+          
+          <ng-container *ngIf="selectedTransfer.metadata?.history?.[activeTimelineStepIndex] as activeStep">
+            
+            <div class="mb-4 flex items-center justify-between border-b border-gray-100 pb-3">
+              <div>
+                <h4 class="text-sm font-bold text-gray-900">
+                  {{ 'INVENTORY.SNAPSHOT_DETAILS' | translate }}: {{ 'INVENTORY.STATUS' | translate }} <span class="text-primary font-bold uppercase">{{ 'INVENTORY.STATUS_' + (activeStep.status || '').toUpperCase() | translate }}</span>
+                </h4>
+                <p class="text-xs text-gray-500 mt-0.5">
+                  {{ 'INVENTORY.LOGGED_ON' | translate }} {{ activeStep.changed_at | date:'yyyy-MM-dd HH:mm:ss' }} {{ 'INVENTORY.BY' | translate }} {{ activeStep.user_details.username || 'system' }}
+                </p>
+              </div>
+            </div>
+
+            <!-- Notes at this step -->
+            <div class="mb-4 bg-gray-50 rounded-xl p-3 border border-gray-100 text-xs text-gray-600">
+              <span class="font-bold text-gray-700 block mb-1">{{ 'INVENTORY.STAGE_REMARKS' | translate }}:</span>
+              {{ activeStep.notes || 'No remarks provided for this step.' }}
+            </div>
+
+            <!-- Items Snapshot List -->
+            <div class="flex-1 flex flex-col overflow-hidden">
+              <h5 class="text-xs font-bold text-gray-600 uppercase tracking-wider mb-2.5">{{ 'INVENTORY.ITEMS_IN_SNAPSHOT' | translate }}</h5>
+              
+              <!-- Empty snapshot items -->
+              <div *ngIf="!activeStep.transfer_items_snapshot || activeStep.transfer_items_snapshot.length === 0" class="flex-1 flex flex-col items-center justify-center py-8 text-center text-gray-400">
+                <i class="fas fa-box-open text-2xl mb-2"></i>
+                <span class="text-xs">{{ 'INVENTORY.NO_PRODUCTS_LOGGED' | translate }}</span>
+              </div>
+
+              <!-- Items Table -->
+              <div *ngIf="activeStep.transfer_items_snapshot && activeStep.transfer_items_snapshot.length > 0" class="flex-1 overflow-y-auto max-h-[350px] border border-gray-150 rounded-xl">
+                <table class="w-full text-xs text-left text-gray-800">
+                  <thead class="bg-gray-50 text-[10px] font-bold uppercase tracking-wider text-gray-500 border-b border-gray-150 sticky top-0">
+                    <tr>
+                      <th class="px-4 py-2.5">{{ 'INVENTORY.PRODUCT_SKU' | translate }}</th>
+                      <th class="px-3 py-2.5 text-center">{{ 'INVENTORY.REQ_QTY' | translate }}</th>
+                      <th class="px-3 py-2.5 text-center" *ngIf="activeStep.status !== 'draft' && activeStep.status !== 'approved'">{{ 'INVENTORY.SHIP_QTY' | translate }}</th>
+                      <th class="px-3 py-2.5 text-center" *ngIf="activeStep.status === 'received'">{{ 'INVENTORY.REC_QTY' | translate }}</th>
+                      <th class="px-3 py-2.5 text-center">{{ 'INVENTORY.UOM_LABEL' | translate }}</th>
+                      <th class="px-4 py-2.5">{{ 'INVENTORY.INVENTORY_IMPACT' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-100">
+                    <tr *ngFor="let item of activeStep.transfer_items_snapshot" class="hover:bg-gray-50/50">
+                      <!-- Product Info -->
+                      <td class="px-4 py-3">
+                        <div class="flex flex-col font-medium">
+                          <span class="text-gray-900">{{ item.product_name }}</span>
+                          <span class="text-[10px] text-gray-500 font-mono mt-0.5">{{ item.sku }}</span>
+                        </div>
+                      </td>
+
+                      <!-- Requested Qty -->
+                      <td class="px-3 py-3 text-center font-semibold text-gray-700">
+                        {{ item.requested_quantity | number:'1.0-3' }}
+                      </td>
+
+                      <!-- Shipped Qty -->
+                      <td class="px-3 py-3 text-center font-semibold text-indigo-600" *ngIf="activeStep.status !== 'draft' && activeStep.status !== 'approved'">
+                        {{ item.shipped_quantity | number:'1.0-3' }}
+                      </td>
+
+                      <!-- Received Qty -->
+                      <td class="px-3 py-3 text-center font-bold text-emerald-600" *ngIf="activeStep.status === 'received'">
+                        {{ item.received_quantity | number:'1.0-3' }}
+                      </td>
+
+                      <!-- UOM -->
+                      <td class="px-3 py-3 text-center text-gray-500">
+                        {{ item.uom }} <span class="text-[10px] text-gray-400">({{ item.base_uom }})</span>
+                      </td>
+
+                      <!-- Inventory Snapshot Details -->
+                      <td class="px-4 py-3 text-[10px] text-gray-600 w-[280px]">
+                        <div class="space-y-3" *ngIf="item.inventory_snapshot">
+                          
+                          <!-- Source store deduction -->
+                          <div *ngIf="item.inventory_snapshot.source_store as srcStore" class="bg-rose-50/30 border border-rose-100/50 rounded-lg p-2 space-y-1">
+                            <div class="flex justify-between items-center text-[9px]">
+                              <span class="font-bold text-rose-900 truncate max-w-[150px]" [title]="srcStore.store_name">
+                                {{ srcStore.store_name }}
+                              </span>
+                              <span class="font-bold text-rose-700 whitespace-nowrap">
+                                -{{ srcStore.deducted | number:'1.0-1' }} {{ item.base_uom }}
+                              </span>
+                            </div>
+                            <!-- Visual Stock Level Bar -->
+                            <div class="flex items-center gap-1.5 text-[9px]">
+                              <span class="text-gray-400 font-mono">{{ srcStore.before_on_hand | number:'1.0-1' }}</span>
+                              <div class="flex-1 h-1.5 rounded-full bg-gray-200 overflow-hidden flex">
+                                <!-- Remaining (indigo) -->
+                                <div class="bg-indigo-500 h-full transition-all duration-300" 
+                                     [style.width.%]="srcStore.before_on_hand > 0 ? (srcStore.after_on_hand / srcStore.before_on_hand) * 100 : 0">
+                                </div>
+                                <!-- Deducted (red) -->
+                                <div class="bg-rose-500 h-full transition-all duration-300" 
+                                     [style.width.%]="srcStore.before_on_hand > 0 ? (srcStore.deducted / srcStore.before_on_hand) * 100 : 0">
+                                </div>
+                              </div>
+                              <span class="text-gray-800 font-bold font-mono">{{ srcStore.after_on_hand | number:'1.0-1' }}</span>
+                            </div>
+                          </div>
+
+                          <!-- Destination store addition -->
+                          <div *ngIf="item.inventory_snapshot.destination_store as destStore" class="bg-emerald-50/30 border border-emerald-100/50 rounded-lg p-2 space-y-1">
+                            <div class="flex justify-between items-center text-[9px]">
+                              <span class="font-bold text-emerald-900 truncate max-w-[150px]" [title]="destStore.store_name">
+                                {{ destStore.store_name }}
+                              </span>
+                              <span class="font-bold text-emerald-700 whitespace-nowrap" *ngIf="destStore.added_received > 0">
+                                +{{ destStore.added_received | number:'1.0-1' }} {{ item.base_uom }}
+                              </span>
+                            </div>
+                            
+                            <!-- On Hand visual bar (Original + Added) -->
+                            <div class="flex items-center gap-1.5 text-[9px]">
+                              <span class="text-gray-400 font-mono">{{ destStore.before_on_hand | number:'1.0-1' }}</span>
+                              <div class="flex-1 h-1.5 rounded-full bg-gray-200 overflow-hidden flex">
+                                <!-- Original Stock (gray) -->
+                                <div class="bg-gray-400 h-full transition-all duration-300" 
+                                     [style.width.%]="destStore.after_on_hand > 0 ? (destStore.before_on_hand / destStore.after_on_hand) * 100 : 0">
+                                </div>
+                                <!-- Added Stock (green) -->
+                                <div class="bg-emerald-500 h-full transition-all duration-300" 
+                                     [style.width.%]="destStore.after_on_hand > 0 ? (destStore.added_received / destStore.after_on_hand) * 100 : 0">
+                                </div>
+                              </div>
+                              <span class="text-gray-800 font-bold font-mono">{{ destStore.after_on_hand | number:'1.0-1' }}</span>
+                            </div>
+
+                            <!-- Transit stock info if applicable -->
+                            <div class="text-[8px] text-gray-500 flex justify-between border-t border-emerald-100/30 pt-1 mt-1 font-mono" *ngIf="destStore.before_in_transit > 0 || destStore.after_in_transit > 0">
+                              <span>{{ 'INVENTORY.TRANSIT_STOCK' | translate }}</span>
+                              <span>{{ destStore.before_in_transit | number:'1.0-1' }} &rarr; {{ destStore.after_in_transit | number:'1.0-1' }}</span>
+                            </div>
+                          </div>
+
+                        </div>
+                        <div *ngIf="!item.inventory_snapshot" class="text-gray-400 italic text-[9px]">
+                          {{ 'INVENTORY.NO_SNAPSHOT_VALUES' | translate }}
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+            </div>
+
+          </ng-container>
+
+          <!-- Fallback -->
+          <div *ngIf="selectedTransfer.metadata?.history && activeTimelineStepIndex >= (selectedTransfer.metadata?.history?.length || 0)" class="flex-1 flex flex-col items-center justify-center py-12 text-center text-gray-400">
+            <i class="fas fa-mouse-pointer text-xl mb-1.5"></i>
+            <span class="text-xs">{{ 'INVENTORY.SELECT_TIMELINE_STEP' | translate }}</span>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+</section>

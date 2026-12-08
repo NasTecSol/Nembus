@@ -1,0 +1,114 @@
+<nav
+  class="restaurant-tabs flex w-full items-stretch justify-between gap-1 border-b border-slate-200 bg-white px-2 py-1.5"
+  aria-label="Restaurant POS navigation"
+  role="tablist"
+>
+  @for (tab of tabs; track tab.id) {
+    @if (useRouterLinks()) {
+      <a
+        [routerLink]="tab.route"
+        routerLinkActive="bg-sky-50 text-sky-700 font-semibold ring-1 ring-inset ring-sky-600/20"
+        class="relative flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1 text-center text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+        [class.bg-sky-50]="activeTab() === tab.id"
+        [class.text-sky-700]="activeTab() === tab.id"
+        [class.font-semibold]="activeTab() === tab.id"
+        role="tab"
+        [attr.aria-selected]="activeTab() === tab.id ? 'true' : null"
+        (click)="onSelectTab(tab.id)"
+      >
+        <span class="relative inline-flex items-center justify-center">
+          @switch (tab.id) {
+            @case ('tables') {
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M6 10v8m12-8v8M9 14h6" />
+              </svg>
+            }
+            @case ('menu') {
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+              </svg>
+            }
+            @case ('checkout') {
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+              </svg>
+            }
+            @case ('kds') {
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+              </svg>
+            }
+            @case ('bills') {
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 14l2 2 4-4m-9 8l-2-1V5a2 2 0 012-2h12a2 2 0 012 2v14l-2 1-2-1-2 1-2-1-2 1-2-1z" />
+              </svg>
+            }
+          }
+
+          @if (getBadgeCount(tab.id) > 0) {
+            <span
+              class="absolute -top-1.5 -end-2.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-sky-600 px-1 py-0.5 text-[10px] font-bold leading-none text-white shadow-sm"
+            >
+              {{ formatBadge(getBadgeCount(tab.id)) }}
+            </span>
+          }
+        </span>
+
+        <span class="truncate">{{ tab.label }}</span>
+      </a>
+    } @else {
+      <button
+        type="button"
+        class="relative flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1 text-center text-[11px] font-medium transition-colors"
+        [ngClass]="
+          activeTab() === tab.id
+            ? 'bg-sky-50 text-sky-700 font-semibold ring-1 ring-inset ring-sky-600/20'
+            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+        "
+        role="tab"
+        [attr.aria-selected]="activeTab() === tab.id ? 'true' : 'false'"
+        (click)="onSelectTab(tab.id)"
+      >
+        <span class="relative inline-flex items-center justify-center">
+          @switch (tab.id) {
+            @case ('tables') {
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M6 10v8m12-8v8M9 14h6" />
+              </svg>
+            }
+            @case ('menu') {
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+              </svg>
+            }
+            @case ('checkout') {
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+              </svg>
+            }
+            @case ('kds') {
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+              </svg>
+            }
+            @case ('bills') {
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 14l2 2 4-4m-9 8l-2-1V5a2 2 0 012-2h12a2 2 0 012 2v14l-2 1-2-1-2 1-2-1-2 1-2-1z" />
+              </svg>
+            }
+          }
+
+          @if (getBadgeCount(tab.id) > 0) {
+            <span
+              class="absolute -top-1.5 -end-2.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-sky-600 px-1 py-0.5 text-[10px] font-bold leading-none text-white shadow-sm"
+            >
+              {{ formatBadge(getBadgeCount(tab.id)) }}
+            </span>
+          }
+        </span>
+
+        <span class="truncate">{{ tab.label }}</span>
+      </button>
+    }
+  }
+</nav>

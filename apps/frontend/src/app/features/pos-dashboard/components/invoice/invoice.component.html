@@ -1,0 +1,97 @@
+
+<div class="receipt">
+
+  <!-- Store Header -->
+  <div class="receipt-center">
+    <p class="receipt-title">NPOS</p>
+    <p class="receipt-subtitle">Official Tax Invoice</p>
+    <p class="receipt-subtitle">{{ today | date:'dd/MM/yyyy HH:mm' }}</p>
+  </div>
+
+  <hr class="divider-dashed">
+
+  <!-- Customer Info -->
+  <div *ngIf="cart.customer?.name" style="font-size:10px; margin-bottom:1.5mm;">
+    <div style="display:flex; justify-content:space-between;">
+      <span>Customer:</span>
+      <strong>{{ cart.customer?.name }}</strong>
+    </div>
+    <div *ngIf="cart.customer?.mobileNo" style="display:flex; justify-content:space-between;">
+      <span>Mobile:</span>
+      <span>{{ cart.customer?.mobileNo }}</span>
+    </div>
+    <div *ngIf="cart.customer?.taxNumber" style="display:flex; justify-content:space-between;">
+      <span>VAT No.:</span>
+      <span>{{ cart.customer?.taxNumber }}</span>
+    </div>
+  </div>
+
+  <hr class="divider-dashed">
+
+  <!-- Items Table -->
+  <table class="receipt-table">
+    <thead>
+      <tr>
+        <th class="col-num">#</th>
+        <th class="col-name receipt-left">Item</th>
+        <th class="col-qty">Qty</th>
+        <th class="col-price">Price</th>
+        <th class="col-total">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let item of cart.items; let i = index">
+        <td class="col-num">{{ i + 1 }}</td>
+        <td class="col-name">
+          <div class="item-name">{{ item.name }}</div>
+          <div *ngIf="item.size" style="font-size:9px; color:#444;">{{ item.size }}</div>
+        </td>
+        <td class="col-qty" style="text-align:center;">{{ item.quantity }}</td>
+        <td class="col-price">{{ item.price | number:'1.2-2' }}</td>
+        <td class="col-total">{{ (item.price * item.quantity) | number:'1.2-2' }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <hr class="divider-dashed">
+
+  <!-- Totals -->
+  <div class="totals-row">
+    <span>Subtotal</span>
+    <span>SAR {{ cart.subTotal | number:'1.2-2' }}</span>
+  </div>
+
+  <div *ngIf="cart.discount && cart.discount > 0" class="totals-row">
+    <span>Discount ({{ cart.discount }}%)</span>
+    <span>- SAR {{ ((cart.subTotal * cart.discount) / 100) | number:'1.2-2' }}</span>
+  </div>
+
+  <div *ngIf="cart.serviceCharge && cart.serviceCharge > 0" class="totals-row">
+    <span>Service Charge</span>
+    <span>SAR {{ cart.serviceCharge | number:'1.2-2' }}</span>
+  </div>
+
+  <div *ngIf="cart.taxAmount && cart.taxAmount > 0" class="totals-row">
+    <span>VAT (15%)</span>
+    <span>SAR {{ cart.taxAmount | number:'1.2-2' }}</span>
+  </div>
+
+  <div class="totals-row grand-total">
+    <span>TOTAL DUE</span>
+    <span>SAR {{ cart.totalAmount | number:'1.2-2' }}</span>
+  </div>
+
+  <hr class="divider-dashed">
+
+  <!-- Footer -->
+  <p class="footer-text">** Thank you for your purchase! **</p>
+  <p class="footer-text">Powered by NASpos</p>
+
+  <!-- Order Barcode -->
+  <div *ngIf="cart?.orderId" class="receipt-center barcode-block">
+    <hr class="divider-dashed">
+    <p class="barcode-label">Order ID: {{ cart.orderId }}</p>
+    <svg #orderBarcodeSvg class="order-barcode"></svg>
+  </div>
+
+</div>

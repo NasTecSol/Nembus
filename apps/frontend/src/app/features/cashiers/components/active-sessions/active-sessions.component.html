@@ -1,0 +1,321 @@
+<section class="animate-fade-in">
+  <div class="container px-3 py-1">
+    <!-- Header -->
+    <div class="mb-3 flex items-center justify-between">
+      <h2 translate>CASHIERS.ACTIVE_SESSIONS</h2>
+    </div>
+
+    <!-- Toolbar: Search and Status -->
+    <div class="mb-4 flex flex-col sm:flex-row gap-3 items-center justify-between bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+      <div class="relative w-full sm:w-80">
+        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+        <input 
+          type="text" 
+          [(ngModel)]="searchKeyword" 
+          (ngModelChange)="applyFilter()"
+          [placeholder]="'CASHIERS.SEARCH_PLACEHOLDER' | translate" 
+          class="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary placeholder:text-gray-300"
+        />
+      </div>
+
+      <div class="flex items-center gap-4 text-sm font-semibold text-[#3A4D62] self-end sm:self-auto">
+        <div class="flex items-center gap-1.5">
+          <i class="fas fa-store text-emerald-600"></i>
+          <span>{{ 'CASHIERS.STORE' | translate }}:</span>
+          <span class="text-black font-bold">{{ selectedStore?.name || '-' }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading State -->
+    <div *ngIf="isLoading" class="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-sm">
+      <i class="fas fa-spinner fa-spin text-4xl text-primary mb-3"></i>
+      <p class="text-gray-500 font-medium" translate>COMMON.LOADING</p>
+    </div>
+
+    <!-- Empty State -->
+    <div *ngIf="!isLoading && filteredSessions.length === 0" class="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-sm">
+      <div class="w-16 h-16 bg-[#87888C1A] text-[#3A4D62] rounded-full flex items-center justify-center mb-4">
+        <i class="fas fa-cash-register text-2xl"></i>
+      </div>
+      <h3 class="text-lg font-bold text-gray-800 mb-1" translate>CASHIERS.NO_ACTIVE_SESSIONS</h3>
+    </div>
+
+    <!-- Active Sessions Table -->
+    <div *ngIf="!isLoading && filteredSessions.length > 0" class="dashboard-card overflow-x-auto rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+      <table class="data-table w-full">
+        <thead>
+          <tr class="text-dark-bold-lg">
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70"><span translate>CASHIERS.CASHIER_CODE</span></th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70"><span translate>CASHIERS.USER</span></th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70"><span translate>CASHIERS.TERMINAL</span></th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70"><span translate>CASHIERS.SESSION_NUMBER</span></th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70 text-right"><span translate>CASHIERS.OPENING_BALANCE</span></th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70 text-right"><span translate>CASHIERS.EXPECTED_BALANCE</span></th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70 text-center"><span translate>CASHIERS.STATUS</span></th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70 text-center"><span translate>CASHIERS.ACTIONS</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr 
+            *ngFor="let item of filteredSessions" 
+            (click)="showSessionDetails(item)"
+            class="hoverable-row text-[#666666] cursor-pointer"
+          >
+            <!-- Cashier Code -->
+            <td class="font-bold text-black rounded-s-lg text-left rtl:text-right border-b border-gray-150/70 py-4">
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-full bg-[#87888C1A] flex items-center justify-center text-[#3A4D62] text-sm font-semibold">
+                  <i class="fas fa-user-tie"></i>
+                </span>
+                <span>{{ item.cashierCode }}</span>
+              </div>
+            </td>
+
+            <!-- User -->
+            <td class="text-left rtl:text-right border-b border-gray-150/70 py-4">
+              <div class="flex flex-col">
+                <span class="font-semibold text-black">{{ item.username }}</span>
+                <span class="text-xs text-gray-500">{{ item.email }}</span>
+              </div>
+            </td>
+
+            <!-- Terminal -->
+            <td class="font-medium text-black text-left rtl:text-right border-b border-gray-150/70 py-4">
+              <div class="flex items-center gap-1.5">
+                <i class="fas fa-desktop text-gray-400 text-xs"></i>
+                <span>{{ item.posTerminalId }}</span>
+              </div>
+            </td>
+
+            <!-- Session Number -->
+            <td class="font-semibold text-[#3A4D62] text-left rtl:text-right border-b border-gray-150/70 py-4 font-mono">
+              {{ item.sessionNumber }}
+            </td>
+
+            <!-- Opening Balance -->
+            <td class="font-medium text-black text-left rtl:text-right border-b border-gray-150/70 py-4 text-right font-mono">
+              SAR {{ item.openingBalance | number:'1.2-2' }}
+            </td>
+
+            <!-- Expected Balance -->
+            <td class="font-bold text-emerald-600 text-left rtl:text-right border-b border-gray-150/70 py-4 text-right font-mono">
+              SAR {{ item.expectedBalance | number:'1.2-2' }}
+            </td>
+
+            <!-- Status -->
+            <td class="text-left rtl:text-right border-b border-gray-150/70 py-4 text-center">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+                <span translate>CASHIERS.OPEN</span>
+              </span>
+            </td>
+
+            <!-- Actions -->
+            <td class="rounded-e-lg text-left rtl:text-right border-b border-gray-150/70 py-4 text-center">
+              <div class="flex items-center justify-center gap-1">
+                <!-- View Details -->
+                <button 
+                  (click)="showSessionDetails(item, $event)"
+                  class="p-2 text-gray-400 hover:text-primary hover:bg-gray-100 rounded-lg transition-colors"
+                  title="View Live Session Summary"
+                >
+                  <i class="fas fa-eye text-sm"></i>
+                </button>
+
+                <!-- Close Session -->
+                <button 
+                  (click)="openCloseModal(item, $event)"
+                  class="p-2 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
+                  [title]="'CASHIERS.CLOSE_SESSION' | translate"
+                >
+                  <i class="fas fa-power-off text-sm"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- Active Session Live Summary Modal (On Row Click) -->
+<div *ngIf="selectedSession" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
+  <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-gray-100">
+    <!-- Header -->
+    <div class="p-6 border-b border-gray-100 flex items-center justify-between bg-slate-50">
+      <div>
+        <div class="flex items-center gap-2">
+          <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+            <i class="fas fa-cash-register text-emerald-600"></i>
+            <span>Active Session Summary</span>
+          </h3>
+          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-100">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+            OPEN
+          </span>
+        </div>
+        <p class="text-xs text-gray-400 font-mono mt-1">
+          {{ selectedSession.sessionNumber }} &bull; {{ selectedSession.cashierCode }}
+        </p>
+      </div>
+
+      <button (click)="closeSessionDetails()" class="text-gray-400 hover:text-gray-600 p-2 hover:bg-gray-100 rounded-lg">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <!-- Body -->
+    <div class="p-6 space-y-4 text-sm text-gray-700">
+      
+      <!-- Session Parameters -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+          <span class="text-gray-400 text-xs font-bold uppercase block mb-1">Cashier User</span>
+          <span class="font-bold text-gray-900 block text-xs">{{ selectedSession.username }}</span>
+          <span class="text-[11px] text-gray-400 block truncate">{{ selectedSession.email }}</span>
+        </div>
+
+        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+          <span class="text-gray-400 text-xs font-bold uppercase block mb-1">POS Terminal</span>
+          <span class="font-bold text-gray-900 block text-xs">{{ selectedSession.posTerminalId }}</span>
+          <span class="text-[11px] text-gray-400 block">Opened: {{ formatTime(selectedSession.openingTime) }}</span>
+        </div>
+      </div>
+
+      <!-- Live Financial Breakdown -->
+      <div class="space-y-2">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Financial Summary</h4>
+        <div class="divide-y divide-gray-100 border border-gray-150 rounded-xl overflow-hidden bg-white">
+          
+          <div class="flex justify-between p-3.5 text-xs">
+            <span class="text-gray-600">Opening Cash Balance:</span>
+            <span class="font-mono font-bold text-gray-900">SAR {{ selectedSession.openingBalance | number:'1.2-2' }}</span>
+          </div>
+
+          <div class="flex justify-between p-3.5 text-xs">
+            <span class="text-gray-600">Sales Revenue (Live):</span>
+            <span class="font-mono font-bold text-sky-600">+SAR {{ (selectedSession.salesRevenue || (selectedSession.expectedBalance - selectedSession.openingBalance)) | number:'1.2-2' }}</span>
+          </div>
+
+          <div class="flex justify-between p-3.5 text-xs" *ngIf="selectedSession.transactionCount">
+            <span class="text-gray-600">Completed Orders:</span>
+            <span class="font-mono font-bold text-gray-800">{{ selectedSession.transactionCount }} Orders</span>
+          </div>
+
+          <div class="flex justify-between p-3.5 bg-emerald-50/50 text-sm">
+            <span class="text-emerald-900 font-bold">Current Expected Drawer:</span>
+            <span class="font-mono font-extrabold text-emerald-600 font-mono">SAR {{ selectedSession.expectedBalance | number:'1.2-2' }}</span>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Footer -->
+    <div class="p-6 border-t border-gray-100 bg-slate-50 flex items-center justify-between">
+      <button 
+        (click)="openCloseModal(selectedSession)"
+        class="btn-submit border border-rose-600 text-white bg-rose-600 hover:bg-rose-700 text-xs font-semibold py-2 px-4 rounded-lg flex items-center gap-2"
+      >
+        <i class="fas fa-power-off"></i>
+        <span>Close Shift Now</span>
+      </button>
+
+      <button (click)="closeSessionDetails()" class="btn-submit border border-gray-300 text-gray-700 bg-white text-xs font-semibold py-2 px-4 rounded-lg">
+        <span>Close</span>
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Close Shift Dialog Modal -->
+<div *ngIf="showCloseModal && sessionToClose" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
+  <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-100">
+    <!-- Header -->
+    <div class="p-6 border-b border-gray-100 flex items-center justify-between bg-slate-50">
+      <div>
+        <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+          <i class="fas fa-power-off text-rose-500"></i>
+          <span translate>CASHIERS.CLOSE_SESSION</span>
+        </h3>
+        <p class="text-xs text-gray-400 font-mono mt-1">
+          {{ sessionToClose.sessionNumber }} &bull; {{ sessionToClose.cashierCode }}
+        </p>
+      </div>
+      <button 
+        (click)="closeCloseModal()" 
+        class="text-gray-400 hover:text-gray-600 p-2 hover:bg-gray-100 rounded-lg transition-colors"
+        [disabled]="isSubmittingClose"
+      >
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <!-- Body -->
+    <div class="p-6 space-y-4">
+      <div class="p-4 bg-emerald-50 border border-emerald-100 rounded-xl flex items-center justify-between">
+        <div>
+          <span class="text-emerald-800 text-xs font-semibold uppercase tracking-wider block mb-0.5">
+            {{ 'CASHIERS.EXPECTED_BALANCE' | translate }}
+          </span>
+          <span class="text-emerald-600 text-xs">
+            Calculated opening + sales
+          </span>
+        </div>
+        <span class="text-xl font-bold text-emerald-800 font-mono">
+          SAR {{ sessionToClose.expectedBalance | number:'1.2-2' }}
+        </span>
+      </div>
+
+      <!-- Actual cash in drawer input -->
+      <div class="form-group flex flex-col gap-1.5">
+        <label class="text-sm font-semibold text-gray-700">Actual Closing Cash (SAR) <span class="text-red-500">*</span></label>
+        <input 
+          type="number" 
+          [(ngModel)]="closingBalance" 
+          class="input general-input font-mono font-semibold"
+          placeholder="0.00"
+          step="0.01"
+          required
+        />
+        <p class="text-xs text-gray-400">Specify variance if drawer count does not match expected amount.</p>
+      </div>
+
+      <!-- Closing note -->
+      <div class="form-group flex flex-col gap-1.5">
+        <label class="text-sm font-semibold text-gray-700">Closing Notes</label>
+        <textarea 
+          [(ngModel)]="closingNote" 
+          class="input general-input h-20 py-2 resize-none"
+          placeholder="e.g. End of shift drawer count verified..."
+        ></textarea>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="p-6 border-t border-gray-100 bg-slate-50 flex justify-end gap-3">
+      <button 
+        (click)="closeCloseModal()" 
+        class="btn-submit border border-gray-300 text-gray-700 bg-white"
+        [disabled]="isSubmittingClose"
+      >
+        <span translate>COMMON.CANCEL</span>
+      </button>
+      <button 
+        (click)="confirmCloseSession()" 
+        class="btn-submit bg-rose-600 hover:bg-rose-700 text-white"
+        [disabled]="isSubmittingClose"
+      >
+        <span *ngIf="!isSubmittingClose">Confirm Close</span>
+        <span *ngIf="isSubmittingClose" class="flex items-center gap-2">
+          <i class="fas fa-spinner fa-spin"></i>
+          <span>Closing...</span>
+        </span>
+      </button>
+    </div>
+  </div>
+</div>

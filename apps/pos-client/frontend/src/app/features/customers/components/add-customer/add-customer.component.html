@@ -1,0 +1,355 @@
+<section class="animate-fade-in space-y-6 px-2 md:px-6 pb-10">
+
+  <!-- ═══ PAGE HEADER ════════════════════════════════════════════════════ -->
+  <div class="flex flex-wrap items-center mt-1 justify-between gap-3">
+    <div>
+      <h2>
+        {{ 'CUSTOMERS.ADD_CUSTOMER' | translate }}
+      </h2>
+      <p class="mt-0.5 text-sm text-secondary-normal">
+        {{ 'CUSTOMERS.ADD_SUBTITLE' | translate }}
+      </p>
+    </div>
+  </div>
+
+  <!-- ═══ BASIC INFORMATION ══════════════════════════════════════════════ -->
+  <div class="overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow">
+
+    <!-- Section Title -->
+    <div class="border-b border-white-light px-5 py-4">
+      <div class="flex items-center gap-2">
+        <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--app-color-selectedobj)]/10 text-[var(--app-color-selectedobj)]">
+          <i class="fa fa-user text-xs"></i>
+        </div>
+        <h3 class="text-dark-bold-lg">
+          {{ 'CUSTOMERS.SECTION_BASIC' | translate }}
+        </h3>
+      </div>
+    </div>
+
+    <!-- Fields -->
+    <div class="p-5">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+
+        <!-- Customer Code -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ 'CUSTOMERS.CUSTOMER_CODE' | translate }}
+            <span class="text-red-crimson">*</span>
+          </label>
+          <input
+            type="text"
+            name="customer_code"
+            [(ngModel)]="customer_code"
+            [placeholder]="'CUSTOMERS.CUSTOMER_CODE_PLACEHOLDER' | translate"
+            class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+          />
+          @if (errors.customerCode) {
+            <p class="mt-1 text-xs text-red-crimson">
+              {{ errors.customerCode }}
+            </p>
+          }
+        </div>
+
+        <!-- Full Name -->
+        <div class="form-group mt-0 lg:col-span-2">
+          <label class="mb-1.5 block text-sm">
+            {{ 'CUSTOMERS.FULL_NAME' | translate }}
+            <span class="text-red-crimson">*</span>
+          </label>
+          <input
+            type="text"
+            name="name"
+            [(ngModel)]="name"
+            [placeholder]="'CUSTOMERS.FULL_NAME_PLACEHOLDER' | translate"
+            class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] px-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+          />
+          @if (errors.name) {
+            <p class="mt-1 text-xs text-red-crimson">
+              {{ errors.name }}
+            </p>
+          }
+        </div>
+
+        <!-- Email -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ 'CUSTOMERS.EMAIL' | translate }}
+          </label>
+          <div class="relative">
+            <i class="fa fa-envelope pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs"></i>
+            <input
+              type="email"
+              name="email"
+              [(ngModel)]="email"
+              [placeholder]="'CUSTOMERS.EMAIL_PLACEHOLDER' | translate"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] pl-8 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            />
+          </div>
+        </div>
+
+        <!-- Phone (Country Selector + Dial Code + Number) -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ 'CUSTOMERS.PHONE' | translate }}
+          </label>
+          <div class="flex h-11 overflow-hidden rounded-xl border border-white-light bg-[#f9fafb] transition-all focus-within:border-[var(--app-color-selectedobj)] focus-within:bg-white">
+
+            <!-- Country Flag + Code -->
+            <select
+              name="dialCode"
+              [(ngModel)]="selectedDialCode"
+              class="w-24 border-r border-white-light bg-transparent px-3 text-sm outline-none"
+            >
+              @for (country of countries; track country.code) {
+                <option [value]="country.dial_code">
+                  {{ country.flag }} {{ country.code }}
+                </option>
+              }
+            </select>
+
+            <!-- Selected Dial Code Display -->
+            <div class="flex items-center px-3 text-sm text-slate-gray">
+              {{ selectedDialCode }}
+            </div>
+
+            <!-- Phone Number Input -->
+            <input
+              type="text"
+              name="phone"
+              [(ngModel)]="phone"
+              [placeholder]="'CUSTOMERS.PHONE_PLACEHOLDER' | translate"
+              class="flex-1 bg-transparent px-3 text-sm outline-none"
+            />
+
+          </div>
+        </div>
+
+        <!-- Tax ID -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ 'CUSTOMERS.TAX_ID' | translate }}
+          </label>
+          <div class="relative">
+            <i class="fa fa-id-card pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs"></i>
+            <input
+              type="text"
+              name="tax_number"
+              [(ngModel)]="tax_id"
+              [placeholder]="'CUSTOMERS.TAX_ID_PLACEHOLDER' | translate"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] pl-8 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            />
+          </div>
+        </div>
+
+        <!-- Address -->
+        <div class="form-group mt-0 md:col-span-2 lg:col-span-3">
+          <label class="mb-1.5 block text-sm">
+            {{ 'CUSTOMERS.ADDRESS' | translate }}
+          </label>
+          <textarea
+            name="address"
+            [(ngModel)]="address"
+            [placeholder]="'CUSTOMERS.ADDRESS_PLACEHOLDER' | translate"
+            rows="2"
+            class="w-full resize-none rounded-lg border border-white-light bg-[#f9fafb] px-3 py-2.5 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+          ></textarea>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ CLASSIFICATION ══════════════════════════════════════════════════ -->
+  <div class="overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow">
+
+    <!-- Section Title -->
+    <div class="border-b border-white-light px-5 py-4">
+      <div class="flex items-center gap-2">
+        <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-light text-blue">
+          <i class="fa fa-tag text-xs"></i>
+        </div>
+        <h3 class="text-dark-bold-lg">
+          {{ 'CUSTOMERS.SECTION_CLASSIFICATION' | translate }}
+        </h3>
+      </div>
+    </div>
+
+    <!-- Fields -->
+    <div class="p-5">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+
+        <!-- Customer Type -->
+        <div class="form-group mt-0">
+          <label class="mb-2 block text-sm">
+            {{ 'CUSTOMERS.CUSTOMER_TYPE' | translate }}
+            <span class="text-red-crimson">*</span>
+          </label>
+
+          <div class="flex flex-wrap gap-3">
+            @for (type of customerTypes; track type.value) {
+              <button
+                type="button"
+                (click)="selectCustomerType(type.value)"
+                [class]="customer_type === type.value
+                  ? 'rounded-lg border px-4 py-2 text-sm font-medium transition-all border-[var(--app-color-selectedobj)] bg-selectedobj text-white'
+                  : 'rounded-lg border px-4 py-2 text-sm font-medium transition-all border-white-light bg-white text-dark-bold hover:border-[var(--app-color-selectedobj)]'"
+              >
+                {{ type.label | translate }}
+              </button>
+            }
+          </div>
+
+          @if (errors.customerType) {
+            <p class="mt-2 text-xs text-red-crimson">
+              {{ errors.customerType }}
+            </p>
+          }
+        </div>
+
+        <!-- Dynamic Price List Dropdown -->
+        <div class="form-group mt-0">
+          <label class="mb-2 block text-sm font-medium">
+            {{ 'CUSTOMERS.PRICE_LIST' | translate }}
+          </label>
+
+          <div class="relative">
+            <select
+              name="price_list_id"
+              [ngModel]="price_list_id"
+              (ngModelChange)="onPriceListChange($event)"
+              class="h-10 w-full appearance-none rounded-lg border border-white-light bg-[#f9fafb] px-3 pr-8 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white cursor-pointer"
+            >
+              <option [ngValue]="null">{{ 'CUSTOMERS.SELECT_PRICE_LIST' | translate }}</option>
+              @for (pl of priceLists; track pl.id) {
+                <option [ngValue]="pl.id">
+                  {{ pl.name }}{{ pl.price_list_type ? ' (' + (pl.price_list_type | titlecase) + ')' : '' }}
+                </option>
+              }
+            </select>
+            <i class="fa fa-chevron-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-border"></i>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ FINANCIAL SETTINGS ══════════════════════════════════════════════ -->
+  <div class="overflow-hidden rounded-2xl border border-white-light bg-white custom-shadow">
+
+    <!-- Section Title -->
+    <div class="border-b border-white-light px-5 py-4">
+      <div class="flex items-center gap-2">
+        <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#fef3f2] text-red-crimson">
+          <i class="fa fa-money text-xs"></i>
+        </div>
+        <h3 class="text-dark-bold-lg">
+          {{ 'CUSTOMERS.SECTION_FINANCIAL' | translate }}
+        </h3>
+      </div>
+    </div>
+
+    <!-- Fields -->
+    <div class="p-5">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+
+        <!-- Credit Limit -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ 'CUSTOMERS.CREDIT_LIMIT' | translate }}
+            <span class="text-red-crimson">*</span>
+          </label>
+          <div class="relative">
+            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-border">$</span>
+            <input
+              type="number"
+              name="credit_limit"
+              [(ngModel)]="credit_limit"
+              placeholder="0.00"
+              min="0"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] pl-7 pr-3 text-sm outline-none transition-colors focus:border-[var(--app-color-selectedobj)] focus:bg-white"
+            />
+          </div>
+          @if (errors.creditLimit) {
+            <p class="mt-1 text-xs text-red-crimson">
+              {{ errors.creditLimit }}
+            </p>
+          }
+        </div>
+
+        <!-- Outstanding Balance (display only — editable after creation) -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ 'CUSTOMERS.ADD_OUTSTANDING_BALANCE' | translate }}
+          </label>
+          <div class="relative">
+            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-border">$</span>
+            <input
+              type="number"
+              disabled
+              placeholder="0.00"
+              min="0"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] pl-7 pr-3 text-sm outline-none"
+            />
+          </div>
+          <p class="mt-1 text-xs text-gray-light">
+            {{ 'CUSTOMERS.OUTSTANDING_HINT' | translate }}
+          </p>
+        </div>
+
+        <!-- Loyalty Points (display only — editable after creation) -->
+        <div class="form-group mt-0">
+          <label class="mb-1.5 block text-sm">
+            {{ 'CUSTOMERS.ADD_LOYALTY_POINTS' | translate }}
+          </label>
+          <div class="relative">
+            <i class="fa fa-star pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-border text-xs"></i>
+            <input
+              type="number"
+              disabled
+              placeholder="0"
+              min="0"
+              class="h-10 w-full rounded-lg border border-white-light bg-[#f9fafb] pl-8 pr-3 text-sm outline-none"
+            />
+          </div>
+          <p class="mt-1 text-xs text-gray-light">
+            {{ 'CUSTOMERS.LOYALTY_HINT' | translate }}
+          </p>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ FOOTER ACTIONS ══════════════════════════════════════════════════ -->
+  <div class="flex-box-row-between rounded-2xl border border-white-light bg-white px-5 py-4">
+    <span></span><!-- spacer so justify-between works even without left content -->
+    <div class="flex items-center gap-2">
+
+      <!-- Cancel -->
+      <button
+        type="button"
+        (click)="cancel()"
+        class="inline-flex h-10 items-center rounded-lg border border-white-light px-4 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3"
+      >
+        {{ 'CUSTOMERS.CANCEL' | translate }}
+      </button>
+
+      <!-- Save -->
+      <button
+        type="button"
+        (click)="addCustomer()"
+        [disabled]="isSubmitting"
+        class="btn-submit min-w-[180px] gap-2 rounded-xl shadow-sm hover:-translate-y-0.5 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <i [class]="isSubmitting ? 'fa fa-spinner fa-spin' : 'fa fa-plus-circle'"></i>
+        <span>
+          {{ (isSubmitting ? 'CUSTOMERS.ADD_SAVING' : 'CUSTOMERS.ADD_SAVE') | translate }}
+        </span>
+      </button>
+
+    </div>
+  </div>
+
+</section>

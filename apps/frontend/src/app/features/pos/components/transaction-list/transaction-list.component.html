@@ -1,0 +1,685 @@
+<section class="animate-fade-in">
+  <div class="container px-3 py-1">
+    
+    <!-- Page Header -->
+    <div class="mb-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <h2 translate>POS.TRANSACTION_LIST</h2>
+        <p class="text-xs text-gray-500 mt-0.5">
+          View, filter, and inspect point of sale transactions, line items, and void receipts.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button 
+          (click)="loadTransactions()" 
+          class="btn-submit border border-gray-200 text-gray-700 bg-white hover:bg-slate-50 flex items-center gap-2 shadow-sm text-xs font-semibold py-2 px-3 rounded-lg"
+          [disabled]="isLoading"
+        >
+          <i class="fas fa-sync-alt" [class.fa-spin]="isLoading"></i>
+          <span>Refresh</span>
+        </button>
+
+        <button 
+          (click)="exportToCsv()" 
+          class="btn-submit border border-emerald-600/30 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 flex items-center gap-2 shadow-sm text-xs font-semibold py-2 px-3 rounded-lg"
+        >
+          <i class="fas fa-file-csv"></i>
+          <span>Export CSV</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary KPI Cards -->
+    <div class="mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <!-- Total Sales Revenue -->
+      <div class="dashboard-card bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+        <div class="space-y-1">
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Total Revenue</span>
+          <div class="text-xl font-extrabold text-emerald-600 font-mono">
+            SAR {{ totalRevenue | number:'1.2-2' }}
+          </div>
+          <span class="text-xs text-gray-500 font-medium">Net after returns/refunds</span>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
+          <i class="fas fa-cash-register"></i>
+        </div>
+      </div>
+
+      <!-- Total Orders -->
+      <div class="dashboard-card bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+        <div class="space-y-1">
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Total Orders</span>
+          <div class="text-xl font-extrabold text-gray-800">
+            {{ totalCount }} <span class="text-xs font-semibold text-gray-500">Orders</span>
+          </div>
+          <span class="text-xs text-gray-500 font-medium">Avg: SAR {{ avgOrderValue | number:'1.2-2' }} / order</span>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-slate-100 text-[#3A4D62] flex items-center justify-center text-lg shrink-0">
+          <i class="fas fa-receipt"></i>
+        </div>
+      </div>
+
+      <!-- Refunded Orders -->
+      <div class="dashboard-card bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+        <div class="space-y-1">
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Refunded Orders</span>
+          <div class="text-xl font-extrabold text-amber-700">
+            {{ refundedCount }} <span class="text-xs font-semibold text-gray-500">Orders</span>
+          </div>
+          <span class="text-xs text-amber-700 font-medium font-mono">SAR {{ refundedAmount | number:'1.2-2' }} refunded</span>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center text-lg shrink-0">
+          <i class="fas fa-undo"></i>
+        </div>
+      </div>
+
+      <!-- Total Discounts -->
+      <div class="dashboard-card bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+        <div class="space-y-1">
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Total Discounts</span>
+          <div class="text-xl font-extrabold text-amber-600 font-mono">
+            SAR {{ totalDiscounts | number:'1.2-2' }}
+          </div>
+          <span class="text-xs text-gray-500 font-medium">Applied promotions & discounts</span>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-lg shrink-0">
+          <i class="fas fa-percent"></i>
+        </div>
+      </div>
+
+      <!-- Voided Orders -->
+      <div class="dashboard-card bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+        <div class="space-y-1">
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Voided Orders</span>
+          <div class="text-xl font-extrabold text-red-600">
+            {{ voidedCount }} <span class="text-xs font-semibold text-gray-500">Orders</span>
+          </div>
+          <span class="text-xs text-red-600 font-medium">SAR {{ voidedAmount | number:'1.2-2' }} cancelled</span>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-red-50 text-red-600 flex items-center justify-center text-lg shrink-0">
+          <i class="fas fa-ban"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toolbar: Search and Filters -->
+    <div class="mb-4 bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+      <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center flex-wrap flex-grow">
+        
+        <!-- Search input -->
+        <div class="relative w-full sm:w-72">
+          <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+          <input 
+            type="text" 
+            [(ngModel)]="searchKeyword" 
+            (ngModelChange)="applyFilters()"
+            placeholder="Search Trx #, Customer, Cashier..." 
+            class="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary placeholder:text-gray-300"
+          />
+        </div>
+
+        <!-- Cashier Filter -->
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">Cashier:</span>
+          <select 
+            [(ngModel)]="selectedCashierId" 
+            (change)="applyFilters()"
+            class="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-primary"
+          >
+            <option value="all">All Cashiers</option>
+            <option *ngFor="let cashier of cashiersList" [value]="cashier.id">
+              {{ cashier.cashier_code }} ({{ cashier.username }})
+            </option>
+          </select>
+        </div>
+
+        <!-- Status Filter -->
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">Status:</span>
+          <select 
+            [(ngModel)]="statusFilter" 
+            (change)="applyFilters()"
+            class="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-primary"
+          >
+            <option value="all">All Statuses</option>
+            <option value="completed">Completed</option>
+            <option value="voided">Voided</option>
+            <option value="refunded">Refunded</option>
+            <option value="partially_refunded">Partially Refunded</option>
+            <option value="pending">Pending</option>
+          </select>
+        </div>
+
+        <!-- Type Filter -->
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">Type:</span>
+          <select 
+            [(ngModel)]="typeFilter" 
+            (change)="applyFilters()"
+            class="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-primary"
+          >
+            <option value="all">All Types</option>
+            <option value="retail">Retail</option>
+            <option value="wholesale">Wholesale</option>
+          </select>
+        </div>
+
+        <!-- Date Filter -->
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">Date:</span>
+          <select 
+            [(ngModel)]="dateFilter" 
+            (change)="applyFilters()"
+            class="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-primary"
+          >
+            <option value="all">All Time</option>
+            <option value="today">Today</option>
+            <option value="yesterday">Yesterday</option>
+            <option value="last7">Last 7 Days</option>
+            <option value="last30">Last 30 Days</option>
+          </select>
+        </div>
+
+      </div>
+
+      <div class="text-xs font-semibold text-[#3A4D62] self-end lg:self-auto whitespace-nowrap">
+        Showing <span class="text-black font-bold">{{ startIndex }} - {{ endIndex }}</span> of {{ totalCount }}
+      </div>
+    </div>
+
+    <!-- Loading State -->
+    <div *ngIf="isLoading" class="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-sm">
+      <i class="fas fa-spinner fa-spin text-4xl text-primary mb-3"></i>
+      <p class="text-gray-500 font-medium" translate>COMMON.LOADING</p>
+    </div>
+
+    <!-- Empty State -->
+    <div *ngIf="!isLoading && filteredTransactions.length === 0" class="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-sm">
+      <div class="w-16 h-16 bg-[#87888C1A] text-[#3A4D62] rounded-full flex items-center justify-center mb-4">
+        <i class="fas fa-folder-open text-2xl"></i>
+      </div>
+      <h3 class="text-lg font-bold text-gray-800 mb-1">No Transactions Found</h3>
+      <p class="text-xs text-gray-400 max-w-sm text-center">
+        No POS transactions match your current search and filter settings. Try selecting a different store or date range.
+      </p>
+    </div>
+
+    <!-- Transaction Table -->
+    <div *ngIf="!isLoading && filteredTransactions.length > 0" class="dashboard-card overflow-x-auto rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+      <table class="data-table w-full">
+        <thead>
+          <tr class="text-dark-bold-lg">
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70">Cashier & Date/Time</th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70">Transaction #</th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70">Store / Terminal</th>
+            <th class="text-left rtl:text-right pb-4 border-b border-gray-200/70">Customer</th>
+            <th class="text-center pb-4 border-b border-gray-200/70">Items</th>
+            <th class="text-right pb-4 border-b border-gray-200/70">Payment & Amount</th>
+            <th class="text-center pb-4 border-b border-gray-200/70">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr 
+            *ngFor="let item of filteredTransactions" 
+            (click)="openDetails(item)"
+            class="hoverable-row text-[#666666] cursor-pointer"
+          >
+            
+            <!-- 1. Cashier & Date/Time (1st Column) -->
+            <td class="font-semibold rounded-s-lg text-left rtl:text-right border-b border-gray-150/70 py-4">
+              <div class="flex flex-col">
+                <span class="font-bold text-black flex items-center gap-1.5">
+                  <i class="fas fa-user-tie text-gray-400 text-xs"></i>
+                  {{ item.cashier_name || item.cashier_code || 'Cashier' }}
+                </span>
+                <span class="text-xs text-gray-500 mt-0.5 font-medium">
+                  {{ formatUtcToLocal(item.transaction_date || item.created_at) }}
+                </span>
+              </div>
+            </td>
+
+            <!-- 2. Transaction # -->
+            <td class="font-semibold text-[#3A4D62] text-left rtl:text-right border-b border-gray-150/70 py-4">
+              <div class="text-left flex flex-col">
+                <span class="font-bold text-black hover:underline font-mono">
+                  {{ item.transaction_number }}
+                </span>
+                <span class="text-[10px] uppercase font-bold text-gray-500 mt-0.5">
+                  {{ item.transaction_type || 'retail' }}
+                </span>
+              </div>
+            </td>
+
+            <!-- 3. Store & Terminal -->
+            <td class="text-left rtl:text-right border-b border-gray-150/70 py-4">
+              <span class="block text-black font-semibold">{{ item.store_name || selectedStore?.name || 'Main Store' }}</span>
+              <span class="block text-xs text-gray-400 mt-0.5">{{ item.terminal_name || 'Terminal 01' }}</span>
+            </td>
+
+            <!-- 4. Customer Column -->
+            <td class="text-left rtl:text-right border-b border-gray-150/70 py-4">
+              <span class="font-semibold text-black">{{ item.customer_name || 'Walk-in Customer' }}</span>
+            </td>
+
+            <!-- 5. Items -->
+            <td class="text-center border-b border-gray-150/70 py-4">
+              <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">
+                {{ (item.items_count !== undefined && item.items_count !== null) ? item.items_count : (item.lines ? item.lines.length : (item.total_quantity || 0)) }} Items
+              </span>
+            </td>
+
+            <!-- 6. Payment & Amount Merged -->
+            <td class="text-right border-b border-gray-150/70 py-4">
+              <div class="flex flex-col items-end">
+                <ng-container *ngIf="item.status === 'voided'">
+                  <span class="font-bold font-mono line-through text-gray-400">
+                    SAR {{ item.total_amount | number:'1.2-2' }}
+                  </span>
+                  <span class="text-xs text-red-600 font-semibold mt-0.5">Voided</span>
+                </ng-container>
+
+                <ng-container *ngIf="item.status !== 'voided' && isFullyRefunded(item)">
+                  <span class="font-mono line-through text-gray-400 text-xs">
+                    SAR {{ item.total_amount | number:'1.2-2' }}
+                  </span>
+                  <span class="font-bold text-red-600 font-mono text-xs mt-0.5">
+                    Refunded (Net: SAR 0.00)
+                  </span>
+                </ng-container>
+
+                <ng-container *ngIf="item.status !== 'voided' && isRefunded(item) && !isFullyRefunded(item)">
+                  <span class="font-bold text-black font-mono">
+                    SAR {{ getNetTotal(item) | number:'1.2-2' }}
+                  </span>
+                  <span class="text-[10px] text-red-600 font-mono font-medium">
+                    (-SAR {{ getTotalRefunded(item) | number:'1.2-2' }} refunded)
+                  </span>
+                </ng-container>
+
+                <ng-container *ngIf="item.status !== 'voided' && !isRefunded(item)">
+                  <span class="font-bold text-black font-mono">
+                    SAR {{ item.total_amount | number:'1.2-2' }}
+                  </span>
+                </ng-container>
+
+                <div class="flex items-center gap-1.5 text-xs text-gray-600 mt-0.5 font-medium">
+                  <i [class]="'fas ' + getPaymentMethodIcon(item.payment_method)"></i>
+                  <span>{{ item.payment_method || 'Cash' }}</span>
+                </div>
+              </div>
+            </td>
+
+            <!-- 7. Status -->
+            <td class="rounded-e-lg border-b border-gray-150/70 py-4 text-center">
+              <span 
+                class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border capitalize"
+                [ngClass]="getStatusBadgeClass(item.status)"
+              >
+                {{ formatStatus(item.status) }}
+              </span>
+            </td>
+
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Pagination Footer -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 mt-2 border-t border-gray-100 text-xs text-gray-600">
+        
+        <!-- Left: Showing range & Rows per page -->
+        <div class="flex flex-wrap items-center gap-4">
+          <span>
+            Showing <strong class="text-gray-900 font-semibold">{{ startIndex }}</strong> to <strong class="text-gray-900 font-semibold">{{ endIndex }}</strong> of <strong class="text-gray-900 font-semibold">{{ totalCount }}</strong> entries
+          </span>
+
+          <div class="flex items-center gap-2">
+            <span class="text-gray-500 font-medium">Rows per page:</span>
+            <select 
+              [(ngModel)]="pageSize" 
+              (ngModelChange)="onPageSizeChange($event)"
+              class="border border-gray-200 rounded-lg px-2.5 py-1 text-xs font-semibold text-gray-700 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+            >
+              <option *ngFor="let size of pageSizeOptions" [value]="size">{{ size }}</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Right: Pagination Controls -->
+        <div class="flex items-center gap-1">
+          <!-- Previous Button -->
+          <button 
+            type="button"
+            (click)="onPageChange(currentPage - 1)" 
+            [disabled]="currentPage === 1 || isLoading"
+            class="px-3 py-1.5 rounded-lg border border-gray-200 font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <i class="fas fa-chevron-left text-[10px]"></i>
+            <span>Previous</span>
+          </button>
+
+          <!-- Page Numbers -->
+          <ng-container *ngFor="let p of visiblePages">
+            <ng-container *ngIf="p === '...'">
+              <span class="px-2 py-1 text-gray-400 font-bold select-none">&hellip;</span>
+            </ng-container>
+            <ng-container *ngIf="p !== '...'">
+              <button 
+                type="button"
+                (click)="onPageChange(+p)"
+                [disabled]="isLoading"
+                class="min-w-[32px] h-8 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                [ngClass]="currentPage === p ? 'bg-emerald-600 text-white shadow-sm' : 'border border-gray-200 text-gray-700 hover:bg-slate-50'"
+              >
+                {{ p }}
+              </button>
+            </ng-container>
+          </ng-container>
+
+          <!-- Next Button -->
+          <button 
+            type="button"
+            (click)="onPageChange(currentPage + 1)" 
+            [disabled]="currentPage === totalPages || isLoading"
+            class="px-3 py-1.5 rounded-lg border border-gray-200 font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <span>Next</span>
+            <i class="fas fa-chevron-right text-[10px]"></i>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Details Modal -->
+<div *ngIf="selectedTransaction" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
+  <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden border border-gray-100 flex flex-col max-h-[90vh]">
+    
+    <!-- Modal Header -->
+    <div class="p-6 border-b border-gray-100 flex items-center justify-between bg-slate-50">
+      <div>
+        <div class="flex items-center gap-2">
+          <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2 font-mono">
+            <i class="fas fa-receipt text-gray-400"></i>
+            {{ selectedTransaction.transaction_number }}
+          </h3>
+          <span 
+            class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold border capitalize"
+            [ngClass]="getStatusBadgeClass(selectedTransaction.status)"
+          >
+            {{ formatStatus(selectedTransaction.status) }}
+          </span>
+        </div>
+        <p class="text-xs text-gray-400 mt-1">
+          {{ formatUtcToLocal(selectedTransaction.transaction_date || selectedTransaction.created_at) }} &bull; {{ selectedTransaction.store_name || selectedStore?.name || 'Main Store' }}
+        </p>
+      </div>
+
+      <button 
+        (click)="closeDetails()" 
+        class="text-gray-400 hover:text-gray-600 p-2 hover:bg-gray-100 rounded-lg transition-colors"
+      >
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <!-- Modal Body -->
+    <div class="p-6 space-y-5 text-sm text-gray-700 overflow-y-auto flex-grow">
+
+      <!-- Voided Note -->
+      <div *ngIf="selectedTransaction.status === 'voided'" class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-800 space-y-1">
+        <h4 class="font-bold text-xs uppercase tracking-wider text-red-700">Transaction Voided</h4>
+        <p class="text-xs">
+          Voided on {{ formatUtcToLocal(selectedTransaction.voided_at) }}
+        </p>
+        <p *ngIf="selectedTransaction.void_reason" class="text-xs italic">
+          Reason: "{{ selectedTransaction.void_reason }}"
+        </p>
+      </div>
+
+      <!-- Refunded Note / Banner -->
+      <div *ngIf="isRefunded(selectedTransaction)" class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-800 space-y-1">
+        <div class="flex items-center justify-between">
+          <h4 class="font-bold text-xs uppercase tracking-wider text-red-700 flex items-center gap-1.5">
+            <i class="fas fa-undo"></i>
+            <span>{{ isFullyRefunded(selectedTransaction) ? 'Transaction Fully Refunded' : 'Transaction Partially Refunded' }}</span>
+          </h4>
+          <span class="font-bold font-mono text-sm text-red-700">
+            -SAR {{ getTotalRefunded(selectedTransaction) | number:'1.2-2' }}
+          </span>
+        </div>
+        <p class="text-xs text-red-600" *ngIf="getReturnReference(selectedTransaction)">
+          Return Ref: <strong class="font-mono">{{ getReturnReference(selectedTransaction) }}</strong>
+        </p>
+        <p class="text-xs text-red-600 italic" *ngIf="getReturnNotes(selectedTransaction)">
+          Notes: "{{ getReturnNotes(selectedTransaction) }}"
+        </p>
+      </div>
+
+      <!-- Overview Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="p-4 bg-slate-50 rounded-xl border border-slate-100">
+          <span class="text-gray-400 text-xs font-bold uppercase tracking-wider block mb-1">Cashier</span>
+          <span class="font-bold text-gray-800 block">{{ selectedTransaction.cashier_name || selectedTransaction.cashier_code || 'Cashier' }}</span>
+          <span class="text-xs text-gray-400" *ngIf="selectedTransaction.session_number">{{ selectedTransaction.session_number }}</span>
+          <span class="text-xs text-gray-400" *ngIf="!selectedTransaction.session_number">Session #{{ selectedTransaction.cashier_session_id }}</span>
+        </div>
+
+        <div class="p-4 bg-slate-50 rounded-xl border border-slate-100">
+          <span class="text-gray-400 text-xs font-bold uppercase tracking-wider block mb-1">Terminal</span>
+          <span class="font-bold text-gray-800 block">{{ selectedTransaction.terminal_name || 'Terminal 01' }}</span>
+          <span class="text-xs text-gray-400 uppercase">Type: {{ selectedTransaction.transaction_type || 'retail' }}</span>
+        </div>
+
+        <div class="p-4 bg-slate-50 rounded-xl border border-slate-100">
+          <span class="text-gray-400 text-xs font-bold uppercase tracking-wider block mb-1">Customer</span>
+          <span class="font-bold text-gray-800 block">{{ selectedTransaction.customer_name || 'Walk-in Customer' }}</span>
+          <span class="text-xs text-gray-400">{{ selectedTransaction.customer_phone || '-' }}</span>
+        </div>
+      </div>
+
+      <!-- Purchased Items Table -->
+      <div class="space-y-2">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Purchased Line Items</h4>
+        <div class="border border-gray-150 rounded-xl overflow-hidden bg-white">
+          <table class="w-full text-xs">
+            <thead>
+              <tr class="bg-slate-50 text-gray-600 font-bold uppercase border-b border-gray-150">
+                <th class="p-3 text-left">Item Name</th>
+                <th class="p-3 text-center">Qty</th>
+                <th class="p-3 text-right">Price</th>
+                <th class="p-3 text-right">Discount</th>
+                <th class="p-3 text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+              <tr *ngFor="let line of selectedTransaction.lines" [class.bg-red-50]="isLineFullyRefunded(line, selectedTransaction)">
+                <td class="p-3">
+                  <div class="flex items-center flex-wrap gap-1.5">
+                    <span class="font-bold" [class.line-through]="isLineFullyRefunded(line, selectedTransaction)" [class.text-gray-500]="isLineFullyRefunded(line, selectedTransaction)" [class.text-gray-800]="!isLineFullyRefunded(line, selectedTransaction)">
+                      {{ line.product_name }}
+                    </span>
+                    <span *ngIf="isLineFullyRefunded(line, selectedTransaction)" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">
+                      REFUNDED
+                    </span>
+                    <span *ngIf="isLinePartiallyRefunded(line, selectedTransaction)" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-50 text-orange-800 border border-orange-200">
+                      PARTIALLY RETURNED
+                    </span>
+                  </div>
+                  <div class="text-[10px] text-gray-400 font-mono" *ngIf="line.product_sku">SKU: {{ line.product_sku }}</div>
+                  <div class="text-[10px] text-gray-400 font-mono" *ngIf="line.scanned_barcode">Barcode: {{ line.scanned_barcode }}</div>
+                </td>
+                <td class="p-3 text-center font-bold">
+                  <ng-container *ngIf="isLineFullyRefunded(line, selectedTransaction)">
+                    <span class="line-through text-gray-400 mr-1">{{ line.quantity }}</span>
+                    <span class="text-red-600 text-[10px] block">(Returned)</span>
+                  </ng-container>
+                  <ng-container *ngIf="isLinePartiallyRefunded(line, selectedTransaction)">
+                    <span class="text-gray-800">{{ getRemainingQty(line, selectedTransaction) }}</span>
+                    <span class="text-orange-700 text-[10px] block font-normal">({{ getReturnedQty(line, selectedTransaction) }} returned)</span>
+                  </ng-container>
+                  <ng-container *ngIf="!isLineFullyRefunded(line, selectedTransaction) && !isLinePartiallyRefunded(line, selectedTransaction)">
+                    <span class="text-gray-800">{{ line.quantity }}</span>
+                  </ng-container>
+                </td>
+                <td class="p-3 text-right font-mono text-gray-700">SAR {{ line.unit_price | number:'1.2-2' }}</td>
+                <td class="p-3 text-right font-mono text-amber-600">
+                  {{ line.discount_amount > 0 ? ('-SAR ' + (line.discount_amount | number:'1.2-2')) : '-' }}
+                </td>
+                <td class="p-3 text-right font-mono">
+                  <ng-container *ngIf="isLineFullyRefunded(line, selectedTransaction)">
+                    <span class="line-through text-gray-400 block">SAR {{ line.line_total | number:'1.2-2' }}</span>
+                    <span class="text-red-600 font-bold text-[10px]">-SAR {{ line.line_total | number:'1.2-2' }}</span>
+                  </ng-container>
+                  <ng-container *ngIf="isLinePartiallyRefunded(line, selectedTransaction)">
+                    <span class="font-bold text-gray-900 block">SAR {{ (line.line_total - (line.refund_amount || 0)) | number:'1.2-2' }}</span>
+                    <span class="text-red-600 text-[10px] font-medium block">(-SAR {{ (line.refund_amount || 0) | number:'1.2-2' }})</span>
+                  </ng-container>
+                  <ng-container *ngIf="!isLineFullyRefunded(line, selectedTransaction) && !isLinePartiallyRefunded(line, selectedTransaction)">
+                    <span class="font-bold text-gray-900">SAR {{ line.line_total | number:'1.2-2' }}</span>
+                  </ng-container>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Financial Summary -->
+      <div class="space-y-2">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Financial Breakdown</h4>
+        <div class="divide-y divide-gray-100 border border-gray-150 rounded-xl overflow-hidden bg-white">
+          <div class="flex justify-between p-3.5">
+            <span class="text-gray-600">Subtotal:</span>
+            <span class="font-mono font-semibold text-gray-950">SAR {{ selectedTransaction.subtotal | number:'1.2-2' }}</span>
+          </div>
+          <div class="flex justify-between p-3.5" *ngIf="selectedTransaction.discount_amount > 0">
+            <span class="text-gray-600">Discount:</span>
+            <span class="font-mono font-semibold text-amber-600">-SAR {{ selectedTransaction.discount_amount | number:'1.2-2' }}</span>
+          </div>
+          <div class="flex justify-between p-3.5">
+            <span class="text-gray-600">VAT Tax (15%):</span>
+            <span class="font-mono font-semibold text-gray-950">SAR {{ selectedTransaction.tax_amount | number:'1.2-2' }}</span>
+          </div>
+
+          <!-- Refund breakdown if refunded -->
+          <ng-container *ngIf="isRefunded(selectedTransaction)">
+            <div class="flex justify-between p-3.5 bg-slate-50/50">
+              <span class="text-gray-600 font-medium">Original Total:</span>
+              <span class="font-mono font-semibold line-through text-gray-400">SAR {{ selectedTransaction.total_amount | number:'1.2-2' }}</span>
+            </div>
+            <div class="flex justify-between p-3.5 bg-red-50/40">
+              <span class="text-red-700 font-bold flex items-center gap-1.5">
+                <i class="fas fa-undo text-xs"></i>
+                Total Refunded:
+              </span>
+              <span class="font-mono font-bold text-red-600 text-sm">-SAR {{ getTotalRefunded(selectedTransaction) | number:'1.2-2' }}</span>
+            </div>
+            <div class="flex justify-between p-3.5 bg-slate-50">
+              <span class="text-gray-800 font-bold">Net Total:</span>
+              <span class="font-mono font-bold text-base" [ngClass]="getNetTotal(selectedTransaction) > 0 ? 'text-emerald-600' : 'text-gray-800'">
+                SAR {{ getNetTotal(selectedTransaction) | number:'1.2-2' }}
+              </span>
+            </div>
+          </ng-container>
+
+          <!-- Normal completed / non-refunded transaction -->
+          <div class="flex justify-between p-3.5 bg-slate-50" *ngIf="!isRefunded(selectedTransaction)">
+            <span class="text-gray-800 font-bold">Total Amount:</span>
+            <span class="font-mono font-bold text-emerald-600 text-base">SAR {{ selectedTransaction.total_amount | number:'1.2-2' }}</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Modal Footer -->
+    <div class="p-6 border-t border-gray-100 bg-slate-50 flex items-center justify-between">
+      <button 
+        *ngIf="selectedTransaction.status !== 'voided' && !isRefunded(selectedTransaction)"
+        (click)="openVoidModal(selectedTransaction)"
+        class="btn-submit border border-red-200 text-red-600 hover:bg-red-50 bg-white"
+      >
+        <i class="fas fa-ban mr-2"></i>
+        <span>Void Transaction</span>
+      </button>
+      <div *ngIf="selectedTransaction.status === 'voided' || isRefunded(selectedTransaction)"></div>
+
+      <div class="flex items-center gap-3">
+        <button 
+          (click)="printReceipt(selectedTransaction)"
+          class="btn-submit border border-emerald-600 text-emerald-700 bg-white"
+        >
+          <i class="fas fa-print mr-2"></i>
+          <span>Print Receipt</span>
+        </button>
+
+        <button 
+          (click)="closeDetails()" 
+          class="btn-submit border border-gray-300 text-gray-700 bg-white"
+        >
+          <span>Close</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Void Modal -->
+<div *ngIf="voidingTransaction" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
+  <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-100">
+    
+    <div class="p-6 border-b border-gray-100 bg-slate-50 flex items-center justify-between">
+      <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+        <i class="fas fa-exclamation-triangle text-red-500"></i>
+        <span>Void Transaction</span>
+      </h3>
+      <button (click)="closeVoidModal()" class="text-gray-400 hover:text-gray-600">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <div class="p-6 space-y-4 text-sm text-gray-700">
+      <p class="text-xs text-gray-600">
+        Are you sure you want to void transaction <strong class="font-mono text-black">{{ voidingTransaction.transaction_number }}</strong> of amount <strong class="font-mono text-black">SAR {{ voidingTransaction.total_amount | number:'1.2-2' }}</strong>?
+      </p>
+
+      <div class="space-y-1.5">
+        <label class="block text-xs font-bold uppercase tracking-wider text-gray-500">Reason for Voiding:</label>
+        <select 
+          [(ngModel)]="voidReason" 
+          class="w-full border border-gray-200 rounded-lg p-2 text-xs text-gray-800 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-primary"
+        >
+          <option value="Customer Cancellation / Mind Change">Customer Cancellation / Mind Change</option>
+          <option value="Cashier Entry Error">Cashier Entry Error</option>
+          <option value="Defective / Damaged Product">Defective / Damaged Product</option>
+          <option value="Duplicate Transaction">Duplicate Transaction</option>
+          <option value="Other Reason">Other Reason</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="p-6 border-t border-gray-100 bg-slate-50 flex items-center justify-end gap-3">
+      <button 
+        (click)="closeVoidModal()" 
+        class="btn-submit border border-gray-300 text-gray-700 bg-white"
+        [disabled]="isVoiding"
+      >
+        <span>Cancel</span>
+      </button>
+
+      <button 
+        (click)="confirmVoid()" 
+        class="btn-submit border border-red-600 text-white bg-red-600 hover:bg-red-700"
+        [disabled]="isVoiding"
+      >
+        <i class="fas fa-spinner fa-spin mr-1" *ngIf="isVoiding"></i>
+        <span>Confirm Void</span>
+      </button>
+    </div>
+
+  </div>
+</div>

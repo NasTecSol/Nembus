@@ -1,0 +1,166 @@
+import { Component, Inject, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { CommonModule, DOCUMENT } from '@angular/common';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Subject } from 'rxjs';
+import { filter, takeUntil } from 'rxjs/operators';
+import { TranslateService } from '@ngx-translate/core';
+import { AuthService } from '../../core/services/auth.service';
+import { BofcLayoutService } from '../../core/services/bofc-layout.service';
+import { CashierSessionService } from '../../core/services/cashier-session.service';
+import { DeviceConfigService } from '../../core/services/device-config.service';
+import { MobileEngineService } from '../../core/services/mobile-engine.service';
+import { UiThemeService } from '../../core/services/ui-theme.service';
+import { PrinterErrorModalComponent } from '../../shared/printer-error-modal/printer-error-modal.component';
+import { MobileReauthModalComponent } from './components/mobile-reauth-modal/mobile-reauth-modal.component';
+import { MobileSyncDrawerComponent } from './components/mobile-sync-drawer/mobile-sync-drawer.component';
+
+export interface MobileNavItem {
+  id: 'retail' | 'restaurant' | 'kds' | 'stock' | 'more';
+  label: string;
+  route: string;
+  icon: 'retail' | 'restaurant' | 'kds' | 'stock' | 'more';
+  exact?: boolean;
+}
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [
+    CommonModule,
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    PrinterErrorModalComponent,
+    MobileReauthModalComponent,
+    MobileSyncDrawerComponent,
+  ],
+  templateUrl: './mobile-app.component.html',
+  styleUrls: ['./mobile-app.component.scss'],
+})
+export class MobileAppComponent implements OnInit, OnDestroy {
+  readonly navItems: readonly MobileNavItem[] = [
+    { id: 'retail', label: 'Retail', route: '/dashboard/pos', icon: 'retail' },
+    { id: 'restaurant', label: 'Restaurant', route: '/dashboard/restaurant-tables', icon: 'restaurant' },
+    { id: 'kds', label: 'KDS', route: '/dashboard/kitchen-orders', icon: 'kds' },
+    { id: 'stock', label: 'Stock', route: '/backoffice/inventory/counts/list', icon: 'stock' },
+    { id: 'more', label: 'More', route: '/dashboard', icon: 'more', exact: true },
+  ];
+
+  readonly railCollapsed = signal<boolean>(false);
+  readonly currentUrl = signal<string>('');
+  readonly showShellChrome = computed(() => {
+    const url = this.currentUrl();
+    if (!url) {
+      return false;
+    }
+    return !(
+      url.startsWith('/auth') ||
+      url.startsWith('/mobile/clone') ||
+      url.startsWith('/customer-display') ||
+      url.startsWith('/order-receipt') ||
+      url.startsWith('/public/')
+    );
+  });
+
+  readonly mobileEngine = inject(MobileEngineService);
+  readonly reauthModal = viewChild(MobileReauthModalComponent);
+  readonly isOnline = this.mobileEngine.isOnline;
+  readonly isEngineReady = this.mobileEngine.isReady;
+  readonly requiresOnlineReauth = this.mobileEngine.requiresOnlineReauth;
+  readonly offlineOnlyNotice = this.mobileEngine.offlineOnlyNotice;
+
+  private readonly destroy$ = new Subject<void>();
+
+  constructor(
+    private readonly router: Router,
+    private readonly deviceConfig: DeviceConfigService,
+    private readonly translateService: TranslateService,
+    private readonly authService: AuthService,
+    private readonly cashierSessionService: CashierSessionService,
+    private readonly uiTheme: UiThemeService,
+    private readonly bofcLayout: BofcLayoutService,
+    @Inject(DOCUMENT) private readonly document: Document
+  ) {
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntil(this.destroy$)
+      )
+      .subscribe((event) => {
+        const url = event.urlAfterRedirects || event.url || '';
+        this.currentUrl.set(url);
+
+        const isBackoffice = url.includes('/backoffice');
+        const root = this.document.documentElement;
+        root.classList.remove('pos-theme', 'bofc-theme');
+        root.classList.add(isBackoffice ? 'bofc-theme' : 'pos-theme');
+        root.setAttribute('data-app-mode', isBackoffice ? 'bofc' : 'mobile');
+        if (isBackoffice) {
+          this.bofcLayout.initDocumentClass();
+        }
+      });
+  }
+
+  async ngOnInit(): Promise<void> {
+    try {
+      await this.mobileEngine.initialize();
+      await this.deviceConfig.restore();
+      this.initPersistentLanguage();
+      this.uiTheme.applyFromNavigationStorage();
+      this.bofcLayout.initDocumentClass();
+
+      const currentPath = window.location.pathname;
+      if (this.authService.isLoggedIn()) {
+        if (currentPath === '/' || currentPath === '/auth/login' || currentPath === '') {
+          await this.router.navigate(['/dashboard/pos']);
+        }
+      } else {
+        this.authService.logout();
+        this.cashierSessionService.clearSession();
+        if (!currentPath.startsWith('/auth') && !currentPath.startsWith('/mobile/clone')) {
+          await this.router.navigate(['/auth/login']);
+        }
+      }
+    } catch (err) {
+      console.error('Error in MobileAppComponent initialization:', err);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  toggleRail(): void {
+    this.railCollapsed.update((collapsed) => !collapsed);
+  }
+
+  dismissOfflineNotice(): void {
+    this.mobileEngine.markOfflineOnlyNotice(null);
+  }
+
+  goToReauth(): void {
+    const modal = this.reauthModal();
+    if (modal) {
+      this.mobileEngine.markRequiresOnlineReauth(true);
+      modal.open();
+      return;
+    }
+    this.mobileEngine.markRequiresOnlineReauth(false);
+    void this.router.navigate(['/auth/login']);
+  }
+
+  async triggerHealthCheck(): Promise<void> {
+    await this.mobileEngine.ensureHealthy();
+  }
+
+  private initPersistentLanguage(): void {
+    const savedLang = (localStorage.getItem('app_language') as 'en' | 'ar') || 'en';
+    this.translateService.setDefaultLang('en');
+    this.translateService.use(savedLang);
+
+    const htmlTag = this.document.documentElement;
+    htmlTag.setAttribute('lang', savedLang);
+    htmlTag.setAttribute('dir', savedLang === 'ar' ? 'rtl' : 'ltr');
+  }
+}

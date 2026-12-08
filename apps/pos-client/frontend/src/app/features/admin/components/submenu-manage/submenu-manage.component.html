@@ -1,0 +1,457 @@
+<section>
+  <div class="container px-3 py-1">
+
+    <!-- HEADER — LIST VIEW -->
+    <div class="mb-4 flex items-center justify-between" *ngIf="currentView === 'list'">
+      <div>
+        <h2 class="text-2xl font-bold text-gray-800" translate>{{"SUBMENU MANAGEMENT" | translate}}</h2>
+        <p class="text-sm text-gray-500 mt-0.5" translate>{{"Configure navigation submenus, routes, and visibility." | translate}}</p>
+      </div>
+      <button (click)="openCreate()"
+        class="flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium transition hover:opacity-90 animate-fade-in"
+        style="background-color: var(--color-selectedobj);">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        {{'Add New Submenu' | translate}}
+      </button>
+    </div>
+
+    <!-- HEADER — ADD/EDIT VIEWS -->
+    <div class="mb-4 flex items-center justify-between" *ngIf="currentView !== 'list'">
+      <div>
+        <p class="text-xs text-gray-400 mb-0.5">{{'Submenu Management' | translate}} › {{ getBreadcrumb() | translate }}</p>
+        <h2 class="text-2xl font-bold text-gray-800">
+          <span *ngIf="currentView === 'add'">
+            {{ 'Add New Submenu' | translate }}
+          </span>
+          <span *ngIf="currentView === 'edit'">
+            {{ 'Edit Submenu' | translate }}: {{ editingSubmenu?.name }}
+          </span>
+        </h2>
+        <p class="text-sm text-gray-500 mt-0.5">{{'Manage hierarchy and permissions for system navigation' | translate}}</p>
+      </div>
+      <button (click)="backToList()"
+        class="flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+        </svg>
+        {{ 'Back to List' | translate }}
+      </button>
+    </div>
+
+    <!-- ═══════ LIST VIEW ═══════ -->
+    <ng-container *ngIf="currentView === 'list'">
+
+      <!-- Filters outside card -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mb-4">
+        <div class="relative flex-1">
+          <svg class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
+          </svg>
+          <input type="text" [(ngModel)]="searchQuery" (input)="applyFilters()"
+            [placeholder]="'Search submenus, codes, or paths...' | translate"
+            class="w-full pl-10 pr-4 py-2 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-opacity-50" />
+        </div>
+        <select [(ngModel)]="statusFilter" (change)="applyFilters()"
+          class="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white text-gray-600 focus:outline-none cursor-pointer">
+          <option value="all">{{'Status: All' | translate}}</option>
+          <option value="active">{{'Active' | translate}}</option>
+          <option value="inactive">{{'Inactive' | translate}}</option>
+        </select>
+        <button (click)="resetFilters()"
+          class="text-sm px-4 py-2 border border-gray-200 rounded-lg text-gray-600 hover:bg-gray-50 transition">
+          {{'Reset Filters' | translate}}
+        </button>
+      </div>
+
+      <!-- Content Card -->
+      <div class="dashboard-card custom-shadow border-white-light relative flex flex-col px-5 py-4 mb-6 bg-white rounded-xl">
+
+        <!-- Loading -->
+        <div *ngIf="isLoading" class="flex items-center justify-center py-16 text-gray-400">
+          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-300"></div>
+        </div>
+
+        <!-- Error -->
+        <div *ngIf="errorMsg && !isLoading" class="flex items-center gap-2 py-8 text-red-500 justify-center text-sm">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          {{ errorMsg }}
+        </div>
+
+        <!-- Table -->
+        <div class="overflow-x-auto" *ngIf="!isLoading && !errorMsg">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="border-b border-gray-100 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                <th class="pb-3 pl-2">{{'Name' | translate}}</th>
+                <th class="pb-3">{{'Code' | translate}}</th>
+                <th class="pb-3">{{'Parent Menu' | translate}}</th>
+                <th class="pb-3">{{'Route Path' | translate}}</th>
+                <th class="pb-3">{{'Order' | translate}}</th>
+                <th class="pb-3">{{'Status' | translate}}</th>
+                <th class="pb-3 pr-2 text-right">{{'Actions' | translate}}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-50">
+              <tr *ngIf="filteredSubmenus.length === 0">
+                <td colspan="7" class="py-12 text-center text-gray-400 text-sm">
+                  <svg class="h-10 w-10 mx-auto mb-2 text-gray-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 6h16M4 12h16M4 18h7" />
+                  </svg>
+                  {{'No submenus found.' | translate}}
+                </td>
+              </tr>
+
+              <tr *ngFor="let sub of filteredSubmenus" class="hover:bg-gray-50/70 transition">
+                <!-- Name -->
+                <td class="py-3.5 pl-2 font-medium text-gray-900">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0"
+                      style="background-color: color-mix(in srgb, var(--color-selectedobj) 15%, white);">
+                      <svg class="h-4 w-4" style="color: var(--color-selectedobj);" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" [attr.d]="getIconSvgPath(sub.icon || 'menu')" />
+                      </svg>
+                    </div>
+                    <span>{{ sub.name }}</span>
+                  </div>
+                </td>
+                <!-- Code -->
+                <td class="py-3.5 text-gray-500 font-mono text-xs">{{ sub.code }}</td>
+                <!-- Parent Menu -->
+                <td class="py-3.5 text-gray-600 font-medium">{{ getParentMenuName(sub.menu_id) }}</td>
+
+                <!-- Route Path -->
+                <td class="py-3.5 text-sm" style="color: var(--color-selectedobj);">{{ sub.route_path }}</td>
+                <!-- Display Order -->
+                <td class="py-3.5">
+                  <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-gray-100 text-xs font-semibold text-gray-600">
+                    {{ sub.display_order }}
+                  </span>
+                </td>
+                <!-- Status -->
+                <td class="py-3.5">
+                  <span *ngIf="sub.is_active"
+                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border"
+                    style="color: var(--color-selectedobj); background-color: color-mix(in srgb, var(--color-selectedobj) 10%, white); border-color: color-mix(in srgb, var(--color-selectedobj) 30%, white);">
+                    <span class="w-1.5 h-1.5 rounded-full" style="background-color: var(--color-selectedobj);"></span>{{ 'Active' | translate }}
+                  </span>
+                  <span *ngIf="!sub.is_active"
+                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500 border border-gray-200">
+                    <span class="w-1.5 h-1.5 rounded-full bg-gray-400"></span>{{ 'Inactive' | translate }}
+                  </span>
+                </td>
+                <!-- Actions -->
+                <td class="py-3.5 pr-2 text-right">
+                  <div class="flex items-center justify-end gap-2">
+                    <button (click)="openEdit(sub)" title="{{ 'Edit Submenu' | translate }}"
+                      class="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition">
+                      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                    </button>
+                    <button (click)="deleteSubmenu(sub)" title="{{ 'Delete Submenu' | translate }}"
+                      class="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded transition">
+                      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </ng-container>
+
+    <!-- ═══════ ADD/EDIT SUBMENU FORM ═══════ -->
+    <ng-container *ngIf="currentView === 'add' || currentView === 'edit'">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Left col -->
+        <div class="lg:col-span-2 space-y-5">
+
+          <!-- General Information -->
+          <div class="dashboard-card custom-shadow border-white-light px-5 py-5 bg-white rounded-xl">
+            <div class="flex items-center gap-2 mb-5">
+              <div class="w-6 h-6 rounded-md flex items-center justify-center"
+                style="background-color: color-mix(in srgb, var(--color-selectedobj) 15%, white);">
+                <svg class="h-3.5 w-3.5" style="color: var(--color-selectedobj);" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <h3 class="font-semibold text-gray-800">{{'General Information' | translate}}</h3>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 mb-4">
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1.5">{{'Submenu Name' | translate}} <span class="text-red-400">*</span></label>
+                <input type="text" [(ngModel)]="form.name"
+                  placeholder="{{ 'Submenu Name Placeholder' | translate }}"
+                  class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-opacity-50 bg-white" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1.5">{{'Unique Code' | translate}} <span class="text-red-400">*</span></label>
+                <input type="text" [(ngModel)]="form.code" [disabled]="currentView === 'edit'"
+                  placeholder="e.g. USER_MANAGEMENT"
+                  class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-opacity-50 bg-white font-mono disabled:bg-gray-50 disabled:text-gray-400" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 mb-4">
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1.5">{{'Parent Menu' | translate}} <span class="text-red-400">*</span></label>
+                <select [(ngModel)]="form.menu_id" [disabled]="currentView === 'edit'"
+                  (ngModelChange)="onParentMenuChange($event)"
+                  class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-opacity-50 bg-white text-gray-700 cursor-pointer disabled:bg-gray-50 disabled:text-gray-400">
+                  <option [ngValue]="null">
+                    {{ 'Select Parent Menu' | translate }}
+                  </option>
+                  <option *ngFor="let menu of parentMenus" [ngValue]="menu.id">
+                    {{ menu.name }}
+                  </option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1.5">{{'Route Path' | translate}} <span class="text-red-400">*</span></label>
+                <input type="text" [(ngModel)]="form.route_path"
+                  placeholder="e.g. /users"
+                  class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-opacity-50 bg-white font-mono" />
+              </div>
+            </div>
+
+            <div class="mb-4">
+              <label class="block text-xs font-medium text-gray-600 mb-1.5">{{'Display Order' | translate}}</label>
+              <input type="number" [(ngModel)]="form.display_order" min="1"
+                  class="w-40 px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-opacity-50 bg-white" />
+            </div>
+          </div>
+
+          <!-- Icon Selection -->
+          <div class="dashboard-card custom-shadow border-white-light px-5 py-5 bg-white rounded-xl">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-2">
+                <div class="w-6 h-6 rounded-md flex items-center justify-center bg-purple-50">
+                  <svg class="h-3.5 w-3.5 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+                  </svg>
+                </div>
+                <h3 class="font-semibold text-gray-800">{{ 'Visual Representation' | translate }}</h3>
+              </div>
+              <input type="text" [(ngModel)]="iconSearch" placeholder="{{ 'Filter icons...' | translate }}"
+                class="pl-3 pr-3 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none bg-gray-50 w-36" />
+            </div>
+            <div class="grid grid-cols-8 gap-2 max-h-40 overflow-y-auto pr-1">
+              <button type="button" *ngFor="let icoKey of filteredIconKeys()" (click)="form.icon = icoKey" [title]="icoKey"
+                class="w-10 h-10 rounded-lg border-2 flex items-center justify-center transition hover:scale-105"
+                [style.border-color]="form.icon === icoKey ? 'var(--color-selectedobj)' : '#E5E7EB'"
+                [style.background-color]="form.icon === icoKey ? 'color-mix(in srgb, var(--color-selectedobj) 10%, white)' : 'white'">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                  [style.color]="form.icon === icoKey ? 'var(--color-selectedobj)' : '#9CA3AF'">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" [attr.d]="getIconSvgPath(icoKey)" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Permission Mapping Card -->
+          <div class="dashboard-card custom-shadow border-white-light px-5 py-5 bg-white rounded-xl">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-2">
+                <div class="w-6 h-6 rounded-md flex items-center justify-center bg-red-50">
+                  <svg class="h-3.5 w-3.5 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                  </svg>
+                </div>
+                <h3 class="font-semibold text-gray-800">{{'Permission Mapping' | translate}}</h3>
+              </div>
+              <div class="flex items-center gap-3">
+                <span *ngIf="form.selectedPermissionIds.length > 0"
+                  class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-white"
+                  style="background-color: var(--color-selectedobj);">
+                  {{ form.selectedPermissionIds.length }} {{'selected' | translate}}
+                </span>
+                <button type="button" (click)="selectAllPermissions()" class="text-xs font-medium hover:underline" style="color: var(--color-selectedobj);">
+                  {{'Select All' | translate}}
+                </button>
+                <button type="button" (click)="clearAllPermissions()" class="text-xs font-medium text-gray-400 hover:text-gray-600 hover:underline">
+                  {{'Clear' | translate}}
+                </button>
+              </div>
+            </div>
+
+            <!-- Search -->
+            <div class="relative mb-4">
+              <svg class="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input type="text" [(ngModel)]="permissionSearch" (input)="applyPermissionFilter()"
+                placeholder="{{ 'Search system permissions...' | translate }}"
+                class="w-full pl-9 pr-3 py-2 text-xs border border-gray-200 rounded-lg focus:outline-none bg-gray-50" />
+            </div>
+
+            <!-- Count row -->
+            <div class="flex items-center justify-between mb-3 text-xs text-gray-400">
+              <span>
+                {{ filteredPermissions.length }} {{'permissions available' | translate}}
+              </span>
+            </div>
+
+            <!-- Loading -->
+            <div *ngIf="permissionsLoading" class="flex items-center justify-center py-8 text-gray-400 text-xs gap-2">
+              <div class="animate-spin h-4 w-4 rounded-full border-2 border-gray-300 border-t-transparent"></div>
+              {{'Loading permissions...' | translate}}
+            </div>
+
+            <!-- Error -->
+            <div *ngIf="permissionsError && !permissionsLoading" class="flex items-center gap-2 py-4 text-red-500 text-xs justify-center">
+              <svg class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              {{ permissionsError }}
+            </div>
+
+            <!-- Empty -->
+            <div *ngIf="!permissionsLoading && !permissionsError && filteredPermissions.length === 0" class="py-6 text-center text-xs text-gray-400">
+              {{'No permissions match' | translate}} "{{ permissionSearch }}"
+            </div>
+
+            <!-- Permission Grid -->
+            <div *ngIf="!permissionsLoading && !permissionsError && filteredPermissions.length > 0"
+              class="grid grid-cols-2 gap-x-4 gap-y-1 max-h-56 overflow-y-auto pr-1">
+              <label *ngFor="let perm of filteredPermissions"
+                class="flex items-start gap-3 px-2 py-2 rounded-lg cursor-pointer transition-colors hover:bg-gray-50"
+                [style.background-color]="isPermissionSelected(perm.id) ? 'color-mix(in srgb, var(--color-selectedobj) 6%, white)' : ''">
+                <input type="checkbox" [checked]="isPermissionSelected(perm.id)" (change)="togglePermission(perm.id)"
+                  class="mt-0.5 w-4 h-4 rounded cursor-pointer flex-shrink-0" [style.accent-color]="'var(--color-selectedobj)'" />
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-gray-700 leading-tight">{{ perm.name }}</p>
+                  <p class="text-xs text-gray-400 font-mono truncate mt-0.5">{{ perm.code }}</p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Right col -->
+        <div class="space-y-5">
+
+          <!-- Submenu Behavior -->
+          <div class="dashboard-card custom-shadow border-white-light px-5 py-5 bg-white rounded-xl">
+            <div class="flex items-center gap-2 mb-5">
+              <div class="w-6 h-6 rounded-md flex items-center justify-center bg-amber-50">
+                <svg class="h-3.5 w-3.5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                </svg>
+              </div>
+              <h3 class="font-semibold text-gray-800">{{'Submenu Behavior' | translate}}</h3>
+            </div>
+            <div class="space-y-5">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-sm font-medium text-gray-700">{{'Active Status' | translate}}</p>
+                  <p class="text-xs text-gray-400">{{'Enable or disable this entry' | translate}}</p>
+                </div>
+                <button (click)="form.is_active = !form.is_active"
+                  class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none"
+                  [style.background-color]="form.is_active ? 'var(--color-selectedobj)' : '#D1D5DB'">
+                  <span class="inline-block h-4 w-4 rounded-full bg-white shadow transition-transform"
+                    [class.translate-x-6]="form.is_active"
+                    [class.translate-x-1]="!form.is_active"></span>
+                </button>
+              </div>
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-sm font-medium text-gray-700">{{ 'Show in Sidebar' | translate }}</p>
+                  <p class="text-xs text-gray-400">{{ 'Visible in main navigation' | translate }}</p>
+                </div>
+                <button (click)="form.show_in_sidebar = !form.show_in_sidebar"
+                  class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none"
+                  [style.background-color]="form.show_in_sidebar ? 'var(--color-selectedobj)' : '#D1D5DB'">
+                  <span class="inline-block h-4 w-4 rounded-full bg-white shadow transition-transform"
+                    [class.translate-x-6]="form.show_in_sidebar"
+                    [class.translate-x-1]="!form.show_in_sidebar"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sidebar Preview -->
+          <div class="dashboard-card custom-shadow border-white-light px-5 py-5 bg-white rounded-xl">
+            <div class="flex items-center gap-2 mb-4">
+              <div class="w-6 h-6 rounded-md flex items-center justify-center bg-blue-50">
+                <svg class="h-3.5 w-3.5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7" />
+                </svg>
+              </div>
+              <h3 class="font-semibold text-gray-800">{{'Sidebar Preview' | translate}}</h3>
+            </div>
+            <div class="bg-gray-50 rounded-xl p-3 text-xs space-y-1">
+              <div class="flex items-center gap-2 px-2 py-1.5 text-gray-500">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+                <span>{{'Dashboard' | translate}}</span>
+              </div>
+              <div class="flex items-center gap-2 px-2 py-1.5 text-gray-500">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                </svg>
+                <span>{{ form.menu_id ? getParentMenuName(form.menu_id) : ('Parent Menu' | translate) }}</span>
+                <svg class="ml-auto h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                </svg>
+              </div>
+              <div class="ml-4 border-l-2 pl-3 space-y-1" style="border-color: var(--color-selectedobj);">
+                <div class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-white text-xs font-medium"
+                  style="background-color: var(--color-selectedobj);">
+                  <svg class="h-3.5 w-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" [attr.d]="getIconSvgPath(form.icon || 'menu')" />
+                  </svg>
+                  <span class="truncate">{{ form.name || ('New Submenu' | translate) }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Feedback notifications -->
+      <div *ngIf="saveError" class="mt-5 flex items-center gap-2 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600">
+        <svg class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        {{ saveError }}
+      </div>
+      <div *ngIf="saveSuccess" class="mt-5 flex items-center gap-2 px-4 py-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-600">
+        <svg class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        {{ 'Submenu saved successfully! Redirecting...' | translate }}
+      </div>
+
+      <!-- Footer Buttons -->
+      <div class="flex items-center justify-end gap-3 mt-6 pt-4 border-t border-gray-100">
+        <button (click)="backToList()" [disabled]="isSaving"
+          class="px-5 py-2 text-sm border border-gray-200 rounded-lg text-gray-600 hover:bg-gray-50 transition disabled:opacity-50">
+          {{'Discard Changes' | translate}}
+        </button>
+        <button (click)="saveSubmenu()" [disabled]="isSaving"
+          class="flex items-center gap-2 px-5 py-2 text-sm text-white rounded-lg hover:opacity-90 transition disabled:opacity-60 disabled:cursor-not-allowed"
+          style="background-color: var(--color-selectedobj);">
+          <svg *ngIf="isSaving" class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+          </svg>
+          {{ isSaving ? ('Saving...' | translate) : ('Save Changes' | translate) }}
+        </button>
+      </div>
+    </ng-container>
+
+  </div>
+</section>

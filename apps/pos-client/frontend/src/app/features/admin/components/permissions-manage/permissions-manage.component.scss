@@ -1,0 +1,46 @@
+/* Modal Animation and Layout styles */
+.fixed {
+  transition: opacity 0.25s ease-out;
+}
+
+.animate-in {
+  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Custom select dropdown styling */
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%236B7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right 0.5rem center;
+  background-repeat: no-repeat;
+  background-size: 1.25em 1.25em;
+  padding-right: 2rem;
+}
+
+/* RTL (Arabic) Support: Adjust dropdown arrow placement */
+:host-context([dir="rtl"]) select {
+  background-position: left 0.5rem center;
+  padding-left: 2rem;
+  padding-right: 0.75rem;
+}
+
+:host-context([dir="rtl"]) .pl-9 {
+  padding-right: 2.25rem;
+  padding-left: 0.75rem;
+}
+
+:host-context([dir="rtl"]) .absolute.left-3 {
+  right: 0.75rem;
+  left: auto;
+}

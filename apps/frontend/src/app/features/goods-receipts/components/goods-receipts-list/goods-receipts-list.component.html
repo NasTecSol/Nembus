@@ -1,0 +1,798 @@
+<div class="grn-page-container animate-fade-in">
+  <div *ngIf="referencedGrnId" class="mb-4 flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
+    <span class="text-sm font-semibold">{{ selectedGrn?.grn_number || ('GRN #' + referencedGrnId) }}</span>
+    <button type="button" (click)="showAllGoodsReceipts()" class="text-sm font-semibold text-primary">{{ 'GOODS_RECEIPT.SHOW_ALL_RECEIPTS' | translate }}</button>
+  </div>
+
+  <!-- ═══ BREADCRUMB & HEADER SECTION ═════════════════════════════════════ -->
+  <header class="grn-header-section">
+    <div class="grn-header-left">
+      <nav class="grn-breadcrumb">
+        <span>{{ 'GOODS_RECEIPT.BREADCRUMB_INVENTORY' | translate }}</span>
+        <i class="fa fa-chevron-right text-[10px] text-slate-300"></i>
+        <span>{{ 'GOODS_RECEIPT.BREADCRUMB_LOGISTICS' | translate }}</span>
+        <i class="fa fa-chevron-right text-[10px] text-slate-300"></i>
+        <span class="text-slate-700 font-semibold">{{ 'GOODS_RECEIPT.BREADCRUMB_GRN' | translate }}</span>
+      </nav>
+      
+      <div class="grn-title-row">
+        <h1 class="grn-page-title">{{ 'GOODS_RECEIPT.PAGE_TITLE' | translate }}</h1>
+        <span class="grn-live-badge">
+          <span class="grn-live-dot"></span>
+          {{ 'GOODS_RECEIPT.LIVE_DOCK_BADGE' | translate }}
+        </span>
+      </div>
+
+      <p class="grn-page-subtitle">
+        {{ 'GOODS_RECEIPT.LIST_SUBTITLE' | translate }}
+      </p>
+    </div>
+
+    <!-- Header Action Buttons -->
+    <div class="grn-header-actions">
+      <button type="button" class="grn-btn-secondary" (click)="exportRecords()">
+        <i class="fa fa-download"></i>
+        <span>{{ 'GOODS_RECEIPT.EXPORT_RECORDS' | translate }}</span>
+      </button>
+
+      <button type="button" class="grn-btn-secondary" (click)="barcodeIntake()">
+        <i class="fa fa-barcode"></i>
+        <span>{{ 'GOODS_RECEIPT.BARCODE_INTAKE' | translate }}</span>
+      </button>
+
+      <button type="button" class="grn-btn-primary" (click)="navigateToCreate()">
+        <i class="fa fa-plus"></i>
+        <span>{{ 'GOODS_RECEIPT.NEW_RECEIPT' | translate }}</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ═══ KPI SUMMARY CARDS GRID ══════════════════════════════════════════ -->
+  <section class="grn-kpi-grid">
+    
+    <!-- Card 1: Total Inward GRNs -->
+    <div class="grn-kpi-card">
+      <div class="grn-kpi-header">
+        <span class="grn-kpi-label">{{ 'GOODS_RECEIPT.TOTAL_INWARD_GRNS' | translate }}</span>
+        <div class="grn-kpi-icon-wrap bg-slate-100 text-slate-700">
+          <i class="fa fa-box-archive"></i>
+        </div>
+      </div>
+      <div class="grn-kpi-body">
+        <div class="grn-kpi-val-row">
+          <span class="grn-kpi-val">{{ allCount }}</span>
+          <span class="grn-kpi-period">{{ 'GOODS_RECEIPT.THIS_MONTH' | translate }}</span>
+        </div>
+        <div class="grn-kpi-footer">
+          <span class="grn-trend-pill-up">
+            <i class="fa fa-arrow-trend-up"></i> +12.4%
+          </span>
+          <span class="grn-kpi-subtext">{{ 'GOODS_RECEIPT.VS_PREV_30D' | translate }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 2: Pending Inspection -->
+    <div class="grn-kpi-card">
+      <div class="grn-kpi-header">
+        <span class="grn-kpi-label">{{ 'GOODS_RECEIPT.PENDING_INSPECTION' | translate }}</span>
+        <div class="grn-kpi-icon-wrap bg-amber-50 text-amber-600">
+          <i class="fa fa-shield-halved"></i>
+        </div>
+      </div>
+      <div class="grn-kpi-body">
+        <div class="grn-kpi-val-row">
+          <span class="grn-kpi-val text-amber-700">{{ pendingInspectionCount }}</span>
+          <span class="grn-kpi-period">{{ 'GOODS_RECEIPT.GRNS_QUEUED' | translate }}</span>
+        </div>
+        <div class="grn-kpi-footer">
+          <span class="grn-warning-dot"></span>
+          <span class="grn-kpi-highlight-amber">34,820 SAR</span>
+          <span class="grn-kpi-subtext">{{ 'GOODS_RECEIPT.CRITICAL_BATCHES' | translate }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 3: QC Rejected Lines -->
+    <div class="grn-kpi-card">
+      <div class="grn-kpi-header">
+        <span class="grn-kpi-label">{{ 'GOODS_RECEIPT.QC_REJECTED_LINES' | translate }}</span>
+        <div class="grn-kpi-icon-wrap bg-red-50 text-red-600">
+          <i class="fa fa-triangle-exclamation"></i>
+        </div>
+      </div>
+      <div class="grn-kpi-body">
+        <div class="grn-kpi-val-row">
+          <span class="grn-kpi-val text-red-600">{{ qcRejectedLinesCount }}</span>
+          <span class="grn-kpi-period">{{ 'GOODS_RECEIPT.LINE_ITEMS' | translate }}</span>
+        </div>
+        <div class="grn-kpi-footer">
+          <span class="grn-kpi-danger-text">1.42% <span class="font-normal text-slate-500">{{ 'GOODS_RECEIPT.REJECTION_RATE' | translate }}</span></span>
+          <span class="grn-pipe-divider"></span>
+          <span class="grn-kpi-subtext">{{ 'GOODS_RECEIPT.VENDOR_SLA' | translate }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 4: Put-away Ready -->
+    <div class="grn-kpi-card">
+      <div class="grn-kpi-header">
+        <span class="grn-kpi-label">{{ 'GOODS_RECEIPT.PUTAWAY_READY' | translate }}</span>
+        <div class="grn-kpi-icon-wrap bg-purple-50 text-purple-600">
+          <i class="fa fa-truck-ramp-box"></i>
+        </div>
+      </div>
+      <div class="grn-kpi-body">
+        <div class="grn-kpi-val-row">
+          <span class="grn-kpi-val text-purple-700">{{ putAwayReadyCount }}</span>
+          <span class="grn-kpi-period">{{ 'GOODS_RECEIPT.GRNS_CLEARED' | translate }}</span>
+        </div>
+        <div class="grn-kpi-footer">
+          <span class="grn-badge-time">
+            <i class="fa fa-clock mr-1"></i> {{ 'GOODS_RECEIPT.AVG_TIME' | translate }}
+          </span>
+          <span class="grn-kpi-subtext">{{ 'GOODS_RECEIPT.DOCK_TO_BIN' | translate }}</span>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ═══ TABS & DOCK SYNC ROW ════════════════════════════════════════════ -->
+  <section class="grn-tabs-bar-section">
+    <div class="grn-tabs-list">
+      <button
+        type="button"
+        class="grn-tab-btn"
+        [class.active]="activeTab === 'all'"
+        (click)="setTab('all')">
+        <span>{{ 'GOODS_RECEIPT.ALL_RECEIPTS' | translate }}</span>
+        <span class="grn-tab-count">{{ allCount }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="grn-tab-btn"
+        [class.active]="activeTab === 'posted'"
+        (click)="setTab('posted')">
+        <span>{{ 'GOODS_RECEIPT.POSTED' | translate }}</span>
+        <span class="grn-tab-count">{{ postedCount }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="grn-tab-btn"
+        [class.active]="activeTab === 'receiving'"
+        (click)="setTab('receiving')">
+        <span>{{ 'GOODS_RECEIPT.IN_RECEIVING' | translate }}</span>
+        <span class="grn-tab-count">{{ inReceivingCount }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="grn-tab-btn"
+        [class.active]="activeTab === 'inspection'"
+        (click)="setTab('inspection')">
+        <span>{{ 'GOODS_RECEIPT.PENDING_INSPECTION' | translate }}</span>
+        <span class="grn-tab-count grn-tab-count-amber">{{ pendingInspectionCount }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="grn-tab-btn"
+        [class.active]="activeTab === 'draft'"
+        (click)="setTab('draft')">
+        <span>{{ 'GOODS_RECEIPT.DRAFT' | translate }}</span>
+        <span class="grn-tab-count">{{ draftCount }}</span>
+      </button>
+    </div>
+
+    <!-- Live Dock Sync Status -->
+    <div class="grn-dock-sync-status">
+      <span class="grn-dock-sync-label">{{ 'GOODS_RECEIPT.LIVE_DOCK_SYNC' | translate }}</span>
+      <span class="grn-dock-sync-tag">
+        <span class="grn-pulse-dot"></span>
+        {{ 'GOODS_RECEIPT.DOCK_UNLOADING_STATUS' | translate }}
+      </span>
+    </div>
+  </section>
+
+  <!-- ═══ SEARCH & FILTER CONTROLS BAR ════════════════════════════════════ -->
+  <section class="grn-filter-row">
+    
+    <!-- Search Input -->
+    <div class="grn-search-input-wrap">
+      <i class="fa fa-search grn-search-icon"></i>
+      <input
+        type="text"
+        [(ngModel)]="searchTerm"
+        (ngModelChange)="onSearchInput()"
+        (keyup.enter)="onSearchEnter()"
+        [placeholder]="'GOODS_RECEIPT.SEARCH_PLACEHOLDER' | translate"
+        class="grn-search-input"
+      />
+      @if (searchTerm) {
+        <button type="button" class="grn-search-clear" (click)="clearSearch()">
+          <i class="fa fa-circle-xmark"></i>
+        </button>
+      }
+    </div>
+
+    <!-- Store Selector Dropdown -->
+    <div class="grn-filter-select-wrap">
+      <i class="fa fa-warehouse grn-filter-icon"></i>
+      <select
+        [(ngModel)]="selectedStoreFilter"
+        (ngModelChange)="loadGoodsReceipts(1)"
+        class="grn-filter-select">
+        <option value="all">All</option>
+        @for (store of storesList; track store.id) {
+          <option [value]="store.id">{{ store.name || store.store_name }}</option>
+        }
+      </select>
+      <i class="fa fa-chevron-down grn-select-arrow"></i>
+    </div>
+
+    <!-- Supplier Dropdown -->
+    <div class="grn-filter-select-wrap">
+      <i class="fa fa-building grn-filter-icon"></i>
+      <select
+        [(ngModel)]="selectedSupplierFilter"
+        (ngModelChange)="applyFilters(true)"
+        class="grn-filter-select">
+        <option value="all">{{ 'GOODS_RECEIPT.ALL_SUPPLIERS' | translate }}</option>
+        @for (supp of suppliersList; track supp.id) {
+          <option [value]="supp.id">{{ supp.name || supp.partner_name || supp.company_name }}</option>
+        }
+      </select>
+      <i class="fa fa-chevron-down grn-select-arrow"></i>
+    </div>
+
+    <!-- Date Range Picker (from_date & to_date) -->
+    <div class="grn-filter-date-group">
+      <i class="fa fa-calendar-days grn-filter-icon"></i>
+      <div class="grn-date-field-wrap">
+        <span class="grn-date-label">From</span>
+        <input
+          type="date"
+          [(ngModel)]="fromDate"
+          (change)="onDateFilterChange()"
+          title="From date (YYYY-MM-DD)"
+          class="grn-date-input"
+        />
+      </div>
+      <span class="grn-date-separator">&rarr;</span>
+      <div class="grn-date-field-wrap">
+        <span class="grn-date-label">To</span>
+        <input
+          type="date"
+          [(ngModel)]="toDate"
+          (change)="onDateFilterChange()"
+          title="To date (YYYY-MM-DD)"
+          class="grn-date-input"
+        />
+      </div>
+      @if (fromDate || toDate) {
+        <button type="button" class="grn-date-clear-btn" (click)="clearDateFilter()" title="Clear date filter">
+          <i class="fa fa-circle-xmark"></i>
+        </button>
+      }
+    </div>
+
+    <!-- Filter Toggle Button -->
+    <button type="button" class="grn-filter-btn" [title]="'GOODS_RECEIPT.ADVANCED_FILTERS' | translate">
+      <i class="fa fa-sliders"></i>
+    </button>
+
+  </section>
+
+  <!-- ═══ MAIN CONTENT: SPLIT VIEW LAYOUT (REGISTER + INSPECT SHEET) ═════ -->
+  <div class="grn-layout-container" [class.drawer-open]="isDrawerOpen && selectedGrn">
+
+    <!-- LEFT COLUMN: Receipts Register Table Card -->
+    <div class="grn-table-card">
+      
+      <!-- Table Top Header -->
+      <div class="grn-table-header">
+        <div class="grn-table-title-wrap">
+          <h2 class="grn-table-title">{{ 'GOODS_RECEIPT.RECEIPTS_REGISTER' | translate }}</h2>
+          <span class="grn-table-sort-note">{{ 'GOODS_RECEIPT.SORTED_BY_DATE' | translate }}</span>
+        </div>
+
+        <div class="grn-table-actions">
+          <label class="grn-dense-toggle">
+            <span class="grn-dense-label">{{ 'GOODS_RECEIPT.DENSE_VIEW' | translate }}</span>
+            <input type="checkbox" [checked]="isDenseView" (change)="toggleDenseView()" class="sr-only" />
+            <div class="grn-toggle-track" [class.active]="isDenseView">
+              <div class="grn-toggle-thumb"></div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Register Table -->
+      <div class="grn-table-wrapper" [class.dense]="isDenseView">
+        <table class="grn-register-table">
+          <thead>
+            <tr>
+              <th class="th-checkbox">
+                <input
+                  type="checkbox"
+                  (change)="toggleSelectAll($event)"
+                  [checked]="selectedIds.size > 0 && selectedIds.size === paginatedReceipts.length"
+                  class="grn-checkbox"
+                />
+              </th>
+              <th>{{ 'GOODS_RECEIPT.TH_GRN_NUMBER' | translate }}</th>
+              <th>{{ 'GOODS_RECEIPT.TH_PO_REFERENCE' | translate }}</th>
+              <th>{{ 'GOODS_RECEIPT.TH_SUPPLIER' | translate }}</th>
+              <th>{{ 'GOODS_RECEIPT.TH_DELIVERY_NOTE' | translate }}</th>
+              <th>{{ 'GOODS_RECEIPT.TH_ITEMS_UNITS' | translate }}</th>
+              <th>{{ 'GOODS_RECEIPT.TH_RECEIPT_DATE_BY' | translate }}</th>
+              <th>{{ 'GOODS_RECEIPT.TH_STATUS' | translate }}</th>
+              <th class="text-right">{{ 'GOODS_RECEIPT.TH_ACTIONS' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (isLoading) {
+              <tr>
+                <td colspan="9" class="py-16 text-center text-slate-500">
+                  <i class="fa fa-spinner fa-spin text-3xl mb-2 text-primary"></i>
+                  <p class="text-xs font-semibold">{{ 'COMMON.LOADING' | translate }}</p>
+                </td>
+              </tr>
+            } @else {
+              @for (grn of paginatedReceipts; track grn.id) {
+                <tr
+                  [class.row-selected]="isRowSelected(grn.id)"
+                  (click)="selectGrn(grn)"
+                  class="grn-table-row">
+                  
+                  <!-- Checkbox -->
+                  <td class="td-checkbox" (click)="$event.stopPropagation()">
+                    <input
+                      type="checkbox"
+                      [checked]="isRowSelected(grn.id)"
+                      (change)="toggleSelectRow(grn.id, $event)"
+                      class="grn-checkbox"
+                    />
+                  </td>
+
+                  <!-- GRN Number -->
+                  <td>
+                    <div class="grn-number-cell">
+                      <span class="grn-number-link">
+                        {{ grn.grn_number }}
+                        <i class="fa fa-arrow-up-right-from-square grn-link-icon"></i>
+                      </span>
+                      @if (grn.location_badge && grn.location_badge !== '—') {
+                        <span class="grn-location-subtext">{{ grn.location_badge }}</span>
+                      }
+                    </div>
+                  </td>
+
+                  <!-- PO Reference -->
+                  <td>
+                    @if (grn.is_direct) {
+                      <span class="grn-po-direct-badge">{{ 'GOODS_RECEIPT.DIRECT_NO_PO' | translate }}</span>
+                    } @else if (grn.po_number) {
+                      <span class="grn-po-ref-text">{{ grn.po_number }}</span>
+                    } @else {
+                      <span class="text-slate-400 text-xs italic">—</span>
+                    }
+                  </td>
+
+                  <!-- Supplier -->
+                  <td>
+                    <div class="grn-supplier-cell">
+                      <strong class="grn-supplier-name">{{ grn.supplier_name || '—' }}</strong>
+                      @if (grn.supplier_code && grn.supplier_code !== '—') {
+                        <span class="grn-supplier-code">{{ grn.supplier_code }}</span>
+                      }
+                    </div>
+                  </td>
+
+                  <!-- Delivery Note -->
+                  <td>
+                    @if (grn.delivery_note_number && grn.delivery_note_number !== '—') {
+                      <span class="grn-dn-text">{{ grn.delivery_note_number }}</span>
+                    } @else {
+                      <span class="text-slate-400 text-xs italic">—</span>
+                    }
+                  </td>
+
+                  <!-- Items & Units -->
+                  <td>
+                    <div class="grn-items-cell">
+                      <strong class="grn-skus-count">{{ grn.sku_count }} {{ 'GOODS_RECEIPT.SKUS' | translate }}</strong>
+                      <span class="grn-units-sub">
+                        {{ grn.total_received_qty | number }} {{ 'GOODS_RECEIPT.RCVD' | translate }}
+                        @if (grn.total_rejected_qty > 0) {
+                          <span class="text-red-600 font-bold">[{{ grn.total_rejected_qty }} {{ 'GOODS_RECEIPT.REJECTED' | translate }}]</span>
+                        }
+                      </span>
+                    </div>
+                  </td>
+
+                  <!-- Receipt Date / By -->
+                  <td>
+                    <div class="grn-receiver-cell">
+                      <span class="grn-date-text">{{ formatDate(grn.receipt_date) }}{{ grn.receipt_time && grn.receipt_time !== '—' ? ', ' + grn.receipt_time : '' }}</span>
+                      <div class="grn-avatar-row">
+                        @if (grn.received_by_initials) {
+                          <span class="grn-avatar-circle">{{ grn.received_by_initials }}</span>
+                        }
+                        <span class="grn-receiver-name" [class.text-slate-400]="!grn.received_by_name || grn.received_by_name === 'Unassigned'">
+                          {{ grn.received_by_name || '-' }}
+                        </span>
+                      </div>
+                    </div>
+                  </td>
+
+                  <!-- Status Badge -->
+                  <td>
+                    @if (grn.status === 'inspection') {
+                      <span class="grn-status-pill pill-amber">
+                        <span class="status-dot dot-amber"></span>
+                        {{ 'GOODS_RECEIPT.PARTIAL_QC_HOLD' | translate }}
+                      </span>
+                    } @else if (grn.status === 'posted') {
+                      <span class="grn-status-pill pill-emerald">
+                        <span class="status-dot dot-emerald"></span>
+                        {{ 'GOODS_RECEIPT.POSTED' | translate }}
+                      </span>
+                    } @else if (grn.status === 'receiving') {
+                      <span class="grn-status-pill pill-purple">
+                        <span class="status-dot dot-purple"></span>
+                        {{ 'GOODS_RECEIPT.IN_RECEIVING' | translate }}
+                      </span>
+                    } @else {
+                      <span class="grn-status-pill pill-slate">
+                        <span class="status-dot dot-slate"></span>
+                        {{ 'GOODS_RECEIPT.DRAFT' | translate }}
+                      </span>
+                    }
+                  </td>
+
+                  <!-- Actions -->
+                  <td class="text-right" (click)="$event.stopPropagation()">
+                    <div class="grn-actions-cell">
+                      <button
+                        type="button"
+                        class="grn-btn-icon-action"
+                        (click)="printPdf(grn)"
+                        [title]="'GOODS_RECEIPT.PRINT_GRN' | translate">
+                        <i class="fa fa-print"></i>
+                      </button>
+                    </div>
+                  </td>
+
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="9" class="grn-empty-row py-12 text-center">
+                    @if (searchTerm || activeTab !== 'all' || selectedSupplierFilter !== 'all' || fromDate || toDate) {
+                      <div class="grn-empty-state">
+                        <i class="fa fa-filter-circle-xmark text-4xl text-slate-300 mb-2 block"></i>
+                        <p class="font-bold text-slate-700">{{ 'GOODS_RECEIPT.NO_GRN_FOUND' | translate }}</p>
+                        <p class="text-xs text-slate-400 mt-1 mb-4">{{ 'GOODS_RECEIPT.NO_GRN_FOUND_DESC' | translate }}</p>
+                        <button
+                          type="button"
+                          class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                          (click)="resetFilters()">
+                          <i class="fa fa-rotate-left"></i>
+                          Clear Filters
+                        </button>
+                      </div>
+                    } @else {
+                      <div class="grn-empty-state">
+                        <i class="fa fa-boxes-stacked text-4xl text-slate-300 mb-2 block"></i>
+                        <p class="font-bold text-slate-700">No Goods Receipts Yet</p>
+                        <p class="text-xs text-slate-400 mt-1 mb-4">Start receiving inventory by recording your first goods receipt note.</p>
+                        <button
+                          type="button"
+                          class="px-4 py-2 text-xs font-bold rounded-lg bg-[var(--color-selectedobj)] text-white hover:opacity-90 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+                          (click)="navigateToCreate()">
+                          <i class="fa fa-plus"></i>
+                          Create Goods Receipt
+                        </button>
+                      </div>
+                    }
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination Footer -->
+      <div class="grn-pagination-bar">
+        <div class="grn-pagination-left">
+          <span>Showing <strong>{{ showingFrom }}</strong> to <strong>{{ showingTo }}</strong> of <strong>{{ totalCount }}</strong> entries</span>
+          
+          <div class="grn-page-size-selector">
+            <span>{{ 'GOODS_RECEIPT.ROWS_PER_PAGE' | translate }}</span>
+            <select [(ngModel)]="pageSize" (ngModelChange)="onPageSizeChange($event)" class="grn-page-size-select">
+              @for (size of pageSizeOptions; track size) {
+                <option [value]="size">{{ size }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="grn-pagination-controls">
+          <button
+            type="button"
+            class="grn-page-btn"
+            [disabled]="currentPage === 1 || isLoading"
+            (click)="setPage(1)"
+            title="First Page">
+            <i class="fa fa-angles-left"></i>
+          </button>
+
+          <button
+            type="button"
+            class="grn-page-btn"
+            [disabled]="currentPage === 1 || isLoading"
+            (click)="setPage(currentPage - 1)">
+            <i class="fa fa-chevron-left mr-1 text-[10px]"></i>
+            {{ 'GOODS_RECEIPT.PREVIOUS' | translate }}
+          </button>
+
+          @for (token of pageTokens; track $index) {
+            @if (token === '...') {
+              <span class="grn-page-dots">...</span>
+            } @else {
+              <button
+                type="button"
+                class="grn-page-num"
+                [class.active]="currentPage === token"
+                [disabled]="isLoading"
+                (click)="setPage(+token)">
+                {{ token }}
+              </button>
+            }
+          }
+
+          <button
+            type="button"
+            class="grn-page-btn"
+            [disabled]="currentPage === totalPages || isLoading"
+            (click)="setPage(currentPage + 1)">
+            {{ 'GOODS_RECEIPT.NEXT' | translate }}
+            <i class="fa fa-chevron-right ml-1 text-[10px]"></i>
+          </button>
+
+          <button
+            type="button"
+            class="grn-page-btn"
+            [disabled]="currentPage === totalPages || isLoading"
+            (click)="setPage(totalPages)"
+            title="Last Page">
+            <i class="fa fa-angles-right"></i>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT COLUMN: Inbound Inspect Sheet Detail Drawer -->
+    @if (isDrawerOpen && selectedGrn) {
+      <aside class="grn-inspect-drawer" [class.expanded]="isDrawerExpanded">
+        
+        <!-- Drawer Header -->
+        <div class="grn-drawer-header">
+          <div>
+            <div class="grn-drawer-title-row">
+              <span class="grn-drawer-subtitle">{{ 'GOODS_RECEIPT.INBOUND_INSPECT_SHEET' | translate }}</span>
+              <span class="grn-drawer-dot" [ngClass]="selectedGrn.status === 'inspection' ? 'bg-amber-500' : 'bg-emerald-500'"></span>
+            </div>
+            
+            <div class="flex items-center gap-2.5 mt-1 flex-wrap">
+              <h3 class="grn-drawer-main-id">{{ selectedGrn.grn_number }}</h3>
+              @if (selectedGrn.status === 'inspection') {
+                <span class="grn-drawer-badge-amber">
+                  <span class="badge-dot-amber"></span>
+                  {{ 'GOODS_RECEIPT.QC_REVIEW_REQUIRED' | translate }}
+                </span>
+              } @else {
+                <span class="grn-drawer-badge-emerald">
+                  <span class="badge-dot-emerald"></span>
+                  {{ 'GOODS_RECEIPT.QC_PASSED' | translate }}
+                </span>
+              }
+            </div>
+
+            <p class="grn-drawer-meta-line">
+              {{ selectedGrn.supplier_name }} ({{ selectedGrn.supplier_code }}) • Linked to {{ selectedGrn.po_number }}
+            </p>
+          </div>
+
+          <!-- Drawer Top Action Icons -->
+          <div class="grn-drawer-top-actions">
+            <button
+              type="button"
+              class="grn-btn-drawer-icon"
+              (click)="toggleDrawerExpand()"
+              [title]="'GOODS_RECEIPT.EXPAND_COLLAPSE_DRAWER' | translate">
+              <i class="fa" [ngClass]="isDrawerExpanded ? 'fa-compress' : 'fa-expand'"></i>
+            </button>
+
+            <button
+              type="button"
+              class="grn-btn-drawer-icon"
+              (click)="closeDrawer()"
+              [title]="'GOODS_RECEIPT.CLOSE_INSPECT_SHEET' | translate">
+              <i class="fa fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Drawer Content Scrollable -->
+        <div class="grn-drawer-body">
+          
+          <!-- Mini Stats Grid -->
+          <div class="grn-drawer-stats-grid">
+            <div class="grn-drawer-stat-card">
+              <span class="stat-label">{{ 'GOODS_RECEIPT.ORDERED' | translate }}</span>
+              <strong class="stat-val text-slate-800">{{ selectedGrn.ordered_units | number }} {{ 'GOODS_RECEIPT.UNITS' | translate }}</strong>
+            </div>
+            <div class="grn-drawer-stat-card">
+              <span class="stat-label">{{ 'GOODS_RECEIPT.ACCEPTED' | translate }}</span>
+              <strong class="stat-val text-emerald-600">{{ selectedGrn.accepted_units | number }} {{ 'GOODS_RECEIPT.UNITS' | translate }}</strong>
+            </div>
+            <div class="grn-drawer-stat-card">
+              <span class="stat-label">{{ 'GOODS_RECEIPT.REJECTED' | translate }}</span>
+              <strong class="stat-val text-red-600">{{ selectedGrn.rejected_units | number }} {{ 'GOODS_RECEIPT.UNITS' | translate }}</strong>
+            </div>
+          </div>
+
+          <!-- Received SKU Breakdown Header -->
+          <div class="grn-breakdown-header">
+            <h4 class="grn-breakdown-title">{{ 'GOODS_RECEIPT.RECEIVED_SKU_BREAKDOWN' | translate:{ count: selectedGrn.items.length } }}</h4>
+            <button type="button" class="grn-btn-csv-link" (click)="downloadCsv(selectedGrn)">
+              <i class="fa fa-file-csv mr-1"></i> {{ 'GOODS_RECEIPT.DOWNLOAD_CSV' | translate }}
+            </button>
+          </div>
+
+          <!-- SKU Cards List -->
+          <div class="grn-sku-cards-list">
+            @for (item of selectedGrn.items; track (item.id || $index)) {
+              <div
+                class="grn-sku-card"
+                [class.card-issue]="item.qc_status === 'issue'"
+                [class.card-passed]="item.qc_status === 'passed'">
+                
+                <!-- Card Header -->
+                <div class="grn-sku-card-header">
+                  <div class="flex items-center gap-2">
+                    <span class="grn-sku-code">{{ item.sku }}</span>
+                    @if (item.qc_status === 'issue') {
+                      <span class="grn-badge-qc-issue">{{ 'GOODS_RECEIPT.QC_ISSUE' | translate }}</span>
+                    } @else {
+                      <span class="grn-badge-qc-passed">{{ 'GOODS_RECEIPT.QC_PASSED' | translate }}</span>
+                    }
+                  </div>
+                  <span class="grn-sku-total-pcs">{{ item.total_pcs | number }} {{ item.uom_name }}</span>
+                </div>
+
+                <!-- Product Name -->
+                <h5 class="grn-sku-name">{{ item.name }}</h5>
+
+                <!-- Batch & Storage Info -->
+                <div class="grn-sku-grid-meta">
+                  <div>
+                    <span class="meta-field-label">{{ 'GOODS_RECEIPT.BATCH_NO' | translate }}</span>
+                    <strong class="meta-field-val">
+                      @if (item.batch_number && item.batch_number !== '—') {
+                        {{ item.batch_number }}
+                      } @else {
+                        <span class="text-slate-400 font-normal text-xs">Untracked</span>
+                      }
+                    </strong>
+                  </div>
+                  <div>
+                    <span class="meta-field-label">{{ 'GOODS_RECEIPT.LOCATION_BIN' | translate }}</span>
+                    <span class="meta-field-val">
+                      @if (item.storage_location_name && item.storage_location_name !== '—') {
+                        {{ item.storage_location_name }}
+                      } @else {
+                        <span class="text-slate-400 font-normal text-xs">Unassigned</span>
+                      }
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Accepted vs Rejected Quantities -->
+                <div class="grn-sku-qty-row">
+                  <div>
+                    <span class="text-xs text-slate-500">{{ 'GOODS_RECEIPT.ACCEPTED_LABEL' | translate }} </span>
+                    <strong class="text-xs text-emerald-700 font-bold">
+                      {{ item.accepted_qty | number }}
+                      @if (item.total_pcs > 0 && item.accepted_qty === item.total_pcs) {
+                        <span>(100%)</span>
+                      }
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span class="text-xs text-slate-500">{{ 'GOODS_RECEIPT.REJECTED_LABEL' | translate }} </span>
+                    <strong class="text-xs font-bold" [ngClass]="item.rejected_qty > 0 ? 'text-red-600' : 'text-slate-700'">
+                      {{ item.rejected_qty | number }}
+                      @if (item.rejected_qty > 0 && item.rejection_reason) {
+                        <span class="text-red-600 font-normal">({{ item.rejection_reason }})</span>
+                      }
+                    </strong>
+                  </div>
+                </div>
+
+                <!-- Expiry & Action Recommendations -->
+                @if ((item.expiry_date && item.expiry_date !== '—') || item.action_recommendation || item.serial_tracked) {
+                  <div class="grn-sku-footer-meta">
+                    @if (item.expiry_date && item.expiry_date !== '—') {
+                      <span>{{ 'GOODS_RECEIPT.EXPIRY' | translate }} <strong>{{ item.expiry_date }}</strong></span>
+                    }
+                    @if (item.action_recommendation) {
+                      <span class="text-red-700 font-bold">• {{ 'GOODS_RECEIPT.ACTION_PREFIX' | translate }} {{ item.action_recommendation }}</span>
+                    }
+                    @if (item.serial_tracked) {
+                      <span class="text-slate-700 font-semibold">• {{ 'GOODS_RECEIPT.SERIAL_TRACKED' | translate }}</span>
+                    }
+                  </div>
+                }
+
+              </div>
+            } @empty {
+              <div class="p-8 text-center bg-slate-50 border border-slate-100 rounded-xl my-4">
+                <i class="fa fa-box-open text-3xl text-slate-300 mb-2 block"></i>
+                <p class="text-xs font-semibold text-slate-600">No line items recorded</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">This receipt has no products or SKU lines attached.</p>
+              </div>
+            }
+          </div>
+
+        </div>
+
+        <!-- Drawer Bottom Action Footer -->
+        <div class="grn-drawer-footer">
+          <div class="grn-drawer-facility-meta">
+            <span>{{ 'GOODS_RECEIPT.STAGING_FACILITY' | translate }} <strong>{{ selectedGrn.staging_facility }}</strong></span>
+            <span>{{ 'GOODS_RECEIPT.DOCK_RECEIVER' | translate }} <strong>{{ selectedGrn.dock_receiver }}</strong></span>
+          </div>
+
+          <div class="grn-drawer-btn-group">
+            <button
+              type="button"
+              class="grn-btn-complete"
+              [disabled]="selectedGrn.status === 'posted' || isPosting"
+              (click)="completeGoodsReceipt(selectedGrn)"
+              [title]="selectedGrn.status === 'posted' ? ('GOODS_RECEIPT.ALREADY_COMPLETED_TITLE' | translate) : ('GOODS_RECEIPT.POST_AND_COMPLETE_TITLE' | translate)">
+              @if (isPosting) {
+                <i class="fa fa-circle-notch fa-spin"></i>
+                <span>{{ 'GOODS_RECEIPT.POSTING' | translate }}</span>
+              } @else if (selectedGrn.status === 'posted') {
+                <i class="fa fa-check-double"></i>
+                <span>{{ 'GOODS_RECEIPT.COMPLETED' | translate }}</span>
+              } @else {
+                <i class="fa fa-check"></i>
+                <span>{{ 'GOODS_RECEIPT.COMPLETE' | translate }}</span>
+              }
+            </button>
+
+            <button
+              type="button"
+              class="grn-btn-print-pdf"
+              (click)="printPdf(selectedGrn)">
+              <i class="fa fa-file-pdf"></i>
+              <span>{{ 'GOODS_RECEIPT.PRINT_PDF' | translate }}</span>
+            </button>
+          </div>
+        </div>
+
+      </aside>
+    }
+
+  </div>
+
+</div>

@@ -1,0 +1,313 @@
+<div class="h-screen w-screen bg-pos-gradient text-slate-100 flex flex-col justify-between p-6 sm:p-8 font-sans overflow-hidden select-none">
+  <!-- Top Header Banner -->
+  <header class="flex items-center justify-between border-b border-white/10 pb-5">
+    <div class="flex items-center gap-4" dir="ltr">
+      <!-- Curved Logo -->
+      <img src="images/logo-curved.svg" alt="POS Logo" class="h-14 sm:h-16 w-auto opacity-95" onerror="this.src='images/logo.svg'" />
+      <div class="flex flex-col">
+        <span class="text-2xl sm:text-3xl font-black tracking-wider bg-gradient-to-r from-teal-400 to-teal-550 bg-clip-text text-transparent leading-none">NasPOS</span>
+        <span class="text-[11px] sm:text-xs text-slate-400/80 font-bold uppercase tracking-widest mt-1.5">Terminal: {{ terminalName || 'NasPOS-01' }}</span>
+      </div>
+    </div>
+    <div class="text-right">
+      <h1 class="text-2xl sm:text-3xl font-black tracking-tight transition-all duration-300">
+        <ng-container [ngSwitch]="displayState">
+          <!-- Thank You Header -->
+          <span *ngSwitchCase="'thankyou'" class="text-teal-400 flex items-center gap-2 justify-end animate-pulse">
+            <i class="fas fa-check-circle"></i>
+            {{ 'POS.CUSTOMER_DISPLAY.ORDER_COMPLETED' | translate }}
+          </span>
+
+          <!-- Cart Header -->
+          <span *ngSwitchCase="'cart'" class="text-teal-400 flex items-center gap-2 justify-end">
+            <ng-container *ngIf="customerName; else defaultCartWelcome">
+              <i class="fas fa-user-circle text-teal-450"></i>
+              {{ 'POS.CUSTOMER_DISPLAY.WELCOME_NAME' | translate:{name: customerName} }}
+            </ng-container>
+            <ng-template #defaultCartWelcome>
+              <span class="text-slate-350">{{ 'POS.CUSTOMER_DISPLAY.WELCOME_CUSTOMER' | translate }}</span>
+            </ng-template>
+          </span>
+
+          <!-- Welcome Header -->
+          <span *ngSwitchDefault class="text-slate-350">{{ 'POS.CUSTOMER_DISPLAY.WELCOME_CUSTOMER' | translate }}</span>
+        </ng-container>
+      </h1>
+    </div>
+  </header>
+
+  <!-- Main Section: Dynamic Content Screen -->
+  <main class="flex-grow flex-1 min-h-0 my-6 sm:my-8 overflow-hidden">
+    <!-- 1. WELCOME STATE -->
+    <div *ngIf="displayState === 'welcome'" class="h-full w-full flex flex-col justify-center items-center p-4 sm:p-8 animate-fade-in">
+      <!-- Outer glass card with soft shadow and glow -->
+      <div class="welcome-card max-w-2xl w-full bg-slate-950/45 backdrop-blur-xl rounded-3xl border border-white/10 p-8 sm:p-12 shadow-2xl flex flex-col items-center relative overflow-hidden">
+        
+        <!-- Glowing background decorations -->
+        <div class="absolute -top-24 -left-24 w-48 h-48 bg-teal-500/5 rounded-full blur-3xl"></div>
+        <div class="absolute -bottom-24 -right-24 w-48 h-48 bg-teal-500/10 rounded-full blur-3xl"></div>
+        
+        <!-- Welcome Graphic / Icon -->
+        <div class="welcome-graphic mb-6 bg-gradient-to-tr from-teal-500/10 to-teal-400/25 p-5 rounded-full inline-block border border-teal-500/20 shadow-xl animate-pulse">
+          <svg class="h-16 w-16 text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+          </svg>
+        </div>
+        
+        <h2 class="welcome-title text-3xl sm:text-4xl font-extrabold text-white tracking-tight text-center mb-3">
+          {{ 'POS.CUSTOMER_DISPLAY.WELCOME_HEADING' | translate:{store: storeName || ('POS.CUSTOMER_DISPLAY.DEFAULT_STORE' | translate)} }}
+        </h2>
+        <p class="welcome-subtext text-slate-400 text-sm sm:text-base mb-8 max-w-md text-center leading-relaxed">
+          {{ 'POS.CUSTOMER_DISPLAY.WELCOME_SUBTEXT' | translate }}
+        </p>
+
+        <!-- Friendly visual workflow steps -->
+        <div class="steps-grid w-full grid grid-cols-3 gap-4 sm:gap-6 border-t border-white/5 pt-8 mt-2">
+          <!-- Step 1 -->
+          <div class="step-card flex flex-col items-center text-center p-3.5 rounded-2xl bg-white/5 border border-white/5 hover:bg-white/10 transition-all duration-300">
+            <div class="step-icon-container w-10 h-10 rounded-full bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-teal-400 mb-3">
+              <i class="fas fa-shopping-basket text-base"></i>
+            </div>
+            <span class="text-xs sm:text-sm font-bold text-slate-200 block mb-1">
+              {{ 'POS.CUSTOMER_DISPLAY.STEP_1_TITLE' | translate }}
+            </span>
+            <span class="text-[10px] text-slate-450 leading-tight">
+              {{ 'POS.CUSTOMER_DISPLAY.STEP_1_DESC' | translate }}
+            </span>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="step-card flex flex-col items-center text-center p-3.5 rounded-2xl bg-white/5 border border-white/5 hover:bg-white/10 transition-all duration-300">
+            <div class="step-icon-container w-10 h-10 rounded-full bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-teal-400 mb-3">
+              <i class="fas fa-barcode text-base"></i>
+            </div>
+            <span class="text-xs sm:text-sm font-bold text-slate-200 block mb-1">
+              {{ 'POS.CUSTOMER_DISPLAY.STEP_2_TITLE' | translate }}
+            </span>
+            <span class="text-[10px] text-slate-455 leading-tight">
+              {{ 'POS.CUSTOMER_DISPLAY.STEP_2_DESC' | translate }}
+            </span>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="step-card flex flex-col items-center text-center p-3.5 rounded-2xl bg-white/5 border border-white/5 hover:bg-white/10 transition-all duration-300">
+            <div class="step-icon-container w-10 h-10 rounded-full bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-teal-400 mb-3">
+              <i class="fas fa-credit-card text-base"></i>
+            </div>
+            <span class="text-xs sm:text-sm font-bold text-slate-200 block mb-1">
+              {{ 'POS.CUSTOMER_DISPLAY.STEP_3_TITLE' | translate }}
+            </span>
+            <span class="text-[10px] text-slate-450 leading-tight">
+              {{ 'POS.CUSTOMER_DISPLAY.STEP_3_DESC' | translate }}
+            </span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 2. ACTIVE CART STATE -->
+    <div *ngIf="displayState === 'cart'" class="h-full w-full grid grid-cols-12 gap-6 sm:gap-8 items-stretch overflow-hidden animate-fade-in">
+      <!-- Left Pane: Shopping Basket Items -->
+      <div class="col-span-8 flex flex-col h-full min-h-0 bg-slate-950/40 backdrop-blur-md rounded-2xl border border-white/10 p-5 sm:p-6">
+        <!-- Conveyor Belt Animation Area (Redesigned & Overflow Visible) -->
+        <div class="relative w-full h-16 mt-8 mb-6 overflow-visible shrink-0">
+          <!-- Metallic Casing & Belt Track (Clipped inside) -->
+          <div class="absolute inset-0 bg-gradient-to-b from-slate-700 to-slate-900 rounded-xl p-[2px] shadow-2xl z-0 pointer-events-none">
+            <!-- Casing Interior -->
+            <div class="relative w-full h-full bg-slate-950 rounded-[10px] overflow-hidden flex flex-col justify-between">
+              <!-- Moving Belt Track (Top 60%) -->
+              <div class="w-full h-9 bg-slate-900/95 relative border-b-2 border-slate-950 shadow-inner overflow-hidden">
+                <div class="absolute inset-0 belt-track-bg" [class.belt-moving]="isBeltMoving" [style.animation-duration.ms]="beltDurationMs"></div>
+              </div>
+              <!-- Rollers Compartment (Bottom 40%) -->
+              <div class="w-full h-5 bg-gradient-to-b from-slate-800 to-slate-900 px-6 flex justify-between items-center relative">
+                <!-- Mechanical Spinning Rollers (Metallic Silver for visibility) -->
+                <div *ngFor="let i of [1,2,3,4,5,6,7,8]" class="w-4 h-4 rounded-full bg-slate-350 border border-slate-455 flex items-center justify-center shadow-md">
+                  <!-- Dashed spinning circle inside (Dark contrast) -->
+                  <div class="w-2.5 h-2.5 rounded-full border border-dashed border-slate-800" [class.roller-spinning]="isBeltMoving" [style.animation-duration.ms]="beltDurationMs"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Moving Package Boxes (Outside casing, absolute positioned to allow overflow) -->
+          <div *ngFor="let pkg of activePackageAnimations" 
+               class="absolute conveyor-package flex flex-col items-center overflow-visible select-none z-20 pointer-events-none" 
+               [style.animation-delay.ms]="pkg.delayMs"
+               [style.animation-duration.ms]="pkg.durationMs">
+            
+            <!-- Hovering Label Tag (With downward pointer arrow) -->
+            <div class="bg-teal-700/95 text-white text-[10px] font-bold px-2 py-1 rounded-md border border-teal-500/30 shadow-lg flex items-center justify-center max-w-[120px] leading-tight mb-1 relative">
+              <span class="truncate">{{ pkg.name }}</span>
+              <!-- CSS Triangle Pointer -->
+              <div class="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-0 h-0 border-l-[4px] border-l-transparent border-r-[4px] border-r-transparent border-t-[4px] border-t-teal-700/95"></div>
+            </div>
+
+            <!-- Cardboard Shipping Box Graphic (Sitting on the belt) -->
+            <div class="relative w-11 h-9 bg-amber-600 rounded-md border border-amber-700 shadow-md flex-shrink-0 flex items-center justify-center overflow-hidden">
+              <!-- Box flap line (Top horizontal) -->
+              <div class="absolute top-2.5 left-0 right-0 h-[1.5px] bg-amber-800/60"></div>
+              <!-- Box center tape line (Vertical) -->
+              <div class="absolute left-[18px] w-2 top-0 bottom-0 bg-amber-900/40"></div>
+              <!-- Box labels/stamps detail -->
+              <div class="absolute bottom-1 left-1 w-3.5 h-2.5 bg-white/20 rounded-[1px]"></div>
+              <!-- Tiny packaging icon detail -->
+              <i class="fas fa-box text-amber-955/20 text-[10px]"></i>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between mb-4 border-b border-white/10 pb-2 shrink-0">
+          <h2 class="text-lg font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+            <i class="fas fa-shopping-basket text-teal-400"></i>
+            {{ 'POS.CUSTOMER_DISPLAY.YOUR_SHOPPING_BASKET' | translate }}
+          </h2>
+          <span class="bg-teal-950/40 text-teal-450 text-xs font-semibold px-2.5 py-1 rounded-full border border-teal-500/20">
+            {{ cart?.totalQuantity }} {{ (cart?.totalQuantity === 1) ? ('POS.CUSTOMER_DISPLAY.ITEM' | translate) : ('POS.CUSTOMER_DISPLAY.ITEMS' | translate) }}
+          </span>
+        </div>
+        
+        <!-- Cart Items Scroll Area -->
+        <div #scrollContainer class="flex-grow overflow-y-auto overflow-x-hidden pr-1 space-y-2 custom-scrollbar">
+          <div *ngFor="let item of cart?.items; trackBy: trackByItemId" class="flex justify-between items-center bg-slate-900/90 rounded-xl py-2.5 px-3.5 border border-white/5 hover:border-slate-700/60 transition-all duration-200 animate-scale-up">
+            <div class="flex items-center gap-3 min-w-0">
+              <!-- Quantity Indicator -->
+              <span class="flex items-center justify-center shrink-0 bg-teal-600 text-white font-extrabold rounded-lg h-8 w-8 text-sm shadow-lg shadow-teal-500/10">
+                {{ item.quantity }}
+              </span>
+              <!-- Item Name and Price -->
+              <div class="truncate">
+                <h3 class="font-semibold text-sm sm:text-base text-slate-100 truncate leading-snug">{{ item.name }}</h3>
+                <p class="text-xs text-slate-400">&#64; {{ item.price | currency:'SAR ':'symbol':'1.2-2' }}</p>
+              </div>
+            </div>
+            <!-- Item Subtotal -->
+            <span class="font-bold text-sm sm:text-base text-slate-100 shrink-0 ps-3">
+              {{ (item.price * item.quantity) | currency:'SAR ':'symbol':'1.2-2' }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Pane: Payment Summary -->
+      <div class="col-span-4 flex flex-col h-full min-h-0 bg-slate-950/40 backdrop-blur-md rounded-2xl border border-white/10 p-6 sm:p-8 justify-between text-left relative overflow-visible">
+        <!-- Floating Price Popup (Floats up high on the right side over Payment Summary) -->
+        <div *ngFor="let pop of activePricePops" class="absolute price-popup-float text-teal-400 font-black text-lg tracking-wide z-30" [style.animation-delay.ms]="pop.delayMs" [style.animation-duration.ms]="pop.durationMs">
+          +{{ pop.formattedPrice }}
+        </div>
+        <div>
+          <h2 class="text-lg font-bold uppercase tracking-wider text-slate-400 border-b border-white/10 pb-3 mb-5 flex items-center gap-2">
+            <i class="fas fa-file-invoice-dollar text-teal-400"></i>
+            {{ 'POS.CUSTOMER_DISPLAY.PAYMENT_SUMMARY' | translate }}
+          </h2>
+          
+          <div class="space-y-4">
+            <!-- Subtotal Row -->
+            <div class="flex justify-between text-slate-400 text-sm sm:text-base">
+              <span>{{ 'POS.CUSTOMER_DISPLAY.SUBTOTAL' | translate }}</span>
+              <span class="font-medium text-slate-200">{{ cart?.subTotal | currency:'SAR ':'symbol':'1.2-2' }}</span>
+            </div>
+            
+            <!-- Tax Amount Row -->
+            <div class="flex justify-between text-slate-400 text-sm sm:text-base" *ngIf="cart?.taxAmount">
+              <span>{{ 'POS.CUSTOMER_DISPLAY.TAX_VAT' | translate }}</span>
+              <span class="font-medium text-slate-200">{{ cart?.taxAmount | currency:'SAR ':'symbol':'1.2-2' }}</span>
+            </div>
+
+            <!-- Discount Row -->
+            <div class="flex justify-between text-slate-400 text-sm sm:text-base" *ngIf="cart?.discount || cart?.discountAmount">
+              <span class="flex items-center gap-1.5 text-teal-400">
+                <i class="fas fa-tag"></i>
+                <ng-container *ngIf="cart?.discount; else genericDiscountLabel">
+                  {{ 'POS.CUSTOMER_DISPLAY.DISCOUNT' | translate:{percent: cart?.discount} }}
+                </ng-container>
+                <ng-template #genericDiscountLabel>
+                  {{ 'POS.CART.DISCOUNT' | translate }}
+                </ng-template>
+              </span>
+              <span class="font-semibold text-teal-400">-{{ discountAmount | currency:'SAR ':'symbol':'1.2-2' }}</span>
+            </div>
+
+            <!-- Service Charge Row -->
+            <div class="flex justify-between text-slate-400 text-sm sm:text-base" *ngIf="cart?.serviceCharge">
+              <span>{{ 'POS.CUSTOMER_DISPLAY.SERVICE_CHARGE' | translate }}</span>
+              <span class="font-medium text-slate-200">{{ cart?.serviceCharge | currency:'SAR ':'symbol':'1.2-2' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grand Total Section -->
+        <div class="border-t border-white/10 pt-5 mt-6">
+          <div class="flex justify-between items-baseline">
+            <span class="text-base sm:text-lg font-bold uppercase tracking-wider text-slate-400">{{ 'POS.CUSTOMER_DISPLAY.TOTAL' | translate }}</span>
+            <div class="text-right">
+              <span class="text-3xl sm:text-4xl font-black bg-gradient-to-r from-teal-400 via-teal-500 to-white bg-clip-text text-transparent">
+                {{ cart?.totalAmount | currency:'SAR ':'symbol':'1.2-2' }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. THANK YOU / ORDER COMPLETED STATE -->
+    <div *ngIf="displayState === 'thankyou'" class="h-full w-full flex flex-col justify-center items-center bg-slate-950/40 backdrop-blur-md rounded-2xl border border-white/10 p-8 text-center animate-fade-in">
+      <div class="flex flex-col items-center justify-center max-w-2xl w-full mx-auto">
+
+        <!-- Main card: success + receipt summary -->
+        <div class="w-full bg-slate-950/70 rounded-3xl border border-white/10 p-8 sm:p-10 text-center shadow-2xl animate-scale-up flex gap-8 items-center">
+
+          <!-- Left: Checkmark + Thank You text -->
+          <div class="flex flex-col items-center flex-1">
+            <!-- Success Ring & Checkmark -->
+            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-teal-500/10 border-2 border-teal-500/20 flex items-center justify-center text-teal-450 mb-6 relative animate-pulse">
+              <svg class="w-10 h-10 sm:w-12 sm:h-12 text-teal-405 animate-scale-up" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <h2 class="text-3xl sm:text-4xl font-black text-white mb-2 tracking-tight">{{ 'POS.CUSTOMER_DISPLAY.THANK_YOU' | translate }}</h2>
+            <p class="text-slate-350 text-base sm:text-lg mb-6 leading-relaxed">
+              {{ completedCart?.customer?.name ? ('POS.CUSTOMER_DISPLAY.THANK_YOU_SUBTEXT_NAME' | translate:{name: completedCart?.customer?.name}) : ('POS.CUSTOMER_DISPLAY.THANK_YOU_SUBTEXT' | translate) }}
+            </p>
+
+            <!-- Tiny receipt card -->
+            <div class="w-full bg-slate-950/90 rounded-2xl p-5 border border-white/5 text-left">
+              <div class="flex justify-between items-baseline mb-2">
+                <span class="text-slate-400 font-medium text-xs uppercase tracking-wider">{{ 'POS.CUSTOMER_DISPLAY.TOTAL_AMOUNT_PAID' | translate }}</span>
+                <span class="text-xl sm:text-2xl font-bold text-teal-400">{{ completedCart?.totalAmount | currency:'SAR ':'symbol':'1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between text-xs text-slate-500 pt-2.5 border-t border-white/5">
+                <span>{{ 'POS.CUSTOMER_DISPLAY.ORDER_REFERENCE' | translate }}</span>
+                <span class="font-mono">#{{ completedCart?.orderId ? (completedCart?.orderId | slice:0:8) : 'NasPOS-REF' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: QR Code (only shown when available) -->
+          <div *ngIf="orderQrDataUrl" class="flex flex-col items-center gap-3 shrink-0">
+            <!-- QR image -->
+            <div class="bg-slate-50 p-3 rounded-2xl shadow-xl border border-white/10">
+              <img [src]="orderQrDataUrl" alt="Order QR Code" class="w-40 h-40 sm:w-48 sm:h-48 block" />
+            </div>
+            <!-- Call-to-action label -->
+            <div class="text-center">
+              <p class="text-teal-400 font-bold text-sm flex items-center gap-1.5 justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m0 0l-6-6m6 6l6-6"/>
+                </svg>
+                Scan for order details
+              </p>
+              <p class="text-slate-500 text-xs mt-0.5">Use your phone camera</p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="border-t border-white/10 pt-4 flex justify-center items-center text-xs text-slate-500 tracking-wider uppercase font-semibold">
+    <span>{{ 'POS.CUSTOMER_DISPLAY.THANK_YOU_SUBTEXT' | translate }}</span>
+  </footer>
+</div>

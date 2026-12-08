@@ -86,10 +86,18 @@ const countTodaysPosTransactions = `-- name: CountTodaysPosTransactions :one
 SELECT COUNT(*)
 FROM pos_transactions t
 WHERE t.store_id = $1
+  AND ($2::timestamp IS NULL OR t.transaction_date >= $2)
+  AND ($3::timestamp IS NULL OR t.transaction_date <= $3)
 `
 
-func (q *Queries) CountTodaysPosTransactions(ctx context.Context, storeID int32) (int64, error) {
-	row := q.db.QueryRow(ctx, countTodaysPosTransactions, storeID)
+type CountTodaysPosTransactionsParams struct {
+	StoreID  int32            `json:"store_id"`
+	FromDate pgtype.Timestamp `json:"from_date"`
+	ToDate   pgtype.Timestamp `json:"to_date"`
+}
+
+func (q *Queries) CountTodaysPosTransactions(ctx context.Context, arg CountTodaysPosTransactionsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countTodaysPosTransactions, arg.StoreID, arg.FromDate, arg.ToDate)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -1227,15 +1235,19 @@ LEFT JOIN pos_terminals term ON t.pos_terminal_id = term.id
 LEFT JOIN customers cust ON t.customer_id = cust.id
 LEFT JOIN pos_transaction_lines tl ON tl.transaction_id = t.id
 WHERE t.store_id = $1
+  AND ($2::timestamp IS NULL OR t.transaction_date >= $2)
+  AND ($3::timestamp IS NULL OR t.transaction_date <= $3)
 GROUP BY t.id, cashier.first_name, cashier.last_name, cashier.username, cshr.cashier_code, term.terminal_name, cust.name, cust.customer_code, cust.metadata
 ORDER BY t.transaction_date DESC, t.id DESC
-LIMIT $2 OFFSET $3
+LIMIT $5 OFFSET $4
 `
 
 type ListTodaysPosTransactionsParams struct {
-	StoreID int32 `json:"store_id"`
-	Limit   int32 `json:"limit"`
-	Offset  int32 `json:"offset"`
+	StoreID  int32            `json:"store_id"`
+	FromDate pgtype.Timestamp `json:"from_date"`
+	ToDate   pgtype.Timestamp `json:"to_date"`
+	Offset   int32            `json:"offset"`
+	Limit    int32            `json:"limit"`
 }
 
 type ListTodaysPosTransactionsRow struct {
@@ -1262,7 +1274,13 @@ type ListTodaysPosTransactionsRow struct {
 }
 
 func (q *Queries) ListTodaysPosTransactions(ctx context.Context, arg ListTodaysPosTransactionsParams) ([]ListTodaysPosTransactionsRow, error) {
-	rows, err := q.db.Query(ctx, listTodaysPosTransactions, arg.StoreID, arg.Limit, arg.Offset)
+	rows, err := q.db.Query(ctx, listTodaysPosTransactions,
+		arg.StoreID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.Offset,
+		arg.Limit,
+	)
 	if err != nil {
 		return nil, err
 	}

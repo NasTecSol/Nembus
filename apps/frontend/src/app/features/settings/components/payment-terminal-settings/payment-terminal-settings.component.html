@@ -1,0 +1,200 @@
+<div class="space-y-6">
+  <div class="flex items-center justify-between pb-4 border-b border-gray-200">
+    <div>
+      <h3 class="text-lg font-bold text-gray-900">Payment Terminal (Geidea / mada)</h3>
+      <p class="text-xs text-gray-500">Configure bank card reader connection parameters and End-of-Day reconciliation</p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button
+        type="button"
+        (click)="testConnection()"
+        [disabled]="testStatus === 'testing'"
+        class="px-4 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors"
+      >
+        <i *ngIf="testStatus === 'testing'" class="fas fa-spinner fa-spin text-primary"></i>
+        <i *ngIf="testStatus !== 'testing'" class="fas fa-plug text-primary"></i>
+        <span>{{ testStatus === 'testing' ? 'Testing...' : 'Test Connection' }}</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="save()"
+        [disabled]="isSaving"
+        class="btn-primary text-xs py-2 px-4 shadow-sm"
+      >
+        <i *ngIf="isSaving" class="fas fa-spinner fa-spin mr-1"></i>
+        <span>Save Settings</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="flex items-center justify-between p-4 rounded-xl border border-gray-200 bg-gray-50">
+    <div>
+      <p class="text-sm font-semibold text-gray-900">Enable Geidea / mada on this device</p>
+      <p class="text-xs text-gray-500">Saved locally and restored after restart (no server schema changes).</p>
+    </div>
+    <label class="relative inline-flex items-center cursor-pointer">
+      <input type="checkbox" [(ngModel)]="geideaEnabled" class="sr-only peer">
+      <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+    </label>
+  </div>
+
+  <ng-container *ngIf="geideaEnabled">
+
+  <!-- Connection Status Banner -->
+  <div *ngIf="testStatus === 'success'" class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2.5">
+    <i class="fas fa-check-circle text-emerald-600 text-base"></i>
+    <div>
+      <span class="font-bold block">Terminal Online & Ready</span>
+      <span class="text-[11px] text-emerald-700">{{ testMessage }}</span>
+    </div>
+  </div>
+
+  <div *ngIf="testStatus === 'failed'" class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2.5">
+    <i class="fas fa-exclamation-triangle text-rose-600 text-base"></i>
+    <div>
+      <span class="font-bold block">Terminal Connection Failed</span>
+      <span class="text-[11px] text-rose-700">{{ testMessage }}</span>
+    </div>
+  </div>
+
+  <!-- Mode Selector -->
+  <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-4">
+    <label class="text-xs font-bold text-gray-700 uppercase tracking-wider block">Communication Interface</label>
+
+    <div class="grid grid-cols-2 gap-4">
+      <label
+        [class]="'cursor-pointer p-3.5 rounded-xl border flex items-center gap-3 transition-all ' +
+          (config.mode === 'network' ? 'bg-white border-primary shadow-sm ring-1 ring-primary' : 'bg-white/60 border-gray-200 hover:bg-white')"
+      >
+        <input type="radio" value="network" [(ngModel)]="config.mode" class="text-primary focus:ring-primary">
+        <div>
+          <span class="text-xs font-bold text-gray-900 block">Ethernet / Wi-Fi (TCP/IP)</span>
+          <span class="text-[11px] text-gray-500">Connected via LAN network IP address</span>
+        </div>
+      </label>
+
+      <label
+        [class]="'cursor-pointer p-3.5 rounded-xl border flex items-center gap-3 transition-all ' +
+          (config.mode === 'serial' ? 'bg-white border-primary shadow-sm ring-1 ring-primary' : 'bg-white/60 border-gray-200 hover:bg-white')"
+      >
+        <input type="radio" value="serial" [(ngModel)]="config.mode" class="text-primary focus:ring-primary">
+        <div>
+          <span class="text-xs font-bold text-gray-900 block">Serial Cable (RS232 / USB COM)</span>
+          <span class="text-[11px] text-gray-500">Connected directly to POS hardware COM port</span>
+        </div>
+      </label>
+    </div>
+  </div>
+
+  <!-- Parameters Form -->
+  <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
+    <h4 class="text-xs font-bold text-gray-800 uppercase tracking-wider">Hardware Connection Parameters</h4>
+
+    <!-- Network Mode Fields -->
+    <div *ngIf="config.mode === 'network'" class="grid grid-cols-3 gap-4">
+      <div class="col-span-2 space-y-1.5">
+        <label class="text-xs font-medium text-gray-700">Terminal IP Address</label>
+        <input
+          [(ngModel)]="config.ip"
+          placeholder="e.g. 192.168.1.50"
+          class="login-input-field w-full text-xs p-2.5 rounded-lg border border-gray-200 font-mono"
+        >
+        <span class="text-[10px] text-gray-400">Set on Geidea POS menu &gt; Settings &gt; Network</span>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="text-xs font-medium text-gray-700">Port</label>
+        <input
+          [(ngModel)]="config.port"
+          placeholder="80"
+          class="login-input-field w-full text-xs p-2.5 rounded-lg border border-gray-200 font-mono"
+        >
+        <span class="text-[10px] text-gray-400">Standard port: 80 or 9100</span>
+      </div>
+    </div>
+
+    <!-- Serial Mode Fields -->
+    <div *ngIf="config.mode === 'serial'" class="grid grid-cols-2 gap-4">
+      <div class="space-y-1.5">
+        <label class="text-xs font-medium text-gray-700">COM Port</label>
+        <input
+          [(ngModel)]="config.serial_port"
+          placeholder="e.g. COM1, COM3"
+          class="login-input-field w-full text-xs p-2.5 rounded-lg border border-gray-200 font-mono"
+        >
+        <span class="text-[10px] text-gray-400">Windows Device Manager COM port identifier</span>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="text-xs font-medium text-gray-700">Baud Rate</label>
+        <select
+          [(ngModel)]="config.baud_rate"
+          class="login-input-field w-full text-xs p-2.5 rounded-lg border border-gray-200 bg-white"
+        >
+          <option [ngValue]="9600">9600</option>
+          <option [ngValue]="19200">19200</option>
+          <option [ngValue]="38400">38400 (SAMA Standard)</option>
+          <option [ngValue]="115200">115200</option>
+        </select>
+        <span class="text-[10px] text-gray-400">Default rate: 38400 baud</span>
+      </div>
+    </div>
+
+    <!-- Transaction Timeout -->
+    <div class="pt-2 border-t border-gray-100 flex items-center justify-between">
+      <div>
+        <label class="text-xs font-medium text-gray-700 block">Transaction Timeout</label>
+        <span class="text-[10px] text-gray-400">Maximum waiting duration for customer card insertion & PIN entry</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <input
+          type="number"
+          [(ngModel)]="config.timeout_seconds"
+          class="w-20 text-xs p-1.5 text-center border border-gray-200 rounded-lg font-mono"
+        >
+        <span class="text-xs text-gray-500 font-medium">seconds</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- End of Day Reconciliation Card -->
+  <div class="p-5 rounded-xl border border-gray-200 bg-white shadow-sm space-y-3">
+    <div class="flex items-center justify-between">
+      <div>
+        <h4 class="text-xs font-bold text-gray-800 uppercase tracking-wider">End-of-Day Settlement (Reconciliation)</h4>
+        <p class="text-[11px] text-gray-500">Close open financial batches and synchronize transaction totals directly with SAMA mada host</p>
+      </div>
+
+      <button
+        type="button"
+        (click)="triggerReconciliation()"
+        [disabled]="reconcileStatus === 'reconciling'"
+        class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors"
+      >
+        <i *ngIf="reconcileStatus === 'reconciling'" class="fas fa-spinner fa-spin"></i>
+        <i *ngIf="reconcileStatus !== 'reconciling'" class="fas fa-sync-alt"></i>
+        <span>{{ reconcileStatus === 'reconciling' ? 'Settling...' : 'Reconcile Terminal' }}</span>
+      </button>
+    </div>
+
+    <!-- Reconciliation Feedback -->
+    <div *ngIf="reconcileResult" class="p-3 rounded-lg bg-gray-50 border border-gray-200 text-xs space-y-1 font-mono">
+      <div class="flex justify-between">
+        <span class="text-gray-500">Terminal ID:</span>
+        <span class="font-bold">{{ reconcileResult.terminal_id }}</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-500">STAN:</span>
+        <span class="font-bold">{{ reconcileResult.stan }}</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-500">Settlement Status:</span>
+        <span class="font-bold text-emerald-600">Approved (Code {{ reconcileResult.response_code }})</span>
+      </div>
+    </div>
+  </div>
+
+  </ng-container>
+</div>

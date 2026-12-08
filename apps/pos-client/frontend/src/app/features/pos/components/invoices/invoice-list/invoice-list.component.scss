@@ -1,0 +1,19 @@
+:host {
+  display: block;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .max-w-2xl, .max-w-2xl * {
+    visibility: visible;
+  }
+  .max-w-2xl {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: 100% !important;
+  }
+}

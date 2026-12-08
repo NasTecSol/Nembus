@@ -1,0 +1,733 @@
+<section class="space-y-6 px-2 md:px-6 py-4 relative">
+
+    <!-- Breadcrumbs & Header -->
+    <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div>
+        <nav class="flex mb-2" aria-label="Breadcrumb">
+          <ol class="inline-flex items-center space-x-1 md:space-x-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            <li class="inline-flex items-center">
+              <a href="#" class="hover:text-[var(--color-selectedobj)] transition-colors">{{ 'RESTAURANT.PROMOTIONS.BREADCRUMB_HOME' | translate }}</a>
+            </li>
+            <li>
+              <div class="flex items-center">
+                <span class="mx-1 text-slate-400">/</span>
+                <a href="#" class="hover:text-[var(--color-selectedobj)] transition-colors">{{ 'RESTAURANT.PROMOTIONS.BREADCRUMB_RESTAURANT' | translate }}</a>
+              </div>
+            </li>
+            <li aria-current="page">
+              <div class="flex items-center">
+                <span class="mx-1 text-slate-400">/</span>
+                <span class="text-slate-400 font-bold">{{ 'RESTAURANT.PROMOTIONS.BREADCRUMB_PROMOTIONS' | translate }}</span>
+              </div>
+            </li>
+          </ol>
+        </nav>
+        <div class="flex items-center gap-3">
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900">
+            {{ "RESTAURANT.PROMOTIONS.TITLE" | translate }}
+          </h2>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            {{ 'RESTAURANT.PROMOTIONS.STORE_LABEL' | translate }} #{{ storeId }} • {{ currentStoreName }}
+          </span>
+        </div>
+        <p class="text-slate-500 text-sm mt-0.5">
+          {{ "RESTAURANT.PROMOTIONS.SUBTITLE" | translate }}
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button
+          (click)="openCreateForm()"
+          class="flex items-center justify-center gap-2 rounded-xl bg-[var(--color-selectedobj)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 hover:shadow-md hover:-translate-y-0.5 active:scale-95 transition-all duration-200 shadow-sm">
+          <span class="material-icons text-base">add_circle</span>
+          {{ "RESTAURANT.PROMOTIONS.CREATE" | translate }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Quick Stats Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- 1. Live Today -->
+      <div
+        (click)="toggleQuickFilter('live_today')"
+        role="button"
+        tabindex="0"
+        [class.ring-2]="quickFilter === 'live_today'"
+        [class.ring-emerald-500]="quickFilter === 'live_today'"
+        [class.bg-emerald-50]="quickFilter === 'live_today'"
+        class="bg-white border border-slate-200/80 hover:border-emerald-300 hover:shadow-md cursor-pointer rounded-2xl p-4 shadow-xs transition-all duration-200 flex flex-col justify-between group">
+        <div class="flex items-start justify-between">
+          <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 group-hover:scale-105 transition-transform">
+            <span class="material-icons text-2xl">point_of_sale</span>
+          </div>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            {{ 'RESTAURANT.PROMOTIONS.CURRENTLY_RUNNING' | translate }}
+          </span>
+        </div>
+        <div class="mt-3">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">{{ 'RESTAURANT.PROMOTIONS.STATS.LIVE_TODAY' | translate }}</p>
+          <div class="flex items-baseline gap-2 mt-0.5">
+            <span class="text-2xl font-extrabold text-slate-900">{{ liveTodayPromosCount }}</span>
+            <span class="text-xs text-slate-400">{{ 'RESTAURANT.PROMOTIONS.STATS.OF_TOTAL' | translate:{ total: promotions.length } }}</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">{{ 'RESTAURANT.PROMOTIONS.STATS.LIVE_TODAY_SUB' | translate }}</p>
+        </div>
+      </div>
+
+      <!-- 2. Happy Hour / Scheduled -->
+      <div
+        (click)="toggleQuickFilter('happy_hour')"
+        role="button"
+        tabindex="0"
+        [class.ring-2]="quickFilter === 'happy_hour'"
+        [class.ring-purple-500]="quickFilter === 'happy_hour'"
+        [class.bg-purple-50]="quickFilter === 'happy_hour'"
+        class="bg-white border border-slate-200/80 hover:border-purple-300 hover:shadow-md cursor-pointer rounded-2xl p-4 shadow-xs transition-all duration-200 flex flex-col justify-between group">
+        <div class="flex items-start justify-between">
+          <div class="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-100 group-hover:scale-105 transition-transform">
+            <span class="material-icons text-2xl">alarm</span>
+          </div>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-purple-100 text-purple-700">
+            {{ 'RESTAURANT.PROMOTIONS.SCHEDULED' | translate }}
+          </span>
+        </div>
+        <div class="mt-3">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">{{ 'RESTAURANT.PROMOTIONS.STATS.HAPPY_HOUR' | translate }}</p>
+          <div class="flex items-baseline gap-2 mt-0.5">
+            <span class="text-2xl font-extrabold text-slate-900">{{ happyHourPromosCount }}</span>
+            <span class="text-xs text-purple-600 font-medium">{{ 'RESTAURANT.PROMOTIONS.STATS.AUTO_TRIGGER' | translate }}</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">{{ 'RESTAURANT.PROMOTIONS.STATS.HAPPY_HOUR_SUB' | translate }}</p>
+        </div>
+      </div>
+
+      <!-- 3. Expiring Soon -->
+      <div
+        (click)="toggleQuickFilter('expiring_soon')"
+        role="button"
+        tabindex="0"
+        [class.ring-2]="quickFilter === 'expiring_soon'"
+        [class.ring-amber-500]="quickFilter === 'expiring_soon'"
+        [class.bg-amber-50]="quickFilter === 'expiring_soon'"
+        class="bg-white border border-slate-200/80 hover:border-amber-300 hover:shadow-md cursor-pointer rounded-2xl p-4 shadow-xs transition-all duration-200 flex flex-col justify-between group">
+        <div class="flex items-start justify-between">
+          <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100 group-hover:scale-105 transition-transform">
+            <span class="material-icons text-2xl">event_busy</span>
+          </div>
+          @if (expiringSoonPromosCount > 0) {
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800">
+              {{ 'RESTAURANT.PROMOTIONS.ACTION_NEEDED' | translate }}
+            </span>
+          } @else {
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600">
+              {{ 'RESTAURANT.PROMOTIONS.ON_SCHEDULE' | translate }}
+            </span>
+          }
+        </div>
+        <div class="mt-3">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">{{ 'RESTAURANT.PROMOTIONS.STATS.EXPIRING_SOON' | translate }}</p>
+          <div class="flex items-baseline gap-2 mt-0.5">
+            <span class="text-2xl font-extrabold text-slate-900">{{ expiringSoonPromosCount }}</span>
+            <span class="text-xs text-amber-600 font-medium">{{ 'RESTAURANT.PROMOTIONS.STATS.NEXT_7_DAYS' | translate }}</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">{{ 'RESTAURANT.PROMOTIONS.STATS.EXPIRING_SOON_SUB' | translate }}</p>
+        </div>
+      </div>
+
+      <!-- 4. Paused / Inactive -->
+      <div
+        (click)="toggleQuickFilter('inactive')"
+        role="button"
+        tabindex="0"
+        [class.ring-2]="quickFilter === 'inactive'"
+        [class.ring-slate-500]="quickFilter === 'inactive'"
+        [class.bg-slate-100]="quickFilter === 'inactive'"
+        class="bg-white border border-slate-200/80 hover:border-slate-300 hover:shadow-md cursor-pointer rounded-2xl p-4 shadow-xs transition-all duration-200 flex flex-col justify-between group">
+        <div class="flex items-start justify-between">
+          <div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center border border-slate-200 group-hover:scale-105 transition-transform">
+            <span class="material-icons text-2xl">pause_circle</span>
+          </div>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600">
+            {{ 'RESTAURANT.PROMOTIONS.DORMANT' | translate }}
+          </span>
+        </div>
+        <div class="mt-3">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">{{ 'RESTAURANT.PROMOTIONS.STATS.PAUSED' | translate }}</p>
+          <div class="flex items-baseline gap-2 mt-0.5">
+            <span class="text-2xl font-extrabold text-slate-900">{{ inactivePromosCount }}</span>
+            <span class="text-xs text-slate-500 font-medium">{{ 'RESTAURANT.PROMOTIONS.DISABLED' | translate }}</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">{{ 'RESTAURANT.PROMOTIONS.STATS.PAUSED_SUB' | translate }}</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filter & Search Toolbar -->
+    <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <!-- Search Input -->
+        <div class="relative flex-1 min-w-[240px]">
+          <span class="material-icons absolute left-3 top-2.5 text-slate-400 text-lg">search</span>
+          <input
+            type="text"
+            [(ngModel)]="searchTerm"
+            (ngModelChange)="applyFilters()"
+            [placeholder]="'RESTAURANT.PROMOTIONS.SEARCH_PLACEHOLDER' | translate"
+            class="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-sm text-slate-700 placeholder-slate-400 focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]"
+          />
+        </div>
+
+        <!-- Filter Selects -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Type Filter -->
+          <select
+            [(ngModel)]="selectedTypeFilter"
+            (ngModelChange)="applyFilters()"
+            class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]">
+            <option value="all">{{ 'RESTAURANT.PROMOTIONS.TYPES.ALL' | translate }}</option>
+            <option value="percentage_discount">{{ 'RESTAURANT.PROMOTIONS.TYPES.PERCENTAGE' | translate }}</option>
+            <option value="buy_x_get_y">{{ 'RESTAURANT.PROMOTIONS.TYPES.BOGO' | translate }}</option>
+            <option value="happy_hour">{{ 'RESTAURANT.PROMOTIONS.TYPES.HAPPY_HOUR' | translate }}</option>
+            <option value="fixed_amount_discount">{{ 'RESTAURANT.PROMOTIONS.TYPES.FIXED' | translate }}</option>
+          </select>
+
+          <!-- Status Filter -->
+          <select
+            [(ngModel)]="selectedStatusFilter"
+            (ngModelChange)="applyFilters()"
+            class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]">
+            <option value="all">{{ 'RESTAURANT.PROMOTIONS.STATUS.ALL' | translate }}</option>
+            <option value="active">{{ 'RESTAURANT.PROMOTIONS.STATUS.ACTIVE' | translate }}</option>
+            <option value="inactive">{{ 'RESTAURANT.PROMOTIONS.STATUS.INACTIVE' | translate }}</option>
+          </select>
+
+          <!-- Channel Filter -->
+          <select
+            [(ngModel)]="selectedChannelFilter"
+            (ngModelChange)="applyFilters()"
+            class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 bg-white focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]">
+            <option value="all">{{ 'RESTAURANT.PROMOTIONS.CHANNELS.ALL' | translate }}</option>
+            <option value="dine_in">{{ 'RESTAURANT.PROMOTIONS.CHANNELS.DINE_IN' | translate }}</option>
+            <option value="takeaway">{{ 'RESTAURANT.PROMOTIONS.CHANNELS.TAKEAWAY' | translate }}</option>
+            <option value="online">{{ 'RESTAURANT.PROMOTIONS.CHANNELS.ONLINE' | translate }}</option>
+            <option value="delivery">{{ 'RESTAURANT.PROMOTIONS.CHANNELS.DELIVERY' | translate }}</option>
+          </select>
+
+          <!-- Clear Filters -->
+          @if (searchTerm || selectedTypeFilter !== 'all' || selectedStatusFilter !== 'all' || selectedChannelFilter !== 'all' || quickFilter !== 'all') {
+            <button
+              (click)="resetFilters()"
+              class="flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors">
+              <span class="material-icons text-sm">filter_alt_off</span>
+              {{ 'RESTAURANT.PROMOTIONS.RESET' | translate }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Quick Filter Indicator -->
+      @if (quickFilter !== 'all') {
+        <div class="flex items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+          <span class="text-slate-400 font-medium">{{ 'RESTAURANT.PROMOTIONS.QUICK_FILTER_ACTIVE' | translate }}:</span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold text-xs bg-slate-900 text-white shadow-xs">
+            @if (quickFilter === 'live_today') {
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              {{ 'RESTAURANT.PROMOTIONS.CURRENTLY_RUNNING' | translate }}
+            }
+            @if (quickFilter === 'happy_hour') {
+              <span class="material-icons text-xs">alarm</span>
+              {{ 'RESTAURANT.PROMOTIONS.STATS.HAPPY_HOUR' | translate }}
+            }
+            @if (quickFilter === 'expiring_soon') {
+              <span class="material-icons text-xs">event_busy</span>
+              {{ 'RESTAURANT.PROMOTIONS.EXPIRING_IN_7_DAYS' | translate }}
+            }
+            @if (quickFilter === 'inactive') {
+              <span class="material-icons text-xs">pause_circle</span>
+              {{ 'RESTAURANT.PROMOTIONS.PAUSED_INACTIVE' | translate }}
+            }
+            <button
+              type="button"
+              (click)="clearQuickFilter()"
+              title="Clear Quick Filter"
+              class="hover:text-slate-300 ml-1 rounded-full focus:outline-none">
+              <span class="material-icons text-xs leading-none">close</span>
+            </button>
+          </span>
+        </div>
+      }
+    </div>
+
+    <!-- Main Promotions Table -->
+    <div class="bg-white border border-slate-100 rounded-2xl overflow-hidden shadow-sm">
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-left">
+          <thead>
+            <tr class="border-b border-slate-100 bg-slate-50/60">
+              <th class="px-5 py-3.5 text-xs font-bold tracking-wider text-slate-500 uppercase">{{ 'RESTAURANT.PROMOTIONS.TABLE.PROMOTION' | translate }}</th>
+              <th class="px-5 py-3.5 text-xs font-bold tracking-wider text-slate-500 uppercase">{{ 'RESTAURANT.PROMOTIONS.TABLE.COUPON' | translate }}</th>
+              <th class="px-5 py-3.5 text-xs font-bold tracking-wider text-slate-500 uppercase">{{ 'RESTAURANT.PROMOTIONS.TABLE.DISCOUNT_TYPE' | translate }}</th>
+              <th class="px-5 py-3.5 text-xs font-bold tracking-wider text-slate-500 uppercase">{{ 'RESTAURANT.PROMOTIONS.TABLE.VALIDITY' | translate }}</th>
+              <th class="px-5 py-3.5 text-xs font-bold tracking-wider text-slate-500 uppercase text-center">{{ 'RESTAURANT.PROMOTIONS.TABLE.STATUS' | translate }}</th>
+              <th class="px-5 py-3.5 text-xs font-bold tracking-wider text-slate-500 uppercase text-right">{{ 'RESTAURANT.PROMOTIONS.TABLE.ACTIONS' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (promo of filteredPromotions; track promo.id || promo.code) {
+              <tr
+                (click)="openDetailsModal(promo)"
+                class="group hover:bg-slate-50/80 cursor-pointer transition-colors duration-150">
+                <!-- Promotion Name & Code -->
+                <td class="px-5 py-3.5">
+                  <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl flex items-center justify-center text-base font-bold shrink-0 shadow-2xs"
+                         [ngClass]="promo.promotion_type === 'buy_x_get_y' ? 'bg-purple-100 text-purple-700' : (promo.promotion_type === 'happy_hour' ? 'bg-orange-100 text-orange-700' : 'bg-emerald-100 text-emerald-700')">
+                      <span class="material-icons text-lg">{{ getPromotionTypeBadge(promo.promotion_type).icon }}</span>
+                    </div>
+                    <div>
+                      <span class="font-bold text-slate-900 group-hover:text-[var(--color-selectedobj)] text-sm transition-colors block">
+                        {{ promo.name }}
+                      </span>
+                      <div class="flex items-center gap-1.5 mt-0.5">
+                        <span class="text-[11px] font-mono text-slate-400">
+                          {{ promo.code }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+
+                <!-- Coupon Code -->
+                <td class="px-5 py-3.5 whitespace-nowrap">
+                  @if (promo.coupon_code) {
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-amber-50 text-amber-900 border border-amber-200">
+                      <span class="material-icons text-xs text-amber-600">local_offer</span>
+                      <span>{{ promo.coupon_code }}</span>
+                    </div>
+                  } @else {
+                    <span class="text-xs text-slate-400 italic font-mono">-</span>
+                  }
+                </td>
+
+                <!-- Discount & Type -->
+                <td class="px-5 py-3.5 whitespace-nowrap">
+                  <div class="flex flex-col gap-0.5 items-start">
+                    <span class="text-sm font-black text-slate-900 tracking-tight">
+                      {{ getBenefitLabel(promo) }}
+                    </span>
+                    <span [class]="getPromotionTypeBadge(promo.promotion_type).class"
+                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border">
+                      {{ getPromotionTypeBadge(promo.promotion_type).label }}
+                    </span>
+                  </div>
+                </td>
+
+                <!-- Validity -->
+                <td class="px-5 py-3.5 whitespace-nowrap">
+                  <span class="text-xs font-medium text-slate-700">
+                    {{ formatDateDisplay(promo.valid_from) }} – {{ formatDateDisplay(promo.valid_to) }}
+                  </span>
+                </td>
+
+                <!-- Status Switch -->
+                <td (click)="$event.stopPropagation()" class="px-5 py-3.5 text-center whitespace-nowrap cursor-default">
+                  <button
+                    type="button"
+                    dir="ltr"
+                    (click)="togglePromotionStatus(promo, $event)"
+                    [class]="promo.is_active ? 'bg-emerald-500' : 'bg-slate-300'"
+                    class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
+                    role="switch"
+                    [attr.aria-checked]="promo.is_active"
+                    [title]="promo.is_active ? ('RESTAURANT.PROMOTIONS.STATUS.INACTIVE_BADGE' | translate) : ('RESTAURANT.PROMOTIONS.STATUS.ACTIVE_BADGE' | translate)">
+                    <span
+                      [class]="promo.is_active ? 'translate-x-4' : 'translate-x-0'"
+                      class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"></span>
+                  </button>
+                  <p class="text-[9px] font-bold uppercase tracking-wider mt-0.5"
+                     [ngClass]="promo.is_active ? 'text-emerald-600' : 'text-slate-400'">
+                    {{ (promo.is_active ? 'RESTAURANT.PROMOTIONS.STATUS.ACTIVE_BADGE' : 'RESTAURANT.PROMOTIONS.STATUS.INACTIVE_BADGE') | translate }}
+                  </p>
+                </td>
+
+                <!-- Actions -->
+                <td (click)="$event.stopPropagation()" class="px-5 py-3.5 text-right whitespace-nowrap cursor-default">
+                  <div class="flex items-center justify-end gap-1">
+                    <!-- Edit -->
+                    <button
+                      type="button"
+                      (click)="openEditForm(promo)"
+                      [title]="'RESTAURANT.PROMOTIONS.EDIT' | translate"
+                      class="p-1.5 rounded-lg text-slate-400 hover:text-[var(--color-selectedobj)] hover:bg-slate-100 transition-colors">
+                      <span class="material-icons text-base">edit</span>
+                    </button>
+
+                    <!-- Delete -->
+                    <button
+                      type="button"
+                      (click)="confirmDelete(promo, $event)"
+                      [title]="'RESTAURANT.PROMOTIONS.DELETE' | translate"
+                      class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors">
+                      <span class="material-icons text-base">delete</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty State -->
+      @if (!loading && filteredPromotions.length === 0) {
+        <div class="py-16 text-center space-y-4">
+          <div class="w-16 h-16 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+            <span class="material-icons text-3xl">local_offer</span>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-800">{{ 'RESTAURANT.PROMOTIONS.TABLE.NO_PROMOTIONS_FOUND' | translate }}</h3>
+            <p class="text-sm text-slate-500 max-w-sm mx-auto mt-1">
+              {{ 'RESTAURANT.PROMOTIONS.TABLE.NO_PROMOTIONS_DESC' | translate }}
+            </p>
+          </div>
+          <div class="flex items-center justify-center gap-3 pt-2">
+            <button
+              (click)="resetFilters()"
+              class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors">
+              {{ 'RESTAURANT.PROMOTIONS.TABLE.CLEAR_FILTERS' | translate }}
+            </button>
+            <button
+              (click)="openCreateForm()"
+              class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[var(--color-selectedobj)] hover:opacity-95 shadow-sm transition-all">
+              {{ 'RESTAURANT.PROMOTIONS.CREATE' | translate }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  <!-- ═══════════════════════════════════════════════════════════════════
+       MODAL 1: VIEW PROMOTION DETAILS
+  ════════════════════════════════════════════════════════════════════════ -->
+  @if (selectedPromoForDetails) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+      <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 flex flex-col">
+        <!-- Header -->
+        <div class="flex items-center justify-between p-6 border-b border-slate-100 bg-slate-50/40 rounded-t-3xl">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-xl font-bold shrink-0 shadow-2xs"
+                 [ngClass]="selectedPromoForDetails.promotion_type === 'buy_x_get_y' ? 'bg-purple-100 text-purple-700' : (selectedPromoForDetails.promotion_type === 'happy_hour' ? 'bg-orange-100 text-orange-700' : 'bg-emerald-100 text-emerald-700')">
+              <span class="material-icons text-2xl">{{ getPromotionTypeBadge(selectedPromoForDetails.promotion_type).icon }}</span>
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-lg font-bold text-slate-900">{{ selectedPromoForDetails.name }}</h3>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border"
+                      [ngClass]="selectedPromoForDetails.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'">
+                  {{ (selectedPromoForDetails.is_active ? 'RESTAURANT.PROMOTIONS.STATUS.ACTIVE_BADGE' : 'RESTAURANT.PROMOTIONS.STATUS.INACTIVE_BADGE') | translate }}
+                </span>
+              </div>
+              <div class="flex items-center gap-2 mt-1">
+                <span class="text-xs text-slate-500 font-mono">{{ selectedPromoForDetails.code }}</span>
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="closeDetailsModal()"
+            class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
+            <span class="material-icons text-lg">close</span>
+          </button>
+        </div>
+
+        <!-- Body Content -->
+        <div class="p-6 space-y-6 flex-1">
+          <!-- Benefit Banner -->
+          <div class="p-4 rounded-2xl bg-gradient-to-r from-slate-50 to-slate-100/60 border border-slate-200/80 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.PROMOTION_VALUE' | translate }}</span>
+              <div class="text-2xl font-black text-slate-900 mt-0.5">
+                {{ getBenefitLabel(selectedPromoForDetails) }}
+              </div>
+              <span [class]="getPromotionTypeBadge(selectedPromoForDetails.promotion_type).class"
+                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border mt-1">
+                <span class="material-icons text-xs">{{ getPromotionTypeBadge(selectedPromoForDetails.promotion_type).icon }}</span>
+                {{ getPromotionTypeBadge(selectedPromoForDetails.promotion_type).label }}
+              </span>
+            </div>
+
+            @if (selectedPromoForDetails.coupon_code) {
+              <div class="text-right">
+                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.COUPON_VOUCHER' | translate }}</span>
+                <div class="flex items-center gap-1.5 font-mono font-bold text-sm text-amber-900 bg-amber-100/80 px-3 py-1.5 rounded-xl border border-amber-300 mt-0.5">
+                  <span class="material-icons text-sm text-amber-700">local_offer</span>
+                  {{ selectedPromoForDetails.coupon_code }}
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- Description & Stackable -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2 p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.DESCRIPTION' | translate }}</span>
+              <p class="text-xs text-slate-700">{{ selectedPromoForDetails.description || ('RESTAURANT.PROMOTIONS.VIEW_MODAL.NO_DESCRIPTION' | translate) }}</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex flex-col justify-between">
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.STACKABLE' | translate }}</span>
+              <div class="flex items-center gap-1.5 text-xs font-bold"
+                   [ngClass]="selectedPromoForDetails.is_stackable ? 'text-indigo-600' : 'text-slate-500'">
+                <span class="material-icons text-sm">{{ selectedPromoForDetails.is_stackable ? 'check_circle' : 'cancel' }}</span>
+                {{ (selectedPromoForDetails.is_stackable ? 'RESTAURANT.PROMOTIONS.VIEW_MODAL.COMBINES_WITH_DEALS' : 'RESTAURANT.PROMOTIONS.VIEW_MODAL.NON_STACKABLE') | translate }}
+              </div>
+            </div>
+          </div>
+
+          <!-- Scope & Targeted Items / Categories (Hidden for Buy X Get Y since items are shown in BOGO Deal Rules below) -->
+          @if (selectedPromoForDetails.promotion_type !== 'buy_x_get_y') {
+            <div class="p-4 rounded-2xl bg-white border border-slate-200/80 space-y-3">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                <span class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                  <span class="material-icons text-sm text-slate-400">restaurant_menu</span>
+                  {{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.TARGET_MENU_SCOPE' | translate }}: {{ getAppliesToLabel(selectedPromoForDetails) }}
+                </span>
+              </div>
+
+              <!-- If Menu Items -->
+              @if (selectedPromoForDetails.applies_to === 'menu_item') {
+                @if ((selectedPromoForDetails.target_menu_item_ids || []).length > 0) {
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (itemId of selectedPromoForDetails.target_menu_item_ids; track itemId) {
+                      <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-200">
+                        {{ getItemName(itemId) }}
+                      </span>
+                    }
+                  </div>
+                } @else {
+                  <p class="text-xs text-slate-500">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.ALL_ITEMS_APPLY' | translate }}</p>
+                }
+              }
+
+              <!-- If Categories -->
+              @if (selectedPromoForDetails.applies_to === 'menu_category') {
+                @if ((selectedPromoForDetails.target_menu_category_ids || []).length > 0) {
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (catId of selectedPromoForDetails.target_menu_category_ids; track catId) {
+                      <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                        {{ getCategoryName(catId) }}
+                      </span>
+                    }
+                  </div>
+                } @else {
+                  <p class="text-xs text-slate-500">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.ALL_CATEGORIES_APPLY' | translate }}</p>
+                }
+              }
+
+              <!-- If Order -->
+              @if (selectedPromoForDetails.applies_to === 'order' || selectedPromoForDetails.applies_to === 'all') {
+                <p class="text-xs text-slate-600">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.ORDER_APPLIES_ALL' | translate }}</p>
+              }
+            </div>
+          }
+
+          <!-- BOGO Action Metadata (if applicable) -->
+          @if (selectedPromoForDetails.promotion_type === 'buy_x_get_y' && selectedPromoForDetails.action_metadata.buy_id) {
+            <div class="p-4 rounded-2xl bg-purple-50/40 border border-purple-200 space-y-3">
+              <div class="flex items-center justify-between border-b border-purple-200/80 pb-2">
+                <span class="text-xs font-bold text-purple-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <span class="material-icons text-sm text-purple-600">redeem</span>
+                  {{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.BOGO_DEAL_RULES' | translate }}
+                </span>
+                <span class="text-xs font-semibold text-purple-700 bg-purple-100 px-2 py-0.5 rounded-full">
+                  {{ selectedPromoForDetails.action_metadata.discount_percent }}{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.OFF_GET_ITEM' | translate }}
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div class="p-3 bg-white rounded-xl border border-purple-100 shadow-2xs">
+                  <span class="text-[10px] font-bold text-slate-400 uppercase block mb-1">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.CUSTOMER_BUYS' | translate }}</span>
+                  <div class="font-bold text-slate-900">
+                    {{ selectedPromoForDetails.action_metadata.buy_qty }}x {{ getItemName(selectedPromoForDetails.action_metadata.buy_id) }}
+                  </div>
+                </div>
+
+                <div class="p-3 bg-white rounded-xl border border-purple-100 shadow-2xs">
+                  <span class="text-[10px] font-bold text-slate-400 uppercase block mb-1">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.CUSTOMER_GETS' | translate }}</span>
+                  <div class="font-bold text-purple-900">
+                    {{ selectedPromoForDetails.action_metadata.get_qty }}x {{ getItemName(selectedPromoForDetails.action_metadata.get_id) }}
+                  </div>
+                  <span class="text-[11px] text-purple-600 font-semibold">
+                    {{ selectedPromoForDetails.action_metadata.discount_percent === 100 ? ('RESTAURANT.PROMOTIONS.VIEW_MODAL.FREE' | translate) : (selectedPromoForDetails.action_metadata.discount_percent + '% OFF') }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          }
+
+          <!-- Modifier Rules (if applicable) -->
+          @if (hasModifierGroups(selectedPromoForDetails)) {
+            <div class="p-4 rounded-2xl bg-indigo-50/30 border border-indigo-200/80 space-y-3">
+              <span class="text-xs font-bold text-indigo-900 uppercase tracking-wider flex items-center gap-1.5 border-b border-indigo-100 pb-2">
+                <span class="material-icons text-sm text-indigo-600">tune</span>
+                {{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.TARGET_MODIFIER_GROUPS' | translate }}
+              </span>
+              <div class="space-y-2">
+                @for (grp of getModifierGroups(selectedPromoForDetails); track grp.id) {
+                  <div class="p-3 rounded-xl border border-indigo-100 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <span class="text-xs font-bold text-slate-900">{{ grp.name }}</span>
+                      <span class="text-[10px] font-mono text-indigo-600 ml-1.5">({{ grp.code }})</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1">
+                      @for (mod of grp.modifiers; track mod.id) {
+                        <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          {{ mod.modifier_name }}
+                        </span>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Happy Hour Schedule (if happy_hour) -->
+          @if (selectedPromoForDetails.promotion_type === 'happy_hour') {
+            <div class="p-4 rounded-2xl bg-orange-50/50 border border-orange-200 space-y-3">
+              <div class="flex items-center justify-between border-b border-orange-200/80 pb-2">
+                <span class="text-xs font-bold text-orange-950 uppercase tracking-wider flex items-center gap-1.5">
+                  <span class="material-icons text-sm text-orange-600">sports_bar</span>
+                  {{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.HAPPY_HOUR_SCHEDULE' | translate }}
+                </span>
+                <span class="text-xs font-semibold text-orange-700 bg-orange-100 px-2 py-0.5 rounded-full">
+                  {{ formatScheduleTime(selectedPromoForDetails.schedule_json.start_time, '00:00') }} – {{ formatScheduleTime(selectedPromoForDetails.schedule_json.end_time, '23:59') }}
+                </span>
+              </div>
+
+              <div>
+                <span class="text-[11px] font-bold text-orange-900 uppercase block mb-1.5">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.ACTIVE_DAYS' | translate }}</span>
+                <div class="flex flex-wrap gap-1.5">
+                  @for (day of allDaysOfWeek; track day) {
+                    <span class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all"
+                          [ngClass]="isScheduleDayActive(selectedPromoForDetails, day) ? 'bg-orange-600 text-white shadow-2xs font-bold' : 'bg-white text-slate-400 border border-slate-200 opacity-60'">
+                      {{ ('RESTAURANT.PROMOTIONS.DAYS.' + day.toUpperCase()) | translate }}
+                    </span>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+
+          <!-- Channels & Customer Tiers -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Channels -->
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
+              <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.CUSTOMER_CHANNELS' | translate }}</span>
+              <div class="flex flex-wrap gap-1.5">
+                @for (chan of selectedPromoForDetails.target_customer_types; track chan) {
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 shadow-2xs">
+                    <span class="material-icons text-xs text-slate-400">{{ getChannelIcon(chan) }}</span>
+                    {{ getChannelLabel(chan) }}
+                  </span>
+                }
+                @if (!selectedPromoForDetails.target_customer_types || selectedPromoForDetails.target_customer_types.length === 0) {
+                  <span class="text-xs text-slate-400">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.ALL_CHANNELS_ENABLED' | translate }}</span>
+                }
+              </div>
+            </div>
+
+            <!-- Customer Tiers -->
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
+              <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.CUSTOMER_TIERS' | translate }}</span>
+              <div class="flex flex-wrap gap-1.5">
+                @for (tier of selectedPromoForDetails.target_customer_tiers; track tier) {
+                  <span [class]="getCustomerTierBadge(tier).class"
+                        class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border shadow-2xs">
+                    {{ getCustomerTierBadge(tier).label }}
+                  </span>
+                }
+                @if (!selectedPromoForDetails.target_customer_tiers || selectedPromoForDetails.target_customer_tiers.length === 0) {
+                  <span class="text-xs text-slate-400">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.ALL_TIERS_ELIGIBLE' | translate }}</span>
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- Validity & Quotas 4-Box Grid -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <span class="text-[10px] font-bold text-slate-400 uppercase block mb-1">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.VALID_FROM' | translate }}</span>
+              <p class="font-bold text-slate-800">{{ formatDateTimeDisplay(selectedPromoForDetails.valid_from) }}</p>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <span class="text-[10px] font-bold text-slate-400 uppercase block mb-1">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.VALID_TO' | translate }}</span>
+              <p class="font-bold text-slate-800">{{ formatDateTimeDisplay(selectedPromoForDetails.valid_to) }}</p>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <span class="text-[10px] font-bold text-slate-400 uppercase block mb-1">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.MIN_ORDER' | translate }}</span>
+              <p class="font-bold text-slate-800">{{ selectedPromoForDetails.min_order_amount ? (currencyCode + ' ' + selectedPromoForDetails.min_order_amount) : ('RESTAURANT.PROMOTIONS.VIEW_MODAL.NONE' | translate) }}</p>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <span class="text-[10px] font-bold text-slate-400 uppercase block mb-1">{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.USAGE_LIMIT' | translate }}</span>
+              <p class="font-bold text-slate-800">{{ selectedPromoForDetails.usage_limit | number }} {{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.TOTAL' | translate }}</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">{{ selectedPromoForDetails.usage_per_customer }}{{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.PER_CUST' | translate }}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50/50 rounded-b-3xl">
+          <button
+            type="button"
+            (click)="closeDetailsModal()"
+            class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200/60 transition-colors">
+            {{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.CLOSE' | translate }}
+          </button>
+          <button
+            type="button"
+            (click)="closeDetailsModal(); openEditForm(selectedPromoForDetails)"
+            class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[var(--color-selectedobj)] hover:opacity-95 shadow-sm transition-all flex items-center gap-1.5">
+            <span class="material-icons text-sm">edit</span>
+            {{ 'RESTAURANT.PROMOTIONS.VIEW_MODAL.EDIT_PROMOTION' | translate }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       MODAL 2: DELETE CONFIRMATION
+  ════════════════════════════════════════════════════════════════════════ -->
+  @if (showDeleteModal) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+      <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 text-center space-y-4">
+        <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+          <span class="material-icons text-2xl">warning</span>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">{{ 'RESTAURANT.PROMOTIONS.DELETE_MODAL.TITLE' | translate }}</h3>
+          <p class="text-xs text-slate-500 mt-1" [innerHTML]="'RESTAURANT.PROMOTIONS.DELETE_MODAL.CONFIRM_DESC' | translate:{ name: promoToDelete?.name }"></p>
+        </div>
+        <div class="flex items-center justify-center gap-3 pt-2">
+          <button
+            type="button"
+            (click)="cancelDelete()"
+            class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors">
+            {{ 'RESTAURANT.PROMOTIONS.DELETE_MODAL.CANCEL' | translate }}
+          </button>
+          <button
+            type="button"
+            (click)="executeDelete()"
+            class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition-colors">
+            {{ 'RESTAURANT.PROMOTIONS.DELETE_MODAL.CONFIRM' | translate }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+</section>
