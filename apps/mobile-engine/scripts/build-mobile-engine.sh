@@ -45,7 +45,7 @@ build_ios() {
     echo "[mobile-engine] Building iOS XCFramework -> ${IOS_ARTIFACT}"
     (
         cd "${ENGINE_DIR}"
-        gomobile bind \
+        GOWORK=off gomobile bind \
             -v \
             -target=ios \
             -iosversion=14.0 \
@@ -69,7 +69,7 @@ build_android() {
     echo "[mobile-engine] Building Android AAR -> ${ANDROID_ARTIFACT}"
     (
         cd "${ENGINE_DIR}"
-        gomobile bind \
+        GOWORK=off gomobile bind \
             -v \
             -target=android \
             -androidapi=24 \

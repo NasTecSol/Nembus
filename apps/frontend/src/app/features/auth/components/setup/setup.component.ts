@@ -1,4 +1,4 @@
-import { Component, NgZone, OnDestroy, OnInit } from '@angular/core';
+import { Component, NgZone, OnDestroy, OnInit, Optional } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -6,12 +6,15 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, Subscription } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
+import { AppCapabilitiesService } from '../../../../core/config/app-capabilities';
 import { DeviceConfigService } from '../../../../core/services/device-config.service';
 import { StoreService } from '../../../../core/services/store.service';
 import { GeideaPaymentService, GeideaTerminalConfig } from '../../../../core/services/geidea-payment.service';
 import { ZatcaService } from '../../../../core/services/zatca.service';
 import { TenantService } from '../../../../core/services/tenant.service';
 import { M2mTokenService } from '../../../../core/services/m2m-token.service';
+import { MobileCloneService } from '../../../../core/services/mobile-clone.service';
+import { MobileEngineService } from '../../../../core/services/mobile-engine.service';
 import { BiometricFingerprintPanelComponent } from '../../../settings/components/fingerprint-settings/biometric-fingerprint-panel.component';
 
 @Component({
@@ -21,6 +24,10 @@ import { BiometricFingerprintPanelComponent } from '../../../settings/components
     templateUrl: './setup.component.html',
 })
 export class SetupComponent implements OnInit, OnDestroy {
+    get isMobileMode(): boolean {
+        return Boolean(this.capabilities?.isMobile);
+    }
+
     /** 
      * Simplified 4-Stage Wizard:
      * 1 = Connect Organization (Search Tenant & Auto-Init DB)
@@ -119,7 +126,10 @@ export class SetupComponent implements OnInit, OnDestroy {
         private zatcaService: ZatcaService,
         private tenantService: TenantService,
         private m2mTokenService: M2mTokenService,
-        private ngZone: NgZone
+        private ngZone: NgZone,
+        @Optional() private capabilities: AppCapabilitiesService | null = null,
+        @Optional() private mobileEngine: MobileEngineService | null = null,
+        @Optional() private mobileClone: MobileCloneService | null = null
     ) { }
 
     async ngOnInit() {
@@ -137,6 +147,14 @@ export class SetupComponent implements OnInit, OnDestroy {
                 this.navigateToLogin();
                 return;
             }
+        } else if (
+            !forceSetupForLocalTest &&
+            this.isMobileMode &&
+            localStorage.getItem('mobile_setup_completed') === 'true' &&
+            Boolean(localStorage.getItem('last_cloned_tenant'))
+        ) {
+            this.navigateToLogin();
+            return;
         }
 
         // Clean initial setup state
@@ -149,10 +167,16 @@ export class SetupComponent implements OnInit, OnDestroy {
             console.warn('Failed to clear device config on setup start:', err);
         }
 
-        // Initialize Geidea config from saved or default
-        this.enableGeidea = this.geideaService.isEnabled();
-        if (this.enableGeidea) {
-            this.geideaConfig = { ...this.geideaService.getSettings(), enabled: true };
+        if (this.isMobileMode) {
+            // Mobile devices (iOS/Android) do not use desktop USB fingerprint readers or serial Geidea by default
+            this.enableBiometric = false;
+            this.enableGeidea = false;
+        } else {
+            // Initialize Geidea config from saved or default
+            this.enableGeidea = this.geideaService.isEnabled();
+            if (this.enableGeidea) {
+                this.geideaConfig = { ...this.geideaService.getSettings(), enabled: true };
+            }
         }
 
         // Register Wails clone progress event listener
@@ -217,6 +241,30 @@ export class SetupComponent implements OnInit, OnDestroy {
 
             if (wailsApp?.FetchCloudTenants) {
                 result = await wailsApp.FetchCloudTenants(query);
+            } else if (this.isMobileMode) {
+                // Follow the exact pos-client cloud lookup flow via the local mobile engine proxy:
+                // 1. Direct slug lookup (GET ${cloudURL}/api/tenants/:slug with x-tenant-id: masterdb)
+                // 2. Fallback to active tenants list filtered by slug or name.
+                try {
+                    const directResp = await firstValueFrom(
+                        this.http.get<any>(`/api/mobile/cloud/tenants/${encodeURIComponent(query)}`)
+                    );
+                    result = directResp?.data ?? directResp;
+                } catch {
+                    const activeResp = await firstValueFrom(
+                        this.http.get<any>('/api/mobile/cloud/tenants/active')
+                    );
+                    const activeList: any[] = Array.isArray(activeResp?.data)
+                        ? activeResp.data
+                        : Array.isArray(activeResp)
+                            ? activeResp
+                            : [];
+                    const normalizedQuery = query.toLowerCase();
+                    result = activeList.filter((tenant) =>
+                        String(tenant?.tenant_name || '').toLowerCase().includes(normalizedQuery) ||
+                        String(tenant?.slug || '').toLowerCase().includes(normalizedQuery)
+                    );
+                }
             } else {
                 // Browser development uses the same active tenant API as sign-in,
                 // then filters real tenant records locally by name or slug.
@@ -315,29 +363,53 @@ export class SetupComponent implements OnInit, OnDestroy {
         try {
             const wailsApp = (window as any).go?.main?.App;
 
-            // 1. Auto-start database if in Wails
-            if (wailsApp?.StartDatabase) {
-                const dbRes = await wailsApp.StartDatabase(
-                    this.dbConfig.username,
-                    this.dbConfig.password,
-                    this.dbConfig.database,
-                    this.dbConfig.port
-                );
-                if (dbRes !== 'Success') {
-                    throw new Error('Database initialization failed: ' + dbRes);
+            if (this.isMobileMode && this.mobileClone) {
+                // Mobile POS: verify embedded SQLite Go engine & clone tenant via gRPC StreamBackup
+                if (this.cloneSimInterval) {
+                    clearInterval(this.cloneSimInterval);
+                    this.cloneSimInterval = null;
                 }
-            }
+                this.clonePhase = 'initializing';
+                this.cloneMessage = 'Verifying embedded local PGlite (PostgreSQL) engine...';
+                this.clonePercent = 8;
 
-            // 2. Clone tenant data via gRPC
-            this.cloneMessage = `Downloading and restoring data for ${this.selectedTenant.tenant_name}...`;
-            if (wailsApp?.CloneTenant) {
-                const cloneRes = await wailsApp.CloneTenant(this.selectedTenant.slug);
-                if (cloneRes !== 'Success') {
-                    throw new Error('Cloning failed: ' + cloneRes);
+                if (this.mobileEngine) {
+                    await this.mobileEngine.initialize();
+                    const healthy = await this.mobileEngine.ensureHealthy();
+                    if (!healthy) {
+                        throw new Error('Local mobile PGlite engine is not responding. Restart the app and try again.');
+                    }
                 }
+
+                const m2mToken = this.m2mTokenService.getToken(tenantId) || undefined;
+                this.clonePhase = 'downloading';
+                this.cloneMessage = `Cloning ${this.selectedTenant.tenant_name || tenantId} into local PGlite database...`;
+                await this.runMobileCloneToCompletion(tenantId, m2mToken);
             } else {
-                // Browser dev delay simulation
-                await new Promise(r => setTimeout(r, 3200));
+                // 1. Auto-start database if in Wails
+                if (wailsApp?.StartDatabase) {
+                    const dbRes = await wailsApp.StartDatabase(
+                        this.dbConfig.username,
+                        this.dbConfig.password,
+                        this.dbConfig.database,
+                        this.dbConfig.port
+                    );
+                    if (dbRes !== 'Success') {
+                        throw new Error('Database initialization failed: ' + dbRes);
+                    }
+                }
+
+                // 2. Clone tenant data via gRPC
+                this.cloneMessage = `Downloading and restoring data for ${this.selectedTenant.tenant_name}...`;
+                if (wailsApp?.CloneTenant) {
+                    const cloneRes = await wailsApp.CloneTenant(this.selectedTenant.slug);
+                    if (cloneRes !== 'Success') {
+                        throw new Error('Cloning failed: ' + cloneRes);
+                    }
+                } else {
+                    // Browser dev delay simulation
+                    await new Promise(r => setTimeout(r, 3200));
+                }
             }
 
             // Successfully cloned!
@@ -360,6 +432,51 @@ export class SetupComponent implements OnInit, OnDestroy {
                 this.step = 1; // Return to stage 1 on failure
             }, 3000);
         }
+    }
+
+    private async runMobileCloneToCompletion(tenantSlug: string, authToken?: string): Promise<void> {
+        if (!this.mobileClone) {
+            throw new Error('MobileCloneService is unavailable.');
+        }
+
+        await firstValueFrom(
+            this.mobileClone.startClone({ tenantSlug, authToken, force: true })
+        );
+
+        const maxWaitMs = 15 * 60 * 1000;
+        const startedAt = Date.now();
+
+        while (Date.now() - startedAt < maxWaitMs) {
+            const st = this.mobileClone.status();
+            const pct = this.mobileClone.progress();
+            const restored = this.mobileClone.recordsRestored();
+            const delta = this.mobileClone.deltaPulled();
+
+            this.clonePercent = Math.max(this.clonePercent, pct);
+            if (pct >= 80) {
+                this.clonePhase = 'restoring';
+                this.cloneMessage = `Restored ${restored.toLocaleString()} records (delta: ${delta.toLocaleString()})...`;
+            } else if (pct >= 55) {
+                this.clonePhase = 'restoring';
+                this.cloneMessage = 'Applying database snapshot into local SQLite...';
+            } else {
+                this.clonePhase = 'downloading';
+                this.cloneMessage = `Streaming backup from cloud for ${tenantSlug}...`;
+            }
+
+            if (st === 'completed') {
+                this.clonePercent = 100;
+                this.cloneBytesFormatted = `${restored.toLocaleString()} records`;
+                return;
+            }
+            if (st === 'failed') {
+                throw new Error(this.mobileClone.error() || 'Mobile tenant clone failed.');
+            }
+
+            await new Promise((resolve) => setTimeout(resolve, 600));
+        }
+
+        throw new Error('Mobile database clone timed out.');
     }
 
     private startProgressSimulation() {
@@ -767,6 +884,9 @@ export class SetupComponent implements OnInit, OnDestroy {
 
         localStorage.setItem("terminal_id", String(this.selectedTerminal.id));
         localStorage.setItem("terminal_name", this.selectedTerminal.terminal_name ?? this.selectedTerminal.name ?? '');
+        if (this.isMobileMode) {
+            localStorage.setItem('mobile_setup_completed', 'true');
+        }
 
         // Persist to device_config.json via Wails
         await this.deviceConfig.save();

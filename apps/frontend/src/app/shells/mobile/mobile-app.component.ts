@@ -1,6 +1,6 @@
 import { Component, Inject, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { CommonModule, DOCUMENT } from '@angular/common';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { Subject } from 'rxjs';
 import { filter, takeUntil } from 'rxjs/operators';
 import { TranslateService } from '@ngx-translate/core';
@@ -12,7 +12,6 @@ import { MobileEngineService } from '../../core/services/mobile-engine.service';
 import { UiThemeService } from '../../core/services/ui-theme.service';
 import { PrinterErrorModalComponent } from '../../shared/printer-error-modal/printer-error-modal.component';
 import { MobileReauthModalComponent } from './components/mobile-reauth-modal/mobile-reauth-modal.component';
-import { MobileSyncDrawerComponent } from './components/mobile-sync-drawer/mobile-sync-drawer.component';
 
 export interface MobileNavItem {
   id: 'retail' | 'restaurant' | 'kds' | 'stock' | 'more';
@@ -28,11 +27,8 @@ export interface MobileNavItem {
   imports: [
     CommonModule,
     RouterOutlet,
-    RouterLink,
-    RouterLinkActive,
     PrinterErrorModalComponent,
     MobileReauthModalComponent,
-    MobileSyncDrawerComponent,
   ],
   templateUrl: './mobile-app.component.html',
   styleUrls: ['./mobile-app.component.scss'],
@@ -110,6 +106,25 @@ export class MobileAppComponent implements OnInit, OnDestroy {
       this.bofcLayout.initDocumentClass();
 
       const currentPath = window.location.pathname;
+      const urlParams = new URLSearchParams(window.location.search);
+      const forceSetup =
+        currentPath === '/auth/setup' && urlParams.get('forceSetup') === 'true';
+
+      if (forceSetup) {
+        return;
+      }
+
+      const isSetupComplete =
+        localStorage.getItem('mobile_setup_completed') === 'true' &&
+        Boolean(localStorage.getItem('last_cloned_tenant'));
+
+      if (!isSetupComplete) {
+        if (!currentPath.startsWith('/auth/setup') && !currentPath.startsWith('/mobile/clone')) {
+          await this.router.navigate(['/auth/setup']);
+        }
+        return;
+      }
+
       if (this.authService.isLoggedIn()) {
         if (currentPath === '/' || currentPath === '/auth/login' || currentPath === '') {
           await this.router.navigate(['/dashboard/pos']);
