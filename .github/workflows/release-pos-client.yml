@@ -140,7 +140,7 @@ jobs:
       - name: Upload Release to Nembus Cloud Server
         shell: powershell
         env:
-          CLOUD_URL: ${{ secrets.CLOUD_URL || 'https://www.nasli8.com' }}
+          CLOUD_URL: ${{ secrets.CLOUD_URL || 'https://nembus.nashrms.com' }}
           RELEASE_SECRET: ${{ secrets.RELEASE_API_SECRET }}
           VERSION: ${{ steps.versioning.outputs.VERSION }}
           SHA256: ${{ steps.checksum.outputs.SHA256 }}
