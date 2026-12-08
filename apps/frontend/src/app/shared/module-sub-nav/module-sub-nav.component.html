@@ -1,0 +1,13 @@
+<nav *ngIf="tabs.length > 1" class="bofc-sub-nav mb-6" role="tablist">
+  <a
+    *ngFor="let tab of tabs"
+    [routerLink]="tab.path"
+    routerLinkActive="bofc-sub-nav-tab-active"
+    [routerLinkActiveOptions]="{ exact: false }"
+    class="bofc-sub-nav-tab"
+    role="tab"
+  >
+    <i [ngClass]="[tab.icon, 'text-sm']"></i>
+  <span>{{ getMenuName(tab.name) }}</span>
+  </a>
+</nav>

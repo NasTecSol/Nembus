@@ -1,0 +1,582 @@
+<!-- ══════════════════════════════════════════════════════
+     Customer List Page
+     ══════════════════════════════════════════════════════ -->
+<section class="space-y-5 px-2 md:px-6">
+
+  <!-- ── Page Header ──────────────────────────────────────── -->
+  <div class="flex-box-row-between flex-wrap mt-1 gap-3">
+    <div>
+      
+      <h2>
+        {{ "CUSTOMERS.LIST_TITLE" | translate }}
+      </h2>
+      <p class="mt-1 text-sm text-secondary-normal">
+        {{ "CUSTOMERS.LIST_SUBTITLE" | translate }}
+      </p>
+    </div>
+
+    
+    <button
+      *ngIf="hasAddPermission"
+      type="button"
+      (click)="goToAddCustomer()"
+      class="btn-add"
+    >
+      <i class="fa fa-plus-circle text-xs"></i>
+      {{ "CUSTOMERS.ADD_BUTTON" | translate }}
+    </button>
+  </div>
+
+  <!-- ── Stats Cards ──────────────────────────────────────── -->
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+
+    <!-- Total Customers -->
+    <div class="rounded-xl border border-white-light bg-white-snow px-4 py-4 custom-shadow">
+      <div class="flex-box-row-between">
+        <p class="text-sm text-slate-gray">
+          {{ "CUSTOMERS.TOTAL_CUSTOMERS" | translate }}
+        </p>
+        <div class="flex-box-row h-9 w-9 rounded-lg bg-gray-light3 text-gray-border">
+          <i class="fa fa-users text-sm"></i>
+        </div>
+      </div>
+      <p class="mt-3 text-2xl font-bold text-primary">{{ totalCustomers }}</p>
+      <p class="mt-1 text-xs text-slate-gray">
+        <span class="font-semibold text-emerald">+{{ customersAddedThisMonth }}</span>
+        {{ "CUSTOMERS.THIS_MONTH" | translate }}
+      </p>
+    </div>
+
+    <!-- Active Customers -->
+    <div class="rounded-xl border border-white-light bg-white-snow px-4 py-4 custom-shadow">
+      <div class="flex-box-row-between">
+        <p class="text-sm text-slate-gray">
+          {{ "CUSTOMERS.ACTIVE" | translate }}
+        </p>
+        <div class="flex-box-row h-9 w-9 rounded-lg bg-[#dcfae6] text-[#067647]">
+          <i class="fa fa-check-circle text-sm"></i>
+        </div>
+      </div>
+      <p class="mt-3 text-2xl font-bold text-primary">{{ totalActiveCustomers }}</p>
+      <p class="mt-1 text-xs text-slate-gray">
+        <span class="font-semibold text-emerald">{{ activeRate }}%</span>
+        {{ "CUSTOMERS.ACTIVE_RATE" | translate }}
+      </p>
+    </div>
+
+    <!-- Outstanding Balance -->
+    <div class="rounded-xl border border-white-light bg-white-snow px-4 py-4 custom-shadow">
+      <div class="flex-box-row-between">
+        <p class="text-sm text-slate-gray">
+          {{ "CUSTOMERS.OUTSTANDING_BALANCE" | translate }}
+        </p>
+        <div class="flex-box-row h-9 w-9 rounded-lg bg-[#fef3f2] text-red-crimson">
+          <i class="fa fa-money text-sm"></i>
+        </div>
+      </div>
+      <p class="mt-3 text-2xl font-bold text-primary">{{ totalOutstandingBalance }}</p>
+      <p class="mt-1 text-xs text-slate-gray">
+        across <span class="font-semibold text-dark-bold">84</span>
+        {{ "CUSTOMERS.ACCOUNTS" | translate }}
+      </p>
+    </div>
+
+    <!-- Loyalty Points -->
+    <div class="rounded-xl border border-white-light bg-white-snow px-4 py-4 custom-shadow">
+      <div class="flex-box-row-between">
+        <p class="text-sm text-slate-gray">
+          {{ "CUSTOMERS.LOYALTY_POINTS" | translate }}
+        </p>
+        <div class="flex-box-row h-9 w-9 rounded-lg bg-[#fffaeb] text-yellow">
+          <i class="fa fa-star text-sm"></i>
+        </div>
+      </div>
+      <p class="mt-3 text-2xl font-bold text-primary">{{ totalLoyaltyPoints }}</p>
+      <p class="mt-1 text-xs text-slate-gray">
+        {{ "CUSTOMERS.ISSUED" | translate }}
+        <span class="font-semibold text-dark-bold">{{ "CUSTOMERS.THIS_QUARTER" | translate }}</span>
+      </p>
+    </div>
+
+  </div><!-- /Stats Cards -->
+
+  <!-- ── Table Card ────────────────────────────────────────── -->
+  <div class="rounded-2xl border border-white-light bg-white-snow custom-shadow">
+
+    <!-- Filter Bar -->
+    <div class="border-b border-white-light p-3">
+      <div class="grid grid-cols-1 gap-3 lg:grid-cols-12">
+
+        <!-- Search Input -->
+        <div class="relative lg:col-span-5">
+          <i class="fa fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-light"></i>
+          <input
+            type="text"
+            [placeholder]="'CUSTOMERS.SEARCH_PLACEHOLDER' | translate"
+            [(ngModel)]="searchQuery"
+            (input)="searchCustomers(searchQuery)"
+            class="h-10 w-full rounded-lg border border-white-light bg-gray-light3 pl-9 pr-3
+                   text-sm text-dark-bold outline-none transition-colors placeholder:text-gray-light
+                   focus:border-selectedobj"
+          />
+        </div>
+
+        <!-- Filter Controls -->
+        <div class="lg:col-span-3">
+          <div class="flex items-center gap-2">
+
+            <!-- Filter Dropdown -->
+            <div class="relative">
+              <button
+                type="button"
+                (click)="isFilterOpen = !isFilterOpen"
+                class="inline-flex h-10 items-center gap-2 rounded-lg border border-white-light
+                       bg-white-snow px-4 text-sm font-medium text-dark-bold
+                       hover:border-selectedobj"
+              >
+                <i class="fa fa-filter"></i>
+                {{ "CUSTOMERS.FILTER" | translate }}
+                <i class="fa" [ngClass]="isFilterOpen ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+              </button>
+
+              <!-- Dropdown Panel -->
+              <div
+                *ngIf="isFilterOpen"
+                class="absolute left-0 top-full z-[9999] mt-2 w-72 rounded-xl
+                       border border-white-light bg-white-snow p-2 custom-shadow"
+              >
+                <!-- Status: Active -->
+                <button
+                  type="button"
+                  (click)="toggleStatus('active')"
+                  class="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-all duration-150"
+                  [ngClass]="selectedStatuses.includes('active')
+                    ? 'bg-selectedobj/10 font-semibold text-selectedobj'
+                    : 'text-dark-bold hover:bg-gray-light3'"
+                >
+                  <span>{{ "CUSTOMERS.ACTIVE_STATUS" | translate }}</span>
+                  <i *ngIf="selectedStatuses.includes('active')" class="fa fa-check text-selectedobj"></i>
+                </button>
+
+                <!-- Status: Inactive -->
+                <button
+                  type="button"
+                  (click)="toggleStatus('inactive')"
+                  class="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-all duration-150"
+                  [ngClass]="selectedStatuses.includes('inactive')
+                    ? 'bg-selectedobj/10 font-semibold text-selectedobj'
+                    : 'text-dark-bold hover:bg-gray-light3'"
+                >
+                  <span>{{ "CUSTOMERS.INACTIVE_STATUS" | translate }}</span>
+                  <i *ngIf="selectedStatuses.includes('inactive')" class="fa fa-check text-selectedobj"></i>
+                </button>
+
+                <!-- Customer Types -->
+                <button
+                  *ngFor="let type of customerTypes"
+                  type="button"
+                  (click)="toggleType(type.value)"
+                  class="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-all duration-150"
+                  [ngClass]="selectedTypes.includes(type.value)
+                    ? 'bg-selectedobj/10 font-semibold text-selectedobj'
+                    : 'text-dark-bold hover:bg-gray-light3'"
+                >
+                  <span>{{ type.label | translate }}</span>
+                  <i *ngIf="selectedTypes.includes(type.value)" class="fa fa-check text-selectedobj"></i>
+                </button>
+              </div><!-- /Dropdown Panel -->
+
+            </div><!-- /Filter Dropdown -->
+
+            <!-- Clear Filter Button -->
+            <button
+              type="button"
+              (click)="clearFilter()"
+              [disabled]="selectedStatuses.length === 0 && selectedTypes.length === 0"
+              class="inline-flex h-10 items-center rounded-lg border border-white-light bg-white-snow
+                     px-4 text-sm font-medium text-gray
+                     hover:border-red hover:text-red
+                     disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {{ "CUSTOMERS.CLEAR" | translate }}
+            </button>
+
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /Filter Bar -->
+
+    <!-- Data Table -->
+    <div class="overflow-x-auto px-2 md:px-3">
+      
+      <table class="data-table">
+
+        <!-- Table Header -->
+        <thead class="bg-gray-light3">
+          <tr class="text-left text-[11px] uppercase tracking-[0.06em] text-slate-gray">
+            <th>{{ "CUSTOMERS.CODE"               | translate }}</th>
+            <th>{{ "CUSTOMERS.CUSTOMER_DETAILS"   | translate }}</th>
+            <th>{{ "CUSTOMERS.CUSTOMER_TYPE"      | translate }}</th>
+            <th class="text-right">{{ "CUSTOMERS.CREDIT_OUTSTANDING" | translate }}</th>
+            <th class="text-right">{{ "CUSTOMERS.POINTS"  | translate }}</th>
+            <th>{{ "CUSTOMERS.LOYALTY_TIER"       | translate }}</th>
+            <th>{{ "CUSTOMERS.STATUS"             | translate }}</th>
+            <th>{{ "CUSTOMERS.ACTIONS"            | translate }}</th>
+          </tr>
+        </thead>
+
+        <!-- Table Body -->
+        <tbody>
+
+          <!-- Loading State -->
+          <tr *ngIf="isLoading">
+            <td colspan="8" class="py-8 text-center text-sm text-slate-gray">
+              <i class="fa fa-spinner fa-spin mr-2"></i>
+              {{ "CUSTOMERS.LOADING" | translate }}
+            </td>
+          </tr>
+
+          <!-- Empty State -->
+          <tr *ngIf="!isLoading && customers.length === 0">
+            <td colspan="8" class="py-8 text-center text-sm text-slate-gray">
+              {{ "CUSTOMERS.NO_CUSTOMERS" | translate }}
+            </td>
+          </tr>
+
+          <!-- Customer Rows -->
+          <ng-container *ngIf="!isLoading">
+            <tr
+              *ngFor="let customer of filteredCustomers"
+              class="text-sm text-dark-bold hoverable-row transition-colors"
+            >
+              <!-- Code -->
+              <td>
+                <span class="inline-flex rounded-md bg-gray-light3 px-2 py-1 text-[11px] font-semibold text-slate-gray">
+                  {{ customer.customer_code }}
+                </span>
+              </td>
+
+              <!-- Customer Details -->
+              <td>
+                <div class="flex items-center gap-2">
+                  <div class="flex-box-row h-9 w-9 shrink-0 rounded-lg
+                              border border-white-light bg-gray-light3 text-sm font-bold text-slate-gray">
+                    {{ customer.name | slice:0:2 | uppercase }}
+                  </div>
+                  <div>
+                    <p class="font-semibold text-primary">{{ customer.name }}</p>
+                    <p class="text-xs text-slate-gray">{{ customer.email }}</p>
+                    <p class="text-xs text-gray-light">{{ customer.phone }}</p>
+                  </div>
+                </div>
+              </td>
+
+              <!-- Customer Type -->
+              <td>
+                <span class="inline-flex rounded-full bg-gray-light3 px-2.5 py-1 text-xs font-semibold text-dark-bold">
+                  {{ customer.customer_type ? ("CUSTOMERS." + customer.customer_type.toUpperCase() | translate) : '—' }}
+                </span>
+              </td>
+
+              <!-- Credit Limit / Outstanding Balance -->
+              <td class="text-right">
+                <p class="font-semibold text-dark-bold">
+                  {{ customer.credit_limit | number:"1.2-2" }}
+                </p>
+                <p class="text-xs font-semibold"
+                  [ngClass]="
+                    customer.outstanding_balance > customer.credit_limit
+                      ? 'text-red-crimson'
+                      : customer.outstanding_balance > 0
+                        ? 'text-yellow'
+                        : 'text-gray-light'
+                  "
+                >
+                  {{ customer.outstanding_balance | number:"1.2-2" }}
+                </p>
+              </td>
+
+              <!-- Loyalty Points -->
+              <td class="text-right font-semibold text-dark-bold">
+                {{ customer.loyalty_points | number:"1.0-0" }}
+              </td>
+
+              <!-- Loyalty Tier -->
+              <td>
+                <span
+                  *ngIf="getLoyaltyTier(customer); else noTier"
+                  class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                  [ngClass]="getLoyaltyTierBadge(customer).class"
+                >
+                  <i *ngIf="getLoyaltyTierBadge(customer).icon" [class]="getLoyaltyTierBadge(customer).icon + ' text-[10px]'"></i>
+                  {{ getLoyaltyTierBadge(customer).label }}
+                </span>
+                <ng-template #noTier>
+                  <span class="text-xs text-slate-400 font-medium">—</span>
+                </ng-template>
+              </td>
+
+              <!-- Status Badge -->
+              <td>
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                  [ngClass]="customer.is_active
+                    ? 'bg-[#dcfae6] text-[#067647]'
+                    : 'bg-gray-light3 text-gray'"
+                >
+                  <span
+                    class="h-1.5 w-1.5 rounded-full"
+                    [ngClass]="customer.is_active ? 'bg-emerald' : 'bg-gray-light'"
+                  ></span>
+                  {{ customer.is_active
+                      ? ("CUSTOMERS.STATUS_ACTIVE"   | translate)
+                      : ("CUSTOMERS.STATUS_INACTIVE" | translate) }}
+                </span>
+              </td>
+
+              <!-- Row Actions -->
+              <td>
+                <div class="flex-box-row gap-3">
+                  <button
+                    *ngIf="hasUpdatePermission"
+                    type="button"
+                    (click)="openEditModal(customer)"
+                    title="Edit"
+                    class="text-gray-light transition-colors hover:text-selectedobj"
+                  >
+                    <i class="fa fa-edit"></i>
+                  </button>
+                  <button
+                    *ngIf="hasDeletePermission"
+                    type="button"
+                    (click)="openDeleteModal(customer)"
+                    title="Delete"
+                    class="text-gray-light transition-colors hover:text-red"
+                  >
+                    <i class="fa fa-trash"></i>
+                  </button>
+                </div>
+              </td>
+
+            </tr>
+          </ng-container>
+
+        </tbody>
+      </table>
+    </div><!-- /Data Table -->
+
+  </div><!-- /Table Card -->
+
+</section><!-- /Customer List Page -->
+
+
+<!-- ══════════════════════════════════════════════════════
+     Edit Customer Modal
+     ══════════════════════════════════════════════════════ -->
+<div *ngIf="showEditModal"
+     class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in-bg">
+  <div class="w-full max-w-2xl rounded-2xl bg-white-snow p-6 custom-shadow animate-slide-down">
+
+    <!-- Modal Header -->
+    <div class="mb-6 flex-box-row-between border-b border-white-light pb-4">
+      <h2 class="text-primary-lg">
+        {{ "CUSTOMERS.TITLE" | translate }}
+      </h2>
+      <button
+        type="button"
+        (click)="closeEditModal()"
+        class="flex-box-row h-8 w-8 rounded-lg
+               text-slate-gray transition-colors hover:bg-gray-light3 hover:text-dark-bold"
+      >
+        <i class="fa fa-times"></i>
+      </button>
+    </div>
+
+    <!-- Modal Form -->
+    <form [formGroup]="customerForm">
+      <div class="grid grid-cols-2 gap-4">
+
+        <!-- Name -->
+        <div class="form-group">
+          <label>{{ "CUSTOMERS.NAME" | translate }}</label>
+          <input
+            type="text"
+            formControlName="name"
+            class="h-10 w-full rounded-lg border border-white-light bg-gray-light3
+                   px-3 text-sm outline-none focus:border-selectedobj"
+          />
+        </div>
+
+        <!-- Email -->
+        <div class="form-group">
+          <label>{{ "CUSTOMERS.EMAIL" | translate }}</label>
+          <input
+            type="email"
+            formControlName="email"
+            class="h-10 w-full rounded-lg border border-white-light bg-gray-light3
+                   px-3 text-sm outline-none focus:border-selectedobj"
+          />
+        </div>
+
+        <!-- Phone -->
+        <div class="form-group">
+          <label>{{ "CUSTOMERS.PHONE" | translate }}</label>
+          <input
+            type="text"
+            formControlName="phone"
+            class="h-10 w-full rounded-lg border border-white-light bg-gray-light3
+                   px-3 text-sm outline-none focus:border-selectedobj"
+          />
+        </div>
+
+        <!-- Address -->
+        <div class="form-group">
+          <label>{{ "CUSTOMERS.ADDRESS" | translate }}</label>
+          <input
+            type="text"
+            formControlName="address"
+            class="h-10 w-full rounded-lg border border-white-light bg-gray-light3
+                   px-3 text-sm outline-none focus:border-selectedobj"
+          />
+        </div>
+
+        <!-- Customer Type Toggle Buttons -->
+        <div class="form-group">
+          <label>{{ "CUSTOMERS.CUSTOMER_TYPE" | translate }}</label>
+          <div class="flex flex-wrap gap-3 mt-1">
+            <button
+              *ngFor="let type of customerTypes"
+              type="button"
+              (click)="selectCustomerType(type.value)"
+              class="rounded-lg border px-4 py-2 text-sm font-medium transition-all"
+              [ngClass]="customerForm.get('customer_type')?.value === type.value
+                ? 'border-selectedobj bg-selectedobj text-white'
+                : 'border-white-light bg-white-snow text-dark-bold hover:border-selectedobj hover:text-selectedobj'"
+            >
+              {{ type.label | translate }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Price List Dropdown -->
+        <div class="form-group">
+          <label>{{ "CUSTOMERS.PRICE_LIST" | translate }}</label>
+          <div class="relative">
+            <select
+              formControlName="price_list_id"
+              class="h-10 w-full appearance-none rounded-lg border border-white-light bg-[#f9fafb] px-3 pr-8 text-sm outline-none transition-colors focus:border-selectedobj focus:bg-white cursor-pointer"
+            >
+              <option [ngValue]="null">{{ "CUSTOMERS.SELECT_PRICE_LIST" | translate }}</option>
+              @for (pl of priceLists; track pl.id) {
+                <option [ngValue]="pl.id">
+                  {{ pl.name }}{{ pl.price_list_type ? ' (' + (pl.price_list_type | titlecase) + ')' : '' }}
+                </option>
+              }
+            </select>
+            <i class="fa fa-chevron-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-border"></i>
+          </div>
+        </div>
+
+        <!-- Credit Limit -->
+        <div class="form-group">
+          <label>{{ "CUSTOMERS.CREDIT_LIMIT" | translate }}</label>
+          <input
+            type="number"
+            formControlName="credit_limit"
+            class="h-10 w-full rounded-lg border border-white-light bg-gray-light3
+                   px-3 text-sm outline-none focus:border-selectedobj"
+          />
+        </div>
+
+        <!-- Active Toggle — using design-system switch classes -->
+        <div class="flex items-center gap-3 pt-5">
+          <label class="switch">
+            <input type="checkbox" formControlName="is_active" class="peer sr-only" />
+            <div class="switch-background peer-checked:bg-selectedobj"></div>
+            <div class="switch-dot peer-checked:translate-x-5"></div>
+          </label>
+          <span class="text-sm font-semibold text-dark-bold">
+            {{ "CUSTOMERS.IS_ACTIVE" | translate }}
+          </span>
+        </div>
+
+      </div>
+    </form><!-- /Modal Form -->
+
+    <!-- Modal Footer -->
+    <div class="mt-6 flex justify-end gap-3 border-t border-white-light pt-4">
+      <button
+        type="button"
+        (click)="closeEditModal()"
+        class="inline-flex h-10 items-center rounded-lg border border-white-light
+               px-4 text-sm font-semibold text-gray transition-colors hover:bg-gray-light3"
+      >
+        {{ "CUSTOMERS.CANCEL" | translate }}
+      </button>
+
+      <!-- btn-submit: flex, rounded-lg, bg-selectedobj, text-white, disabled states -->
+      <button
+        type="button"
+        (click)="updateCustomer()"
+        [disabled]="!hasChanges || isUpdating"
+        class="btn-submit disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <i class="fa fa-spinner fa-spin mr-2" *ngIf="isUpdating"></i>
+        {{ isUpdating ? ("CUSTOMERS.UPDATING" | translate) : ("CUSTOMERS.UPDATE" | translate) }}
+      </button>
+    </div>
+
+  </div>
+</div><!-- /Edit Modal -->
+
+
+<!-- ══════════════════════════════════════════════════════
+     Delete Confirmation Modal
+     ══════════════════════════════════════════════════════ -->
+<div *ngIf="showDeleteModal"
+     class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in-bg">
+  <div class="w-full max-w-md rounded-2xl bg-white-snow p-6 custom-shadow animate-slide-down">
+
+    <!-- Icon + Message -->
+    <div class="flex-box-col text-center gap-2">
+      <div class="flex-box-row mb-4 h-16 w-16 rounded-full bg-[#fef3f2] text-red-crimson">
+        <i class="fa fa-trash text-2xl"></i>
+      </div>
+      <h2 class="text-primary-lg">
+        {{ "CUSTOMERS.DELETE_TITLE" | translate }}
+      </h2>
+      <p class="mt-2 text-sm text-slate-gray">
+        {{ "CUSTOMERS.DELETE_CONFIRM" | translate }}
+        <strong class="text-primary">{{ customerToDelete.name }}</strong>?
+      </p>
+      <p class="mt-1 text-xs text-red-crimson">
+        {{ "CUSTOMERS.DELETE_WARNING" | translate }}
+      </p>
+    </div>
+
+    <!-- Footer Actions -->
+    <div class="mt-6 flex justify-end gap-3">
+      <button
+        type="button"
+        (click)="closeDeleteModal()"
+        class="rounded-lg border border-white-light px-4 py-2
+               font-semibold text-gray hover:bg-gray-light3"
+      >
+        {{ "CUSTOMERS.CANCEL" | translate }}
+      </button>
+
+      <button
+        type="button"
+        (click)="deleteCustomer()"
+        [disabled]="isDeleting"
+        class="rounded-lg bg-red px-4 py-2 font-semibold text-white
+               hover:bg-red-bright disabled:opacity-60"
+      >
+        <i *ngIf="isDeleting" class="fa fa-spinner fa-spin mr-2"></i>
+        {{ isDeleting ? ("CUSTOMERS.DELETING" | translate) : ("CUSTOMERS.DELETE" | translate) }}
+      </button>
+    </div>
+
+  </div>
+</div><!-- /Delete Modal -->

@@ -1,0 +1,917 @@
+<!-- ══════════════════════════════════════════════════════
+     Customer History Page
+     ══════════════════════════════════════════════════════ -->
+<section class="animate-fade-in space-y-5 px-2 md:px-6 pb-10">
+
+  <!-- ── Page Header ──────────────────────────────────────── -->
+  <div class="flex-box-row-between flex-wrap mt-1 gap-3">
+    <div>
+      <h2>
+        {{ "CUSTOMERS.CUSTOMER_HISTORY" | translate }}
+      </h2>
+      <p class="mt-1 text-sm text-secondary-normal">
+        {{ "CUSTOMERS.LIST_SUBTITLE" | translate }}
+      </p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       TOP SECTION: 2-COLUMN LAYOUT (LEFT: SEARCH | RIGHT: DETAILS & STATS & AGING)
+       ══════════════════════════════════════════════════════ -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+    <!-- ── 1. LEFT COLUMN: Customer Search & Selection Panel ──── -->
+    <div class="lg:col-span-4 relative w-full">
+      <div class="rounded-2xl border border-white-light bg-white-snow p-4 custom-shadow flex flex-col h-full lg:absolute lg:inset-0">
+        
+        <!-- Panel Header -->
+        <div class="flex-box-row-between pb-3 border-b border-white-light shrink-0">
+          <div class="flex items-center gap-2">
+            <div class="flex-box-row h-7 w-7 rounded-lg bg-selectedobj/10 text-selectedobj">
+              <i class="fa fa-users text-xs"></i>
+            </div>
+            <h3 class="text-sm font-bold text-dark-bold">{{ 'CUSTOMER_HISTORY.CUSTOMER_DIRECTORY' | translate }}</h3>
+          </div>
+          <button
+            type="button"
+            (click)="goToAddCustomer()"
+            class="inline-flex items-center gap-1 rounded-lg border border-white-light bg-gray-light3 px-2 py-1 text-[11px] font-semibold text-slate-gray hover:text-dark-bold hover:border-selectedobj transition"
+            [title]="'CUSTOMER_HISTORY.ADD_NEW_CUSTOMER' | translate"
+          >
+            <i class="fa fa-plus text-[10px]"></i>
+            <span>{{ 'CUSTOMER_HISTORY.NEW' | translate }}</span>
+          </button>
+        </div>
+
+        <!-- Search Input Box -->
+        <div class="relative mt-3 shrink-0">
+          <i
+            *ngIf="!isLoading"
+            class="fa fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-light text-xs"
+          ></i>
+          <i
+            *ngIf="isLoading"
+            class="fa fa-spinner fa-spin absolute left-3 top-1/2 -translate-y-1/2 text-selectedobj text-xs"
+          ></i>
+          <input
+            type="text"
+            [placeholder]="'CUSTOMER_HISTORY.SEARCH_PLACEHOLDER' | translate"
+            [(ngModel)]="customerSearchQuery"
+            (input)="searchCustomers(customerSearchQuery)"
+            (keydown.enter)="selectFirstMatchingCustomer()"
+            class="h-10 w-full rounded-xl border border-white-light bg-gray-light3 pl-9 pr-8 text-xs font-semibold text-dark-bold outline-none transition placeholder:text-gray-light focus:border-selectedobj focus:bg-white-snow"
+          />
+          <button
+            *ngIf="customerSearchQuery"
+            type="button"
+            (click)="clearCustomerSearch()"
+            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-gray hover:text-dark-bold text-xs"
+            [title]="'CUSTOMER_HISTORY.CLEAR_SEARCH' | translate"
+          >
+            <i class="fa fa-times"></i>
+          </button>
+        </div>
+
+        <!-- Filter Tabs (All / Active / Inactive) -->
+        <div class="flex items-center gap-1.5 mt-3 pb-2 border-b border-white-light text-xs shrink-0">
+          <button
+            type="button"
+            (click)="setFilter('all')"
+            class="rounded-full px-2.5 py-1 text-[11px] font-medium transition"
+            [ngClass]="selectedFilter === 'all' ? 'bg-primary text-white shadow-xs font-semibold' : 'bg-gray-light3 text-slate-gray hover:text-dark-bold'"
+          >
+            {{ 'CUSTOMER_HISTORY.ALL' | translate }} ({{ customers.length }})
+          </button>
+          <button
+            type="button"
+            (click)="setFilter('active')"
+            class="rounded-full px-2.5 py-1 text-[11px] font-medium transition"
+            [ngClass]="selectedFilter === 'active' ? 'bg-primary text-white shadow-xs font-semibold' : 'bg-gray-light3 text-slate-gray hover:text-dark-bold'"
+          >
+            {{ 'CUSTOMER_HISTORY.ACTIVE' | translate }} ({{ activeCustomerCount }})
+          </button>
+          <button
+            type="button"
+            (click)="setFilter('inactive')"
+            class="rounded-full px-2.5 py-1 text-[11px] font-medium transition"
+            [ngClass]="selectedFilter === 'inactive' ? 'bg-primary text-white shadow-xs font-semibold' : 'bg-gray-light3 text-slate-gray hover:text-dark-bold'"
+          >
+            {{ 'CUSTOMER_HISTORY.INACTIVE' | translate }} ({{ inactiveCustomerCount }})
+          </button>
+        </div>
+
+        <!-- Customer List Container (Strictly scrollable inside remaining height) -->
+        <div class="mt-2.5 space-y-1.5 flex-1 min-h-0 overflow-y-auto pr-1">
+          <!-- Loading State -->
+          <div *ngIf="isLoading" class="p-6 text-center text-xs text-slate-gray">
+            <i class="fa fa-spinner fa-spin mr-1.5 text-selectedobj"></i> {{ 'CUSTOMER_HISTORY.LOADING_CUSTOMERS' | translate }}
+          </div>
+
+          <!-- Matching Customer Items -->
+          <ng-container *ngIf="!isLoading && filteredCustomers.length > 0">
+            <div
+              *ngFor="let c of filteredCustomers"
+              (click)="selectCustomer(c)"
+              class="flex items-center justify-between gap-3 p-2.5 rounded-xl cursor-pointer border transition-all"
+              [ngClass]="selectedCustomer?.id === c.id
+                ? 'border-selectedobj bg-selectedobj/10 shadow-xs ring-1 ring-selectedobj/20'
+                : 'border-transparent hover:border-white-light hover:bg-gray-light3/60'"
+            >
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div
+                  class="flex-box-row h-9 w-9 shrink-0 rounded-xl text-xs font-bold transition-colors"
+                  [ngClass]="selectedCustomer?.id === c.id ? 'bg-selectedobj text-white' : 'bg-gray-light3 text-slate-gray'"
+                >
+                  {{ c.avatarText }}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <p class="text-xs font-semibold text-primary truncate">{{ c.name }}</p>
+                    <span *ngIf="!c.is_active" class="h-1.5 w-1.5 rounded-full bg-red-crimson shrink-0" [title]="'CUSTOMER_HISTORY.INACTIVE' | translate"></span>
+                  </div>
+                  <p class="text-[11px] text-slate-gray font-mono truncate">
+                    {{ c.customer_code }} • {{ c.customer_type | uppercase }}
+                  </p>
+                </div>
+              </div>
+
+              <div class="shrink-0 text-right">
+                <span
+                  class="inline-block rounded px-1.5 py-0.5 text-[11px] font-mono font-bold"
+                  [ngClass]="c.outstanding_balance > 0 ? 'bg-[#fffaeb] text-yellow' : 'bg-[#dcfae6] text-[#067647]'"
+                >
+                  ${{ c.outstanding_balance | number:'1.2-2' }}
+                </span>
+              </div>
+            </div>
+          </ng-container>
+
+          <!-- Empty State in List -->
+          <div *ngIf="!isLoading && filteredCustomers.length === 0" class="py-8 text-center text-xs text-slate-gray">
+            <i class="fa fa-user-times text-lg text-gray-light mb-1 block"></i>
+            {{ 'CUSTOMER_HISTORY.NO_CUSTOMERS_FOUND' | translate }}
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── 2. RIGHT COLUMN: Customer Details + Stats + A/R Aging ─ -->
+    <div class="lg:col-span-8 space-y-4">
+
+      <!-- When Customer is Selected -->
+      <ng-container *ngIf="selectedCustomer">
+
+        <!-- Top Card: Customer Details Header + Primary Actions -->
+        <div class="rounded-2xl border border-white-light bg-white-snow p-5 custom-shadow">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            
+            <!-- Identity Monogram & Details -->
+            <div class="flex items-start gap-3.5">
+              <div class="flex-box-row h-12 w-12 shrink-0 rounded-xl bg-selectedobj text-white font-bold text-lg shadow-sm">
+                {{ selectedCustomer.avatarText }}
+              </div>
+
+              <div>
+                <div class="flex items-center flex-wrap gap-2">
+                  <h2 class="text-lg md:text-xl font-bold text-primary">
+                    {{ selectedCustomer.name }}
+                  </h2>
+
+                  <!-- Status Badge -->
+                  <span
+                    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                    [ngClass]="selectedCustomer.is_active
+                      ? 'bg-[#dcfae6] text-[#067647]'
+                      : 'bg-[#fef3f2] text-red-crimson'"
+                  >
+                    <span class="h-1.5 w-1.5 rounded-full" [ngClass]="selectedCustomer.is_active ? 'bg-emerald' : 'bg-red-crimson'"></span>
+                    {{ (selectedCustomer.is_active ? "CUSTOMERS.ACTIVE" : "CUSTOMERS.INACTIVE") | translate }}
+                  </span>
+
+                  <!-- Classification Badge -->
+                  <span class="inline-flex items-center rounded-full bg-gray-light3 px-2.5 py-0.5 text-xs font-semibold text-dark-bold">
+                    {{ selectedCustomer.customer_type | uppercase }}
+                  </span>
+
+                  <!-- Customer Code Tag -->
+                  <span class="inline-flex items-center rounded-md border border-white-light bg-gray-light3 px-2 py-0.5 text-[11px] font-mono text-slate-gray">
+                    {{ 'CUSTOMER_HISTORY.CODE' | translate }}: {{ selectedCustomer.customer_code }}
+                  </span>
+                </div>
+
+                <!-- Contact Info Line -->
+                <div class="flex items-center flex-wrap gap-x-4 gap-y-1 mt-1.5 text-xs text-slate-gray">
+                  <span *ngIf="selectedCustomer.email" class="flex items-center gap-1 font-mono">
+                    <i class="fa fa-envelope text-[10px] text-gray-light"></i>
+                    {{ selectedCustomer.email }}
+                  </span>
+                  <span *ngIf="selectedCustomer.phone" class="flex items-center gap-1 font-mono">
+                    <i class="fa fa-phone text-[10px] text-gray-light"></i>
+                    {{ selectedCustomer.phone }}
+                  </span>
+                  <span *ngIf="selectedCustomer.address" class="flex items-center gap-1">
+                    <i class="fa fa-map-marker text-[10px] text-gray-light"></i>
+                    {{ selectedCustomer.address }}
+                  </span>
+                  <span class="flex items-center gap-1 font-mono text-gray-light">
+                    <i class="fa fa-calendar text-[10px]"></i>
+                    {{ 'CUSTOMER_HISTORY.SINCE' | translate }} {{ selectedCustomer.created_at | date:'mediumDate' }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 4 Key Financial Metric Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+
+          <!-- Metric 1: Outstanding Balance -->
+          <div class="rounded-xl border border-white-light bg-white-snow p-4 custom-shadow flex flex-col justify-between">
+            <div class="flex-box-row-between">
+              <span class="text-[11px] font-bold text-slate-gray uppercase tracking-wider">
+                {{ "CUSTOMERS.OUTSTANDING_BALANCE" | translate }}
+              </span>
+              <div class="flex-box-row h-7 w-7 rounded-lg bg-[#fef3f2] text-red-crimson">
+                <i class="fa fa-money text-xs"></i>
+              </div>
+            </div>
+            <div class="mt-2">
+              <p class="text-xl font-bold font-mono text-red-crimson">
+                ${{ selectedCustomer.outstanding_balance | number:'1.2-2' }}
+              </p>
+              <p class="text-xs text-slate-gray mt-0.5">
+                {{ 'CUSTOMER_HISTORY.CREDIT_USED' | translate }}: <span class="font-semibold text-dark-bold">{{ selectedCustomer.creditUsagePercent }}%</span>
+              </p>
+            </div>
+          </div>
+
+          <!-- Metric 2: Credit Facility -->
+          <div class="rounded-xl border border-white-light bg-white-snow p-4 custom-shadow flex flex-col justify-between">
+            <div class="flex-box-row-between">
+              <span class="text-[11px] font-bold text-slate-gray uppercase tracking-wider">
+                {{ 'CUSTOMER_HISTORY.CREDIT_FACILITY' | translate }}
+              </span>
+              <div class="flex-box-row h-7 w-7 rounded-lg bg-gray-light3 text-gray-border">
+                <i class="fa fa-credit-card text-xs"></i>
+              </div>
+            </div>
+            <div class="mt-2">
+              <p class="text-xl font-bold font-mono text-primary">
+                ${{ selectedCustomer.credit_limit | number:'1.2-2' }}
+              </p>
+              <div class="mt-1.5 h-1.5 w-full rounded-full bg-gray-light3 overflow-hidden">
+                <div
+                  class="h-full rounded-full transition-all duration-500"
+                  [ngClass]="selectedCustomer.creditUsagePercent > 80 ? 'bg-red-crimson' : 'bg-selectedobj'"
+                  [style.width.%]="selectedCustomer.creditUsagePercent"
+                ></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Metric 3: Loyalty Balance -->
+          <div class="rounded-xl border border-white-light bg-white-snow p-4 custom-shadow flex flex-col justify-between">
+            <div class="flex-box-row-between">
+              <span class="text-[11px] font-bold text-slate-gray uppercase tracking-wider">
+                {{ "CUSTOMERS.LOYALTY_POINTS" | translate }}
+              </span>
+              <div class="flex-box-row h-7 w-7 rounded-lg bg-[#fffaeb] text-yellow">
+                <i class="fa fa-star text-xs"></i>
+              </div>
+            </div>
+            <div class="mt-2">
+              <p class="text-xl font-bold font-mono text-primary">
+                {{ selectedCustomer.loyalty_points | number:'1.2-2' }}
+                <span class="text-xs font-normal text-slate-gray">{{ 'CUSTOMER_HISTORY.PTS' | translate }}</span>
+              </p>
+              <p class="text-xs text-slate-gray mt-0.5">
+                {{ 'CUSTOMER_HISTORY.REWARD_PROGRAM_ACTIVE' | translate }}
+              </p>
+            </div>
+          </div>
+
+          <!-- Metric 4: Account Status -->
+          <div class="rounded-xl border border-white-light bg-white-snow p-4 custom-shadow flex flex-col justify-between">
+            <div class="flex-box-row-between">
+              <span class="text-[11px] font-bold text-slate-gray uppercase tracking-wider">
+                {{ 'CUSTOMER_HISTORY.ACCOUNT_STATUS' | translate }}
+              </span>
+              <div class="flex-box-row h-7 w-7 rounded-lg bg-[#dcfae6] text-[#067647]">
+                <i class="fa fa-check-circle text-xs"></i>
+              </div>
+            </div>
+            <div class="mt-2">
+              <p class="text-xl font-bold font-mono" [ngClass]="selectedCustomer.is_active ? 'text-[#067647]' : 'text-red-crimson'">
+                {{ (selectedCustomer.is_active ? "CUSTOMERS.ACTIVE" : "CUSTOMERS.INACTIVE") | translate }}
+              </p>
+              <p class="text-xs text-slate-gray mt-0.5">
+                {{ 'CUSTOMER_HISTORY.UPDATED' | translate }}: {{ selectedCustomer.updated_at | date:'shortDate' }}
+              </p>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Accounts Receivable Aging Schedule Dedicated Financial Section -->
+        <div class="rounded-2xl border border-white-light bg-white-snow p-4 md:p-5 custom-shadow">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white-light">
+            <div class="flex items-center gap-2">
+              <div class="flex-box-row h-7 w-7 rounded-lg bg-selectedobj/10 text-selectedobj">
+                <i class="fa fa-university text-xs"></i>
+              </div>
+              <div>
+                <h4 class="text-sm font-bold text-primary">{{ 'CUSTOMER_HISTORY.AR_AGING_SCHEDULE' | translate }}</h4>
+              </div>
+            </div>
+            <div class="text-xs font-mono text-slate-gray">
+              {{ 'CUSTOMER_HISTORY.TOTAL_OUTSTANDING' | translate }}: <strong class="text-red-crimson text-sm font-bold">${{ selectedCustomer.outstanding_balance | number:'1.2-2' }}</strong>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-3.5">
+
+            <div class="rounded-xl border border-white-light bg-gray-light3/50 p-3">
+              <div class="flex-box-row-between text-[10px] font-bold text-slate-gray uppercase">
+                <span>{{ 'CUSTOMER_HISTORY.CURRENT' | translate }}</span>
+              </div>
+              <p class="mt-1.5 font-mono font-bold text-base text-slate-gray">
+                —
+              </p>
+              <p class="mt-1 text-[11px] text-slate-gray">
+                {{ 'CUSTOMER_HISTORY.NOT_AVAILABLE' | translate }}
+              </p>
+            </div>
+
+            <div class="rounded-xl border border-white-light bg-gray-light3/50 p-3">
+              <div class="flex-box-row-between text-[10px] font-bold text-slate-gray uppercase">
+                <span>{{ 'CUSTOMER_HISTORY.DAYS_1_30' | translate }}</span>
+              </div>
+              <p class="mt-1.5 font-mono font-bold text-base text-slate-gray">
+                —
+              </p>
+              <p class="mt-1 text-[11px] text-slate-gray">
+                {{ 'CUSTOMER_HISTORY.NOT_AVAILABLE' | translate }}
+              </p>
+            </div>
+
+            <div class="rounded-xl border border-white-light bg-gray-light3/50 p-3">
+              <div class="flex-box-row-between text-[10px] font-bold text-slate-gray uppercase">
+                <span>{{ 'CUSTOMER_HISTORY.DAYS_31_60' | translate }}</span>
+              </div>
+              <p class="mt-1.5 font-mono font-bold text-base text-slate-gray">
+                —
+              </p>
+              <p class="mt-1 text-[11px] text-slate-gray">
+                {{ 'CUSTOMER_HISTORY.NOT_AVAILABLE' | translate }}
+              </p>
+            </div>
+
+            <div class="rounded-xl border border-white-light bg-gray-light3/50 p-3">
+              <div class="flex-box-row-between text-[10px] font-bold text-slate-gray uppercase">
+                <span>{{ 'CUSTOMER_HISTORY.DAYS_61_90' | translate }}</span>
+              </div>
+              <p class="mt-1.5 font-mono font-bold text-base text-slate-gray">
+                —
+              </p>
+              <p class="mt-1 text-[11px] text-slate-gray">
+                {{ 'CUSTOMER_HISTORY.NOT_AVAILABLE' | translate }}
+              </p>
+            </div>
+
+            <div class="rounded-xl border border-white-light bg-gray-light3/50 p-3">
+              <div class="flex-box-row-between text-[10px] font-bold text-slate-gray uppercase">
+                <span>{{ 'CUSTOMER_HISTORY.DAYS_90_PLUS' | translate }}</span>
+              </div>
+              <p class="mt-1.5 font-mono font-bold text-base text-slate-gray">
+                —
+              </p>
+              <p class="mt-1 text-[11px] text-slate-gray">
+                {{ 'CUSTOMER_HISTORY.NOT_AVAILABLE' | translate }}
+              </p>
+            </div>
+
+          </div>
+        </div>
+
+      </ng-container>
+
+      <!-- Empty State: When No Customer Selected -->
+      <div *ngIf="!selectedCustomer && !isLoading" class="rounded-2xl border border-white-light bg-white-snow p-12 text-center custom-shadow">
+        <div class="flex-box-row h-14 w-14 rounded-2xl bg-gray-light3 text-slate-gray mx-auto mb-3">
+          <i class="fa fa-users text-2xl"></i>
+        </div>
+        <h3 class="text-dark-bold-lg">{{ 'CUSTOMER_HISTORY.SELECT_CUSTOMER_TITLE' | translate }}</h3>
+        <p class="text-sm text-secondary-normal mt-1 max-w-sm mx-auto">
+          {{ 'CUSTOMER_HISTORY.SELECT_CUSTOMER_DESC' | translate }}
+        </p>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       LEVEL 2: FULL-WIDTH TRANSACTION HISTORY WITH COMPACT TABLE
+       ══════════════════════════════════════════════════════ -->
+  <div *ngIf="selectedCustomer" class="rounded-2xl border border-white-light bg-white-snow custom-shadow overflow-hidden">
+
+    <!-- Tabs Header Bar -->
+    <div class="flex-box-row-between border-b border-white-light px-5 pt-3 overflow-x-auto bg-gray-light3/40">
+      <div class="flex items-center gap-4 text-sm">
+
+        <!-- POS Transactions Tab -->
+        <button
+          type="button"
+          (click)="activeTab = 'transactions'"
+          class="inline-flex items-center gap-2 pb-3 border-b-2 font-semibold transition-all whitespace-nowrap"
+          [ngClass]="activeTab === 'transactions'
+            ? 'border-selectedobj text-selectedobj font-bold'
+            : 'border-transparent text-slate-gray hover:text-dark-bold'"
+        >
+          <i class="fa fa-shopping-cart text-xs"></i>
+          <span>{{ 'CUSTOMER_HISTORY.POS_TRANSACTIONS' | translate }}</span>
+          <span class="flex-box-row h-5 min-w-5 rounded-full bg-selectedobj/10 px-1.5 font-mono text-xs font-bold text-selectedobj">
+            {{ transactions.length }}
+          </span>
+        </button>
+
+        <!-- Returns & RMA Tab -->
+        <button
+          type="button"
+          (click)="activeTab = 'returns'"
+          class="inline-flex items-center gap-2 pb-3 border-b-2 font-semibold transition-all whitespace-nowrap"
+          [ngClass]="activeTab === 'returns'
+            ? 'border-selectedobj text-selectedobj font-bold'
+            : 'border-transparent text-slate-gray hover:text-dark-bold'"
+        >
+          <i class="fa fa-undo text-xs"></i>
+          <span>{{ 'CUSTOMER_HISTORY.RETURNS_RMA' | translate }}</span>
+          <span class="flex-box-row h-5 min-w-5 rounded-full bg-gray-light3 px-1.5 font-mono text-xs font-bold text-slate-gray">
+            {{ returns.length }}
+          </span>
+        </button>
+
+        <!-- Loyalty Ledger Tab -->
+        <button
+          type="button"
+          (click)="activeTab = 'loyalty'"
+          class="inline-flex items-center gap-2 pb-3 border-b-2 font-semibold transition-all whitespace-nowrap"
+          [ngClass]="activeTab === 'loyalty'
+            ? 'border-selectedobj text-selectedobj font-bold'
+            : 'border-transparent text-slate-gray hover:text-dark-bold'"
+        >
+          <i class="fa fa-star text-xs"></i>
+          <span>{{ 'CUSTOMER_HISTORY.LOYALTY_LEDGER' | translate }}</span>
+        </button>
+
+      </div>
+
+      <!-- Export Action -->
+      <button
+        type="button"
+        (click)="exportTransactions()"
+        [title]="'CUSTOMER_HISTORY.EXPORT_CSV' | translate"
+        class="pb-3 text-slate-gray hover:text-primary transition-colors"
+      >
+        <i class="fa fa-download text-sm"></i>
+      </button>
+    </div>
+
+    <!-- Search & Filter Controls (Full Width) -->
+    <div class="border-b border-white-light p-3">
+      <div class="grid grid-cols-1 gap-3 lg:grid-cols-12 items-center">
+
+        <!-- Search Input -->
+        <div class="relative lg:col-span-6">
+          <i class="fa fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-light"></i>
+          <input
+            type="text"
+            [placeholder]="'CUSTOMER_HISTORY.FILTER_TXN_PLACEHOLDER' | translate"
+            [(ngModel)]="txnSearchQuery"
+            (ngModelChange)="onTxnFilterChange()"
+            class="h-10 w-full rounded-lg border border-white-light bg-gray-light3 pl-9 pr-3 text-sm text-dark-bold outline-none transition-colors placeholder:text-gray-light focus:border-selectedobj"
+          />
+        </div>
+
+        <!-- Store Select Filter -->
+        <div class="lg:col-span-3">
+          <select
+            [(ngModel)]="selectedStoreFilter"
+            (ngModelChange)="onTxnFilterChange()"
+            class="h-10 w-full rounded-lg border border-white-light bg-white-snow px-3 text-sm font-medium text-dark-bold outline-none focus:border-selectedobj transition-colors cursor-pointer"
+          >
+            <option value="ALL">{{ 'CUSTOMER_HISTORY.ALL_STORES' | translate }}</option>
+            <option *ngFor="let sId of availableStoreIds" [value]="sId">{{ getStoreDisplayName(sId) }}</option>
+          </select>
+        </div>
+
+        <!-- Limit & Refresh Action -->
+        <div class="lg:col-span-3 flex items-center justify-end gap-3 text-xs text-slate-gray">
+          <div class="flex items-center gap-1.5">
+            <label class="text-xs text-slate-gray font-medium whitespace-nowrap">Limit:</label>
+            <select
+              [(ngModel)]="transactionLimit"
+              (ngModelChange)="onTransactionLimitChange()"
+              class="h-10 rounded-lg border border-white-light bg-white-snow px-2.5 text-xs font-semibold text-dark-bold outline-none focus:border-selectedobj transition-colors cursor-pointer"
+            >
+              @for (opt of transactionLimitOptions; track opt) {
+                <option [value]="opt">{{ opt }}</option>
+              }
+            </select>
+          </div>
+
+          <button
+            type="button"
+            (click)="refreshDashboard()"
+            class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white-light bg-white-snow px-3 text-sm font-medium text-dark-bold hover:border-selectedobj transition shadow-xs"
+          >
+            <i class="fa fa-refresh text-xs" [class.fa-spin]="isRefreshing"></i>
+            <span>{{ 'CUSTOMER_HISTORY.REFRESH' | translate }}</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── TAB 1: POS Transactions Compact Full-Width Table ── -->
+    <div *ngIf="activeTab === 'transactions'" class="overflow-x-auto px-2 md:px-3">
+      <table class="data-table">
+        <thead class="bg-gray-light3">
+          <tr class="text-left text-[11px] uppercase tracking-[0.06em] text-slate-gray">
+            <th>{{ 'CUSTOMER_HISTORY.TH_TRANSACTION' | translate }}</th>
+            <th>{{ 'CUSTOMER_HISTORY.TH_DATE_TIME' | translate }}</th>
+            <th>{{ 'CUSTOMER_HISTORY.TH_ITEMS' | translate }}</th>
+            <th class="text-right">{{ 'CUSTOMER_HISTORY.TH_TOTAL' | translate }}</th>
+            <th class="text-right">{{ 'CUSTOMER_HISTORY.TH_PAID' | translate }}</th>
+            <th>{{ 'CUSTOMER_HISTORY.TH_STATUS' | translate }}</th>
+            <th class="text-center">{{ 'CUSTOMER_HISTORY.TH_ACTIONS' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            *ngFor="let t of paginatedTransactions"
+            (click)="openViewReceipt(t)"
+            class="text-sm text-dark-bold hoverable-row transition-colors cursor-pointer"
+            [class.opacity-60]="loadingReceiptTxnId === t.id"
+          >
+            <!-- Transaction (TXN Number + Sales Order) -->
+            <td>
+              <span class="font-mono font-bold text-dark-bold">
+                {{ t.transaction_number }}
+              </span>
+              <p *ngIf="t.sales_order_id" class="text-[10px] text-slate-gray font-mono truncate max-w-[180px]" [title]="t.sales_order_id">
+                SO: {{ t.sales_order_id }}
+              </p>
+            </td>
+
+            <!-- Date & Time -->
+            <td class="font-mono text-slate-gray text-xs whitespace-nowrap">
+              {{ t.transaction_date | date:'short' }}
+            </td>
+
+            <!-- Items -->
+            <td class="text-slate-gray truncate max-w-[280px]" [title]="t.itemsSummary">
+              {{ t.itemsSummary }}
+            </td>
+
+            <!-- Total -->
+            <td class="text-right font-mono font-bold text-primary whitespace-nowrap">
+              ${{ t.total_amount | number:'1.2-2' }}
+            </td>
+
+            <!-- Paid -->
+            <td class="text-right font-mono text-xs font-semibold text-emerald whitespace-nowrap">
+              ${{ t.amount_paid | number:'1.2-2' }}
+            </td>
+
+            <!-- Status -->
+            <td>
+              <span
+                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider whitespace-nowrap"
+                [ngClass]="t.status === 'completed'
+                  ? 'bg-[#dcfae6] text-[#067647]'
+                  : 'bg-[#fffaeb] text-yellow'"
+              >
+                {{ t.status }}
+              </span>
+            </td>
+
+            <!-- Actions -->
+            <td class="text-center" (click)="$event.stopPropagation()">
+              <div class="flex-box-row gap-2.5 text-slate-gray">
+                <button
+                  type="button"
+                  (click)="$event.stopPropagation(); openViewReceipt(t)"
+                  [title]="'CUSTOMER_HISTORY.VIEW_DETAILS_RECEIPT' | translate"
+                  class="text-gray-light hover:text-selectedobj transition-colors"
+                  [disabled]="isLoadingReceiptDetails"
+                >
+                  <i *ngIf="loadingReceiptTxnId === t.id" class="fa fa-spinner fa-spin text-sm text-selectedobj"></i>
+                  <i *ngIf="loadingReceiptTxnId !== t.id" class="fa fa-file-text-o text-sm"></i>
+                </button>
+                <button
+                  type="button"
+                  (click)="$event.stopPropagation(); printReceiptA4(t)"
+                  [title]="'CUSTOMER_HISTORY.A4_PRINT' | translate"
+                  class="text-gray-light hover:text-primary transition-colors"
+                  [disabled]="isLoadingReceiptDetails"
+                >
+                  <i class="fa fa-print text-sm"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Loading State -->
+          <tr *ngIf="isLoadingTransactions">
+            <td colspan="7" class="py-10 text-center text-sm text-slate-gray">
+              <i class="fa fa-spinner fa-spin mr-2 text-selectedobj"></i>
+              {{ 'CUSTOMER_HISTORY.LOADING_TRANSACTIONS' | translate }}
+            </td>
+          </tr>
+
+          <tr *ngIf="!isLoadingTransactions && filteredTransactions.length === 0">
+            <td colspan="7" class="py-8 text-center text-sm text-slate-gray">
+              {{ 'CUSTOMER_HISTORY.NO_TRANSACTIONS_FOUND' | translate }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- ── Transactions Pagination Bar ── -->
+      <div *ngIf="!isLoadingTransactions && filteredTransactions.length > 0" class="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-white-light px-4 py-3 bg-gray-light3/30 text-xs text-slate-gray">
+        
+        <!-- Left: Records Info & Page Size Selector -->
+        <div class="flex items-center gap-3">
+          <span>
+            Showing <strong class="text-dark-bold">{{ paginationStartIndex }}</strong> to <strong class="text-dark-bold">{{ paginationEndIndex }}</strong> of <strong class="text-dark-bold">{{ filteredTransactions.length }}</strong> transactions
+          </span>
+          <div class="flex items-center gap-1.5 ml-2 border-l border-white-light pl-3">
+            <label class="text-[11px] text-slate-gray">Per page:</label>
+            <select
+              [(ngModel)]="pageSize"
+              (ngModelChange)="onPageSizeChange()"
+              class="h-7 rounded border border-white-light bg-white-snow px-2 text-xs font-medium text-dark-bold outline-none focus:border-selectedobj cursor-pointer"
+            >
+              <option *ngFor="let opt of pageSizeOptions" [value]="opt">{{ opt }}</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Right: Pagination Buttons -->
+        <div class="flex items-center gap-1.5">
+          <!-- First Page -->
+          <button
+            type="button"
+            (click)="goToPage(1)"
+            [disabled]="currentPage === 1"
+            class="flex items-center justify-center h-8 w-8 rounded-lg border border-white-light bg-white-snow text-slate-gray hover:text-dark-bold hover:border-selectedobj disabled:opacity-40 disabled:pointer-events-none transition shadow-xs"
+            title="First Page"
+          >
+            <i class="fa fa-angle-double-left text-xs"></i>
+          </button>
+
+          <!-- Previous Page -->
+          <button
+            type="button"
+            (click)="previousPage()"
+            [disabled]="currentPage === 1"
+            class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-white-light bg-white-snow text-xs font-medium text-slate-gray hover:text-dark-bold hover:border-selectedobj disabled:opacity-40 disabled:pointer-events-none transition shadow-xs"
+          >
+            <i class="fa fa-angle-left text-xs"></i>
+            <span>Prev</span>
+          </button>
+
+          <!-- Page Indicator -->
+          <span class="px-3 text-xs font-mono font-bold text-dark-bold">
+            Page {{ currentPage }} of {{ totalPages }}
+          </span>
+
+          <!-- Next Page -->
+          <button
+            type="button"
+            (click)="nextPage()"
+            [disabled]="currentPage === totalPages"
+            class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-white-light bg-white-snow text-xs font-medium text-slate-gray hover:text-dark-bold hover:border-selectedobj disabled:opacity-40 disabled:pointer-events-none transition shadow-xs"
+          >
+            <span>Next</span>
+            <i class="fa fa-angle-right text-xs"></i>
+          </button>
+
+          <!-- Last Page -->
+          <button
+            type="button"
+            (click)="goToPage(totalPages)"
+            [disabled]="currentPage === totalPages"
+            class="flex items-center justify-center h-8 w-8 rounded-lg border border-white-light bg-white-snow text-slate-gray hover:text-dark-bold hover:border-selectedobj disabled:opacity-40 disabled:pointer-events-none transition shadow-xs"
+            title="Last Page"
+          >
+            <i class="fa fa-angle-double-right text-xs"></i>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── TAB 2: Returns & RMA Table ─────────────────────────── -->
+    <div *ngIf="activeTab === 'returns'" class="overflow-x-auto px-2 md:px-3">
+      <table class="data-table">
+        <thead class="bg-gray-light3">
+          <tr class="text-left text-[11px] uppercase tracking-[0.06em] text-slate-gray">
+            <th>{{ 'CUSTOMER_HISTORY.TH_RMA_NUMBER' | translate }}</th>
+            <th>{{ 'CUSTOMER_HISTORY.TH_DATE' | translate }}</th>
+            <th>{{ 'CUSTOMER_HISTORY.TH_ORIGINAL_TXN' | translate }}</th>
+            <th>{{ 'CUSTOMER_HISTORY.TH_REASON' | translate }}</th>
+            <th class="text-right">{{ 'CUSTOMER_HISTORY.TH_CREDIT_REFUND' | translate }}</th>
+            <th>{{ 'CUSTOMER_HISTORY.TH_STATUS' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let ret of returns" class="text-sm text-dark-bold hoverable-row transition-colors">
+            <td class="font-mono font-bold text-selectedobj">{{ ret.rmaNumber }}</td>
+            <td class="font-mono text-slate-gray">{{ ret.date }}</td>
+            <td class="font-mono text-slate-gray">{{ ret.originalTxn }}</td>
+            <td class="text-slate-gray">{{ ret.reason }}</td>
+            <td class="text-right font-mono font-bold text-emerald">${{ ret.refundAmount | number:'1.2-2' }}</td>
+            <td>
+              <span class="inline-flex rounded-full bg-[#dcfae6] px-2.5 py-0.5 text-xs font-semibold text-[#067647]">
+                {{ ret.status }}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ── TAB 3: Loyalty Ledger Table ────────────────────────── -->
+    <div *ngIf="activeTab === 'loyalty'" class="overflow-x-auto px-2 md:px-3">
+      <table class="data-table">
+        <thead class="bg-gray-light3">
+          <tr class="text-left text-[11px] uppercase tracking-[0.06em] text-slate-gray">
+            <th>{{ 'CUSTOMER_HISTORY.TH_DATE' | translate }}</th>
+            <th>{{ 'CUSTOMER_HISTORY.TH_TYPE' | translate }}</th>
+            <th>{{ 'CUSTOMER_HISTORY.TH_DESCRIPTION' | translate }}</th>
+            <th>{{ 'CUSTOMER_HISTORY.TH_REFERENCE' | translate }}</th>
+            <th class="text-right">{{ 'CUSTOMER_HISTORY.TH_POINTS' | translate }}</th>
+            <th class="text-right">{{ 'CUSTOMER_HISTORY.TH_BALANCE' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let l of loyaltyEntries" class="text-sm text-dark-bold hoverable-row transition-colors">
+            <td class="font-mono text-slate-gray">{{ l.date }}</td>
+            <td>
+              <span
+                class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                [ngClass]="l.type === 'EARNED' ? 'bg-[#dcfae6] text-[#067647]' : 'bg-[#fef3f2] text-red-crimson'"
+              >
+                {{ l.type }}
+              </span>
+            </td>
+            <td class="text-dark-bold">{{ l.description }}</td>
+            <td class="font-mono text-slate-gray">{{ l.reference }}</td>
+            <td class="text-right font-mono font-bold" [ngClass]="l.points > 0 ? 'text-emerald' : 'text-red-crimson'">
+              {{ l.points > 0 ? '+' : '' }}{{ l.points }}
+            </td>
+            <td class="text-right font-mono font-bold text-primary">{{ l.balance }} {{ 'CUSTOMER_HISTORY.PTS' | translate }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+      View Transaction Receipt
+       ══════════════════════════════════════════════════════════════ -->
+  <div
+    *ngIf="showReceiptModal && selectedTransaction"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+  >
+    <div class="w-full max-w-md rounded-2xl bg-white-snow p-5 custom-shadow border border-white-light animate-fade-in">
+      <div class="flex-box-row-between pb-3 border-b border-white-light">
+        <div>
+          <h4 class="text-dark-bold-lg">{{ 'CUSTOMER_HISTORY.TRANSACTION_RECEIPT' | translate }}</h4>
+          <p class="text-xs text-slate-gray font-mono">{{ selectedTransaction.transaction_number }}</p>
+        </div>
+        <button (click)="closeViewReceipt()" class="text-slate-gray hover:text-dark-bold text-lg p-1">
+          <i class="fa fa-times"></i>
+        </button>
+      </div>
+
+      <div class="py-4 space-y-2.5 text-xs">
+        <div *ngIf="selectedTransaction.sales_order_id" class="flex justify-between py-1 border-b border-white-light gap-2">
+          <span class="text-slate-gray shrink-0">{{ 'CUSTOMER_HISTORY.SALES_ORDER_ID' | translate }}:</span>
+          <span class="font-mono text-dark-bold break-all text-right">{{ selectedTransaction.sales_order_id }}</span>
+        </div>
+        <div class="flex justify-between py-1 border-b border-white-light">
+          <span class="text-slate-gray">{{ 'CUSTOMER_HISTORY.STORE_TERMINAL' | translate }}:</span>
+          <span class="font-semibold text-dark-bold">
+            {{ selectedTransaction.store_name || ('Store #' + selectedTransaction.store_id) }}
+            ({{ selectedTransaction.pos_terminal_name || ('Terminal #' + selectedTransaction.pos_terminal_id) }})
+          </span>
+        </div>
+        <div class="flex justify-between py-1 border-b border-white-light">
+          <span class="text-slate-gray">{{ 'CUSTOMER_HISTORY.CASHIER' | translate }}:</span>
+          <span class="font-semibold text-dark-bold">{{ selectedTransaction.cashier_name || selectedTransaction.cashier_code || ('Cashier #' + selectedTransaction.cashier_id) }}</span>
+        </div>
+        <div class="flex justify-between py-1 border-b border-white-light">
+          <span class="text-slate-gray">{{ 'CUSTOMER_HISTORY.TH_DATE_TIME' | translate }}:</span>
+          <span class="font-mono text-dark-bold">{{ selectedTransaction.transaction_date | date:'medium' }}</span>
+        </div>
+
+        <!-- Lines Items breakdown if available -->
+        <div *ngIf="selectedTransaction.lines && selectedTransaction.lines.length > 0" class="py-1 border-b border-white-light">
+          <p class="text-slate-gray font-semibold mb-1">{{ 'CUSTOMER_HISTORY.ITEMS_COUNT' | translate }} ({{ selectedTransaction.lines.length }}):</p>
+          <div class="max-h-40 overflow-y-auto space-y-1.5">
+            <div *ngFor="let item of selectedTransaction.lines" class="flex justify-between items-start text-[11px]">
+              <div class="truncate max-w-[240px]">
+                <span class="text-dark-bold">{{ item.quantity }}x {{ item.product_name || 'Item #' + item.product_id }}</span>
+                <div class="flex items-center gap-2 text-[10px] text-slate-gray">
+                  <span *ngIf="item.product_sku">{{ 'CUSTOMER_HISTORY.SKU' | translate }}: {{ item.product_sku }}</span>
+                  <span [ngClass]="item.returned_quantity > 0 ? 'text-red-crimson font-semibold' : 'text-slate-gray'">
+                    {{ 'CUSTOMER_HISTORY.RETURNED' | translate }}: {{ item.returned_quantity }}
+                  </span>
+                </div>
+              </div>
+              <span class="font-mono font-semibold text-dark-bold">${{ (item.line_total || 0) | number:'1.2-2' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-between py-1 border-b border-white-light">
+          <span class="text-slate-gray">{{ 'CUSTOMER_HISTORY.SUBTOTAL' | translate }}:</span>
+          <span class="font-mono text-dark-bold">${{ selectedTransaction.subtotal | number:'1.2-2' }}</span>
+        </div>
+        <div class="flex justify-between py-1 border-b border-white-light">
+          <span class="text-slate-gray">{{ 'CUSTOMER_HISTORY.TAX' | translate }}:</span>
+          <span class="font-mono text-dark-bold">${{ selectedTransaction.tax_amount | number:'1.2-2' }}</span>
+        </div>
+        <div *ngIf="selectedTransaction.discount_amount > 0" class="flex justify-between py-1 border-b border-white-light">
+          <span class="text-slate-gray">{{ 'CUSTOMER_HISTORY.DISCOUNT' | translate }}:</span>
+          <span class="font-mono text-dark-bold text-red-crimson">-${{ selectedTransaction.discount_amount | number:'1.2-2' }}</span>
+        </div>
+        <div class="flex justify-between py-1.5 border-b border-white-light text-sm">
+          <span class="font-bold text-primary">{{ 'CUSTOMER_HISTORY.TOTAL_AMOUNT' | translate }}:</span>
+          <span class="font-mono font-bold text-primary">${{ selectedTransaction.total_amount | number:'1.2-2' }}</span>
+        </div>
+        <div class="flex justify-between py-1 border-b border-white-light">
+          <span class="text-slate-gray">{{ 'CUSTOMER_HISTORY.AMOUNT_PAID' | translate }}:</span>
+          <span class="font-mono font-semibold text-emerald">${{ selectedTransaction.amount_paid | number:'1.2-2' }}</span>
+        </div>
+        <div *ngIf="selectedTransaction.change_given > 0" class="flex justify-between py-1 border-b border-white-light">
+          <span class="text-slate-gray">{{ 'CUSTOMER_HISTORY.CHANGE_GIVEN' | translate }}:</span>
+          <span class="font-mono text-slate-gray">${{ selectedTransaction.change_given | number:'1.2-2' }}</span>
+        </div>
+        <div class="flex justify-between py-1">
+          <span class="text-slate-gray">{{ 'CUSTOMER_HISTORY.STATUS' | translate }}:</span>
+          <span class="font-bold uppercase tracking-wider text-xs" [ngClass]="selectedTransaction.status === 'completed' ? 'text-emerald' : 'text-yellow'">
+            {{ selectedTransaction.status }}
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-white-light">
+        <button
+          type="button"
+          (click)="closeViewReceipt()"
+          class="rounded-lg border border-white-light bg-white-snow px-4 py-2 text-xs font-semibold text-dark-bold hover:border-selectedobj transition"
+        >
+          {{ "CUSTOMER_HISTORY.CANCEL" | translate }}
+        </button>
+        <button
+          type="button"
+          (click)="printReceiptA4()"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-selectedobj bg-white px-3.5 py-2 text-xs font-semibold text-selectedobj hover:bg-white-snow transition disabled:opacity-50 disabled:cursor-not-allowed"
+          [disabled]="isPrintingThermal || isLoadingReceiptDetails"
+        >
+          <i class="fa fa-print"></i>
+          {{ 'CUSTOMER_HISTORY.A4_PRINT' | translate }}
+        </button>
+        <button
+          type="button"
+          (click)="printReceiptThermal()"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-selectedobj px-3.5 py-2 text-xs font-semibold text-white hover:bg-opacity-90 transition disabled:opacity-50 disabled:cursor-not-allowed"
+          [disabled]="isPrintingThermal || isLoadingReceiptDetails"
+        >
+          <i *ngIf="isPrintingThermal" class="fa fa-spinner fa-spin"></i>
+          <i *ngIf="!isPrintingThermal" class="fa fa-ticket"></i>
+          <span>{{ (isPrintingThermal ? 'CUSTOMER_HISTORY.PRINTING' : 'CUSTOMER_HISTORY.THERMAL_PRINT') | translate }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       Dedicated Receipt Component for 80mm Print
+       ══════════════════════════════════════════════════════════════ -->
+  <div style="display: none;">
+    <app-receipt
+      [transaction]="receiptToPrint"
+      [customerName]="receiptToPrint?.customer_name || selectedCustomer?.name"
+    ></app-receipt>
+  </div>
+
+</section>

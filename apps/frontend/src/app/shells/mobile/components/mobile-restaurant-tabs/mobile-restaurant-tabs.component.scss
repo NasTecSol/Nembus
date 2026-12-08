@@ -1,0 +1,9 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.restaurant-tabs {
+  padding-inline-start: calc(0.5rem + env(safe-area-inset-left, 0px));
+  padding-inline-end: calc(0.5rem + env(safe-area-inset-right, 0px));
+}

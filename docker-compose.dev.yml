@@ -1,0 +1,40 @@
+# Optional local backend stack for Frontend & QA developers (no local Go/Postgres required).
+# Usage: make dev-backend-docker  (or: docker compose -f docker-compose.dev.yml up --build)
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-nembus_master}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - nembus_dev_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  cloud-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - path: apps/cloud-server/.env.local
+        required: false
+    environment:
+      MASTER_DB_URL: ${MASTER_DB_URL:-postgres://postgres:postgres@postgres:5432/nembus_master?sslmode=disable}
+      PORT: "3000"
+    ports:
+      - "${CLOUD_API_PORT:-3000}:3000"
+      - "${CLOUD_GRPC_PORT:-50051}:50051"
+
+volumes:
+  nembus_dev_pgdata:

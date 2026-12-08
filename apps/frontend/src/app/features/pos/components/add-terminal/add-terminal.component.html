@@ -1,0 +1,319 @@
+<section class="animate-fade-in">
+  <div class="container px-3 py-1">
+    <!-- Page Header with Action Buttons -->
+    <div class="mb-4 flex items-center justify-between">
+      <div>
+        <h2 class="text-2xl font-bold text-gray-900" translate>POS.ADD_TERMINAL</h2>
+        <p class="text-xs text-gray-500 mt-1">
+          Configure a new Point of Sale register terminal for your store.
+        </p>
+      </div>
+
+      <!-- Action Buttons in Header -->
+      <div class="flex gap-2">
+        <button
+          type="button"
+          (click)="goBack()"
+          class="btn-submit border-primary text-primary border bg-white"
+          [disabled]="isSubmitting"
+        >
+          <span>Cancel</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="onSubmit()"
+          class="btn-submit"
+          [disabled]="isSubmitting || !storeId || !terminalCode || !terminalName || !deviceId"
+          [class.opacity-50]="isSubmitting || !storeId || !terminalCode || !terminalName || !deviceId"
+          [class.cursor-not-allowed]="isSubmitting || !storeId || !terminalCode || !terminalName || !deviceId"
+        >
+          <span *ngIf="!isSubmitting">Create POS Terminal</span>
+          <span *ngIf="isSubmitting" class="flex items-center gap-2">
+            <i class="fas fa-spinner fa-spin"></i>
+            <span>Saving...</span>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Form Container -->
+    <div class="dashboard-card overflow-x-auto rounded-2xl shadow-sm p-6 bg-white border border-gray-100">
+      <form (ngSubmit)="onSubmit()" class="space-y-6">
+
+        <!-- Store & General Terminal Info -->
+        <div>
+          <h3 class="text-sm font-bold text-gray-800 border-b border-gray-100 pb-2 mb-4 flex items-center gap-2">
+            <i class="fas fa-store text-emerald-600"></i>
+            <span>Terminal Identification & Store Assignment</span>
+          </h3>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <!-- Select Store -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-sm font-semibold text-gray-700">Assigned Store <span class="text-red-500">*</span></label>
+              <select
+                class="input general-input"
+                [(ngModel)]="storeId"
+                (change)="onStoreChange()"
+                name="store_id"
+                required
+              >
+                <option *ngFor="let store of stores" [value]="store.id">
+                  {{ store.name }} ({{ store.code }})
+                </option>
+              </select>
+              <p class="text-xs text-gray-400">Select the store/branch for this POS register.</p>
+            </div>
+
+            <!-- Terminal Code -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-sm font-semibold text-gray-700">Terminal Code <span class="text-red-500">*</span></label>
+              <input
+                type="text"
+                [(ngModel)]="terminalCode"
+                name="terminal_code"
+                placeholder="e.g. TRM-001"
+                class="input general-input font-mono"
+                required
+              />
+              <p class="text-xs text-gray-400">Unique identifier code for this register.</p>
+            </div>
+
+            <!-- Terminal Name -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-sm font-semibold text-gray-700">Terminal Name <span class="text-red-500">*</span></label>
+              <input
+                type="text"
+                [(ngModel)]="terminalName"
+                name="terminal_name"
+                placeholder="e.g. Main Counter Register 01"
+                class="input general-input"
+                required
+              />
+              <p class="text-xs text-gray-400">Descriptive name displayed on POS dashboard.</p>
+            </div>
+
+            <!-- Device ID -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-sm font-semibold text-gray-700">Device ID / Hardware MAC <span class="text-red-500">*</span></label>
+              <input
+                type="text"
+                [(ngModel)]="deviceId"
+                name="device_id"
+                placeholder="e.g. DEV-88492-X1"
+                class="input general-input font-mono"
+                required
+              />
+              <p class="text-xs text-gray-400">Hardware device serial number or MAC address.</p>
+            </div>
+
+            <!-- Active Status -->
+            <div class="col-span-1 md:col-span-2 flex items-center gap-3 pt-2">
+              <input
+                type="checkbox"
+                [(ngModel)]="isActive"
+                name="is_active"
+                id="isActive"
+                class="accent-primary h-5 w-5 rounded text-primary border-gray-300 focus:ring-primary cursor-pointer"
+              />
+              <label for="isActive" class="text-sm font-semibold text-gray-700 cursor-pointer">
+                Terminal Active & Enabled for Cashier Sessions
+              </label>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Accepted Payment Methods Section (Dynamic from Selected Store) -->
+        <div class="border-t border-gray-100 pt-6">
+          <h3 class="text-sm font-bold text-gray-800 border-b border-gray-100 pb-2 mb-4 flex items-center gap-2">
+            <i class="fas fa-credit-card text-emerald-600"></i>
+            <span>Accepted Payment Options (Configured by Store)</span>
+          </h3>
+
+          <!-- Dynamic Options Checkboxes -->
+          <div *ngIf="availablePaymentOptions.length > 0" class="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100">
+            <div *ngFor="let opt of availablePaymentOptions; let i = index" class="flex items-center gap-2">
+              <input 
+                type="checkbox" 
+                [id]="'payOpt_' + i" 
+                [(ngModel)]="opt.selected" 
+                [name]="'payOpt_' + i" 
+                class="accent-primary w-4 h-4 cursor-pointer" 
+              />
+              <label [for]="'payOpt_' + i" class="text-xs font-semibold text-gray-800 flex items-center gap-1.5 cursor-pointer">
+                <i [class]="'fas ' + (opt.icon || 'fa-credit-card') + ' text-emerald-600'"></i>
+                <span>{{ opt.name }}</span>
+              </label>
+            </div>
+          </div>
+
+          <div *ngIf="availablePaymentOptions.length === 0" class="text-xs text-gray-400 p-4 bg-slate-50 rounded-xl border border-slate-100 text-center">
+            No payment methods configured for this store.
+          </div>
+        </div>
+
+        <!-- Integrated Payment Terminal (EFT / Geidea) Section -->
+        <div class="border-t border-gray-100 pt-6">
+          <div class="flex items-center justify-between border-b border-gray-100 pb-3 mb-4">
+            <h3 class="text-sm font-bold text-gray-800 flex items-center gap-2">
+              <i class="fas fa-calculator text-blue-600"></i>
+              <span>Integrated Bank Card Terminal (EFT / Geidea)</span>
+            </h3>
+
+            <!-- Enable/Disable EFT Toggle -->
+            <div class="flex items-center gap-2">
+              <label for="eftEnabled" class="text-xs font-semibold text-gray-600 cursor-pointer">
+                Enable Hardware Terminal
+              </label>
+              <input
+                type="checkbox"
+                id="eftEnabled"
+                [(ngModel)]="eftEnabled"
+                name="eft_enabled"
+                class="accent-primary h-5 w-5 rounded text-primary cursor-pointer"
+              />
+            </div>
+          </div>
+
+          <!-- EFT Configuration Body -->
+          <div *ngIf="eftEnabled" class="bg-blue-50/40 p-5 rounded-2xl border border-blue-100 space-y-5 animate-fade-in">
+            <!-- Connection Mode Selection -->
+            <div class="flex flex-col gap-2">
+              <label class="text-xs font-bold text-gray-700">Communication Mode</label>
+              <div class="flex gap-6">
+                <label class="flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="eft_mode"
+                    value="network"
+                    [(ngModel)]="eftMode"
+                    class="accent-primary cursor-pointer"
+                  />
+                  <span>Network (Ethernet / Wi-Fi TCP/IP)</span>
+                </label>
+                <label class="flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="eft_mode"
+                    value="serial"
+                    [(ngModel)]="eftMode"
+                    class="accent-primary cursor-pointer"
+                  />
+                  <span>Serial (USB / RS-232 COM Cable)</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Network Parameters -->
+            <div *ngIf="eftMode === 'network'" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-semibold text-gray-700">Terminal IP Address <span class="text-red-500">*</span></label>
+                <input
+                  type="text"
+                  [(ngModel)]="eftIp"
+                  name="eft_ip"
+                  placeholder="e.g. 192.168.1.50"
+                  class="input general-input font-mono text-xs"
+                />
+                <p class="text-[11px] text-gray-400">Static IP assigned to the physical Geidea terminal.</p>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-semibold text-gray-700">TCP Port</label>
+                <input
+                  type="text"
+                  [(ngModel)]="eftPort"
+                  name="eft_port"
+                  placeholder="80"
+                  class="input general-input font-mono text-xs"
+                />
+                <p class="text-[11px] text-gray-400">Default Geidea listener port is 80.</p>
+              </div>
+            </div>
+
+            <!-- Serial Parameters -->
+            <div *ngIf="eftMode === 'serial'" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-semibold text-gray-700">Serial COM Port <span class="text-red-500">*</span></label>
+                <input
+                  type="text"
+                  [(ngModel)]="eftSerialPort"
+                  name="eft_serial_port"
+                  placeholder="e.g. COM3"
+                  class="input general-input font-mono text-xs uppercase"
+                />
+                <p class="text-[11px] text-gray-400">Windows COM port shown in Device Manager.</p>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-semibold text-gray-700">Baud Rate</label>
+                <select [(ngModel)]="eftBaudRate" name="eft_baud_rate" class="input general-input text-xs">
+                  <option [ngValue]="38400">38400 (Standard)</option>
+                  <option [ngValue]="19200">19200</option>
+                  <option [ngValue]="9600">9600</option>
+                  <option [ngValue]="115200">115200</option>
+                </select>
+                <p class="text-[11px] text-gray-400">Communication speed configured on terminal.</p>
+              </div>
+            </div>
+
+            <!-- Optional Identifiers & Test Connection Action -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-blue-100/60">
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-semibold text-gray-700">Terminal ID (TID) (Optional)</label>
+                <input
+                  type="text"
+                  [(ngModel)]="eftTid"
+                  name="eft_tid"
+                  placeholder="e.g. 63450001"
+                  class="input general-input font-mono text-xs"
+                />
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-semibold text-gray-700">Merchant ID (MID) (Optional)</label>
+                <input
+                  type="text"
+                  [(ngModel)]="eftMid"
+                  name="eft_mid"
+                  placeholder="e.g. 450109003680"
+                  class="input general-input font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <!-- Test Connection Button & Status Badge -->
+            <div class="flex items-center justify-between pt-2">
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  (click)="testTerminalConnection()"
+                  [disabled]="isTestingConnection"
+                  class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold flex items-center gap-2 shadow-sm transition"
+                >
+                  <i class="fas" [ngClass]="isTestingConnection ? 'fa-spinner fa-spin' : 'fa-plug'"></i>
+                  <span>{{ isTestingConnection ? 'Testing Connection...' : 'Test Hardware Connection' }}</span>
+                </button>
+
+                <!-- Status Indicator -->
+                <span *ngIf="connectionStatus === 'connected'" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span>Connected (Ready)</span>
+                </span>
+
+                <span *ngIf="connectionStatus === 'disconnected'" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">
+                  <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                  <span>Disconnected (Unreachable)</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </form>
+    </div>
+  </div>
+</section>

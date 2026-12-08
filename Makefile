@@ -1,4 +1,4 @@
-.PHONY: sync-core generate-core generate-client build-server build-client build-agent build-agent-cli build-agent-all build-biometric-agent dev-server dev-client dev-agent dev-agent-cli dev-biometric-agent tidy swagger db-diff db-migrate db-status db-hash db-lint sqlc verify test
+.PHONY: sync-core generate-core generate-client build-server build-client build-agent build-agent-cli build-agent-all build-biometric-agent dev-server dev-client dev-agent dev-agent-cli dev-biometric-agent dev-web dev-web-staging dev-pos-ui dev-backend-docker build-web build-pos-ui lint-frontend test-frontend generate-api-types tidy swagger db-diff db-migrate db-status db-hash db-lint sqlc verify test
 
 # Database / Atlas Commands
 db-diff:
@@ -63,6 +63,43 @@ dev-agent-cli:
 
 dev-biometric-agent:
 	@cd apps/biometric-agent && go run . --setup
+
+# Unified Frontend (Cloud Web & POS UI) Commands
+dev-web:
+	@echo "==> Starting Cloud Web dev server (proxy -> localhost:3000)..."
+	@cd apps/frontend && npm run start:cloud:local
+
+dev-web-staging:
+	@echo "==> Starting Cloud Web dev server (proxy -> staging)..."
+	@cd apps/frontend && npm run start:cloud:staging
+
+dev-pos-ui:
+	@echo "==> Starting POS UI dev server (browser mode)..."
+	@cd apps/frontend && npm run start:pos
+
+dev-backend-docker:
+	@echo "==> Starting local Postgres + Cloud Server via Docker Compose..."
+	@docker compose -f docker-compose.dev.yml up --build
+
+build-web:
+	@echo "==> Building Cloud Web bundle (apps/frontend/dist-cloud)..."
+	@cd apps/frontend && npm run build:cloud
+
+build-pos-ui:
+	@echo "==> Building POS UI bundle (apps/pos-client/frontend/dist)..."
+	@cd apps/frontend && npm run build:pos
+
+lint-frontend:
+	@echo "==> Checking frontend architecture boundaries..."
+	@cd apps/frontend && npm run lint
+
+test-frontend:
+	@echo "==> Running frontend unit test suites..."
+	@cd apps/frontend && npm run test:zatca-setup && npm run test:approval-requests && npm run test:product-import
+
+generate-api-types:
+	@echo "==> Generating TypeScript API types from Go Swagger spec..."
+	@powershell -ExecutionPolicy Bypass -File scripts/generate_api_types.ps1
 
 sync-notebook:
 	@echo "==> Bundling NotebookLM context sources..."

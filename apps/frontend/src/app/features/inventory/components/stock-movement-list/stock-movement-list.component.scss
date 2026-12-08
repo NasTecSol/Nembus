@@ -1,0 +1,121 @@
+.animate-drawer-slide {
+  animation: drawerSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes drawerSlideIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+:host-context([dir="rtl"]) .animate-drawer-slide,
+[dir="rtl"] .animate-drawer-slide {
+  animation: drawerSlideInRtl 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes drawerSlideInRtl {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.reference-page { width: 100%; }
+.reference-card.reference-card-page { max-width: none; max-height: none; border-color: #e4e7ec; box-shadow: 0 4px 20px rgb(15 23 42 / 5%); }
+.reference-card-page .reference-body { width: 100%; max-width: 1000px; margin-inline: auto; overflow: visible; padding: 32px; }
+
+.reference-card {
+  width: 100%;
+  max-width: 570px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 28px 80px rgb(15 23 42 / 30%);
+  animation: referenceAppear 180ms ease-out;
+}
+
+.reference-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px;
+  color: #fff;
+  background: radial-gradient(ellipse at top right, rgb(255 255 255 / 12%), transparent 70%), #182638;
+}
+
+.reference-heading { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.reference-document-icon { display: grid; place-items: center; width: 48px; height: 48px; flex-shrink: 0; border: 1px solid rgb(255 255 255 / 20%); border-radius: 14px; background: rgb(255 255 255 / 9%); font-size: 21px; }
+.reference-eyebrow { margin: 0 0 5px; color: #bbc9d8; font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+.reference-header h3 { margin: 0; overflow-wrap: anywhere; font-size: 21px; line-height: 1.3; font-weight: 700; }
+.reference-header-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 9px; font-size: 10px; }
+.reference-header-tags > span:first-child { padding: 3px 8px; border: 1px solid rgb(255 255 255 / 15%); border-radius: 6px; color: #e2e8f0; }
+.reference-id { color: #bbc9d8; font-family: monospace; }
+.reference-close { display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 8px; background: rgb(255 255 255 / 8%); color: #dbe5ef; cursor: pointer; }
+.reference-close:hover { background: rgb(255 255 255 / 18%); }
+.reference-body { display: flex; flex-direction: column; gap: 18px; overflow-y: auto; padding: 24px; }
+.reference-label { display: block; font-size: 10px; font-weight: 600; color: #667085; }
+.reference-amount-panel { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px; border: 1px solid #e4e7ec; border-radius: 14px; background: linear-gradient(120deg, #f8fafc, #fff); }
+.reference-amount { margin: 5px 0 0; font-size: 27px; line-height: 1.2; font-weight: 750; color: #182638; overflow-wrap: anywhere; }
+.reference-status { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; border: 1px solid #fedf89; border-radius: 20px; padding: 5px 9px; background: #fffaeb; color: #b54708; font-size: 10px; font-weight: 650; }
+.reference-status-paid { border-color: #abefc6; background: #ecfdf3; color: #067647; }
+.reference-status-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.reference-invoice-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0; padding: 0 2px 18px; border-bottom: 1px solid #eaecf0; }
+.reference-invoice-meta dt { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #667085; }
+.reference-invoice-meta dd { margin: 6px 0 0; overflow-wrap: anywhere; color: #344054; font-size: 12px; font-weight: 650; }
+.reference-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #667085; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.reference-type-badge { padding: 4px 8px; border-radius: 6px; color: #475467; background: #f2f4f7; font-size: 9px; letter-spacing: 0; }
+.reference-product { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid #e4e7ec; border-radius: 12px; }
+.reference-product-icon { display: grid; place-items: center; width: 42px; height: 42px; flex-shrink: 0; border-radius: 11px; background: #f2f4f7; color: #667085; font-size: 18px; }
+.reference-product-name { margin: 0; color: #101828; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.reference-product-sku { margin: 4px 0 0; color: #667085; font-size: 10px; font-family: monospace; }
+.reference-product-variant { margin: 4px 0 0; font-size: 10px; color: #667085; }
+.reference-quantity { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; gap: 2px; }
+.reference-quantity strong { color: #067647; font-size: 20px; line-height: 1.2; }
+.reference-quantity strong.reference-quantity-negative { color: #b42318; }
+.reference-quantity span { color: #667085; font-size: 10px; }
+.reference-route { display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr); align-items: center; gap: 8px; }
+.reference-route-stop { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-height: 116px; padding: 13px; border: 1px solid #eaecf0; border-radius: 12px; background: #fcfcfd; }
+.reference-route-icon { display: grid; place-items: center; width: 26px; height: 26px; margin-bottom: 3px; border-radius: 7px; background: #eef2f6; color: #667085; font-size: 12px; }
+.reference-route-destination { background: #ecfdf3; color: #067647; }
+.reference-route-stop strong { color: #344054; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.reference-location { font-size: 10px; color: #667085; overflow-wrap: anywhere; }
+.reference-route-arrow { display: grid; place-items: center; color: #98a2b3; font-size: 20px; }
+.reference-timestamp { display: flex; justify-content: center; align-items: center; gap: 6px; color: #98a2b3; font-size: 10px; }
+.reference-footer { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 16px 24px; border-top: 1px solid #eaecf0; background: #f9fafb; }
+.reference-secondary-button, .reference-primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border-radius: 10px; padding: 10px 16px; font-size: 11px; font-weight: 700; cursor: pointer; text-decoration: none; }
+.reference-secondary-button { border: 1px solid #d0d5dd; background: #fff; color: #475467; }
+.reference-secondary-button:hover { background: #f2f4f7; }
+.reference-primary-button { border: 1px solid transparent; background: var(--color-selectedobj); color: #fff; box-shadow: 0 3px 8px rgb(15 23 42 / 10%); }
+.reference-primary-button:hover { filter: brightness(.94); }
+.reference-card button:focus-visible, .reference-card a:focus-visible { outline: 2px solid var(--color-selectedobj); outline-offset: 3px; }
+.reference-loading { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 12px; background: #f9fafb; color: #667085; font-size: 11px; }
+.reference-loading span { display: flex; align-items: center; gap: 8px; }
+.reference-skeleton { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #e4e7ec 20%, #f2f4f7 50%, #e4e7ec 80%); background-size: 200% 100%; animation: referenceShimmer 1.5s linear infinite; }
+.reference-skeleton-short { width: 35%; }
+.reference-skeleton-amount { width: 60%; height: 28px; }
+.reference-error { display: flex; align-items: center; gap: 8px; padding: 12px; border: 1px solid #fecdca; border-radius: 10px; color: #b42318; background: #fef3f2; font-size: 12px; }
+
+@keyframes referenceAppear { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes referenceShimmer { to { background-position: -200% 0; } }
+
+@media (max-width: 480px) {
+  .reference-overlay { padding: 12px; }
+  .reference-header, .reference-body { padding: 18px; }
+  .reference-header h3 { font-size: 18px; }
+  .reference-amount { font-size: 22px; }
+  .reference-footer { padding: 14px 18px; }
+}
+
+:host-context([dir="rtl"]) .reference-route-arrow, :host-context([dir="rtl"]) .reference-primary-button .fa-arrow-right { transform: rotate(180deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .reference-card, .reference-skeleton { animation: none; }
+}

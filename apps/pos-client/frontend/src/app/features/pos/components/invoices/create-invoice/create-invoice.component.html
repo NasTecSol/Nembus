@@ -1,0 +1,462 @@
+<section class="min-h-screen bg-slate-50/50 p-4 md:p-6 text-slate-800">
+  <div class="max-w-[1600px] mx-auto space-y-6">
+
+    <!-- ═══ TOP HEADER & BREADCRUMBS ═════════════════════════════════════ -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-gray-100 shadow-xs">
+      <div>
+        <div class="flex items-center gap-2 text-xs text-gray-500 font-medium mb-1">
+          <span class="hover:text-primary cursor-pointer" routerLink="/dashboard">Dashboard</span>
+          <i class="fa fa-angle-right text-[10px]"></i>
+          <span>Point of Sale</span>
+          <i class="fa fa-angle-right text-[10px]"></i>
+          <span (click)="navigateBack()" class="hover:text-primary cursor-pointer">Invoices Management</span>
+          <i class="fa fa-angle-right text-[10px]"></i>
+          <span class="text-primary font-semibold">Create Invoice</span>
+        </div>
+        <h1 class="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
+          <i class="fa fa-file-invoice text-primary"></i>
+          Create POS Invoice
+        </h1>
+        <p class="text-xs text-gray-500 mt-0.5">
+          Generate an official tax invoice with customer details, line items, and VAT compliance.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button
+          type="button"
+          (click)="navigateBack()"
+          class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors shadow-xs">
+          <i class="fa fa-arrow-left"></i>
+          <span>Back to List</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="saveInvoice(true)"
+          [disabled]="isSubmitting"
+          class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors shadow-xs">
+          <i class="fa fa-floppy-disk"></i>
+          <span>Save Draft</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="saveInvoice(false)"
+          [disabled]="isSubmitting"
+          class="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-primary rounded-xl hover:opacity-90 transition-all shadow-sm">
+          <i class="fa fa-check" *ngIf="!isSubmitting"></i>
+          <i class="fa fa-spinner fa-spin" *ngIf="isSubmitting"></i>
+          <span>Issue Invoice</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ═══ 2-COLUMN LAYOUT: FORM & SUMMARY ══════════════════════════════ -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      
+      <!-- LEFT COLUMN: Main Form (2 cols wide) -->
+      <div class="lg:col-span-2 space-y-6">
+
+        <!-- 1. Invoice Metadata & Header Info -->
+        <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-xs space-y-4">
+          <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+            <h2 class="text-sm font-bold text-gray-900 uppercase tracking-wider flex items-center gap-2">
+              <i class="fa fa-info-circle text-primary"></i>
+              Invoice Details
+            </h2>
+            <span class="text-xs font-mono font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-lg">
+              {{ invoiceNumber }}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
+            <!-- Invoice Date -->
+            <div>
+              <label class="block font-bold text-gray-700 mb-1">Invoice Date *</label>
+              <input
+                type="date"
+                [(ngModel)]="invoiceDate"
+                class="w-full bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
+
+            <!-- Due Date -->
+            <div>
+              <label class="block font-bold text-gray-700 mb-1">Due Date</label>
+              <input
+                type="date"
+                [(ngModel)]="dueDate"
+                class="w-full bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
+
+            <!-- Store Facility -->
+            <div>
+              <label class="block font-bold text-gray-700 mb-1">Store / Facility</label>
+              <input
+                type="text"
+                [value]="storeName"
+                readonly
+                class="w-full bg-gray-100 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-600 cursor-not-allowed"
+              />
+            </div>
+
+            <!-- POS Terminal -->
+            <div>
+              <label class="block font-bold text-gray-700 mb-1">POS Terminal</label>
+              <select
+                [(ngModel)]="selectedTerminalId"
+                class="w-full bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer">
+                <option *ngFor="let t of terminalsList" [value]="t.id">{{ t.name }}</option>
+              </select>
+            </div>
+
+            <!-- Invoice Type -->
+            <div>
+              <label class="block font-bold text-gray-700 mb-1">Invoice Type</label>
+              <select
+                [(ngModel)]="invoiceType"
+                class="w-full bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer">
+                <option value="standard">Standard Tax Invoice (B2B)</option>
+                <option value="simplified">Simplified Tax Invoice (B2C)</option>
+              </select>
+            </div>
+
+            <!-- Payment Terms -->
+            <div>
+              <label class="block font-bold text-gray-700 mb-1">Payment Terms</label>
+              <select
+                [(ngModel)]="paymentTerms"
+                class="w-full bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer">
+                <option value="immediate">Immediate / Due upon receipt</option>
+                <option value="net15">Net 15 Days</option>
+                <option value="net30">Net 30 Days</option>
+                <option value="cod">Cash on Delivery (COD)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Customer / Bill-To Details -->
+        <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-xs space-y-4">
+          <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+            <h2 class="text-sm font-bold text-gray-900 uppercase tracking-wider flex items-center gap-2">
+              <i class="fa fa-user text-primary"></i>
+              Customer / Bill To
+            </h2>
+            
+            <!-- Type switcher -->
+            <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+              <button
+                type="button"
+                (click)="customerType = 'walkin'; onCustomerTypeChange()"
+                class="px-3 py-1 rounded-lg transition-all"
+                [ngClass]="customerType === 'walkin' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500 hover:text-gray-900'">
+                Walk-in
+              </button>
+              <button
+                type="button"
+                (click)="customerType = 'existing'; onCustomerTypeChange()"
+                class="px-3 py-1 rounded-lg transition-all"
+                [ngClass]="customerType === 'existing' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500 hover:text-gray-900'">
+                Corporate / Account
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+            <!-- Customer Name -->
+            <div class="sm:col-span-2">
+              <label class="block font-bold text-gray-700 mb-1">Customer / Organization Name *</label>
+              <input
+                type="text"
+                [(ngModel)]="customerName"
+                placeholder="e.g. Al-Mansoor Trading Co."
+                class="w-full bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
+
+            <!-- Customer Phone -->
+            <div>
+              <label class="block font-bold text-gray-700 mb-1">Phone Number</label>
+              <input
+                type="text"
+                [(ngModel)]="customerPhone"
+                placeholder="+966 50 123 4567"
+                class="w-full bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
+
+            <!-- Customer Tax ID -->
+            <div>
+              <label class="block font-bold text-gray-700 mb-1">Tax / VAT ID (15 digits)</label>
+              <input
+                type="text"
+                [(ngModel)]="customerTaxId"
+                placeholder="300012345600003"
+                class="w-full bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
+
+            <!-- Address -->
+            <div class="sm:col-span-4">
+              <label class="block font-bold text-gray-700 mb-1">Billing Address &amp; Location</label>
+              <input
+                type="text"
+                [(ngModel)]="customerAddress"
+                placeholder="Building No, Street, District, City, Postal Code"
+                class="w-full bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Line Items & Product Entries -->
+        <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-xs space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-100 pb-3">
+            <div>
+              <h2 class="text-sm font-bold text-gray-900 uppercase tracking-wider flex items-center gap-2">
+                <i class="fa fa-boxes-stacked text-primary"></i>
+                Line Items ({{ items.length }})
+              </h2>
+              <p class="text-[11px] text-gray-400">Add products, adjust quantities, pricing, and discounts.</p>
+            </div>
+
+            <!-- Search or scan quick add -->
+            <div class="flex items-center gap-2">
+              <div class="relative min-w-[220px]">
+                <i class="fa fa-barcode absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                <input
+                  type="text"
+                  [(ngModel)]="productSearchInput"
+                  (keyup.enter)="onSearchProductSelect()"
+                  placeholder="Scan barcode / product..."
+                  class="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
+              <button
+                type="button"
+                (click)="onSearchProductSelect()"
+                class="px-3 py-1.5 bg-slate-100 text-gray-700 font-bold rounded-xl text-xs hover:bg-slate-200 transition-colors">
+                Add
+              </button>
+              <button
+                type="button"
+                (click)="addItem()"
+                class="px-3 py-1.5 bg-primary text-white font-bold rounded-xl text-xs hover:opacity-90 transition-all flex items-center gap-1 shadow-xs">
+                <i class="fa fa-plus text-[10px]"></i>
+                <span>Custom Item</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Items Table -->
+          <div class="border border-gray-150 rounded-xl overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[650px]">
+              <thead>
+                <tr class="bg-slate-50 text-[10px] font-bold text-gray-500 uppercase border-b border-gray-150">
+                  <th class="py-2.5 px-3">#</th>
+                  <th class="py-2.5 px-3 w-1/3">Item Description</th>
+                  <th class="py-2.5 px-3 text-center w-24">Qty</th>
+                  <th class="py-2.5 px-3 text-right w-28">Unit Price</th>
+                  <th class="py-2.5 px-3 text-right w-24">Disc. (SAR)</th>
+                  <th class="py-2.5 px-3 text-right w-24">Tax (15%)</th>
+                  <th class="py-2.5 px-3 text-right w-28">Total (SAR)</th>
+                  <th class="py-2.5 px-3 text-center w-12"></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100 text-xs">
+                <tr *ngFor="let item of items; let idx = index" class="hover:bg-slate-50/50">
+                  <td class="py-2.5 px-3 text-gray-400 font-mono">{{ idx + 1 }}</td>
+                  
+                  <!-- Name & SKU -->
+                  <td class="py-2.5 px-3">
+                    <input
+                      type="text"
+                      [(ngModel)]="item.product_name"
+                      class="w-full font-bold text-gray-900 bg-transparent border-b border-transparent focus:border-primary focus:bg-white focus:outline-none rounded px-1 py-0.5"
+                    />
+                    <input
+                      type="text"
+                      [(ngModel)]="item.product_sku"
+                      placeholder="SKU"
+                      class="w-full text-[10px] font-mono text-gray-400 bg-transparent border-b border-transparent focus:border-primary focus:bg-white focus:outline-none rounded px-1"
+                    />
+                  </td>
+
+                  <!-- Quantity -->
+                  <td class="py-2.5 px-3 text-center">
+                    <input
+                      type="number"
+                      min="1"
+                      [(ngModel)]="item.quantity"
+                      (ngModelChange)="recalculateLine(item)"
+                      class="w-16 text-center font-bold bg-slate-50 border border-gray-200 rounded-lg py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  </td>
+
+                  <!-- Unit Price -->
+                  <td class="py-2.5 px-3 text-right">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      [(ngModel)]="item.unit_price"
+                      (ngModelChange)="recalculateLine(item)"
+                      class="w-24 text-right font-mono bg-slate-50 border border-gray-200 rounded-lg py-1 px-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  </td>
+
+                  <!-- Discount -->
+                  <td class="py-2.5 px-3 text-right">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      [(ngModel)]="item.discount_amount"
+                      (ngModelChange)="recalculateLine(item)"
+                      class="w-20 text-right font-mono bg-slate-50 border border-gray-200 rounded-lg py-1 px-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  </td>
+
+                  <!-- Tax (15%) -->
+                  <td class="py-2.5 px-3 text-right font-mono text-gray-500">
+                    {{ item.tax_amount | number:'1.2-2' }}
+                  </td>
+
+                  <!-- Line Total -->
+                  <td class="py-2.5 px-3 text-right font-bold font-mono text-gray-900">
+                    {{ item.line_total | number:'1.2-2' }}
+                  </td>
+
+                  <!-- Delete -->
+                  <td class="py-2.5 px-3 text-center">
+                    <button
+                      type="button"
+                      (click)="removeItem(idx)"
+                      class="p-1 text-gray-400 hover:text-red-600 transition-colors"
+                      title="Remove line">
+                      <i class="fa fa-trash text-xs"></i>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- RIGHT COLUMN: Payment & Totals Summary Sidebar (1 col wide) -->
+      <div class="space-y-6">
+
+        <!-- Financial Summary Card -->
+        <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-xs space-y-4">
+          <h2 class="text-sm font-bold text-gray-900 uppercase tracking-wider flex items-center gap-2 border-b border-gray-100 pb-3">
+            <i class="fa fa-calculator text-primary"></i>
+            Payment &amp; Totals
+          </h2>
+
+          <div class="space-y-2.5 text-xs font-mono">
+            <div class="flex justify-between text-gray-600">
+              <span>Subtotal (Excl. VAT):</span>
+              <span class="font-bold text-gray-800">SAR {{ subtotal | number:'1.2-2' }}</span>
+            </div>
+
+            <div *ngIf="totalDiscount > 0" class="flex justify-between text-red-600">
+              <span>Total Discount:</span>
+              <span class="font-bold">-SAR {{ totalDiscount | number:'1.2-2' }}</span>
+            </div>
+
+            <div class="flex justify-between text-gray-600">
+              <span>VAT / Tax (15%):</span>
+              <span class="font-bold text-gray-800">SAR {{ totalTax | number:'1.2-2' }}</span>
+            </div>
+
+            <div class="border-t-2 border-dashed border-gray-200 pt-3 flex justify-between items-baseline">
+              <span class="text-sm font-black text-gray-900">Grand Total:</span>
+              <span class="text-xl font-black text-primary">SAR {{ grandTotal | number:'1.2-2' }}</span>
+            </div>
+          </div>
+
+          <!-- Payment Method -->
+          <div class="pt-3 border-t border-gray-100 space-y-3">
+            <div>
+              <label class="block font-bold text-gray-700 text-xs mb-1">Payment Method</label>
+              <div class="grid grid-cols-2 gap-2 text-xs font-bold">
+                <button
+                  type="button"
+                  (click)="paymentMethod = 'Cash'"
+                  class="py-2 px-3 rounded-xl border flex items-center justify-center gap-1.5 transition-all"
+                  [ngClass]="paymentMethod === 'Cash' ? 'bg-primary/10 border-primary text-primary shadow-xs' : 'bg-slate-50 border-gray-200 text-gray-600 hover:bg-slate-100'">
+                  <i class="fa fa-money-bill"></i>
+                  <span>Cash</span>
+                </button>
+                <button
+                  type="button"
+                  (click)="paymentMethod = 'Credit Card (MADA)'"
+                  class="py-2 px-3 rounded-xl border flex items-center justify-center gap-1.5 transition-all"
+                  [ngClass]="paymentMethod.includes('Card') ? 'bg-primary/10 border-primary text-primary shadow-xs' : 'bg-slate-50 border-gray-200 text-gray-600 hover:bg-slate-100'">
+                  <i class="fa fa-credit-card"></i>
+                  <span>Card / MADA</span>
+                </button>
+                <button
+                  type="button"
+                  (click)="paymentMethod = 'Bank Transfer'"
+                  class="py-2 px-3 rounded-xl border flex items-center justify-center gap-1.5 transition-all"
+                  [ngClass]="paymentMethod === 'Bank Transfer' ? 'bg-primary/10 border-primary text-primary shadow-xs' : 'bg-slate-50 border-gray-200 text-gray-600 hover:bg-slate-100'">
+                  <i class="fa fa-building-columns"></i>
+                  <span>Transfer</span>
+                </button>
+                <button
+                  type="button"
+                  (click)="paymentMethod = 'Credit Terms'"
+                  class="py-2 px-3 rounded-xl border flex items-center justify-center gap-1.5 transition-all"
+                  [ngClass]="paymentMethod === 'Credit Terms' ? 'bg-primary/10 border-primary text-primary shadow-xs' : 'bg-slate-50 border-gray-200 text-gray-600 hover:bg-slate-100'">
+                  <i class="fa fa-clock"></i>
+                  <span>Credit Terms</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Amount Paid -->
+            <div>
+              <label class="block font-bold text-gray-700 text-xs mb-1">Amount Paid (SAR)</label>
+              <input
+                type="number"
+                step="0.01"
+                [(ngModel)]="amountPaid"
+                class="w-full bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-sm font-black font-mono text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
+
+            <!-- Notes -->
+            <div>
+              <label class="block font-bold text-gray-700 text-xs mb-1">Notes / Terms</label>
+              <textarea
+                rows="2"
+                [(ngModel)]="invoiceNotes"
+                placeholder="Notes or special conditions..."
+                class="w-full bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/20"></textarea>
+            </div>
+
+            <!-- Issue CTA button -->
+            <button
+              type="button"
+              (click)="saveInvoice(false)"
+              [disabled]="isSubmitting"
+              class="w-full py-3 bg-primary text-white font-bold text-sm rounded-xl hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-sm">
+              <i class="fa fa-check" *ngIf="!isSubmitting"></i>
+              <i class="fa fa-spinner fa-spin" *ngIf="isSubmitting"></i>
+              <span>Generate &amp; Issue Invoice</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+</section>

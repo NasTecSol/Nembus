@@ -1,0 +1,137 @@
+<div class="mx-4 my-4">
+  <!-- Top Banner / Floor Plan Header Card -->
+  <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2">
+        <span class="p-2 rounded-xl bg-primary/10 text-primary text-xl">
+          <i class="fas fa-utensils"></i>
+        </span>
+        <div>
+          <h1 class="text-xl font-bold text-gray-800 tracking-tight">{{ 'POS.RESTAURANT.TABLE_SELECTION_TITLE' | translate }}</h1>
+          <p class="text-xs text-gray-500 mt-0.5">{{ 'POS.RESTAURANT.TABLE_SELECTION_SUBTITLE' | translate }}</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Stats & Takeaway Action -->
+    <div class="flex flex-wrap items-center gap-3">
+      <!-- Status Counters -->
+      <div class="hidden lg:flex items-center gap-2 bg-gray-50 p-1.5 rounded-xl border border-gray-200/60 text-xs">
+        <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
+          🟢 {{ availableCount }} {{ 'POS.RESTAURANT.STATUS_AVAILABLE' | translate }}
+        </span>
+        <span class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold border border-rose-200">
+          🔴 {{ occupiedCount }} {{ 'POS.RESTAURANT.STATUS_OCCUPIED' | translate }}
+        </span>
+        <span *ngIf="reservedCount > 0" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 font-bold border border-amber-200">
+          🟡 {{ reservedCount }} {{ 'POS.RESTAURANT.STATUS_RESERVED' | translate }}
+        </span>
+      </div>
+
+      <!-- Take-Away Mode Button with food bag icon -->
+      <button 
+        (click)="onSelectTakeaway()"
+        class="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-bold text-xs text-white shadow-sm transition-all hover:bg-primary/90 hover:shadow-md">
+        <i class="fas fa-box-open text-sm"></i>
+        <span>{{ 'POS.RESTAURANT.TAKE_AWAY_MODE' | translate }}</span>
+      </button>
+
+      <!-- Refresh Button -->
+      <button 
+        (click)="loadTables()"
+        class="w-10 h-10 rounded-xl border border-gray-200 bg-white flex items-center justify-center text-gray-600 transition-colors hover:border-primary hover:text-primary shadow-sm"
+        [title]="'POS.RESTAURANT.REFRESH_FLOOR' | translate">
+        <i class="fas fa-sync-alt text-sm" [class.animate-spin]="isLoading"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Section Filter Tabs -->
+  <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 mb-6">
+    <div class="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-0.5">
+      <button
+        *ngFor="let sec of sections"
+        (click)="selectSection(sec.name)"
+        [class.bg-primary]="selectedSection === sec.name"
+        [class.text-white]="selectedSection === sec.name"
+        [class.border-primary]="selectedSection === sec.name"
+        [class.bg-gray-100]="selectedSection !== sec.name"
+        [class.text-gray-700]="selectedSection !== sec.name"
+        [class.border-gray-200]="selectedSection !== sec.name"
+        class="px-4 py-2 rounded-full text-xs font-bold border-2 transition-all hover:shadow-sm whitespace-nowrap flex items-center gap-1.5">
+        <span>{{ getSectionLabel(sec.name) }}</span>
+        <span 
+          [class.bg-white]="selectedSection === sec.name"
+          [class.text-primary]="selectedSection === sec.name"
+          [class.bg-gray-200]="selectedSection !== sec.name"
+          [class.text-gray-600]="selectedSection !== sec.name"
+          class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold">
+          {{ sec.count }}
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading Skeleton -->
+  <div *ngIf="isLoading" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
+    <div *ngFor="let i of [1,2,3,4,5,6,7,8]" class="h-48 rounded-2xl bg-white animate-pulse border border-gray-100 shadow-sm"></div>
+  </div>
+
+  <!-- Table Cards Grid (5 columns on desktop for ideal proportions) -->
+  <div *ngIf="!isLoading" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
+    
+    <div
+      *ngFor="let table of filteredTables"
+      (click)="onSelectTable(table)"
+      [class]="getTableCardBorderClass(table.status)"
+      class="group relative flex flex-col justify-between rounded-2xl border p-4 shadow-sm transition-all cursor-pointer select-none">
+      
+      <!-- Top Card Row: Status Pill + Section -->
+      <div class="flex items-center justify-between border-b border-gray-100 pb-2 mb-2">
+        <div class="flex items-center gap-1.5">
+          <span [class]="getStatusDotClass(table.status)" class="w-2 h-2 rounded-full"></span>
+          <span [class]="getStatusBadgeClass(table.status)" class="rounded-md border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">
+            {{ getTableStatusLabel(table.status) }}
+          </span>
+        </div>
+        <span class="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">{{ getSectionLabel(table.section || 'Main Floor') }}</span>
+      </div>
+
+      <!-- Center Card Body: Visual Seating Graphic + Table Number -->
+      <div class="my-2 text-center flex flex-col items-center">
+        <!-- Visual Dining Table Graphic -->
+        <div class="w-16 h-12 rounded-xl bg-gray-100 border border-gray-200 flex items-center justify-center relative mb-2 group-hover:bg-primary/10 group-hover:border-primary/30 transition-colors">
+          <!-- Chair dots on top/bottom -->
+          <div class="absolute -top-1 flex gap-2">
+            <span class="w-2 h-2 rounded-full bg-gray-300 group-hover:bg-primary/50"></span>
+            <span class="w-2 h-2 rounded-full bg-gray-300 group-hover:bg-primary/50"></span>
+          </div>
+          <span class="text-base font-black text-gray-800 group-hover:text-primary transition-colors">
+            {{ table.table_number }}
+          </span>
+          <div class="absolute -bottom-1 flex gap-2">
+            <span class="w-2 h-2 rounded-full bg-gray-300 group-hover:bg-primary/50"></span>
+            <span class="w-2 h-2 rounded-full bg-gray-300 group-hover:bg-primary/50"></span>
+          </div>
+        </div>
+
+        <div class="text-xs font-bold text-gray-700 truncate max-w-full">
+          {{ table.table_name || (('POS.RESTAURANT.TABLE' | translate) + ' ' + table.table_number) }}
+        </div>
+      </div>
+
+      <!-- Bottom Row: Capacity + Action Link -->
+      <div class="flex items-center justify-between pt-2 border-t border-gray-100 text-xs text-gray-500 mt-1">
+        <div class="flex items-center gap-1 font-semibold text-[11px] text-gray-400">
+          <i class="fas fa-chair text-gray-400"></i>
+          <span><bdi>{{ table.capacity || 4 }} {{ 'POS.RESTAURANT.SEATS' | translate }}</bdi></span>
+        </div>
+
+        <span class="text-xs font-bold text-primary group-hover:translate-x-0.5 transition-transform">
+          {{ (table.status === 'occupied' ? 'POS.RESTAURANT.VIEW_ORDER' : 'POS.RESTAURANT.SELECT_TABLE') | translate }}
+        </span>
+      </div>
+    </div>
+
+  </div>
+</div>

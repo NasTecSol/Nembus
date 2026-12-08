@@ -1,0 +1,949 @@
+<div class="min-h-screen bg-slate-50 text-slate-800 p-4 md:p-6 lg:p-8 font-sans compliance-dashboard" [class.is-dark]="dark()">
+
+  <!-- ═══ BREADCRUMB & HEADER SECTION ═════════════════════════════════════ -->
+  <header class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-6">
+    <div class="max-w-3xl">
+      <!-- Breadcrumb -->
+      <nav class="flex items-center gap-2 text-xs text-slate-500 mb-2">
+        <span class="hover:text-slate-700 cursor-pointer">Reports &amp; Analytics</span>
+        <i class="fa fa-chevron-right text-[10px] text-slate-300" aria-hidden="true"></i>
+        <span class="hover:text-slate-700 cursor-pointer">ZATCA Phase 2</span>
+        <i class="fa fa-chevron-right text-[10px] text-slate-300" aria-hidden="true"></i>
+        <span class="text-slate-800 font-semibold">Compliance Dashboard</span>
+      </nav>
+
+      <!-- Title Row -->
+      <div class="flex flex-wrap items-center gap-3 mb-1.5">
+        <div class="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-500/20">
+          <i class="fa fa-shield-halved text-base" aria-hidden="true"></i>
+        </div>
+        <h1 class="text-2xl font-black tracking-tight text-slate-900 m-0">ZATCA Compliance Dashboard</h1>
+      </div>
+
+      <p class="text-sm text-slate-500 m-0 leading-relaxed">
+        Monitor ZATCA Phase 2 document reporting, compliance health, and records requiring attention across branches.
+      </p>
+    </div>
+
+    <!-- Header Action Buttons -->
+    <div class="flex items-center gap-2.5 flex-wrap">
+      @if (development) {
+        <button
+          type="button"
+          class="inline-flex items-center gap-2 h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-bold uppercase tracking-wider text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition shadow-xs cursor-pointer disabled:opacity-50"
+          [disabled]="loading()"
+          (click)="setPreview(!preview())"
+          title="Toggle development preview with mock invoice data"
+        >
+          <i class="fa fa-flask text-amber-500" aria-hidden="true"></i>
+          <span>{{ preview() ? "Return to Server" : "Preview Mode" }}</span>
+        </button>
+      }
+
+      <button
+        type="button"
+        (click)="refresh()"
+        [disabled]="loading()"
+        class="inline-flex items-center gap-2 h-9 px-4 rounded-xl border-none bg-gradient-to-r from-emerald-600 to-teal-600 text-xs font-bold uppercase tracking-wider text-white hover:from-emerald-700 hover:to-teal-700 shadow-md shadow-emerald-500/20 transition cursor-pointer disabled:opacity-50"
+        title="Refresh compliance data"
+      >
+        <i class="fa fa-rotate-right" [class.fa-spin]="loading()" aria-hidden="true"></i>
+        <span>Refresh</span>
+      </button>
+
+      <span class="text-xs text-slate-400 font-medium ml-1" aria-live="polite">
+        AST · {{ refreshedAt() ? (refreshedAt() | date: "HH:mm:ss" : "+0300") : "Not available" }}
+      </span>
+    </div>
+  </header>
+
+  <!-- ═══ NOTICES / ALERTS ════════════════════════════════════════════════ -->
+  @if (preview()) {
+    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-5 text-amber-800 flex items-center gap-3 text-xs shadow-xs" role="status">
+      <i class="fa fa-flask text-amber-600 text-lg shrink-0" aria-hidden="true"></i>
+      <div>
+        <strong class="font-bold">Development preview — sample invoice data</strong>
+        <p class="m-0 text-amber-700 mt-0.5">Illustrative data only. Select Return to Server to load live ZATCA documents.</p>
+      </div>
+    </div>
+  }
+
+  @if (loading() && loadProgress(); as progress) {
+    <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 mb-5 text-blue-800 flex items-center gap-3 text-xs shadow-xs" role="status">
+      <i class="fa fa-circle-notch fa-spin text-blue-600 text-lg shrink-0" aria-hidden="true"></i>
+      <div>
+        <strong class="font-bold">Loading ZATCA records...</strong>
+        <p class="m-0 text-blue-700 mt-0.5">
+          Loading page {{ progress.page }} of {{ progress.pages }} · {{ progress.loaded }} of {{ progress.total }} documents.
+        </p>
+      </div>
+    </div>
+  }
+
+  @if (error()) {
+    <div class="bg-red-50 border border-red-200 rounded-2xl p-5 mb-5 text-red-800 text-center shadow-xs" role="alert">
+      <i class="fa fa-cloud-arrow-down text-3xl text-red-500 mb-2 inline-block" aria-hidden="true"></i>
+      <h3 class="text-base font-bold text-red-900 m-0 mb-1">Compliance Data Unavailable</h3>
+      <p class="text-xs text-red-700 m-0 max-w-lg mx-auto mb-3">{{ error() }}</p>
+      <button
+        type="button"
+        class="inline-flex items-center gap-2 h-8 px-3.5 rounded-xl border border-red-300 bg-white text-xs font-bold text-red-700 hover:bg-red-50 transition shadow-xs cursor-pointer"
+        (click)="refresh()"
+        [disabled]="loading()"
+      >
+        <i class="fa fa-rotate-right" aria-hidden="true"></i> Try Again
+      </button>
+    </div>
+  }
+
+  <!-- ═══ FILTER & QUERY TOOLBAR ═══════════════════════════════════════════ -->
+  <section class="bg-white border border-slate-200 rounded-2xl p-4 mb-5 shadow-xs">
+    <form (ngSubmit)="applyDates()" aria-label="Dashboard filters">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 items-end">
+        
+        <!-- Store Filter Dropdown (Dynamic from GET /api/stores) -->
+        <div>
+          <label for="store-dropdown-select" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            Store Location
+          </label>
+          <div class="relative">
+            <i class="fa fa-store absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" aria-hidden="true"></i>
+            <select
+              id="store-dropdown-select"
+              (change)="onStoreChange($event)"
+              [disabled]="isLoadingStores()"
+              class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 appearance-none outline-none focus:bg-white focus:border-emerald-500 cursor-pointer transition disabled:opacity-50"
+              title="Filter by Store"
+            >
+              <option value="" [selected]="selectedStoreId() === null">
+                {{ isLoadingStores() ? 'Loading stores...' : 'All Stores' }}
+              </option>
+              @for (store of stores(); track store.id) {
+                <option [value]="store.id" [selected]="selectedStoreId() === store.id">
+                  {{ store.name || ('Store #' + store.id) }}
+                </option>
+              }
+            </select>
+            <i class="fa fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none" aria-hidden="true"></i>
+          </div>
+        </div>
+
+        <!-- Invoice Type Dropdown -->
+        <div>
+          <label for="invoice-type-select" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            Invoice Type
+          </label>
+          <div class="relative">
+            <i class="fa fa-file-invoice absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" aria-hidden="true"></i>
+            <select
+              id="invoice-type-select"
+              name="type"
+              [ngModel]="filters().invoiceType"
+              (ngModelChange)="changeType($event)"
+              [disabled]="loading() || documentMode()"
+              class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 appearance-none outline-none focus:bg-white focus:border-emerald-500 cursor-pointer transition disabled:opacity-50"
+              title="Filter by Invoice Type"
+            >
+              <option value="ALL">
+                {{ documentMode() ? "All Types (Doc Listing)" : "All Invoice Types" }}
+              </option>
+              <option value="STANDARD">Standard Invoices</option>
+              <option value="SIMPLIFIED">Simplified Invoices</option>
+            </select>
+            <i class="fa fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none" aria-hidden="true"></i>
+          </div>
+        </div>
+
+        <!-- Date From (AST) -->
+        <div>
+          <label for="date-from-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            Date From (AST)
+          </label>
+          <div class="relative">
+            <i class="fa fa-calendar-day absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" aria-hidden="true"></i>
+            <input
+              id="date-from-input"
+              type="date"
+              name="from"
+              [(ngModel)]="draftFrom"
+              required
+              [attr.aria-invalid]="filterError() ? 'true' : null"
+              class="w-full h-9 pl-8 pr-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:bg-white focus:border-emerald-500 transition"
+              title="Filter From Date (AST)"
+            />
+          </div>
+        </div>
+
+        <!-- Date To (AST) -->
+        <div>
+          <label for="date-to-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            Date To (AST)
+          </label>
+          <div class="relative">
+            <i class="fa fa-calendar-day absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" aria-hidden="true"></i>
+            <input
+              id="date-to-input"
+              type="date"
+              name="to"
+              [(ngModel)]="draftTo"
+              required
+              [min]="draftFrom"
+              [attr.aria-invalid]="filterError() ? 'true' : null"
+              class="w-full h-9 pl-8 pr-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 outline-none focus:bg-white focus:border-emerald-500 transition"
+              title="Filter To Date (AST)"
+            />
+          </div>
+        </div>
+
+        <!-- Action Buttons (Apply & Reset) -->
+        <div class="flex items-center gap-2">
+          <button
+            type="submit"
+            class="flex-1 inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-slate-900 text-white text-xs font-bold uppercase tracking-wider hover:bg-slate-800 transition cursor-pointer disabled:opacity-50 shadow-xs"
+            [disabled]="loading()"
+            title="Apply Filters"
+          >
+            <i class="fa fa-filter text-[11px]" aria-hidden="true"></i>
+            <span>Apply</span>
+          </button>
+          <button
+            type="button"
+            (click)="resetFilters()"
+            class="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 hover:bg-red-50 hover:border-red-200 hover:text-red-600 transition cursor-pointer"
+            title="Reset All Filters"
+          >
+            <i class="fa fa-arrow-rotate-left text-[11px]" aria-hidden="true"></i>
+            <span>Reset</span>
+          </button>
+        </div>
+
+      </div>
+    </form>
+    @if (filterError()) {
+      <div class="flex items-center gap-2 mt-3 p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700" role="alert">
+        <i class="fa fa-circle-exclamation text-red-500" aria-hidden="true"></i>
+        <span>{{ filterError() }}</span>
+      </div>
+    }
+  </section>
+
+  <!-- ═══ KPI SUMMARY CARDS ═══════════════════════════════════════════════ -->
+  @if (loading() || summary()) {
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-5" aria-label="Compliance metrics">
+      
+      <!-- KPI 1: Total Documents -->
+      <div
+        (click)="openWorklist('all')"
+        class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 transition duration-150 cursor-pointer"
+        title="View all records"
+      >
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            {{ documentMode() ? 'Total Documents' : 'Total Invoices' }}
+          </span>
+          <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm">
+            <i class="fa fa-file-invoice" aria-hidden="true"></i>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-baseline gap-2 mb-1">
+            <span class="text-2xl font-black font-mono text-slate-900">{{ count(summary()?.total) }}</span>
+          </div>
+          <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400">
+            {{ documentMode() ? 'Unique documents in view' : 'Unique invoices in view' }}
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 2: Reported (Success) -->
+      <div
+        (click)="openWorklist('success')"
+        class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 transition duration-150 cursor-pointer"
+        title="View successfully reported documents"
+      >
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            {{ documentMode() ? 'Reported' : 'Processed' }}
+          </span>
+          <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
+            <i class="fa fa-circle-check" aria-hidden="true"></i>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-baseline gap-2 mb-1">
+            <span class="text-2xl font-black font-mono text-emerald-600">{{ count(summary()?.success) }}</span>
+            <span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-0.5 rounded-full">
+              Reported
+            </span>
+          </div>
+          <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400">
+            Compliant with ZATCA
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 3: Not Reported -->
+      @if (documentMode()) {
+        <div
+          (click)="openWorklist('notReported')"
+          class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 transition duration-150 cursor-pointer"
+          title="View not-reported documents"
+        >
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Not Reported</span>
+            <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-sm">
+              <i class="fa fa-triangle-exclamation" aria-hidden="true"></i>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-baseline gap-2 mb-1">
+              <span class="text-2xl font-black font-mono text-amber-600">{{ count(summary()?.notReported) }}</span>
+              <span class="text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-100 px-2 py-0.5 rounded-full">
+                Attention
+              </span>
+            </div>
+            <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400">
+              Unreported records
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- KPI 4: Pending -->
+      <div
+        (click)="openWorklist('pending')"
+        class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 transition duration-150 cursor-pointer"
+        title="View pending documents"
+      >
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Pending</span>
+          <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-sm">
+            <i class="fa fa-hourglass-half" aria-hidden="true"></i>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-baseline gap-2 mb-1">
+            <span class="text-2xl font-black font-mono text-blue-600">{{ count(summary()?.pending) }}</span>
+            <span class="text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-100 px-2 py-0.5 rounded-full">
+              Queue
+            </span>
+          </div>
+          <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400">
+            Awaiting clearance / retry
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 5: Failed -->
+      <div
+        (click)="openWorklist('failed')"
+        class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 transition duration-150 cursor-pointer"
+        title="View failed documents"
+      >
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Failed / Rejected</span>
+          <div class="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center text-sm">
+            <i class="fa fa-ban" aria-hidden="true"></i>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-baseline gap-2 mb-1">
+            <span class="text-2xl font-black font-mono text-red-600">{{ count(summary()?.failed) }}</span>
+            <span class="text-[10px] font-bold bg-red-50 text-red-700 border border-red-100 px-2 py-0.5 rounded-full">
+              Failed
+            </span>
+          </div>
+          <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400">
+            Rejected or transmission errors
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 6: Success Rate -->
+      <div
+        (click)="openWorklist('success')"
+        class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 transition duration-150 cursor-pointer"
+        title="Compliance rate"
+      >
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Compliance Rate</span>
+          <div class="w-8 h-8 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center text-sm">
+            <i class="fa fa-chart-line" aria-hidden="true"></i>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-baseline gap-2 mb-1">
+            <span class="text-2xl font-black font-mono text-teal-600">
+              {{ summary()?.successRate != null ? (summary()!.successRate! | number: '1.1-1') + '%' : '—' }}
+            </span>
+          </div>
+          <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400">
+            Reported ÷ total records
+          </div>
+        </div>
+      </div>
+    </section>
+  }
+
+  <!-- ═══ CHARTS SECTION ═══════════════════════════════════════════════════ -->
+  @if (loading()) {
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5" role="status" aria-label="Loading charts">
+      @for (item of [1, 2, 3, 4]; track item) {
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs animate-pulse">
+          <div class="h-4 bg-slate-200 rounded w-1/3 mb-4"></div>
+          <div class="h-64 bg-slate-100 rounded"></div>
+        </div>
+      }
+    </div>
+  } @else {
+    @if (summary(); as data) {
+      @if (snapshot()?.undatedCount) {
+        <div class="bg-slate-100 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 mb-4" role="status">
+          <i class="fa fa-info-circle mr-1 text-slate-500"></i>
+          {{ snapshot()!.undatedCount }} documents have no usable date with a timezone and are excluded from date-filtered metrics.
+        </div>
+      }
+      @if (!data.total) {
+        <div class="bg-white border border-slate-200 rounded-2xl p-8 mb-5 text-center shadow-xs" role="status">
+          <i class="fa fa-magnifying-glass text-2xl text-slate-400 mb-2 inline-block"></i>
+          <h3 class="text-sm font-bold text-slate-800 m-0">No records match these filters</h3>
+          <p class="text-xs text-slate-500 m-0 mt-1">Choose another date range or store from the filters toolbar.</p>
+        </div>
+      }
+
+      <!-- Charts Grid -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+        @for (chart of data.charts; track chart.title) {
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs">
+            <app-compliance-chart [data]="chart" [dark]="dark()" />
+          </div>
+        }
+      </section>
+
+      <!-- ═══ POS TERMINALS & DEVICES INTEGRATION STATUS TABLE ════════════ -->
+      <section class="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden mb-5" aria-labelledby="terminal-heading">
+        <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50/50">
+          <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm shrink-0">
+              <i class="fa fa-desktop" aria-hidden="true"></i>
+            </div>
+            <div>
+              <h3 id="terminal-heading" class="text-sm font-black text-slate-900 m-0">
+                POS Terminals &amp; Devices Integration Status
+              </h3>
+              <p class="text-xs text-slate-500 m-0 mt-0.5">
+                Saved ZATCA device registrations, certificates, and reporting readiness.
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="loadZatcaDevices()"
+              [disabled]="isLoadingDevices()"
+              class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer disabled:opacity-50"
+              title="Refresh Devices"
+            >
+              <i class="fa fa-rotate-right text-[10px]" [class.fa-spin]="isLoadingDevices()"></i>
+              <span>Refresh</span>
+            </button>
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 self-start sm:self-auto">
+              {{ devices().length }} Registered {{ devices().length === 1 ? 'Device' : 'Devices' }}
+            </span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          @if (isLoadingDevices()) {
+            <div class="flex flex-col items-center justify-center p-12 gap-3 text-slate-500">
+              <i class="fa fa-spinner fa-spin text-2xl text-emerald-600"></i>
+              <span class="text-xs font-semibold">Loading registered ZATCA devices from server...</span>
+            </div>
+          } @else if (devices().length === 0) {
+            <div class="flex flex-col items-center justify-center p-12 gap-2 text-slate-400">
+              <i class="fa fa-desktop text-3xl text-slate-300"></i>
+              <span class="text-xs font-bold text-slate-700">No registered ZATCA devices found</span>
+              <span class="text-[11px] text-slate-500">
+                {{ selectedStoreId() ? 'No devices registered for this store.' : 'No devices found across registered stores.' }}
+              </span>
+            </div>
+          } @else {
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-100 whitespace-nowrap">
+                  <th scope="col" class="py-3 px-4">Terminal / Register</th>
+                  <th scope="col" class="py-3 px-4">Store Location</th>
+                  <th scope="col" class="py-3 px-4">Environment</th>
+                  <th scope="col" class="py-3 px-4">Credential Expiry</th>
+                  <th scope="col" class="py-3 px-4">ZATCA Integration Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (device of devices(); track (device.id || device.device_serial || $index)) {
+                  <tr class="hover:bg-slate-50/70 transition">
+                    <!-- Terminal / Device -->
+                    <td class="py-3.5 px-4 font-bold text-slate-800">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <i class="fa fa-cash-register text-slate-400 text-xs" aria-hidden="true"></i>
+                        <span>
+                          {{ device.terminal_name || ('Terminal #' + (device.pos_terminal_id || device.terminal_id || device.id)) }}
+                        </span>
+                        @if (device.terminal_code) {
+                          <span class="text-[10px] font-mono font-bold bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-200">
+                            {{ device.terminal_code }}
+                          </span>
+                        }
+                      </div>
+                      <div class="flex items-center gap-1.5 mt-1 text-[10px] font-mono font-normal text-slate-400">
+                        <i class="fa fa-barcode text-[9px]"></i>
+                        <span class="truncate max-w-[200px]" [title]="device.device_serial">SN: {{ device.device_serial || 'N/A' }}</span>
+                      </div>
+                    </td>
+
+                    <!-- Store Location -->
+                    <td class="py-3.5 px-4 text-slate-600 font-medium whitespace-nowrap">
+                      <div class="flex items-center gap-1.5">
+                        <i class="fa fa-store text-slate-400 text-[10px]" aria-hidden="true"></i>
+                        <span>{{ device.store_name || getStoreName(device.store_id) }}</span>
+                      </div>
+                    </td>
+
+                    <!-- Environment -->
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                      @if ((device.environment || device.zatca_env) === 'production') {
+                        <span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full uppercase">
+                          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                          Production
+                        </span>
+                      } @else if ((device.environment || device.zatca_env) === 'simulation') {
+                        <span class="inline-flex items-center gap-1 text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full uppercase">
+                          <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                          Simulation
+                        </span>
+                      } @else {
+                        <span class="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full uppercase">
+                          <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                          {{ device.environment || device.zatca_env || 'Sandbox' }}
+                        </span>
+                      }
+                    </td>
+
+                    <!-- Credential Expiry -->
+                    <td class="py-3.5 px-4 text-slate-600 font-mono text-[11px] whitespace-nowrap">
+                      @if (device.credential_expiry || device.csid_expiry) {
+                        <span>{{ (device.credential_expiry || device.csid_expiry) | date:'MMM d, y' }}</span>
+                      } @else {
+                        <span class="text-slate-400">Not available</span>
+                      }
+                    </td>
+
+                    <!-- ZATCA Integration Status -->
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                      @if (device.reporting_ready) {
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <i class="fa fa-circle-check text-emerald-500 text-[10px]" aria-hidden="true"></i>
+                          Integrated (Reporting Ready)
+                        </span>
+                      } @else if (device.is_revoked || device.revoked) {
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-50 text-red-700 border border-red-200">
+                          <i class="fa fa-ban text-red-500 text-[10px]" aria-hidden="true"></i>
+                          Revoked
+                        </span>
+                      } @else if (device.is_active === false) {
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                          <i class="fa fa-circle-pause text-slate-400 text-[10px]" aria-hidden="true"></i>
+                          Inactive
+                        </span>
+                      } @else {
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                          <i class="fa fa-triangle-exclamation text-amber-500 text-[10px]" aria-hidden="true"></i>
+                          Not Ready / Incomplete
+                        </span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </div>
+      </section>
+
+      <!-- ═══ REPORTING WINDOW (SIMPLIFIED INVOICES) ═════════════════════ -->
+      @if (documentMode()) {
+        <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 mb-5 shadow-xs">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">REPORTING WINDOW</span>
+              <h3 class="text-sm font-black text-slate-900 m-0 mt-0.5">Simplified Invoice 24-Hour Deadlines</h3>
+              <p class="text-xs text-slate-500 m-0 mt-1">
+                Unavailable: the document listing endpoint does not supply invoice issuance timestamps or Standard/Simplified classification.
+              </p>
+            </div>
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+              Invoice Data Required
+            </span>
+          </div>
+        </section>
+      }
+
+      <!-- ═══ RECENT RECORDS REQUIRING ATTENTION ═════════════════════════ -->
+      <section class="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden mb-5" aria-labelledby="failed-heading">
+        <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50/50">
+          <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-sm shrink-0">
+              <i class="fa fa-triangle-exclamation" aria-hidden="true"></i>
+            </div>
+            <div>
+              <h3 id="failed-heading" class="text-sm font-black text-slate-900 m-0 flex items-center gap-2">
+                <span>{{ documentMode() ? "Recent Not-Reported Documents" : "Recent Failed Invoices" }}</span>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                  {{ documentMode() ? data.notReported : data.failed }}
+                </span>
+              </h3>
+              <p class="text-xs text-slate-500 m-0 mt-0.5">
+                {{ documentMode() ? "Latest updated records first · showing up to 8 documents" : "Latest attempt first · showing up to 8 invoices" }}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 cursor-pointer bg-transparent border-none p-0"
+            (click)="openWorklist(documentMode() ? 'notReported' : 'failed')"
+          >
+            <span>View All Records</span>
+            <i class="fa fa-arrow-right text-[10px]" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-100">
+                <th scope="col" class="py-3 px-4">{{ documentMode() ? "Document / Entity" : "Invoice Number" }}</th>
+                <th scope="col" class="py-3 px-4">{{ documentMode() ? "Record Date (AST)" : "Invoice Date (AST)" }}</th>
+                <th scope="col" class="py-3 px-4">Store / Branch</th>
+                <th scope="col" class="py-3 px-4">Invoice Type</th>
+                <th scope="col" class="py-3 px-4 text-right">Amount (SAR)</th>
+                <th scope="col" class="py-3 px-4">ZATCA Status</th>
+                <th scope="col" class="py-3 px-4">Latest Error</th>
+                <th scope="col" class="py-3 px-4">{{ documentMode() ? "Submitted (AST)" : "Last Attempt (AST)" }}</th>
+                <th scope="col" class="py-3 px-4 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of recentRows().slice(0, 8); track row.invoice.id) {
+                <tr class="hover:bg-slate-50/70 transition border-b border-slate-100/70">
+                  <td class="py-3.5 px-4 font-bold text-slate-800">
+                    <div>{{ row.invoice.invoiceNumber }}</div>
+                    @if (row.invoice.document; as document) {
+                      <div class="text-[10px] font-normal text-slate-400 mt-0.5">
+                        {{ document.entity_type }} · {{ document.entity_id }}
+                        @if (document.pos_terminal_id) {
+                          · <span class="text-slate-600 font-semibold"><i class="fa fa-desktop text-[9px]"></i> Terminal #{{ document.pos_terminal_id }}</span>
+                        }
+                      </div>
+                    }
+                  </td>
+                  <td class="py-3.5 px-4 text-slate-600 font-mono text-[11px]">
+                    {{ recordDate(row) | date: "dd MMM yyyy, HH:mm" : "+0300" }}
+                  </td>
+                  <td class="py-3.5 px-4 text-slate-600 font-medium">
+                    {{ branchName(row.invoice.branchId) }}
+                  </td>
+                  <td class="py-3.5 px-4 text-slate-600">
+                    {{ invoiceTypeLabel(row) }}
+                  </td>
+                  <td class="py-3.5 px-4 font-mono font-bold text-slate-900 text-right">
+                    {{ amount(row.invoice.amountSar) }}
+                  </td>
+                  <td class="py-3.5 px-4">
+                    @if (row.status === 'REPORTED' || row.status === 'CLEARED') {
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        {{ statusLabel(row) }}
+                      </span>
+                    } @else if (row.status === 'PENDING') {
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                        {{ statusLabel(row) }}
+                      </span>
+                    } @else {
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                        {{ statusLabel(row) }}
+                      </span>
+                    }
+                  </td>
+                  <td class="py-3.5 px-4 text-slate-600 max-w-xs truncate" [title]="row.errors.at(0)?.message || 'No error details'">
+                    <span class="text-slate-800">{{ row.errors.at(0)?.message || "—" }}</span>
+                    @if (row.errors.at(0)?.code) {
+                      <span class="block text-[10px] font-mono text-slate-400">{{ row.errors.at(0)?.code }}</span>
+                    }
+                  </td>
+                  <td class="py-3.5 px-4 text-slate-600 font-mono text-[11px]">
+                    {{ lastSubmission(row) ? (lastSubmission(row) | date: "dd MMM, HH:mm" : "+0300") : "—" }}
+                  </td>
+                  <td class="py-3.5 px-4 text-center">
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-xs cursor-pointer"
+                      (click)="viewInvoice(row)"
+                      [attr.aria-label]="'View details for ' + row.invoice.invoiceNumber"
+                    >
+                      <i class="fa fa-eye text-slate-400 text-[10px]" aria-hidden="true"></i>
+                      <span>Details</span>
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="9" class="py-8 text-center text-slate-400">
+                    No records require attention in this view.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ═══ WORKLIST FILTER RESULTS (DRILLDOWN) ═════════════════════════ -->
+      @if (selectedFilter()) {
+        <section
+          #worklist
+          class="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden mb-5"
+          tabindex="-1"
+          aria-labelledby="worklist-heading"
+        >
+          <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50/50">
+            <div>
+              <h3 id="worklist-heading" class="text-sm font-black text-slate-900 m-0">
+                {{ filterTitle(selectedFilter()) }}
+              </h3>
+              <p class="text-xs text-slate-500 m-0 mt-0.5">
+                {{ worklistRows().length }} records matching current filters
+              </p>
+            </div>
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 transition shadow-xs cursor-pointer"
+              (click)="selectedFilter.set(null)"
+            >
+              <i class="fa fa-xmark text-slate-400" aria-hidden="true"></i>
+              <span>Close List</span>
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-100">
+                  <th scope="col" class="py-3 px-4">{{ documentMode() ? "Document" : "Invoice" }}</th>
+                  <th scope="col" class="py-3 px-4">{{ documentMode() ? "Record Date (AST)" : "Issued (AST)" }}</th>
+                  <th scope="col" class="py-3 px-4">Store / Branch</th>
+                  <th scope="col" class="py-3 px-4">Type</th>
+                  <th scope="col" class="py-3 px-4">Status</th>
+                  <th scope="col" class="py-3 px-4">Reporting Deadline</th>
+                  <th scope="col" class="py-3 px-4 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of visibleWorklist(); track row.invoice.id) {
+                  <tr class="hover:bg-slate-50/70 transition border-b border-slate-100/70">
+                    <td class="py-3.5 px-4 font-bold text-slate-800">
+                      <div>{{ row.invoice.invoiceNumber }}</div>
+                      @if (row.invoice.document; as document) {
+                        <div class="text-[10px] font-normal text-slate-400 mt-0.5">
+                          {{ document.entity_type }} · {{ document.entity_id }}
+                          @if (document.pos_terminal_id) {
+                            · <span class="text-slate-600 font-semibold"><i class="fa fa-desktop text-[9px]"></i> Terminal #{{ document.pos_terminal_id }}</span>
+                          }
+                        </div>
+                      }
+                    </td>
+                    <td class="py-3.5 px-4 text-slate-600 font-mono text-[11px]">
+                      {{ recordDate(row) | date: "dd MMM yyyy, HH:mm" : "+0300" }}
+                    </td>
+                    <td class="py-3.5 px-4 text-slate-600 font-medium">
+                      {{ branchName(row.invoice.branchId) }}
+                    </td>
+                    <td class="py-3.5 px-4 text-slate-600">
+                      {{ invoiceTypeLabel(row) }}
+                    </td>
+                    <td class="py-3.5 px-4">
+                      @if (row.status === 'REPORTED' || row.status === 'CLEARED') {
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          {{ statusLabel(row) }}
+                        </span>
+                      } @else if (row.status === 'PENDING') {
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                          {{ statusLabel(row) }}
+                        </span>
+                      } @else {
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                          {{ statusLabel(row) }}
+                        </span>
+                      }
+                    </td>
+                    <td class="py-3.5 px-4 text-slate-600 font-mono text-[11px]">
+                      {{ row.deadline ? deadlineText(row.deadline.remainingMs) : (documentMode() ? "Unavailable" : "Not applicable") }}
+                    </td>
+                    <td class="py-3.5 px-4 text-center">
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-xs cursor-pointer"
+                        (click)="viewInvoice(row)"
+                      >
+                        <i class="fa fa-eye text-slate-400 text-[10px]" aria-hidden="true"></i>
+                        <span>Details</span>
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="7" class="py-8 text-center text-slate-400">
+                      No records match this selection.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Pagination -->
+          <div class="p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50/50 text-xs text-slate-500">
+            <span>Page {{ worklistPage() }} of {{ worklistPages() }}</span>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                [disabled]="worklistPage() <= 1"
+                (click)="worklistPage.set(worklistPage() - 1)"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                class="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                [disabled]="worklistPage() >= worklistPages()"
+                (click)="worklistPage.set(worklistPage() + 1)"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </section>
+      }
+
+    }
+  }
+
+  <!-- ═══ DOCUMENT / INVOICE DETAILS DIALOG ═══════════════════════════════ -->
+  <dialog #invoiceDialog class="invoice-dialog rounded-2xl border border-slate-200 shadow-2xl p-0 overflow-hidden" (cancel)="closeDetails()">
+    @if (selectedInvoice(); as row) {
+      <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">RECORD INSPECTION</span>
+          <h3 class="text-base font-black text-slate-900 m-0">{{ row.invoice.invoiceNumber }}</h3>
+        </div>
+        <button
+          type="button"
+          class="w-8 h-8 rounded-full border border-slate-200 bg-white text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer transition"
+          (click)="closeDetails()"
+          autofocus
+          aria-label="Close details dialog"
+        >
+          <i class="fa fa-xmark text-sm" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="p-5 max-h-[75vh] overflow-y-auto space-y-5">
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 bg-slate-50 rounded-xl p-4 border border-slate-100 text-xs">
+          <div>
+            <span class="block text-slate-400 font-semibold mb-1">Store / Branch</span>
+            <span class="font-bold text-slate-800">{{ branchName(row.invoice.branchId) }}</span>
+          </div>
+          <div>
+            <span class="block text-slate-400 font-semibold mb-1">Invoice Type</span>
+            <span class="font-bold text-slate-800">{{ invoiceTypeLabel(row) }}</span>
+          </div>
+          <div>
+            <span class="block text-slate-400 font-semibold mb-1">{{ documentMode() ? "Record Date (AST)" : "Issued (AST)" }}</span>
+            <span class="font-mono text-slate-800">{{ recordDate(row) | date: "dd MMM yyyy, HH:mm:ss" : "+0300" }}</span>
+          </div>
+          <div>
+            <span class="block text-slate-400 font-semibold mb-1">Amount (SAR)</span>
+            <span class="font-mono font-bold text-slate-900">{{ amount(row.invoice.amountSar) }}</span>
+          </div>
+          <div>
+            <span class="block text-slate-400 font-semibold mb-1">Current Status</span>
+            <span class="font-bold text-slate-800">{{ statusLabel(row) }}</span>
+          </div>
+          <div>
+            <span class="block text-slate-400 font-semibold mb-1">Reporting Deadline</span>
+            <span class="font-mono text-slate-800">
+              {{ row.deadline ? ((row.deadline.at | date: "dd MMM yyyy, HH:mm" : "+0300") + " AST") : (documentMode() ? "Unavailable" : "Not applicable") }}
+            </span>
+          </div>
+        </div>
+
+        @if (row.invoice.document; as document) {
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 bg-slate-50 rounded-xl p-4 border border-slate-100 text-xs">
+            <div>
+              <span class="block text-slate-400 font-semibold mb-1">Entity Type / ID</span>
+              <span class="font-bold text-slate-800">{{ document.entity_type }} · {{ document.entity_id }}</span>
+            </div>
+            <div>
+              <span class="block text-slate-400 font-semibold mb-1">ICV Value</span>
+              <span class="font-mono font-bold text-slate-800">{{ document.icv }}</span>
+            </div>
+            <div>
+              <span class="block text-slate-400 font-semibold mb-1">Terminal</span>
+              <span class="font-bold text-slate-800">
+                {{ document.pos_terminal_id ? ("Terminal #" + document.pos_terminal_id) : "Unavailable" }}
+              </span>
+            </div>
+            <div class="col-span-2 sm:col-span-3">
+              <span class="block text-slate-400 font-semibold mb-1">ZATCA UUID</span>
+              <span class="font-mono text-[11px] text-slate-700 break-all select-all">{{ document.zatca_uuid || "Unavailable" }}</span>
+            </div>
+          </div>
+
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Raw Gateway Response</h4>
+            <pre class="bg-slate-900 text-emerald-400 p-4 rounded-xl text-xs font-mono overflow-x-auto max-h-48 border border-slate-800 select-all">{{
+              document.zatca_response || "No gateway response recorded"
+            }}</pre>
+          </div>
+        }
+
+        @if (row.errors.length) {
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-red-600 mb-2">Validation Errors ({{ row.errors.length }})</h4>
+            <ul class="space-y-2 m-0 p-0 list-none text-xs">
+              @for (issue of row.errors; track $index) {
+                <li class="bg-red-50 border-l-4 border-red-500 p-3 rounded-r-xl">
+                  <strong class="font-bold text-red-900">{{ issue.code }} &bull; {{ issue.category }}</strong>
+                  <p class="m-0 mt-1 text-red-700">{{ issue.message }}</p>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+
+        @if (row.warnings.length) {
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-amber-600 mb-2">Warnings Retained ({{ row.warnings.length }})</h4>
+            <ul class="space-y-2 m-0 p-0 list-none text-xs">
+              @for (issue of row.warnings; track $index) {
+                <li class="bg-amber-50 border-l-4 border-amber-500 p-3 rounded-r-xl">
+                  <strong class="font-bold text-amber-900">{{ issue.code }} &bull; {{ issue.category }}</strong>
+                  <p class="m-0 mt-1 text-amber-700">{{ issue.message }}</p>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      </div>
+    }
+  </dialog>
+
+</div>

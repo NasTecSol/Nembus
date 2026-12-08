@@ -30,5 +30,6 @@ func RegisterPosTerminalsRoutes(r *gin.RouterGroup, h *handler.PosTerminalsHandl
 		storeTerminals.GET("", h.ListPOSTerminalsByStore)
 		storeTerminals.GET("/active", h.ListActivePOSTerminalsByStore)
 		storeTerminals.GET("/code/:code", h.GetPOSTerminalByCode)
+		storeTerminals.GET("/cashier/:cashier_id", h.GetPOSTerminalsByCashier)
 	}
 }

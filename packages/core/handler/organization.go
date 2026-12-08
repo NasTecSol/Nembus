@@ -251,6 +251,7 @@ func (h *OrganizationHandler) UpdateOrganization(c *gin.Context) {
 		req.CurrencyCode,
 		req.FiscalYearVariant,
 		req.IsActive,
+		req.Metadata,
 	)
 
 	// Respond with the standard response
