@@ -67,9 +67,13 @@ if (Test-Path $CoreMigrations) {
         # Normalize to Unix LF line endings
         $content = $content -replace "`r`n", "`n" -replace "`r", "`n"
 
-        # Wrap PL/pgSQL CREATE FUNCTION blocks with -- +goose StatementBegin and -- +goose StatementEnd
-        $funcPattern = '(?ms)(CREATE (?:OR REPLACE )?FUNCTION (?:(?:"public"|public)\.)?"?[^"\(]+"?[ ]*\([^\)]*\)[^\$]*?\$\$.*?\$\$;)'
+        # Wrap PL/pgSQL CREATE FUNCTION blocks with -- +goose StatementBegin / StatementEnd (avoid double-wrapping)
+        $funcPattern = '(?ms)(?<!StatementBegin\n)(^CREATE (?:OR REPLACE )?FUNCTION (?:(?:"public"|public|"pg_temp"|pg_temp)\.)?"?[^"\(]+"?[ ]*\([^\)]*\)[^\$]*?\$\$.*?\$\$(?:\s*LANGUAGE\s+\w+)?;)'
         $content = [System.Text.RegularExpressions.Regex]::Replace($content, $funcPattern, "-- +goose StatementBegin`n`$1`n-- +goose StatementEnd")
+
+        # Wrap top-level PL/pgSQL DO $$ ... END $$; blocks with -- +goose StatementBegin / StatementEnd (avoid double-wrapping)
+        $doPattern = '(?ms)(?<!StatementBegin\n)(^DO \$\$[\s\S]*?^END \$\$;)'
+        $content = [System.Text.RegularExpressions.Regex]::Replace($content, $doPattern, "-- +goose StatementBegin`n`$1`n-- +goose StatementEnd")
 
         # Add Goose Up header if not present
         if (-not ($content.StartsWith("-- +goose Up"))) {
@@ -99,12 +103,13 @@ if (Get-Command atlas -ErrorAction SilentlyContinue) {
     Write-Host "Recalculating Atlas migration hash sums..." -ForegroundColor Yellow
     Push-Location "$CoreDir"
     atlas migrate hash --env local | Out-Null
+    atlas migrate hash --env pos | Out-Null
     Pop-Location
 } else {
     Write-Host "atlas command not found in PATH, skipping atlas migrate hash execution." -ForegroundColor Gray
 }
 
-# Ensure atlas.sum is normalized to Unix LF and copied to apps/cloud-server/migrations
+# Ensure atlas.sum files are normalized to Unix LF and synced
 if (Test-Path "$CoreMigrations\atlas.sum") {
     $sumContent = [System.IO.File]::ReadAllText("$CoreMigrations\atlas.sum")
     if ($sumContent.Contains("`r")) {
@@ -112,6 +117,13 @@ if (Test-Path "$CoreMigrations\atlas.sum") {
         [System.IO.File]::WriteAllText("$CoreMigrations\atlas.sum", $sumContent, $Utf8NoBom)
     }
     Copy-Item -Path "$CoreMigrations\atlas.sum" -Destination "$ServerMigrations\atlas.sum" -Force
+}
+if (Test-Path "$ClientMigrations\atlas.sum") {
+    $posSumContent = [System.IO.File]::ReadAllText("$ClientMigrations\atlas.sum")
+    if ($posSumContent.Contains("`r")) {
+        $posSumContent = $posSumContent -replace "`r`n", "`n" -replace "`r", "`n"
+        [System.IO.File]::WriteAllText("$ClientMigrations\atlas.sum", $posSumContent, $Utf8NoBom)
+    }
 }
 
 # 5. Run sqlc generate in packages/core and apps/cloud-server if sqlc is installed

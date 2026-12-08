@@ -8627,7 +8627,7 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
+                        "type": "string",
                         "description": "Session ID",
                         "name": "id",
                         "in": "path",
@@ -8702,7 +8702,7 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
+                        "type": "string",
                         "description": "Session ID",
                         "name": "id",
                         "in": "path",
@@ -8786,7 +8786,7 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
+                        "type": "string",
                         "description": "Session ID",
                         "name": "id",
                         "in": "path",
@@ -13674,8 +13674,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Customer ID",
+                        "type": "string",
+                        "description": "Customer ID (UUID)",
                         "name": "customer_id",
                         "in": "path",
                         "required": true
@@ -23073,6 +23073,75 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/permissions/search": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Search permissions by name, code, or description. Returns all matching permissions without pagination.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "permissions"
+                ],
+                "summary": "Search permissions",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tenant identifier",
+                        "name": "x-tenant-id",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Bearer token",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search term",
+                        "name": "q",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.SuccessResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handler.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/handler.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/permissions/submenu/{submenu_id}": {
             "get": {
                 "security": [
@@ -24966,6 +25035,62 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/pos/stores/{store_id}/terminals/cashier/{cashier_id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns terminals in a store whose assigned_cashier_ids metadata contains the cashier ID",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "pos-terminals"
+                ],
+                "summary": "Get POS terminals assigned to a cashier",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Store ID",
+                        "name": "store_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Cashier ID",
+                        "name": "cashier_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.SuccessResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handler.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/handler.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/pos/stores/{store_id}/terminals/code/{code}": {
             "get": {
                 "security": [
@@ -25055,7 +25180,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns POS transactions for a store with pagination",
+                "description": "Returns POS transactions for a store with pagination and optional date range filters",
                 "consumes": [
                     "application/json"
                 ],
@@ -25100,6 +25225,18 @@ const docTemplate = `{
                         "default": 50,
                         "description": "Number of records per page",
                         "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Start date (YYYY-MM-DD or RFC 3339)",
+                        "name": "from_date",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "End date (YYYY-MM-DD or RFC 3339)",
+                        "name": "to_date",
                         "in": "query"
                     }
                 ],
@@ -25889,8 +26026,8 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "integer",
-                        "description": "Cashier Session ID",
+                        "type": "string",
+                        "description": "Cashier Session ID (UUID)",
                         "name": "cashier_session_id",
                         "in": "query"
                     },
@@ -25983,8 +26120,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Customer ID",
+                        "type": "string",
+                        "description": "Customer ID (UUID)",
                         "name": "customer_id",
                         "in": "path",
                         "required": true
@@ -36425,8 +36562,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Order ID",
+                        "type": "string",
+                        "description": "Order ID (UUID)",
                         "name": "order_id",
                         "in": "path",
                         "required": true
@@ -36487,8 +36624,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Order ID",
+                        "type": "string",
+                        "description": "Order ID (UUID)",
                         "name": "order_id",
                         "in": "path",
                         "required": true
@@ -36552,8 +36689,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Order ID",
+                        "type": "string",
+                        "description": "Order ID (UUID)",
                         "name": "order_id",
                         "in": "path",
                         "required": true
@@ -40463,8 +40600,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Stock Count ID",
+                        "type": "string",
+                        "description": "Stock Count ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -40539,8 +40676,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Stock Count ID",
+                        "type": "string",
+                        "description": "Stock Count ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -40608,8 +40745,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Stock Count ID",
+                        "type": "string",
+                        "description": "Stock Count ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -40679,8 +40816,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Stock Count ID",
+                        "type": "string",
+                        "description": "Stock Count ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -40742,8 +40879,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Stock Count ID",
+                        "type": "string",
+                        "description": "Stock Count ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -40806,8 +40943,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Stock Count ID",
+                        "type": "string",
+                        "description": "Stock Count ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -40876,8 +41013,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Stock Count ID",
+                        "type": "string",
+                        "description": "Stock Count ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -40948,15 +41085,15 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Stock Count ID",
+                        "type": "string",
+                        "description": "Stock Count ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Line Item ID",
+                        "type": "string",
+                        "description": "Line Item ID (UUID)",
                         "name": "line_id",
                         "in": "path",
                         "required": true
@@ -41022,15 +41159,15 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Stock Count ID",
+                        "type": "string",
+                        "description": "Stock Count ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Line Item ID",
+                        "type": "string",
+                        "description": "Line Item ID (UUID)",
                         "name": "line_id",
                         "in": "path",
                         "required": true
@@ -41105,15 +41242,15 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Stock Count ID",
+                        "type": "string",
+                        "description": "Stock Count ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Line Item ID",
+                        "type": "string",
+                        "description": "Line Item ID (UUID)",
                         "name": "line_id",
                         "in": "path",
                         "required": true
@@ -41181,8 +41318,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Stock Count ID",
+                        "type": "string",
+                        "description": "Stock Count ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -41244,8 +41381,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Stock Count ID",
+                        "type": "string",
+                        "description": "Stock Count ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -41307,8 +41444,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "Stock Count ID",
+                        "type": "string",
+                        "description": "Stock Count ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -49905,7 +50042,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "transaction_id": {
-                    "type": "integer"
+                    "type": "string"
                 }
             }
         },
@@ -50641,8 +50778,8 @@ const docTemplate = `{
                     "example": 10
                 },
                 "id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "metadata": {
                     "type": "object"
@@ -51358,8 +51495,8 @@ const docTemplate = `{
                     "example": 1
                 },
                 "customer_id": {
-                    "type": "integer",
-                    "example": 123
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "device_info": {
                     "type": "object"
@@ -52042,8 +52179,8 @@ const docTemplate = `{
                     "example": 5
                 },
                 "customer_id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "guest_email": {
                     "type": "string",
@@ -52098,8 +52235,8 @@ const docTemplate = `{
                     "example": "customer@example.com"
                 },
                 "customer_id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "customer_name": {
                     "type": "string",
@@ -52519,10 +52656,10 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "cashier_session_id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "customer_id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "discount_amount": {
                     "type": "string"
@@ -52551,6 +52688,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "tax_amount": {
+                    "type": "string"
+                },
+                "terminal_code": {
                     "type": "string"
                 },
                 "total_amount": {
@@ -53133,7 +53273,6 @@ const docTemplate = `{
             "required": [
                 "menu_item_id",
                 "quantity",
-                "subtotal",
                 "unit_price"
             ],
             "properties": {
@@ -53202,8 +53341,8 @@ const docTemplate = `{
                     "example": 1
                 },
                 "cashier_session_id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "change_given": {
                     "type": "string",
@@ -53218,8 +53357,8 @@ const docTemplate = `{
                     "example": "guest@example.com"
                 },
                 "customer_id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "customer_name": {
                     "type": "string",
@@ -53243,7 +53382,7 @@ const docTemplate = `{
                     }
                 },
                 "kiosk_session_id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "metadata": {
                     "type": "string",
@@ -53278,7 +53417,7 @@ const docTemplate = `{
                     "example": 8
                 },
                 "pos_transaction_id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "source_cart_id": {
                     "type": "string",
@@ -53653,8 +53792,8 @@ const docTemplate = `{
                     "example": "john@example.com"
                 },
                 "customer_id": {
-                    "type": "integer",
-                    "example": 123
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "customer_name": {
                     "type": "string",
@@ -53872,8 +54011,8 @@ const docTemplate = `{
                     "example": "10.5"
                 },
                 "reference_id": {
-                    "type": "integer",
-                    "example": 100
+                    "type": "string",
+                    "example": "100"
                 },
                 "reference_type": {
                     "type": "string",
@@ -54303,7 +54442,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "order_id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "product_id": {
                     "type": "integer"
@@ -54493,8 +54632,8 @@ const docTemplate = `{
                             "example": "Right Index"
                         },
                         "id": {
-                            "type": "integer",
-                            "example": 1
+                            "type": "string",
+                            "example": "550e8400-e29b-41d4-a716-446655440000"
                         },
                         "is_active": {
                             "type": "boolean",
@@ -55885,8 +56024,8 @@ const docTemplate = `{
                     "example": "resalable"
                 },
                 "original_line_id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "product_id": {
                     "type": "integer",
@@ -55932,8 +56071,8 @@ const docTemplate = `{
                     "example": 1
                 },
                 "customer_id": {
-                    "type": "integer",
-                    "example": 5
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "lines": {
                     "type": "array",
@@ -55942,8 +56081,12 @@ const docTemplate = `{
                     }
                 },
                 "original_transaction_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "pos_terminal_id": {
                     "type": "integer",
-                    "example": 100
+                    "example": 1
                 },
                 "refund_method": {
                     "type": "string",
@@ -55958,8 +56101,8 @@ const docTemplate = `{
                     "example": "Defective"
                 },
                 "session_id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "store_id": {
                     "type": "integer",
@@ -55972,6 +56115,10 @@ const docTemplate = `{
                 "tax_amount": {
                     "type": "string",
                     "example": "5.00"
+                },
+                "terminal_code": {
+                    "type": "string",
+                    "example": "T01"
                 },
                 "total_refund_amount": {
                     "type": "string",
@@ -56681,8 +56828,8 @@ const docTemplate = `{
                     "example": 1
                 },
                 "customer_id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "customization_details": {
                     "type": "object"
@@ -56708,7 +56855,7 @@ const docTemplate = `{
                     "example": "0500000000"
                 },
                 "kiosk_session_id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "menu_item_id": {
                     "type": "integer",
@@ -56787,8 +56934,8 @@ const docTemplate = `{
                     "example": 1
                 },
                 "cashier_session_id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "coupon_code": {
                     "type": "string",
@@ -56803,8 +56950,8 @@ const docTemplate = `{
                     "example": "guest@example.com"
                 },
                 "customer_id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "customer_name": {
                     "type": "string",
@@ -56822,7 +56969,7 @@ const docTemplate = `{
                     "example": "PIZZA20-PROMO"
                 },
                 "kiosk_session_id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "metadata": {
                     "type": "object"
@@ -56860,7 +57007,7 @@ const docTemplate = `{
                     "example": 8
                 },
                 "pos_transaction_id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "reference_number": {
                     "type": "string",
@@ -56907,8 +57054,8 @@ const docTemplate = `{
                     "example": 1
                 },
                 "customer_id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "delivery_address": {
                     "type": "object"
@@ -56946,7 +57093,7 @@ const docTemplate = `{
                     }
                 },
                 "kiosk_session_id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "metadata": {
                     "type": "object"
@@ -57063,8 +57210,8 @@ const docTemplate = `{
             ],
             "properties": {
                 "customer_id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "guest_identifier": {
                     "type": "string",
@@ -57141,8 +57288,8 @@ const docTemplate = `{
                     "example": "PIZZA20"
                 },
                 "customer_id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "delivery_address": {
                     "type": "object"
@@ -57250,8 +57397,8 @@ const docTemplate = `{
                     "example": 1
                 },
                 "cashier_session_id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "metadata": {
                     "type": "object"
@@ -57269,7 +57416,7 @@ const docTemplate = `{
                     "example": 8
                 },
                 "pos_transaction_id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "reference_number": {
                     "type": "string",
@@ -57429,8 +57576,8 @@ const docTemplate = `{
                     "example": "10.000"
                 },
                 "id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "metadata": {
                     "type": "object"
@@ -57455,8 +57602,8 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "stock_count_id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "storage_location_id": {
                     "type": "integer",
@@ -57563,8 +57710,8 @@ const docTemplate = `{
                     "example": "2026-09-16T08:00:00Z"
                 },
                 "id": {
-                    "type": "integer",
-                    "example": 1
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "lines": {
                     "type": "array",
@@ -58364,8 +58511,8 @@ const docTemplate = `{
             ],
             "properties": {
                 "customer_id": {
-                    "type": "integer",
-                    "example": 123
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 }
             }
         },
@@ -59046,6 +59193,9 @@ const docTemplate = `{
                 "legal_name": {
                     "type": "string",
                     "example": "Acme Corporation Inc."
+                },
+                "metadata": {
+                    "type": "object"
                 },
                 "name": {
                     "type": "string",
@@ -59778,8 +59928,8 @@ const docTemplate = `{
                     "example": "john@example.com"
                 },
                 "customer_id": {
-                    "type": "integer",
-                    "example": 123
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "customer_name": {
                     "type": "string",
@@ -61389,7 +61539,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "customer_id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "customer_name": {
                     "type": "string"
@@ -61586,7 +61736,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "is_active": {
                     "type": "boolean"
@@ -62209,7 +62359,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "number": {
                     "type": "string"

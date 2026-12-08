@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/NasTecSol/nembus-core/grpc/syncpb"
+	"github.com/NasTecSol/nembus-core/telemetry"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc/codes"
@@ -19,11 +20,12 @@ const changeLogSchemaDDL = `
 CREATE TABLE IF NOT EXISTS change_log (
 	seq         BIGSERIAL PRIMARY KEY,
 	entity_type VARCHAR(50) NOT NULL,
-	entity_id   BIGINT NOT NULL,
+	entity_id   TEXT NOT NULL,
 	op          VARCHAR(10) NOT NULL CHECK (op IN ('INSERT', 'UPDATE', 'DELETE')),
 	payload     JSONB,
 	changed_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE IF EXISTS change_log ALTER COLUMN entity_id TYPE TEXT USING entity_id::text;
 CREATE INDEX IF NOT EXISTS idx_change_log_entity_seq ON change_log (entity_type, entity_id, seq DESC);
 
 CREATE TABLE IF NOT EXISTS change_log_meta (
@@ -35,6 +37,30 @@ CREATE TABLE IF NOT EXISTS change_log_meta (
 INSERT INTO change_log_meta (id, compacted_up_to_seq, min_retained_seq)
 VALUES (1, 0, 0)
 ON CONFLICT (id) DO NOTHING;
+
+DO $$
+BEGIN
+	IF to_regclass('public.menu_categories') IS NOT NULL
+	   AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'trg_record_change_log') THEN
+		IF NOT EXISTS (
+			SELECT 1 FROM pg_trigger
+			WHERE tgname = 'trg_change_log_menu_categories'
+			  AND tgrelid = 'public.menu_categories'::regclass
+		) THEN
+			CREATE TRIGGER trg_change_log_menu_categories
+			AFTER INSERT OR UPDATE ON public.menu_categories
+			FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('menu_categories');
+		END IF;
+
+		INSERT INTO change_log (entity_type, entity_id, op, payload)
+		SELECT 'menu_categories', t.id::text, 'INSERT', to_jsonb(t)
+		FROM public.menu_categories t
+		WHERE NOT EXISTS (
+			SELECT 1 FROM change_log c
+			WHERE c.entity_type = 'menu_categories' AND c.entity_id = t.id::text
+		);
+	END IF;
+END $$;
 `
 
 func ensureChangeLogSchema(ctx context.Context, pool *pgxpool.Pool) {
@@ -60,7 +86,7 @@ func buildPullEntityRankCaseSQL() string {
 // Writers acquire pg_advisory_xact_lock(hashtext('nembus.change_log_seq')) before allocating
 // seq values; StreamChanges acquires pg_advisory_xact_lock_shared inside a READ ONLY transaction
 // so no in-flight writer can commit a lower seq after the reader's snapshot opens.
-func (s *SyncServer) StreamChanges(req *syncpb.StreamChangesRequest, stream syncpb.SyncService_StreamChangesServer) error {
+func (s *SyncServer) StreamChanges(req *syncpb.StreamChangesRequest, stream syncpb.SyncService_StreamChangesServer) (retErr error) {
 	if req.TenantSlug == "" {
 		return status.Error(codes.InvalidArgument, "tenant_slug is required")
 	}
@@ -68,7 +94,17 @@ func (s *SyncServer) StreamChanges(req *syncpb.StreamChangesRequest, stream sync
 		return status.Error(codes.InvalidArgument, "from_seq must be non-negative")
 	}
 
-	ctx := stream.Context()
+	started := time.Now()
+	ctx := telemetry.WithTenantSlug(stream.Context(), req.TenantSlug)
+	var sentEvents int64
+	defer func() {
+		syncStatus := "ok"
+		if retErr != nil {
+			syncStatus = "error"
+		}
+		telemetry.RecordSyncBatch(ctx, "pull_changes", req.TenantSlug, "change_log", syncStatus, sentEvents, float64(time.Since(started).Microseconds())/1000.0)
+	}()
+
 	if err := s.verifyStreamAuth(ctx, req.TenantSlug, req.DeviceId, req.StoreId); err != nil {
 		return err
 	}
@@ -132,7 +168,7 @@ func (s *SyncServer) StreamChanges(req *syncpb.StreamChangesRequest, stream sync
 			deleteFilter = "AND op <> 'DELETE'"
 		}
 		query := fmt.Sprintf(`
-			SELECT seq, entity_type, entity_id, op, COALESCE(payload::text, ''), changed_at
+			SELECT seq, entity_type, entity_id::text, op, COALESCE(payload::text, ''), changed_at
 			FROM change_log
 			WHERE seq > $1 AND seq <= $2 %s
 			ORDER BY %s ASC, seq ASC
@@ -140,7 +176,7 @@ func (s *SyncServer) StreamChanges(req *syncpb.StreamChangesRequest, stream sync
 		rows, err = tx.Query(ctx, query, req.FromSeq, maxSeq)
 	} else {
 		rows, err = tx.Query(ctx, `
-			SELECT seq, entity_type, entity_id, op, COALESCE(payload::text, ''), changed_at
+			SELECT seq, entity_type, entity_id::text, op, COALESCE(payload::text, ''), changed_at
 			FROM change_log
 			WHERE seq > $1
 			ORDER BY seq ASC
@@ -156,12 +192,12 @@ func (s *SyncServer) StreamChanges(req *syncpb.StreamChangesRequest, stream sync
 		var (
 			seq        int64
 			entityType string
-			entityID   int64
+			entityKey  string
 			op         string
 			payloadStr string
 			changedAt  time.Time
 		)
-		if err := rows.Scan(&seq, &entityType, &entityID, &op, &payloadStr, &changedAt); err != nil {
+		if err := rows.Scan(&seq, &entityType, &entityKey, &op, &payloadStr, &changedAt); err != nil {
 			return status.Errorf(codes.Internal, "scan change_log row: %v", err)
 		}
 		if !syncpb.IsPullEntity(entityType) {
@@ -177,12 +213,15 @@ func (s *SyncServer) StreamChanges(req *syncpb.StreamChangesRequest, stream sync
 		ev := &syncpb.ChangeEvent{
 			Seq:            seq,
 			EntityType:     entityType,
-			EntityId:       entityID,
+			EntityKey:      entityKey,
 			Op:             op,
 			PayloadJson:    payloadBytes,
 			Sha256:         shaHex,
 			ChangedAt:      timestamppb.New(changedAt),
 			IsSnapshotMode: isSnapshotMode,
+		}
+		if numID, ok := syncpb.ParseNumericEntityID(entityKey); ok {
+			ev.EntityId = numID
 		}
 		if isSnapshotMode {
 			ev.SnapshotMaxSeq = maxSeq
@@ -190,6 +229,7 @@ func (s *SyncServer) StreamChanges(req *syncpb.StreamChangesRequest, stream sync
 		if err := stream.Send(ev); err != nil {
 			return err
 		}
+		sentEvents++
 	}
 
 	if err := rows.Err(); err != nil {

@@ -1,0 +1,1224 @@
+<!-- Main Stock Movement Container - Design System Styled -->
+<div class="space-y-4 rounded-2xl border border-[#e4e7ec] bg-[#fcfcfd] p-4 md:p-6 font-sans">
+
+  <ng-container *ngIf="!referenceMovement">
+  <!-- ==================== TOP HEADER SECTION ==================== -->
+  <div class="relative flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+    <div>
+      <h2 class="text-3xl font-bold text-[#101828]">{{ 'STOCK_MOVEMENT.TITLE' | translate }}</h2>
+      <p class="mt-1 text-sm font-medium text-[#667085]">
+        {{ 'STOCK_MOVEMENT.SUBTITLE' | translate }}
+      </p>
+    </div>
+
+    <!-- Store Tabs in Center (Exact Match to Stock Levels Screen) -->
+    <div class="flex items-center gap-2 xl:flex-1 xl:justify-center xl:px-4 max-w-full overflow-hidden">
+      <div
+        class="inline-flex max-w-[320px] sm:max-w-[420px] md:max-w-[500px] xl:max-w-[580px] items-center gap-1 overflow-x-auto whitespace-nowrap flex-nowrap rounded-xl border border-[#e4e7ec] bg-[#f9fafb] p-1 ">
+        <button *ngFor="let storeTab of storeTabs" type="button" (click)="setStoreTab(storeTab.id)"
+          [title]="storeTab.id === 'all' ? ('STOCK_MOVEMENT.ALL_STORES' | translate) : storeTab.fullName"
+          class="shrink-0 max-w-[170px] truncate rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors cursor-pointer"
+          [disabled]="isLoadingStores" [ngClass]="
+            selectedStoreId === storeTab.id
+              ? 'bg-[var(--color-selectedobj)] text-white shadow-sm'
+              : 'text-[#667085] hover:bg-white'
+          ">
+          {{ storeTab.id === 'all' ? ('STOCK_MOVEMENT.ALL_STORES' | translate) : storeTab.name }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Top Action Buttons -->
+    <div class="flex flex-wrap items-center gap-2 xl:justify-end">
+      <!-- Refresh Button (Calls GET /api/stock-movements) -->
+      <button
+        type="button"
+        (click)="fetchStockMovements()"
+        [disabled]="isLoading"
+        class="inline-flex items-center gap-2 rounded-lg border border-[#e4e7ec] bg-white px-3.5 py-2 text-sm font-semibold text-[#475467] transition-colors hover:bg-[#f9fafb] disabled:opacity-60 cursor-pointer">
+        <i class="fa fa-refresh" [ngClass]="{ 'fa-spin': isLoading }"></i>
+        <span>{{ 'STOCK_MOVEMENT.ACTIONS.REFRESH' | translate }}</span>
+      </button>
+
+      <button
+        type="button"
+        disabled
+        class="inline-flex items-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed">
+        <i class="fa fa-plus"></i>
+        <span>{{ 'STOCK_MOVEMENT.ACTIONS.RECORD_MOVEMENT' | translate }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Error Notification Banner if API call encounters an issue -->
+  <div *ngIf="errorMessage" class="rounded-xl border border-[#fee4e2] bg-[#fef3f2] p-3 text-xs font-medium text-[#b42318] flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <i class="fa fa-exclamation-circle text-sm"></i>
+      <span>{{ errorMessage }} {{ 'STOCK_MOVEMENT.OFFLINE_DATA_HINT' | translate }}</span>
+    </div>
+    <button type="button" (click)="errorMessage = ''" class="text-[#b42318] hover:text-[#7a271a]">
+      <i class="fa fa-times"></i>
+    </button>
+  </div>
+
+
+  <!-- ==================== MASTER-DETAIL SPLIT-SCREEN LAYOUT ==================== -->
+  <div class="flex flex-col lg:flex-row gap-5 items-start w-full">
+
+    <!-- Movement listing and selected product summary -->
+    <main class="flex-1 min-w-0 w-full space-y-4">
+
+      <!-- Product Context Banner (Active Scope) -->
+      <div class="flex flex-col gap-3 rounded-2xl border border-[#e4e7ec] bg-white p-4 shadow-xs sm:flex-row sm:items-start sm:justify-between">
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="inline-flex items-center gap-1.5 rounded-md bg-[var(--color-selectedobj)]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-selectedobj)]">
+              <i class="fa fa-cube text-[9px]"></i> {{ 'STOCK_MOVEMENT.SCOPE.ACTIVE_SCOPE' | translate }}
+            </span>
+            <ng-container *ngIf="selectedProduct as prod">
+              <span *ngIf="prod.sku" class="inline-flex items-center font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#f2f4f7] text-[#344054]">
+                {{ 'STOCK_MOVEMENT.SCOPE.SKU_PREFIX' | translate }} {{ prod.sku }}
+              </span>
+              <span *ngIf="prod.category_name" class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#f9fafb] border border-[#eaecf0] text-[#667085]">
+                <i class="fa fa-folder-o text-[9px] text-[#98a2b3]"></i> {{ prod.category_name }}
+              </span>
+              <span *ngIf="prod.brand_name" class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#f9fafb] border border-[#eaecf0] text-[#667085]">
+                <i class="fa fa-bookmark-o text-[9px] text-[#98a2b3]"></i> {{ prod.brand_name }}
+              </span>
+            </ng-container>
+
+            <!-- Selected Variant Tag if active -->
+            <span *ngIf="selectedProductVariant" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--color-selectedobj)]/10 text-[var(--color-selectedobj)] border border-[var(--color-selectedobj)]/20">
+              <i class="fa fa-tag text-[9px]"></i> {{ 'STOCK_MOVEMENT.SCOPE.VARIANT_PREFIX' | translate }} {{ selectedProductVariant.name || selectedProductVariant.variant_name }}
+              <button type="button" (click)="selectProductVariant(selectedProduct, null, $event)" [title]="'STOCK_MOVEMENT.SCOPE.CLEAR_VARIANT' | translate" class="ml-1 hover:opacity-75 cursor-pointer">
+                <i class="fa fa-times text-[9px]"></i>
+              </button>
+            </span>
+          </div>
+
+          <h3 class="text-lg sm:text-xl font-bold text-[#101828] truncate" [title]="selectedProduct ? selectedProduct.name : ('STOCK_MOVEMENT.SCOPE.DEFAULT_TITLE' | translate)">
+            <span *ngIf="selectedProduct">{{ selectedProduct.name }}</span>
+            <span *ngIf="selectedProduct && selectedProductVariant" class="text-[var(--color-selectedobj)] font-medium text-sm sm:text-base"> &mdash; {{ selectedProductVariant.name || selectedProductVariant.variant_name }}</span>
+            <span *ngIf="!selectedProduct">{{ 'STOCK_MOVEMENT.SCOPE.DEFAULT_TITLE' | translate }}</span>
+          </h3>
+        </div>
+        <div class="flex shrink-0 items-center gap-2">
+          <button *ngIf="selectedProductId" type="button" (click)="selectMasterProduct(null)"
+            class="rounded-lg border border-[#e4e7ec] px-3 py-2 text-xs font-semibold text-[#667085] hover:bg-[#f9fafb] cursor-pointer">
+            {{ 'STOCK_MOVEMENT.CATALOG.ALL_PRODUCTS' | translate }}
+          </button>
+          <button type="button" (click)="toggleProductSelector()" aria-controls="stock-movement-product-selector"
+            [attr.aria-expanded]="isProductSelectorOpen"
+            class="inline-flex items-center gap-2 rounded-lg border border-[var(--color-selectedobj)]/30 bg-[var(--color-selectedobj)]/5 px-3 py-2 text-xs font-semibold text-[var(--color-selectedobj)] hover:bg-[var(--color-selectedobj)]/10 cursor-pointer">
+            <i class="fa fa-cubes" aria-hidden="true"></i>
+            {{ (isProductSelectorOpen ? 'STOCK_MOVEMENT.CATALOG.COLLAPSE_SELECTOR' : selectedProductId ? 'STOCK_MOVEMENT.CATALOG.CHANGE_PRODUCT' : 'STOCK_MOVEMENT.CATALOG.SELECT_PRODUCT') | translate }}
+            <i class="fa" [ngClass]="isProductSelectorOpen ? 'fa-chevron-right' : 'fa-chevron-left'" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Summary Cards Matching Stock Levels Design -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <!-- 1. AVAILABLE STOCK -->
+        <div class="rounded-xl border border-[#eaecf0] bg-white p-3.5 shadow-xs">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">
+            {{ 'STOCK_MOVEMENT.KPI.AVAILABLE_STOCK' | translate }}
+          </span>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span class="text-2xl font-bold text-[#101828]">{{ currentStoreAvailable | number:'1.0-2' }}</span>
+            <span class="text-xs font-semibold text-[#667085]">{{ selectedProduct?.base_uom_name || ('STOCK_MOVEMENT.KPI.UNITS' | translate) }}</span>
+          </div>
+          <span class="mt-1 inline-flex items-center gap-1 text-[11px] font-medium" [ngClass]="getStockStatusClass()">
+            <span class="h-1.5 w-1.5 rounded-full" [ngClass]="getStockStatusDotClass()"></span>
+            {{ getStockStatusText() }}
+          </span>
+        </div>
+
+        <!-- 2. ON HAND -->
+        <div class="rounded-xl border border-[#eaecf0] bg-white p-3.5 shadow-xs">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">
+            {{ 'STOCK_MOVEMENT.KPI.ON_HAND' | translate }}
+          </span>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span class="text-2xl font-bold text-[#344054]">{{ currentStoreOnHand | number:'1.0-2' }}</span>
+          </div>
+          <span class="mt-1 text-[11px] text-[#98a2b3] block">
+            {{ 'STOCK_MOVEMENT.KPI.ALLOCATED' | translate }} {{ currentStoreAllocated | number:'1.0-2' }}
+          </span>
+        </div>
+
+        <!-- 3. REORDER LEVEL -->
+        <div class="rounded-xl border border-[#eaecf0] bg-white p-3.5 shadow-xs">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">
+            {{ 'STOCK_MOVEMENT.KPI.REORDER_LEVEL' | translate }}
+          </span>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span class="text-2xl font-bold" [ngClass]="currentStoreReorderLevel && currentStoreAvailable <= currentStoreReorderLevel ? 'text-[#f59e0b]' : 'text-[#344054]'">
+              {{ currentStoreReorderLevel !== null ? (currentStoreReorderLevel | number:'1.0-0') : '—' }}
+            </span>
+          </div>
+        </div>
+
+        <!-- 4. TOTAL STOCK VALUE -->
+        <div class="rounded-xl border border-[#eaecf0] bg-white p-3.5 shadow-xs">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">
+            {{ 'STOCK_MOVEMENT.KPI.TOTAL_STOCK_VALUE' | translate }}
+          </span>
+          <div class="mt-1">
+            <span class="text-lg font-bold text-[var(--color-selectedobj)] block truncate">
+              {{ formatCurrency(currentStoreTotalValue, currentStoreCurrencyCode) }}
+            </span>
+          </div>
+          <span class="mt-1 text-[11px] text-[#98a2b3] block">
+            {{ formatCurrency(currentStoreUnitPrice, currentStoreCurrencyCode) }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Filters & Search Toolbar for Movements Table -->
+      <div class="rounded-xl border border-[#e4e7ec] bg-white p-3 shadow-2xs space-y-2.5">
+        <!-- Top Row: Four Category Tabs & Date Range Picker -->
+        <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between border-b border-[#eaecf0] pb-2.5">
+          <!-- Categories present in the loaded movements -->
+          <div class="inline-flex max-w-full items-center gap-1 overflow-x-auto whitespace-nowrap rounded-xl bg-[#f2f4f7] p-1"
+            role="group" [attr.aria-label]="'STOCK_MOVEMENT.TABLE.TITLE' | translate">
+            <button *ngFor="let tab of movementCategoryTabs" type="button" (click)="setMovementTab(tab.id)"
+              [attr.aria-pressed]="activeMovementTab === tab.id"
+              class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+              [ngClass]="activeMovementTab === tab.id ? 'bg-white text-[var(--color-selectedobj)] shadow-xs' : 'text-[#667085] hover:text-[#101828]'">
+              <i class="fa text-[11px]" [ngClass]="tab.icon" aria-hidden="true"></i>
+              <span>{{ tab.label | translate }}</span>
+              <span class="rounded-full px-1.5 py-0.2 text-[10px] font-bold"
+                [ngClass]="activeMovementTab === tab.id ? 'bg-[var(--color-selectedobj)]/10 text-[var(--color-selectedobj)]' : 'bg-[#e4e7ec] text-[#667085]'">
+                {{ tab.count }}
+              </span>
+            </button>
+          </div>
+
+          <!-- Date Range Picker alongside tabs -->
+          <div class="flex items-center gap-2">
+            <div class="inline-flex items-center gap-1.5 rounded-lg border border-[#d0d5dd] bg-white px-2.5 h-8.5 shadow-2xs">
+              <i class="fa fa-calendar text-xs text-[#98a2b3]"></i>
+              <input
+                type="date"
+                [(ngModel)]="startDate"
+                (change)="onDateRangeChange()"
+                [title]="'STOCK_MOVEMENT.FILTERS.FROM_DATE' | translate"
+                class="bg-transparent text-xs font-medium text-[#101828] outline-none cursor-pointer w-27" />
+              <span class="text-xs text-[#98a2b3]">&rarr;</span>
+              <input
+                type="date"
+                [(ngModel)]="endDate"
+                (change)="onDateRangeChange()"
+                [title]="'STOCK_MOVEMENT.FILTERS.TO_DATE' | translate"
+                class="bg-transparent text-xs font-medium text-[#101828] outline-none cursor-pointer w-27" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Middle Row: Search, Type, Status -->
+        <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <!-- Search within movements -->
+          <div class="relative flex-1 min-w-[200px]">
+            <input
+              type="text"
+              [(ngModel)]="searchQuery"
+              (ngModelChange)="applyFilters()"
+              [placeholder]="'STOCK_MOVEMENT.FILTERS.SEARCH_PLACEHOLDER' | translate"
+              class="h-8.5 w-full rounded-lg border border-[#d0d5dd] bg-white pl-8 pr-7 text-xs font-medium text-[#101828] placeholder-[#98a2b3] outline-none transition-all focus:border-[var(--color-selectedobj)] focus:ring-2 focus:ring-[var(--color-selectedobj)]/15" />
+            <i class="fa fa-search absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-[#98a2b3]"></i>
+            <button
+              *ngIf="searchQuery"
+              type="button"
+              (click)="removeFilter('search')"
+              class="absolute right-2 top-1/2 -translate-y-1/2 text-[#98a2b3] hover:text-[#344054] cursor-pointer">
+              <i class="fa fa-times text-xs"></i>
+            </button>
+          </div>
+
+          <!-- Filters & Date Range Controls -->
+          <div class="flex items-center gap-2 flex-wrap">
+            <!-- Reference type filter -->
+            <select
+              [(ngModel)]="selectedReferenceType"
+              (ngModelChange)="onReferenceTypeChange()"
+              [disabled]="isLoadingReferenceTypes"
+              [attr.aria-label]="'STOCK_MOVEMENT.TABLE.COL_REFERENCE' | translate"
+              class="h-8.5 rounded-lg border border-[#d0d5dd] bg-white px-2.5 text-xs font-medium text-[#101828] outline-none focus:border-[var(--color-selectedobj)] cursor-pointer">
+              <option *ngFor="let opt of referenceTypeOptions" [value]="opt">
+                {{ opt === 'All Types' ? ('STOCK_MOVEMENT.FILTERS.ALL_TYPES' | translate) : getReferenceTypeLabel(opt) }}
+              </option>
+            </select>
+
+            <!-- Status Filter -->
+            <select
+              [(ngModel)]="selectedStatus"
+              (ngModelChange)="applyFilters()"
+              class="h-8.5 rounded-lg border border-[#d0d5dd] bg-white px-2.5 text-xs font-medium text-[#101828] outline-none focus:border-[var(--color-selectedobj)] cursor-pointer">
+              <option *ngFor="let st of statusOptions" [value]="st">
+                {{ getStatusLabel(st) }}
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Bottom Row: Quick Presets & Reset All (Design System Matching) -->
+        <div class="flex items-center justify-between border-t border-[#f2f4f7] pt-2 text-xs flex-wrap gap-2">
+          <!-- Presets -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[11px] font-bold text-[#667085] mr-1">{{ 'STOCK_MOVEMENT.FILTERS.PRESETS' | translate }}</span>
+            <button
+              type="button"
+              (click)="setQuickDateRange('today')"
+              class="rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer"
+              [ngClass]="isDatePresetActive('today') ? 'bg-[var(--color-selectedobj)] text-white shadow-xs' : 'border border-[#eaecf0] bg-[#f9fafb] text-[#344054] hover:bg-white hover:border-[#d0d5dd]'">
+              {{ 'STOCK_MOVEMENT.FILTERS.TODAY' | translate }}
+            </button>
+            <button
+              type="button"
+              (click)="setQuickDateRange('7days')"
+              class="rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer"
+              [ngClass]="isDatePresetActive('7days') ? 'bg-[var(--color-selectedobj)] text-white shadow-xs' : 'border border-[#eaecf0] bg-[#f9fafb] text-[#344054] hover:bg-white hover:border-[#d0d5dd]'">
+              {{ 'STOCK_MOVEMENT.FILTERS.LAST_7_DAYS' | translate }}
+            </button>
+            <button
+              type="button"
+              (click)="setQuickDateRange('30days')"
+              class="rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer"
+              [ngClass]="isDatePresetActive('30days') ? 'bg-[var(--color-selectedobj)] text-white shadow-xs' : 'border border-[#eaecf0] bg-[#f9fafb] text-[#344054] hover:bg-white hover:border-[#d0d5dd]'">
+              {{ 'STOCK_MOVEMENT.FILTERS.LAST_30_DAYS' | translate }}
+            </button>
+            <button
+              type="button"
+              (click)="setQuickDateRange('this_month')"
+              class="rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer"
+              [ngClass]="isDatePresetActive('this_month') ? 'bg-[var(--color-selectedobj)] text-white shadow-xs' : 'border border-[#eaecf0] bg-[#f9fafb] text-[#344054] hover:bg-white hover:border-[#d0d5dd]'">
+              {{ 'STOCK_MOVEMENT.FILTERS.THIS_MONTH' | translate }}
+            </button>
+          </div>
+
+          <!-- Reset All Filters -->
+          <button
+            *ngIf="searchQuery || selectedReferenceType !== 'All Types' || selectedStatus !== 'All Statuses' || selectedStoreId !== 'all' || startDate || endDate || activeMovementTab !== 'all'"
+            type="button"
+            (click)="clearFilters()"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-[#eaecf0] bg-white px-2.5 py-1 text-xs font-semibold text-[#667085] hover:text-[#b42318] hover:bg-[#fef3f2] transition-colors cursor-pointer shadow-2xs">
+            <i class="fa fa-undo text-[10px]"></i> {{ 'STOCK_MOVEMENT.FILTERS.RESET_ALL' | translate }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Movement History Table Container -->
+      <div class="overflow-hidden rounded-xl border border-[#e4e7ec] bg-white shadow-2xs">
+        <!-- Table Header Info Bar -->
+        <div class="flex items-center justify-between border-b border-[#eaecf0] px-4 py-3 bg-[#fcfcfd]">
+          <div class="flex items-center gap-2">
+            <h4 class="text-sm font-bold text-[#101828]">{{ 'STOCK_MOVEMENT.TABLE.TITLE' | translate }}</h4>
+            <span class="rounded-full bg-[#f2f4f7] px-2 py-0.5 text-[11px] font-semibold text-[#475467]">
+              {{ 'STOCK_MOVEMENT.TABLE.RECORDS_COUNT' | translate:{count: (totalCount | number)} }}
+            </span>
+          </div>
+          <p class="text-xs font-medium text-[#667085]">
+            {{ 'STOCK_MOVEMENT.TABLE.SHOWING_ITEMS' | translate:{from: (showingFrom | number), to: (showingTo | number), total: (totalCount | number)} }}
+          </p>
+        </div>
+
+        <!-- Loading State -->
+        <div *ngIf="isLoading" class="flex flex-col items-center justify-center py-16 text-center">
+          <div class="h-8 w-8 rounded-full border-3 border-[var(--color-selectedobj)]/20 border-t-[var(--color-selectedobj)] animate-spin"></div>
+          <p class="mt-3 text-xs font-semibold text-[#101828]">{{ 'STOCK_MOVEMENT.TABLE.LOADING' | translate }}</p>
+        </div>
+
+        <!-- Empty State -->
+        <div *ngIf="!isLoading && filteredMovements.length === 0" class="flex flex-col items-center justify-center py-16 text-center">
+          <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-[#f2f4f7] text-[#667085] mb-2">
+            <i class="fa fa-inbox text-xl"></i>
+          </div>
+          <p class="text-sm font-bold text-[#101828]">{{ 'STOCK_MOVEMENT.TABLE.NO_DATA' | translate }}</p>
+          <p class="text-xs text-[#98a2b3] max-w-sm mt-0.5">{{ 'STOCK_MOVEMENT.TABLE.NO_DATA_SUB' | translate }}</p>
+          <button
+            type="button"
+            (click)="clearFilters()"
+            class="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#e4e7ec] bg-white px-3 py-1.5 text-xs font-semibold text-[#344054] hover:bg-[#f9fafb]">
+            <i class="fa fa-undo"></i> {{ 'STOCK_MOVEMENT.TABLE.RESET_FILTERS' | translate }}
+          </button>
+        </div>
+
+        <!-- Table -->
+        <div *ngIf="!isLoading && filteredMovements.length > 0" class="overflow-x-auto">
+          <table class="w-full min-w-[860px] table-fixed border-collapse">
+            <thead class="border-b border-[#eaecf0] bg-[#f9fafb]">
+              <tr class="text-[10px] uppercase tracking-[0.06em] text-[#98a2b3]">
+                <th class="w-[8%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_ID' | translate }}</th>
+                <th class="w-[17%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_TYPE' | translate }}</th>
+                <th class="w-[18%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_REFERENCE' | translate }}</th>
+                <th class="w-[20%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_STORE_ROUTE' | translate }}</th>
+                <th class="w-[14%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_QUANTITY' | translate }}</th>
+                <th class="w-[13%] px-4 py-3 text-left font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_DATETIME' | translate }}</th>
+                <th class="w-[10%] px-2 py-3 text-center font-semibold align-middle">{{ 'STOCK_MOVEMENT.TABLE.COL_ACTION' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody *ngFor="let dateGroup of movementDateGroups; trackBy: trackMovementDate" class="divide-y divide-[#eaecf0]">
+              <tr class="bg-[#f2f4f7]">
+                <th colspan="7" class="p-0">
+                  <button type="button" (click)="toggleMovementDate(dateGroup.date)"
+                    [attr.aria-expanded]="!collapsedMovementDates.has(dateGroup.date)"
+                    class="flex w-full items-center gap-3 px-4 py-3 text-left text-xs font-semibold text-[#344054] hover:bg-[#eaecf0]">
+                    <i class="fa" [ngClass]="collapsedMovementDates.has(dateGroup.date) ? 'fa-chevron-right' : 'fa-chevron-down'" aria-hidden="true"></i>
+                    <i class="fa fa-calendar-o text-[#667085]" aria-hidden="true"></i>
+                    <span>{{ dateGroup.date | date:'EEEE, dd MMM yyyy' }}</span>
+                    <span class="ml-auto rounded-full bg-white px-2 py-1 text-[10px] text-[#667085]">{{ 'STOCK_MOVEMENT.TABLE.RECORDS_COUNT' | translate:{ count: dateGroup.movements.length } }}</span>
+                  </button>
+                </th>
+              </tr>
+              <ng-container *ngIf="!collapsedMovementDates.has(dateGroup.date)">
+              <tr
+                *ngFor="let row of dateGroup.movements"
+                (click)="viewDetail(row)"
+                class="cursor-pointer text-xs text-[#344054] transition-all hover:bg-[#f0f9ff]/70 group">
+
+                <!-- ID -->
+                <td class="px-4 py-3 align-middle whitespace-nowrap">
+                  <span class="font-mono text-xs font-semibold text-[#101828] group-hover:text-[var(--color-selectedobj)] transition-colors">
+                    #{{ row.id }}
+                  </span>
+                </td>
+
+                <!-- Movement Type Badge -->
+                <td class="px-4 py-3 align-middle whitespace-nowrap">
+                  <!-- Purchase / In / Purchase Receipt -->
+                  <span *ngIf="row.movement_type === 'PURCHASE' || row.movement_type === 'PURCHASE_RECEIPT' || row.movement_type === 'IN'" class="inline-flex items-center gap-1 rounded-full bg-[#ecfdf3] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#027a48]">
+                    <i class="fa fa-arrow-down text-[8px]"></i> {{ getMovementTypeLabel(row.movement_type) }}
+                  </span>
+                  <!-- Sale / Out / Sales Delivery -->
+                  <span *ngIf="row.movement_type === 'SALE' || row.movement_type === 'SALES_DELIVERY' || row.movement_type === 'OUT'" class="inline-flex items-center gap-1 rounded-full bg-[#fef2f2] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#b42318]">
+                    <i class="fa fa-arrow-up text-[8px]"></i> {{ getMovementTypeLabel(row.movement_type) }}
+                  </span>
+                  <!-- Allocation -->
+                  <span *ngIf="row.movement_type === 'ALLOCATION'" class="inline-flex items-center gap-1 rounded-full bg-[#fffbeb] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#b54708]">
+                    <i class="fa fa-lock text-[8px]"></i> {{ getMovementTypeLabel(row.movement_type) }}
+                  </span>
+                  <!-- Transfer In / Out -->
+                  <span *ngIf="row.movement_type === 'TRANSFER' || row.movement_type === 'TRANSFER_IN' || row.movement_type === 'TRANSFER_OUT'" class="inline-flex items-center gap-1 rounded-full bg-[#eff8ff] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#175cd3]">
+                    <i class="fa fa-exchange text-[8px]"></i> {{ getMovementTypeLabel(row.movement_type) }}
+                  </span>
+                  <!-- Return / Purchase Return -->
+                  <span *ngIf="row.movement_type === 'RETURN' || row.movement_type === 'PURCHASE_RETURN'" class="inline-flex items-center gap-1 rounded-full bg-[#f4f3ff] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#5925dc]">
+                    <i class="fa fa-undo text-[8px]"></i> {{ getMovementTypeLabel(row.movement_type) }}
+                  </span>
+                  <!-- Adjustment / Damage / Other -->
+                  <span *ngIf="row.movement_type !== 'PURCHASE' && row.movement_type !== 'PURCHASE_RECEIPT' && row.movement_type !== 'IN' && row.movement_type !== 'SALE' && row.movement_type !== 'SALES_DELIVERY' && row.movement_type !== 'OUT' && row.movement_type !== 'ALLOCATION' && row.movement_type !== 'TRANSFER' && row.movement_type !== 'TRANSFER_IN' && row.movement_type !== 'TRANSFER_OUT' && row.movement_type !== 'RETURN' && row.movement_type !== 'PURCHASE_RETURN'" class="inline-flex items-center gap-1 rounded-full bg-[#f2f4f7] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#344054]">
+                    <i class="fa fa-sliders text-[8px]"></i> {{ getMovementTypeLabel(row.movement_type) }}
+                  </span>
+                </td>
+
+                <!-- Reference Type -->
+                <td class="px-4 py-3 align-middle whitespace-nowrap">
+                  <button *ngIf="row.reference_type; else plainReference" type="button"
+                    (click)="openReferencePreview(row, $event)" aria-label="View reference details"
+                    class="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-selectedobj)] underline underline-offset-2 hover:opacity-75"
+                    [title]="getReferenceTypeLabel(row.reference_type)">
+                    {{ getReferenceTypeLabel(row.reference_type) }}
+                    <i class="fa fa-eye text-[9px]" aria-hidden="true"></i>
+                  </button>
+                  <ng-template #plainReference>
+                    <span class="text-xs font-semibold text-[#101828] truncate block" [title]="getReferenceTypeLabel(row.reference_type) || '-'">
+                      {{ getReferenceTypeLabel(row.reference_type) || '-' }}
+                    </span>
+                  </ng-template>
+                </td>
+
+                <!-- Store / Location Path -->
+                <td class="px-4 py-3 align-middle">
+                  <div class="flex flex-col gap-0.5">
+                    <div class="flex items-center gap-1 text-xs font-medium text-[#101828]">
+                      <span class="truncate max-w-[80px]" [title]="row.from_store_name || ('STOCK_MOVEMENT.TABLE.ORIGIN' | translate)">
+                        {{ row.from_store_name || '-' }}
+                      </span>
+                      <i class="fa fa-arrow-right text-[9px] text-[#98a2b3]"></i>
+                      <span class="truncate max-w-[80px]" [title]="row.to_store_name || ('STOCK_MOVEMENT.TABLE.DEST' | translate)">
+                        {{ row.to_store_name || '-' }}
+                      </span>
+                    </div>
+                    <div *ngIf="row.from_location_name || row.to_location_name" class="text-[10px] text-[#667085] truncate">
+                      {{ row.from_location_name || '-' }} &rarr; {{ row.to_location_name || '-' }}
+                    </div>
+                  </div>
+                </td>
+
+                <!-- Quantity & Unit -->
+                <td class="px-4 py-3 align-middle whitespace-nowrap">
+                  <div class="flex flex-col">
+                    <span class="text-xs font-bold" [ngClass]="row.quantity > 0 ? 'text-[#039855]' : 'text-[#d92d20]'">
+                      {{ row.quantity > 0 ? '+' : '' }}{{ row.quantity | number:'1.2-3' }}
+                      <span class="font-normal text-[10px] text-[#667085]">{{ row.uom_name || ('STOCK_MOVEMENT.KPI.UNITS' | translate) }}</span>
+                    </span>
+                    <span *ngIf="row.total_value" class="text-[10px] text-[#98a2b3]">
+                      {{ formatCurrency(row.total_value) }}
+                    </span>
+                  </div>
+                </td>
+
+                <!-- Date & Time -->
+                <td class="px-4 py-3 align-middle whitespace-nowrap">
+                  <div class="flex flex-col text-[11px]">
+                    <span class="font-semibold text-[#101828]">{{ formatMovementDate(row.movement_date) }}</span>
+                    <span class="text-[10px] text-[#98a2b3]">{{ formatMovementTime(row.movement_date) }}</span>
+                  </div>
+                </td>
+
+                <!-- Action Button -->
+                <td class="px-2 py-3 text-center align-middle whitespace-nowrap" (click)="$event.stopPropagation()">
+                  <button
+                    type="button"
+                    (click)="viewDetail(row)"
+                    [title]="'STOCK_MOVEMENT.TABLE.VIEW_DETAIL' | translate"
+                    class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#e4e7ec] bg-white text-[#667085] hover:border-[var(--color-selectedobj)] hover:text-[var(--color-selectedobj)] hover:bg-[#f9fafb] transition-colors cursor-pointer">
+                    <i class="fa fa-eye text-xs"></i>
+                  </button>
+                </td>
+              </tr>
+              </ng-container>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Bar -->
+        <div class="flex flex-col gap-2 border-t border-[#eaecf0] px-4 py-3 sm:flex-row sm:items-center sm:justify-between bg-white">
+          <p class="text-xs font-medium text-[#98a2b3]">
+            {{ 'STOCK_MOVEMENT.PAGINATION.PAGE_INFO' | translate:{current: currentPage, total: totalPages, count: (totalCount | number)} }}
+          </p>
+
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <select
+              [(ngModel)]="pageSize"
+              (ngModelChange)="onPageSizeChange()"
+              class="h-7 rounded border border-[#eaecf0] px-2 text-xs font-semibold text-[#667085] outline-none cursor-pointer">
+              <option *ngFor="let size of pageSizeOptions" [ngValue]="size">{{ 'STOCK_MOVEMENT.PAGINATION.PER_PAGE' | translate:{size: size} }}</option>
+            </select>
+
+            <!-- First Page Button -->
+            <button
+              type="button"
+              (click)="goToFirstPage()"
+              [disabled]="currentPage === 1 || isLoading"
+              [title]="'STOCK_MOVEMENT.PAGINATION.FIRST' | translate"
+              class="h-7 min-w-7 rounded border border-[#eaecf0] px-2 text-xs font-semibold text-[#667085] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#f9fafb] cursor-pointer">
+              <i class="fa fa-angle-double-left"></i>
+            </button>
+
+            <!-- Previous Page Button -->
+            <button
+              type="button"
+              (click)="goToPreviousPage()"
+              [disabled]="currentPage === 1 || isLoading"
+              [title]="'STOCK_MOVEMENT.PAGINATION.PREVIOUS' | translate"
+              class="h-7 min-w-7 rounded border border-[#eaecf0] px-2 text-xs font-semibold text-[#667085] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#f9fafb] cursor-pointer">
+              <i class="fa fa-angle-left"></i>
+            </button>
+
+            <!-- Page Tokens -->
+            <ng-container *ngFor="let token of pageTokens">
+              <span *ngIf="token === '...'" class="px-1 text-xs font-semibold text-[#98a2b3]">...</span>
+              <button
+                *ngIf="token !== '...'"
+                type="button"
+                (click)="setPage(+token)"
+                [disabled]="isLoading"
+                class="h-7 min-w-7 rounded border px-2 text-xs font-semibold transition-colors cursor-pointer"
+                [ngClass]="
+                  currentPage === +token
+                    ? 'border-[var(--color-selectedobj)] bg-[var(--color-selectedobj)] text-white'
+                    : 'border-[#eaecf0] text-[#667085] hover:bg-[#f9fafb]'
+                ">
+                {{ token }}
+              </button>
+            </ng-container>
+
+            <!-- Next Page Button -->
+            <button
+              type="button"
+              (click)="goToNextPage()"
+              [disabled]="currentPage >= totalPages || isLoading"
+              [title]="'STOCK_MOVEMENT.PAGINATION.NEXT' | translate"
+              class="h-7 min-w-7 rounded border border-[#eaecf0] px-2 text-xs font-semibold text-[#667085] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#f9fafb] cursor-pointer">
+              <i class="fa fa-angle-right"></i>
+            </button>
+
+            <!-- Last Page Button -->
+            <button
+              type="button"
+              (click)="goToLastPage()"
+              [disabled]="currentPage >= totalPages || isLoading"
+              [title]="'STOCK_MOVEMENT.PAGINATION.LAST' | translate"
+              class="h-7 min-w-7 rounded border border-[#eaecf0] px-2 text-xs font-semibold text-[#667085] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#f9fafb] cursor-pointer">
+              <i class="fa fa-angle-double-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Collapsible product selector on the right -->
+    <aside *ngIf="isProductSelectorOpen" id="stock-movement-product-selector" [attr.aria-label]="'STOCK_MOVEMENT.CATALOG.SELECT_PRODUCT' | translate" class="order-first lg:order-last lg:sticky lg:top-4 w-full lg:w-80 xl:w-96 shrink-0 rounded-2xl border border-[#e4e7ec] bg-white shadow-xs overflow-hidden flex flex-col">
+      <!-- Product selector header -->
+      <div class="p-4 border-b border-[#eaecf0] bg-[#fcfcfd]">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--color-selectedobj)]/10 text-[var(--color-selectedobj)] text-xs">
+              <i class="fa fa-cubes"></i>
+            </span>
+            <h3 class="text-sm font-bold text-[#101828]">{{ 'STOCK_MOVEMENT.CATALOG.TITLE' | translate }}</h3>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="rounded-full bg-[#f2f4f7] px-2 py-0.5 text-[11px] font-semibold text-[#475467]">
+              {{ filteredMasterProducts.length }}
+            </span>
+            <button type="button" (click)="toggleProductSelector()"
+              [attr.aria-label]="'STOCK_MOVEMENT.CATALOG.COLLAPSE_SELECTOR' | translate"
+              class="flex h-7 w-7 items-center justify-center rounded-lg text-[#667085] hover:bg-[#f2f4f7] cursor-pointer">
+              <i class="fa fa-times text-xs" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+        <p class="text-[11px] text-[#667085] mt-1">
+          {{ 'STOCK_MOVEMENT.CATALOG.SUBTITLE' | translate }}
+        </p>
+
+        <!-- Product Search Bar -->
+        <div class="relative mt-3">
+          <input
+            type="text"
+            [(ngModel)]="masterProductSearchTerm"
+            (ngModelChange)="filterMasterProducts()"
+            [placeholder]="'STOCK_MOVEMENT.CATALOG.SEARCH_PLACEHOLDER' | translate"
+            class="h-9 w-full rounded-xl border border-[#d0d5dd] bg-white pl-8.5 pr-7 text-xs font-medium text-[#101828] placeholder-[#98a2b3] outline-none transition-all focus:border-[var(--color-selectedobj)] focus:ring-2 focus:ring-[var(--color-selectedobj)]/15" />
+          <i *ngIf="!isLoadingMasterProducts" class="fa fa-search absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-[#98a2b3]"></i>
+          <i *ngIf="isLoadingMasterProducts" class="fa fa-circle-o-notch fa-spin absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-[var(--color-selectedobj)]"></i>
+          <button
+            *ngIf="masterProductSearchTerm"
+            type="button"
+            (click)="masterProductSearchTerm = ''; filterMasterProducts()"
+            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#98a2b3] hover:text-[#344054] cursor-pointer">
+            <i class="fa fa-times text-xs"></i>
+          </button>
+        </div>
+      </div>
+
+      <button type="button" (click)="selectAllProducts()"
+        class="flex items-center justify-between border-b border-[#eaecf0] px-4 py-3 text-left text-xs font-semibold hover:bg-[#f9fafb] cursor-pointer"
+        [ngClass]="!selectedProductId ? 'text-[var(--color-selectedobj)] bg-[var(--color-selectedobj)]/5' : 'text-[#475467]'">
+        <span>{{ 'STOCK_MOVEMENT.CATALOG.ALL_PRODUCTS' | translate }}</span>
+        <i *ngIf="!selectedProductId" class="fa fa-check text-[10px]" aria-hidden="true"></i>
+      </button>
+
+      <!-- Product list -->
+      <div class="max-h-[calc(100vh-270px)] min-h-[350px] overflow-y-auto divide-y divide-[#f2f4f7]">
+
+        <!-- Loading Catalog Indicator (Only when catalog list is empty) -->
+        <div *ngIf="isLoadingMasterProducts && filteredMasterProducts.length === 0" class="flex flex-col items-center justify-center py-10 text-center">
+          <div class="h-6 w-6 rounded-full border-2 border-[var(--color-selectedobj)]/20 border-t-[var(--color-selectedobj)] animate-spin"></div>
+          <p class="mt-2 text-xs font-medium text-[#667085]">{{ 'STOCK_MOVEMENT.CATALOG.LOADING' | translate }}</p>
+        </div>
+
+        <!-- Product Cards (Rendered when items exist or when not loading) -->
+        <ng-container *ngIf="filteredMasterProducts.length > 0 || !isLoadingMasterProducts">
+          <div *ngFor="let p of filteredMasterProducts" class="border-b border-[#f2f4f7] last:border-none">
+            <!-- Master Product Row -->
+            <div
+              (click)="selectMasterProduct(p)"
+              class="w-full text-left px-4 py-3 transition-colors flex items-center justify-between cursor-pointer group"
+              [ngClass]="selectedProductId === p.id && !selectedProductVariantId ? 'bg-[var(--color-selectedobj)]/5 border-l-4 border-l-[var(--color-selectedobj)]' : (selectedProductId === p.id ? 'bg-[#f9fafb] border-l-4 border-l-[var(--color-selectedobj)]/40' : 'hover:bg-[#f9fafb] border-l-4 border-l-transparent')">
+              <div class="min-w-0 pr-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-bold truncate" [ngClass]="selectedProductId === p.id && !selectedProductVariantId ? 'text-[var(--color-selectedobj)]' : 'text-[#101828]'">
+                    {{ p.name }}
+                  </span>
+                </div>
+
+                <!-- SKU & Meta row -->
+                <div class="mt-1 flex items-center gap-1.5 flex-wrap text-[10px]">
+                  <span *ngIf="p.sku" class="font-mono bg-[#f2f4f7] text-[#475467] px-1.5 py-0.5 rounded font-semibold">
+                    {{ 'STOCK_MOVEMENT.CATALOG.SKU_PREFIX' | translate }} {{ p.sku }}
+                  </span>
+                  <!-- Clickable Variant Pill -->
+                  <span
+                    *ngIf="p.variants_count && p.variants_count > 0"
+                    (click)="toggleProductExpand(p.id, $event)"
+                    class="inline-flex items-center gap-1 rounded bg-[#eff8ff] text-[#175cd3] px-1.5 py-0.5 font-medium hover:bg-[#d1e9ff] transition-colors cursor-pointer"
+                    [title]="isProductExpanded(p.id) ? ('STOCK_MOVEMENT.CATALOG.COLLAPSE_VARIANTS' | translate) : ('STOCK_MOVEMENT.CATALOG.EXPAND_VARIANTS' | translate)">
+                    <i class="fa fa-tags text-[9px]"></i>
+                    {{ 'STOCK_MOVEMENT.CATALOG.VAR_BADGE' | translate:{count: p.variants_count} }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Right: Chevron / Expand Arrow -->
+              <div class="shrink-0 flex items-center gap-1">
+                <!-- Accordion Toggle Button (if variants exist) -->
+                <button
+                  *ngIf="p.variants_count && p.variants_count > 0"
+                  type="button"
+                  (click)="toggleProductExpand(p.id, $event)"
+                  class="h-6 w-6 rounded flex items-center justify-center text-[#98a2b3] hover:text-[#101828] hover:bg-[#eaecf0] transition-colors cursor-pointer"
+                  [title]="isProductExpanded(p.id) ? ('STOCK_MOVEMENT.CATALOG.COLLAPSE_VARIANTS' | translate) : ('STOCK_MOVEMENT.CATALOG.EXPAND_VARIANTS' | translate)">
+                  <i class="fa text-xs transition-transform duration-200" [ngClass]="isProductExpanded(p.id) ? 'fa-chevron-down text-[var(--color-selectedobj)]' : 'fa-chevron-right'"></i>
+                </button>
+
+                <!-- Arrow indicator if selected without variants -->
+                <i *ngIf="(!p.variants_count || p.variants_count === 0) && selectedProductId === p.id" class="fa fa-chevron-right text-xs text-[var(--color-selectedobj)]"></i>
+                <i *ngIf="(!p.variants_count || p.variants_count === 0) && selectedProductId !== p.id" class="fa fa-angle-right text-xs text-[#d0d5dd] group-hover:text-[#98a2b3]"></i>
+              </div>
+            </div>
+
+            <!-- Accordion Drawer: Expanded Variants List -->
+            <div
+              *ngIf="p.variants_count && p.variants_count > 0 && isProductExpanded(p.id)"
+              class="bg-[#fcfcfd] pl-6 pr-3 py-1.5 border-t border-[#f2f4f7] space-y-1">
+
+              <!-- "All Variants" Combined Option -->
+              <button
+                type="button"
+                (click)="selectProductVariant(p, null, $event)"
+                class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer"
+                [ngClass]="selectedProductId === p.id && !selectedProductVariantId ? 'bg-[var(--color-selectedobj)] text-white shadow-2xs' : 'text-[#475467] hover:bg-[#f2f4f7]'">
+                <span class="inline-flex items-center gap-1.5">
+                  <i class="fa fa-cubes text-[10px]"></i>
+                  {{ 'STOCK_MOVEMENT.CATALOG.ALL_VARIANTS' | translate }}
+                </span>
+                <i *ngIf="selectedProductId === p.id && !selectedProductVariantId" class="fa fa-check text-[10px]"></i>
+              </button>
+
+              <!-- Individual Variant Rows -->
+              <button
+                type="button"
+                *ngFor="let v of p.variants"
+                (click)="selectProductVariant(p, v, $event)"
+                class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between transition-colors cursor-pointer group/var"
+                [ngClass]="selectedProductId === p.id && selectedProductVariantId === v.id ? 'bg-[var(--color-selectedobj)] text-white shadow-2xs font-semibold' : 'text-[#344054] hover:bg-[#f2f4f7]'">
+
+                <div class="min-w-0 pr-2">
+                  <div class="truncate text-xs font-medium">
+                    {{ v.name || v.variant_name || (('STOCK_MOVEMENT.DRAWER.VARIANT' | translate) + ' #' + v.id) }}
+                  </div>
+                  <div *ngIf="v.sku || v.variant_sku" class="text-[10px] font-mono mt-0.5 opacity-80 truncate">
+                    {{ 'STOCK_MOVEMENT.CATALOG.SKU_PREFIX' | translate }} {{ v.sku || v.variant_sku }}
+                  </div>
+                </div>
+
+                <div class="shrink-0 flex items-center">
+                  <i *ngIf="selectedProductId === p.id && selectedProductVariantId === v.id" class="fa fa-check text-[10px]"></i>
+                  <i *ngIf="selectedProductId !== p.id || selectedProductVariantId !== v.id" class="fa fa-tag text-[9px] text-[#98a2b3] group-hover/var:text-[#344054]"></i>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Empty Catalog Search State -->
+          <div *ngIf="!isLoadingMasterProducts && filteredMasterProducts.length === 0" class="py-10 px-4 text-center">
+            <i class="fa fa-box-open text-2xl text-[#d0d5dd] block mb-2"></i>
+            <p class="text-xs font-semibold text-[#344054]">{{ 'STOCK_MOVEMENT.CATALOG.NO_PRODUCTS' | translate }}</p>
+            <p class="text-[11px] text-[#98a2b3] mt-0.5">{{ 'STOCK_MOVEMENT.CATALOG.NO_PRODUCTS_SUB' | translate }}</p>
+          </div>
+        </ng-container>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== DETAIL INSPECTION MODAL / DRAWER ==================== -->
+  </ng-container>
+  <div *ngIf="referenceMovement as reference" class="reference-page">
+    <button type="button" (click)="closeReferencePreview()" class="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-[#667085] hover:text-[var(--color-selectedobj)]">
+      <i class="fa fa-arrow-left" aria-hidden="true"></i>{{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.BACK_TO_MOVEMENTS' | translate }}
+    </button>
+    <section aria-labelledby="reference-preview-title" class="reference-card reference-card-page">
+      <header class="reference-header">
+        <div class="reference-heading">
+          <span class="reference-document-icon"><i class="fa fa-file-text-o" aria-hidden="true"></i></span>
+          <div class="min-w-0">
+            <p class="reference-eyebrow">{{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.TITLE' | translate }}</p>
+            <h3 id="reference-preview-title">{{ referenceInvoice?.invoice_number || referenceReceipt?.grn_number || getReferenceTypeLabel(reference.reference_type) }}</h3>
+            <div class="reference-header-tags">
+              <span>{{ getReferenceTypeLabel(reference.reference_type) }}</span>
+              <span *ngIf="reference.reference_id" class="reference-id">#{{ reference.reference_id }}</span>
+            </div>
+          </div>
+        </div>
+        <button id="reference-preview-close" type="button" (click)="closeReferencePreview()"
+          [attr.aria-label]="'STOCK_MOVEMENT.DRAWER.CLOSE' | translate" class="reference-close">
+          <i class="fa fa-times" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="reference-body">
+        <div *ngIf="isReferenceLoading" role="status" class="reference-loading">
+          <div class="reference-skeleton reference-skeleton-short"></div>
+          <div class="reference-skeleton reference-skeleton-amount"></div>
+          <span><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"></i> {{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.LOADING' | translate }}</span>
+        </div>
+        <div *ngIf="referenceLoadFailed" role="alert" class="reference-error">
+          <i class="fa fa-exclamation-circle" aria-hidden="true"></i>
+          {{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.LOAD_ERROR' | translate }}
+        </div>
+
+        <ng-container *ngIf="referenceInvoice as invoice">
+          <div class="reference-amount-panel">
+            <div>
+              <span class="reference-label">{{ 'STOCK_MOVEMENT.DRAWER.TOTAL_VALUE' | translate }}</span>
+              <p class="reference-amount">{{ formatCurrency(referencePreviewTotal, invoice.currency_code) }}</p>
+            </div>
+            <span class="reference-status" [ngClass]="(invoice.invoice_status || invoice.status || '').toLowerCase() === 'paid' ? 'reference-status-paid' : ''">
+              <span class="reference-status-dot"></span>{{ formatStatus(invoice.invoice_status || invoice.status) || '-' }}
+            </span>
+          </div>
+          <dl class="reference-invoice-meta">
+            <div>
+              <dt><i class="fa fa-user-o" aria-hidden="true"></i>{{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.CUSTOMER' | translate }}</dt>
+              <dd>{{ invoice.customer_name || '-' }}</dd>
+            </div>
+            <div>
+              <dt><i class="fa fa-calendar-o" aria-hidden="true"></i>{{ 'STOCK_MOVEMENT.TABLE.COL_DATETIME' | translate }}</dt>
+              <dd>{{ invoice.invoice_date ? (invoice.invoice_date | date:'dd MMM yyyy') : '-' }}</dd>
+            </div>
+          </dl>
+        </ng-container>
+
+        <dl *ngIf="referenceReceipt as receipt" class="reference-invoice-meta">
+          <div><dt>{{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.SUPPLIER' | translate }}</dt><dd>{{ receipt.supplier_name || '-' }}</dd></div>
+          <div><dt>{{ 'STOCK_MOVEMENT.TABLE.COL_DATETIME' | translate }}</dt><dd>{{ receipt.receipt_date ? (receipt.receipt_date | date:'dd MMM yyyy') : '-' }}</dd></div>
+          <div><dt>{{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.STATUS' | translate }}</dt><dd>{{ formatStatus(receipt.status) }}</dd></div>
+          <div><dt>{{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.DELIVERY_NOTE' | translate }}</dt><dd>{{ receipt.delivery_note_number || '-' }}</dd></div>
+        </dl>
+        <div class="reference-section-heading">
+          <span>{{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.MOVEMENT_SUMMARY' | translate }}</span>
+          <span class="reference-type-badge">{{ getMovementTypeLabel(reference.movement_type) }}</span>
+        </div>
+        <div class="reference-product">
+          <span class="reference-product-icon"><i class="fa fa-cube" aria-hidden="true"></i></span>
+          <div class="min-w-0 flex-1">
+            <p class="reference-product-name">{{ reference.product_name || getProductName(reference.product_id) }}</p>
+            <p class="reference-product-sku">{{ reference.product_sku || getProductSku(reference.product_id) }}</p>
+            <p *ngIf="reference.product_variant_name" class="reference-product-variant">{{ reference.product_variant_name }}</p>
+          </div>
+          <div class="reference-quantity">
+            <strong [class.reference-quantity-negative]="reference.quantity < 0">{{ reference.quantity > 0 ? '+' : '' }}{{ reference.quantity | number:'1.0-3' }}</strong>
+            <span>{{ reference.uom_name }}</span>
+          </div>
+        </div>
+
+        <div class="reference-route">
+          <div class="reference-route-stop">
+            <span class="reference-route-icon"><i class="fa fa-building-o" aria-hidden="true"></i></span>
+            <span class="reference-label">{{ 'STOCK_MOVEMENT.DRAWER.FROM_STORE' | translate }}</span>
+            <strong>{{ reference.from_store_name || '-' }}</strong>
+            <span *ngIf="reference.from_location_name" class="reference-location">{{ reference.from_location_name }}</span>
+          </div>
+          <span class="reference-route-arrow"><i class="fa fa-long-arrow-right" aria-hidden="true"></i></span>
+          <div class="reference-route-stop">
+            <span class="reference-route-icon reference-route-destination"><i class="fa fa-map-marker" aria-hidden="true"></i></span>
+            <span class="reference-label">{{ 'STOCK_MOVEMENT.DRAWER.TO_STORE' | translate }}</span>
+            <strong>{{ reference.to_store_name || '-' }}</strong>
+            <span *ngIf="reference.to_location_name" class="reference-location">{{ reference.to_location_name }}</span>
+          </div>
+        </div>
+        <div class="reference-timestamp">
+          <i class="fa fa-clock-o" aria-hidden="true"></i>
+          {{ reference.movement_date ? (reference.movement_date | date:'dd MMM yyyy, HH:mm') : '-' }}
+        </div>
+      </div>
+
+      <footer class="reference-footer">
+        <button type="button" (click)="closeReferencePreview()" class="reference-secondary-button">
+          {{ 'STOCK_MOVEMENT.DRAWER.CLOSE' | translate }}
+        </button>
+        <a *ngIf="getReferenceRoute(reference) as referenceRoute"
+          [routerLink]="referenceRoute" [queryParams]="getReferenceQueryParams(reference)" (click)="saveReferenceNavigationState($event)" class="reference-primary-button">
+          {{ 'STOCK_MOVEMENT.REFERENCE_PREVIEW.MORE_DETAIL' | translate }}
+          <i class="fa fa-arrow-right" aria-hidden="true"></i>
+        </a>
+      </footer>
+    </section>
+  </div>
+
+  <div
+    *ngIf="isDetailOpen && selectedMovement"
+    class="fixed inset-0 z-50 flex overflow-hidden">
+
+    <!-- Backdrop overlay -->
+    <div
+      class="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity duration-300 cursor-pointer"
+      (click)="closeDetail()">
+    </div>
+
+    <!-- Sliding panel (RTL: Left, LTR: Right) -->
+    <div
+      class="relative ms-auto w-full max-w-lg bg-white shadow-2xl flex flex-col h-full z-10 animate-drawer-slide font-sans"
+      (click)="$event.stopPropagation()">
+
+        <!-- Drawer Header -->
+        <div class="flex items-center justify-between border-b border-[#eaecf0] px-6 py-4 bg-[#f9fafb]">
+          <div>
+            <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[#98a2b3]">
+              <span>{{ 'STOCK_MOVEMENT.DRAWER.AUDIT' | translate }}</span>
+              <i class="fa fa-angle-right text-[9px]"></i>
+              <span>#{{ selectedMovement.id }}</span>
+            </div>
+            <h3 class="text-xl font-bold text-[#101828] mt-1">{{ getProductName(selectedMovement.product_id) }}</h3>
+            <div *ngIf="selectedMovement.product_variant_id" class="inline-flex items-center gap-1.5 mt-0.5 text-xs text-[var(--color-selectedobj)] font-semibold">
+              <i class="fa fa-tag text-[10px]"></i>
+              <span>{{ getVariantName(selectedMovement.product_id, selectedMovement.product_variant_id) }}</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="closeDetail()"
+            [title]="'STOCK_MOVEMENT.DRAWER.CLOSE' | translate"
+            class="flex h-8 w-8 items-center justify-center rounded-lg border border-[#e4e7ec] bg-white text-[#667085] hover:bg-[#f9fafb] cursor-pointer">
+            <i class="fa fa-times text-sm"></i>
+          </button>
+        </div>
+
+        <!-- Drawer Content -->
+        <div class="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
+
+          <!-- Type Banner -->
+          <div class="rounded-xl border border-[#e4e7ec] bg-[#f9fafb] p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.MOVEMENT_TYPE' | translate }}</span>
+                <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                  <span class="text-base font-bold text-[#101828]">{{ getMovementTypeLabel(selectedMovement.movement_type) }}</span>
+
+                  <!-- Condition badge when movement type is return -->
+                  <span
+                    *ngIf="isReturn(selectedMovement) && getMovementCondition(selectedMovement)"
+                    class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold border"
+                    [ngClass]="isGoodCondition(selectedMovement) ? 'bg-[#ecfdf3] text-[#027a48] border-[#a6f4c5]' : 'bg-[#fff4ed] text-[#b93815] border-[#fed7aa]'">
+                    <i class="fa fa-tag text-[9px]"></i>
+                    {{ 'STOCK_MOVEMENT.DRAWER.CONDITION' | translate }} {{ getConditionLabel(getMovementCondition(selectedMovement)) }}
+                  </span>
+
+                  <!-- Order status badge when movement type is allocation -->
+                  <span
+                    *ngIf="isAllocation(selectedMovement) && getMovementOrderStatus(selectedMovement)"
+                    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[#fffbeb] text-[#b54708] border border-[#fed7aa]">
+                    <span class="h-1.5 w-1.5 rounded-full bg-[#f59e0b]"></span>
+                    {{ 'STOCK_MOVEMENT.DRAWER.ORDER_STATUS' | translate }} <strong class="font-bold">{{ getMovementOrderStatus(selectedMovement) | titlecase }}</strong>
+                  </span>
+
+                  <!-- Fulfillment status badge when movement type is sale -->
+                  <span
+                    *ngIf="isSale(selectedMovement) && getMovementFulfillmentStatus(selectedMovement)"
+                    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[#ecfdf3] text-[#027a48] border border-[#a6f4c5]">
+                    <span class="h-1.5 w-1.5 rounded-full bg-[#12b76a]"></span>
+                    {{ 'STOCK_MOVEMENT.DRAWER.FULFILLMENT' | translate }} <strong class="font-bold capitalize">{{ formatStatus(getMovementFulfillmentStatus(selectedMovement)) }}</strong>
+                  </span>
+                </div>
+              </div>
+
+              <div class="text-right">
+                <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.NET_QUANTITY' | translate }}</span>
+                <span class="text-base font-black" [ngClass]="selectedMovement.quantity > 0 ? 'text-[#039855]' : 'text-[#d92d20]'">
+                  {{ selectedMovement.quantity > 0 ? '+' : '' }}{{ selectedMovement.quantity | number:'1.3-3' }} {{ selectedMovement.uom_name }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Sales Order, Allocation & Transfer Details -->
+            <div
+              *ngIf="(isAllocation(selectedMovement) || isSale(selectedMovement) || isTransfer(selectedMovement)) && (getMetadataField(selectedMovement, 'sales_order_number') || getMetadataField(selectedMovement, 'sales_order_id') || getMetadataField(selectedMovement, 'order_line_id') || getTransferNumber(selectedMovement))"
+              class="pt-3 border-t border-[#eaecf0] space-y-2">
+
+              <!-- Transfer Number Row (when movement type is transfer in / transfer out) -->
+              <div
+                *ngIf="isTransfer(selectedMovement) && getTransferNumber(selectedMovement)"
+                class="flex items-center gap-2.5 bg-white px-3 py-2 rounded-lg border border-[#eaecf0]">
+                <div class="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#eff8ff] text-[#175cd3]">
+                  <i class="fa fa-truck text-[10px]"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <span class="text-[9px] font-bold uppercase tracking-wider text-[#98a2b3] block leading-tight">{{ 'STOCK_MOVEMENT.DRAWER.TRANSFER_NUMBER' | translate }}</span>
+                  <span class="font-mono text-[11px] font-bold text-[#101828] select-all truncate block mt-0.5">
+                    {{ getTransferNumber(selectedMovement) }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Sales Order # Row (primarily for Sale) -->
+              <div
+                *ngIf="getMetadataField(selectedMovement, 'sales_order_number')"
+                class="flex items-center gap-2.5 bg-white px-3 py-2 rounded-lg border border-[#eaecf0]">
+                <div class="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#f2f4f7] text-[#667085]">
+                  <i class="fa fa-hashtag text-[10px]"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <span class="text-[9px] font-bold uppercase tracking-wider text-[#98a2b3] block leading-tight">{{ 'STOCK_MOVEMENT.DRAWER.SALES_ORDER_NUM' | translate }}</span>
+                  <span class="font-mono text-[11px] font-bold text-[#101828] select-all truncate block mt-0.5">
+                    {{ getMetadataField(selectedMovement, 'sales_order_number') }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Sales Order ID Row -->
+              <div
+                *ngIf="getMetadataField(selectedMovement, 'sales_order_id')"
+                class="flex items-center gap-2.5 bg-white px-3 py-2 rounded-lg border border-[#eaecf0]">
+                <div class="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#f2f4f7] text-[#667085]">
+                  <i class="fa fa-file-text-o text-[10px]"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <span class="text-[9px] font-bold uppercase tracking-wider text-[#98a2b3] block leading-tight">{{ 'STOCK_MOVEMENT.DRAWER.SALES_ORDER_ID' | translate }}</span>
+                  <span class="font-mono text-[11px] font-semibold text-[#101828] select-all truncate block mt-0.5" [title]="getMetadataField(selectedMovement, 'sales_order_id')">
+                    {{ getMetadataField(selectedMovement, 'sales_order_id') }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Order Line ID Row -->
+              <div
+                *ngIf="getMetadataField(selectedMovement, 'order_line_id')"
+                class="flex items-center gap-2.5 bg-white px-3 py-2 rounded-lg border border-[#eaecf0]">
+                <div class="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#f2f4f7] text-[#667085]">
+                  <i class="fa fa-list-ol text-[10px]"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <span class="text-[9px] font-bold uppercase tracking-wider text-[#98a2b3] block leading-tight">{{ 'STOCK_MOVEMENT.DRAWER.ORDER_LINE_ID' | translate }}</span>
+                  <span class="font-mono text-[11px] font-semibold text-[#101828] select-all truncate block mt-0.5" [title]="getMetadataField(selectedMovement, 'order_line_id')">
+                    {{ getMetadataField(selectedMovement, 'order_line_id') }}
+                  </span>
+                </div>
+              </div>
+
+
+            </div>
+          </div>
+
+          <!-- Product Card -->
+          <div class="rounded-xl border border-[#e4e7ec] bg-white p-4 space-y-3 shadow-xs">
+            <!-- Header: Icon, Product Name, Category & Brand -->
+            <div class="flex items-start gap-3">
+              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--color-selectedobj)]/10 text-[var(--color-selectedobj)]">
+                <i class="fa fa-cube text-base"></i>
+              </div>
+              <div class="flex-1 min-w-0">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.PRODUCT_DETAILS' | translate }}</span>
+                <div class="text-base font-bold text-[#101828] leading-snug">
+                  {{ selectedMovement.product_name || getProductName(selectedMovement.product_id) }}
+                </div>
+                <!-- Category & Brand pills -->
+                <div *ngIf="productCache[selectedMovement.product_id]?.category_name || productCache[selectedMovement.product_id]?.brand_name" class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  <span *ngIf="productCache[selectedMovement.product_id]?.category_name" class="inline-flex items-center gap-1 rounded-md bg-[#f2f4f7] px-2 py-0.5 text-[11px] font-medium text-[#475467]">
+                    <i class="fa fa-folder-o text-[9px] text-[#98a2b3]"></i>
+                    {{ productCache[selectedMovement.product_id].category_name }}
+                  </span>
+                  <span *ngIf="productCache[selectedMovement.product_id]?.brand_name" class="inline-flex items-center gap-1 rounded-md bg-[#eff8ff] px-2 py-0.5 text-[11px] font-medium text-[#175cd3]">
+                    <i class="fa fa-bookmark-o text-[9px]"></i>
+                    {{ productCache[selectedMovement.product_id].brand_name }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Master Product SKU -->
+            <div *ngIf="selectedMovement.product_sku || getProductSku(selectedMovement.product_id)" class="flex items-center justify-between rounded-lg bg-[#f9fafb] px-3 py-2 border border-[#eaecf0] text-xs">
+              <span class="text-[#667085] font-medium">{{ 'STOCK_MOVEMENT.DRAWER.MASTER_SKU' | translate }}</span>
+              <span class="font-mono font-semibold text-[#101828] select-all">
+                {{ selectedMovement.product_sku || getProductSku(selectedMovement.product_id) }}
+              </span>
+            </div>
+
+            <!-- Variant Section (When movement has a variant) -->
+            <div *ngIf="selectedMovement.product_variant_id" class="rounded-lg border border-[var(--color-selectedobj)]/25 bg-[var(--color-selectedobj)]/[0.03] p-3 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--color-selectedobj)]">
+                  <i class="fa fa-tag text-[9px]"></i> {{ 'STOCK_MOVEMENT.DRAWER.SELECTED_VARIANT' | translate }}
+                </span>
+                <span *ngIf="selectedMovement.product_variant_sku || getVariantSku(selectedMovement.product_id, selectedMovement.product_variant_id)" class="font-mono text-[10px] font-semibold bg-white border border-[#eaecf0] text-[#344054] px-1.5 py-0.5 rounded whitespace-nowrap shadow-2xs">
+                  {{ 'STOCK_MOVEMENT.CATALOG.SKU_PREFIX' | translate }} {{ selectedMovement.product_variant_sku || getVariantSku(selectedMovement.product_id, selectedMovement.product_variant_id) }}
+                </span>
+              </div>
+              <div class="text-sm font-bold text-[#101828]">
+                {{ selectedMovement.product_variant_name || getVariantName(selectedMovement.product_id, selectedMovement.product_variant_id) }}
+              </div>
+            </div>
+
+            <!-- Standard Product without variants -->
+            <div *ngIf="!selectedMovement.product_variant_id" class="flex items-center justify-between rounded-lg bg-[#f9fafb] px-3 py-2 border border-[#eaecf0] text-xs">
+              <span class="text-[#667085] font-medium">{{ 'STOCK_MOVEMENT.DRAWER.VARIANT' | translate }}</span>
+              <span class="text-[#475467] font-semibold">{{ 'STOCK_MOVEMENT.DRAWER.STANDARD_NO_VARIANT' | translate }}</span>
+            </div>
+          </div>
+
+          <!-- Store Routing -->
+          <div class="rounded-xl border border-[#e4e7ec] p-4 bg-white space-y-3">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.ORIGIN_DESTINATION' | translate }}</span>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <!-- From Store & Location -->
+              <div class="rounded-lg bg-[#f9fafb] p-3 border border-[#eaecf0] space-y-2">
+                <div>
+                  <span class="text-[10px] font-bold uppercase text-[#667085] block">{{ 'STOCK_MOVEMENT.DRAWER.FROM_STORE' | translate }}</span>
+                  <span class="font-bold text-[#101828] text-sm">{{ selectedMovement.from_store_name || ('STOCK_MOVEMENT.DRAWER.NOT_AVAILABLE' | translate) }}</span>
+                </div>
+                <div class="pt-2 border-t border-[#eaecf0]">
+                  <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.STORAGE_LOCATION' | translate }}</span>
+                  <div *ngIf="selectedMovement.from_location_id">
+                    <div *ngIf="isLocationLoading(selectedMovement.from_location_id)" class="flex items-center gap-1.5 text-[#667085] mt-1">
+                      <i class="fa fa-circle-o-notch fa-spin text-[10px] text-[var(--color-selectedobj)]"></i>
+                      <span class="text-[11px]">{{ 'STOCK_MOVEMENT.DRAWER.LOADING_LOCATION' | translate }}</span>
+                    </div>
+                    <div *ngIf="!isLocationLoading(selectedMovement.from_location_id)" class="mt-1">
+                      <div class="font-semibold text-sm text-[#101828]">{{ getLocationName(selectedMovement.from_location_id) }}</div>
+                      <div *ngIf="getLocationCode(selectedMovement.from_location_id)" class="mt-1 flex items-center gap-1.5">
+                        <span class="text-[10px] text-[#98a2b3]">{{ 'STOCK_MOVEMENT.DRAWER.CODE' | translate }}</span>
+                        <span class="font-mono text-[11px] font-semibold bg-white border border-[#e4e7ec] text-[#344054] px-1.5 py-0.5 rounded">
+                          {{ getLocationCode(selectedMovement.from_location_id) }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <span *ngIf="!selectedMovement.from_location_id" class="text-[11px] text-[#98a2b3] italic mt-1 block">—</span>
+                </div>
+              </div>
+
+              <!-- To Store & Location -->
+              <div class="rounded-lg bg-[#f9fafb] p-3 border border-[#eaecf0] space-y-2">
+                <div>
+                  <span class="text-[10px] font-bold uppercase text-[#667085] block">{{ 'STOCK_MOVEMENT.DRAWER.TO_STORE' | translate }}</span>
+                  <span class="font-bold text-[#101828] text-sm">{{ selectedMovement.to_store_name || ('STOCK_MOVEMENT.DRAWER.NOT_AVAILABLE' | translate) }}</span>
+                </div>
+                <div class="pt-2 border-t border-[#eaecf0]">
+                  <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.STORAGE_LOCATION' | translate }}</span>
+                  <div *ngIf="selectedMovement.to_location_id">
+                    <div *ngIf="isLocationLoading(selectedMovement.to_location_id)" class="flex items-center gap-1.5 text-[#667085] mt-1">
+                      <i class="fa fa-circle-o-notch fa-spin text-[10px] text-[var(--color-selectedobj)]"></i>
+                      <span class="text-[11px]">{{ 'STOCK_MOVEMENT.DRAWER.LOADING_LOCATION' | translate }}</span>
+                    </div>
+                    <div *ngIf="!isLocationLoading(selectedMovement.to_location_id)" class="mt-1">
+                      <div class="font-semibold text-sm text-[#101828]">{{ getLocationName(selectedMovement.to_location_id) }}</div>
+                      <div *ngIf="getLocationCode(selectedMovement.to_location_id)" class="mt-1 flex items-center gap-1.5">
+                        <span class="text-[10px] text-[#98a2b3]">{{ 'STOCK_MOVEMENT.DRAWER.CODE' | translate }}</span>
+                        <span class="font-mono text-[11px] font-semibold bg-white border border-[#e4e7ec] text-[#344054] px-1.5 py-0.5 rounded">
+                          {{ getLocationCode(selectedMovement.to_location_id) }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <span *ngIf="!selectedMovement.to_location_id" class="text-[11px] text-[#98a2b3] italic mt-1 block">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Financial Valuation -->
+          <div class="rounded-xl border border-[#e4e7ec] p-4 bg-white space-y-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.COSTING_VALUATION' | translate }}</span>
+            <div class="grid grid-cols-2 gap-2 text-center">
+              <div class="rounded-lg bg-[#f9fafb] p-2.5 border border-[#eaecf0]">
+                <span class="text-[10px] font-bold uppercase text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.COST_PER_UNIT' | translate }}</span>
+                <span class="text-sm font-bold text-[#101828]">
+                  {{ formatCurrency(selectedMovement.cost_per_unit, undefined, 4) }}
+                </span>
+              </div>
+              <div class="rounded-lg bg-[var(--color-selectedobj)]/10 p-2.5 border border-[var(--color-selectedobj)]/20">
+                <span class="text-[10px] font-bold uppercase text-[var(--color-selectedobj)] block">{{ 'STOCK_MOVEMENT.DRAWER.TOTAL_VALUE' | translate }}</span>
+                <span class="text-sm font-bold text-[var(--color-selectedobj)]">
+                  {{ formatCurrency(selectedMovement.total_value) }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Traceability & References -->
+          <div class="rounded-xl border border-[#e4e7ec] p-4 bg-white space-y-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] block">{{ 'STOCK_MOVEMENT.DRAWER.TRACEABILITY_AUDIT' | translate }}</span>
+            <div class="space-y-1.5 text-xs">
+              <div class="flex justify-between border-b border-[#eaecf0] pb-1.5 items-center">
+                <span class="text-[#667085]">{{ 'STOCK_MOVEMENT.DRAWER.REF_DOC' | translate }}</span>
+                <div class="text-right">
+                  <span class="font-mono font-bold text-[#101828]">
+                    {{ selectedMovement.metadata?.['sales_order_number'] || selectedMovement.metadata?.['transfer_number'] || (selectedMovement.reference_id ? ('#' + selectedMovement.reference_id) : (getReferenceTypeLabel(selectedMovement.reference_type) || ('STOCK_MOVEMENT.DRAWER.MANUAL' | translate))) }}
+                  </span>
+                  <span *ngIf="selectedMovement.reference_type" class="block text-[10px] text-[#667085]">
+                    {{ getReferenceTypeLabel(selectedMovement.reference_type) }}
+                    <span *ngIf="selectedMovement.reference_id && (selectedMovement.metadata?.['sales_order_number'] || selectedMovement.metadata?.['transfer_number'])">(#{{ selectedMovement.reference_id }})</span>
+                  </span>
+                </div>
+              </div>
+              <div class="flex justify-between border-b border-[#eaecf0] pb-1">
+                <span class="text-[#667085]">{{ 'STOCK_MOVEMENT.DRAWER.BATCH_NUMBER' | translate }}</span>
+                <span class="font-mono text-[#101828]">{{ selectedMovement.batch_number || ('STOCK_MOVEMENT.DRAWER.NONE' | translate) }}</span>
+              </div>
+              <div class="flex justify-between border-b border-[#eaecf0] pb-1">
+                <span class="text-[#667085]">{{ 'STOCK_MOVEMENT.DRAWER.SERIAL_NUMBER' | translate }}</span>
+                <span class="font-mono text-[#101828]">{{ selectedMovement.serial_number || ('STOCK_MOVEMENT.DRAWER.NONE' | translate) }}</span>
+              </div>
+              <div class="flex justify-between border-b border-[#eaecf0] pb-1 items-center">
+                <span class="text-[#667085]">{{ 'STOCK_MOVEMENT.DRAWER.POSTED_BY' | translate }}</span>
+                <div>
+                  <div *ngIf="selectedMovement.posted_by">
+                    <span *ngIf="isUserLoading(selectedMovement.posted_by)" class="inline-flex items-center gap-1.5 text-xs text-[#667085]">
+                      <i class="fa fa-circle-o-notch fa-spin text-[10px] text-[var(--color-selectedobj)]"></i>
+                      <span>{{ 'STOCK_MOVEMENT.DRAWER.LOADING_USER' | translate }}</span>
+                    </span>
+                    <span *ngIf="!isUserLoading(selectedMovement.posted_by)" class="font-semibold text-[#101828]">
+                      {{ getPostedByName(selectedMovement.posted_by) }}
+                    </span>
+                  </div>
+                  <span *ngIf="!selectedMovement.posted_by" class="font-medium text-[#667085]">-</span>
+                </div>
+              </div>
+              <div class="flex justify-between pt-0.5">
+                <span class="text-[#667085]">{{ 'STOCK_MOVEMENT.DRAWER.TIMESTAMP' | translate }}</span>
+                <span class="font-medium text-[#101828]">{{ formatMovementDateTime(selectedMovement.movement_date) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Metadata & Context Details Card -->
+          <div *ngIf="selectedMovement.metadata && hasMetadata(selectedMovement.metadata) && selectedMovement.reference_type !== 'sales_order' && selectedMovement.reference_type !== 'transfer_request' && !isTransfer(selectedMovement) && selectedMovement.reference_type !== 'pos_transaction'" class="rounded-xl border border-[#e4e7ec] p-4 bg-white space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#98a2b3] flex items-center gap-1.5">
+                <i class="fa fa-info-circle text-[11px] text-[var(--color-selectedobj)]"></i>
+                <span *ngIf="selectedMovement.reference_type === 'sales_return'">{{ 'STOCK_MOVEMENT.DRAWER.SALES_RETURN_META' | translate }}</span>
+                <span *ngIf="selectedMovement.reference_type !== 'sales_return'">{{ 'STOCK_MOVEMENT.DRAWER.METADATA_DETAILS' | translate }}</span>
+              </span>
+
+              <!-- Status Pills -->
+              <span *ngIf="getMovementCondition(selectedMovement)" class="inline-flex items-center gap-1 rounded-full bg-[#eff8ff] px-2 py-0.5 text-[10px] font-semibold capitalize text-[#175cd3]">
+                {{ 'STOCK_MOVEMENT.DRAWER.CONDITION' | translate }} {{ getConditionLabel(getMovementCondition(selectedMovement)) }}
+              </span>
+            </div>
+
+            <!-- 4. Sales Return Details -->
+            <div *ngIf="selectedMovement.reference_type === 'sales_return'" class="space-y-2 text-xs">
+              <div *ngIf="getMovementCondition(selectedMovement)" class="flex justify-between items-center bg-[#f9fafb] p-2.5 rounded-lg border border-[#eaecf0]">
+                <span class="text-[#667085] font-medium">{{ 'STOCK_MOVEMENT.DRAWER.ITEM_CONDITION' | translate }}</span>
+                <span class="capitalize font-semibold text-[#101828]">{{ getConditionLabel(getMovementCondition(selectedMovement)) }}</span>
+              </div>
+            </div>
+
+            <!-- 5. Fallback for any other reference types -->
+            <div *ngIf="selectedMovement.reference_type !== 'sales_order' && selectedMovement.reference_type !== 'transfer_request' && selectedMovement.reference_type !== 'pos_transaction' && selectedMovement.reference_type !== 'sales_return'" class="space-y-1.5 text-xs">
+              <div *ngFor="let item of getMetadataEntries(selectedMovement.metadata)" class="flex justify-between items-center py-1 border-b border-[#f2f4f7] last:border-none">
+                <span class="text-[#667085] capitalize">{{ formatStatus(item.key) }}:</span>
+                <span class="font-mono font-semibold text-[#101828]">{{ item.value }}</span>
+              </div>
+            </div>
+          </div>
+
+
+        </div>
+
+        <!-- Drawer Footer -->
+        <div class="border-t border-[#eaecf0] bg-[#f9fafb] px-6 py-4 flex justify-end">
+          <button
+            type="button"
+            (click)="closeDetail()"
+            class="rounded-lg border border-[#e4e7ec] bg-white px-4 py-2 text-xs font-semibold text-[#344054] hover:bg-[#f9fafb] cursor-pointer">
+            {{ 'STOCK_MOVEMENT.DRAWER.CLOSE' | translate }}
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>

@@ -1,0 +1,34 @@
+<div class="modal-overlay" *ngIf="showModal" (click)="close.emit()">
+  <div
+    class="modal-content md:max-w-[500px] p-5 rounded-lg shadow-lg"
+    (click)="$event.stopPropagation()"
+  >
+   <div class="w-full flex justify-end ">
+      <i (click)="close.emit()"  class="fa fa-times-circle text-black text-2xl cursor-pointer"></i>
+   </div>
+   <div class="flex-box-col flex-grow gap-6">
+    <img src="./assets/images/question.svg" class="w-20 object-contain" />
+
+    <h3 *ngIf="title" class="text-primary text-base font-bold px-16 text-center">
+      {{ title }}
+    </h3>
+
+    <p *ngIf="message" class="text-primary text-base font-bold px-16 text-center">
+      {{ message }}
+    </p>
+
+    <div class="w-full flex-box-row-between px-10">
+      <button class="btn-primary" (click)="makeDraftOrder()">
+        <i class="fa fa-firstdraft text-xl"></i> {{ 'POS.CONFIRM_MODAL.DRAFT_ORDER' | translate }}
+      </button>
+      <button
+        class="btn-primary bg-red text-white text-nowrap"
+        (click)="emptyCart()"
+      >
+        <i class="fa fa-shopping-cart text-xl"></i> {{ 'POS.CONFIRM_MODAL.EMPTY_CART' | translate }}
+      </button>
+    </div>
+   </div>
+    
+  </div>
+</div>

@@ -157,6 +157,38 @@ func (uc *PosTerminalsUseCase) ListActivePOSTerminalsByStore(ctx context.Context
 	return utils.NewResponse(utils.CodeOK, "terminals fetched successfully", terminals)
 }
 
+// GetPOSTerminalsByCashier returns terminals in a store assigned to the cashier.
+func (uc *PosTerminalsUseCase) GetPOSTerminalsByCashier(ctx context.Context, storeID, cashierID int32) *repository.Response {
+	if uc.repo == nil {
+		return utils.NewResponse(utils.CodeError, "repository not set", nil)
+	}
+	cashier, err := uc.repo.GetCashierByID(ctx, cashierID)
+	if err != nil || cashier.StoreID != storeID {
+		return utils.NewResponse(utils.CodeNotFound, "cashier not found in store", nil)
+	}
+	terminals, err := uc.repo.ListPOSTerminalsByStore(ctx, storeID)
+	if err != nil {
+		return utils.NewResponse(utils.CodeError, err.Error(), nil)
+	}
+
+	assigned := make([]repository.PosTerminal, 0)
+	for _, terminal := range terminals {
+		var metadata struct {
+			AssignedCashierIDs []int32 `json:"assigned_cashier_ids"`
+		}
+		if len(terminal.Metadata) == 0 || json.Unmarshal(terminal.Metadata, &metadata) != nil {
+			continue
+		}
+		for _, id := range metadata.AssignedCashierIDs {
+			if id == cashierID {
+				assigned = append(assigned, terminal)
+				break
+			}
+		}
+	}
+	return utils.NewResponse(utils.CodeOK, "cashier terminals fetched successfully", assigned)
+}
+
 // UpdatePOSTerminalInput is the input for UpdatePOSTerminal.
 type UpdatePOSTerminalInput struct {
 	ID           int32
@@ -419,7 +451,7 @@ func (uc *PosTerminalsUseCase) IssuePOSTerminalSyncToken(ctx context.Context, po
 		return utils.NewResponse(utils.CodeError, err.Error(), nil)
 	}
 	return utils.NewResponse(utils.CodeOK, "sync token issued", map[string]string{
-		"sync_token": rawToken,
+		"sync_token":  rawToken,
 		"terminal_id": fmt.Sprintf("%d", terminalID),
 	})
 }

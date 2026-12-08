@@ -1,0 +1,8 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+}
+
+.sync-drawer-panel {
+  padding-block-end: calc(1rem + env(safe-area-inset-bottom, 0px));
+}

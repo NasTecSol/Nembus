@@ -14,8 +14,12 @@ const (
 	TableOITM = "OITM" // Item Master Data / Products
 	TableOBCD = "OBCD" // Bar Codes
 	TableITM1 = "ITM1" // Item Price Lists
+	TableITM9 = "ITM9" // Item UoM Prices per Price List
 	TableOPLN = "OPLN" // Price Lists
 	TableOITW = "OITW" // Item Warehouse Info / Inventory Stock
+	TableOIBQ = "OIBQ" // Bin Location Accumulators
+	TableNNM1 = "NNM1" // Document Numbering Series
+	TableOFPR = "OFPR" // Posting Periods
 	TableOCRD = "OCRD" // Business Partners (Customers / Suppliers)
 	TableCRD1 = "CRD1" // BP Addresses
 	TableORDR = "ORDR" // Sales Orders Header
@@ -303,80 +307,86 @@ ORDER BY FirmCode;
 
 const QueryProducts = `
 SELECT 
-    ItemCode,
-    ISNULL(ItemName, '') AS ItemName,
-    ISNULL(UserText, '') AS UserText,
-    ISNULL(ItmsGrpCod, 0) AS ItmsGrpCod,
-    ISNULL(FirmCode, 0) AS FirmCode,
-    ISNULL(InvntItem, 'Y') AS InvntItem,
-    ISNULL(SellItem, 'Y') AS SellItem,
-    ISNULL(PrchseItem, 'Y') AS PrchseItem,
-    ISNULL(validFor, 'Y') AS validFor,
-    ISNULL(CodeBars, '') AS CodeBars,
-    ISNULL(BuyUnitMsr, 'UNIT') AS BuyUnitMsr,
-    ISNULL(SalUnitMsr, 'UNIT') AS SalUnitMsr,
-    ISNULL(InvntryUom, 'UNIT') AS InvntryUom,
-    ISNULL(NumInSale, 1.0) AS NumInSale,
-    ISNULL(NumInBuy, 1.0) AS NumInBuy,
-    ISNULL(UgpEntry, -1) AS UgpEntry,
-    ISNULL(IUoMEntry, -1) AS IUoMEntry,
-    ISNULL(SUoMEntry, -1) AS SUoMEntry,
-    ISNULL(PUoMEntry, -1) AS PUoMEntry,
-    ISNULL(ManSerNum, 'N') AS ManSerNum,
-    ISNULL(ManBtchNum, 'N') AS ManBtchNum,
-    ISNULL(VatGourpSa, '') AS VatGourpSa,
-    ISNULL(AssetItem, 'N') AS AssetItem,
-    ISNULL(ItemType, 'I') AS ItemType,
-    ISNULL(AvgPrice, 0.0) AS AvgPrice
-FROM OITM
-ORDER BY ItemCode;
+    m.ItemCode,
+    ISNULL(m.ItemName, '') AS ItemName,
+    ISNULL(m.UserText, '') AS UserText,
+    ISNULL(m.ItmsGrpCod, 0) AS ItmsGrpCod,
+    ISNULL(m.FirmCode, 0) AS FirmCode,
+    ISNULL(m.InvntItem, 'Y') AS InvntItem,
+    ISNULL(m.SellItem, 'Y') AS SellItem,
+    ISNULL(m.PrchseItem, 'Y') AS PrchseItem,
+    ISNULL(m.validFor, 'Y') AS validFor,
+    ISNULL(m.CodeBars, '') AS CodeBars,
+    ISNULL(m.BuyUnitMsr, 'UNIT') AS BuyUnitMsr,
+    ISNULL(m.SalUnitMsr, 'UNIT') AS SalUnitMsr,
+    COALESCE(
+        NULLIF(LTRIM(RTRIM(bu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(iu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
+        'UNIT'
+    ) AS InvntryUom,
+    ISNULL(m.NumInSale, 1.0) AS NumInSale,
+    ISNULL(m.NumInBuy, 1.0) AS NumInBuy,
+    ISNULL(m.UgpEntry, -1) AS UgpEntry,
+    ISNULL(m.IUoMEntry, -1) AS IUoMEntry,
+    ISNULL(m.SUoMEntry, -1) AS SUoMEntry,
+    ISNULL(m.PUoMEntry, -1) AS PUoMEntry,
+    ISNULL(m.ManSerNum, 'N') AS ManSerNum,
+    ISNULL(m.ManBtchNum, 'N') AS ManBtchNum,
+    ISNULL(m.VatGourpSa, '') AS VatGourpSa,
+    ISNULL(m.AssetItem, 'N') AS AssetItem,
+    ISNULL(m.ItemType, 'I') AS ItemType,
+    ISNULL(m.AvgPrice, 0.0) AS AvgPrice
+FROM OITM m
+LEFT JOIN OUGP ug ON m.UgpEntry = ug.UgpEntry AND m.UgpEntry > 0
+LEFT JOIN OUOM bu ON ug.BaseUom = bu.UomEntry
+LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry AND m.IUoMEntry > 0
+ORDER BY m.ItemCode;
 `
 
 const QueryProductsDelta = `
 SELECT 
-    ItemCode,
-    ISNULL(ItemName, '') AS ItemName,
-    ISNULL(UserText, '') AS UserText,
-    ISNULL(ItmsGrpCod, 0) AS ItmsGrpCod,
-    ISNULL(FirmCode, 0) AS FirmCode,
-    ISNULL(InvntItem, 'Y') AS InvntItem,
-    ISNULL(SellItem, 'Y') AS SellItem,
-    ISNULL(PrchseItem, 'Y') AS PrchseItem,
-    ISNULL(validFor, 'Y') AS validFor,
-    ISNULL(CodeBars, '') AS CodeBars,
-    ISNULL(BuyUnitMsr, 'UNIT') AS BuyUnitMsr,
-    ISNULL(SalUnitMsr, 'UNIT') AS SalUnitMsr,
-    ISNULL(InvntryUom, 'UNIT') AS InvntryUom,
-    ISNULL(NumInSale, 1.0) AS NumInSale,
-    ISNULL(NumInBuy, 1.0) AS NumInBuy,
-    ISNULL(UgpEntry, -1) AS UgpEntry,
-    ISNULL(IUoMEntry, -1) AS IUoMEntry,
-    ISNULL(SUoMEntry, -1) AS SUoMEntry,
-    ISNULL(PUoMEntry, -1) AS PUoMEntry,
-    ISNULL(ManSerNum, 'N') AS ManSerNum,
-    ISNULL(ManBtchNum, 'N') AS ManBtchNum,
-    ISNULL(VatGourpSa, '') AS VatGourpSa,
-    ISNULL(AssetItem, 'N') AS AssetItem,
-    ISNULL(ItemType, 'I') AS ItemType,
-    ISNULL(AvgPrice, 0.0) AS AvgPrice
-FROM OITM
+    m.ItemCode,
+    ISNULL(m.ItemName, '') AS ItemName,
+    ISNULL(m.UserText, '') AS UserText,
+    ISNULL(m.ItmsGrpCod, 0) AS ItmsGrpCod,
+    ISNULL(m.FirmCode, 0) AS FirmCode,
+    ISNULL(m.InvntItem, 'Y') AS InvntItem,
+    ISNULL(m.SellItem, 'Y') AS SellItem,
+    ISNULL(m.PrchseItem, 'Y') AS PrchseItem,
+    ISNULL(m.validFor, 'Y') AS validFor,
+    ISNULL(m.CodeBars, '') AS CodeBars,
+    ISNULL(m.BuyUnitMsr, 'UNIT') AS BuyUnitMsr,
+    ISNULL(m.SalUnitMsr, 'UNIT') AS SalUnitMsr,
+    COALESCE(
+        NULLIF(LTRIM(RTRIM(bu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(iu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
+        'UNIT'
+    ) AS InvntryUom,
+    ISNULL(m.NumInSale, 1.0) AS NumInSale,
+    ISNULL(m.NumInBuy, 1.0) AS NumInBuy,
+    ISNULL(m.UgpEntry, -1) AS UgpEntry,
+    ISNULL(m.IUoMEntry, -1) AS IUoMEntry,
+    ISNULL(m.SUoMEntry, -1) AS SUoMEntry,
+    ISNULL(m.PUoMEntry, -1) AS PUoMEntry,
+    ISNULL(m.ManSerNum, 'N') AS ManSerNum,
+    ISNULL(m.ManBtchNum, 'N') AS ManBtchNum,
+    ISNULL(m.VatGourpSa, '') AS VatGourpSa,
+    ISNULL(m.AssetItem, 'N') AS AssetItem,
+    ISNULL(m.ItemType, 'I') AS ItemType,
+    ISNULL(m.AvgPrice, 0.0) AS AvgPrice
+FROM OITM m
+LEFT JOIN OUGP ug ON m.UgpEntry = ug.UgpEntry AND m.UgpEntry > 0
+LEFT JOIN OUOM bu ON ug.BaseUom = bu.UomEntry
+LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry AND m.IUoMEntry > 0
 WHERE (
-    UpdateDate >= CAST(@SinceDateTime AS DATETIME)
-    OR (UpdateDate = @SinceDate AND (
-        CASE WHEN ISNULL(UpdateTS, 0) > 0 AND ISNULL(UpdateTS, 0) < 10000
-             THEN ISNULL(UpdateTS, 0) * 100
-             ELSE ISNULL(UpdateTS, 235959)
-        END
-    ) >= @SinceTime)
-    OR CreateDate >= CAST(@SinceDateTime AS DATETIME)
-    OR (CreateDate = @SinceDate AND (
-        CASE WHEN ISNULL(CreateTS, 0) > 0 AND ISNULL(CreateTS, 0) < 10000
-             THEN ISNULL(CreateTS, 0) * 100
-             ELSE ISNULL(CreateTS, 235959)
-        END
-    ) >= @SinceTime)
+    m.UpdateDate > CAST(@SinceDate AS DATE)
+    OR (m.UpdateDate = CAST(@SinceDate AS DATE) AND ISNULL(m.UpdateTS, 0) >= @SinceTime)
+    OR m.CreateDate > CAST(@SinceDate AS DATE)
+    OR (m.CreateDate = CAST(@SinceDate AS DATE) AND ISNULL(m.CreateTS, 0) >= @SinceTime)
 )
-ORDER BY ItemCode;
+ORDER BY m.ItemCode;
 `
 
 const QueryProductBarcodes = `
@@ -385,9 +395,22 @@ SELECT
     b.BcdCode,
     b.ItemCode,
     ISNULL(b.UomEntry, -1) AS UomEntry,
-    ISNULL(u.UomCode, '') AS UomCode
+    COALESCE(
+        NULLIF(LTRIM(RTRIM(u.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(iu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
+        ''
+    ) AS UomCode,
+    CASE
+        WHEN LTRIM(RTRIM(ISNULL(b.BcdCode, ''))) <> ''
+         AND LTRIM(RTRIM(ISNULL(b.BcdCode, ''))) = LTRIM(RTRIM(ISNULL(m.CodeBars, '')))
+        THEN 'Y'
+        ELSE 'N'
+    END AS IsPrimary
 FROM OBCD b
 LEFT JOIN OUOM u ON b.UomEntry = u.UomEntry
+LEFT JOIN OITM m ON b.ItemCode = m.ItemCode
+LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry
 ORDER BY b.BcdEntry;
 `
 
@@ -397,30 +420,63 @@ SELECT
     b.BcdCode,
     b.ItemCode,
     ISNULL(b.UomEntry, -1) AS UomEntry,
-    ISNULL(u.UomCode, '') AS UomCode
+    COALESCE(
+        NULLIF(LTRIM(RTRIM(u.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(iu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
+        ''
+    ) AS UomCode,
+    CASE
+        WHEN LTRIM(RTRIM(ISNULL(b.BcdCode, ''))) <> ''
+         AND LTRIM(RTRIM(ISNULL(b.BcdCode, ''))) = LTRIM(RTRIM(ISNULL(m.CodeBars, '')))
+        THEN 'Y'
+        ELSE 'N'
+    END AS IsPrimary
 FROM OBCD b
 LEFT JOIN OUOM u ON b.UomEntry = u.UomEntry
 INNER JOIN OITM m ON b.ItemCode = m.ItemCode
+LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry
 WHERE (
-    m.UpdateDate >= CAST(@SinceDateTime AS DATETIME)
-    OR (m.UpdateDate = @SinceDate AND (
-        CASE WHEN ISNULL(m.UpdateTS, 0) > 0 AND ISNULL(m.UpdateTS, 0) < 10000
-             THEN ISNULL(m.UpdateTS, 0) * 100
-             ELSE ISNULL(m.UpdateTS, 235959)
-        END
-    ) >= @SinceTime)
-    OR m.CreateDate >= CAST(@SinceDateTime AS DATETIME)
-    OR (m.CreateDate = @SinceDate AND (
-        CASE WHEN ISNULL(m.CreateTS, 0) > 0 AND ISNULL(m.CreateTS, 0) < 10000
-             THEN ISNULL(m.CreateTS, 0) * 100
-             ELSE ISNULL(m.CreateTS, 235959)
-        END
-    ) >= @SinceTime)
+    m.UpdateDate > CAST(@SinceDate AS DATE)
+    OR (m.UpdateDate = CAST(@SinceDate AS DATE) AND ISNULL(m.UpdateTS, 0) >= @SinceTime)
+    OR m.CreateDate > CAST(@SinceDate AS DATE)
+    OR (m.CreateDate = CAST(@SinceDate AS DATE) AND ISNULL(m.CreateTS, 0) >= @SinceTime)
 )
 ORDER BY b.BcdEntry;
 `
 
+const QueryServerNow = `SELECT GETDATE();`
+const QueryServerNowOffset = `SELECT SYSDATETIMEOFFSET();`
+
 const QueryInventoryStock = `
+SELECT 
+    w.ItemCode,
+    w.WhsCode,
+    ISNULL(w.OnHand, 0.0) AS OnHand,
+    ISNULL(w.IsCommited, 0.0) AS IsCommited,
+    ISNULL(w.OnOrder, 0.0) AS OnOrder,
+    ISNULL(w.MinStock, 0.0) AS MinStock,
+    ISNULL(w.MaxStock, 0.0) AS MaxStock,
+    ISNULL(pb.BinAbs, CASE WHEN wh.BinActivat = 'Y' THEN ISNULL(wh.DftBinAbs, 0) ELSE 0 END) AS BinAbs,
+    ISNULL(pb.BinCode, CASE WHEN wh.BinActivat = 'Y' THEN ISNULL(db.BinCode, '') ELSE '' END) AS BinCode
+FROM OITW w WITH (NOLOCK)
+LEFT JOIN OWHS wh WITH (NOLOCK) ON wh.WhsCode = w.WhsCode
+LEFT JOIN OBIN db WITH (NOLOCK) ON wh.BinActivat = 'Y' AND db.AbsEntry = wh.DftBinAbs
+OUTER APPLY (
+    SELECT TOP 1 q.BinAbs, b.BinCode
+    FROM OIBQ q WITH (NOLOCK)
+    INNER JOIN OBIN b WITH (NOLOCK) ON b.AbsEntry = q.BinAbs
+    WHERE wh.BinActivat = 'Y'
+      AND q.ItemCode = w.ItemCode
+      AND q.WhsCode = w.WhsCode
+      AND ISNULL(q.OnHandQty, 0) > 0
+    ORDER BY CASE WHEN q.BinAbs = wh.DftBinAbs THEN 0 ELSE 1 END, q.OnHandQty DESC, q.BinAbs ASC
+) pb
+WHERE w.OnHand <> 0 OR w.IsCommited <> 0 OR w.OnOrder <> 0
+ORDER BY w.ItemCode, w.WhsCode;
+`
+
+const QueryInventoryStockFallback = `
 SELECT 
     ItemCode,
     WhsCode,
@@ -428,15 +484,31 @@ SELECT
     ISNULL(IsCommited, 0.0) AS IsCommited,
     ISNULL(OnOrder, 0.0) AS OnOrder,
     ISNULL(MinStock, 0.0) AS MinStock,
-    ISNULL(MaxStock, 0.0) AS MaxStock
-FROM OITW
+    ISNULL(MaxStock, 0.0) AS MaxStock,
+    0 AS BinAbs,
+    '' AS BinCode
+FROM OITW WITH (NOLOCK)
 WHERE OnHand <> 0 OR IsCommited <> 0 OR OnOrder <> 0
 ORDER BY ItemCode, WhsCode;
 `
 
+const QueryInventoryBinBalances = `
+SELECT
+    q.ItemCode,
+    q.WhsCode,
+    q.BinAbs,
+    ISNULL(b.BinCode, '') AS BinCode,
+    ISNULL(q.OnHandQty, 0.0) AS OnHandQty
+FROM OIBQ q WITH (NOLOCK)
+INNER JOIN OBIN b WITH (NOLOCK) ON b.AbsEntry = q.BinAbs
+WHERE ISNULL(q.OnHandQty, 0) <> 0
+ORDER BY q.ItemCode, q.WhsCode, q.OnHandQty DESC, q.BinAbs ASC;
+`
+
 // QueryInventoryStockDelta selects OITW rows whose stock balances or warehouse
 // min/max levels changed since @SinceDate/@SinceTime using indexed OITM and OINM
-// DocDate lookups joined back to OITW via UNION (including rows where OnHand = 0).
+// lookups joined back to OITW via UNION (including rows where OnHand = 0 and
+// backdated OINM postings created on or after @SinceDate).
 const QueryInventoryStockDelta = `
 ;WITH changed_keys AS (
     SELECT w.ItemCode, w.WhsCode
@@ -444,34 +516,23 @@ const QueryInventoryStockDelta = `
     INNER JOIN OITM m WITH (NOLOCK) ON m.ItemCode = w.ItemCode
     WHERE (w.OnHand <> 0 OR w.IsCommited <> 0 OR w.OnOrder <> 0 OR w.MinStock <> 0 OR w.MaxStock <> 0)
       AND (
-          m.UpdateDate >= CAST(@SinceDateTime AS DATETIME)
-          OR (m.UpdateDate = @SinceDate AND (
-              CASE WHEN ISNULL(m.UpdateTS, 0) > 0 AND ISNULL(m.UpdateTS, 0) < 10000
-                   THEN ISNULL(m.UpdateTS, 0) * 100
-                   ELSE ISNULL(m.UpdateTS, 235959)
-              END
-          ) >= @SinceTime)
-          OR m.CreateDate >= CAST(@SinceDateTime AS DATETIME)
-          OR (m.CreateDate = @SinceDate AND (
-              CASE WHEN ISNULL(m.CreateTS, 0) > 0 AND ISNULL(m.CreateTS, 0) < 10000
-                   THEN ISNULL(m.CreateTS, 0) * 100
-                   ELSE ISNULL(m.CreateTS, 235959)
-              END
-          ) >= @SinceTime)
+          m.UpdateDate > CAST(@SinceDate AS DATE)
+          OR (m.UpdateDate = CAST(@SinceDate AS DATE) AND ISNULL(m.UpdateTS, 0) >= @SinceTime)
+          OR m.CreateDate > CAST(@SinceDate AS DATE)
+          OR (m.CreateDate = CAST(@SinceDate AS DATE) AND ISNULL(m.CreateTS, 0) >= @SinceTime)
       )
     UNION
     SELECT DISTINCT l.ItemCode, l.Warehouse AS WhsCode
     FROM OINM l WITH (NOLOCK)
-    WHERE l.DocDate >= @SinceDate
-      AND (
+    WHERE (
           l.CreateDate >= CAST(@SinceDateTime AS DATETIME)
-          OR l.CreateDate IS NULL
           OR (l.CreateDate = @SinceDate AND (
               CASE WHEN l.DocTime IS NULL THEN 235959
                    WHEN l.DocTime < 10000 THEN l.DocTime * 100
                    ELSE l.DocTime
               END
           ) >= ((@SinceTime / 100) * 100))
+          OR (l.CreateDate IS NULL AND l.DocDate >= @SinceDate)
       )
 )
 SELECT
@@ -481,10 +542,24 @@ SELECT
     ISNULL(w.IsCommited, 0.0) AS IsCommited,
     ISNULL(w.OnOrder, 0.0) AS OnOrder,
     ISNULL(w.MinStock, 0.0) AS MinStock,
-    ISNULL(w.MaxStock, 0.0) AS MaxStock
+    ISNULL(w.MaxStock, 0.0) AS MaxStock,
+    ISNULL(pb.BinAbs, CASE WHEN wh.BinActivat = 'Y' THEN ISNULL(wh.DftBinAbs, 0) ELSE 0 END) AS BinAbs,
+    ISNULL(pb.BinCode, CASE WHEN wh.BinActivat = 'Y' THEN ISNULL(db.BinCode, '') ELSE '' END) AS BinCode
 FROM changed_keys ck
 INNER JOIN OITW w WITH (NOLOCK)
     ON w.ItemCode = ck.ItemCode AND w.WhsCode = ck.WhsCode
+LEFT JOIN OWHS wh WITH (NOLOCK) ON wh.WhsCode = w.WhsCode
+LEFT JOIN OBIN db WITH (NOLOCK) ON wh.BinActivat = 'Y' AND db.AbsEntry = wh.DftBinAbs
+OUTER APPLY (
+    SELECT TOP 1 q.BinAbs, b.BinCode
+    FROM OIBQ q WITH (NOLOCK)
+    INNER JOIN OBIN b WITH (NOLOCK) ON b.AbsEntry = q.BinAbs
+    WHERE wh.BinActivat = 'Y'
+      AND q.ItemCode = w.ItemCode
+      AND q.WhsCode = w.WhsCode
+      AND ISNULL(q.OnHandQty, 0) > 0
+    ORDER BY CASE WHEN q.BinAbs = wh.DftBinAbs THEN 0 ELSE 1 END, q.OnHandQty DESC, q.BinAbs ASC
+) pb
 ORDER BY w.ItemCode, w.WhsCode;
 `
 
@@ -498,7 +573,7 @@ const QueryInventoryStockDeltaFallback = `
     UNION
     SELECT DISTINCT l.ItemCode, l.Warehouse AS WhsCode
     FROM OINM l WITH (NOLOCK)
-    WHERE l.DocDate >= @SinceDate
+    WHERE l.CreateDate >= @SinceDate OR l.DocDate >= @SinceDate
 )
 SELECT
     w.ItemCode,
@@ -507,7 +582,9 @@ SELECT
     ISNULL(w.IsCommited, 0.0) AS IsCommited,
     ISNULL(w.OnOrder, 0.0) AS OnOrder,
     ISNULL(w.MinStock, 0.0) AS MinStock,
-    ISNULL(w.MaxStock, 0.0) AS MaxStock
+    ISNULL(w.MaxStock, 0.0) AS MaxStock,
+    0 AS BinAbs,
+    '' AS BinCode
 FROM changed_keys ck
 INNER JOIN OITW w WITH (NOLOCK)
     ON w.ItemCode = ck.ItemCode AND w.WhsCode = ck.WhsCode
@@ -702,9 +779,16 @@ SELECT
     ISNULL(i.Price, 0.0) AS Price,
     ISNULL(i.Currency, '') AS Currency,
     ISNULL(i.UomEntry, -1) AS UomEntry,
-    ISNULL(u.UomCode, '') AS UomCode
+    COALESCE(
+        NULLIF(LTRIM(RTRIM(u.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(iu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
+        ''
+    ) AS UomCode
 FROM ITM1 i
 LEFT JOIN OUOM u ON i.UomEntry = u.UomEntry
+LEFT JOIN OITM m ON i.ItemCode = m.ItemCode
+LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry
 WHERE i.Price > 0
 ORDER BY i.ItemCode, i.PriceList;
 `
@@ -716,25 +800,21 @@ SELECT
     ISNULL(i.Price, 0.0) AS Price,
     ISNULL(i.Currency, '') AS Currency,
     ISNULL(i.UomEntry, -1) AS UomEntry,
-    ISNULL(u.UomCode, '') AS UomCode
+    COALESCE(
+        NULLIF(LTRIM(RTRIM(u.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(iu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
+        ''
+    ) AS UomCode
 FROM ITM1 i
 LEFT JOIN OUOM u ON i.UomEntry = u.UomEntry
 INNER JOIN OITM m ON i.ItemCode = m.ItemCode
+LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry
 WHERE i.Price > 0 AND (
-    m.UpdateDate >= CAST(@SinceDateTime AS DATETIME)
-    OR (m.UpdateDate = @SinceDate AND (
-        CASE WHEN ISNULL(m.UpdateTS, 0) > 0 AND ISNULL(m.UpdateTS, 0) < 10000
-             THEN ISNULL(m.UpdateTS, 0) * 100
-             ELSE ISNULL(m.UpdateTS, 235959)
-        END
-    ) >= @SinceTime)
-    OR m.CreateDate >= CAST(@SinceDateTime AS DATETIME)
-    OR (m.CreateDate = @SinceDate AND (
-        CASE WHEN ISNULL(m.CreateTS, 0) > 0 AND ISNULL(m.CreateTS, 0) < 10000
-             THEN ISNULL(m.CreateTS, 0) * 100
-             ELSE ISNULL(m.CreateTS, 235959)
-        END
-    ) >= @SinceTime)
+    m.UpdateDate > CAST(@SinceDate AS DATE)
+    OR (m.UpdateDate = CAST(@SinceDate AS DATE) AND ISNULL(m.UpdateTS, 0) >= @SinceTime)
+    OR m.CreateDate > CAST(@SinceDate AS DATE)
+    OR (m.CreateDate = CAST(@SinceDate AS DATE) AND ISNULL(m.CreateTS, 0) >= @SinceTime)
 )
 ORDER BY i.ItemCode, i.PriceList;
 `
@@ -746,10 +826,81 @@ SELECT
     ISNULL(i.Price, 0.0) AS Price,
     ISNULL(i.Currency, '') AS Currency,
     -1 AS UomEntry,
-    '' AS UomCode
+    COALESCE(
+        NULLIF(LTRIM(RTRIM(bu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(iu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
+        ''
+    ) AS UomCode
 FROM ITM1 i
+LEFT JOIN OITM m ON i.ItemCode = m.ItemCode
+LEFT JOIN OUGP ug ON m.UgpEntry = ug.UgpEntry AND m.UgpEntry > 0
+LEFT JOIN OUOM bu ON ug.BaseUom = bu.UomEntry
+LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry AND m.IUoMEntry > 0
 WHERE i.Price > 0
 ORDER BY i.ItemCode, i.PriceList;
+`
+
+// QueryPriceListUoMItems extracts explicit manual per-UoM prices (Auto = 'N', including
+// explicit Price = 0 overrides) from ITM9. Auto = 'Y' rows are owned by Nembus derivation.
+const QueryPriceListUoMItems = `
+SELECT
+    i.ItemCode,
+    i.PriceList,
+    ISNULL(i.Price, 0.0) AS Price,
+    ISNULL(i.Currency, '') AS Currency,
+    ISNULL(i.UomEntry, -1) AS UomEntry,
+    COALESCE(
+        NULLIF(LTRIM(RTRIM(u.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(bu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(iu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
+        ''
+    ) AS UomCode,
+    ISNULL(i.Auto, 'N') AS Auto
+FROM ITM9 i
+LEFT JOIN OUOM u ON i.UomEntry = u.UomEntry
+LEFT JOIN OITM m ON i.ItemCode = m.ItemCode
+LEFT JOIN OUGP ug ON m.UgpEntry = ug.UgpEntry AND m.UgpEntry > 0
+LEFT JOIN OUOM bu ON ug.BaseUom = bu.UomEntry
+LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry AND m.IUoMEntry > 0
+WHERE ISNULL(i.Auto, 'N') = 'N'
+  AND ISNULL(i.Price, 0.0) >= 0
+ORDER BY i.ItemCode, i.PriceList, i.UomEntry;
+`
+
+// QueryPriceListUoMItemsDelta extracts explicit manual per-UoM prices (Auto = 'N') from ITM9
+// for items modified since @SinceDate/@SinceTime.
+const QueryPriceListUoMItemsDelta = `
+SELECT
+    i.ItemCode,
+    i.PriceList,
+    ISNULL(i.Price, 0.0) AS Price,
+    ISNULL(i.Currency, '') AS Currency,
+    ISNULL(i.UomEntry, -1) AS UomEntry,
+    COALESCE(
+        NULLIF(LTRIM(RTRIM(u.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(bu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(iu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
+        ''
+    ) AS UomCode,
+    ISNULL(i.Auto, 'N') AS Auto
+FROM ITM9 i
+LEFT JOIN OUOM u ON i.UomEntry = u.UomEntry
+INNER JOIN OITM m ON i.ItemCode = m.ItemCode
+LEFT JOIN OUGP ug ON m.UgpEntry = ug.UgpEntry AND m.UgpEntry > 0
+LEFT JOIN OUOM bu ON ug.BaseUom = bu.UomEntry
+LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry AND m.IUoMEntry > 0
+WHERE ISNULL(i.Auto, 'N') = 'N'
+  AND ISNULL(i.Price, 0.0) >= 0
+  AND (
+    m.UpdateDate > CAST(@SinceDate AS DATE)
+    OR (m.UpdateDate = CAST(@SinceDate AS DATE) AND ISNULL(m.UpdateTS, 0) >= @SinceTime)
+    OR m.CreateDate > CAST(@SinceDate AS DATE)
+    OR (m.CreateDate = CAST(@SinceDate AS DATE) AND ISNULL(m.CreateTS, 0) >= @SinceTime)
+  )
+ORDER BY i.ItemCode, i.PriceList, i.UomEntry;
 `
 
 const QueryBPAddresses = `

@@ -9,10 +9,15 @@
 bin/
 build/bin/
 dist/
+dist-cloud/
+!apps/pos-client/frontend/dist/
+apps/pos-client/frontend/dist/*
+!apps/pos-client/frontend/dist/.gitkeep
 
 # Environment Overrides & Local Files
 .env.local
 .env.*.local
+deploy/alloy/.env
 *.log
 startup.log
 startup_utf8.log
@@ -37,3 +42,18 @@ Thumbs.db
 .vscode/
 .idea/
 .cursor/
+
+# Mobile Binaries, Native Dependencies & Local SQLite Databases
+*.xcframework
+*.dSYM
+*.framework
+*.aar
+*.db
+apps/pos-mobile/ios/App/Pods/
+apps/pos-mobile/android/app/src/main/jniLibs/
+apps/pos-mobile/android/.gradle/
+apps/pos-mobile/android/build/
+apps/pos-mobile/android/app/build/
+apps/pos-mobile/ios/App/build/
+apps/pos-client/frontend/NPOS-Bofc/
+

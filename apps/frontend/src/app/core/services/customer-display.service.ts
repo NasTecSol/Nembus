@@ -1,0 +1,128 @@
+import { Injectable } from '@angular/core';
+import { Store } from '@ngxs/store';
+import { CartState } from '../store/cart/cart.state';
+import { CartStateModel } from '../store/cart/cart.model';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class CustomerDisplayService {
+  private channel = new BroadcastChannel('npos_customer_display');
+  private displayWindow: Window | null = null;
+  private isBroadcasting = false;
+
+  constructor(private store: Store) {
+    // Listen for requests from the customer display (e.g. on reload) to send the current cart state
+    this.channel.onmessage = (event) => {
+      if (event.data && event.data.type === 'REQUEST_CURRENT_CART') {
+        const currentCart = this.store.selectSnapshot(CartState.selectCart);
+        this.broadcastCart(currentCart);
+      }
+    };
+  }
+
+  /**
+   * Closes the customer-facing display window if it is open.
+   */
+  closeCustomerDisplay(): void {
+    if (this.displayWindow && !this.displayWindow.closed) {
+      this.displayWindow.close();
+      this.displayWindow = null;
+    }
+  }
+
+  /**
+   * Opens the customer-facing display in a new window/tab.
+   * If a secondary monitor is detected, automatically places it on that screen.
+   */
+  async openCustomerDisplay(): Promise<void> {
+    if (this.displayWindow && !this.displayWindow.closed) {
+      this.displayWindow.focus();
+      return;
+    }
+
+    let left = 100;
+    let top = 100;
+    let width = 1024;
+    let height = 768;
+
+    try {
+      // Check if Window Management API is supported and permission is granted
+      if ('getScreenDetails' in window) {
+        // @ts-ignore
+        const screenDetails = await window.getScreenDetails();
+        const secondary = screenDetails.screens.find((s: any) => !s.isPrimary);
+        if (secondary) {
+          left = secondary.availLeft;
+          top = secondary.availTop;
+          width = secondary.availWidth;
+          height = secondary.availHeight;
+          console.log(`🖥️ CustomerDisplay: Secondary screen detected! Opening at left=${left}, top=${top}`);
+        }
+      }
+    } catch (err) {
+      console.warn('⚠️ CustomerDisplay: Failed to query multi-screen details, using default bounds:', err);
+    }
+
+    // Opens the entrypoint index.html with a query parameter route indicating the target subroute.
+    // This allows Wails to load the file successfully (no 404) and Angular handles the routing client-side.
+    this.displayWindow = window.open(
+      '/index.html?route=customer-display',
+      'NPOS_CustomerDisplay',
+      `left=${left},top=${top},width=${width},height=${height},menubar=no,toolbar=no,location=no,status=no,resizable=yes`
+    );
+
+    if (!this.displayWindow) {
+      console.warn('⚠️ CustomerDisplay: Popup blocker blocked opening the customer display.');
+    } else {
+      console.log('✅ CustomerDisplay: Window successfully opened');
+      
+      // Instantly broadcast the current state so the freshly opened window has data
+      setTimeout(() => {
+        const currentCart = this.store.selectSnapshot(CartState.selectCart);
+        this.broadcastCart(currentCart);
+      }, 1000);
+    }
+  }
+
+  /**
+   * Subscribes to CartState changes and forwards them to the BroadcastChannel.
+   * This is safe to call multiple times; it will prevent duplicate subscriptions.
+   */
+  initBroadcasting(): void {
+    if (this.isBroadcasting) return;
+
+    this.isBroadcasting = true;
+    this.store.select(CartState.selectCart).subscribe((cart) => {
+      this.broadcastCart(cart);
+    });
+  }
+
+  /**
+   * Broadcasts that the order has been completed successfully.
+   * @param cart  The completed cart snapshot.
+   * @param qrDataUrl  Optional QR code data-URL to display on the customer screen.
+   */
+  broadcastOrderCompleted(cart: CartStateModel, qrDataUrl?: string | null): void {
+    try {
+      this.channel.postMessage({
+        type: 'ORDER_COMPLETED',
+        payload: cart,
+        qrDataUrl: qrDataUrl ?? null
+      });
+    } catch (e) {
+      console.error('CustomerDisplayService: Failed to broadcast order completed', e);
+    }
+  }
+
+  private broadcastCart(cart: CartStateModel): void {
+    try {
+      this.channel.postMessage({
+        type: 'CART_UPDATE',
+        payload: cart
+      });
+    } catch (e) {
+      console.error('CustomerDisplayService: Failed to broadcast cart update', e);
+    }
+  }
+}

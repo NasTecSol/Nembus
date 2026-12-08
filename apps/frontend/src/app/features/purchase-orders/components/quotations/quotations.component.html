@@ -1,0 +1,578 @@
+<section class="space-y-6 px-2 md:px-6 py-4">
+  <!-- Header Section -->
+  <div class="flex flex-col justify-between sm:flex-row sm:items-center">
+    <div>
+      <h2 class="text-2xl font-bold tracking-tight text-[var(--color-primary)]">
+        Quotations Management
+      </h2>
+      <p class="text-sm text-[var(--color-gray)] font-medium">
+        Request and manage vendor pricing quotes for procurement planning.
+      </p>
+    </div>
+    <div class="mt-4 flex gap-3 sm:mt-0" *ngIf="viewMode === 'list'">
+      <!-- Create RFQ Button -->
+      <button (click)="createNewRfq()"
+        class="flex items-center justify-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-all shadow-sm cursor-pointer border-0">
+        <span class="material-icons text-lg">add</span>
+        New Request (RFQ)
+      </button>
+    </div>
+  </div>
+
+  <!-- KPI Metrics Grid (Only in List View) -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6" *ngIf="viewMode === 'list'">
+    <!-- Total RFQs -->
+    <div class="bg-[var(--color-white-snow)] p-5 rounded-2xl border border-[var(--color-white-light)] shadow-sm flex flex-col justify-between h-[130px] transition-transform hover:-translate-y-0.5 duration-200">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center justify-center w-10 h-10 rounded-xl bg-slate-100">
+          <span class="material-icons text-xl text-[var(--color-primary)]">assignment</span>
+        </div>
+        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-[var(--color-gray)]">
+          Total Requests
+        </span>
+      </div>
+      <div class="mt-2">
+        <p class="text-xs font-semibold text-[var(--color-gray-border)] uppercase tracking-wider">Total RFQs</p>
+        <h3 class="text-2xl font-bold text-[var(--color-primary)] mt-1">{{ kpis.total }}</h3>
+      </div>
+    </div>
+
+    <!-- Active Requests -->
+    <div class="bg-[var(--color-white-snow)] p-5 rounded-2xl border border-[var(--color-white-light)] shadow-sm flex flex-col justify-between h-[130px] transition-transform hover:-translate-y-0.5 duration-200">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center justify-center w-10 h-10 rounded-xl bg-[var(--color-blue)]/10">
+          <span class="material-icons text-xl text-[var(--color-blue)]">campaign</span>
+        </div>
+        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-[var(--color-blue)]/10 text-[var(--color-blue)]">
+          Active Links
+        </span>
+      </div>
+      <div class="mt-2">
+        <p class="text-xs font-semibold text-[var(--color-gray-border)] uppercase tracking-wider">Active (Issued)</p>
+        <h3 class="text-2xl font-bold text-[var(--color-primary)] mt-1">{{ kpis.active }}</h3>
+      </div>
+    </div>
+
+    <!-- Awaiting Review -->
+    <div class="bg-[var(--color-white-snow)] p-5 rounded-2xl border border-[var(--color-white-light)] shadow-sm flex flex-col justify-between h-[130px] transition-transform hover:-translate-y-0.5 duration-200">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center justify-center w-10 h-10 rounded-xl bg-[var(--color-orange)]/10">
+          <span class="material-icons text-xl text-[var(--color-orange)]">pending_actions</span>
+        </div>
+        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-[var(--color-orange)]/10 text-[var(--color-orange)]">
+          Needs Action
+        </span>
+      </div>
+      <div class="mt-2">
+        <p class="text-xs font-semibold text-[var(--color-gray-border)] uppercase tracking-wider">Awaiting Review</p>
+        <h3 class="text-2xl font-bold text-[var(--color-primary)] mt-1">{{ kpis.awaitingReview }}</h3>
+      </div>
+    </div>
+
+    <!-- Conversion Rate -->
+    <div class="bg-[var(--color-white-snow)] p-5 rounded-2xl border border-[var(--color-white-light)] shadow-sm flex flex-col justify-between h-[130px] transition-transform hover:-translate-y-0.5 duration-200">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center justify-center w-10 h-10 rounded-xl bg-[var(--color-emerald)]/10">
+          <span class="material-icons text-xl text-[var(--color-emerald)]">grade</span>
+        </div>
+        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-[var(--color-emerald)]/10 text-[var(--color-emerald)]">
+          Approval Rate
+        </span>
+      </div>
+      <div class="mt-2">
+        <p class="text-xs font-semibold text-[var(--color-gray-border)] uppercase tracking-wider">Approved RFQs</p>
+        <h3 class="text-2xl font-bold text-[var(--color-primary)] mt-1">{{ kpis.conversionRate }}%</h3>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW 1: RFQ LIST VIEW -->
+  <div class="bg-[var(--color-white-snow)] rounded-2xl border border-[var(--color-white-light)] shadow-sm p-6 flex flex-col" *ngIf="viewMode === 'list'">
+    <!-- Table Toolbar & Filters -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+      <!-- Search Input -->
+      <div class="relative w-full md:w-80">
+        <span class="material-icons absolute left-3 top-2.5 text-lg text-[var(--color-gray-light)]">search</span>
+        <input type="text" [(ngModel)]="searchQuery" (ngModelChange)="onSearchChange()"
+          placeholder="Search RFQs or vendors..."
+          class="w-full pl-10 pr-4 py-2 border border-[var(--color-gray-light2)] rounded-lg text-sm bg-white focus:outline-none focus:border-[var(--color-selectedobj)] transition-colors" />
+      </div>
+
+      <!-- Status Filters Tabs -->
+      <div class="flex flex-wrap items-center gap-1.5 p-1 bg-[var(--color-gray-light3)] rounded-lg border border-[var(--color-gray-light2)]">
+        <button (click)="onStatusFilterChange('all')"
+          [class]="statusFilter === 'all' ? 'px-3 py-1.5 text-xs font-bold rounded-md bg-white text-[var(--color-primary)] shadow-sm transition-all border-0 cursor-pointer' : 'px-3 py-1.5 text-xs font-semibold rounded-md text-[var(--color-gray)] hover:text-[var(--color-primary)] border-0 transition-all cursor-pointer bg-transparent'">
+          All
+        </button>
+        <button (click)="onStatusFilterChange('Draft')"
+          [class]="statusFilter === 'Draft' ? 'px-3 py-1.5 text-xs font-bold rounded-md bg-white text-[var(--color-primary)] shadow-sm transition-all border-0 cursor-pointer' : 'px-3 py-1.5 text-xs font-semibold rounded-md text-[var(--color-gray)] hover:text-[var(--color-primary)] border-0 transition-all cursor-pointer bg-transparent'">
+          Draft
+        </button>
+        <button (click)="onStatusFilterChange('Issued')"
+          [class]="statusFilter === 'Issued' ? 'px-3 py-1.5 text-xs font-bold rounded-md bg-white text-[var(--color-primary)] shadow-sm transition-all border-0 cursor-pointer' : 'px-3 py-1.5 text-xs font-semibold rounded-md text-[var(--color-gray)] hover:text-[var(--color-primary)] border-0 transition-all cursor-pointer bg-transparent'">
+          Issued
+        </button>
+        <button (click)="onStatusFilterChange('Received')"
+          [class]="statusFilter === 'Received' ? 'px-3 py-1.5 text-xs font-bold rounded-md bg-white text-[var(--color-primary)] shadow-sm transition-all border-0 cursor-pointer' : 'px-3 py-1.5 text-xs font-semibold rounded-md text-[var(--color-gray)] hover:text-[var(--color-primary)] border-0 transition-all cursor-pointer bg-transparent'">
+          Received
+        </button>
+        <button (click)="onStatusFilterChange('Approved')"
+          [class]="statusFilter === 'Approved' ? 'px-3 py-1.5 text-xs font-bold rounded-md bg-white text-[var(--color-primary)] shadow-sm transition-all border-0 cursor-pointer' : 'px-3 py-1.5 text-xs font-semibold rounded-md text-[var(--color-gray)] hover:text-[var(--color-primary)] border-0 transition-all cursor-pointer bg-transparent'">
+          Approved
+        </button>
+        <button (click)="onStatusFilterChange('Rejected')"
+          [class]="statusFilter === 'Rejected' ? 'px-3 py-1.5 text-xs font-bold rounded-md bg-white text-[var(--color-primary)] shadow-sm transition-all border-0 cursor-pointer' : 'px-3 py-1.5 text-xs font-semibold rounded-md text-[var(--color-gray)] hover:text-[var(--color-primary)] border-0 transition-all cursor-pointer bg-transparent'">
+          Rejected
+        </button>
+      </div>
+    </div>
+
+    <!-- RFQs Data Grid -->
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse min-w-[700px]">
+        <thead>
+          <tr class="border-b border-[var(--color-gray-light2)] text-xs font-bold text-[var(--color-gray-border)] uppercase tracking-wider bg-slate-50/50">
+            <th class="py-3.5 px-4 rounded-l-lg">RFQ ID</th>
+            <th class="py-3.5 px-4">Vendor</th>
+            <th class="py-3.5 px-4">Items Summary</th>
+            <th class="py-3.5 px-4">Created Date</th>
+            <th class="py-3.5 px-4">Deadline</th>
+            <th class="py-3.5 px-4">Status</th>
+            <th class="py-3.5 px-4">Quote Total</th>
+            <th class="py-3.5 px-4 text-right rounded-r-lg">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          <tr *ngFor="let rfq of filteredRfqs" class="hover:bg-[var(--color-gray-light3)]/10 transition-colors group">
+            <!-- ID -->
+            <td class="py-4 px-4 font-bold text-sm text-[var(--color-primary)] font-mono">
+              {{ rfq.id }}
+            </td>
+            <!-- Vendor -->
+            <td class="py-4 px-4 text-sm font-semibold text-[var(--color-primary)]">
+              {{ rfq.vendorName }}
+            </td>
+            <!-- Items summary -->
+            <td class="py-4 px-4 text-sm text-[var(--color-gray)]">
+              <span class="block truncate max-w-[200px]" [title]="rfq.items.length + ' items'">
+                {{ rfq.items.length }} product(s): 
+                {{ rfq.items[0].productName }}<span *ngIf="rfq.items.length > 1">, ...</span>
+              </span>
+            </td>
+            <!-- Created -->
+            <td class="py-4 px-4 text-sm text-[var(--color-gray)] font-medium">
+              {{ rfq.dateCreated }}
+            </td>
+            <!-- Deadline -->
+            <td class="py-4 px-4 text-sm font-medium" 
+                [class.text-[var(--color-red)]]="rfq.status === 'Issued'"
+                [class.text-[var(--color-gray)]]="rfq.status !== 'Issued'">
+              {{ rfq.deadline }}
+            </td>
+            <!-- Status Badge -->
+            <td class="py-4 px-4">
+              <span class="inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-full"
+                [ngClass]="{
+                  'bg-slate-100 text-slate-700': rfq.status === 'Draft',
+                  'bg-[var(--color-blue)]/10 text-[var(--color-blue)]': rfq.status === 'Issued',
+                  'bg-[var(--color-orange)]/10 text-[var(--color-orange)]': rfq.status === 'Received',
+                  'bg-[var(--color-emerald)]/10 text-[var(--color-emerald)]': rfq.status === 'Approved',
+                  'bg-[var(--color-red)]/10 text-[var(--color-red)]': rfq.status === 'Rejected'
+                }">
+                <span class="w-1.5 h-1.5 rounded-full mr-1.5" 
+                  [ngClass]="{
+                    'bg-slate-500': rfq.status === 'Draft',
+                    'bg-[var(--color-blue)]': rfq.status === 'Issued',
+                    'bg-[var(--color-orange)]': rfq.status === 'Received',
+                    'bg-[var(--color-emerald)]': rfq.status === 'Approved',
+                    'bg-[var(--color-red)]': rfq.status === 'Rejected'
+                  }"></span>
+                {{ rfq.status }}
+              </span>
+            </td>
+            <!-- Price Quote -->
+            <td class="py-4 px-4 text-sm font-bold text-[var(--color-primary)]">
+              <span *ngIf="rfq.status === 'Received' || rfq.status === 'Approved' || rfq.status === 'Rejected'">
+                ${{ getSubmissionTotal(rfq) | number:'1.2-2' }}
+              </span>
+              <span *ngIf="rfq.status === 'Draft' || rfq.status === 'Issued'" class="text-[var(--color-gray-light)] font-normal italic">
+                Awaiting pricing
+              </span>
+            </td>
+            <!-- Actions -->
+            <td class="py-4 px-4 text-right">
+              <div class="flex items-center justify-end gap-2">
+                <!-- If Draft -->
+                <ng-container *ngIf="rfq.status === 'Draft'">
+                  <button (click)="issueRfq(rfq)" title="Issue RFQ (Publish URL)"
+                    class="p-1.5 hover:bg-[var(--color-blue)]/10 rounded text-[var(--color-blue)] hover:text-[var(--color-blue)] transition-colors border-0 bg-transparent cursor-pointer">
+                    <span class="material-icons text-lg">campaign</span>
+                  </button>
+                  <button (click)="deleteRfq(rfq)" title="Delete"
+                    class="p-1.5 hover:bg-[var(--color-red)]/10 rounded text-[var(--color-red)] hover:text-[var(--color-red)] transition-colors border-0 bg-transparent cursor-pointer">
+                    <span class="material-icons text-lg">delete</span>
+                  </button>
+                </ng-container>
+
+                <!-- If Issued -->
+                <ng-container *ngIf="rfq.status === 'Issued'">
+                  <button (click)="copyPublicLink(rfq)" title="Copy Public Link"
+                    class="p-1.5 hover:bg-[var(--color-selectedobj)]/10 rounded text-[var(--color-selectedobj)] transition-colors border-0 bg-transparent cursor-pointer">
+                    <span class="material-icons text-lg">content_copy</span>
+                  </button>
+                  <a [href]="getPublicLink(rfq)" target="_blank" title="View Vendor Portal"
+                    class="p-1.5 hover:bg-[var(--color-blue)]/10 rounded text-[var(--color-blue)] transition-colors inline-flex items-center justify-center border-0 bg-transparent">
+                    <span class="material-icons text-lg">open_in_new</span>
+                  </a>
+                </ng-container>
+
+                <!-- If Received (Awaiting action) -->
+                <ng-container *ngIf="rfq.status === 'Received'">
+                  <button (click)="openReview(rfq)" title="Review Quote Rates"
+                    class="flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded bg-[var(--color-orange)]/10 text-[var(--color-orange)] hover:bg-[var(--color-orange)]/20 border-0 transition-all cursor-pointer">
+                    <span class="material-icons text-sm">rate_review</span>
+                    Review
+                  </button>
+                </ng-container>
+
+                <!-- If Approved / Rejected -->
+                <ng-container *ngIf="rfq.status === 'Approved' || rfq.status === 'Rejected'">
+                  <button (click)="openReview(rfq)" title="View Submission"
+                    class="flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded bg-slate-100 text-[var(--color-primary)] hover:bg-slate-200 border-0 transition-all cursor-pointer">
+                    <span class="material-icons text-sm">visibility</span>
+                    Details
+                  </button>
+                </ng-container>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Empty State -->
+          <tr *ngIf="filteredRfqs.length === 0">
+            <td colspan="8" class="py-12 text-center">
+              <div class="flex flex-col items-center justify-center gap-3">
+                <span class="material-icons text-4xl text-[var(--color-gray-light)]">inventory_2</span>
+                <p class="text-sm font-semibold text-[var(--color-gray)]">No Quotation Requests Found</p>
+                <p class="text-xs text-[var(--color-gray-light)]">Try tweaking your search parameters or filters.</p>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- VIEW 2: CREATE NEW RFQ VIEW -->
+  <div class="bg-[var(--color-white-snow)] rounded-2xl border border-[var(--color-white-light)] shadow-sm p-6" *ngIf="viewMode === 'create'">
+    <div class="flex items-center justify-between border-b border-[var(--color-gray-light2)] pb-4 mb-6">
+      <div class="flex items-center gap-2">
+        <button (click)="cancelCreate()" class="p-1.5 hover:bg-slate-100 rounded-lg text-[var(--color-gray)] hover:text-black border-0 bg-transparent transition-colors cursor-pointer">
+          <span class="material-icons">arrow_back</span>
+        </button>
+        <div>
+          <h3 class="text-lg font-bold text-[var(--color-primary)]">Create Request for Quotation (RFQ)</h3>
+          <p class="text-xs text-[var(--color-gray)]">Prepare a request for pricing options to send to suppliers.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+      <!-- Vendor Selector -->
+      <div>
+        <label class="block text-xs font-bold uppercase tracking-wider text-[var(--color-gray)] mb-2">Vendor Name <span class="text-red-500">*</span></label>
+        <select [(ngModel)]="newRfq.vendorName"
+          class="w-full border border-[var(--color-gray-light2)] rounded-lg p-2.5 text-sm bg-white focus:outline-none focus:border-[var(--color-selectedobj)] transition-colors">
+          <option value="" disabled selected>-- Select Vendor --</option>
+          <option *ngFor="let vendor of vendorOptions" [value]="vendor">{{ vendor }}</option>
+        </select>
+      </div>
+
+      <!-- Deadline Date -->
+      <div>
+        <label class="block text-xs font-bold uppercase tracking-wider text-[var(--color-gray)] mb-2">Submission Deadline <span class="text-red-500">*</span></label>
+        <input type="date" [(ngModel)]="newRfq.deadline"
+          class="w-full border border-[var(--color-gray-light2)] rounded-lg p-2.5 text-sm bg-white focus:outline-none focus:border-[var(--color-selectedobj)] transition-colors" />
+      </div>
+    </div>
+
+    <!-- Items Details Table -->
+    <div class="mb-6">
+      <div class="flex items-center justify-between mb-3">
+        <label class="block text-xs font-bold uppercase tracking-wider text-[var(--color-gray)]">Items to Quote <span class="text-red-500">*</span></label>
+        <button (click)="addRfqItem()"
+          class="flex items-center gap-1.5 text-xs font-bold text-[var(--color-selectedobj)] hover:opacity-85 border-0 bg-transparent transition-opacity cursor-pointer">
+          <span class="material-icons text-base">add_circle_outline</span>
+          Add Item Line
+        </button>
+      </div>
+
+      <div class="overflow-x-auto border border-[var(--color-gray-light2)] rounded-xl bg-slate-50/50">
+        <table class="w-full text-left border-collapse min-w-[500px]">
+          <thead>
+            <tr class="border-b border-[var(--color-gray-light2)] text-xs font-bold text-[var(--color-gray-border)] uppercase tracking-wider bg-slate-100/40">
+              <th class="py-2.5 px-4 w-[50%]">Product / Item</th>
+              <th class="py-2.5 px-4 w-[25%]">SKU / Code</th>
+              <th class="py-2.5 px-4 w-[15%] text-center">Qty Requested</th>
+              <th class="py-2.5 px-4 text-center w-[10%]">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100 bg-white">
+            <tr *ngFor="let item of newRfq.items; let i = index">
+              <!-- Product Select -->
+              <td class="py-3 px-4">
+                <select [(ngModel)]="item.sku" (ngModelChange)="onItemSelect(i, item.sku)"
+                  class="w-full border border-[var(--color-gray-light2)] rounded-lg p-2 text-sm bg-white focus:outline-none focus:border-[var(--color-selectedobj)] transition-colors">
+                  <option value="" disabled selected>-- Select Product --</option>
+                  <option *ngFor="let prod of availableProducts" [value]="prod.sku">{{ prod.name }}</option>
+                </select>
+              </td>
+              <!-- SKU -->
+              <td class="py-3 px-4">
+                <span class="text-sm font-mono text-[var(--color-gray)] font-medium">
+                  {{ item.sku ? item.sku : '---' }}
+                </span>
+              </td>
+              <!-- Qty -->
+              <td class="py-3 px-4">
+                <input type="number" min="1" [(ngModel)]="item.qty"
+                  class="w-full border border-[var(--color-gray-light2)] rounded-lg p-1.5 text-sm bg-white text-center focus:outline-none focus:border-[var(--color-selectedobj)] transition-colors" />
+              </td>
+              <!-- Action -->
+              <td class="py-3 px-4 text-center">
+                <button (click)="removeRfqItem(i)"
+                  class="p-1 hover:bg-[var(--color-red)]/10 text-[var(--color-red)] border-0 bg-transparent rounded transition-colors cursor-pointer">
+                  <span class="material-icons text-base">delete</span>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Internal Notes -->
+    <div class="mb-6">
+      <label class="block text-xs font-bold uppercase tracking-wider text-[var(--color-gray)] mb-2">Internal Notes (Optional)</label>
+      <textarea rows="3" [(ngModel)]="newRfq.internalNotes" placeholder="Write any internal descriptions, project details, or specifications..."
+        class="w-full border border-[var(--color-gray-light2)] rounded-lg p-2.5 text-sm bg-white focus:outline-none focus:border-[var(--color-selectedobj)] transition-colors"></textarea>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="flex justify-end gap-3 border-t border-[var(--color-gray-light2)] pt-6">
+      <button (click)="cancelCreate()"
+        class="px-5 py-2 rounded-lg border border-[var(--color-gray-light2)] bg-white text-sm font-bold text-[var(--color-gray)] hover:bg-slate-50 transition-colors shadow-sm cursor-pointer">
+        Cancel
+      </button>
+      <button (click)="saveNewRfq(false)"
+        class="px-5 py-2 rounded-lg border border-[var(--color-gray-light2)] bg-[var(--color-white-snow)] text-sm font-bold text-[var(--color-primary)] hover:bg-[var(--color-gray-light3)]/40 transition-colors shadow-sm cursor-pointer">
+        Save as Draft
+      </button>
+      <button (click)="saveNewRfq(true)"
+        class="px-5 py-2 rounded-lg bg-[var(--color-selectedobj)] text-sm font-bold text-white hover:opacity-90 border-0 transition-all shadow-sm cursor-pointer">
+        Save & Issue RFQ
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- REVIEW SUBMISSION DIALOG MODAL -->
+<div class="fixed inset-0 z-50 overflow-y-auto" *ngIf="isReviewModalOpen && selectedRfqForReview">
+  <!-- Backdrop -->
+  <div class="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity" (click)="closeReviewModal()"></div>
+
+  <!-- Modal Content Container -->
+  <div class="flex min-h-full items-center justify-center p-4">
+    <div class="relative w-full max-w-3xl rounded-2xl bg-white shadow-xl border border-[var(--color-white-light)] p-6 transition-all transform animate-in zoom-in-95 duration-200">
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between border-b border-[var(--color-gray-light2)] pb-4 mb-5">
+        <div>
+          <span class="text-xs font-mono text-[var(--color-gray-light)] uppercase tracking-wider font-bold">RFQ Review Detail</span>
+          <h3 class="text-lg font-bold text-[var(--color-primary)] flex items-center gap-2 mt-0.5">
+            {{ selectedRfqForReview.id }}
+            <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold rounded-full"
+              [ngClass]="{
+                'bg-slate-100 text-slate-700': selectedRfqForReview.status === 'Draft',
+                'bg-[var(--color-blue)]/10 text-[var(--color-blue)]': selectedRfqForReview.status === 'Issued',
+                'bg-[var(--color-orange)]/10 text-[var(--color-orange)]': selectedRfqForReview.status === 'Received',
+                'bg-[var(--color-emerald)]/10 text-[var(--color-emerald)]': selectedRfqForReview.status === 'Approved',
+                'bg-[var(--color-red)]/10 text-[var(--color-red)]': selectedRfqForReview.status === 'Rejected'
+              }">
+              {{ selectedRfqForReview.status }}
+            </span>
+          </h3>
+        </div>
+        <button (click)="closeReviewModal()" class="p-1 hover:bg-slate-100 rounded-full text-gray-400 hover:text-black border-0 bg-transparent transition-colors cursor-pointer">
+          <span class="material-icons">close</span>
+        </button>
+      </div>
+
+      <!-- RFQ Meta Data Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-slate-50 border border-[var(--color-gray-light2)] mb-5 text-sm">
+        <div>
+          <span class="block text-xs font-bold text-[var(--color-gray-light)] uppercase tracking-wider">Vendor Requested</span>
+          <span class="font-bold text-[var(--color-primary)]">{{ selectedRfqForReview.vendorName }}</span>
+        </div>
+        <div>
+          <span class="block text-xs font-bold text-[var(--color-gray-light)] uppercase tracking-wider">Issue Date</span>
+          <span class="font-semibold text-[var(--color-gray)]">{{ selectedRfqForReview.dateCreated }}</span>
+        </div>
+        <div>
+          <span class="block text-xs font-bold text-[var(--color-gray-light)] uppercase tracking-wider">Deadline Date</span>
+          <span class="font-semibold text-[var(--color-gray)]">{{ selectedRfqForReview.deadline }}</span>
+        </div>
+      </div>
+
+      <!-- Vendor Submission Details (If received or approved or rejected) -->
+      <div class="mb-5 border border-amber-200/50 bg-amber-50/20 rounded-xl p-4" 
+           *ngIf="selectedRfqForReview.vendorSubmission">
+        <h4 class="text-sm font-bold text-[var(--color-primary)] flex items-center gap-1.5 border-b border-amber-200/40 pb-2 mb-3">
+          <span class="material-icons text-base text-[var(--color-orange)]">business</span>
+          Vendor Quote Details
+        </h4>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs mb-3">
+          <div>
+            <span class="block text-[var(--color-gray-light)] font-bold uppercase tracking-wider">Contact Person</span>
+            <span class="font-semibold text-[var(--color-primary)]">{{ selectedRfqForReview.vendorSubmission.contactName }}</span>
+          </div>
+          <div>
+            <span class="block text-[var(--color-gray-light)] font-bold uppercase tracking-wider">Contact Phone / Email</span>
+            <span class="font-semibold text-[var(--color-primary)]">
+              {{ selectedRfqForReview.vendorSubmission.contactPhone }} / {{ selectedRfqForReview.vendorSubmission.contactEmail }}
+            </span>
+          </div>
+          <div>
+            <span class="block text-[var(--color-gray-light)] font-bold uppercase tracking-wider">Est. Delivery Date</span>
+            <span class="font-bold text-[var(--color-emerald)]">{{ selectedRfqForReview.vendorSubmission.deliveryDate }}</span>
+          </div>
+        </div>
+        <div class="text-xs">
+          <span class="block text-[var(--color-gray-light)] font-bold uppercase tracking-wider">Vendor Remarks & Terms</span>
+          <p class="text-[var(--color-gray)] bg-white border border-amber-100 p-2.5 rounded mt-1 leading-relaxed">
+            {{ selectedRfqForReview.vendorSubmission.remarks || 'No remarks provided.' }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Itemized Table with Pricing -->
+      <div class="mb-5">
+        <h4 class="text-sm font-bold text-[var(--color-primary)] mb-3">Requested Items & Prices</h4>
+        <div class="overflow-x-auto border border-[var(--color-gray-light2)] rounded-xl">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-[var(--color-gray-light2)] text-xs font-bold text-[var(--color-gray-border)] uppercase tracking-wider bg-slate-100/50">
+                <th class="py-2.5 px-4 w-[50%]">Product Details</th>
+                <th class="py-2.5 px-4 w-[15%] text-center">Qty</th>
+                <th class="py-2.5 px-4 w-[15%] text-right">Unit Price</th>
+                <th class="py-2.5 px-4 w-[20%] text-right">Total Price</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 bg-white">
+              <tr *ngFor="let item of selectedRfqForReview.items">
+                <td class="py-3.5 px-4">
+                  <div class="font-bold text-[var(--color-primary)]">{{ item.productName }}</div>
+                  <div class="text-xs text-[var(--color-gray-light)] font-mono mt-0.5">SKU: {{ item.sku }}</div>
+                </td>
+                <td class="py-3.5 px-4 text-center font-semibold text-[var(--color-primary)]">
+                  {{ item.qty }}
+                </td>
+                <!-- Unit Price (Mocked or Vendor Submitted) -->
+                <td class="py-3.5 px-4 text-right">
+                  <span *ngIf="selectedRfqForReview.vendorSubmission" class="font-semibold text-[var(--color-primary)]">
+                    ${{ item.unitPrice | number:'1.2-2' }}
+                  </span>
+                  <span *ngIf="!selectedRfqForReview.vendorSubmission" class="text-[var(--color-gray-light)] italic text-xs">
+                    Pending
+                  </span>
+                </td>
+                <!-- Total Price -->
+                <td class="py-3.5 px-4 text-right font-bold text-[var(--color-primary)]">
+                  <span *ngIf="selectedRfqForReview.vendorSubmission">
+                    ${{ (item.unitPrice || 0) * item.qty | number:'1.2-2' }}
+                  </span>
+                  <span *ngIf="!selectedRfqForReview.vendorSubmission" class="text-[var(--color-gray-light)] italic text-xs">
+                    Pending
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Pricing Summary Sheet (Only if vendor pricing is received/approved) -->
+      <div class="flex justify-end mb-6" *ngIf="selectedRfqForReview.vendorSubmission">
+        <div class="w-full sm:w-72 bg-slate-50 border border-[var(--color-gray-light2)] rounded-xl p-4 text-sm space-y-2">
+          <div class="flex justify-between">
+            <span class="text-[var(--color-gray)] font-medium">Subtotal:</span>
+            <span class="font-bold text-[var(--color-primary)]">${{ getSubmissionSubtotal(selectedRfqForReview) | number:'1.2-2' }}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-[var(--color-gray)] font-medium">Estimated Taxes (8%):</span>
+            <span class="font-bold text-[var(--color-primary)]">${{ getSubmissionTax(selectedRfqForReview) | number:'1.2-2' }}</span>
+          </div>
+          <div class="flex justify-between border-t border-[var(--color-gray-light2)] pt-2 font-bold text-base">
+            <span class="text-[var(--color-primary)]">Grand Total:</span>
+            <span class="text-[var(--color-selectedobj)]">${{ getSubmissionTotal(selectedRfqForReview) | number:'1.2-2' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Internal Notes display -->
+      <div class="text-xs text-[var(--color-gray)] bg-slate-50 p-3 rounded-lg border border-[var(--color-gray-light2)]/60 mb-6" *ngIf="selectedRfqForReview.internalNotes">
+        <strong class="text-[var(--color-primary)]">Internal Notes:</strong> {{ selectedRfqForReview.internalNotes }}
+      </div>
+
+      <!-- Rejection Info Box (If Rejected) -->
+      <div class="p-4 rounded-xl border border-[var(--color-red)]/20 bg-[var(--color-red)]/5 mb-6 flex gap-3 items-start text-sm" 
+           *ngIf="selectedRfqForReview.status === 'Rejected' && selectedRfqForReview.rejectionReason">
+        <span class="material-icons text-[var(--color-red)]">info</span>
+        <div>
+          <strong class="block text-[var(--color-primary)]">Reason for Rejection:</strong>
+          <span class="text-[var(--color-gray)] leading-relaxed block mt-1">{{ selectedRfqForReview.rejectionReason }}</span>
+        </div>
+      </div>
+
+      <!-- Rejection Text Area (Interactive trigger) -->
+      <div class="mb-5 p-4 bg-slate-50 border border-slate-200 rounded-xl" *ngIf="showRejectionInput">
+        <label class="block text-xs font-bold uppercase tracking-wider text-[var(--color-gray)] mb-2">Rejection Reason / Notes <span class="text-red-500">*</span></label>
+        <textarea [(ngModel)]="rejectionReason" rows="2" placeholder="Specify why this quote was rejected..."
+          class="w-full border border-[var(--color-gray-light2)] rounded-lg p-2.5 text-sm bg-white focus:outline-none focus:border-[var(--color-red)] transition-colors"></textarea>
+      </div>
+
+      <!-- Modal Actions -->
+      <div class="flex justify-end gap-3 border-t border-[var(--color-gray-light2)] pt-5">
+        <button (click)="closeReviewModal()"
+          class="px-4 py-2 rounded-lg border border-[var(--color-gray-light2)] bg-white text-sm font-bold text-[var(--color-gray)] hover:bg-slate-50 transition-colors shadow-sm cursor-pointer">
+          Close
+        </button>
+
+        <!-- Status Action Buttons for Received RFQs -->
+        <ng-container *ngIf="selectedRfqForReview.status === 'Received'">
+          <!-- If not showing rejection input yet -->
+          <ng-container *ngIf="!showRejectionInput">
+            <button (click)="rejectQuotation(selectedRfqForReview)"
+              class="px-4 py-2 rounded-lg bg-[var(--color-red)] text-sm font-bold text-white hover:opacity-90 border-0 transition-opacity shadow-sm cursor-pointer">
+              Reject Quotation
+            </button>
+            <button (click)="approveQuotation(selectedRfqForReview)"
+              class="px-4 py-2 rounded-lg bg-[var(--color-emerald)] text-sm font-bold text-white hover:opacity-90 border-0 transition-opacity shadow-sm cursor-pointer">
+              Approve & Create PO
+            </button>
+          </ng-container>
+
+          <!-- If showing rejection input -->
+          <ng-container *ngIf="showRejectionInput">
+            <button (click)="showRejectionInput = false; rejectionReason = ''"
+              class="px-4 py-2 rounded-lg border border-slate-200 bg-white text-sm font-bold text-[var(--color-gray)] hover:bg-slate-100 transition-colors shadow-sm cursor-pointer">
+              Cancel Rejection
+            </button>
+            <button (click)="rejectQuotation(selectedRfqForReview)"
+              class="px-4 py-2 rounded-lg bg-[var(--color-red)] text-sm font-bold text-white hover:opacity-90 border-0 transition-opacity shadow-sm cursor-pointer">
+              Confirm Rejection
+            </button>
+          </ng-container>
+        </ng-container>
+      </div>
+    </div>
+  </div>
+</div>

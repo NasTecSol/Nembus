@@ -167,6 +167,16 @@ func (s *SQLiteStore) initSchema() error {
 		records_synced INTEGER DEFAULT 0
 	);
 
+	CREATE TABLE IF NOT EXISTS upstream_retries (
+		retry_key TEXT PRIMARY KEY,
+		attempts INTEGER NOT NULL DEFAULT 0,
+		permanent_attempts INTEGER NOT NULL DEFAULT 0,
+		next_retry TEXT NOT NULL,
+		quarantined INTEGER NOT NULL DEFAULT 0,
+		last_error TEXT,
+		updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
+
 	CREATE TABLE IF NOT EXISTS downstream_watermarks (
 		domain TEXT PRIMARY KEY,
 		last_sync_time TEXT NOT NULL,
@@ -531,18 +541,77 @@ func (s *SQLiteStore) RecordUpstreamDispatch(ctx context.Context, txNum string, 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	query := `
-	INSERT INTO upstream_dispatches (transaction_number, transaction_date, amount, sap_doc_entry, sap_doc_num, status, error_message, created_at)
-	VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-	ON CONFLICT(transaction_number) DO UPDATE SET
-		sap_doc_entry = excluded.sap_doc_entry,
-		sap_doc_num = excluded.sap_doc_num,
-		status = excluded.status,
-		error_message = excluded.error_message,
-		created_at = CURRENT_TIMESTAMP;
-	`
-	_, err := s.db.ExecContext(ctx, query, txNum, txDate, amount, docEntry, docNum, status, errMsg)
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE upstream_dispatches
+		SET transaction_date = ?,
+		    amount = ?,
+		    sap_doc_entry = ?,
+		    sap_doc_num = ?,
+		    status = ?,
+		    error_message = ?,
+		    created_at = CURRENT_TIMESTAMP
+		WHERE transaction_number = ?;
+	`, txDate, amount, docEntry, docNum, status, errMsg, txNum)
+	if err != nil {
+		return err
+	}
+	if rows, rErr := res.RowsAffected(); rErr == nil && rows > 0 {
+		return nil
+	}
+
+	_, err = s.db.ExecContext(ctx, `
+		INSERT INTO upstream_dispatches (transaction_number, transaction_date, amount, sap_doc_entry, sap_doc_num, status, error_message, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP);
+	`, txNum, txDate, amount, docEntry, docNum, status, errMsg)
 	return err
+}
+
+// GetPostedSAPDocEntryByTransactionNumber looks up the SAP DocEntry and DocNum
+// recorded in local SQLite for an already-posted POS transaction. This acts as
+// a local fallback for linked sales returns if Cloud metadata write-back lagged.
+func (s *SQLiteStore) GetPostedSAPDocEntryByTransactionNumber(ctx context.Context, txNum string) (int, int, error) {
+	if s == nil || s.db == nil || txNum == "" {
+		return 0, 0, nil
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var docEntry, docNum sql.NullInt64
+	err := s.db.QueryRowContext(ctx, `
+		SELECT sap_doc_entry, sap_doc_num
+		FROM upstream_dispatches
+		WHERE transaction_number = ? AND status = 'posted' AND sap_doc_entry > 0
+		ORDER BY id DESC
+		LIMIT 1;
+	`, txNum).Scan(&docEntry, &docNum)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return 0, 0, nil
+		}
+		return 0, 0, err
+	}
+	return int(docEntry.Int64), int(docNum.Int64), nil
+}
+
+func (s *SQLiteStore) GetUpstreamDispatchStatusMap(ctx context.Context) (map[string]string, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	rows, err := s.db.QueryContext(ctx, `SELECT transaction_number, status FROM upstream_dispatches;`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	res := make(map[string]string)
+	for rows.Next() {
+		var txNum, status string
+		if err := rows.Scan(&txNum, &status); err != nil {
+			return nil, err
+		}
+		res[txNum] = status
+	}
+	return res, rows.Err()
 }
 
 func (s *SQLiteStore) GetUpstreamDispatches(ctx context.Context, limit int) ([]UpstreamDispatch, error) {
@@ -663,6 +732,53 @@ func (s *SQLiteStore) GetLastCompletedFullMigrationEndTime(ctx context.Context, 
 	return &t, nil
 }
 
+// GetLatestCompletedFullRun returns the most recent completed (or partial_success)
+// full migration run, used as the reconciliation baseline so partial/selective runs
+// do not overwrite counts for unselected domains.
+func (s *SQLiteStore) GetLatestCompletedFullRun(ctx context.Context) (*MigrationRun, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	query := `
+	SELECT id, organization_id, mode, status, total_domains, completed_steps, total_records, processed_count, failed_count, started_at, finished_at, error_message
+	FROM migration_runs
+	WHERE mode = ?
+	  AND status IN (?, ?)
+	ORDER BY COALESCE(finished_at, started_at) DESC, rowid DESC
+	LIMIT 1;
+	`
+	var run MigrationRun
+	var mode, status string
+	var finishedAt sql.NullTime
+	var errMsg sql.NullString
+	err := s.db.QueryRowContext(
+		ctx,
+		query,
+		string(contracts.MigrationModeFull),
+		string(contracts.StatusCompleted),
+		string(contracts.StatusPartialSuccess),
+	).Scan(
+		&run.ID, &run.OrganizationID, &mode, &status,
+		&run.TotalDomains, &run.CompletedSteps, &run.TotalRecords, &run.ProcessedCount, &run.FailedCount,
+		&run.StartedAt, &finishedAt, &errMsg,
+	)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	run.Mode = contracts.MigrationMode(mode)
+	run.Status = contracts.RunStatus(status)
+	if finishedAt.Valid {
+		run.FinishedAt = &finishedAt.Time
+	}
+	if errMsg.Valid {
+		run.ErrorMessage = errMsg.String
+	}
+	return &run, nil
+}
+
 // GetLatestCompletedFullMigrationEndTime returns the finished_at timestamp of the
 // most recent completed (or partial_success) full migration run.
 func (s *SQLiteStore) GetLatestCompletedFullMigrationEndTime(ctx context.Context) (*time.Time, error) {
@@ -728,8 +844,8 @@ func (s *SQLiteStore) setWatermark(ctx context.Context, table, domain string, t 
 	VALUES (?, ?, ?)
 	ON CONFLICT(domain) DO UPDATE SET
 		last_sync_time = excluded.last_sync_time,
-		records_synced = excluded.records_synced;
-	`, table)
+		records_synced = %s.records_synced + excluded.records_synced;
+	`, table, table)
 	_, err := s.db.ExecContext(ctx, query, domain, formatted, count)
 	return err
 }
@@ -752,6 +868,106 @@ func (s *SQLiteStore) GetUpstreamWatermark(ctx context.Context, domain string) (
 // SetUpstreamWatermark records the last successful upstream sync timestamp and posted count.
 func (s *SQLiteStore) SetUpstreamWatermark(ctx context.Context, domain string, t time.Time, count int) error {
 	return s.setWatermark(ctx, "upstream_watermarks", domain, t, count)
+}
+
+// UpstreamRetryRecord persists upstream backoff/quarantine state across restarts.
+type UpstreamRetryRecord struct {
+	RetryKey          string    `json:"retry_key"`
+	Attempts          int       `json:"attempts"`
+	PermanentAttempts int       `json:"permanent_attempts"`
+	NextRetry         time.Time `json:"next_retry"`
+	Quarantined       bool      `json:"quarantined"`
+	LastError         string    `json:"last_error,omitempty"`
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+func (s *SQLiteStore) UpsertUpstreamRetry(ctx context.Context, rec UpstreamRetryRecord) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	q := 0
+	if rec.Quarantined {
+		q = 1
+	}
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO upstream_retries (retry_key, attempts, permanent_attempts, next_retry, quarantined, last_error, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+		ON CONFLICT(retry_key) DO UPDATE SET
+			attempts = excluded.attempts,
+			permanent_attempts = excluded.permanent_attempts,
+			next_retry = excluded.next_retry,
+			quarantined = excluded.quarantined,
+			last_error = excluded.last_error,
+			updated_at = CURRENT_TIMESTAMP;
+	`, rec.RetryKey, rec.Attempts, rec.PermanentAttempts, rec.NextRetry.UTC().Format(time.RFC3339), q, rec.LastError)
+	return err
+}
+
+func (s *SQLiteStore) GetUpstreamRetry(ctx context.Context, retryKey string) (*UpstreamRetryRecord, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var rec UpstreamRetryRecord
+	var nextStr string
+	var q int
+	var lastErr sql.NullString
+	err := s.db.QueryRowContext(ctx, `
+		SELECT retry_key, attempts, permanent_attempts, next_retry, quarantined, last_error, updated_at
+		FROM upstream_retries WHERE retry_key = ?;
+	`, retryKey).Scan(&rec.RetryKey, &rec.Attempts, &rec.PermanentAttempts, &nextStr, &q, &lastErr, &rec.UpdatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if t, pErr := time.Parse(time.RFC3339, nextStr); pErr == nil {
+		rec.NextRetry = t
+	}
+	rec.Quarantined = q != 0
+	if lastErr.Valid {
+		rec.LastError = lastErr.String
+	}
+	return &rec, nil
+}
+
+func (s *SQLiteStore) DeleteUpstreamRetry(ctx context.Context, retryKey string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.ExecContext(ctx, `DELETE FROM upstream_retries WHERE retry_key = ?;`, retryKey)
+	return err
+}
+
+func (s *SQLiteStore) ListUpstreamRetries(ctx context.Context, quarantinedOnly bool) ([]UpstreamRetryRecord, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	query := `SELECT retry_key, attempts, permanent_attempts, next_retry, quarantined, last_error, updated_at FROM upstream_retries`
+	if quarantinedOnly {
+		query += ` WHERE quarantined = 1`
+	}
+	query += ` ORDER BY updated_at DESC;`
+	rows, err := s.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []UpstreamRetryRecord
+	for rows.Next() {
+		var rec UpstreamRetryRecord
+		var nextStr string
+		var q int
+		var lastErr sql.NullString
+		if err := rows.Scan(&rec.RetryKey, &rec.Attempts, &rec.PermanentAttempts, &nextStr, &q, &lastErr, &rec.UpdatedAt); err != nil {
+			continue
+		}
+		if t, pErr := time.Parse(time.RFC3339, nextStr); pErr == nil {
+			rec.NextRetry = t
+		}
+		rec.Quarantined = q != 0
+		if lastErr.Valid {
+			rec.LastError = lastErr.String
+		}
+		out = append(out, rec)
+	}
+	return out, nil
 }
 
 func (s *SQLiteStore) Close() error {

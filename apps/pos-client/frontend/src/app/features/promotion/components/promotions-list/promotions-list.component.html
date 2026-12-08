@@ -1,0 +1,938 @@
+<!-- ══════════════════════════════════════════════════════
+     Promotion List Page
+     ══════════════════════════════════════════════════════ -->
+<section class="space-y-5 px-2 md:px-6 animate-fade-in pb-10">
+
+  <!-- ── Page Header ──────────────────────────────────────── -->
+  <div class="flex-box-row-between flex-wrap mt-1 gap-3 pt-5">
+    <div>
+      <h2>
+        <span>{{ 'PROMOTIONS_LIST.PROMOTIONS_LIST' | translate }}</span>
+      </h2>
+      <p class="mt-1 text-sm text-secondary-normal">{{ 'PROMOTIONS_LIST.TRACK_CAMPAIGN_PERFORMANCE_AND_MANAGE_CUSTOMER_INCENTIVES' | translate }}</p>
+    </div>
+
+    <button
+      type="button"
+      (click)="newPromotion()"
+      class="btn-add"
+    >
+      <i class="fa fa-plus-circle text-xs"></i>
+      <span>{{ 'PROMOTIONS_LIST.NEW_PROMOTION' | translate }}</span>
+    </button>
+  </div>
+
+  <!-- ── Stats Cards ──────────────────────────────────────── -->
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+
+    <!-- Card 1 -->
+    <div class="rounded-xl border border-white-light bg-white-snow px-4 py-4 custom-shadow">
+      <div class="flex-box-row-between">
+        <p class="text-sm text-slate-gray">{{ 'PROMOTIONS_LIST.TOTAL_ACTIVE_PROMOTIONS' | translate }}</p>
+        <div class="flex-box-row h-9 w-9 rounded-lg bg-gray-light3 text-gray-border">
+          <i class="fa fa-bullhorn text-sm"></i>
+        </div>
+      </div>
+      <p class="mt-3 text-2xl font-bold text-primary">24</p>
+      <p class="mt-1 text-xs text-slate-gray">
+        <span class="font-semibold text-emerald"><i class="fa fa-arrow-trend-up"></i> 12%</span>
+      </p>
+    </div>
+    
+    <!-- Card 2 -->
+    <div class="rounded-xl border border-white-light bg-white-snow px-4 py-4 custom-shadow">
+      <div class="flex-box-row-between">
+        <p class="text-sm text-slate-gray">{{ 'PROMOTIONS_LIST.REDEMPTION_RATE' | translate }}</p>
+        <div class="flex-box-row h-9 w-9 rounded-lg bg-gray-light3 text-gray-border">
+          <i class="fa fa-ticket text-sm"></i>
+        </div>
+      </div>
+      <p class="mt-3 text-2xl font-bold text-primary">18.5%</p>
+      <p class="mt-1 text-xs text-slate-gray">
+        <span class="font-semibold text-emerald"><i class="fa fa-arrow-trend-up"></i> 4.3%</span>
+      </p>
+    </div>
+
+    <!-- Card 3 -->
+    <div class="rounded-xl border border-white-light bg-white-snow px-4 py-4 custom-shadow">
+      <div class="flex-box-row-between">
+        <p class="text-sm text-slate-gray">{{ 'PROMOTIONS_LIST.REVENUE_FROM_DISCOUNTS' | translate }}</p>
+        <div class="flex-box-row h-9 w-9 rounded-lg bg-gray-light3 text-gray-border">
+          <i class="fa fa-money-bill-wave text-sm"></i>
+        </div>
+      </div>
+      <p class="mt-3 text-2xl font-bold text-primary">$42,800.00</p>
+      <p class="mt-1 text-xs text-slate-gray">
+        <span class="font-semibold text-red-bright"><i class="fa fa-arrow-trend-down"></i> 2.1%</span>
+      </p>
+    </div>
+
+    <!-- Card 4 -->
+    <div class="rounded-xl border border-white-light bg-white-snow px-4 py-4 custom-shadow">
+      <div class="flex-box-row-between">
+        <p class="text-sm text-slate-gray">{{ 'PROMOTIONS_LIST.CUSTOMER_PARTICIPATION' | translate }}</p>
+        <div class="flex-box-row h-9 w-9 rounded-lg bg-gray-light3 text-gray-border">
+          <i class="fa fa-users text-sm"></i>
+        </div>
+      </div>
+      <p class="mt-3 text-2xl font-bold text-primary">12,403</p>
+      <p class="mt-1 text-xs text-slate-gray">
+        <span class="font-semibold text-emerald"><i class="fa fa-arrow-trend-up"></i> 8.1%</span>
+      </p>
+    </div>
+
+  </div>
+
+  <!-- ── Table Card ────────────────────────────────────────── -->
+  <div class="rounded-2xl border border-white-light bg-white-snow custom-shadow">
+
+    <!-- Filter Bar -->
+    <div class="border-b border-white-light p-3 relative z-40">
+      <div class="grid grid-cols-1 gap-3 lg:grid-cols-12">
+        
+        <!-- Search Input -->
+        <div class="relative lg:col-span-5">
+          <i class="fa fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-light"></i>
+          <input
+            type="text"
+            [(ngModel)]="searchQuery"
+            [placeholder]="'PROMOTIONS_LIST.SEARCH_BY_NAME_CODE_OR_COUPON' | translate"
+            class="h-10 w-full rounded-lg border border-white-light bg-gray-light3 pl-9 pr-3
+                   text-sm text-primary outline-none transition-colors placeholder:text-gray-light
+                   focus:border-selectedobj"
+          />
+        </div>
+
+        <!-- Filter Controls -->
+        <div class="lg:col-span-7 flex flex-wrap items-center gap-2 filter-dropdown-container">
+          
+          <!-- Status Dropdown -->
+          <div class="relative">
+            <button
+              type="button"
+              (click)="isStatusDropdownOpen = !isStatusDropdownOpen; isTypeDropdownOpen = false"
+              class="inline-flex h-10 items-center gap-2 rounded-lg border border-white-light
+                     bg-white-snow px-4 text-sm font-medium text-primary hover:border-selectedobj transition-colors"
+            >
+              <span>{{ 'PROMOTIONS_LIST.STATUS' | translate }}</span>
+              <span *ngIf="selectedStatuses.length > 0" class="flex h-5 w-5 items-center justify-center rounded-full bg-selectedobj text-[10px] font-bold text-white">{{ selectedStatuses.length }}</span>
+              <i class="fa transition-transform duration-200" [ngClass]="isStatusDropdownOpen ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+            </button>
+            <div *ngIf="isStatusDropdownOpen" class="absolute left-0 top-full z-[9999] mt-2 w-56 rounded-xl border border-white-light bg-white-snow p-2 custom-shadow animate-fade-in-up origin-top">
+              <button *ngFor="let status of availableStatuses" type="button" (click)="toggleStatusFilter(status)"
+                      class="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-all duration-150 mb-1 last:mb-0"
+                      [ngClass]="selectedStatuses.includes(status) ? 'bg-selectedobj/10 font-semibold text-selectedobj' : 'text-primary hover:bg-gray-light3'">
+                <span>{{ 'PROMOTIONS_LIST.STATUS_OPTS.' + status.toUpperCase() | translate }}</span>
+                <i *ngIf="selectedStatuses.includes(status)" class="fa fa-check text-selectedobj"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Promotion Type Dropdown -->
+          <div class="relative">
+            <button
+              type="button"
+              (click)="isTypeDropdownOpen = !isTypeDropdownOpen; isStatusDropdownOpen = false"
+              class="inline-flex h-10 items-center gap-2 rounded-lg border border-white-light
+                     bg-white-snow px-4 text-sm font-medium text-primary hover:border-selectedobj transition-colors"
+            >
+              <span>{{ 'PROMOTIONS_LIST.PROMOTION_TYPE' | translate }}</span>
+              <span *ngIf="selectedTypes.length > 0" class="flex h-5 w-5 items-center justify-center rounded-full bg-selectedobj text-[10px] font-bold text-white">{{ selectedTypes.length }}</span>
+              <i class="fa transition-transform duration-200" [ngClass]="isTypeDropdownOpen ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+            </button>
+            <div *ngIf="isTypeDropdownOpen" class="absolute left-0 top-full z-[9999] mt-2 w-64 rounded-xl border border-white-light bg-white-snow p-2 custom-shadow max-h-64 overflow-y-auto animate-fade-in-up origin-top">
+              <button *ngFor="let type of availableTypes" type="button" (click)="toggleTypeFilter(type)"
+                      class="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-all duration-150 mb-1 last:mb-0"
+                      [ngClass]="selectedTypes.includes(type) ? 'bg-selectedobj/10 font-semibold text-selectedobj' : 'text-primary hover:bg-gray-light3'">
+                <span class="capitalize">{{ 'PROMOTIONS_LIST.TYPES.' + type.toUpperCase() | translate }}</span>
+                <i *ngIf="selectedTypes.includes(type)" class="fa fa-check text-selectedobj"></i>
+              </button>
+              <div *ngIf="availableTypes.length === 0" class="text-sm text-gray-light p-2 italic text-center">{{ 'PROMOTIONS_LIST.NO_TYPES_AVAILABLE' | translate }}</div>
+            </div>
+          </div>
+
+          <!-- Clear Filters -->
+          <button *ngIf="searchQuery || selectedStatuses.length > 0 || selectedTypes.length > 0" 
+                  (click)="clearFilters()" 
+                  class="ml-2 inline-flex h-10 items-center gap-2 rounded-lg bg-red/10 px-4 text-sm font-bold text-red transition-all hover:bg-red hover:text-white hover:shadow-md"
+                  [title]="'PROMOTIONS_LIST.CLEAR_ALL_FILTERS' | translate">
+            <i class="fa fa-times"></i>
+            <span>{{ 'PROMOTIONS_LIST.CLEAR_FILTERS' | translate }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Data Table -->
+    <div class="overflow-x-auto px-2 md:px-3">
+      
+      <table class="data-table">
+
+        <!-- Table Header -->
+        <thead class="bg-gray-light3">
+          <tr class="text-[11px] uppercase tracking-[0.06em] text-slate-gray">
+            <th class="!text-start ps-6">{{ 'PROMOTIONS_LIST.PROMOTION_DETAILS' | translate }}</th>
+            <th class="!text-start">{{ 'PROMOTIONS_LIST.COUPON_CODE' | translate }}</th>
+            <th class="!text-start">{{ 'PROMOTIONS_LIST.PROMOTION_TYPE' | translate }}</th>
+            <th class="!text-start">{{ 'PROMOTIONS_LIST.TIMELINE' | translate }}</th>
+            <th>{{ 'PROMOTIONS_LIST.STATUS' | translate }}</th>
+            <th>{{ 'PROMOTIONS_LIST.ACTIONS' | translate }}</th>
+          </tr>
+        </thead>
+
+        <tbody class="divide-y divide-gray-light2">
+          <!-- Empty State -->
+          <tr *ngIf="filteredPromotions.length === 0">
+            <td colspan="6" class="py-8 text-center text-sm text-slate-gray">
+              {{ promotions.length === 0 ? ('PROMOTIONS_LIST.NO_PROMOTIONS_FOUND' | translate) : ('PROMOTIONS_LIST.NO_PROMOTIONS_MATCH_YOUR_FILTERS' | translate) }}
+            </td>
+          </tr>
+
+          <!-- Data Rows -->
+          <ng-container *ngIf="filteredPromotions.length > 0">
+            <tr
+              *ngFor="let promotion of filteredPromotions"
+              (click)="openViewModal(promotion)"
+              class="text-sm text-primary hoverable-row transition-colors cursor-pointer font-medium hover:bg-gray-light3/30">
+
+              <!-- Promotion Details -->
+              <td class="ps-6">
+                <div class="flex flex-col items-start gap-1">
+                  <div class="text-primary font-semibold">
+                    {{ promotion.name }}
+                  </div>
+                  <div class="text-secondary-normal text-xs">
+                    {{ promotion.code }}
+                  </div>
+                </div>
+              </td>
+
+              <!-- Coupon Code -->
+              <td>
+                <div class="flex flex-col items-start">
+                  <span *ngIf="promotion.coupon_code" class="inline-flex items-center rounded-md bg-gray-light3 px-2 py-1 text-[11px] font-semibold text-slate-gray">
+                    <i class="fa fa-ticket mr-1.5 text-selectedobj"></i>
+                    {{ promotion.coupon_code }}
+                  </span>
+                  <span *ngIf="!promotion.coupon_code" class="text-xs text-gray-light italic">{{ 'PROMOTIONS_LIST.NONE' | translate }}</span>
+                </div>
+              </td>
+
+              <!-- Promotion Type -->
+              <td>
+                <div class="flex flex-col items-start">
+                  <span class="inline-flex rounded-full bg-gray-light3 px-2.5 py-1 text-xs font-semibold text-primary capitalize">{{  'PROMOTIONS_LIST.TYPES.' + promotion.promotion_type.toUpperCase() | translate }}</span>
+                </div>
+              </td>
+
+              <!-- Timeline -->
+              <td>
+                <div class="flex flex-col items-start">
+                  <p class="text-sm font-semibold text-primary">
+                    {{ (promotion.valid_from ? promotion.valid_from + 'Z' : '') | date:'dd MMM yyyy' }}
+                  </p>
+                  <p class="text-xs text-slate-gray">
+                    <span>{{ 'PROMOTIONS_LIST.TO' | translate }}</span> {{ (promotion.valid_to ? promotion.valid_to + 'Z' : '') | date:'dd MMM yyyy' }}
+                  </p>
+                </div>
+              </td>
+
+              <!-- Status -->
+              <td>
+                <div class="flex justify-center">
+                  <!-- Expired static badge -->
+                  <span *ngIf="isPromotionExpired(promotion)" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold bg-red/10 text-red">
+                    <span class="h-1.5 w-1.5 rounded-full bg-red"></span>
+                    <span>{{ 'PROMOTIONS_LIST.EXPIRED' | translate }}</span>
+                  </span>
+
+                  <!-- Live/Inactive Toggle -->
+                  <label *ngIf="!isPromotionExpired(promotion)" class="flex items-center gap-2.5 cursor-pointer group" (click)="$event.stopPropagation()">
+                    <div class="relative flex items-center">
+                      <input type="checkbox" class="sr-only peer" 
+                             [checked]="promotion.is_active" 
+                             (change)="togglePromotionStatus(promotion)">
+                      <div class="w-11 h-6 bg-gray-light2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-light after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald"></div>
+                    </div>
+                    <span class="text-xs font-bold transition-colors w-12 text-left"
+                          [ngClass]="promotion.is_active ? 'text-emerald' : 'text-slate-gray'">
+                      {{ promotion.is_active ? ('PROMOTIONS_LIST.LIVE' | translate) : ('PROMOTIONS_LIST.INACTIVE' | translate) }}
+                    </span>
+                  </label>
+                </div>
+              </td>
+
+              <!-- Actions -->
+              <td>
+                <div class="flex-box-row gap-3 justify-center">
+                  <button
+                    type="button"
+                    (click)="$event.stopPropagation(); viewPromotion(promotion)"
+                    [title]="'PROMOTIONS_LIST.EDIT' | translate"
+                    class="text-gray-light transition-colors hover:text-selectedobj"
+                  >
+                    <i class="fa fa-edit"></i>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="$event.stopPropagation(); openDeleteModal(promotion)"
+                    [title]="'PROMOTIONS_LIST.DELETE' | translate"
+                    class="text-gray-light transition-colors hover:text-red"
+                  >
+                    <i class="fa fa-trash"></i>
+                  </button>
+                </div>
+              </td>
+
+            </tr>
+          </ng-container>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Promotion Details Modal -->
+  <div *ngIf="showPromotionModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div class="bg-white-snow rounded-2xl custom-shadow w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-slide-up">
+      
+      <!-- Modal Header -->
+      <div class="flex justify-between items-center px-6 py-4 border-b border-white-light">
+        <h3 class="text-xl font-bold text-primary">{{ 'PROMOTIONS_LIST.PROMOTION_DETAILS' | translate }}</h3>
+        <button (click)="closePromotionModal()" class="text-gray-light hover:text-red transition-colors w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-light3/50">
+          <i class="fa fa-times"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 overflow-y-auto flex-1 custom-scrollbar">
+        <div *ngIf="selectedPromotion" class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5">
+          
+          <div class="col-span-full">
+            <label class="block text-[11px] font-semibold text-slate-gray uppercase tracking-[0.06em] mb-1">{{ 'PROMOTIONS_LIST.PROMOTION_NAME' | translate }}</label>
+            <input type="text" [(ngModel)]="selectedPromotion.name" 
+                   class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm text-primary font-medium outline-none transition-colors focus:border-selectedobj">
+          </div>
+
+          <div class="col-span-full">
+            <label class="block text-[11px] font-semibold text-slate-gray uppercase tracking-[0.06em] mb-1">{{ 'PROMOTIONS_LIST.DESCRIPTION' | translate }}</label>
+            <textarea [(ngModel)]="selectedPromotion.description" rows="3" 
+                      class="min-h-[80px] w-full rounded-lg border border-white-light bg-white p-3 text-sm text-primary font-medium outline-none transition-colors focus:border-selectedobj resize-none"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-gray uppercase tracking-[0.06em] mb-1">{{ 'PROMOTIONS_LIST.DISCOUNT_VALUE' | translate }}</label>
+            <div class="relative">
+              <input type="number" [(ngModel)]="selectedPromotion.discount_value" 
+                     class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm text-primary font-medium outline-none transition-colors focus:border-selectedobj">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-gray uppercase tracking-[0.06em] mb-1">{{ 'PROMOTIONS_LIST.MIN_ORDER_AMOUNT' | translate }}</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-light text-sm">$</span>
+              <input type="number" [(ngModel)]="selectedPromotion.min_order_amount" 
+                     class="h-10 w-full rounded-lg border border-white-light bg-white pl-7 pr-3 text-sm text-primary font-medium outline-none transition-colors focus:border-selectedobj">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-gray uppercase tracking-[0.06em] mb-1">{{ 'PROMOTIONS_LIST.MIN_QUANTITY' | translate }}</label>
+            <input type="number" [(ngModel)]="selectedPromotion.min_quantity" 
+                   class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm text-primary font-medium outline-none transition-colors focus:border-selectedobj">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-gray uppercase tracking-[0.06em] mb-1">{{ 'PROMOTIONS_LIST.USAGE_LIMIT' | translate }}</label>
+            <input type="number" [(ngModel)]="selectedPromotion.usage_limit" 
+                   class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm text-primary font-medium outline-none transition-colors focus:border-selectedobj">
+          </div>
+
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-gray uppercase tracking-[0.06em] mb-1">{{ 'PROMOTIONS_LIST.VALID_FROM' | translate }}</label>
+            <input type="datetime-local" [(ngModel)]="selectedPromotion.valid_from" 
+                   class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm text-primary font-medium outline-none transition-colors focus:border-selectedobj">
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-gray uppercase tracking-[0.06em] mb-1">{{ 'PROMOTIONS_LIST.VALID_TO' | translate }}</label>
+            <input type="datetime-local" [(ngModel)]="selectedPromotion.valid_to" 
+                   class="h-10 w-full rounded-lg border border-white-light bg-white px-3 text-sm text-primary font-medium outline-none transition-colors focus:border-selectedobj">
+          </div>
+                  <div class="col-span-1 md:col-span-2 flex items-center gap-4 mt-2">
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" class="sr-only peer" [(ngModel)]="selectedPromotion.is_stackable">
+              <div class="w-11 h-6 bg-gray-light2 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-light2 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-selectedobj shadow-inner">
+              </div>
+            </label>
+            <span class="text-[11px] font-semibold text-slate-gray uppercase tracking-[0.06em]">{{ 'PROMOTIONS_LIST.IS_STACKABLE' | translate }}</span>
+          </div>
+</div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-6 py-4 border-t border-white-light bg-white flex justify-end gap-3">
+        <button type="button" (click)="closePromotionModal()" [disabled]="isUpdatingPromotion"
+                class="px-5 py-2.5 rounded-lg border border-white-light bg-white-snow text-sm font-semibold text-primary hover:border-selectedobj hover:text-selectedobj transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+          {{ 'PROMOTIONS_LIST.CANCEL' | translate }}
+        </button>
+        <button type="button" (click)="updatePromotion()" [disabled]="isUpdatingPromotion"
+                class="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-selectedobj text-sm font-semibold text-white hover:bg-selectedobj/90 transition-all disabled:opacity-70 disabled:cursor-not-allowed">
+          <i *ngIf="isUpdatingPromotion" class="fa fa-circle-notch fa-spin"></i>
+          <i *ngIf="!isUpdatingPromotion" class="fa fa-save"></i>
+          {{ isUpdatingPromotion ? ('PROMOTIONS_LIST.SAVING' | translate) : ('PROMOTIONS_LIST.SAVE_CHANGES' | translate) }}
+        </button>
+      </div>
+    </div>
+  </div>
+<!-- Promotion View Modal -->
+@if (showViewModal && promotionToView) {
+  <div 
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-fade-in"
+    (click)="closeViewModal()"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="view-modal-title"
+  >
+    <div 
+      class="bg-white rounded-2xl shadow-2xl border border-gray-light2/80 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden animate-slide-up my-auto transition-all"
+      (click)="$event.stopPropagation()"
+    >
+      
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-gray-light2 bg-white sticky top-0 z-10">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-selectedobj/10 text-selectedobj flex items-center justify-center text-base shrink-0 border border-selectedobj/20">
+            <i class="fa" [class]="getPromotionTypeIcon(promotionToView.promotion_type)"></i>
+          </div>
+          <div class="min-w-0">
+            <h3 id="view-modal-title" class="text-lg sm:text-xl font-bold text-primary truncate leading-tight">
+              {{ promotionToView.name || ('PROMOTIONS_LIST.PROMOTION_DETAILS' | translate) }}
+            </h3>
+            <div class="flex flex-wrap items-center gap-2 mt-1">
+              <!-- Promotion Code Pill -->
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-gray-light3 text-slate-gray text-xs font-mono font-medium">
+                {{ promotionToView.code }}
+              </span>
+
+              <!-- Type Badge -->
+              <span class="inline-flex rounded-md bg-selectedobj/10 text-selectedobj px-2 py-0.5 text-xs font-semibold capitalize">
+                {{ 'PROMOTIONS_LIST.TYPES.' + (promotionToView.promotion_type || '').toUpperCase() | translate }}
+              </span>
+
+              <!-- Status Badge -->
+              @if (isPromotionExpired(promotionToView)) {
+                <span class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-bold bg-red/10 text-red">
+                  <span class="h-1.5 w-1.5 rounded-full bg-red"></span>
+                  <span>{{ 'PROMOTIONS_LIST.EXPIRED' | translate }}</span>
+                </span>
+              } @else if (promotionToView.is_active) {
+                <span class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-bold bg-emerald/10 text-emerald">
+                  <span class="relative flex h-1.5 w-1.5">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald"></span>
+                  </span>
+                  <span>{{ 'PROMOTIONS_LIST.LIVE' | translate }}</span>
+                </span>
+              } @else {
+                <span class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-bold bg-slate-gray/10 text-slate-gray">
+                  <span class="h-1.5 w-1.5 rounded-full bg-slate-gray"></span>
+                  <span>{{ 'PROMOTIONS_LIST.INACTIVE' | translate }}</span>
+                </span>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Close Button -->
+        <button 
+          type="button" 
+          (click)="closeViewModal()" 
+          [title]="'PROMOTIONS_LIST.CLOSE' | translate"
+          class="w-9 h-9 flex items-center justify-center rounded-xl text-slate-gray hover:text-red hover:bg-red/10 transition-colors shrink-0 ml-2"
+        >
+          <i class="fa fa-times text-base"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 custom-scrollbar bg-[#f8fafc]">
+
+        <!-- Hero Voucher Banner -->
+        <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-selectedobj via-[#008377] to-primary text-white p-5 sm:p-6 shadow-md">
+          <!-- Decorative shapes -->
+          <div class="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/10 blur-xl pointer-events-none"></div>
+          <div class="absolute -bottom-10 -left-10 w-36 h-36 rounded-full bg-white/10 blur-lg pointer-events-none"></div>
+
+          <div class="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+            <!-- Left Info -->
+            <div class="space-y-1.5">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-black tracking-widest uppercase backdrop-blur-xs">
+                <i class="fa fa-certificate text-yellow-light text-xs"></i>
+                {{ 'PROMOTIONS_LIST.LIMITED_TIME_OFFER' | translate }}
+              </span>
+
+              <h4 class="text-3xl sm:text-4xl font-black tracking-tight text-white drop-shadow-xs">
+                @if (promotionToView.promotion_type === 'percentage_discount') {
+                  {{ promotionToView.discount_value || 0 }}% {{ 'PROMOTIONS_LIST.OFF' | translate }}
+                } @else if (promotionToView.promotion_type === 'fixed_discount') {
+                  SAR {{ promotionToView.discount_value || 0 }} {{ 'PROMOTIONS_LIST.OFF' | translate }}
+                } @else if (promotionToView.promotion_type === 'buy_x_get_y') {
+                  {{ 'PROMOTIONS_LIST.BUY' | translate }} {{ promotionToView.action_metadata?.buy_qty || promotionToView.min_quantity || 1 }} 
+                  {{ 'PROMOTIONS_LIST.GET_Y' | translate }} {{ promotionToView.action_metadata?.get_qty || 1 }}
+                } @else if (promotionToView.promotion_type === 'happy_hour') {
+                  {{ 'PROMOTIONS_LIST.HAPPY_HOUR' | translate }}
+                  @if (promotionToView.discount_value) {
+                    <span class="text-2xl font-bold ml-1">({{ promotionToView.discount_value }}% {{ 'PROMOTIONS_LIST.OFF' | translate }})</span>
+                  }
+                } @else if (promotionToView.promotion_type === 'bucket_combo') {
+                  @if (promotionToView.action_metadata?.combo_type === 'fixed_price') {
+                    SAR {{ promotionToView.action_metadata?.combo_price }}
+                  } @else if (promotionToView.action_metadata?.combo_type === 'percentage') {
+                    {{ promotionToView.action_metadata?.discount_value }}% {{ 'PROMOTIONS_LIST.OFF' | translate }}
+                  } @else if (promotionToView.action_metadata?.combo_type === 'fixed_discount') {
+                    SAR {{ promotionToView.action_metadata?.discount_value }} {{ 'PROMOTIONS_LIST.OFF' | translate }}
+                  } @else {
+                    {{ promotionToView.discount_value ? (promotionToView.discount_value + ' ' + ('PROMOTIONS_LIST.OFF' | translate)) : 'COMBO' }}
+                  }
+                } @else {
+                  {{ promotionToView.discount_value ? (promotionToView.discount_value + ' ' + ('PROMOTIONS_LIST.OFF' | translate)) : ('PROMOTIONS_LIST.SPECIAL_PROMOTION' | translate) }}
+                }
+              </h4>
+
+              <p class="text-xs sm:text-sm text-white/90 font-medium">
+                @if (promotionToView.promotion_type === 'buy_x_get_y') {
+                  <span>{{ promotionToView.action_metadata?.discount_percent ?? 100 }}% {{ 'PROMOTIONS_LIST.AT_DISCOUNT' | translate }}</span>
+                } @else if (promotionToView.applies_to) {
+                  <span>{{ 'PROMOTIONS_LIST.APPLICABLE_ON' | translate }} <strong class="capitalize underline underline-offset-2">{{ promotionToView.applies_to }}</strong></span>
+                } @else {
+                  <span>{{ 'PROMOTIONS_LIST.APPLICABLE_ON' | translate }} <strong class="underline underline-offset-2">{{ 'PROMOTIONS_LIST.ALL_PRODUCTS' | translate }}</strong></span>
+                }
+              </p>
+            </div>
+
+            <!-- Right: Coupon Ticket Stub -->
+            <div class="shrink-0">
+              @if (promotionToView.coupon_code) {
+                <div class="bg-white/10 backdrop-blur-md rounded-xl p-3.5 border border-white/25 flex flex-col items-start md:items-end gap-1.5 shadow-inner">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-white/80">
+                    {{ 'PROMOTIONS_LIST.COUPON_CODE' | translate }}
+                  </span>
+                  <span class="font-mono font-black text-xl tracking-wider text-white bg-black/25 px-3 py-1.5 rounded-lg border border-white/20 select-all">
+                    {{ promotionToView.coupon_code }}
+                  </span>
+                </div>
+              } @else {
+                <div class="bg-white/10 backdrop-blur-md rounded-xl px-4 py-3 border border-white/20 text-center flex items-center gap-2.5">
+                  <i class="fa fa-sparkles text-yellow-light text-base"></i>
+                  <span class="text-xs font-semibold text-white/90">
+                    {{ 'PROMOTIONS_LIST.AUTOMATIC_PROMO' | translate }}
+                  </span>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- 4-Metric Overview Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          
+          <!-- Metric 1: Redemptions -->
+          <div class="rounded-xl border border-gray-light2 bg-white p-3.5 shadow-xs flex flex-col justify-between">
+            <div class="flex items-center justify-between text-slate-gray mb-1.5">
+              <span class="text-[11px] font-semibold uppercase tracking-wider">{{ 'PROMOTIONS_LIST.REDEMPTIONS' | translate }}</span>
+              <i class="fa fa-ticket text-xs text-selectedobj"></i>
+            </div>
+            <div>
+              <p class="text-base sm:text-lg font-bold text-primary leading-tight">
+                {{ promotionToView.usage_count || 0 }} 
+                <span class="text-xs font-normal text-slate-gray">/ {{ promotionToView.usage_limit || ('PROMOTIONS_LIST.NO_LIMIT' | translate) }}</span>
+              </p>
+              @if (promotionToView.usage_limit) {
+                <div class="w-full bg-gray-light3 rounded-full h-1.5 mt-2 overflow-hidden">
+                  <div 
+                    class="bg-selectedobj h-1.5 rounded-full transition-all duration-300"
+                    [style.width.%]="getUsagePercent(promotionToView)"
+                  ></div>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Metric 2: Min Spend -->
+          <div class="rounded-xl border border-gray-light2 bg-white p-3.5 shadow-xs flex flex-col justify-between">
+            <div class="flex items-center justify-between text-slate-gray mb-1.5">
+              <span class="text-[11px] font-semibold uppercase tracking-wider">{{ 'PROMOTIONS_LIST.MIN_SPEND' | translate }}</span>
+              <i class="fa fa-money-bill-wave text-xs text-selectedobj"></i>
+            </div>
+            <div>
+              <p class="text-base sm:text-lg font-bold text-primary leading-tight">
+                @if (promotionToView.min_order_amount) {
+                  SAR {{ promotionToView.min_order_amount }}
+                } @else {
+                  <span class="text-sm font-semibold text-slate-gray">{{ 'PROMOTIONS_LIST.NO_MINIMUM' | translate }}</span>
+                }
+              </p>
+              <p class="text-[10px] text-slate-gray mt-1">{{ 'PROMOTIONS_LIST.MIN_ORDER_AMOUNT' | translate }}</p>
+            </div>
+          </div>
+
+          <!-- Metric 3: Min Quantity -->
+          <div class="rounded-xl border border-gray-light2 bg-white p-3.5 shadow-xs flex flex-col justify-between">
+            <div class="flex items-center justify-between text-slate-gray mb-1.5">
+              <span class="text-[11px] font-semibold uppercase tracking-wider">{{ 'PROMOTIONS_LIST.MIN_QUANTITY' | translate }}</span>
+              <i class="fa fa-boxes-stacked text-xs text-selectedobj"></i>
+            </div>
+            <div>
+              <p class="text-base sm:text-lg font-bold text-primary leading-tight">
+                {{ promotionToView.min_quantity || 1 }} 
+                <span class="text-xs font-normal text-slate-gray">{{ 'PROMOTIONS_LIST.ITEMS' | translate }}</span>
+              </p>
+              <p class="text-[10px] text-slate-gray mt-1">{{ 'PROMOTIONS_LIST.PER_CUSTOMER' | translate }}: {{ promotionToView.usage_per_customer || ('PROMOTIONS_LIST.UNLIMITED' | translate) }}</p>
+            </div>
+          </div>
+
+          <!-- Metric 4: Stackable -->
+          <div class="rounded-xl border border-gray-light2 bg-white p-3.5 shadow-xs flex flex-col justify-between">
+            <div class="flex items-center justify-between text-slate-gray mb-1.5">
+              <span class="text-[11px] font-semibold uppercase tracking-wider">{{ 'PROMOTIONS_LIST.IS_STACKABLE' | translate }}</span>
+              <i class="fa fa-layer-group text-xs text-selectedobj"></i>
+            </div>
+            <div>
+              @if (promotionToView.is_stackable) {
+                <span class="inline-flex items-center gap-1 text-sm font-bold text-emerald">
+                  <i class="fa fa-check-circle text-xs"></i>
+                  {{ 'PROMOTIONS_LIST.STACKABLE' | translate }}
+                </span>
+                <p class="text-[10px] text-slate-gray mt-1">{{ 'PROMOTIONS_LIST.STACKABLE_DESC' | translate }}</p>
+              } @else {
+                <span class="inline-flex items-center gap-1 text-sm font-bold text-slate-gray">
+                  <i class="fa fa-minus-circle text-xs"></i>
+                  {{ 'PROMOTIONS_LIST.NON_STACKABLE' | translate }}
+                </span>
+                <p class="text-[10px] text-slate-gray mt-1">{{ 'PROMOTIONS_LIST.NON_STACKABLE_DESC' | translate }}</p>
+              }
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Schedule & Timeline Section -->
+        <div class="rounded-xl border border-gray-light2 bg-white p-4 sm:p-5 shadow-xs space-y-3">
+          <div class="flex items-center gap-2 border-b border-gray-light2 pb-2.5">
+            <div class="w-7 h-7 rounded-lg bg-selectedobj/10 text-selectedobj flex items-center justify-center text-xs">
+              <i class="fa fa-calendar-alt"></i>
+            </div>
+            <h5 class="text-sm font-bold text-primary">{{ 'PROMOTIONS_LIST.SCHEDULE_HOURS' | translate }}</h5>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <!-- Start Date -->
+            <div class="flex items-start gap-3">
+              <div class="w-8 h-8 rounded-lg bg-gray-light3 flex items-center justify-center text-slate-gray shrink-0 mt-0.5">
+                <i class="fa fa-play text-xs text-selectedobj"></i>
+              </div>
+              <div>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-gray block">{{ 'PROMOTIONS_LIST.VALID_FROM' | translate }}</span>
+                <span class="text-sm font-bold text-primary block mt-0.5">
+                  {{ (promotionToView.valid_from ? promotionToView.valid_from + 'Z' : '') | date:'dd MMM yyyy, hh:mm a' }}
+                </span>
+              </div>
+            </div>
+
+            <!-- End Date -->
+            <div class="flex items-start gap-3">
+              <div class="w-8 h-8 rounded-lg bg-gray-light3 flex items-center justify-center text-slate-gray shrink-0 mt-0.5">
+                <i class="fa fa-flag-checkered text-xs text-red"></i>
+              </div>
+              <div>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-gray block">{{ 'PROMOTIONS_LIST.VALID_TO' | translate }}</span>
+                <span class="text-sm font-bold text-primary block mt-0.5">
+                  {{ (promotionToView.valid_to ? promotionToView.valid_to + 'Z' : '') | date:'dd MMM yyyy, hh:mm a' }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Happy Hour Details if applicable -->
+          @if (promotionToView.promotion_type === 'happy_hour' && promotionToView.action_metadata) {
+            <div class="mt-3 pt-3 border-t border-gray-light2/80 bg-gray-light3/40 rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-primary flex items-center gap-1.5">
+                  <i class="fa fa-clock text-selectedobj"></i>
+                  {{ 'PROMOTIONS_LIST.ACTIVE_DAYS' | translate }}:
+                </span>
+                <span class="font-semibold text-selectedobj">
+                  {{ formatTime(promotionToView.action_metadata.start_time) }} - {{ formatTime(promotionToView.action_metadata.end_time) }}
+                </span>
+              </div>
+              
+              @if (promotionToView.action_metadata.days?.length) {
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  @for (day of promotionToView.action_metadata.days; track day) {
+                    <span class="px-2 py-0.5 rounded-md bg-selectedobj/10 text-selectedobj border border-selectedobj/20 text-xs font-semibold">
+                      {{ day }}
+                    </span>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Targeting & Audience Section -->
+        <div class="rounded-xl border border-gray-light2 bg-white p-4 sm:p-5 shadow-xs space-y-3">
+          <div class="flex items-center gap-2 border-b border-gray-light2 pb-2.5">
+            <div class="w-7 h-7 rounded-lg bg-selectedobj/10 text-selectedobj flex items-center justify-center text-xs">
+              <i class="fa fa-bullseye"></i>
+            </div>
+            <h5 class="text-sm font-bold text-primary">{{ 'PROMOTIONS_LIST.TARGETING' | translate }}</h5>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+            <!-- Applies To -->
+            <div [class.sm:col-span-3]="promotionToView.applies_to === 'product' && promotionToView.promotion_type !== 'buy_x_get_y' && promotionToView.promotion_type !== 'bucket_combo' && getUniqueProductIds(promotionToView.target_product_ids).length">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-gray block">{{ 'PROMOTIONS_LIST.APPLICABLE_ON' | translate }}</span>
+              <div class="flex flex-wrap items-center gap-2 mt-1">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-light3 text-xs font-bold text-primary capitalize">
+                  <i class="fa fa-tags text-selectedobj text-xs"></i>
+                  {{ promotionToView.applies_to || ('PROMOTIONS_LIST.ALL_PRODUCTS' | translate) }}
+                </span>
+                @if (promotionToView.applies_to === 'product' && promotionToView.promotion_type !== 'buy_x_get_y' && promotionToView.promotion_type !== 'bucket_combo' && getUniqueProductIds(promotionToView.target_product_ids).length) {
+                  <span class="text-xs text-slate-gray font-medium">
+                    ({{ getUniqueProductIds(promotionToView.target_product_ids).length }} {{ 'PROMOTIONS_LIST.ITEMS' | translate }})
+                  </span>
+                }
+                @if (isLoadingProducts) {
+                  <i class="fa fa-circle-notch fa-spin text-selectedobj text-xs"></i>
+                }
+              </div>
+
+              <!-- List of target products with resolved names from master-catalog -->
+              @if (promotionToView.applies_to === 'product' && promotionToView.promotion_type !== 'buy_x_get_y' && promotionToView.promotion_type !== 'bucket_combo' && getUniqueProductIds(promotionToView.target_product_ids).length) {
+                <div class="mt-2.5 flex flex-wrap gap-1.5 max-h-36 overflow-y-auto custom-scrollbar p-1.5 rounded-xl bg-gray-light3/50 border border-gray-light2/60">
+                  @for (pid of getUniqueProductIds(promotionToView.target_product_ids); track pid) {
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-gray-light2 text-xs font-semibold text-primary shadow-xs">
+                      <i class="fa fa-box text-[10px] text-selectedobj"></i>
+                      <span>{{ getProductName(pid) }}</span>
+                      @if (productMap[pid]?.sku) {
+                        <span class="text-[10px] text-slate-gray font-mono">({{ productMap[pid].sku }})</span>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <!-- Customer Tiers -->
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-gray block">{{ 'PROMOTIONS_LIST.CUSTOMER_TIERS' | translate }}</span>
+              <div class="flex flex-wrap gap-1 mt-1">
+                @if (promotionToView.target_customer_tiers?.length) {
+                  @for (tier of promotionToView.target_customer_tiers; track tier) {
+                    <span class="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 border border-amber-500/20 text-xs font-bold capitalize">
+                      {{ tier }}
+                    </span>
+                  }
+                } @else {
+                  <span class="text-xs font-semibold text-slate-gray py-1">{{ 'PROMOTIONS_LIST.ALL_TIERS' | translate }}</span>
+                }
+              </div>
+            </div>
+
+            <!-- Customer Types -->
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-gray block">{{ 'PROMOTIONS_LIST.CUSTOMER_TYPES' | translate }}</span>
+              <div class="flex flex-wrap gap-1 mt-1">
+                @if (promotionToView.target_customer_types?.length) {
+                  @for (ctype of promotionToView.target_customer_types; track ctype) {
+                    <span class="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 border border-blue-500/20 text-xs font-bold capitalize">
+                      {{ ctype }}
+                    </span>
+                  }
+                } @else {
+                  <span class="text-xs font-semibold text-slate-gray py-1">{{ 'PROMOTIONS_LIST.ALL_CUSTOMERS' | translate }}</span>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Buy X Get Y Special Breakdown -->
+        @if (promotionToView.promotion_type === 'buy_x_get_y') {
+          <div class="rounded-xl border border-gray-light2 bg-white p-4 sm:p-5 shadow-xs space-y-3">
+            <div class="flex items-center justify-between border-b border-gray-light2 pb-2.5">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg bg-selectedobj/10 text-selectedobj flex items-center justify-center text-xs">
+                  <i class="fa fa-cart-plus"></i>
+                </div>
+                <h5 class="text-sm font-bold text-primary">{{ 'PROMOTIONS_LIST.BUY_GET_DETAILS' | translate }}</h5>
+              </div>
+              @if (isLoadingProducts) {
+                <span class="inline-flex items-center gap-1 text-xs text-selectedobj">
+                  <i class="fa fa-circle-notch fa-spin"></i>
+                </span>
+              }
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <!-- Customer Buys -->
+              <div class="p-3.5 rounded-xl bg-gray-light3/60 border border-gray-light2 flex items-start gap-3">
+                <div class="w-9 h-9 rounded-lg bg-selectedobj text-white flex items-center justify-center text-sm font-bold shrink-0">
+                  <i class="fa fa-shopping-basket"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-gray block">{{ 'PROMOTIONS_LIST.BUY_REQUIREMENT' | translate }}</span>
+                  <p class="text-sm font-bold text-primary truncate mt-0.5">
+                    {{ getProductName(promotionToView.action_metadata?.buy_id) }}
+                  </p>
+                  @if (productMap[promotionToView.action_metadata?.buy_id]?.sku) {
+                    <span class="text-[11px] text-slate-gray font-mono block">SKU: {{ productMap[promotionToView.action_metadata.buy_id].sku }}</span>
+                  }
+                  <span class="text-xs font-semibold text-selectedobj mt-1 inline-block">
+                    {{ 'PROMOTIONS_LIST.MIN_QUANTITY' | translate }}: {{ promotionToView.action_metadata?.buy_qty || promotionToView.min_quantity || 1 }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Customer Gets -->
+              <div class="p-3.5 rounded-xl bg-emerald/5 border border-emerald/20 flex items-start gap-3">
+                <div class="w-9 h-9 rounded-lg bg-emerald text-white flex items-center justify-center text-sm font-bold shrink-0">
+                  <i class="fa fa-gift"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-emerald block">{{ 'PROMOTIONS_LIST.GET_REWARD' | translate }}</span>
+                  <p class="text-sm font-bold text-primary truncate mt-0.5">
+                    {{ getProductName(promotionToView.action_metadata?.get_id) }}
+                  </p>
+                  @if (productMap[promotionToView.action_metadata?.get_id]?.sku) {
+                    <span class="text-[11px] text-slate-gray font-mono block">SKU: {{ productMap[promotionToView.action_metadata.get_id].sku }}</span>
+                  }
+                  <span class="text-xs font-semibold text-emerald mt-1 inline-block">
+                    {{ 'PROMOTIONS_LIST.ITEMS' | translate }}: {{ promotionToView.action_metadata?.get_qty || 1 }} ({{ promotionToView.action_metadata?.discount_percent ?? 100 }}% {{ 'PROMOTIONS_LIST.OFF' | translate }})
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        }
+
+        <!-- Bucket Combo Special Breakdown -->
+        @if (promotionToView.promotion_type === 'bucket_combo' && promotionToView.action_metadata) {
+          <div class="rounded-xl border border-gray-light2 bg-white p-4 sm:p-5 shadow-xs space-y-3">
+            <div class="flex items-center justify-between border-b border-gray-light2 pb-2.5">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg bg-selectedobj/10 text-selectedobj flex items-center justify-center text-xs">
+                  <i class="fa fa-layer-group"></i>
+                </div>
+                <h5 class="text-sm font-bold text-primary">{{ 'PROMOTIONS_LIST.COMBO_DETAILS' | translate }}</h5>
+              </div>
+              <div class="flex items-center gap-2">
+                @if (isLoadingProducts) {
+                  <i class="fa fa-circle-notch fa-spin text-selectedobj text-xs"></i>
+                }
+                <span class="text-xs font-bold text-selectedobj uppercase">
+                  {{ promotionToView.action_metadata.combo_type?.replace('_', ' ') }}
+                </span>
+              </div>
+            </div>
+
+            @if (promotionToView.action_metadata.bucket_items?.length) {
+              <div class="divide-y divide-gray-light2">
+                @for (item of promotionToView.action_metadata.bucket_items; track item.product_id) {
+                  <div class="py-2.5 flex items-center justify-between text-xs gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg bg-selectedobj/10 text-selectedobj flex items-center justify-center text-xs shrink-0">
+                        <i class="fa fa-box"></i>
+                      </div>
+                      <div class="min-w-0">
+                        <span class="font-bold text-primary block truncate">
+                          {{ getProductName(item.product_id, item.product_name) }}
+                        </span>
+                        <div class="flex items-center gap-2 text-[10px] text-slate-gray">
+                          @if (productMap[item.product_id]?.sku) {
+                            <span class="font-mono">SKU: {{ productMap[item.product_id].sku }}</span>
+                          }
+                          @if (item.variant_name) {
+                            <span>({{ item.variant_name }})</span>
+                          }
+                        </div>
+                      </div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-md bg-gray-light3 font-bold text-slate-gray shrink-0">
+                      x{{ item.quantity }}
+                    </span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Description Section (if present) -->
+        @if (promotionToView.description) {
+          <div class="rounded-xl border border-gray-light2 bg-white p-4 shadow-xs space-y-1.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-gray block">
+              {{ 'PROMOTIONS_LIST.DESCRIPTION' | translate }}
+            </span>
+            <p class="text-sm font-medium text-primary whitespace-pre-line leading-relaxed">
+              {{ promotionToView.description }}
+            </p>
+          </div>
+        }
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 sm:px-6 py-4 border-t border-gray-light2 bg-white flex items-center justify-end gap-3 sticky bottom-0 z-10">
+        <button 
+          type="button" 
+          (click)="closeViewModal()" 
+          class="px-5 py-2.5 rounded-xl border border-gray-light2 bg-white text-sm font-semibold text-slate-gray hover:bg-gray-light3 transition-colors"
+        >
+          {{ 'PROMOTIONS_LIST.CLOSE' | translate }}
+        </button>
+        <button 
+          type="button" 
+          (click)="editFromViewModal()" 
+          class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-selectedobj text-sm font-semibold text-white hover:bg-selectedobj/90 shadow-sm transition-all"
+        >
+          <i class="fa fa-edit"></i>
+          <span>{{ 'PROMOTIONS_LIST.EDIT' | translate }}</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+}
+</section>
+
+<!-- Delete Confirmation Modal -->
+<div *ngIf="showDeleteModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+  <div class="bg-white rounded-xl shadow-xl w-full max-w-md flex flex-col overflow-hidden animate-slide-up">
+    <!-- Header -->
+    <div class="flex justify-between items-center p-6 border-b border-gray-light2">
+      <h3 class="text-xl font-bold text-primary">{{ 'PROMOTIONS_LIST.DELETE_PROMOTION' | translate }}</h3>
+      <button (click)="closeDeleteModal()" class="text-gray-border hover:text-red transition-colors">
+        <i class="fa fa-times text-xl"></i>
+      </button>
+    </div>
+    
+    <!-- Body -->
+    <div class="p-6">
+      <p class="text-sm font-medium text-slate-gray">
+        <span>{{ 'PROMOTIONS_LIST.ARE_YOU_SURE_YOU_WANT_TO_DELETE_THE_PROMOTION' | translate }}</span> <strong class="text-primary">{{ promotionToDelete?.name }}</strong>? <span>{{ 'PROMOTIONS_LIST.THIS_ACTION_CANNOT_BE_UNDONE' | translate }}</span>
+      </p>
+    </div>
+
+    <!-- Footer -->
+    <div class="p-6 border-t border-gray-light2 flex justify-end gap-3 bg-gray-light3/20">
+      <button (click)="closeDeleteModal()" class="px-5 py-2.5 rounded-xl border border-gray-light2 text-sm font-bold text-slate-gray hover:bg-gray-light3 transition-colors">
+        {{ 'PROMOTIONS_LIST.CANCEL' | translate }}
+      </button>
+      <button (click)="confirmDeletePromotion()" class="px-5 py-2.5 rounded-xl bg-red text-white text-sm font-bold hover:bg-red/90 transition-colors">
+        {{ 'PROMOTIONS_LIST.DELETE_PROMOTION' | translate }}
+      </button>
+    </div>
+  </div>
+</div>

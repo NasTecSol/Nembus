@@ -1,0 +1,214 @@
+﻿<header class="w-full bg-primary px-3 py-2" style="height: 80px !important;">
+  <div class="flex w-full items-center justify-end gap-3">
+
+    <!-- Right Side Icons -->
+    <div class="flex items-center gap-4">
+
+      <!-- Search - Collapsible -->
+      <div class="relative" [class.w-64]="searchExpanded" [class.w-auto]="!searchExpanded">
+        <!-- Search Icon (Default State) -->
+        <button *ngIf="!searchExpanded" (click)="toggleSearch()"
+          class="flex items-center justify-center w-9 h-9 rounded-full text-secondary hover:bg-[#87888C1A] transition-colors">
+          <i class="fas fa-search"></i>
+        </button>
+
+        <!-- Expanded Search Input -->
+        <div *ngIf="searchExpanded" class="relative flex items-center">
+          <span class="absolute left-3 text-gray-400">
+            <i class="fas fa-search"></i>
+          </span>
+          <input #searchInput id="search" type="text" [placeholder]="'HEADER.SEARCH_PLACEHOLDER' | translate"
+            class="w-full bg-[#87888C1A] rounded-lg py-2 pr-10 pl-10 outline-none text-secondary placeholder:text-gray-400"
+            (blur)="onSearchBlur()" />
+          <button (click)="closeSearch()" class="absolute right-3 text-gray-400 hover:text-gray-600">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      </div>
+      <!-- Store Selector -->
+      <div class="relative">
+        <button (click)="toggleStoreDropdown()"
+          class="flex items-center gap-2 rounded-lg bg-[#87888C1A] px-3 py-2 text-secondary transition-colors hover:bg-[#87888C2A]">
+          <i class="fas fa-store text-sm text-selectedobj"></i>
+          <span class="hidden sm:inline text-sm font-medium">{{ selectedStore }}</span>
+          <i class="fas fa-chevron-down text-xs"></i>
+        </button>
+
+        <!-- Store Dropdown Menu -->
+        <div *ngIf="storeDropdownOpen"
+          class="absolute left-0 z-50 mt-2 w-56 rounded-lg border border-gray-200 bg-white shadow-lg">
+          <div class="py-1">
+            <div *ngFor="let store of stores" (click)="selectStore(store)"
+              class="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors"
+              [class.bg-blue-50]="store.name === selectedStore">
+              <i class="fas fa-store text-gray-400 text-sm"></i>
+              <span class="text-sm text-gray-700" [class.font-medium]="store.name === selectedStore">{{ store.name }}</span>
+              <i *ngIf="store.name === selectedStore" class="fas fa-check ml-auto text-blue-600 text-sm"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Language Selector with Dropdown -->
+      <div class="relative">
+        <button (click)="toggleLanguageDropdown()"
+          class="flex items-center justify-center w-9 h-9 rounded-full text-secondary hover:bg-[#87888C1A] transition-colors">
+          <span class="mr-1">{{ currentLang | uppercase }}</span>
+          <i class="fas fa-globe"></i>
+        </button>
+
+        <!-- Language Dropdown Menu -->
+        <div *ngIf="languageDropdownOpen"
+          class="absolute right-0 z-50 mt-2 w-48 rounded-lg border border-gray-200 bg-white shadow-lg overflow-hidden">
+          <div (click)="changeLang('en')"
+            class="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors border-b border-gray-100"
+            [class.bg-blue-50]="currentLang === 'en'">
+            <span class="text-2xl">🇬🇧</span>
+            <span class="text-sm text-gray-700 font-medium">English</span>
+            <i *ngIf="currentLang === 'en'" class="fas fa-check ml-auto text-blue-600 text-sm"></i>
+          </div>
+          <div (click)="changeLang('ar')"
+            class="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors"
+            [class.bg-blue-50]="currentLang === 'ar'">
+            <span class="text-2xl">🇸🇦</span>
+            <span class="text-sm text-gray-700 font-medium">العربية</span>
+            <i *ngIf="currentLang === 'ar'" class="fas fa-check ml-auto text-blue-600 text-sm"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bell Icon with Notification Badge & Dropdown -->
+      <div class="relative">
+        <button
+          (click)="toggleNotificationDropdown()"
+          class="relative flex items-center justify-center w-9 h-9 rounded-full text-secondary hover:bg-[#87888C1A] transition-colors focus:outline-none">
+          <i class="fas fa-bell"></i>
+          <span
+            *ngIf="(unreadCount$ | async) as count"
+            [class.hidden]="count <= 0"
+            class="absolute -top-1 -right-1 flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#F04438] text-[10px] font-semibold text-white border-2 border-white shadow-xs">
+            {{ count > 99 ? '99+' : count }}
+          </span>
+        </button>
+
+        <!-- Notification Dropdown Panel -->
+        <div *ngIf="notificationDropdownOpen"
+          class="absolute right-0 z-50 mt-2 w-80 sm:w-96 rounded-xl border border-gray-200 bg-white shadow-xl overflow-hidden">
+          <!-- Header -->
+          <div class="flex items-center justify-between px-4 py-3 bg-gray-50/80 border-b border-gray-100 backdrop-blur-xs">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-semibold text-gray-900">Notifications</span>
+              <span *ngIf="(unreadCount$ | async) as count" [class.hidden]="count <= 0"
+                class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700">
+                {{ count }} new
+              </span>
+            </div>
+            <button
+              (click)="markAllAsRead($event)"
+              class="text-xs font-medium text-blue-600 hover:text-blue-800 transition-colors">
+              Mark all as read
+            </button>
+          </div>
+
+          <!-- Notification List -->
+          <div class="max-h-80 overflow-y-auto divide-y divide-gray-100">
+            <ng-container *ngIf="(notifications$ | async) as notifs">
+              <div *ngIf="notifs.length === 0" class="flex flex-col items-center justify-center py-8 text-center px-4">
+                <div class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center mb-2 text-gray-400">
+                  <i class="fas fa-check"></i>
+                </div>
+                <p class="text-xs font-medium text-gray-700">All caught up!</p>
+                <p class="text-[11px] text-gray-400">You have no recent notifications.</p>
+              </div>
+
+              <div
+                *ngFor="let item of notifs"
+                (click)="markAsRead(item, $event)"
+                class="flex items-start gap-3 p-3.5 hover:bg-gray-50 cursor-pointer transition-colors"
+                [class.bg-blue-50]="!item.is_read">
+                
+                <!-- Severity Icon -->
+                <div class="shrink-0 mt-0.5">
+                  <span *ngIf="item.severity === 'critical'"
+                    class="flex items-center justify-center w-7 h-7 rounded-lg bg-red-100 text-red-600 text-xs">
+                    <i class="fas fa-exclamation-triangle"></i>
+                  </span>
+                  <span *ngIf="item.severity === 'warning'"
+                    class="flex items-center justify-center w-7 h-7 rounded-lg bg-amber-100 text-amber-600 text-xs">
+                    <i class="fas fa-exclamation-circle"></i>
+                  </span>
+                  <span *ngIf="item.severity === 'success'"
+                    class="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-100 text-emerald-600 text-xs">
+                    <i class="fas fa-check-circle"></i>
+                  </span>
+                  <span *ngIf="item.severity === 'info' || !item.severity"
+                    class="flex items-center justify-center w-7 h-7 rounded-lg bg-blue-100 text-blue-600 text-xs">
+                    <i class="fas fa-bell"></i>
+                  </span>
+                </div>
+
+                <!-- Text Details -->
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-xs font-semibold text-gray-900 truncate" [class.font-bold]="!item.is_read">
+                      {{ item.title }}
+                    </p>
+                    <span *ngIf="!item.is_read" class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>
+                  </div>
+                  <p class="text-[11px] text-gray-600 line-clamp-2 mt-0.5">
+                    {{ item.message }}
+                  </p>
+                  <p class="text-[10px] text-gray-400 mt-1">
+                    {{ item.created_at | date:'short' }}
+                  </p>
+                </div>
+              </div>
+            </ng-container>
+          </div>
+        </div>
+      </div>
+
+      <!-- User Profile -->
+      <div class="relative">
+        <button (click)="toggleUserProfile()" class="flex items-center gap-2 hover:opacity-80 transition-opacity">
+          <img src="https://i.pravatar.cc/150?img=12" alt="User Avatar"
+            class="w-10 h-10 rounded-full object-cover ring-2 ring-white" />
+          <i class="fas fa-chevron-down text-xs text-secondary hidden sm:inline"></i>
+        </button>
+
+        <!-- User Profile Dropdown -->
+        <div *ngIf="userProfileOpen"
+          class="absolute right-0 z-50 mt-2 w-64 rounded-lg border border-gray-200 bg-white shadow-lg overflow-hidden">
+          <!-- User Info Header -->
+          <div class="px-4 py-3 border-b border-gray-100 bg-gray-50">
+            <div class="flex items-center gap-3">
+              <img src="https://i.pravatar.cc/150?img=12" alt="User Avatar"
+                class="w-12 h-12 rounded-full object-cover ring-2 ring-white" />
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-semibold text-gray-900 truncate">Nasar</p>
+                <p class="text-xs text-gray-500 truncate">sarah.johnsoncompany.com</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Menu Items -->
+          <div class="py-1">
+            <button (click)="navigateToProfile()"
+              class="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-gray-50 transition-colors">
+              <i class="fas fa-user text-gray-400 w-4 text-sm"></i>
+              <span class="text-sm text-gray-700" translate>HEADER.PROFILE</span>
+            </button>
+
+            <button (click)="navigateToSettings()"
+              class="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-gray-50 transition-colors">
+              <i class="fas fa-cog text-gray-400 w-4 text-sm"></i>
+              <span class="text-sm text-gray-700" translate>HEADER.SETTINGS</span>
+            </button>
+          </div>
+          <div class="border-t border-gray-100 px-3 py-2">
+            <app-layout-theme-toggle [compact]="true" [showSwitchButton]="true"></app-layout-theme-toggle>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>

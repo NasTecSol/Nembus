@@ -31,6 +31,10 @@ type Config struct {
 	ZatcaEnv      string // ZATCA_ENV — "sandbox" or "production"
 	ZatcaBaseURL  string // Derived from ZatcaEnv
 	ZatcaOrgVATID string // ZATCA_ORG_VAT_ID — 15-digit VAT registration number
+
+	// OpenTelemetry Observability Configuration
+	OTelEndpoint    string // OTEL_EXPORTER_OTLP_ENDPOINT
+	OTelIngestToken string // OTEL_INGEST_TOKEN
 }
 
 // LoadConfig loads configuration from environment file based on environment
@@ -67,10 +71,13 @@ func LoadConfig(env string) *Config {
 	}
 
 	zatcaEnv := getEnv("ZATCA_ENV", "sandbox")
-	grpcAddr := getEnv("GRPC_SERVER_ADDR", "http://nembus.nashrms.com:50051")
+	grpcAddr := getEnv("GRPC_SERVER_ADDR", "nembus.nashrms.com:50051")
 	grpcInsecure := strings.HasPrefix(strings.ToLower(strings.TrimSpace(grpcAddr)), "http://")
 	if configured, exists := os.LookupEnv("NEMBUS_GRPC_INSECURE"); exists {
 		grpcInsecure = strings.EqualFold(strings.TrimSpace(configured), "true")
+	}
+	if grpcInsecure && !isLoopbackGRPCAddr(grpcAddr) {
+		log.Printf("⚠️ [SECURITY WARNING] Plaintext gRPC transport (NEMBUS_GRPC_INSECURE=true / http://) is enabled for non-loopback target %q; configure TLS (GRPC_TLS_CERT_FILE/GRPC_TLS_KEY_FILE on cloud-server) and disable insecure transport in production.", grpcAddr)
 	}
 	var zatcaBaseURL string
 	switch zatcaEnv {
@@ -102,6 +109,8 @@ func LoadConfig(env string) *Config {
 		ZatcaEnv:           zatcaEnv,
 		ZatcaBaseURL:       zatcaBaseURL,
 		ZatcaOrgVATID:      getEnv("ZATCA_ORG_VAT_ID", ""),
+		OTelEndpoint:       getEnv("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
+		OTelIngestToken:    getEnv("OTEL_INGEST_TOKEN", ""),
 	}
 
 	// Propagate resolved secrets back into the OS environment so that any
@@ -121,4 +130,18 @@ func getEnv(key, defaultValue string) string {
 		return value
 	}
 	return defaultValue
+}
+
+func isLoopbackGRPCAddr(addr string) bool {
+	s := strings.ToLower(strings.TrimSpace(addr))
+	s = strings.TrimPrefix(s, "http://")
+	s = strings.TrimPrefix(s, "https://")
+	if idx := strings.IndexByte(s, '/'); idx >= 0 {
+		s = s[:idx]
+	}
+	if idx := strings.LastIndexByte(s, ':'); idx >= 0 {
+		s = s[:idx]
+	}
+	s = strings.Trim(s, "[]")
+	return s == "" || s == "localhost" || s == "127.0.0.1" || s == "::1"
 }

@@ -3,6 +3,7 @@ go 1.25.0
 use (
 	./apps/biometric-agent
 	./apps/cloud-server
+	./apps/mobile-engine
 	./apps/pos-client
 	./apps/sap-agent
 	./packages/core

@@ -4,25 +4,71 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/NasTecSol/nembus-core/repository"
+	"github.com/NasTecSol/nembus-core/telemetry"
+	orderautomationschema "github.com/NasTecSol/nembus-core/zatca/schema"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+const negativeTenantCacheTTL = 60 * time.Second
+
+type negativeTenantEntry struct {
+	err       error
+	expiresAt time.Time
+}
+
 type Manager struct {
 	masterRepo *repository.Queries
 	pools      sync.Map
+	negCache   sync.Map
+	poolMu     sync.Mutex
 }
 
 func NewManager(repo *repository.Queries) *Manager {
 	return &Manager{masterRepo: repo}
 }
 
+// InvalidateNegativeCache removes a slug from the negative lookup cache (e.g. after activating a tenant).
+func (m *Manager) InvalidateNegativeCache(slug string) {
+	if m == nil {
+		return
+	}
+	m.negCache.Delete(slug)
+}
+
 func (m *Manager) GetPool(ctx context.Context, slug string) (*pgxpool.Pool, error) {
-	// Check if pool is already cached
+	// Fast path: pool is already cached (avoid global mutex contention on hot path).
 	if val, ok := m.pools.Load(slug); ok {
 		return val.(*pgxpool.Pool), nil
+	}
+
+	// Fast path: negative cache for recently-failed unknown/inactive slugs.
+	if val, ok := m.negCache.Load(slug); ok {
+		entry := val.(negativeTenantEntry)
+		if time.Now().Before(entry.expiresAt) {
+			return nil, entry.err
+		}
+		m.negCache.Delete(slug)
+	}
+
+	// Tenant pool setup changes shared database objects. Serialize creation so
+	// concurrent first requests cannot install the same triggers at once.
+	m.poolMu.Lock()
+	defer m.poolMu.Unlock()
+
+	// Double-check after acquiring lock
+	if val, ok := m.pools.Load(slug); ok {
+		return val.(*pgxpool.Pool), nil
+	}
+	if val, ok := m.negCache.Load(slug); ok {
+		entry := val.(negativeTenantEntry)
+		if time.Now().Before(entry.expiresAt) {
+			return nil, entry.err
+		}
+		m.negCache.Delete(slug)
 	}
 
 	// This calls the Master DB to get the connection string
@@ -31,19 +77,37 @@ func (m *Manager) GetPool(ctx context.Context, slug string) (*pgxpool.Pool, erro
 	if err != nil {
 		// Provide a more helpful error message
 		// The error could be: tenant not found, tenant inactive, or database error
-		return nil, fmt.Errorf("tenant '%s' not found or inactive: %w (hint: check if slug matches exactly and is_active = true)", slug, err)
+		wrapped := fmt.Errorf("tenant '%s' not found or inactive: %w (hint: check if slug matches exactly and is_active = true)", slug, err)
+		m.negCache.Store(slug, negativeTenantEntry{
+			err:       wrapped,
+			expiresAt: time.Now().Add(negativeTenantCacheTTL),
+		})
+		return nil, wrapped
 	}
 
 	// Verify tenant is active (double check, though query already filters)
 	if !tenant.IsActive.Bool || !tenant.IsActive.Valid {
-		return nil, fmt.Errorf("tenant '%s' is not active (is_active = false or NULL)", slug)
+		wrapped := fmt.Errorf("tenant '%s' is not active (is_active = false or NULL)", slug)
+		m.negCache.Store(slug, negativeTenantEntry{
+			err:       wrapped,
+			expiresAt: time.Now().Add(negativeTenantCacheTTL),
+		})
+		return nil, wrapped
 	}
 
-	// Create connection pool for tenant database
-	pool, err := pgxpool.New(ctx, tenant.DbConnStr)
+	// Create connection pool for tenant database with OpenTelemetry PGX tracing
+	poolCfg, err := pgxpool.ParseConfig(tenant.DbConnStr)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse tenant database DSN for '%s': %w", slug, err)
+	}
+	poolRole := "tenant:" + slug
+	telemetry.AttachPoolTracer(poolCfg, poolRole)
+
+	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to tenant database for '%s' using connection string: %w", slug, err)
 	}
+	telemetry.RegisterPoolMetrics(pool, poolRole)
 
 	// Ensure required columns / schema patches exist
 	if err := PatchDatabase(ctx, pool); err != nil {
@@ -133,9 +197,30 @@ func PatchDatabase(ctx context.Context, pool *pgxpool.Pool) error {
 		`ALTER TABLE IF EXISTS pos_transactions ADD COLUMN IF NOT EXISTS source_cart_id UUID;`,
 		`ALTER TABLE IF EXISTS customers ADD COLUMN IF NOT EXISTS loyalty_tier VARCHAR(20) DEFAULT 'bronze';`,
 		`INSERT INTO notification_event_types (id, category, description) VALUES ('customer.created', 'crm', 'New Customer Onboarded / Created') ON CONFLICT (id) DO NOTHING;`,
+		`UPDATE public.business_partners AS partner
+			SET currency_code = NULL
+			WHERE partner.currency_code IS NOT NULL
+			  AND EXISTS (SELECT 1 FROM public.currencies)
+			  AND NOT EXISTS (
+			      SELECT 1 FROM public.currencies AS currency
+			      WHERE currency.code = partner.currency_code
+			  );`,
 	}
 	for _, q := range queries {
 		_, _ = pool.Exec(ctx, q)
+	}
+	// The shared patch also runs against the master database, which has no
+	// order tables. Install order automation only for databases that contain
+	// both order tables, before exposing their pool to API handlers.
+	var hasOrderTables bool
+	if err := pool.QueryRow(ctx, `SELECT to_regclass('public.sales_orders_v2') IS NOT NULL
+		AND to_regclass('public.sales_order_lines_v2') IS NOT NULL`).Scan(&hasOrderTables); err != nil {
+		return fmt.Errorf("check tenant order tables before installing order automation: %w", err)
+	}
+	if hasOrderTables {
+		if _, err := pool.Exec(ctx, orderautomationschema.DDL); err != nil {
+			return fmt.Errorf("install automatic ZATCA order jobs: %w", err)
+		}
 	}
 	return RepairNullTaxOrderTotals(ctx, pool)
 }
@@ -156,6 +241,8 @@ func (m *Manager) GetTenantDSN(ctx context.Context, slug string) (string, error)
 
 // EvictPool removes and closes a cached connection pool for a tenant slug.
 func (m *Manager) EvictPool(slug string) {
+	m.poolMu.Lock()
+	defer m.poolMu.Unlock()
 	if val, ok := m.pools.LoadAndDelete(slug); ok {
 		if pool, ok := val.(*pgxpool.Pool); ok && pool != nil {
 			pool.Close()

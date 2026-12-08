@@ -9,11 +9,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy workspace configuration and module dependencies.
 COPY go.work go.work.sum* ./
 COPY packages/core/go.mod packages/core/go.sum* ./packages/core/
+COPY packages/sap/go.mod packages/sap/go.sum* ./packages/sap/
 COPY apps/cloud-server/go.mod apps/cloud-server/go.sum* ./apps/cloud-server/
+COPY apps/mobile-engine/go.mod apps/mobile-engine/go.sum* ./apps/mobile-engine/
 COPY apps/pos-client/go.mod apps/pos-client/go.sum* ./apps/pos-client/
+COPY apps/sap-agent/go.mod apps/sap-agent/go.sum* ./apps/sap-agent/
+COPY apps/biometric-agent/go.mod apps/biometric-agent/go.sum* ./apps/biometric-agent/
 
 # Download dependencies.
 RUN cd packages/core && go mod download || true
+RUN cd packages/sap && go mod download || true
 RUN cd apps/cloud-server && go mod download || true
 
 # Copy the full monorepo.
@@ -35,7 +40,7 @@ RUN $(go env GOPATH)/bin/swag init \
 RUN mkdir -p /out && \
     CGO_ENABLED=1 GOOS=linux GOARCH=amd64 \
     go build -trimpath -ldflags="-s -w" \
-    -o /out/server main.go
+    -o /out/server .
 
 # Build the tenant migration runner.
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
@@ -73,7 +78,7 @@ RUN mkdir -p /var/cache/nembus/Nembus/biometrics/v3.4.0/linux_amd64 && \
     echo "/var/cache/nembus/Nembus/biometrics/v3.4.0/linux_amd64" > /etc/ld.so.conf.d/nembus_biometrics.conf && \
     ldconfig
 ENV XDG_CACHE_HOME=/var/cache/nembus
-ENV LD_LIBRARY_PATH=/var/cache/nembus/Nembus/biometrics/v3.4.0/linux_amd64:${LD_LIBRARY_PATH}
+ENV LD_LIBRARY_PATH=/var/cache/nembus/Nembus/biometrics/v3.4.0/linux_amd64
 
 # Application and migration executables.
 COPY --from=build /out/server /app/server

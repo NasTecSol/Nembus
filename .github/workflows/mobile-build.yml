@@ -1,0 +1,150 @@
+name: Mobile POS CI & Native Sync
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
+    paths:
+      - 'apps/mobile-engine/**'
+      - 'apps/pos-mobile/**'
+      - 'apps/frontend/**'
+      - '.github/workflows/mobile-build.yml'
+  pull_request:
+    paths:
+      - 'apps/mobile-engine/**'
+      - 'apps/pos-mobile/**'
+      - 'apps/frontend/**'
+      - '.github/workflows/mobile-build.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mobile-engine-test:
+    name: Go Mobile Engine Vet & Unit Tests
+    runs-on: ubuntu-latest
+
+    env:
+      GOPRIVATE: github.com/NasTecSol/*
+      GONOSUMCHECK: github.com/NasTecSol/*
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: true
+          cache-dependency-path: apps/mobile-engine/go.sum
+
+      - name: Vet mobile engine
+        working-directory: apps/mobile-engine
+        run: go vet ./...
+
+      - name: Run mobile engine tests (pure-Go SQLite)
+        working-directory: apps/mobile-engine
+        run: CGO_ENABLED=0 go test -count=1 ./...
+
+  frontend-mobile-verify:
+    name: Frontend Boundaries, Mobile/ZATCA Tests & Triple Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: apps/frontend/package-lock.json
+
+      - name: Install Frontend Dependencies
+        working-directory: apps/frontend
+        run: npm ci --legacy-peer-deps
+
+      - name: Enforce Architecture Boundaries
+        working-directory: apps/frontend
+        run: npm run lint:boundaries
+
+      - name: Run Mobile Unit & RTL/Responsive Smoke Tests
+        working-directory: apps/frontend
+        run: npm run test:mobile
+
+      - name: Run ZATCA Setup Unit Tests
+        working-directory: apps/frontend
+        run: npm run test:zatca-setup
+
+      - name: Build Mobile POS Target (Production)
+        working-directory: apps/frontend
+        run: npm run build:mobile
+
+      - name: Build Desktop POS Target (Production)
+        working-directory: apps/frontend
+        run: npm run build:pos
+
+      - name: Build Cloud Web Target (Production)
+        working-directory: apps/frontend
+        run: npm run build:cloud
+
+  native-mobile-sync:
+    name: Native Mobile Engine Bind & Capacitor Sync
+    needs:
+      - mobile-engine-test
+      - frontend-mobile-verify
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-latest
+
+    env:
+      GOPRIVATE: github.com/NasTecSol/*
+      GONOSUMCHECK: github.com/NasTecSol/*
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: true
+          cache-dependency-path: apps/mobile-engine/go.sum
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: apps/frontend/package-lock.json
+
+      - name: Install & Initialize gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          export PATH="$(go env GOPATH)/bin:${PATH}"
+          gomobile init
+
+      - name: Build Go Mobile Engine (iOS XCFramework & Android AAR)
+        run: |
+          export PATH="$(go env GOPATH)/bin:${PATH}"
+          chmod +x apps/mobile-engine/scripts/build-mobile-engine.sh
+          ./apps/mobile-engine/scripts/build-mobile-engine.sh all
+
+      - name: Build Angular Mobile Web Bundle
+        working-directory: apps/frontend
+        run: |
+          npm ci --legacy-peer-deps
+          npm run build:mobile
+
+      - name: Install Capacitor Dependencies & Sync Native Projects
+        working-directory: apps/pos-mobile
+        run: |
+          npm install
+          npx cap sync

@@ -1,0 +1,572 @@
+<div class="grad-vertical-tb min-h-screen flex flex-col items-center justify-center p-4">
+    <div class="max-w-2xl w-full bg-white/95 backdrop-blur-xl border border-gray-200 rounded-2xl shadow-2xl overflow-hidden transition-all duration-300">
+
+        <!-- Header -->
+        <div class="p-6 border-b border-gray-200 flex items-center justify-between gap-4 bg-gradient-to-r from-primary/5 to-transparent">
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-selectedobj tracking-tight">NEMBUS POS Setup</h1>
+                    <p class="text-gray-500 text-xs">Terminal Installation & Hardware Configuration</p>
+                </div>
+            </div>
+
+            <!-- Language Switcher Bar -->
+            <div class="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 text-xs font-semibold shadow-sm">
+                <button
+                    type="button"
+                    (click)="changeLanguage('en')"
+                    class="px-2.5 py-1 rounded-md transition-colors"
+                    [class.bg-primary]="selectedLanguage === 'en'"
+                    [class.text-white]="selectedLanguage === 'en'"
+                    [class.text-gray-600]="selectedLanguage !== 'en'"
+                >
+                    English
+                </button>
+                <button
+                    type="button"
+                    (click)="changeLanguage('ar')"
+                    class="px-2.5 py-1 rounded-md transition-colors"
+                    [class.bg-primary]="selectedLanguage === 'ar'"
+                    [class.text-white]="selectedLanguage === 'ar'"
+                    [class.text-gray-600]="selectedLanguage !== 'ar'"
+                >
+                    العربية
+                </button>
+            </div>
+        </div>
+
+        <!-- Body Content -->
+        <div class="p-6 sm:p-8">
+
+            <!-- ========================================== -->
+            <!-- STAGE 1: Connect Organization & Auto-Init  -->
+            <!-- ========================================== -->
+            <div *ngIf="step === 1" class="space-y-6 animate-fadeIn">
+                <div>
+                    <h2 class="text-2xl font-bold text-selectedobj">Connect Organization</h2>
+                    <p class="text-gray-600 text-sm mt-1">Enter your organization slug or code to synchronize cloud master data.</p>
+                </div>
+
+                <!-- Tenant Search -->
+                <div class="space-y-3">
+                    <label class="text-xs font-bold text-gray-700 uppercase tracking-wider block">Organization Slug / Code</label>
+                    <div class="relative">
+                        <input
+                            [(ngModel)]="searchSlug"
+                            (keyup.enter)="fetchTenants()"
+                            placeholder="e.g. qitaf2 or demo-store"
+                            class="login-input-field w-full pl-10 pr-28 py-3 text-sm bg-white rounded-xl border border-gray-200 focus:border-primary focus:ring-1 focus:ring-primary shadow-sm"
+                        >
+                        <div class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400">
+                            <i class="fas fa-building"></i>
+                        </div>
+                        <button
+                            type="button"
+                            (click)="fetchTenants()"
+                            [disabled]="isSearchingTenants"
+                            class="absolute right-2 top-1/2 -translate-y-1/2 bg-primary hover:bg-primary/90 text-white px-4 py-1.5 rounded-lg text-xs font-semibold transition-all shadow-sm flex items-center gap-1.5"
+                        >
+                            <i *ngIf="isSearchingTenants" class="fas fa-spinner fa-spin"></i>
+                            <span>{{ isSearchingTenants ? 'Searching...' : 'Search' }}</span>
+                        </button>
+                    </div>
+                    <p *ngIf="statusMessage" class="text-xs text-amber-600 font-medium">{{ statusMessage }}</p>
+                </div>
+
+                <!-- Search Results -->
+                <div *ngIf="tenants.length > 0" class="space-y-2.5">
+                    <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block">Available Organization</label>
+                    <div
+                        *ngFor="let t of tenants"
+                        (click)="!isProvisioningM2mToken && selectTenant(t)"
+                        [class]="'cursor-pointer p-4 rounded-xl border transition-all duration-200 flex items-center justify-between ' +
+                            (selectedTenant?.slug === t.slug ? 'bg-primary/10 border-primary shadow-sm ring-1 ring-primary' : 'bg-white border-gray-200 hover:bg-gray-50')"
+                    >
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-sm">
+                                {{ t.tenant_name?.charAt(0) || 'O' }}
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-gray-900 text-sm">{{ t.tenant_name }}</h3>
+                                <p class="text-xs text-gray-500 font-mono">{{ t.slug }}</p>
+                            </div>
+                        </div>
+                        <div *ngIf="selectedTenant?.slug === t.slug" class="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center text-xs">
+                            <i class="fas fa-check"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Collapsible Advanced Database Configuration -->
+                <div class="border border-gray-200 rounded-xl overflow-hidden bg-gray-50/50">
+                    <button
+                        type="button"
+                        (click)="showAdvancedDb = !showAdvancedDb"
+                        class="w-full px-4 py-3 text-xs font-semibold text-gray-600 flex items-center justify-between hover:bg-gray-100/50 transition-colors"
+                    >
+                        <div class="flex items-center gap-2">
+                            <i class="fas fa-database text-gray-400"></i>
+                            <span>Advanced Database Options (Automated by default)</span>
+                        </div>
+                        <i [class]="'fas fa-chevron-down text-xs transition-transform ' + (showAdvancedDb ? 'rotate-180' : '')"></i>
+                    </button>
+
+                    <div *ngIf="showAdvancedDb" class="p-4 border-t border-gray-200 grid grid-cols-2 gap-3 bg-white animate-fadeIn">
+                        <div>
+                            <label class="text-[11px] font-medium text-gray-600 block mb-1">Database Name</label>
+                            <input [(ngModel)]="dbConfig.database" class="w-full text-xs p-2 border border-gray-200 rounded-lg bg-gray-50">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-medium text-gray-600 block mb-1">Port</label>
+                            <input type="number" [(ngModel)]="dbConfig.port" class="w-full text-xs p-2 border border-gray-200 rounded-lg bg-gray-50">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-medium text-gray-600 block mb-1">Username</label>
+                            <input [(ngModel)]="dbConfig.username" class="w-full text-xs p-2 border border-gray-200 rounded-lg bg-gray-50">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-medium text-gray-600 block mb-1">Password</label>
+                            <input type="password" [(ngModel)]="dbConfig.password" class="w-full text-xs p-2 border border-gray-200 rounded-lg bg-gray-50">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Button -->
+                <button
+                    type="button"
+                    (click)="startSetupAndClone()"
+                    [disabled]="!selectedTenant || isProvisioningM2mToken || !isM2mTokenReady"
+                    [class]="'w-full font-bold py-3.5 rounded-xl transition-all duration-200 shadow-md flex items-center justify-center gap-2 ' +
+                        (selectedTenant ? 'bg-primary text-white hover:bg-primary-hover active:scale-[0.99]' : 'bg-gray-200 text-gray-400 cursor-not-allowed')"
+                >
+                    <span>Connect Organization & Initialize</span>
+                    <i class="fas fa-arrow-right text-xs"></i>
+                </button>
+            </div>
+
+            <!-- ======================================================== -->
+            <!-- STAGE 2: Cloning Progress with Progress Bar & Time Left  -->
+            <!-- ======================================================== -->
+            <div *ngIf="step === 2" class="space-y-8 py-6 flex flex-col items-center animate-fadeIn">
+                <div class="relative">
+                    <div class="w-20 h-20 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <i class="fas fa-cloud-download-alt text-2xl text-primary animate-pulse"></i>
+                    </div>
+                </div>
+
+                <div class="text-center space-y-2 max-w-md w-full">
+                    <h2 class="text-2xl font-bold text-selectedobj">Cloning Organization Data</h2>
+                    <p class="text-gray-600 text-sm">Downloading database schema, products, and catalog data for <strong>{{ selectedTenant?.tenant_name }}</strong>.</p>
+                </div>
+
+                <!-- Prominent Progress Bar with Estimated Time Remaining -->
+                <div class="w-full max-w-lg bg-white border border-gray-200 rounded-2xl p-5 shadow-sm space-y-4">
+                    <!-- Progress Header -->
+                    <div class="flex items-center justify-between text-sm">
+                        <span class="font-bold text-gray-800 flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-primary animate-ping"></span>
+                            {{ cloneMessage }}
+                        </span>
+                        <span class="font-mono font-bold text-primary text-base">{{ clonePercent }}%</span>
+                    </div>
+
+                    <!-- Progress Bar Track -->
+                    <div class="w-full h-3.5 bg-gray-100 rounded-full overflow-hidden p-0.5 border border-gray-200 relative">
+                        <div
+                            class="h-full bg-gradient-to-r from-primary via-indigo-500 to-primary rounded-full transition-all duration-300 relative shadow-inner"
+                            [style.width.%]="clonePercent"
+                        >
+                            <div class="absolute right-0 top-0 bottom-0 w-2 bg-white/60 rounded-full animate-pulse"></div>
+                        </div>
+                    </div>
+
+                    <!-- Live Transfer Metrics: Time Left, Speed, Bytes -->
+                    <div class="grid grid-cols-3 gap-2 pt-1 text-center border-t border-gray-100">
+                        <div class="p-2 rounded-lg bg-gray-50">
+                            <span class="text-[10px] uppercase font-bold text-gray-400 block tracking-wider">Estimated Left</span>
+                            <span class="text-xs font-bold text-gray-800 flex items-center justify-center gap-1 mt-0.5">
+                                <i class="far fa-clock text-primary"></i>
+                                ~{{ cloneEstSeconds }}s remaining
+                            </span>
+                        </div>
+                        <div class="p-2 rounded-lg bg-gray-50">
+                            <span class="text-[10px] uppercase font-bold text-gray-400 block tracking-wider">Speed</span>
+                            <span class="text-xs font-bold text-gray-800 flex items-center justify-center gap-1 mt-0.5">
+                                <i class="fas fa-bolt text-amber-500"></i>
+                                {{ cloneSpeed || 'Connecting...' }}
+                            </span>
+                        </div>
+                        <div class="p-2 rounded-lg bg-gray-50">
+                            <span class="text-[10px] uppercase font-bold text-gray-400 block tracking-wider">Data Restored</span>
+                            <span class="text-xs font-bold text-gray-800 flex items-center justify-center gap-1 mt-0.5">
+                                <i class="fas fa-database text-blue-500"></i>
+                                {{ cloneBytesFormatted || 'Streaming...' }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="text-xs text-gray-400 text-center">
+                    Please do not close the application while database initialization is in progress.
+                </p>
+            </div>
+
+            <!-- ============================================================== -->
+            <!-- STAGE 3: Store, Terminal, Payment Terminal & ZATCA Onboarding   -->
+            <!-- ============================================================== -->
+            <div *ngIf="step === 3" class="space-y-6 animate-fadeIn">
+                <div>
+                    <h2 class="text-2xl font-bold text-selectedobj">Device & Hardware Setup</h2>
+                    <p class="text-gray-600 text-sm mt-1">Assign POS terminal identity, card payment hardware, and ZATCA compliance.</p>
+                </div>
+
+                <!-- 1. Store & Terminal Selection -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl border border-gray-200 bg-gray-50/50">
+                    <div class="space-y-1.5 sm:col-span-2">
+                        <label class="text-xs font-bold text-gray-700 uppercase tracking-wider block">Organization</label>
+                        <select
+                            class="login-input-field w-full text-xs bg-white rounded-lg border border-gray-200 py-2.5 px-3 appearance-none focus:border-primary shadow-sm cursor-pointer"
+                            [ngModel]="selectedOrganization"
+                            (ngModelChange)="selectOrganization($event)"
+                            [disabled]="loadingOrganizations || !organizations.length"
+                        >
+                            <option [ngValue]="null" disabled>{{ loadingOrganizations ? 'Loading organizations...' : '-- Choose Organization --' }}</option>
+                            <option *ngFor="let organization of organizations" [ngValue]="organization">
+                                {{ organization.name }} ({{ organization.code }})
+                            </option>
+                        </select>
+                        <p *ngIf="organizationError" class="text-xs text-rose-600">{{ organizationError }}</p>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-bold text-gray-700 uppercase tracking-wider block">Store Location</label>
+                        <select
+                            class="login-input-field w-full text-xs bg-white rounded-lg border border-gray-200 py-2.5 px-3 appearance-none focus:border-primary shadow-sm cursor-pointer"
+                            [ngModel]="selectedStore"
+                            (ngModelChange)="selectStore($event)"
+                        >
+                            <option [ngValue]="null" disabled>-- Choose Store --</option>
+                            <option *ngFor="let s of stores" [ngValue]="s">{{ s.name }} ({{ s.code }})</option>
+                        </select>
+                        <p *ngIf="storeError" class="text-xs text-rose-600">{{ storeError }}</p>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-bold text-gray-700 uppercase tracking-wider block">POS Terminal Device</label>
+                        <select
+                            class="login-input-field w-full text-xs bg-white rounded-lg border border-gray-200 py-2.5 px-3 appearance-none focus:border-primary shadow-sm cursor-pointer"
+                            [ngModel]="selectedTerminal"
+                            (ngModelChange)="selectTerminal($event)"
+                            [disabled]="!selectedStore"
+                        >
+                            <option [ngValue]="null" disabled>-- Choose Terminal --</option>
+                            <option *ngFor="let t of terminals" [ngValue]="t">{{ t.terminal_name }} ({{ t.terminal_code }})</option>
+                        </select>
+                        <p *ngIf="terminalError" class="text-xs text-rose-600">{{ terminalError }}</p>
+                    </div>
+                </div>
+
+                <!-- 2. Payment Terminal (Geidea / mada) Card -->
+                <div class="border border-gray-200 rounded-xl overflow-hidden bg-white shadow-sm">
+                    <div class="p-4 bg-gray-50/80 border-b border-gray-200 flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-sm font-bold">
+                                <i class="fas fa-credit-card"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-bold text-gray-900">Payment Terminal (Geidea / mada)</h3>
+                                <p class="text-[11px] text-gray-500">Configure bank card reader for contactless & PIN transactions</p>
+                            </div>
+                        </div>
+
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" [(ngModel)]="enableGeidea" class="sr-only peer">
+                            <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                        </label>
+                    </div>
+
+                    <div *ngIf="enableGeidea" class="p-4 space-y-4 animate-fadeIn">
+                        <!-- Mode Selector: Network vs Serial -->
+                        <div class="flex gap-4">
+                            <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                                <input type="radio" value="network" [(ngModel)]="geideaConfig.mode" class="text-emerald-600 focus:ring-emerald-500">
+                                <span>Network (TCP/IP)</span>
+                            </label>
+                            <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                                <input type="radio" value="serial" [(ngModel)]="geideaConfig.mode" class="text-emerald-600 focus:ring-emerald-500">
+                                <span>Serial (COM Port)</span>
+                            </label>
+                        </div>
+
+                        <!-- Network Mode Inputs -->
+                        <div *ngIf="geideaConfig.mode === 'network'" class="grid grid-cols-3 gap-3">
+                            <div class="col-span-2">
+                                <label class="text-[11px] font-medium text-gray-600 block mb-1">Terminal IP Address</label>
+                                <input [(ngModel)]="geideaConfig.ip" placeholder="e.g. 192.168.1.50" class="login-input-field w-full text-xs p-2 rounded-lg border border-gray-200">
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-medium text-gray-600 block mb-1">Port</label>
+                                <input [(ngModel)]="geideaConfig.port" placeholder="80" class="login-input-field w-full text-xs p-2 rounded-lg border border-gray-200">
+                            </div>
+                        </div>
+
+                        <!-- Serial Mode Inputs -->
+                        <div *ngIf="geideaConfig.mode === 'serial'" class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="text-[11px] font-medium text-gray-600 block mb-1">COM Port</label>
+                                <input [(ngModel)]="geideaConfig.serial_port" placeholder="e.g. COM1" class="login-input-field w-full text-xs p-2 rounded-lg border border-gray-200">
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-medium text-gray-600 block mb-1">Baud Rate</label>
+                                <select [(ngModel)]="geideaConfig.baud_rate" class="login-input-field w-full text-xs p-2 rounded-lg border border-gray-200 bg-white">
+                                    <option [ngValue]="9600">9600</option>
+                                    <option [ngValue]="19200">19200</option>
+                                    <option [ngValue]="38400">38400 (Default)</option>
+                                    <option [ngValue]="115200">115200</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Test Connection Button & Result -->
+                        <div class="flex items-center justify-between pt-1">
+                            <button
+                                type="button"
+                                (click)="testGeideaConnection()"
+                                [disabled]="geideaTestStatus === 'testing'"
+                                class="px-3.5 py-1.5 rounded-lg border border-emerald-600 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                            >
+                                <i *ngIf="geideaTestStatus === 'testing'" class="fas fa-spinner fa-spin"></i>
+                                <i *ngIf="geideaTestStatus !== 'testing'" class="fas fa-plug"></i>
+                                <span>{{ geideaTestStatus === 'testing' ? 'Testing...' : 'Test Connection' }}</span>
+                            </button>
+
+                            <span *ngIf="geideaTestStatus === 'success'" class="text-xs font-bold text-emerald-600 flex items-center gap-1">
+                                <i class="fas fa-check-circle"></i> Connected & Ready
+                            </span>
+                            <span *ngIf="geideaTestStatus === 'failed'" class="text-xs font-bold text-rose-600 flex items-center gap-1">
+                                <i class="fas fa-exclamation-triangle"></i> Not Detected (Can configure later)
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Fingerprint scanner (DigitalPersona) -->
+                <div class="border border-gray-200 rounded-xl overflow-hidden bg-white shadow-sm">
+                    <div class="p-4 bg-gray-50/80 border-b border-gray-200 flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-cyan-100 text-cyan-800 flex items-center justify-center text-sm font-bold">
+                                <i class="fas fa-fingerprint"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-bold text-gray-900">Fingerprint scanner (cashier sign-in)</h3>
+                                <p class="text-[11px] text-gray-500">Install drivers, verify USB reader, and test capture before go-live</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" [(ngModel)]="enableBiometric" class="sr-only peer">
+                            <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-600"></div>
+                        </label>
+                    </div>
+                    <div *ngIf="enableBiometric" class="p-4 animate-fadeIn">
+                        <app-biometric-fingerprint-panel
+                            [autoRefreshMs]="8000"
+                            (readinessChange)="onBiometricReadiness($event)"
+                        ></app-biometric-fingerprint-panel>
+                        <p *ngIf="!biometricReaderReady" class="text-[10px] text-gray-500 mt-3">
+                            Approve UAC when installing drivers. Unplug and replug the USB cable if the reader is not detected.
+                        </p>
+                    </div>
+                    <div *ngIf="!enableBiometric" class="px-4 py-3 text-xs text-gray-500">
+                        Cashiers will sign in with PIN or password only. You can enable the scanner later under Settings → Fingerprint.
+                    </div>
+                </div>
+
+                <!-- 4. ZATCA Phase 2 E-Invoicing Card -->
+                <div class="border border-gray-200 rounded-xl overflow-hidden bg-white shadow-sm">
+                    <div class="p-4 bg-gray-50/80 border-b border-gray-200 flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center text-sm font-bold">
+                                <i class="fas fa-stamp"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-bold text-gray-900">ZATCA Phase 2 E-Invoicing</h3>
+                                <p class="text-[11px] text-gray-500">KSA FATOORA cryptographic compliance & simplified invoice signing</p>
+                            </div>
+                        </div>
+
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" [ngModel]="enableZatca" (ngModelChange)="onZatcaToggle($event)" [disabled]="loadingZatcaPolicy || !organizationZatcaAllowed || zatcaStatus === 'onboarding'" aria-label="Enable ZATCA onboarding for this device" class="sr-only peer">
+                            <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                        </label>
+                    </div>
+
+                    <div class="px-4 py-2 text-xs text-gray-600">
+                        {{ zatcaPolicyMessage }}
+                        <button *ngIf="selectedOrganization && !loadingZatcaPolicy && zatcaStatus !== 'onboarding'" type="button" (click)="retryZatcaPolicy()" class="ml-2 text-indigo-700 underline">Recheck setting</button>
+                    </div>
+                    <div *ngIf="enableZatca && organizationZatcaAllowed" class="p-4 space-y-4 animate-fadeIn">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="text-[11px] font-medium text-gray-600 block mb-1">Environment</label>
+                                <div class="login-input-field w-full text-xs p-2 rounded-lg border border-gray-200 bg-gray-50 text-gray-700">
+                                    {{ zatcaEnv === 'simulation' ? 'Simulation (Local Development)' : 'Production (Live Portal)' }}
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-medium text-gray-600 block mb-1">Device EGS Serial</label>
+                                <input [(ngModel)]="zatcaSerial" (ngModelChange)="scheduleZatcaDeviceCheck()" [disabled]="zatcaStatus === 'onboarding'" placeholder="Physical device serial number" class="login-input-field w-full text-xs p-2 rounded-lg border border-gray-200">
+                            </div>
+                        </div>
+
+                        <!-- OTP Input & Onboard Action -->
+                        <div class="text-xs text-gray-600" aria-live="polite">
+                            <span *ngIf="checkingZatcaDevice"><i class="fas fa-spinner fa-spin mr-1"></i> Checking device registration...</span>
+                            <span *ngIf="!checkingZatcaDevice">{{ zatcaDeviceMessage }}</span>
+                            <button *ngIf="zatcaDeviceCheckFailed && !checkingZatcaDevice" type="button" (click)="checkZatcaDevice()" class="ml-2 text-indigo-700 underline">Retry check</button>
+                        </div>
+                        <div *ngIf="zatcaStatus !== 'success'" class="space-y-1.5">
+                            <label class="text-[11px] font-medium text-gray-600 block">ZATCA 1-Hour OTP Code</label>
+                            <div class="flex gap-2">
+                                <input
+                                    [(ngModel)]="zatcaOTP"
+                                    placeholder="Enter 6-digit OTP from FATOORA portal"
+                                    class="login-input-field flex-1 text-xs p-2 rounded-lg border border-gray-200 font-mono tracking-widest"
+                                    maxlength="6"
+                                >
+                                <button
+                                    type="button"
+                                    (click)="onboardZatca()"
+                                    [disabled]="loadingZatcaPolicy || !organizationZatcaAllowed || checkingZatcaDevice || zatcaDeviceCheckFailed || zatcaStatus === 'onboarding' || !zatcaSerial.trim() || !selectedOrganization || !selectedStore || !selectedTerminal"
+                                    class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm disabled:bg-gray-300 disabled:cursor-not-allowed"
+                                >
+                                    <i *ngIf="zatcaStatus === 'onboarding'" class="fas fa-spinner fa-spin"></i>
+                                    <i *ngIf="zatcaStatus !== 'onboarding'" class="fas fa-shield-alt"></i>
+                                    <span>{{ zatcaStatus === 'onboarding' ? 'Onboarding...' : zatcaStatus === 'pending' ? 'Restore / Resume on this POS' : 'Onboard on this POS' }}</span>
+                                </button>
+                            </div>
+                            <p class="text-[10px] text-gray-400">Enter a FATOORA OTP for a new registration. Leave it blank to resume a device already registered here.</p>
+                        </div>
+
+                        <!-- ZATCA Status Feedback -->
+                        <div *ngIf="zatcaStatus === 'success'" class="p-2.5 rounded-lg bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 flex items-center gap-2">
+                            <i class="fas fa-check-circle text-indigo-600 text-sm"></i>
+                            <div>
+                                <span class="font-bold block">{{ zatcaMessage }}</span>
+                                <span *ngIf="zatcaResult?.csid_expiry" class="text-[10px] text-indigo-700">Valid until: {{ zatcaResult?.csid_expiry | date:'mediumDate' }}</span>
+                            </div>
+                        </div>
+                        <div *ngIf="zatcaStatus === 'pending'" class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+                            <i class="fas fa-clock"></i>
+                            <span>{{ zatcaMessage }}</span>
+                        </div>
+                        <div *ngIf="zatcaStatus === 'failed'" class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2">
+                            <i class="fas fa-times-circle text-rose-600"></i>
+                            <span>{{ zatcaMessage }} (You can skip and configure in Settings later)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Navigation Buttons -->
+                <div class="flex gap-3 pt-2">
+                    <button
+                        type="button"
+                        (click)="step = 1"
+                        class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-3.5 rounded-xl text-xs transition-all active:scale-[0.99]"
+                    >
+                        Back
+                    </button>
+
+                    <button
+                        type="button"
+                        (click)="saveDeviceSetup()"
+                        [disabled]="!selectedStore || !selectedTerminal || loadingZatcaPolicy || (enableZatca && zatcaStatus !== 'success') || (enableBiometric && !biometricReaderReady) || checkingZatcaDevice || zatcaStatus === 'onboarding'"
+                        [class]="'flex-[2] font-bold py-3.5 rounded-xl transition-all duration-200 shadow-md text-xs flex items-center justify-center gap-2 ' +
+                            (selectedStore && selectedTerminal ? 'bg-primary text-white hover:bg-primary-hover active:scale-[0.99]' : 'bg-gray-200 text-gray-400 cursor-not-allowed')"
+                    >
+                        <span>Save & Complete Setup</span>
+                        <i class="fas fa-check text-xs"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- STAGE 4: Setup Complete                    -->
+            <!-- ========================================== -->
+            <div *ngIf="step === 4" class="space-y-6 flex flex-col items-center py-6 animate-fadeIn">
+                <div class="w-20 h-20 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-500/25">
+                    <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                    </svg>
+                </div>
+
+                <div class="text-center space-y-2">
+                    <h2 class="text-2xl font-bold text-selectedobj">Terminal Setup Complete!</h2>
+                    <p class="text-gray-600 text-sm">Your POS terminal is configured, synced, and ready for retail checkout.</p>
+                </div>
+
+                <!-- Summary Checklist -->
+                <div class="w-full max-w-md bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between text-gray-700">
+                        <span class="flex items-center gap-2 font-medium">
+                            <i class="fas fa-check text-emerald-600"></i> Store Location
+                        </span>
+                        <span class="font-bold text-gray-900">{{ selectedStore?.name }}</span>
+                    </div>
+                    <div class="flex items-center justify-between text-gray-700">
+                        <span class="flex items-center gap-2 font-medium">
+                            <i class="fas fa-check text-emerald-600"></i> POS Terminal
+                        </span>
+                        <span class="font-bold text-gray-900">{{ selectedTerminal?.terminal_name }}</span>
+                    </div>
+                    <div class="flex items-center justify-between text-gray-700">
+                        <span class="flex items-center gap-2 font-medium">
+                            <i class="fas fa-check text-emerald-600"></i> Payment Terminal
+                        </span>
+                        <span class="font-bold text-gray-900">{{ enableGeidea ? (geideaTestStatus === 'success' ? 'Connected' : 'Configured') : 'Skipped' }}</span>
+                    </div>
+                    <div class="flex items-center justify-between text-gray-700">
+                        <span class="flex items-center gap-2 font-medium">
+                            <i class="fas fa-check text-emerald-600"></i> Fingerprint scanner
+                        </span>
+                        <span class="font-bold text-gray-900">{{ enableBiometric ? (biometricReaderReady ? 'Ready' : 'Pending') : 'PIN only' }}</span>
+                    </div>
+                    <div class="flex items-center justify-between text-gray-700">
+                        <span class="flex items-center gap-2 font-medium">
+                            <i class="fas fa-check text-emerald-600"></i> ZATCA Phase 2
+                        </span>
+                        <span class="font-bold text-gray-900">{{ enableZatca && zatcaStatus === 'success' ? 'Active CSID' : 'Pending / Skipped' }}</span>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    (click)="launchApp()"
+                    class="w-full max-w-md bg-selectedobj hover:bg-selectedobj/90 text-white font-bold py-3.5 px-8 rounded-xl shadow-lg transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2"
+                >
+                    <span>Launch POS & Log In</span>
+                    <i class="fas fa-arrow-right text-xs"></i>
+                </button>
+            </div>
+
+        </div>
+
+        <!-- Stepper Indicator Footer -->
+        <div class="px-6 py-3.5 bg-gray-50 border-t border-gray-200 flex justify-between items-center text-xs text-gray-500">
+            <div class="flex gap-2">
+                <div *ngFor="let s of [1, 2, 3, 4]"
+                    [class]="'h-1.5 rounded-full transition-all duration-300 ' + (step >= s ? 'bg-primary w-6' : 'bg-gray-300 w-2.5')">
+                </div>
+            </div>
+            <span class="font-semibold uppercase tracking-wider text-[11px]">
+                Stage {{ step }} of 4
+            </span>
+        </div>
+    </div>
+</div>

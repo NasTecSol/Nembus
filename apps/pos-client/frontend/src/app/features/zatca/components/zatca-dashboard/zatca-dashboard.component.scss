@@ -1,0 +1,71 @@
+:host {
+  display: block;
+}
+
+.compliance-dashboard {
+  --zc-bg: #f8fafc;
+  --zc-panel: #ffffff;
+  --zc-text: #0f172a;
+  --zc-muted: #64748b;
+  --zc-border: #e2e8f0;
+  --zc-soft: #f1f5f9;
+  --zc-success: #059669;
+  --zc-warning: #d97706;
+  --zc-danger: #dc2626;
+  min-width: 0;
+}
+
+.compliance-dashboard.is-dark {
+  --zc-bg: #0f172a;
+  --zc-panel: #1e293b;
+  --zc-text: #f8fafc;
+  --zc-muted: #94a3b8;
+  --zc-border: #334155;
+  --zc-soft: #1e293b;
+  --zc-success: #34d399;
+  --zc-warning: #fbbf24;
+  --zc-danger: #f87171;
+
+  background-color: #0f172a;
+  color: #f8fafc;
+
+  .bg-white {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+  }
+  .bg-slate-50,
+  .bg-slate-50\/50 {
+    background-color: #0f172a !important;
+    border-color: #334155 !important;
+  }
+  .text-slate-900,
+  .text-slate-800,
+  .text-slate-700 {
+    color: #f8fafc !important;
+  }
+  .text-slate-500,
+  .text-slate-400 {
+    color: #94a3b8 !important;
+  }
+  .border-slate-200,
+  .border-slate-100 {
+    border-color: #334155 !important;
+  }
+  input,
+  select {
+    background-color: #0f172a !important;
+    border-color: #334155 !important;
+    color: #f8fafc !important;
+  }
+}
+
+.invoice-dialog {
+  width: min(840px, 94vw);
+  max-height: 85vh;
+  margin: auto;
+}
+
+.invoice-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(4px);
+}

@@ -1,0 +1,51 @@
+/* =========================================================
+   Base Reset & Global Styles
+========================================================= */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  background-color: #ffffff;
+}
+
+/* =========================================================
+   Print Styles (Invoice)
+========================================================= */
+@media print {
+  #print-invoice {
+    width: 80mm; /* Thermal printer paper size */
+    font-family: monospace;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+}
+
+/* =========================================================
+   Tailwind Base Layer Overrides
+========================================================= */
+@layer base {
+  h2 {
+    @apply text-2xl md:text-[1.7rem] font-bold;
+  }
+
+  a,
+  button {
+    cursor: pointer;
+  }
+
+  hr {
+    border-top: 1px solid #f4f4f4;
+  }
+
+  label {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+}

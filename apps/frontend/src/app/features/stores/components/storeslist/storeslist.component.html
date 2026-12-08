@@ -1,0 +1,517 @@
+<section class="animate-fade-in">
+  <div class="container px-3 py-1">
+    <!-- Page Title -->
+    <div
+      class="mb-3 flex flex-col md:flex-row md:items-center md:justify-between"
+    >
+      <h2 class="mb-3">
+        <span translate>STORES_LOCATIONS.STORES_LOCATION</span>
+      </h2>
+      <div class="flex items-center gap-2">
+        <button (click)="configureStore()" class="flex w-full min-h-12 items-center justify-center gap-2 rounded-lg border border-selectedobj px-4 text-selectedobj hover:bg-[#009689]/10 transition-all md:w-auto text-lg font-medium" role="button">
+          <i class="fas fa-cog"></i>
+          <span>Configure Store</span>
+        </button>
+        <button (click)="addStore()" class="btn-add md:mr-2" role="button">
+          <i class="fa fa-plus-circle plus-icon"></i>
+          <span translate>STORES_LOCATIONS.ADD_STORE</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 py-2 md:grid-cols-2">
+      <!-- Left: Store List Table -->
+      <div
+        class="dashboard-card flex-grow overflow-x-auto rounded-2xl border-0 bg-[#F2F4F7] p-4 shadow-none"
+      >
+        <table class="data-table w-full">
+          <thead>
+            <tr class="text-dark-bold-lg">
+              <th><span translate>STORES_LOCATIONS.STORE_NO</span></th>
+              <th><span translate>STORES_LOCATIONS.STORE_NAME</span></th>
+              <th><span translate>STORES_LOCATIONS.LOCATION</span></th>
+              <th>Type</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            <tr
+              *ngFor="let store of stores"
+              (click)="selectStore(store)"
+              class="text-[#666666]"
+              [ngClass]="{
+                'text-white': selectedStore?.id === store.id,
+                'selected-row': selectedStore?.id === store.id,
+                'hoverable-row': selectedStore?.id !== store.id,
+              }"
+            >
+              <td
+                class="font-bold text-black"
+                [ngClass]="{
+                  'rounded-s-lg text-white': selectedStore?.id === store.id,
+                }"
+              >
+                {{ store.code }}
+              </td>
+              <td>{{ store.name }}</td>
+              <td>{{ store.metadata.location || store.metadata.city || '-' }}</td>
+              <td>{{ getStoreTypeDisplay(store.store_type) }}</td>
+              <td [ngClass]="{ 'rounded-e-lg': selectedStore?.id === store.id }">
+                {{ store.is_active ? 'Active' : 'Inactive' }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Right: Store Form -->
+      <div class="dashboard-card custom-shadow rounded-2xl p-4">
+        <div role="tablist" class="tabs-container flex-wrap">
+          <button
+            *ngFor="let tab of visibleTabs"
+            (click)="setFormActiveTab(tab)"
+            class="btn-tab"
+            [ngClass]="{
+              'btn-tab-active': activeTab === tab,
+              'btn-tab-not-active': activeTab !== tab,
+            }"
+          >
+            {{ "STORES_LOCATIONS." + tabTranslationMap[tab] | translate }}
+          </button>
+        </div>
+
+        <div class="flex h-full flex-col">
+          <hr class="mt-3" />
+
+          <!-- General Tab -->
+          <div *ngIf="activeTab === 'General' && selectedStore">
+            <form class="mb-2 flex-grow">
+              <div class="general-row">
+                <div class="form-group">
+                  <label>
+                    <span translate>STORES_LOCATIONS.STORE_NUMBER</span>
+                  </label>
+                  <input
+                    class="input general-input"
+                    type="text"
+                    [(ngModel)]="selectedStore.code"
+                    name="code"
+                    required
+                  />
+                </div>
+                <div class="form-group">
+                  <label>
+                    <span translate>STORES_LOCATIONS.STORE_NAME</span>
+                  </label>
+                  <input
+                    class="input general-input"
+                    type="text"
+                    [(ngModel)]="selectedStore.name"
+                    name="name"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="general-row">
+                <div class="form-group">
+                  <label>Store Type</label>
+                  <select
+                    class="input general-input"
+                    [(ngModel)]="selectedStore.store_type"
+                    name="store_type"
+                  >
+                    <option value="retail">Retail</option>
+                    <option value="warehouse">Warehouse</option>
+                    <option value="wholesale">Wholesale</option>
+                    <option value="cafe">Cafe/Restaurant</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Timezone</label>
+                  <input
+                    class="input general-input"
+                    type="text"
+                    [(ngModel)]="selectedStore.timezone"
+                    name="timezone"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="general-row">
+                <div class="form-group">
+                  <label>
+                    <span translate>STORES_LOCATIONS.LOCATION</span>
+                  </label>
+                  <input
+                    class="input general-input"
+                    type="text"
+                    [(ngModel)]="selectedStore.metadata.location"
+                    name="location"
+                  />
+                </div>
+                <div class="form-group">
+                  <label class="block">
+                    <span translate>STORES_LOCATIONS.COUNTRY</span>
+                  </label>
+                  <input
+                    class="input general-input"
+                    type="text"
+                    [(ngModel)]="selectedStore.metadata.state"
+                    name="state"
+                  />
+                </div>
+              </div>
+
+              <div class="general-row">
+                <div class="form-group">
+                  <label><span translate>STORES_LOCATIONS.CITY</span></label>
+                  <input
+                    class="input general-input"
+                    type="text"
+                    [(ngModel)]="selectedStore.metadata.city"
+                    name="city"
+                  />
+                </div>
+                <div class="form-group">
+                  <label><span translate>STORES_LOCATIONS.ADDRESS</span></label>
+                  <input
+                    class="input general-input"
+                    type="text"
+                    [(ngModel)]="selectedStore.metadata.address"
+                    name="address"
+                  />
+                </div>
+              </div>
+
+              <div class="general-row">
+                <div
+                  class="form-group lg-gap-3 flex items-center gap-2 md:mt-11"
+                >
+                  <div class="flex gap-2">
+                    <input
+                      class="accent-primary block"
+                      type="checkbox"
+                      [(ngModel)]="selectedStore.is_warehouse"
+                      name="is_warehouse"
+                    />
+                    <label class="text-slate-gray">Is Warehouse</label>
+                  </div>
+                  <div class="flex gap-2">
+                    <input 
+                      class="accent-primary block" 
+                      type="checkbox"
+                      [(ngModel)]="selectedStore.is_pos_enabled"
+                      name="is_pos_enabled"
+                    />
+                    <label class="text-slate-gray">POS Enabled</label>
+                  </div>
+                  <div class="flex gap-2">
+                    <input 
+                      class="accent-primary block" 
+                      type="checkbox"
+                      [(ngModel)]="selectedStore.is_active"
+                      name="is_active"
+                    />
+                    <label class="text-slate-gray">Active</label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Delete Button -->
+              <div class="mt-6 flex justify-end">
+                <button
+                  type="button"
+                  (click)="deleteStore()"
+                  class="btn-submit border-red-500 text-red-500 border bg-white hover:bg-red-50"
+                >
+                  <i class="fas fa-trash mr-2"></i>
+                  <span>Delete Store</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Payment Options Tab -->
+          <div *ngIf="activeTab === 'Payment Options'">
+            <div class="py-4">
+              <h3 class="mb-4 text-lg font-semibold">Accepted Payment Methods</h3>
+              
+              <div *ngIf="getPaymentOptions().length > 0" class="grid grid-cols-2 gap-3 md:grid-cols-3">
+                <div
+                  *ngFor="let option of getPaymentOptions()"
+                  class="flex items-center gap-3 rounded-lg border border-primary bg-primary/10 px-4 py-3"
+                >
+                  <i [class]="'fas ' + option.icon + ' text-primary text-xl'"></i>
+                  <span class="font-medium text-slate-700">{{ option.name }}</span>
+                </div>
+              </div>
+
+              <div *ngIf="getPaymentOptions().length === 0" class="rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 py-12 text-center">
+                <i class="fas fa-credit-card text-4xl text-slate-300"></i>
+                <p class="mt-2 text-slate-500">No payment options configured</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Price Lists Tab -->
+          <div *ngIf="activeTab === 'Price Lists'">
+            <div class="py-4">
+              <h3 class="mb-4 text-lg font-semibold">Associated Price Lists</h3>
+              
+              <div *ngIf="getPriceLists().length > 0" class="space-y-3">
+                <div
+                  *ngFor="let priceList of getPriceLists()"
+                  class="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3"
+                >
+                  <div>
+                    <p class="font-semibold text-slate-800">{{ priceList.name }}</p>
+                    <p class="text-sm text-slate-500">Code: {{ priceList.code }}</p>
+                  </div>
+                  <div>
+                    <span class="rounded-full bg-blue-100 px-3 py-1 text-sm font-medium text-blue-700">
+                      {{ priceList.currency_code }}
+                    </span>
+                    <span *ngIf="priceList.is_default" class="ml-2 rounded-full bg-green-100 px-3 py-1 text-sm font-medium text-green-700">
+                      Default
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div *ngIf="getPriceLists().length === 0" class="rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 py-12 text-center">
+                <i class="fas fa-tags text-4xl text-slate-300"></i>
+                <p class="mt-2 text-slate-500">No price lists assigned</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Storage Locations Tab -->
+          <div *ngIf="activeTab === 'Storage Locations'">
+            <div class="py-4">
+              <h3 class="mb-4 text-lg font-semibold">Warehouse Storage Locations</h3>
+
+              <!-- Loading State -->
+              <div *ngIf="isLoadingStorageLocations" class="rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 py-12 text-center">
+                <i class="fas fa-spinner fa-spin text-4xl text-slate-300"></i>
+                <p class="mt-2 text-slate-500">Loading storage locations...</p>
+              </div>
+
+              <!-- Data Table -->
+              <div *ngIf="!isLoadingStorageLocations && storageLocations.length > 0" class="overflow-x-auto">
+                <table class="product-table store-table w-full">
+                  <thead>
+                    <tr class="table-heading-row">
+                      <th>Code</th>
+                      <th>Name</th>
+                      <th>Type</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let location of storageLocations" class="table-body-row">
+                      <td class="font-semibold">{{ location.code }}</td>
+                      <td>{{ location.name }}</td>
+                      <td>
+                        <span class="capitalize">{{ location.location_type }}</span>
+                      </td>
+                      <td>
+                        <span class="rounded-full px-2 py-1 text-xs"
+                          [class.bg-green-100]="location.is_active"
+                          [class.text-green-700]="location.is_active"
+                          [class.bg-red-100]="!location.is_active"
+                          [class.text-red-700]="!location.is_active"
+                        >
+                          {{ location.is_active ? 'Active' : 'Inactive' }}
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Empty State -->
+              <div *ngIf="!isLoadingStorageLocations && storageLocations.length === 0" class="rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 py-12 text-center">
+                <i class="fas fa-warehouse text-4xl text-slate-300"></i>
+                <p class="mt-2 text-slate-500">No storage locations found</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- POS Terminals Tab -->
+          <div *ngIf="activeTab === 'POS Terminals'">
+            <div class="py-4">
+              <h3 class="mb-4 text-lg font-semibold">Point of Sale Terminals</h3>
+
+              <!-- Loading State -->
+              <div *ngIf="isLoadingPOSTerminals" class="rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 py-12 text-center">
+                <i class="fas fa-spinner fa-spin text-4xl text-slate-300"></i>
+                <p class="mt-2 text-slate-500">Loading POS terminals...</p>
+              </div>
+
+              <!-- Data Table -->
+              <div *ngIf="!isLoadingPOSTerminals && posTerminals.length > 0" class="overflow-x-auto">
+                <table class="product-table store-table w-full">
+                  <thead>
+                    <tr class="table-heading-row">
+                      <th>Terminal Code</th>
+                      <th>Terminal Name</th>
+                      <th>Device ID</th>
+                      <th>Payment Methods</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let terminal of posTerminals" class="table-body-row">
+                      <td class="font-semibold">{{ terminal.terminal_code }}</td>
+                      <td>{{ terminal.terminal_name }}</td>
+                      <td>{{ terminal.device_id }}</td>
+                      <td>
+                        <div class="flex flex-wrap gap-1">
+                          <span 
+                            *ngFor="let po of terminal.metadata?.payment_options || []" 
+                            class="rounded-full bg-blue-100 px-2 py-1 text-xs text-blue-700"
+                          >
+                            <i [class]="'fas ' + po.icon + ' mr-1'"></i>{{ po.name }}
+                          </span>
+                          <span *ngIf="!terminal.metadata?.payment_options" class="text-xs text-slate-400">
+                            None
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <span class="rounded-full px-2 py-1 text-xs"
+                          [class.bg-green-100]="terminal.is_active"
+                          [class.text-green-700]="terminal.is_active"
+                          [class.bg-red-100]="!terminal.is_active"
+                          [class.text-red-700]="!terminal.is_active"
+                        >
+                          {{ terminal.is_active ? 'Active' : 'Inactive' }}
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Empty State -->
+              <div *ngIf="!isLoadingPOSTerminals && posTerminals.length === 0" class="rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 py-12 text-center">
+                <i class="fas fa-cash-register text-4xl text-slate-300"></i>
+                <p class="mt-2 text-slate-500">No POS terminals found</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Users Tab -->
+          <div *ngIf="activeTab === 'Users'">
+            <div class="py-4">
+              <h3 class="mb-4 text-lg font-semibold">Users with Store Access</h3>
+
+              <!-- Loading State -->
+              <div *ngIf="isLoadingUsers" class="rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 py-12 text-center">
+                <i class="fas fa-spinner fa-spin text-4xl text-slate-300"></i>
+                <p class="mt-2 text-slate-500">Loading users...</p>
+              </div>
+
+              <!-- Data Table -->
+              <div *ngIf="!isLoadingUsers && storeUsers.length > 0" class="overflow-x-auto">
+                <table class="product-table store-table w-full">
+                  <thead>
+                    <tr class="table-heading-row">
+                      <th>Username</th>
+                      <th>Email</th>
+                      <th>Employee Code</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let user of storeUsers" class="table-body-row">
+                      <td class="font-semibold">{{ user.username }}</td>
+                      <td>{{ user.email }}</td>
+                      <td>
+                        <span class="rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600">
+                          {{ user.employee_code || '-' }}
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Empty State -->
+              <div *ngIf="!isLoadingUsers && storeUsers.length === 0" class="rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 py-12 text-center">
+                <i class="fas fa-users text-4xl text-slate-300"></i>
+                <p class="mt-2 text-slate-500">No users with access to this store</p>
+              </div>
+            </div>
+          </div>
+<!-- Cashiers Tab -->
+          <div *ngIf="activeTab === 'Cashiers'">
+            <div class="py-4">
+              <h3 class="mb-4 text-lg font-semibold">Cashiers</h3>
+
+              <div *ngIf="isLoadingCashiers" class="rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 py-12 text-center">
+                <i class="fas fa-spinner fa-spin text-4xl text-slate-300"></i>
+                <p class="mt-2 text-slate-500">Loading cashiers...</p>
+              </div>
+
+              <div *ngIf="!isLoadingCashiers && cashiers.length > 0" class="overflow-x-auto">
+                <table class="product-table store-table w-full">
+                  <thead>
+                    <tr class="table-heading-row">
+                      <th>Cashier Code</th>
+                      <th>Assigned User</th>
+                      <th>Discount Limit</th>
+                      <th>Drawer Limit</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let cashier of cashiers" class="table-body-row">
+                      <td class="font-semibold">{{ cashier.cashier_code }}</td>
+                      <td>
+                        <div *ngIf="cashier.assignedUser; else unassigned">
+                          {{ cashier.assignedUser.username }}
+                          <span class="text-sm text-slate-500" *ngIf="cashier.assignedUser.employee_code">
+                            ({{ cashier.assignedUser.employee_code }})
+                          </span>
+                        </div>
+                        <ng-template #unassigned>-</ng-template>
+                      </td>
+                      <td>{{ cashier.discount_limit ?? 'Unlimited' }}</td>
+                      <td>{{ cashier.drawer_limit ?? 'Unlimited' }}</td>
+                      <td>
+                        <span class="rounded-full px-2 py-1 text-xs"
+                          [ngClass]="{
+                            'bg-green-100 text-green-700': cashier.is_active,
+                            'bg-red-100 text-red-700': !cashier.is_active
+                          }">
+                          {{ cashier.is_active ? 'Active' : 'Inactive' }}
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div *ngIf="!isLoadingCashiers && cashiers.length === 0" class="rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 py-12 text-center">
+                <i class="fas fa-cash-register text-4xl text-slate-300"></i>
+                <p class="mt-2 text-slate-500">No cashiers configured for this store</p>
+              </div>
+            </div>
+          </div>
+          <!-- Settings Tab -->
+          <div *ngIf="activeTab === 'Settings'">
+            <div class="mx-auto mt-6">
+              <app-accordion
+                [items]="settings"
+                [showSwitch]="true"
+              ></app-accordion>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,126 @@
+<div class="mt-4">
+  <!-- Assign Store Bar -->
+  @if (userId != null) {
+    <div class="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-gray-200/80 bg-gray-light3/50 p-3">
+      <select
+        [(ngModel)]="selectedStoreId"
+        [disabled]="isAssigning || availableStores.length === 0"
+        class="h-9 min-w-[200px] flex-1 rounded-lg border border-gray-200 bg-white px-3 text-xs font-medium text-dark-bold outline-none focus:border-selectedobj disabled:opacity-60"
+      >
+        <option [ngValue]="null">
+          {{ (availableStores.length > 0 ? 'USER_ROLES.SELECT_STORE' : 'USER_ROLES.ALL_STORES_ASSIGNED') | translate }}
+        </option>
+        @for (store of availableStores; track store.id) {
+          <option [ngValue]="store.id">{{ store.name }} ({{ store.code }})</option>
+        }
+      </select>
+
+      <label class="inline-flex cursor-pointer items-center gap-1.5 px-2 text-xs font-medium text-dark-bold select-none">
+        <input
+          type="checkbox"
+          [(ngModel)]="isPrimary"
+          [disabled]="isAssigning || !selectedStoreId"
+          class="h-4 w-4 rounded border-gray-300 accent-primary"
+        />
+        <span>{{ "USER_ROLES.PRIMARY_STORE" | translate }}</span>
+      </label>
+
+      <button
+        type="button"
+        (click)="assignStore()"
+        [disabled]="isAssigning || !selectedStoreId"
+        class="btn-submit !h-9 !px-3.5 !text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
+      >
+        <i class="fa" [class.fa-spinner]="isAssigning" [class.fa-spin]="isAssigning" [class.fa-plus]="!isAssigning"></i>
+        <span>{{ "USER_ROLES.ASSIGN_STORE" | translate }}</span>
+      </button>
+    </div>
+  }
+
+  <!-- Loading state -->
+  @if (isLoading) {
+    <div class="flex items-center justify-center py-12 text-slate-gray">
+      <i class="fa fa-spinner fa-spin mr-2 text-xl text-primary"></i>
+      <span class="text-sm font-medium">{{ "USER_ROLES.LOADING_STORES" | translate }}</span>
+    </div>
+  }
+
+  <!-- Error state -->
+  @if (!isLoading && errorMessage) {
+    <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-700">
+      <i class="fa fa-exclamation-circle mr-1"></i>
+      <span>{{ errorMessage }}</span>
+    </div>
+  }
+
+  <!-- Empty state -->
+  @if (!isLoading && !errorMessage && stores.length === 0) {
+    <div class="flex flex-col items-center justify-center py-12 text-center text-slate-gray">
+      <div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary mb-3">
+        <i class="fa fa-store text-2xl"></i>
+      </div>
+      <h3 class="text-base font-bold text-gray-800">{{ "USER_ROLES.NO_STORES_FOUND" | translate }}</h3>
+      <p class="text-xs text-gray-500 mt-1 max-w-sm">{{ "USER_ROLES.NO_STORES_DESC" | translate }}</p>
+    </div>
+  }
+
+  <!-- Stores Table -->
+  @if (!isLoading && !errorMessage && stores.length > 0) {
+    <div class="max-h-[520px] overflow-y-auto">
+      <table class="data-table w-full">
+        <thead>
+          <tr class="text-dark-bold text-xs">
+            <th class="!px-3 !py-2.5 text-start">{{ "USER_ROLES.STORE_CODE" | translate }}</th>
+            <th class="!px-3 !py-2.5 text-start">{{ "USER_ROLES.STORE_NAME" | translate }}</th>
+            <th class="!px-2.5 !py-2.5 text-center">{{ "USER_ROLES.STORE_TYPE" | translate }}</th>
+            <th class="!px-2.5 !py-2.5 text-center">{{ "USER_ROLES.POS_ENABLED" | translate }}</th>
+            <th class="!px-2.5 !py-2.5 text-center">{{ "USER_ROLES.BOOKED" | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (store of stores; track store.id) {
+            <tr>
+              <td class="font-semibold text-primary rounded-s-lg !px-3 !py-3 text-start text-xs">
+                {{ store.code }}
+              </td>
+              <td class="!px-3 !py-3 text-start">
+                <div class="font-semibold text-dark-bold leading-tight text-xs">{{ store.name }}</div>
+                @if (store.metadata; as meta) {
+                  @if (meta.city || meta.location) {
+                    <div class="text-[11px] text-slate-400 mt-0.5">
+                      <i class="fa fa-location-dot text-[10px] mr-1"></i>
+                      {{ meta.city || meta.location }}
+                    </div>
+                  }
+                }
+              </td>
+              <td class="!px-2.5 !py-3 text-center">
+                <span class="inline-flex items-center rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium capitalize text-gray-700">
+                  {{ store.store_type || '-' }}
+                </span>
+              </td>
+              <td class="!px-2.5 !py-3 text-center">
+                <span
+                  class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold"
+                  [ngClass]="store.is_pos_enabled ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-gray-100 text-gray-500'"
+                >
+                  <i class="fa" [ngClass]="store.is_pos_enabled ? 'fa-check text-[10px]' : 'fa-times text-[10px]'"></i>
+                  {{ store.is_pos_enabled ? ('USER_ROLES.YES' | translate) : ('USER_ROLES.NO' | translate) }}
+                </span>
+              </td>
+              <td class="rounded-e-lg !px-2.5 !py-3 text-center">
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold"
+                  [ngClass]="store.is_active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-600 border border-red-200'"
+                >
+                  <span class="h-1.5 w-1.5 rounded-full" [ngClass]="store.is_active ? 'bg-emerald-500' : 'bg-red-500'"></span>
+                  {{ store.is_active ? ('USER_ROLES.ACTIVE' | translate) : ('USER_ROLES.INACTIVE' | translate) }}
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

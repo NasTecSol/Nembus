@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -255,6 +256,7 @@ SELECT
     c.id AS cashier_id,
     c.user_id,
     c.cashier_code,
+    COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), NULLIF(u.username, ''), NULLIF(c.cashier_code, ''), '')::text AS cashier_name,
     c.drawer_limit,
     c.is_active AS cashier_is_active,
     s.id AS store_id,
@@ -264,6 +266,7 @@ SELECT
     s.store_type
 FROM cashier_sessions cs
 JOIN cashiers c ON cs.cashier_id = c.id
+LEFT JOIN users u ON c.user_id = u.id
 JOIN stores s ON c.store_id = s.id
 WHERE s.id = $1 
   AND cs.status != 'closed'
@@ -271,7 +274,7 @@ ORDER BY cs.opening_time DESC
 `
 
 type ListActiveSessionsByStoreIdRow struct {
-	SessionID       int32            `json:"session_id"`
+	SessionID       uuid.UUID        `json:"session_id"`
 	PosTerminalID   int32            `json:"pos_terminal_id"`
 	SessionNumber   string           `json:"session_number"`
 	OpeningTime     pgtype.Timestamp `json:"opening_time"`
@@ -280,6 +283,7 @@ type ListActiveSessionsByStoreIdRow struct {
 	CashierID       int32            `json:"cashier_id"`
 	UserID          int32            `json:"user_id"`
 	CashierCode     string           `json:"cashier_code"`
+	CashierName     string           `json:"cashier_name"`
 	DrawerLimit     pgtype.Numeric   `json:"drawer_limit"`
 	CashierIsActive pgtype.Bool      `json:"cashier_is_active"`
 	StoreID         int32            `json:"store_id"`
@@ -308,6 +312,7 @@ func (q *Queries) ListActiveSessionsByStoreId(ctx context.Context, id int32) ([]
 			&i.CashierID,
 			&i.UserID,
 			&i.CashierCode,
+			&i.CashierName,
 			&i.DrawerLimit,
 			&i.CashierIsActive,
 			&i.StoreID,

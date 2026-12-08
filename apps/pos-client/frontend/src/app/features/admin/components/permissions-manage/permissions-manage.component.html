@@ -1,0 +1,510 @@
+<section class="space-y-6 px-2 md:px-6">
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       LIST VIEW
+  ════════════════════════════════════════════════════════════════════════ -->
+  @if (!showForm) {
+    <!-- Header Section -->
+    <div class="flex flex-col justify-between sm:flex-row sm:items-center">
+      <div>
+        <h2 class="text-2xl font-bold tracking-tight text-[var(--color-primary)]">{{ "PERMISSION_MANAGEMENT.TITLE" | translate }}</h2>
+        <p class="text-[var(--color-gray)]">{{ "PERMISSION_MANAGEMENT.SUBTITLE" | translate }}</p>
+      </div>
+      <div class="mt-4 flex flex-col sm:flex-row gap-3 sm:mt-0">
+        <!-- Search Input -->
+        <div class="relative flex items-center">
+          <span class="material-icons absolute left-3 text-[var(--color-gray)] text-lg">search</span>
+          <input
+            type="text"
+            [(ngModel)]="searchTerm"
+            [placeholder]="'PERMISSION_MANAGEMENT.SEARCH_PLACEHOLDER' | translate"
+            class="w-full sm:w-64 rounded-md border border-[var(--color-gray-light2)] pl-9 pr-3 py-2 text-sm text-[var(--color-primary)] placeholder-[var(--color-gray-light)] focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]"
+          />
+        </div>
+
+        <!-- Module Filter Dropdown -->
+        <div class="relative flex items-center">
+          <select
+            [(ngModel)]="selectedModuleId"
+            (ngModelChange)="onModuleFilterChange()"
+            class="w-full sm:w-48 rounded-md border border-[var(--color-gray-light2)] px-3 py-2 text-sm text-[var(--color-primary)] focus:border-[var(--color-selectedobj)] focus:outline-none focus:ring-1 focus:ring-[var(--color-selectedobj)]"
+          >
+            <option value="all">{{ "PERMISSION_MANAGEMENT.MODULE_FILTER_ALL" | translate }}</option>
+            @for (mod of modules; track mod.id) {
+              <option [value]="mod.id">{{ mod.name }}</option>
+            }
+          </select>
+        </div>
+
+        <!-- Add Permission Button -->
+        <button (click)="openAddForm()"
+          class="flex items-center justify-center gap-2 rounded-md bg-[var(--color-selectedobj)] px-4 py-2 text-white hover:opacity-90 transition-opacity">
+          <span class="material-icons text-sm">add</span>
+          {{ "PERMISSION_MANAGEMENT.ADD_PERMISSION" | translate }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Content Card -->
+    <div
+      class="dashboard-card custom-shadow border-white-light relative my-6 flex flex-col bg-[var(--color-white-snow)] rounded-lg overflow-hidden">
+
+      <!-- Loading State -->
+      @if (isLoading) {
+        <div class="flex flex-col items-center justify-center py-20 gap-4">
+          <div
+            class="h-10 w-10 animate-spin rounded-full border-4 border-[var(--color-gray-light2)] border-t-[var(--color-selectedobj)]">
+          </div>
+          <p class="text-sm text-[var(--color-gray)]">{{ "COMMON.LOADING" | translate }}</p>
+        </div>
+      }
+
+      <!-- Error State -->
+      @if (!isLoading && errorMessage) {
+        <div class="flex flex-col items-center justify-center py-20 gap-3">
+          <span class="material-icons text-4xl text-[var(--color-red)]">error_outline</span>
+          <p class="text-sm text-[var(--color-gray)]">{{ errorMessage }}</p>
+          <button (click)="loadPermissions()"
+            class="flex items-center gap-2 rounded-md bg-[var(--color-selectedobj)] px-4 py-2 text-white hover:opacity-90 text-sm">
+            <span class="material-icons text-sm">refresh</span>
+            {{ "COMMON.REFRESH" | translate }}
+          </button>
+        </div>
+      }
+
+      <!-- Table Section -->
+      @if (!isLoading && !errorMessage) {
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse text-left rtl:text-right">
+            <thead>
+              <tr class="border-b border-[var(--color-gray-light2)] bg-gray-50/50">
+                <th class="w-12 px-5 py-3 text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">#</th>
+                <th class="px-5 py-3 text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">
+                  {{ "PERMISSION_MANAGEMENT.TABLE.NAME" | translate }}
+                </th>
+                <th class="px-5 py-3 text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">
+                  {{ "PERMISSION_MANAGEMENT.TABLE.CODE" | translate }}
+                </th>
+                <th class="px-5 py-3 text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">
+                  {{ "PERMISSION_MANAGEMENT.TABLE.DESCRIPTION" | translate }}
+                </th>
+                <th class="w-48 px-5 py-3 text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">
+                  {{ "PERMISSION_MANAGEMENT.TABLE.MODULE_NAME" | translate }}
+                </th>
+                <th class="w-24 px-5 py-3 text-center text-xs font-bold tracking-wider text-[var(--color-gray-border)] uppercase">
+                  {{ "PERMISSION_MANAGEMENT.TABLE.ACTIONS" | translate }}
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--color-gray-light2)]">
+              @for (perm of paginatedPermissions; track perm.id; let idx = $index) {
+                <tr class="hover:bg-[var(--color-gray-light3)]/30 transition-colors">
+                  <td class="px-5 py-3 text-sm text-[var(--color-gray)]">{{ startIndex + idx }}</td>
+                  <td class="px-5 py-3 text-sm font-semibold text-[var(--color-primary)]">{{ perm.name }}</td>
+                  <td class="px-5 py-3 text-sm font-mono text-[var(--color-gray)]">
+                    <span class="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-700">{{ perm.code }}</span>
+                  </td>
+                  <td class="px-5 py-3 text-sm text-[var(--color-gray)] max-w-xs truncate" [title]="perm.description">{{ perm.description }}</td>
+                  <td class="px-5 py-3 text-sm text-[var(--color-primary)]">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-selectedobj)]/10 px-2.5 py-1 text-xs font-medium text-[var(--color-selectedobj)]">
+                      <span class="h-1.5 w-1.5 rounded-full bg-[var(--color-selectedobj)]"></span>
+                      {{ getModuleNameFromCode(perm.code) }}
+                    </span>
+                  </td>
+                  <td class="px-5 py-3 text-center">
+                    <button (click)="openEditForm(perm)"
+                      class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--color-gray)] hover:bg-[var(--color-gray-light3)] hover:text-[var(--color-selectedobj)] transition-all">
+                      <span class="material-icons text-lg">edit</span>
+                    </button>
+                  </td>
+                </tr>
+              }
+              @if (filteredPermissions.length === 0) {
+                <tr>
+                  <td colspan="6" class="py-12 text-center text-sm text-[var(--color-gray)]">
+                    {{ "COMMON.NO_DATA" | translate }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Footer -->
+        @if (filteredPermissions.length > 0) {
+          <div class="border-t border-[var(--color-gray-light2)] px-5 py-4 flex items-center justify-between">
+            <div class="text-sm text-[var(--color-gray)]">
+              {{ "PERMISSION_MANAGEMENT.PAGINATION_SUMMARY" | translate:{ start: startIndex, end: endIndex, total: filteredPermissions.length } }}
+            </div>
+            <div class="flex gap-1">
+              <button
+                (click)="previousPage()"
+                [disabled]="currentPage === 1"
+                class="h-8 w-8 rounded border border-[var(--color-gray-light2)] flex items-center justify-center hover:bg-[var(--color-gray-light3)] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+              >
+                <span class="material-icons text-sm">chevron_left</span>
+              </button>
+              
+              @for (p of pagesArray; track p) {
+                <button
+                  (click)="goToPage(p)"
+                  [class]="p === currentPage 
+                    ? 'h-8 w-8 rounded bg-[var(--color-selectedobj)] text-white flex items-center justify-center font-bold transition-all'
+                    : 'h-8 w-8 rounded border border-[var(--color-gray-light2)] flex items-center justify-center hover:bg-[var(--color-gray-light3)] transition-all'"
+                >
+                  {{ p }}
+                </button>
+              }
+
+              <button
+                (click)="nextPage()"
+                [disabled]="currentPage === totalPages"
+                class="h-8 w-8 rounded border border-[var(--color-gray-light2)] flex items-center justify-center hover:bg-[var(--color-gray-light3)] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+              >
+                <span class="material-icons text-sm">chevron_right</span>
+              </button>
+            </div>
+          </div>
+        }
+      }
+    </div>
+  }
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       ADD / EDIT FORM VIEW
+  ════════════════════════════════════════════════════════════════════════ -->
+  @if (showForm) {
+    <!-- Form Header -->
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h2 class="text-2xl font-semibold text-[#101828]">
+          {{ (isEditing ? 'PERMISSION_MANAGEMENT.ADD_MODAL.EDIT_TITLE' : 'PERMISSION_MANAGEMENT.ADD_MODAL.TITLE') | translate }}
+        </h2>
+        <p class="mt-1 text-sm text-[#667085]">
+          {{ isEditing ? 'Update permission details and configuration' : 'Configure multiple permissions and assign them to modules or roles' }}
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          (click)="closeForm()"
+          class="inline-flex h-9 items-center justify-center rounded-lg border border-[#e4e7ec] bg-white px-4 text-sm font-semibold text-[#344054] transition-colors hover:bg-[#f9fafb]"
+        >
+          {{ "PERMISSION_MANAGEMENT.ADD_MODAL.CANCEL" | translate }}
+        </button>
+        <button
+          type="button"
+          (click)="savePermission()"
+          [disabled]="isSaving"
+          class="inline-flex h-9 items-center justify-center rounded-lg bg-[var(--color-selectedobj)] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ isSaving ? ("COMMON.LOADING" | translate) : ("PERMISSION_MANAGEMENT.ADD_MODAL.SUBMIT" | translate) }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Edit Mode Layout -->
+    @if (isEditing) {
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        
+        <!-- Left Side: Main Form Fields -->
+        <div class="rounded-2xl border border-[#eaecf0] bg-white p-6 shadow-sm">
+          <div class="flex items-center gap-2 text-sm font-semibold text-[#101828] mb-5 border-b pb-3">
+            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+              <span class="material-icons text-xs">edit</span>
+            </span>
+            Permission Information
+          </div>
+
+          <!-- Module, Menu, Submenu Assignments -->
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3 mb-4">
+            <div>
+              <label class="text-xs font-semibold text-[#344054]">Module *</label>
+              <select
+                [(ngModel)]="editForm.moduleId"
+                (change)="onEditModuleChange()"
+                class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+              >
+                <option value="">Select Module</option>
+                @for (mod of modules; track mod.id) {
+                  <option [value]="mod.id">{{ mod.name }} ({{ mod.code }})</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="text-xs font-semibold text-[#344054]">Menu (Optional)</label>
+              <select
+                [(ngModel)]="editForm.menuId"
+                (change)="onEditMenuChange()"
+                [disabled]="!editForm.moduleId || editForm.isLoadingMenus"
+                class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] disabled:bg-gray-50 disabled:text-gray-400"
+              >
+                <option value="">{{ editForm.isLoadingMenus ? 'Loading menus...' : 'Select Menu' }}</option>
+                @for (menu of editForm.availableMenus; track menu.id) {
+                  <option [value]="menu.id">{{ menu.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="text-xs font-semibold text-[#344054]">Submenu (Optional)</label>
+              <select
+                [(ngModel)]="editForm.subMenuId"
+                (change)="onEditSubMenuChange()"
+                [disabled]="!editForm.menuId || editForm.isLoadingSubMenus"
+                class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] disabled:bg-gray-50 disabled:text-gray-400"
+              >
+                <option value="">{{ editForm.isLoadingSubMenus ? 'Loading submenus...' : 'Select Submenu' }}</option>
+                @for (sub of editForm.availableSubMenus; track sub.id) {
+                  <option [value]="sub.id">{{ sub.name }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="text-xs font-semibold text-[#344054]">
+                {{ "PERMISSION_MANAGEMENT.ADD_MODAL.NAME" | translate }} *
+              </label>
+              <input
+                type="text"
+                [(ngModel)]="editForm.name"
+                placeholder="Ex: View Sales"
+                class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+              />
+            </div>
+
+            <div>
+              <label class="text-xs font-semibold text-[#344054]">
+                {{ "PERMISSION_MANAGEMENT.ADD_MODAL.CODE" | translate }} *
+              </label>
+              <input
+                type="text"
+                [(ngModel)]="editForm.code"
+                placeholder="Ex: pos:view_sales"
+                class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] font-mono"
+              />
+            </div>
+          </div>
+
+          <div class="mt-4">
+            <label class="text-xs font-semibold text-[#344054]">
+              {{ "PERMISSION_MANAGEMENT.ADD_MODAL.DESCRIPTION" | translate }} *
+            </label>
+            <textarea
+              [(ngModel)]="editForm.description"
+              rows="3"
+              placeholder="Ex: Allows users to view sales reports"
+              class="mt-2 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 py-2 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] resize-none"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- Right Side: Role Assignment -->
+        <div class="space-y-4">
+          <div class="rounded-2xl border border-[#eaecf0] bg-white p-5 shadow-sm">
+            <div class="flex items-center gap-2 text-sm font-semibold text-[#101828] mb-4 border-b pb-3">
+              <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+                <span class="material-icons text-xs">security</span>
+              </span>
+              Role Assignment
+            </div>
+
+            <div class="space-y-4">
+              <div>
+                <label class="text-xs font-semibold text-[#344054]">Assign to Role (Optional)</label>
+                <select
+                  [(ngModel)]="selectedRoleId"
+                  class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+                >
+                  <option value="">None - Do not assign</option>
+                  @for (role of roles; track role.id) {
+                    <option [value]="role.id">{{ role.name }}</option>
+                  }
+                </select>
+              </div>
+
+              @if (selectedRoleId) {
+                <div>
+                  <label class="text-xs font-semibold text-[#344054]">Scope</label>
+                  <select
+                    [(ngModel)]="selectedScope"
+                    class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+                  >
+                    @for (scope of scopeOptions; track scope) {
+                      <option [value]="scope">{{ scope }}</option>
+                    }
+                  </select>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+      </div>
+    }
+
+    <!-- Create Mode Layout -->
+    @if (!isEditing) {
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        
+        <!-- Left Side: Multiple Rows -->
+        <div class="space-y-4">
+          @for (row of createRows; track $index; let idx = $index) {
+            <div class="rounded-2xl border border-[#eaecf0] bg-white p-6 shadow-sm relative">
+              @if (createRows.length > 1) {
+                <button
+                  type="button"
+                  (click)="removePermissionRow(idx)"
+                  class="absolute top-4 right-4 text-[#98a2b3] hover:text-[#d92d20] transition-colors"
+                >
+                  <span class="material-icons">delete</span>
+                </button>
+              }
+
+              <div class="flex items-center gap-2 text-sm font-semibold text-[#101828] mb-5 border-b pb-3">
+                <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+                  <span class="material-icons text-xs">key</span>
+                </span>
+                Permission Row #{{ idx + 1 }}
+              </div>
+
+              <div class="grid grid-cols-1 gap-4 md:grid-cols-3 mb-4">
+                <div>
+                  <label class="text-xs font-semibold text-[#344054]">Module *</label>
+                  <select
+                    [(ngModel)]="row.moduleId"
+                    (change)="onRowModuleChange(row)"
+                    class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+                  >
+                    @for (mod of modules; track mod.id) {
+                      <option [value]="mod.id">{{ mod.name }} ({{ mod.code }})</option>
+                    }
+                  </select>
+                </div>
+
+                <div>
+                  <label class="text-xs font-semibold text-[#344054]">Menu (Optional)</label>
+                  <select
+                    [(ngModel)]="row.menuId"
+                    (change)="onRowMenuChange(row)"
+                    [disabled]="!row.moduleId || row.isLoadingMenus"
+                    class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] disabled:bg-gray-50 disabled:text-gray-400"
+                  >
+                    <option value="">{{ row.isLoadingMenus ? 'Loading menus...' : 'Select Menu' }}</option>
+                    @for (menu of row.availableMenus; track menu.id) {
+                      <option [value]="menu.id">{{ menu.name }}</option>
+                    }
+                  </select>
+                </div>
+
+                <div>
+                  <label class="text-xs font-semibold text-[#344054]">Submenu (Optional)</label>
+                  <select
+                    [(ngModel)]="row.subMenuId"
+                    (change)="onRowSubMenuChange(row)"
+                    [disabled]="!row.menuId || row.isLoadingSubMenus"
+                    class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] disabled:bg-gray-50 disabled:text-gray-400"
+                  >
+                    <option value="">{{ row.isLoadingSubMenus ? 'Loading submenus...' : 'Select Submenu' }}</option>
+                    @for (sub of row.availableSubMenus; track sub.id) {
+                      <option [value]="sub.id">{{ sub.name }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label class="text-xs font-semibold text-[#344054]">Permission Name *</label>
+                  <input
+                    type="text"
+                    [(ngModel)]="row.name"
+                    (ngModelChange)="autoGenerateCode(row)"
+                    placeholder="Ex: View Users"
+                    class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+                  />
+                </div>
+
+                <div>
+                  <label class="text-xs font-semibold text-[#344054]">Permission Code (Auto-generated)</label>
+                  <input
+                    type="text"
+                    [value]="row.code"
+                    disabled
+                    class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-gray-50 px-3 text-sm text-gray-500 font-mono outline-none cursor-not-allowed"
+                  />
+                </div>
+              </div>
+
+              <div class="mt-4">
+                <label class="text-xs font-semibold text-[#344054]">Description *</label>
+                <textarea
+                  [(ngModel)]="row.description"
+                  rows="2"
+                  placeholder="Ex: Can view user list details"
+                  class="mt-2 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 py-2 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)] resize-none"
+                ></textarea>
+              </div>
+            </div>
+          }
+
+          <button
+            type="button"
+            (click)="addPermissionRow()"
+            class="flex items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--color-selectedobj)] bg-white px-4 py-3 text-sm font-semibold text-[var(--color-selectedobj)] transition-colors hover:bg-[var(--color-selectedobj)]/5 w-full"
+          >
+            <span class="material-icons text-sm">add</span>
+            Add Another Permission Row
+          </button>
+        </div>
+
+        <!-- Right Side: Role Assignment -->
+        <div class="space-y-4">
+          <div class="rounded-2xl border border-[#eaecf0] bg-white p-5 shadow-sm">
+            <div class="flex items-center gap-2 text-sm font-semibold text-[#101828] mb-4 border-b pb-3">
+              <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ebff] text-[var(--color-selectedobj)]">
+                <span class="material-icons text-xs">security</span>
+              </span>
+              Role Assignment
+            </div>
+
+            <div class="space-y-4">
+              <div>
+                <label class="text-xs font-semibold text-[#344054]">Assign to Role (Optional)</label>
+                <select
+                  [(ngModel)]="selectedRoleId"
+                  class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+                >
+                  <option value="">None - Do not assign</option>
+                  @for (role of roles; track role.id) {
+                    <option [value]="role.id">{{ role.name }}</option>
+                  }
+                </select>
+              </div>
+
+              @if (selectedRoleId) {
+                <div>
+                  <label class="text-xs font-semibold text-[#344054]">Scope</label>
+                  <select
+                    [(ngModel)]="selectedScope"
+                    class="mt-2 h-10 w-full rounded-lg border border-[#e4e7ec] bg-white px-3 text-sm text-[#101828] outline-none transition-colors focus:border-[var(--color-selectedobj)]"
+                  >
+                    @for (scope of scopeOptions; track scope) {
+                      <option [value]="scope">{{ scope }}</option>
+                    }
+                  </select>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+      </div>
+    }
+  }
+
+</section>

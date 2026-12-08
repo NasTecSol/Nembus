@@ -1,0 +1,7 @@
+.mobile-cart-summary-bar {
+  bottom: calc(3.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+.mobile-cart-footer {
+  padding-block-end: calc(1rem + env(safe-area-inset-bottom, 0px));
+}

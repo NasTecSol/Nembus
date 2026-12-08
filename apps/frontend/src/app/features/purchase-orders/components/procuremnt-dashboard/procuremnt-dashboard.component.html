@@ -1,0 +1,130 @@
+<section class="space-y-6 px-2 md:px-6 py-4">
+  <!-- Header Section -->
+  <div class="flex flex-col justify-between sm:flex-row sm:items-center">
+    <div>
+      <h2 class="text-2xl font-bold tracking-tight text-[var(--color-primary)]">
+        {{ 'PURCHASE_ORDERS.procurement_dashboard' | translate }}
+      </h2>
+      <p class="text-sm text-[var(--color-gray)]">Operational insights for Nembus ERP Logistics.</p>
+    </div>
+    <div class="mt-4 flex flex-wrap gap-3 sm:mt-0">
+      <!-- Add Supplier Button -->
+      <button routerLink="/suppliers/add-supplier"
+        class="flex items-center justify-center gap-2 rounded-md border border-[var(--color-gray-light2)] bg-[var(--color-white-snow)] px-4 py-2 text-sm font-semibold text-[var(--color-primary)] hover:bg-[var(--color-gray-light3)]/40 transition-colors shadow-sm cursor-pointer">
+        <span class="material-icons text-lg">person_add</span>
+        Add Supplier
+      </button>
+
+      <!-- Create PO Button -->
+      <button routerLink="/purchase-orders/new"
+        class="flex items-center justify-center gap-2 rounded-md bg-[var(--color-selectedobj)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 transition-opacity shadow-sm cursor-pointer">
+        <span class="material-icons text-lg">add</span>
+        Create PO
+      </button>
+    </div>
+  </div>
+
+  <!-- KPI Metrics Grid -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+    <div *ngFor="let metric of metrics"
+      class="bg-[var(--color-white-snow)] p-5 rounded-2xl border border-[var(--color-white-light)] shadow-sm flex flex-col justify-between h-[135px] transition-transform hover:-translate-y-0.5 duration-200">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center justify-center w-10 h-10 rounded-xl" [ngClass]="metric.iconBgColor">
+          <span class="material-icons text-xl" [ngClass]="metric.iconTextColor">{{ metric.icon }}</span>
+        </div>
+        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full"
+          [ngClass]="{
+            'bg-[var(--color-emerald)]/10 text-[var(--color-emerald)]': metric.badgeType === 'success',
+            'bg-[var(--color-orange)]/10 text-[var(--color-orange)]': metric.badgeType === 'warning',
+            'bg-[var(--color-blue)]/10 text-[var(--color-blue)]': metric.badgeType === 'info'
+          }">
+          {{ metric.badgeText }}
+        </span>
+      </div>
+      <div class="mt-2">
+        <p class="text-xs font-semibold text-[var(--color-gray-border)] uppercase tracking-wider">{{ metric.title }}</p>
+        <h3 class="text-2xl font-bold text-[var(--color-primary)] mt-1">{{ metric.value }}</h3>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content Layout Grid -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    
+    <!-- Left Card: Recent Stock Arrivals -->
+    <div class="lg:col-span-2 bg-[var(--color-white-snow)] rounded-2xl border border-[var(--color-white-light)] shadow-sm p-6 flex flex-col">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="text-lg font-bold text-[var(--color-primary)]">Recent Stock Arrivals</h3>
+        <a routerLink="/purchase-orders/list" class="text-sm font-bold text-[var(--color-selectedobj)] hover:opacity-85 transition-opacity">
+          View All Arrivals
+        </a>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[500px]">
+          <thead>
+            <tr class="border-b border-[var(--color-gray-light2)] text-xs font-bold text-[var(--color-gray-border)] uppercase tracking-wider">
+              <th class="py-3 pr-4">Item Details</th>
+              <th class="py-3 px-4">Supplier</th>
+              <th class="py-3 px-4">Qty</th>
+              <th class="py-3 px-4">Status</th>
+              <th class="py-3 pl-4">Arrival Date</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100">
+            <tr *ngFor="let arrival of stockArrivals" class="hover:bg-[var(--color-gray-light3)]/10 transition-colors">
+              <td class="py-4 pr-4">
+                <div class="font-bold text-sm text-[var(--color-primary)]">{{ arrival.itemName }}</div>
+                <div class="text-xs text-[var(--color-gray-light)] mt-0.5 font-mono">SKU: {{ arrival.sku }}</div>
+              </td>
+              <td class="py-4 px-4 text-sm text-[var(--color-gray)]">{{ arrival.supplier }}</td>
+              <td class="py-4 px-4 text-sm font-semibold text-[var(--color-primary)]">{{ arrival.qty }}</td>
+              <td class="py-4 px-4">
+                <span class="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full"
+                  [ngClass]="{
+                    'bg-[var(--color-emerald)]/10 text-[var(--color-emerald)]': arrival.status === 'Received',
+                    'bg-[var(--color-orange)]/10 text-[var(--color-orange)]': arrival.status === 'In Transit',
+                    'bg-[var(--color-blue)]/10 text-[var(--color-blue)]': arrival.status === 'Processing'
+                  }">
+                  {{ arrival.status }}
+                </span>
+              </td>
+              <td class="py-4 pl-4 text-sm text-[var(--color-gray)] font-medium">{{ arrival.arrivalDate }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Right Card: Supplier Performance -->
+    <div class="lg:col-span-1 bg-[var(--color-white-snow)] rounded-2xl border border-[var(--color-white-light)] shadow-sm p-6 flex flex-col justify-between gap-6">
+      <div>
+        <div class="flex flex-col">
+          <h3 class="text-lg font-bold text-[var(--color-primary)]">Supplier Performance</h3>
+          <p class="text-xs text-[var(--color-gray)] mt-0.5">Based on delivery time & quality</p>
+        </div>
+
+        <div class="flex flex-col gap-5 mt-6">
+          <div *ngFor="let item of supplierPerformances">
+            <div class="flex justify-between items-center text-sm font-medium">
+              <span class="text-[var(--color-primary)] font-semibold">{{ item.name }}</span>
+              <span [ngClass]="item.textColor" class="font-bold">{{ item.percentage }}%</span>
+            </div>
+            <div class="w-full h-2 bg-gray-100 rounded-full mt-2 overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-500" [ngClass]="item.barColor" [style.width.%]="item.percentage"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recommendation Box -->
+      <div class="bg-[var(--color-orange)]/5 border border-[var(--color-orange)]/15 rounded-xl p-4 flex gap-3 items-start">
+        <span class="material-icons text-xl text-[var(--color-orange)] flex-shrink-0 mt-0.5">campaign</span>
+        <p class="text-xs text-[var(--color-gray)] leading-relaxed">
+          <strong class="font-bold text-[var(--color-primary)]">Recommendation:</strong> {{ recommendation.message }}
+        </p>
+      </div>
+    </div>
+
+  </div>
+</section>

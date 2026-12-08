@@ -2,6 +2,9 @@ package etl
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"log"
 	"sort"
@@ -17,6 +20,7 @@ import (
 	"github.com/NasTecSol/nembus-sap-agent/internal/transport"
 	"github.com/NasTecSol/nembus-sap/contracts"
 	"github.com/NasTecSol/nembus-sap/mappings"
+	"github.com/NasTecSol/nembus-sap/schema"
 )
 
 // defaultDomainOrder is the canonical ordering of all migration domains.
@@ -77,16 +81,63 @@ type Engine struct {
 	activeRunCancel context.CancelFunc
 	activeRunMu     sync.Mutex
 	currentRunID    string
+
+	lastDownstreamHashMu sync.Mutex
+	lastDownstreamHash   map[contracts.DomainType]string
 }
 
 func NewEngine(cfg *config.AgentConfig, mssql *db.MSSQLClient, sqlite *db.SQLiteStore, cloudClient *transport.CloudClient) *Engine {
 	return &Engine{
-		cfg:         cfg,
-		mssql:       mssql,
-		sqlite:      sqlite,
-		cloudClient: cloudClient,
-		listeners:   make(map[chan ProgressEvent]struct{}),
+		cfg:                cfg,
+		mssql:              mssql,
+		sqlite:             sqlite,
+		cloudClient:        cloudClient,
+		listeners:          make(map[chan ProgressEvent]struct{}),
+		lastDownstreamHash: make(map[contracts.DomainType]string),
 	}
+}
+
+func computePayloadHash(v any) (string, bool) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return "", false
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:]), true
+}
+
+func (e *Engine) isDownstreamPayloadUnchanged(domain contracts.DomainType, hash string) bool {
+	if hash == "" {
+		return false
+	}
+	e.lastDownstreamHashMu.Lock()
+	defer e.lastDownstreamHashMu.Unlock()
+	if e.lastDownstreamHash == nil {
+		return false
+	}
+	return e.lastDownstreamHash[domain] == hash
+}
+
+func (e *Engine) setDownstreamPayloadHash(domain contracts.DomainType, hash string) {
+	if hash == "" {
+		return
+	}
+	e.lastDownstreamHashMu.Lock()
+	defer e.lastDownstreamHashMu.Unlock()
+	if e.lastDownstreamHash == nil {
+		e.lastDownstreamHash = make(map[contracts.DomainType]string)
+	}
+	e.lastDownstreamHash[domain] = hash
+}
+
+func (e *Engine) clearDownstreamPayloadHashes() {
+	e.lastDownstreamHashMu.Lock()
+	defer e.lastDownstreamHashMu.Unlock()
+	e.lastDownstreamHash = make(map[contracts.DomainType]string)
+}
+
+func isBatchFullySucceeded(resp *contracts.MigrationBatchResponse) bool {
+	return resp != nil && resp.Success && resp.RecordsFailed == 0
 }
 
 func (e *Engine) getMSSQLClient() (*db.MSSQLClient, error) {
@@ -116,6 +167,7 @@ func (e *Engine) UpdateCloudConfig(cfg config.CloudConfig) {
 	} else {
 		e.cloudClient = transport.NewCloudClient(cfg)
 	}
+	e.clearDownstreamPayloadHashes()
 }
 
 // UpdateMSSQLConfig resets the cached MSSQL client so subsequent operations connect using the new config.
@@ -295,13 +347,23 @@ func (e *Engine) ExecuteDownstreamSync(ctx context.Context, domains []contracts.
 		Timestamp: time.Now(),
 	})
 
-	syncStartTime := time.Now()
+	// Anchor downstream watermarks to SAP SQL Server's clock (SYSDATETIMEOFFSET()
+	// with GETDATE() fallback) so timezone or clock-skew drift never skips SAP edits.
+	syncStartTime, sapLoc := e.resolveSAPServerClock(ctx)
+	var domainErrors []string
 
 	for _, domain := range domains {
 		since := e.resolveDownstreamSince(ctx, domain, syncStartTime)
+		querySince := since
+		if !querySince.IsZero() {
+			// Apply a 2-minute overlap window so transactions committed across the boundary
+			// are never missed (downstream ingestion is idempotent).
+			querySince = querySince.Add(-2 * time.Minute).In(sapLoc)
+		}
 
-		processed, err := e.executeDownstreamDomainStep(ctx, domain, since)
+		processed, err := e.executeDownstreamDomainStep(ctx, domain, querySince)
 		if err != nil {
+			domainErrors = append(domainErrors, fmt.Sprintf("%s: %v", domain, err))
 			if e.sqlite != nil {
 				e.sqlite.Log(ctx, runID, string(domain), "WARN", fmt.Sprintf("Downstream sync partial failure on %s: %v", domain, err))
 			}
@@ -364,7 +426,34 @@ func (e *Engine) ExecuteDownstreamSync(ctx context.Context, domains []contracts.
 		Timestamp: time.Now(),
 	})
 
+	if len(domainErrors) > 0 {
+		return stats, fmt.Errorf("downstream sync partial failure: %s", strings.Join(domainErrors, "; "))
+	}
 	return stats, nil
+}
+
+func (e *Engine) resolveSAPServerClock(ctx context.Context) (time.Time, *time.Location) {
+	mssqlClient, err := e.getMSSQLClient()
+	if err == nil && mssqlClient != nil && mssqlClient.DB != nil {
+		qCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		var serverNowOffset time.Time
+		if scanErr := mssqlClient.DB.QueryRowContext(qCtx, schema.QueryServerNowOffset).Scan(&serverNowOffset); scanErr == nil && !serverNowOffset.IsZero() {
+			loc := serverNowOffset.Location()
+			if loc == nil {
+				loc = time.UTC
+			}
+			return serverNowOffset, loc
+		}
+		var serverNow time.Time
+		if scanErr := mssqlClient.DB.QueryRowContext(qCtx, schema.QueryServerNow).Scan(&serverNow); scanErr == nil && !serverNow.IsZero() {
+			// GETDATE() is timezone-naive SAP wall-clock time; keep it in UTC location
+			// so sapDeltaParams never applies an arbitrary agent-host .Local() offset.
+			return serverNow.UTC(), time.UTC
+		}
+	}
+	now := time.Now()
+	return now, now.Location()
 }
 
 // resolveDownstreamSince returns the SAP delta cutoff for a downstream domain.
@@ -379,13 +468,26 @@ func (e *Engine) resolveDownstreamSince(ctx context.Context, domain contracts.Do
 		}
 		if migEnd, err := e.sqlite.GetLastCompletedFullMigrationEndTime(ctx, domain); err == nil && migEnd != nil {
 			if since.IsZero() || migEnd.Truncate(time.Second).After(since.Truncate(time.Second)) {
-				return *migEnd
+				since = *migEnd
 			}
 		}
 	}
+	// Self-heal legacy future-shifted watermarks (e.g. saved from naive GETDATE() before SYSDATETIMEOFFSET).
+	if !since.IsZero() && !now.IsZero() && since.After(now.Add(1*time.Minute)) {
+		healed := now.Add(-5 * time.Minute)
+		log.Printf("⚠️ [Downstream] %s watermark %s is ahead of SAP clock %s; clamping to %s",
+			domain, since.Format(time.RFC3339), now.Format(time.RFC3339), healed.Format(time.RFC3339))
+		since = healed
+	}
 	if since.IsZero() {
-		// Default baseline to start of today so Downstream Sync never dumps the entire historical catalog.
-		since = now.Truncate(24 * time.Hour)
+		// Default baseline to start of today in SAP server's timezone so Downstream Sync
+		// never dumps the entire historical catalog.
+		loc := now.Location()
+		if loc == nil {
+			loc = time.UTC
+		}
+		y, m, d := now.In(loc).Date()
+		since = time.Date(y, m, d, 0, 0, 0, 0, loc)
 		if e.sqlite != nil {
 			_ = e.sqlite.SetDownstreamWatermark(ctx, string(domain), since, 0)
 		}
@@ -405,6 +507,82 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 	runID := "downstream"
 
 	switch domain {
+	case contracts.DomainUOM:
+		ext := extractors.NewUOMExtractor(mssqlClient)
+		uoms, err := ext.ExtractUOMs(ctx)
+		if err != nil {
+			return 0, err
+		}
+		if len(uoms) == 0 {
+			return 0, nil
+		}
+		payloadHash, _ := computePayloadHash(uoms)
+		if e.isDownstreamPayloadUnchanged(domain, payloadHash) {
+			return 0, nil
+		}
+		payload := &contracts.MigrationBatchPayload{
+			BatchID:        uuid.New().String(),
+			RunID:          runID,
+			OrganizationID: cloudCfg.OrganizationID,
+			Domain:         domain,
+			UOMs:           uoms,
+			IsLastBatch:    true,
+			Timestamp:      time.Now(),
+		}
+		resp, err := cloudClient.SendBatchWithRetry(ctx, payload)
+		if err != nil {
+			return 0, err
+		}
+		if isBatchFullySucceeded(resp) {
+			e.setDownstreamPayloadHash(domain, payloadHash)
+		}
+		return int64(resp.RecordsStaged), nil
+
+	case contracts.DomainUOMGroups:
+		ext := extractors.NewUOMExtractor(mssqlClient)
+		groups, err := ext.ExtractUOMGroups(ctx)
+		if err != nil {
+			return 0, err
+		}
+		if len(groups) == 0 {
+			return 0, nil
+		}
+		payloadHash, _ := computePayloadHash(groups)
+		if e.isDownstreamPayloadUnchanged(domain, payloadHash) {
+			return 0, nil
+		}
+		var totalStaged int64
+		allSucceeded := true
+		for i := 0; i < len(groups); i += batchSize {
+			end := i + batchSize
+			if end > len(groups) {
+				end = len(groups)
+			}
+			chunk := groups[i:end]
+			payload := &contracts.MigrationBatchPayload{
+				BatchID:        uuid.New().String(),
+				RunID:          runID,
+				OrganizationID: cloudCfg.OrganizationID,
+				Domain:         domain,
+				SequenceNumber: i / batchSize,
+				UOMGroups:      chunk,
+				IsLastBatch:    end == len(groups),
+				Timestamp:      time.Now(),
+			}
+			resp, err := cloudClient.SendBatchWithRetry(ctx, payload)
+			if err != nil {
+				return totalStaged, err
+			}
+			if !isBatchFullySucceeded(resp) {
+				allSucceeded = false
+			}
+			totalStaged += int64(resp.RecordsStaged)
+		}
+		if allSucceeded {
+			e.setDownstreamPayloadHash(domain, payloadHash)
+		}
+		return totalStaged, nil
+
 	case contracts.DomainCategories:
 		ext := extractors.NewCatalogExtractor(mssqlClient)
 		cats, err := ext.ExtractCategories(ctx)
@@ -412,6 +590,10 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 			return 0, err
 		}
 		if len(cats) == 0 {
+			return 0, nil
+		}
+		payloadHash, _ := computePayloadHash(cats)
+		if e.isDownstreamPayloadUnchanged(domain, payloadHash) {
 			return 0, nil
 		}
 		payload := &contracts.MigrationBatchPayload{
@@ -427,6 +609,9 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 		if err != nil {
 			return 0, err
 		}
+		if isBatchFullySucceeded(resp) {
+			e.setDownstreamPayloadHash(domain, payloadHash)
+		}
 		return int64(resp.RecordsStaged), nil
 
 	case contracts.DomainBrands:
@@ -436,6 +621,10 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 			return 0, err
 		}
 		if len(brands) == 0 {
+			return 0, nil
+		}
+		payloadHash, _ := computePayloadHash(brands)
+		if e.isDownstreamPayloadUnchanged(domain, payloadHash) {
 			return 0, nil
 		}
 		payload := &contracts.MigrationBatchPayload{
@@ -451,6 +640,9 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 		if err != nil {
 			return 0, err
 		}
+		if isBatchFullySucceeded(resp) {
+			e.setDownstreamPayloadHash(domain, payloadHash)
+		}
 		return int64(resp.RecordsStaged), nil
 
 	case contracts.DomainProducts:
@@ -461,6 +653,13 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 		}
 		if len(products) == 0 {
 			return 0, nil
+		}
+		uomGroups, ugpErr := extractors.NewUOMExtractor(mssqlClient).ExtractUOMGroups(ctx)
+		if ugpErr != nil {
+			return 0, fmt.Errorf("failed to extract UoM groups for product delta conversion expansion: %w", ugpErr)
+		}
+		if len(uomGroups) > 0 {
+			mappings.ExpandProductUOMGroupConversions(products, uomGroups)
 		}
 		var totalStaged int64
 		for i := 0; i < len(products); i += batchSize {
@@ -523,12 +722,45 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 
 	case contracts.DomainPriceLists:
 		ext := extractors.NewCatalogExtractor(mssqlClient)
+		var totalStaged int64
+
+		// Sync OPLN price list headers (and is_default selection) whenever they change so
+		// post-onboarding default_price_list_num edits take effect on the next downstream tick.
+		defaultPriceListNum := config.Get().DefaultPriceListNum
+		priceLists, plErr := ext.ExtractPriceListsWithDefault(ctx, defaultPriceListNum)
+		if plErr != nil {
+			return 0, plErr
+		}
+		const priceListHeadersDomain contracts.DomainType = "price_lists_headers"
+		if len(priceLists) > 0 {
+			if hash, ok := computePayloadHash(priceLists); !ok || !e.isDownstreamPayloadUnchanged(priceListHeadersDomain, hash) {
+				headerPayload := &contracts.MigrationBatchPayload{
+					BatchID:        uuid.New().String(),
+					RunID:          runID,
+					OrganizationID: cloudCfg.OrganizationID,
+					Domain:         domain,
+					SequenceNumber: 0,
+					PriceLists:     priceLists,
+					IsLastBatch:    false,
+					Timestamp:      time.Now(),
+				}
+				resp, sendErr := cloudClient.SendBatchWithRetry(ctx, headerPayload)
+				if sendErr != nil {
+					return totalStaged, sendErr
+				}
+				totalStaged += int64(resp.RecordsStaged)
+				if ok && isBatchFullySucceeded(resp) {
+					e.setDownstreamPayloadHash(priceListHeadersDomain, hash)
+				}
+			}
+		}
+
 		priceItems, err := ext.ExtractPriceListItemsDelta(ctx, since)
 		if err != nil {
-			return 0, err
+			return totalStaged, err
 		}
 		if len(priceItems) == 0 {
-			return 0, nil
+			return totalStaged, nil
 		}
 
 		directItems, heldNotices := cloudClient.FilterDownstreamPriceItems(ctx, priceItems)
@@ -545,7 +777,6 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 			})
 		}
 
-		var totalStaged int64 = int64(len(heldNotices))
 		if len(directItems) == 0 {
 			return totalStaged, nil
 		}
@@ -609,9 +840,7 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 		return totalStaged, nil
 
 	default:
-		// Fallback for any other domains (e.g. uom, uom_groups)
-		p, _, _, err := e.executeDomainStep(ctx, runID, domain)
-		return p, err
+		return 0, fmt.Errorf("domain %s is not supported in incremental downstream sync", domain)
 	}
 }
 
@@ -960,6 +1189,13 @@ func (e *Engine) executeDomainStep(ctx context.Context, runID string, domain con
 		products, err := ext.ExtractProducts(ctx)
 		if err != nil {
 			return 0, 0, "", err
+		}
+		uomGroups, ugpErr := extractors.NewUOMExtractor(mssqlClient).ExtractUOMGroups(ctx)
+		if ugpErr != nil {
+			return 0, 0, "", fmt.Errorf("failed to extract UoM groups for product conversion expansion: %w", ugpErr)
+		}
+		if len(uomGroups) > 0 {
+			mappings.ExpandProductUOMGroupConversions(products, uomGroups)
 		}
 
 		var totalStaged int64
@@ -1628,7 +1864,8 @@ func (e *Engine) executeDomainStep(ctx context.Context, runID string, domain con
 
 	case contracts.DomainPriceLists:
 		ext := extractors.NewCatalogExtractor(mssqlClient)
-		priceLists, err := ext.ExtractPriceLists(ctx)
+		defaultPriceListNum := config.Get().DefaultPriceListNum
+		priceLists, err := ext.ExtractPriceListsWithDefault(ctx, defaultPriceListNum)
 		if err != nil {
 			return 0, 0, "", err
 		}

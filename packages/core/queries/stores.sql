@@ -79,6 +79,7 @@ SELECT
     c.id AS cashier_id,
     c.user_id,
     c.cashier_code,
+    COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), NULLIF(u.username, ''), NULLIF(c.cashier_code, ''), '')::text AS cashier_name,
     c.drawer_limit,
     c.is_active AS cashier_is_active,
     s.id AS store_id,
@@ -88,6 +89,7 @@ SELECT
     s.store_type
 FROM cashier_sessions cs
 JOIN cashiers c ON cs.cashier_id = c.id
+LEFT JOIN users u ON c.user_id = u.id
 JOIN stores s ON c.store_id = s.id
 WHERE s.id = $1 
   AND cs.status != 'closed'

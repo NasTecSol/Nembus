@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,9 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/NasTecSol/nembus-sap/contracts"
-	"github.com/NasTecSol/nembus-sap/mappings"
-	"github.com/NasTecSol/nembus-sap/schema"
+	"github.com/NasTecSol/nembus-core/middleware"
 	legacyconfig "github.com/NasTecSol/nembus-sap-agent/config"
 	"github.com/NasTecSol/nembus-sap-agent/internal/config"
 	"github.com/NasTecSol/nembus-sap-agent/internal/db"
@@ -31,7 +30,11 @@ import (
 	"github.com/NasTecSol/nembus-sap-agent/internal/reconciliation"
 	"github.com/NasTecSol/nembus-sap-agent/internal/sap"
 	"github.com/NasTecSol/nembus-sap-agent/internal/transport"
+	"github.com/NasTecSol/nembus-sap-agent/internal/tray"
 	"github.com/NasTecSol/nembus-sap-agent/internal/updater"
+	"github.com/NasTecSol/nembus-sap/contracts"
+	"github.com/NasTecSol/nembus-sap/mappings"
+	"github.com/NasTecSol/nembus-sap/schema"
 	"github.com/kardianos/service"
 )
 
@@ -45,14 +48,19 @@ type Server struct {
 	upstreamMu           sync.Mutex
 	downstreamMu         sync.Mutex
 	autoStateMu          sync.RWMutex
+	statusMu             sync.RWMutex
 	downstreamAutoActive bool
 	upstreamAutoActive   bool
 	lastDownstreamStats  *etl.DownstreamStats
 	lastDownstreamTime   *time.Time
 	lastDownstreamErr    string
+	lastReconcileReport  *contracts.ReconciliationReport
 	pgPool               *pgxpool.Pool
 	router               *gin.Engine
+	httpServer           *http.Server
 	uiFS                 embed.FS
+	stopCtx              context.Context
+	stopCancel           context.CancelFunc
 }
 
 func (s *Server) isDownstreamAutoActive() bool {
@@ -83,15 +91,21 @@ func NewServer(cfg *config.AgentConfig, engine *etl.Engine, sqlite *db.SQLiteSto
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(gin.Recovery())
+	r.Use(middleware.OTelGinMiddleware("nembus-sap-agent"))
 
+	stopCtx, stopCancel := context.WithCancel(context.Background())
 	s := &Server{
-		cfg:         cfg,
-		engine:      engine,
-		sqlite:      sqlite,
-		mssql:       mssql,
-		cloudClient: cloudClient,
-		router:      r,
-		uiFS:        uiFS,
+		cfg:                  cfg,
+		engine:               engine,
+		sqlite:               sqlite,
+		mssql:                mssql,
+		cloudClient:          cloudClient,
+		downstreamAutoActive: cfg != nil && cfg.OnboardingCompleted && cfg.DownstreamAutoActive,
+		upstreamAutoActive:   cfg != nil && cfg.OnboardingCompleted && cfg.UpstreamAutoActive,
+		router:               r,
+		uiFS:                 uiFS,
+		stopCtx:              stopCtx,
+		stopCancel:           stopCancel,
 	}
 
 	s.setupRoutes()
@@ -116,7 +130,6 @@ func (s *Server) setupRoutes() {
 		data, _ := s.uiFS.ReadFile("app.js")
 		c.Data(http.StatusOK, "application/javascript; charset=utf-8", data)
 	})
-
 
 	// 2. WebSocket Route
 	s.router.GET("/ws", s.handleWebSocket)
@@ -146,6 +159,8 @@ func (s *Server) setupRoutes() {
 		api.POST("/sync/downstream/run", s.handleRunDownstreamSync)
 		api.POST("/sync/upstream/run", s.handleRunUpstreamSync)
 		api.GET("/sync/upstream/outbox", s.handleGetUpstreamOutbox)
+		api.GET("/sync/upstream/quarantine", s.handleGetUpstreamQuarantine)
+		api.POST("/sync/upstream/quarantine/retry", s.handleRetryUpstreamQuarantine)
 
 		// Migration Control (ETL)
 		api.POST("/migration/start", s.handleStartMigration)
@@ -155,9 +170,11 @@ func (s *Server) setupRoutes() {
 		// Reconciliation & Audit
 		api.POST("/reconciliation", s.handleReconciliation)
 
-		// History & Logs
+		// History, Logs & Diagnostics
 		api.GET("/history", s.handleGetHistory)
 		api.GET("/logs", s.handleGetLogs)
+		api.GET("/diagnostics", s.handleGetDiagnostics)
+		api.GET("/sap/accounts", s.handleGetSAPAccounts)
 
 		// Application Auto-Update
 		api.GET("/updates/check", s.handleCheckUpdates)
@@ -182,8 +199,40 @@ var DownstreamMasterDomains = []contracts.DomainType{
 func (s *Server) Start(port int) error {
 	go s.startDownstreamScheduler()
 	go s.startUpstreamScheduler()
+	go s.startReconciliationScheduler()
 	addr := fmt.Sprintf("127.0.0.1:%d", port)
-	return s.router.Run(addr)
+	s.httpServer = &http.Server{
+		Addr:    addr,
+		Handler: s.router,
+	}
+	err := s.httpServer.ListenAndServe()
+	if err == http.ErrServerClosed {
+		return nil
+	}
+	return err
+}
+
+// Shutdown gracefully stops schedulers, closes DB/SAP pools, and closes the HTTP listener.
+func (s *Server) Shutdown(ctx context.Context) error {
+	if s.stopCancel != nil {
+		s.stopCancel()
+	}
+	s.upstreamMu.Lock()
+	if s.upstreamSync != nil {
+		_ = s.upstreamSync.Close()
+		s.upstreamSync = nil
+	}
+	s.upstreamMu.Unlock()
+	if s.pgPool != nil {
+		s.pgPool.Close()
+		s.pgPool = nil
+	}
+	if s.httpServer == nil {
+		return nil
+	}
+	shutdownCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	return s.httpServer.Shutdown(shutdownCtx)
 }
 
 // nextScheduledRunTime returns the next start-to-start run time (runStart + interval),
@@ -196,13 +245,33 @@ func nextScheduledRunTime(runStart, now time.Time, interval time.Duration) time.
 	return next
 }
 
+func (s *Server) sleepOrStop(d time.Duration) bool {
+	if s.stopCtx == nil {
+		time.Sleep(d)
+		return true
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-s.stopCtx.Done():
+		return false
+	case <-t.C:
+		return true
+	}
+}
+
 func (s *Server) runPeriodicScheduler(defaultIntervalSec int, getInterval func(*config.AgentConfig) int, isActive func() bool, run func(interval int)) {
 	var nextRunAt time.Time
 	for {
+		if s.stopCtx != nil && s.stopCtx.Err() != nil {
+			return
+		}
 		cfg := config.Get()
 		if !cfg.OnboardingCompleted || !isActive() {
 			nextRunAt = time.Time{}
-			time.Sleep(2 * time.Second)
+			if !s.sleepOrStop(2 * time.Second) {
+				return
+			}
 			continue
 		}
 
@@ -220,7 +289,9 @@ func (s *Server) runPeriodicScheduler(defaultIntervalSec int, getInterval func(*
 			if remaining > 2*time.Second {
 				remaining = 2 * time.Second
 			}
-			time.Sleep(remaining)
+			if !s.sleepOrStop(remaining) {
+				return
+			}
 			if !config.Get().OnboardingCompleted || !isActive() {
 				nextRunAt = time.Time{}
 				break
@@ -234,7 +305,14 @@ func (s *Server) runPeriodicScheduler(defaultIntervalSec int, getInterval func(*
 
 		runStart := time.Now()
 		if cfg.MSSQL.Host != "" && cfg.Cloud.BaseURL != "" {
-			run(intervalSec)
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						log.Printf("[SAP-AGENT] Recovered panic in periodic scheduler: %v\n%s", r, string(debug.Stack()))
+					}
+				}()
+				run(intervalSec)
+			}()
 		}
 
 		intervalSec = getInterval(config.Get())
@@ -245,18 +323,28 @@ func (s *Server) runPeriodicScheduler(defaultIntervalSec int, getInterval func(*
 	}
 }
 
+const (
+	downstreamCycleTimeout = 5 * time.Minute
+	upstreamCycleTimeout   = 3 * time.Minute
+)
+
 func (s *Server) startDownstreamScheduler() {
 	s.runPeriodicScheduler(
 		300,
 		func(c *config.AgentConfig) int { return c.DownstreamIntervalSec },
 		s.isDownstreamAutoActive,
 		func(interval int) {
-			log.Printf("[SAP-AGENT] Running scheduled downstream master data sync (interval: %ds)...", interval)
-			if stats, err := s.runDownstreamSync(context.Background(), DownstreamMasterDomains); err != nil {
+			baseCtx := s.stopCtx
+			if baseCtx == nil {
+				baseCtx = context.Background()
+			}
+			ctx, cancel := context.WithTimeout(baseCtx, downstreamCycleTimeout)
+			defer cancel()
+			if stats, err := s.runDownstreamSync(ctx, DownstreamMasterDomains); err != nil {
 				log.Printf("[SAP-AGENT] Scheduled downstream sync notice: %v", err)
-			} else if stats != nil {
-				log.Printf("[SAP-AGENT] Scheduled downstream sync completed: %d uoms, %d products, %d barcodes, %d prices in %v",
-					stats.UOMs, stats.Products, stats.Barcodes, stats.Prices, stats.Duration)
+			} else if stats != nil && (stats.UOMs+stats.Products+stats.Barcodes+stats.Prices+stats.Inventory+stats.Categories > 0) {
+				log.Printf("[SAP-AGENT] Scheduled downstream sync completed (interval: %ds): %d uoms, %d products, %d barcodes, %d prices, %d stock, %d categories in %v",
+					interval, stats.UOMs, stats.Products, stats.Barcodes, stats.Prices, stats.Inventory, stats.Categories, stats.Duration)
 			}
 		},
 	)
@@ -268,9 +356,52 @@ func (s *Server) startUpstreamScheduler() {
 		func(c *config.AgentConfig) int { return c.UpstreamIntervalSec },
 		s.isUpstreamAutoActive,
 		func(_ int) {
-			if _, err := s.runUpstreamSync(context.Background()); err != nil {
-				log.Printf("[SAP-AGENT] Scheduled upstream sync notice: %v", err)
+			baseCtx := s.stopCtx
+			if baseCtx == nil {
+				baseCtx = context.Background()
 			}
+			ctx, cancel := context.WithTimeout(baseCtx, upstreamCycleTimeout)
+			defer cancel()
+			stats, err := s.runUpstreamSync(ctx)
+			if err != nil {
+				log.Printf("[SAP-AGENT] Scheduled upstream sync notice: %v", err)
+			} else if stats != nil && (stats.TransactionsPosted+stats.OrdersPosted+stats.ReturnsPosted+stats.TransactionsHeld+stats.OrdersHeld+stats.Errors > 0) {
+				log.Printf("[SAP-AGENT] Scheduled upstream sync completed: %d txns, %d orders, %d returns posted, %d held, %d errors, %d quarantined in %v",
+					stats.TransactionsPosted, stats.OrdersPosted, stats.ReturnsPosted, stats.TransactionsHeld+stats.OrdersHeld, stats.Errors, stats.Quarantined, stats.Duration.Round(time.Millisecond))
+			}
+		},
+	)
+}
+
+func (s *Server) startReconciliationScheduler() {
+	s.runPeriodicScheduler(
+		3600,
+		func(c *config.AgentConfig) int { return c.ReconciliationIntervalSec },
+		func() bool { return config.Get().ReconciliationAutoRun },
+		func(_ int) {
+			ctx := s.stopCtx
+			if ctx == nil {
+				ctx = context.Background()
+			}
+			cfg := config.Get()
+			mssql, err := db.NewMSSQLClient(cfg.MSSQL)
+			if err != nil {
+				log.Printf("[SAP-AGENT] Scheduled reconciliation skipped (MSSQL unavailable): %v", err)
+				return
+			}
+			defer mssql.Close()
+			cloudClient := transport.NewCloudClient(cfg.Cloud)
+			pgPool := s.getPGPool(ctx)
+			auditor := reconciliation.NewAuditEngine(mssql, cloudClient, s.sqlite, pgPool)
+			report, err := auditor.Reconcile(ctx, "", cfg.Cloud.OrganizationID)
+			if err != nil {
+				log.Printf("[SAP-AGENT] Scheduled reconciliation error: %v", err)
+				return
+			}
+			s.statusMu.Lock()
+			s.lastReconcileReport = report
+			s.statusMu.Unlock()
+			log.Printf("[SAP-AGENT] Scheduled reconciliation completed: %s", report.AuditSummary)
 		},
 	)
 }
@@ -278,7 +409,11 @@ func (s *Server) startUpstreamScheduler() {
 // Handlers
 
 func (s *Server) handleGetConfig(c *gin.Context) {
-	c.JSON(http.StatusOK, config.Get())
+	c.JSON(http.StatusOK, config.Get().Sanitized())
+}
+
+func isUnmaskedSecret(v string) bool {
+	return v != "" && v != config.MaskedSecret
 }
 
 // applySAPCompanyDB keeps SAPCompanyDB synced with an explicit value or the configured MSSQL database.
@@ -351,7 +486,9 @@ func (s *Server) ensureOnboardingOrganization(ctx context.Context, cfg *config.A
 func (s *Server) handleSaveConfig(c *gin.Context) {
 	var req struct {
 		config.AgentConfig
-		OnboardingCompleted *bool `json:"onboarding_completed"`
+		OnboardingCompleted  *bool `json:"onboarding_completed"`
+		SAPCreditCardCode    *int  `json:"sap_credit_card_code"`
+		SAPPaymentMethodCode *int  `json:"sap_payment_method_code"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -360,11 +497,51 @@ func (s *Server) handleSaveConfig(c *gin.Context) {
 
 	current := config.Get()
 	if req.MSSQL.Host != "" {
+		prevPass := current.MSSQL.Password
 		current.MSSQL = req.MSSQL
+		if !isUnmaskedSecret(req.MSSQL.Password) {
+			current.MSSQL.Password = prevPass
+		}
+	}
+	if req.ServiceLayer.URL != "" || req.ServiceLayer.Username != "" || isUnmaskedSecret(req.ServiceLayer.Password) || req.ServiceLayer.CompanyDB != "" {
+		if req.ServiceLayer.URL != "" {
+			current.ServiceLayer.URL = req.ServiceLayer.URL
+		}
+		if req.ServiceLayer.CompanyDB != "" {
+			current.ServiceLayer.CompanyDB = req.ServiceLayer.CompanyDB
+		}
+		if req.ServiceLayer.Username != "" {
+			current.ServiceLayer.Username = req.ServiceLayer.Username
+			if req.SAPUserMapping == "" {
+				current.SAPUserMapping = req.ServiceLayer.Username
+			}
+		}
+		if isUnmaskedSecret(req.ServiceLayer.Password) {
+			current.ServiceLayer.Password = req.ServiceLayer.Password
+			if !isUnmaskedSecret(req.SAPPassword) {
+				current.SAPPassword = req.ServiceLayer.Password
+			}
+		}
+		current.ServiceLayer.InsecureSkipSSL = req.ServiceLayer.InsecureSkipSSL
 	}
 	applySAPCompanyDB(current, req.SAPCompanyDB, req.MSSQL.Database)
+	if req.ServiceLayer.CompanyDB == "" && current.ServiceLayer.CompanyDB == "" && current.SAPCompanyDB != "" {
+		current.ServiceLayer.CompanyDB = current.SAPCompanyDB
+	}
 	if req.Cloud.BaseURL != "" {
+		prevAPIKey := current.Cloud.APIKey
+		prevUpdateKey := current.Cloud.AppUpdateClientKey
+		prevDBURL := current.Cloud.DatabaseURL
 		current.Cloud = req.Cloud
+		if !isUnmaskedSecret(req.Cloud.APIKey) {
+			current.Cloud.APIKey = prevAPIKey
+		}
+		if !isUnmaskedSecret(req.Cloud.AppUpdateClientKey) {
+			current.Cloud.AppUpdateClientKey = prevUpdateKey
+		}
+		if !isUnmaskedSecret(req.Cloud.DatabaseURL) {
+			current.Cloud.DatabaseURL = prevDBURL
+		}
 	}
 	if req.BatchSize > 0 {
 		current.BatchSize = req.BatchSize
@@ -378,13 +555,13 @@ func (s *Server) handleSaveConfig(c *gin.Context) {
 	if req.MigratorUser != "" {
 		current.MigratorUser = req.MigratorUser
 	}
-	if req.MigratorPassword != "" {
+	if isUnmaskedSecret(req.MigratorPassword) {
 		current.MigratorPassword = req.MigratorPassword
 	}
 	if req.MigratorRole != "" {
 		current.MigratorRole = req.MigratorRole
 	}
-	if req.MigratorToken != "" {
+	if isUnmaskedSecret(req.MigratorToken) {
 		current.MigratorToken = req.MigratorToken
 		current.Cloud.APIKey = req.MigratorToken
 	}
@@ -396,21 +573,65 @@ func (s *Server) handleSaveConfig(c *gin.Context) {
 	}
 	if req.SAPUserMapping != "" {
 		current.SAPUserMapping = req.SAPUserMapping
+		if current.ServiceLayer.Username == "" {
+			current.ServiceLayer.Username = req.SAPUserMapping
+		}
 	}
-	if req.SAPPassword != "" {
+	if isUnmaskedSecret(req.SAPPassword) {
 		current.SAPPassword = req.SAPPassword
+		if current.ServiceLayer.Password == "" {
+			current.ServiceLayer.Password = req.SAPPassword
+		}
+	}
+	if req.SAPBranchID > 0 {
+		current.SAPBranchID = req.SAPBranchID
+	}
+	if req.SAPInvoiceSeries > 0 {
+		current.SAPInvoiceSeries = req.SAPInvoiceSeries
+	}
+	if req.SAPCreditMemoSeries > 0 {
+		current.SAPCreditMemoSeries = req.SAPCreditMemoSeries
+	}
+	if req.SAPPaymentSeries > 0 {
+		current.SAPPaymentSeries = req.SAPPaymentSeries
+	}
+	if strings.TrimSpace(req.SAPCashAccount) != "" {
+		current.SAPCashAccount = strings.TrimSpace(req.SAPCashAccount)
+	}
+	if strings.TrimSpace(req.SAPCardAccount) != "" {
+		current.SAPCardAccount = strings.TrimSpace(req.SAPCardAccount)
+	}
+	if strings.TrimSpace(req.SAPBankTransferAccount) != "" {
+		current.SAPBankTransferAccount = strings.TrimSpace(req.SAPBankTransferAccount)
+	}
+	if req.SAPCreditCardCode != nil && *req.SAPCreditCardCode >= 0 {
+		current.SAPCreditCardCode = *req.SAPCreditCardCode
+	}
+	if req.SAPPaymentMethodCode != nil && *req.SAPPaymentMethodCode >= 0 {
+		current.SAPPaymentMethodCode = *req.SAPPaymentMethodCode
+	}
+	if len(req.SAPPaymentAccounts) > 0 {
+		current.SAPPaymentAccounts = req.SAPPaymentAccounts
 	}
 	if req.NembusStoreID > 0 {
 		current.NembusStoreID = req.NembusStoreID
 	}
+	if req.DefaultPriceListNum > 0 {
+		current.DefaultPriceListNum = req.DefaultPriceListNum
+	}
 	if req.DefaultStoreCode != "" {
 		current.DefaultStoreCode = req.DefaultStoreCode
+	}
+	if strings.TrimSpace(req.DefaultCustomerCode) != "" {
+		current.DefaultCustomerCode = strings.TrimSpace(req.DefaultCustomerCode)
 	}
 	if req.OnboardingCompleted != nil {
 		current.OnboardingCompleted = *req.OnboardingCompleted
 		if !current.OnboardingCompleted {
 			s.setDownstreamAutoActive(false)
 			s.setUpstreamAutoActive(false)
+			current.DownstreamAutoActive = false
+			current.UpstreamAutoActive = false
 		}
 	}
 
@@ -428,10 +649,13 @@ func (s *Server) handleSaveConfig(c *gin.Context) {
 		s.cloudClient.UpdateConfig(current.Cloud)
 	}
 	s.upstreamMu.Lock()
-	s.upstreamSync = nil
+	if s.upstreamSync != nil {
+		_ = s.upstreamSync.Close()
+		s.upstreamSync = nil
+	}
 	s.upstreamMu.Unlock()
 
-	c.JSON(http.StatusOK, gin.H{"success": true, "config": current})
+	c.JSON(http.StatusOK, gin.H{"success": true, "config": current.Sanitized()})
 }
 
 // Onboarding Endpoints
@@ -464,7 +688,7 @@ func (s *Server) handleGetOnboardingStatus(c *gin.Context) {
 		"has_migrator_token":   cfg.MigratorToken != "" || cfg.Cloud.APIKey != "",
 		"mssql_connected":      mssqlOK,
 		"cloud_connected":      cloudOK,
-		"config":               cfg,
+		"config":               cfg.Sanitized(),
 	})
 }
 
@@ -491,36 +715,28 @@ func (s *Server) handleOnboardingTenants(c *gin.Context) {
 	httpClient := &http.Client{Timeout: 5 * time.Second}
 
 	httpReq, err := http.NewRequestWithContext(c.Request.Context(), http.MethodGet, url, nil)
-	if err == nil {
-		resp, err := httpClient.Do(httpReq)
-		if err == nil && resp.StatusCode == http.StatusOK {
-			defer resp.Body.Close()
-			var data interface{}
-			if err := json.NewDecoder(resp.Body).Decode(&data); err == nil {
-				c.JSON(http.StatusOK, gin.H{"success": true, "tenants": data})
-				return
-			}
-		}
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": fmt.Sprintf("invalid cloud URL: %v", err)})
+		return
+	}
+	resp, err := httpClient.Do(httpReq)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"success": false, "error": fmt.Sprintf("failed to reach cloud server (%s): %v", url, err)})
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		c.JSON(http.StatusBadGateway, gin.H{"success": false, "error": fmt.Sprintf("cloud server returned HTTP %d from %s", resp.StatusCode, url)})
+		return
 	}
 
-	// Fallback tenant list if cloud server is initializing or unreachable
-	fallbackTenants := []gin.H{
-		{
-			"id":          "tenant-001",
-			"slug":        "demo-retail",
-			"tenant_name": "Demo Retail Org (Al-Qadsiya)",
-			"is_active":   true,
-			"created_at":  time.Now().Add(-24 * time.Hour),
-		},
-		{
-			"id":          "tenant-002",
-			"slug":        "nastecsol-main",
-			"tenant_name": "NasTecSol Enterprise",
-			"is_active":   true,
-			"created_at":  time.Now().Add(-48 * time.Hour),
-		},
+	var data interface{}
+	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"success": false, "error": fmt.Sprintf("failed to decode cloud tenant response: %v", err)})
+		return
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "tenants": fallbackTenants, "source": "local_catalog"})
+	c.JSON(http.StatusOK, gin.H{"success": true, "tenants": data})
 }
 
 type sapOrgOption struct {
@@ -532,6 +748,15 @@ type sapStoreOption struct {
 	Code   string `json:"code"`
 	Name   string `json:"name"`
 	Locked string `json:"locked"`
+}
+
+type sapPriceListOption struct {
+	ListNum  int64   `json:"list_num"`
+	Code     string  `json:"code"`
+	Name     string  `json:"name"`
+	Currency string  `json:"currency"`
+	Factor   float64 `json:"factor"`
+	IsActive bool    `json:"is_active"`
 }
 
 func (s *Server) handleOnboardingSAPEntities(c *gin.Context) {
@@ -561,12 +786,107 @@ func (s *Server) handleOnboardingSAPEntities(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"success": false, "error": err.Error()})
 		return
 	}
+	priceLists := querySAPPriceLists(ctx, client.DB)
+	financeAccounts := querySAPFinanceAccounts(ctx, client.DB)
+	creditCards := querySAPCreditCards(ctx, client.DB)
 
 	c.JSON(http.StatusOK, gin.H{
-		"success":       true,
-		"organizations": orgs,
-		"stores":        stores,
+		"success":          true,
+		"organizations":    orgs,
+		"stores":           stores,
+		"price_lists":      priceLists,
+		"finance_accounts": financeAccounts,
+		"credit_cards":     creditCards,
 	})
+}
+
+type sapFinanceAccountOption struct {
+	AcctCode string `json:"acct_code"`
+	AcctName string `json:"acct_name"`
+}
+
+type sapCreditCardOption struct {
+	CreditCard        int    `json:"credit_card"`
+	CardName          string `json:"card_name"`
+	AcctCode          string `json:"acct_code"`
+	PaymentMethodCode int    `json:"payment_method_code,omitempty"`
+}
+
+func (s *Server) handleGetSAPAccounts(c *gin.Context) {
+	cfg := config.Get().MSSQL
+	if cfg.Host == "" {
+		c.JSON(http.StatusOK, gin.H{"success": false, "error": "MSSQL host is not configured"})
+		return
+	}
+	client, err := db.NewMSSQLClient(cfg)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"success": false, "error": err.Error()})
+		return
+	}
+	defer client.Close()
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 6*time.Second)
+	defer cancel()
+
+	c.JSON(http.StatusOK, gin.H{
+		"success":          true,
+		"finance_accounts": querySAPFinanceAccounts(ctx, client.DB),
+		"credit_cards":     querySAPCreditCards(ctx, client.DB),
+	})
+}
+
+func querySAPFinanceAccounts(ctx context.Context, mssqlDB *sql.DB) []sapFinanceAccountOption {
+	var accounts []sapFinanceAccountOption
+	rows, err := mssqlDB.QueryContext(ctx, `
+		SELECT AcctCode, ISNULL(AcctName, '')
+		FROM OACT WITH (NOLOCK)
+		WHERE Finanse = 'Y'
+		  AND ISNULL(Postable, 'Y') = 'Y'
+		  AND ISNULL(FrozenFor, 'N') <> 'Y'
+		  AND ISNULL(LocManTran, 'N') <> 'Y'
+		ORDER BY AcctCode ASC
+	`)
+	if err != nil {
+		return accounts
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var code, name string
+		if err := rows.Scan(&code, &name); err == nil && strings.TrimSpace(code) != "" {
+			accounts = append(accounts, sapFinanceAccountOption{
+				AcctCode: strings.TrimSpace(code),
+				AcctName: strings.TrimSpace(name),
+			})
+		}
+	}
+	return accounts
+}
+
+func querySAPCreditCards(ctx context.Context, mssqlDB *sql.DB) []sapCreditCardOption {
+	var cards []sapCreditCardOption
+	rows, err := mssqlDB.QueryContext(ctx, `
+		SELECT c.CreditCard, ISNULL(c.CardName, ''), ISNULL(c.AcctCode, ''),
+		       ISNULL((SELECT TOP 1 p.CrTypeCode FROM OCRP p WITH (NOLOCK) WHERE p.CreditCard = c.CreditCard ORDER BY p.CrTypeCode ASC), 0)
+		FROM OCRC c WITH (NOLOCK)
+		ORDER BY c.CreditCard ASC
+	`)
+	if err != nil {
+		return cards
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, pmCode int
+		var name, acct string
+		if err := rows.Scan(&id, &name, &acct, &pmCode); err == nil && id > 0 {
+			cards = append(cards, sapCreditCardOption{
+				CreditCard:        id,
+				CardName:          strings.TrimSpace(name),
+				AcctCode:          strings.TrimSpace(acct),
+				PaymentMethodCode: pmCode,
+			})
+		}
+	}
+	return cards
 }
 
 func querySAPOrganizations(ctx context.Context, mssqlDB *sql.DB, fallbackName string) []sapOrgOption {
@@ -626,6 +946,42 @@ func querySAPStores(ctx context.Context, mssqlDB *sql.DB) ([]sapStoreOption, err
 	return stores, nil
 }
 
+func querySAPPriceLists(ctx context.Context, mssqlDB *sql.DB) []sapPriceListOption {
+	rows, err := mssqlDB.QueryContext(ctx, schema.QueryPriceLists)
+	if err != nil {
+		var fbErr error
+		rows, fbErr = mssqlDB.QueryContext(ctx, schema.QueryPriceListsFallback)
+		if fbErr != nil {
+			return nil
+		}
+	}
+	defer rows.Close()
+
+	var lists []sapPriceListOption
+	for rows.Next() {
+		var listNum, basedOn int64
+		var factor float64
+		var name, currency, validFor sql.NullString
+		if err := rows.Scan(&listNum, &name, &currency, &factor, &basedOn, &validFor); err != nil {
+			continue
+		}
+		code := fmt.Sprintf("PL-%d", listNum)
+		displayName := strings.TrimSpace(name.String)
+		if displayName == "" {
+			displayName = code
+		}
+		lists = append(lists, sapPriceListOption{
+			ListNum:  listNum,
+			Code:     code,
+			Name:     displayName,
+			Currency: strings.TrimSpace(currency.String),
+			Factor:   factor,
+			IsActive: mappings.SAPBool(validFor.String, true),
+		})
+	}
+	return lists
+}
+
 func (s *Server) handleOnboardingLogin(c *gin.Context) {
 	var req struct {
 		BaseURL        string `json:"base_url"`
@@ -663,49 +1019,56 @@ func (s *Server) handleOnboardingLogin(c *gin.Context) {
 	})
 
 	httpReq, err := http.NewRequestWithContext(c.Request.Context(), http.MethodPost, loginURL, bytes.NewBuffer(loginPayload))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": fmt.Sprintf("invalid cloud login URL: %v", err)})
+		return
+	}
 	httpClient := &http.Client{Timeout: 6 * time.Second}
+	httpReq.Header.Set("Content-Type", "application/json")
+	tenantID := req.TenantSlug
+	if tenantID == "" {
+		tenantID = fmt.Sprintf("%d", req.OrganizationID)
+	}
+	httpReq.Header.Set("x-tenant-id", tenantID)
+
+	resp, err := httpClient.Do(httpReq)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"success": false, "error": fmt.Sprintf("cloud authentication unreachable (%s): %v", loginURL, err)})
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		c.JSON(http.StatusUnauthorized, gin.H{"success": false, "error": fmt.Sprintf("cloud authentication rejected with HTTP %d", resp.StatusCode)})
+		return
+	}
+
 	var token string
-
-	if err == nil {
-		httpReq.Header.Set("Content-Type", "application/json")
-		tenantID := req.TenantSlug
-		if tenantID == "" {
-			tenantID = fmt.Sprintf("%d", req.OrganizationID)
-		}
-		httpReq.Header.Set("x-tenant-id", tenantID)
-
-		resp, err := httpClient.Do(httpReq)
-		if err == nil {
-			defer resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				var authResp struct {
-					Data  json.RawMessage `json:"data"`
-					Token string          `json:"token"`
+	var authResp struct {
+		Data  json.RawMessage `json:"data"`
+		Token string          `json:"token"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&authResp); err == nil {
+		if authResp.Token != "" {
+			token = authResp.Token
+		} else if len(authResp.Data) > 0 {
+			var tokStr string
+			if err := json.Unmarshal(authResp.Data, &tokStr); err == nil && tokStr != "" {
+				token = tokStr
+			} else {
+				var tokObj struct {
+					Token string `json:"token"`
 				}
-				if err := json.NewDecoder(resp.Body).Decode(&authResp); err == nil {
-					if authResp.Token != "" {
-						token = authResp.Token
-					} else if len(authResp.Data) > 0 {
-						var tokStr string
-						if err := json.Unmarshal(authResp.Data, &tokStr); err == nil && tokStr != "" {
-							token = tokStr
-						} else {
-							var tokObj struct {
-								Token string `json:"token"`
-							}
-							if err := json.Unmarshal(authResp.Data, &tokObj); err == nil && tokObj.Token != "" {
-								token = tokObj.Token
-							}
-						}
-					}
+				if err := json.Unmarshal(authResp.Data, &tokObj); err == nil && tokObj.Token != "" {
+					token = tokObj.Token
 				}
 			}
 		}
 	}
 
-	// If cloud auth returned a token, use it; otherwise generate/derive an agent Migrator token
 	if token == "" {
-		token = fmt.Sprintf("migrator_sys_token_%s_%d", req.TenantSlug, time.Now().Unix())
+		c.JSON(http.StatusUnauthorized, gin.H{"success": false, "error": "cloud authentication succeeded but returned no access token"})
+		return
 	}
 
 	// Update in-memory and persisted config
@@ -749,25 +1112,34 @@ func (s *Server) handleOnboardingLogin(c *gin.Context) {
 
 func (s *Server) handleOnboardingComplete(c *gin.Context) {
 	var req struct {
-		MSSQL                     config.MSSQLConfig `json:"mssql"`
-		Cloud                     config.CloudConfig `json:"cloud"`
-		TenantSlug                string             `json:"tenant_slug"`
-		TenantName                string             `json:"tenant_name"`
-		OrganizationName          string             `json:"organization_name"`
-		SAPCompanyDB              string             `json:"sap_company_db"`
-		MigratorUser              string             `json:"migrator_user"`
-		MigratorPassword          string             `json:"migrator_password"`
-		MigratorRole              string             `json:"migrator_role"`
-		MigratorToken             string             `json:"migrator_token"`
-		SAPUserMapping            string             `json:"sap_user_mapping"`
-		SAPPassword               string             `json:"sap_password"`
-		DownstreamIntervalSec     int                `json:"downstream_interval_sec"`
-		UpstreamIntervalSec       int                `json:"upstream_interval_sec"`
-		ReconciliationIntervalSec int                `json:"reconciliation_interval_sec"`
-		ReconciliationAutoRun     bool               `json:"reconciliation_auto_run"`
-		NembusStoreID             int                `json:"nembus_store_id"`
-		DefaultStoreCode          string             `json:"default_store_code"`
-		BatchSize                 int                `json:"batch_size"`
+		MSSQL                     config.MSSQLConfig        `json:"mssql"`
+		ServiceLayer              config.ServiceLayerConfig `json:"service_layer"`
+		Cloud                     config.CloudConfig        `json:"cloud"`
+		TenantSlug                string                    `json:"tenant_slug"`
+		TenantName                string                    `json:"tenant_name"`
+		OrganizationName          string                    `json:"organization_name"`
+		SAPCompanyDB              string                    `json:"sap_company_db"`
+		MigratorUser              string                    `json:"migrator_user"`
+		MigratorPassword          string                    `json:"migrator_password"`
+		MigratorRole              string                    `json:"migrator_role"`
+		MigratorToken             string                    `json:"migrator_token"`
+		SAPUserMapping            string                    `json:"sap_user_mapping"`
+		SAPPassword               string                    `json:"sap_password"`
+		DownstreamIntervalSec     int                       `json:"downstream_interval_sec"`
+		UpstreamIntervalSec       int                       `json:"upstream_interval_sec"`
+		ReconciliationIntervalSec int                       `json:"reconciliation_interval_sec"`
+		ReconciliationAutoRun     bool                      `json:"reconciliation_auto_run"`
+		NembusStoreID             int                       `json:"nembus_store_id"`
+		DefaultPriceListNum       int64                     `json:"default_price_list_num"`
+		DefaultStoreCode          string                    `json:"default_store_code"`
+		DefaultCustomerCode       string                    `json:"default_customer_code"`
+		SAPCashAccount            string                    `json:"sap_cash_account"`
+		SAPCardAccount            string                    `json:"sap_card_account"`
+		SAPBankTransferAccount    string                    `json:"sap_bank_transfer_account"`
+		SAPCreditCardCode         int                       `json:"sap_credit_card_code"`
+		SAPPaymentMethodCode      int                       `json:"sap_payment_method_code"`
+		SAPPaymentAccounts        map[string]string         `json:"sap_payment_accounts"`
+		BatchSize                 int                       `json:"batch_size"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -777,11 +1149,51 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 
 	current := config.Get()
 	if req.MSSQL.Host != "" {
+		prevPass := current.MSSQL.Password
 		current.MSSQL = req.MSSQL
+		if !isUnmaskedSecret(req.MSSQL.Password) {
+			current.MSSQL.Password = prevPass
+		}
+	}
+	if req.ServiceLayer.URL != "" || req.ServiceLayer.Username != "" || req.ServiceLayer.Password != "" || req.ServiceLayer.CompanyDB != "" {
+		if req.ServiceLayer.URL != "" {
+			current.ServiceLayer.URL = req.ServiceLayer.URL
+		}
+		if req.ServiceLayer.CompanyDB != "" {
+			current.ServiceLayer.CompanyDB = req.ServiceLayer.CompanyDB
+		}
+		if req.ServiceLayer.Username != "" {
+			current.ServiceLayer.Username = req.ServiceLayer.Username
+			if req.SAPUserMapping == "" {
+				current.SAPUserMapping = req.ServiceLayer.Username
+			}
+		}
+		if req.ServiceLayer.Password != "" {
+			current.ServiceLayer.Password = req.ServiceLayer.Password
+			if req.SAPPassword == "" {
+				current.SAPPassword = req.ServiceLayer.Password
+			}
+		}
+		current.ServiceLayer.InsecureSkipSSL = req.ServiceLayer.InsecureSkipSSL
 	}
 	applySAPCompanyDB(current, req.SAPCompanyDB, req.MSSQL.Database)
+	if req.ServiceLayer.CompanyDB == "" && current.ServiceLayer.CompanyDB == "" && current.SAPCompanyDB != "" {
+		current.ServiceLayer.CompanyDB = current.SAPCompanyDB
+	}
 	if req.Cloud.BaseURL != "" {
+		prevAPIKey := current.Cloud.APIKey
+		prevUpdateKey := current.Cloud.AppUpdateClientKey
+		prevDBURL := current.Cloud.DatabaseURL
 		current.Cloud = req.Cloud
+		if !isUnmaskedSecret(req.Cloud.APIKey) {
+			current.Cloud.APIKey = prevAPIKey
+		}
+		if !isUnmaskedSecret(req.Cloud.AppUpdateClientKey) {
+			current.Cloud.AppUpdateClientKey = prevUpdateKey
+		}
+		if !isUnmaskedSecret(req.Cloud.DatabaseURL) {
+			current.Cloud.DatabaseURL = prevDBURL
+		}
 	}
 	if req.TenantSlug != "" {
 		current.TenantSlug = req.TenantSlug
@@ -804,9 +1216,15 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 	}
 	if req.SAPUserMapping != "" {
 		current.SAPUserMapping = req.SAPUserMapping
+		if current.ServiceLayer.Username == "" {
+			current.ServiceLayer.Username = req.SAPUserMapping
+		}
 	}
 	if req.SAPPassword != "" {
 		current.SAPPassword = req.SAPPassword
+		if current.ServiceLayer.Password == "" {
+			current.ServiceLayer.Password = req.SAPPassword
+		}
 	}
 	if req.DownstreamIntervalSec > 0 {
 		current.DownstreamIntervalSec = req.DownstreamIntervalSec
@@ -821,8 +1239,32 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 	if req.NembusStoreID > 0 {
 		current.NembusStoreID = req.NembusStoreID
 	}
+	if req.DefaultPriceListNum > 0 {
+		current.DefaultPriceListNum = req.DefaultPriceListNum
+	}
 	if req.DefaultStoreCode != "" {
 		current.DefaultStoreCode = req.DefaultStoreCode
+	}
+	if strings.TrimSpace(req.DefaultCustomerCode) != "" {
+		current.DefaultCustomerCode = strings.TrimSpace(req.DefaultCustomerCode)
+	}
+	if strings.TrimSpace(req.SAPCashAccount) != "" {
+		current.SAPCashAccount = strings.TrimSpace(req.SAPCashAccount)
+	}
+	if strings.TrimSpace(req.SAPCardAccount) != "" {
+		current.SAPCardAccount = strings.TrimSpace(req.SAPCardAccount)
+	}
+	if strings.TrimSpace(req.SAPBankTransferAccount) != "" {
+		current.SAPBankTransferAccount = strings.TrimSpace(req.SAPBankTransferAccount)
+	}
+	if req.SAPCreditCardCode > 0 {
+		current.SAPCreditCardCode = req.SAPCreditCardCode
+	}
+	if req.SAPPaymentMethodCode > 0 {
+		current.SAPPaymentMethodCode = req.SAPPaymentMethodCode
+	}
+	if len(req.SAPPaymentAccounts) > 0 {
+		current.SAPPaymentAccounts = req.SAPPaymentAccounts
 	}
 	if req.BatchSize > 0 {
 		current.BatchSize = req.BatchSize
@@ -844,24 +1286,43 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 		s.cloudClient.UpdateConfig(current.Cloud)
 	}
 	s.upstreamMu.Lock()
-	s.upstreamSync = nil
+	if s.upstreamSync != nil {
+		_ = s.upstreamSync.Close()
+		s.upstreamSync = nil
+	}
 	s.upstreamMu.Unlock()
 
-	// Do not auto-start Downstream or Upstream after onboarding; each starts when the
-	// operator clicks Run Downstream / Run Upstream, and then continues automatically.
-	s.setDownstreamAutoActive(false)
-	s.setUpstreamAutoActive(false)
+	// Auto-start Downstream and Upstream schedulers immediately upon setup completion.
+	s.setDownstreamAutoActive(true)
+	s.setUpstreamAutoActive(true)
+	current.DownstreamAutoActive = true
+	current.UpstreamAutoActive = true
+	_ = config.SaveConfig(current)
 
 	if err := s.ensureOnboardingOrganization(c.Request.Context(), current, req.OrganizationName); err != nil {
 		log.Printf("[SAP-AGENT] Warning: failed to migrate organization via /api/v1/migration/batch: %v", err)
 	}
 
-	log.Printf("[SAP-AGENT] Onboarding completed for tenant '%s'. Waiting for manual 'Run Downstream' / 'Run Upstream' to activate auto-sync.", current.TenantSlug)
+	// Kick off an immediate non-blocking sync cycle so data starts flowing right away.
+	go func() {
+		bgCtx := s.stopCtx
+		if bgCtx == nil {
+			bgCtx = context.Background()
+		}
+		if _, err := s.runDownstreamSync(bgCtx, DownstreamMasterDomains); err != nil {
+			log.Printf("[SAP-AGENT] Initial post-onboarding downstream sync notice: %v", err)
+		}
+		if _, err := s.runUpstreamSync(bgCtx); err != nil {
+			log.Printf("[SAP-AGENT] Initial post-onboarding upstream sync notice: %v", err)
+		}
+	}()
+
+	log.Printf("[SAP-AGENT] Onboarding completed for tenant '%s'. Downstream and Upstream auto-sync activated.", current.TenantSlug)
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"message": "Onboarding finalized successfully! Click Run Downstream or Run Upstream to start automatic synchronization.",
-		"config":  current,
+		"message": "Onboarding finalized successfully! Downstream and Upstream synchronization have started automatically.",
+		"config":  current.Sanitized(),
 	})
 }
 
@@ -900,16 +1361,24 @@ func (s *Server) handleGetSyncStatus(c *gin.Context) {
 	cfg := config.Get()
 
 	posted, held, errors, lastFlush, _ := s.sqlite.GetUpstreamStats(c.Request.Context())
-	lastFlushStr := time.Now().Add(-1 * time.Minute).Format(time.RFC3339)
+	var lastFlushStr *string
 	if lastFlush != nil {
-		lastFlushStr = lastFlush.Format(time.RFC3339)
+		formatted := lastFlush.Format(time.RFC3339)
+		lastFlushStr = &formatted
 	}
+
+	s.statusMu.RLock()
+	lastDownstreamErr := s.lastDownstreamErr
+	lastDownstreamTime := s.lastDownstreamTime
+	lastDownstreamStats := s.lastDownstreamStats
+	lastReconcileReport := s.lastReconcileReport
+	s.statusMu.RUnlock()
 
 	downstreamStatus := "standby"
 	downstreamErrors := 0
 	if s.isDownstreamAutoActive() {
 		downstreamStatus = "active"
-		if s.lastDownstreamErr != "" {
+		if lastDownstreamErr != "" {
 			downstreamStatus = "warning"
 			downstreamErrors = 1
 		}
@@ -920,9 +1389,10 @@ func (s *Server) handleGetSyncStatus(c *gin.Context) {
 		upstreamStatus = "active"
 	}
 
-	lastDownstreamTimeStr := time.Now().Add(-3 * time.Minute).Format(time.RFC3339)
-	if s.lastDownstreamTime != nil {
-		lastDownstreamTimeStr = s.lastDownstreamTime.Format(time.RFC3339)
+	var lastDownstreamTimeStr *string
+	if lastDownstreamTime != nil {
+		formatted := lastDownstreamTime.Format(time.RFC3339)
+		lastDownstreamTimeStr = &formatted
 	}
 
 	syncedProducts := 0
@@ -931,13 +1401,30 @@ func (s *Server) handleGetSyncStatus(c *gin.Context) {
 	syncedCategories := 0
 	syncedUOMs := 0
 	syncedInventory := 0
-	if s.lastDownstreamStats != nil {
-		syncedProducts = s.lastDownstreamStats.Products
-		syncedPrices = s.lastDownstreamStats.Prices
-		syncedBarcodes = s.lastDownstreamStats.Barcodes
-		syncedCategories = s.lastDownstreamStats.Categories
-		syncedUOMs = s.lastDownstreamStats.UOMs
-		syncedInventory = s.lastDownstreamStats.Inventory
+	if lastDownstreamStats != nil {
+		syncedProducts = lastDownstreamStats.Products
+		syncedPrices = lastDownstreamStats.Prices
+		syncedBarcodes = lastDownstreamStats.Barcodes
+		syncedCategories = lastDownstreamStats.Categories
+		syncedUOMs = lastDownstreamStats.UOMs
+		syncedInventory = lastDownstreamStats.Inventory
+	}
+
+	reconcileStatus := "not_run"
+	var reconcileScore *string
+	var reconcileTime *string
+	if lastReconcileReport != nil {
+		if lastReconcileReport.FailedDomains == 0 {
+			reconcileStatus = "matched"
+		} else {
+			reconcileStatus = "mismatch"
+		}
+		if lastReconcileReport.TotalDomains > 0 {
+			pct := fmt.Sprintf("%.1f%%", float64(lastReconcileReport.PassedDomains)*100.0/float64(lastReconcileReport.TotalDomains))
+			reconcileScore = &pct
+		}
+		ts := lastReconcileReport.GeneratedAt.Format(time.RFC3339)
+		reconcileTime = &ts
 	}
 
 	// Compute sync state
@@ -963,14 +1450,14 @@ func (s *Server) handleGetSyncStatus(c *gin.Context) {
 			"posted_payments":   posted,
 			"pending_outbox":    held,
 			"errors_count":      errors,
-			"next_sync_seconds": 15,
+			"next_sync_seconds": cfg.UpstreamIntervalSec,
 		},
 		"reconciliation": gin.H{
 			"auto_run":          cfg.ReconciliationAutoRun,
 			"interval_seconds":  cfg.ReconciliationIntervalSec,
-			"last_audit_score":  "99.8%",
-			"last_audit_status": "matched",
-			"last_audit_time":   time.Now().Add(-40 * time.Minute).Format(time.RFC3339),
+			"last_audit_score":  reconcileScore,
+			"last_audit_status": reconcileStatus,
+			"last_audit_time":   reconcileTime,
 		},
 	})
 }
@@ -988,13 +1475,16 @@ func (s *Server) handleRunDownstreamSync(c *gin.Context) {
 		domains = DownstreamMasterDomains
 	}
 
-	if config.Get().OnboardingCompleted && !s.isDownstreamAutoActive() {
+	if cfg := config.Get(); cfg.OnboardingCompleted && !s.isDownstreamAutoActive() {
 		s.setDownstreamAutoActive(true)
+		cfg.DownstreamAutoActive = true
+		_ = config.SaveConfig(cfg)
 		log.Println("[SAP-AGENT] Downstream automatic scheduler enabled after manual trigger.")
 	}
 
 	stats, err := s.runDownstreamSync(c.Request.Context(), domains)
 	if err != nil {
+		log.Printf("[SAP-AGENT] Manual downstream sync notice: %v", err)
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
 			"message": fmt.Sprintf("Downstream sync notice: %v", err),
@@ -1008,6 +1498,7 @@ func (s *Server) handleRunDownstreamSync(c *gin.Context) {
 	if len(domains) == 1 {
 		summaryMsg = fmt.Sprintf("Downstream sync for %s completed in %v", domains[0], stats.Duration.Round(time.Millisecond))
 	}
+	log.Printf("[SAP-AGENT] Manual %s", summaryMsg)
 
 	c.JSON(http.StatusOK, gin.H{
 		"success":   true,
@@ -1030,14 +1521,66 @@ func (s *Server) handleGetUpstreamOutbox(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true, "dispatches": dispatches})
 }
 
+func (s *Server) handleGetUpstreamQuarantine(c *gin.Context) {
+	if s.sqlite == nil {
+		c.JSON(http.StatusOK, gin.H{"success": true, "items": []interface{}{}})
+		return
+	}
+	quarantinedOnly := c.DefaultQuery("all", "false") != "true"
+	items, err := s.sqlite.ListUpstreamRetries(c.Request.Context(), quarantinedOnly)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"success": false, "error": err.Error(), "items": []interface{}{}})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "items": items})
+}
+
+func (s *Server) handleRetryUpstreamQuarantine(c *gin.Context) {
+	var req struct {
+		RetryKey string `json:"retry_key"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.RetryKey) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": "retry_key is required (use '*' to clear all)"})
+		return
+	}
+	key := strings.TrimSpace(req.RetryKey)
+	if key == "*" {
+		if s.sqlite != nil {
+			items, _ := s.sqlite.ListUpstreamRetries(c.Request.Context(), false)
+			for _, it := range items {
+				_ = s.sqlite.DeleteUpstreamRetry(c.Request.Context(), it.RetryKey)
+				s.upstreamMu.Lock()
+				if s.upstreamSync != nil {
+					s.upstreamSync.ClearRetryKey(it.RetryKey)
+				}
+				s.upstreamMu.Unlock()
+			}
+		}
+		c.JSON(http.StatusOK, gin.H{"success": true, "message": "All quarantined upstream items cleared for immediate retry"})
+		return
+	}
+	s.upstreamMu.Lock()
+	if s.upstreamSync != nil {
+		s.upstreamSync.ClearRetryKey(key)
+	}
+	s.upstreamMu.Unlock()
+	if s.sqlite != nil {
+		_ = s.sqlite.DeleteUpstreamRetry(c.Request.Context(), key)
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "message": fmt.Sprintf("Cleared quarantine for %s", key)})
+}
+
 func (s *Server) handleRunUpstreamSync(c *gin.Context) {
 	log.Println("[SAP-AGENT] Manual Upstream Outbox Sync triggered")
-	if config.Get().OnboardingCompleted && !s.isUpstreamAutoActive() {
+	if cfg := config.Get(); cfg.OnboardingCompleted && !s.isUpstreamAutoActive() {
 		s.setUpstreamAutoActive(true)
+		cfg.UpstreamAutoActive = true
+		_ = config.SaveConfig(cfg)
 		log.Println("[SAP-AGENT] Upstream automatic scheduler enabled after manual trigger.")
 	}
 	stats, err := s.runUpstreamSync(c.Request.Context())
 	if err != nil {
+		log.Printf("[SAP-AGENT] Manual upstream sync notice: %v", err)
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
 			"message": fmt.Sprintf("Upstream sync notice: %v", err),
@@ -1045,9 +1588,12 @@ func (s *Server) handleRunUpstreamSync(c *gin.Context) {
 		})
 		return
 	}
+	summaryMsg := fmt.Sprintf("Upstream sync completed: %d transactions posted, %d orders posted, %d returns posted, %d held, %d errors",
+		stats.TransactionsPosted, stats.OrdersPosted, stats.ReturnsPosted, stats.TransactionsHeld+stats.OrdersHeld, stats.Errors)
+	log.Printf("[SAP-AGENT] Manual %s", summaryMsg)
 	c.JSON(http.StatusOK, gin.H{
 		"success":   true,
-		"message":   fmt.Sprintf("Upstream sync completed: %d transactions posted, %d returns posted, %d errors", stats.TransactionsPosted, stats.ReturnsPosted, stats.Errors),
+		"message":   summaryMsg,
 		"stats":     stats,
 		"timestamp": time.Now().Format(time.RFC3339),
 	})
@@ -1055,7 +1601,10 @@ func (s *Server) handleRunUpstreamSync(c *gin.Context) {
 
 func (s *Server) buildPipeConfig() *legacyconfig.Config {
 	cfg := config.Get()
-	slURL := fmt.Sprintf("https://%s:50000/b1s/v1", cfg.MSSQL.Host)
+	slURL := cfg.ServiceLayer.URL
+	if slURL == "" && cfg.MSSQL.Host != "" {
+		slURL = fmt.Sprintf("https://%s:50000/b1s/v1", cfg.MSSQL.Host)
+	}
 	if envSL := os.Getenv("SAP_SL_URL"); envSL != "" {
 		slURL = envSL
 	}
@@ -1069,7 +1618,10 @@ func (s *Server) buildPipeConfig() *legacyconfig.Config {
 		}
 	}
 
-	companyDB := cfg.SAPCompanyDB
+	companyDB := cfg.ServiceLayer.CompanyDB
+	if companyDB == "" {
+		companyDB = cfg.SAPCompanyDB
+	}
 	if companyDB == "" {
 		companyDB = cfg.MSSQL.Database
 	}
@@ -1077,17 +1629,28 @@ func (s *Server) buildPipeConfig() *legacyconfig.Config {
 		companyDB = envDB
 	}
 
-	username := cfg.SAPUserMapping
+	username := cfg.ServiceLayer.Username
+	if username == "" {
+		username = cfg.SAPUserMapping
+	}
 	if envUser := os.Getenv("SAP_USERNAME"); envUser != "" {
 		username = envUser
 	}
 
-	password := cfg.SAPPassword
+	password := cfg.ServiceLayer.Password
+	if password == "" {
+		password = cfg.SAPPassword
+	}
 	if password == "" {
 		password = cfg.MSSQL.Password
 	}
 	if envPass := os.Getenv("SAP_PASSWORD"); envPass != "" {
 		password = envPass
+	}
+
+	insecureSSL := cfg.ServiceLayer.InsecureSkipSSL
+	if cfg.ServiceLayer.URL == "" {
+		insecureSSL = true
 	}
 
 	batchSize := cfg.BatchSize
@@ -1096,7 +1659,9 @@ func (s *Server) buildPipeConfig() *legacyconfig.Config {
 	}
 
 	priceListID := int32(1)
-	if envPL := os.Getenv("NEMBUS_PRICE_LIST_ID"); envPL != "" {
+	if cfg.DefaultPriceListNum > 0 {
+		priceListID = int32(cfg.DefaultPriceListNum)
+	} else if envPL := os.Getenv("NEMBUS_PRICE_LIST_ID"); envPL != "" {
 		if pl, err := strconv.Atoi(envPL); err == nil && pl > 0 {
 			priceListID = int32(pl)
 		}
@@ -1121,12 +1686,27 @@ func (s *Server) buildPipeConfig() *legacyconfig.Config {
 		storeID = 1
 	}
 
+	defaultCustomer := strings.TrimSpace(cfg.DefaultCustomerCode)
+	if defaultCustomer == "" {
+		defaultCustomer = strings.TrimSpace(os.Getenv("NEMBUS_DEFAULT_CUSTOMER_CODE"))
+	}
+
 	return &legacyconfig.Config{
 		SAPServiceLayerURL:     slURL,
 		SAPCompanyDB:           companyDB,
 		SAPUsername:            username,
 		SAPPassword:            password,
-		SAPInsecureSkipSSL:     true,
+		SAPInsecureSkipSSL:     insecureSSL,
+		SAPBranchID:            cfg.SAPBranchID,
+		SAPInvoiceSeries:       cfg.SAPInvoiceSeries,
+		SAPCreditMemoSeries:    cfg.SAPCreditMemoSeries,
+		SAPPaymentSeries:       cfg.SAPPaymentSeries,
+		SAPCashAccount:         cfg.SAPCashAccount,
+		SAPCardAccount:         cfg.SAPCardAccount,
+		SAPBankTransferAccount: cfg.SAPBankTransferAccount,
+		SAPCreditCardCode:      cfg.SAPCreditCardCode,
+		SAPPaymentMethodCode:   cfg.SAPPaymentMethodCode,
+		SAPPaymentAccounts:     cfg.SAPPaymentAccounts,
 		SAPMSSQLEnabled:        true,
 		SAPMSSQLHost:           cfg.MSSQL.Host,
 		SAPMSSQLPort:           cfg.MSSQL.Port,
@@ -1137,7 +1717,7 @@ func (s *Server) buildPipeConfig() *legacyconfig.Config {
 		NembusStoreID:          storeID,
 		NembusPriceListID:      priceListID,
 		NembusTaxCategoryID:    taxCatID,
-		NembusDefaultCustomer:  "C000001",
+		NembusDefaultCustomer:  defaultCustomer,
 		NembusDefaultWarehouse: whCode,
 		BatchSize:              batchSize,
 	}
@@ -1176,27 +1756,39 @@ func (s *Server) runDownstreamSync(ctx context.Context, domains []contracts.Doma
 
 	if cfg.Cloud.BaseURL == "" {
 		err := fmt.Errorf("cloud.base_url is not configured")
+		s.statusMu.Lock()
 		s.lastDownstreamErr = err.Error()
+		s.statusMu.Unlock()
 		return nil, err
 	}
 
 	if s.engine == nil {
 		err := fmt.Errorf("ETL engine is not initialized")
+		s.statusMu.Lock()
 		s.lastDownstreamErr = err.Error()
+		s.statusMu.Unlock()
 		return nil, err
 	}
 
 	stats, err := s.engine.ExecuteDownstreamSync(ctx, domains)
 	now := time.Now()
+	s.statusMu.Lock()
 	s.lastDownstreamTime = &now
 	if err != nil {
 		s.lastDownstreamErr = err.Error()
+		s.statusMu.Unlock()
 		return stats, err
 	}
 
 	s.lastDownstreamStats = stats
 	s.lastDownstreamErr = ""
+	s.statusMu.Unlock()
 	return stats, nil
+}
+
+// RunUpstreamOnce executes a single upstream outbox cycle (used by the unified CLI runner).
+func (s *Server) RunUpstreamOnce(ctx context.Context) (*pipeline.UpstreamStats, error) {
+	return s.runUpstreamSync(ctx)
 }
 
 func (s *Server) runUpstreamSync(ctx context.Context) (*pipeline.UpstreamStats, error) {
@@ -1241,7 +1833,6 @@ func (s *Server) runUpstreamSync(ctx context.Context) (*pipeline.UpstreamStats, 
 
 	return s.upstreamSync.ProcessOutbox(ctx)
 }
-
 
 func (s *Server) handleTestMSSQL(c *gin.Context) {
 	cfg := config.Get().MSSQL
@@ -1304,7 +1895,6 @@ func (s *Server) handleTestCloud(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"success": ok, "message": msg})
 }
-
 
 func (s *Server) handleDiscovery(c *gin.Context) {
 	cfg := config.Get().MSSQL
@@ -1422,6 +2012,9 @@ func (s *Server) handleReconciliation(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	s.statusMu.Lock()
+	s.lastReconcileReport = report
+	s.statusMu.Unlock()
 
 	c.JSON(http.StatusOK, report)
 }
@@ -1480,12 +2073,96 @@ func (s *Server) handleGetLogs(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"logs": logs})
 }
 
+// TrayStatus returns a concise live health snapshot for the Windows System Tray status bar.
+func (s *Server) TrayStatus() tray.StatusSnapshot {
+	cfg := config.Get()
+	ver := cfg.Version
+	if ver == "" {
+		ver = "v1.0.0"
+	}
+	if !cfg.OnboardingCompleted {
+		return tray.StatusSnapshot{
+			Kind:    tray.StatusStandby,
+			Label:   fmt.Sprintf("Status: Setup Required (%s)", ver),
+			Tooltip: fmt.Sprintf("Nembus SAP Agent %s — Click Control Panel to complete setup", ver),
+		}
+	}
+
+	s.statusMu.RLock()
+	dsErr := s.lastDownstreamErr
+	s.statusMu.RUnlock()
+
+	dsOn := s.isDownstreamAutoActive()
+	usOn := s.isUpstreamAutoActive()
+	tenant := cfg.TenantSlug
+	if tenant == "" {
+		tenant = "default"
+	}
+
+	if dsErr != "" {
+		return tray.StatusSnapshot{
+			Kind:    tray.StatusWarning,
+			Label:   fmt.Sprintf("Status: Warning (%s) | Tenant: %s", ver, tenant),
+			Tooltip: fmt.Sprintf("Nembus SAP Agent %s (%s) — Sync notice: %s", ver, tenant, dsErr),
+		}
+	}
+	if dsOn || usOn {
+		return tray.StatusSnapshot{
+			Kind:    tray.StatusActive,
+			Label:   fmt.Sprintf("Status: Syncing (%s) | Tenant: %s", ver, tenant),
+			Tooltip: fmt.Sprintf("Nembus SAP Agent %s (%s) — Downstream=%v Upstream=%v", ver, tenant, dsOn, usOn),
+		}
+	}
+	return tray.StatusSnapshot{
+		Kind:    tray.StatusStandby,
+		Label:   fmt.Sprintf("Status: Standby (%s) | Tenant: %s", ver, tenant),
+		Tooltip: fmt.Sprintf("Nembus SAP Agent %s (%s) — Standby", ver, tenant),
+	}
+}
+
+func (s *Server) handleGetDiagnostics(c *gin.Context) {
+	cfg := config.Get()
+	s.statusMu.RLock()
+	lastDSErr := s.lastDownstreamErr
+	lastDSTime := s.lastDownstreamTime
+	lastDSStats := s.lastDownstreamStats
+	s.statusMu.RUnlock()
+
+	var logs interface{} = []interface{}{}
+	var quarantine interface{} = []interface{}{}
+	if s.sqlite != nil {
+		if l, err := s.sqlite.GetRecentLogs(c.Request.Context(), "", 100); err == nil {
+			logs = l
+		}
+		if q, err := s.sqlite.ListUpstreamRetries(c.Request.Context(), false); err == nil {
+			quarantine = q
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"version":                cfg.Version,
+		"config_path":            config.ConfigPath(),
+		"sqlite_path":            cfg.SQLitePath,
+		"log_path":               config.DefaultLogPath(!service.Interactive()),
+		"tenant_slug":            cfg.TenantSlug,
+		"onboarding_completed":   cfg.OnboardingCompleted,
+		"downstream_auto_active": s.isDownstreamAutoActive(),
+		"upstream_auto_active":   s.isUpstreamAutoActive(),
+		"last_downstream_time":   lastDSTime,
+		"last_downstream_error":  lastDSErr,
+		"last_downstream_stats":  lastDSStats,
+		"quarantine":             quarantine,
+		"recent_logs":            logs,
+	})
+}
+
 func (s *Server) handleCheckUpdates(c *gin.Context) {
-	currVer := s.cfg.Version
+	cfg := config.Get()
+	currVer := cfg.Version
 	if currVer == "" {
 		currVer = "v1.0.0"
 	}
-	info, err := updater.CheckForUpdate(currVer, s.cfg.Cloud.BaseURL, s.cfg.Cloud.AppUpdateClientKey)
+	info, err := updater.CheckForUpdate(currVer, cfg.Cloud.BaseURL, cfg.Cloud.AppUpdateClientKey)
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"hasUpdate":      false,
@@ -1498,24 +2175,53 @@ func (s *Server) handleCheckUpdates(c *gin.Context) {
 }
 
 func (s *Server) handleApplyUpdate(c *gin.Context) {
+	if s.engine != nil && s.engine.IsRunning() {
+		c.JSON(http.StatusConflict, gin.H{"error": "cannot apply update while a migration run is in progress"})
+		return
+	}
+
 	var req struct {
 		DownloadURL    string `json:"downloadUrl"`
 		ChecksumSHA256 string `json:"checksumSha256"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := c.ShouldBindJSON(&req); err != nil || req.DownloadURL == "" || req.ChecksumSHA256 == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "downloadUrl and checksumSha256 required"})
+		return
+	}
+
+	cfg := config.Get()
+	currVer := cfg.Version
+	if currVer == "" {
+		currVer = "v1.0.0"
+	}
+	info, err := updater.CheckForUpdate(currVer, cfg.Cloud.BaseURL, cfg.Cloud.AppUpdateClientKey)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": fmt.Sprintf("failed to verify update metadata with cloud server: %v", err)})
+		return
+	}
+	if info == nil || !info.HasUpdate || info.DownloadURL != req.DownloadURL || info.ChecksumSHA256 == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "requested update does not match an active verified release"})
 		return
 	}
 
 	// Trigger async update sequence so HTTP response is returned to client before process restart
 	go func() {
 		time.Sleep(500 * time.Millisecond)
-		err := updater.ApplyUpdate(
-			req.DownloadURL,
-			req.ChecksumSHA256,
-			s.cfg.Cloud.AppUpdateClientKey,
+		err := updater.ApplyUpdateWithHook(
+			info.DownloadURL,
+			info.ChecksumSHA256,
+			cfg.Cloud.AppUpdateClientKey,
 			!service.Interactive(),
 			"NembusSAPMigrationAgent",
+			func() {
+				_ = s.Shutdown(context.Background())
+				if s.sqlite != nil {
+					_ = s.sqlite.Close()
+				}
+				if s.mssql != nil {
+					_ = s.mssql.Close()
+				}
+			},
 		)
 		if err != nil {
 			log.Printf("[SAP-UPDATER] Failed to apply update: %v", err)
@@ -1527,4 +2233,3 @@ func (s *Server) handleApplyUpdate(c *gin.Context) {
 		"message": "Update initiated. SAP Agent is downloading binary, verifying checksum, and restarting.",
 	})
 }
-

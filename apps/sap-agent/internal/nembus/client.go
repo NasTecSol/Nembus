@@ -6,11 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/NasTecSol/nembus-sap-agent/config"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -20,11 +23,14 @@ type Client struct {
 }
 
 type POSTransaction struct {
-	ID                int64           `json:"id"`
+	ID                uuid.UUID       `json:"id"`
 	StoreID           int32           `json:"store_id"`
 	CashierID         int32           `json:"cashier_id"`
-	CashierSessionID  int32           `json:"cashier_session_id"`
-	CustomerID        *int32          `json:"customer_id"`
+	CashierName       string          `json:"cashier_name,omitempty"`
+	CashierSessionID  uuid.UUID       `json:"cashier_session_id"`
+	SessionNumber     string          `json:"session_number,omitempty"`
+	CustomerID        *uuid.UUID      `json:"customer_id"`
+	CustomerSAPCode   string          `json:"customer_sap_code,omitempty"`
 	TransactionNumber string          `json:"transaction_number"`
 	TransactionDate   time.Time       `json:"transaction_date"`
 	Subtotal          float64         `json:"subtotal"`
@@ -37,24 +43,29 @@ type POSTransaction struct {
 }
 
 type POSTransactionLine struct {
-	ID             int64   `json:"id"`
-	TransactionID  int64   `json:"transaction_id"`
-	ProductID      int32   `json:"product_id"`
-	ProductSKU     string  `json:"product_sku"`
-	ProductName    string  `json:"product_name"`
-	Quantity       float64 `json:"quantity"`
-	UoMID          *int32  `json:"uom_id"`
-	UnitPrice      float64 `json:"unit_price"`
-	DiscountAmount float64 `json:"discount_amount"`
-	TaxAmount      float64 `json:"tax_amount"`
-	Subtotal       float64 `json:"subtotal"`
-	LineTotal      float64 `json:"line_total"`
-	LineNumber     int     `json:"line_number"`
+	ID                  uuid.UUID `json:"id"`
+	TransactionID       uuid.UUID `json:"transaction_id"`
+	ProductID           int32   `json:"product_id"`
+	ProductSKU          string  `json:"product_sku"`
+	ProductName         string  `json:"product_name"`
+	Quantity            float64 `json:"quantity"`
+	UoMID               *int32  `json:"uom_id"`
+	UnitPrice           float64 `json:"unit_price"`
+	DiscountAmount      float64 `json:"discount_amount"`
+	TaxAmount           float64 `json:"tax_amount"`
+	Subtotal            float64 `json:"subtotal"`
+	LineTotal           float64 `json:"line_total"`
+	LineNumber          int     `json:"line_number"`
+	SAPUoMEntry         *int    `json:"sap_uom_entry,omitempty"`
+	SAPUgpEntry         *int    `json:"sap_ugp_entry,omitempty"`
+	UoMConversionFactor float64 `json:"uom_conversion_factor,omitempty"`
+	IsBaseUoM           bool    `json:"is_base_uom,omitempty"`
+	SAPTaxCode          string  `json:"sap_tax_code,omitempty"`
 }
 
 type POSPayment struct {
-	ID            int64     `json:"id"`
-	TransactionID int64     `json:"transaction_id"`
+	ID            uuid.UUID `json:"id"`
+	TransactionID uuid.UUID `json:"transaction_id"`
 	PaymentMethod string    `json:"payment_method"`
 	Amount        float64   `json:"amount"`
 	Reference     *string   `json:"reference"`
@@ -62,12 +73,15 @@ type POSPayment struct {
 }
 
 type SalesReturn struct {
-	ID                    int64           `json:"id"`
+	ID                    uuid.UUID       `json:"id"`
 	ReturnNumber          string          `json:"return_number"`
 	StoreID               int32           `json:"store_id"`
 	CashierID             *int32          `json:"cashier_id"`
-	CustomerID            *int32          `json:"customer_id"`
-	OriginalTransactionID *int32          `json:"original_transaction_id"`
+	CustomerID            *uuid.UUID      `json:"customer_id"`
+	CustomerSAPCode       string          `json:"customer_sap_code,omitempty"`
+	OriginalTransactionID     *uuid.UUID      `json:"original_transaction_id"`
+	OriginalTransactionNumber string          `json:"original_transaction_number,omitempty"`
+	OriginalSAPDocEntry       int             `json:"original_sap_doc_entry,omitempty"`
 	ReturnDate            time.Time       `json:"return_date"`
 	ReturnReason          *string         `json:"return_reason"`
 	Status                string          `json:"status"`
@@ -78,17 +92,22 @@ type SalesReturn struct {
 }
 
 type SalesReturnLine struct {
-	ID             int64   `json:"id"`
-	ReturnID       int64   `json:"return_id"`
-	ProductID      int32   `json:"product_id"`
-	ProductSKU     string  `json:"product_sku"`
-	ProductName    string  `json:"product_name"`
-	OriginalLineID *int32  `json:"original_line_id"`
-	Quantity       float64 `json:"quantity"`
-	UnitPrice      float64 `json:"unit_price"`
-	RefundAmount   float64 `json:"refund_amount"`
-	ReturnToStock  bool    `json:"return_to_stock"`
-	LineNumber     int     `json:"line_number"`
+	ID                  uuid.UUID  `json:"id"`
+	ReturnID            uuid.UUID  `json:"return_id"`
+	ProductID           int32      `json:"product_id"`
+	ProductSKU          string     `json:"product_sku"`
+	ProductName         string     `json:"product_name"`
+	OriginalLineID      *uuid.UUID `json:"original_line_id"`
+	Quantity            float64 `json:"quantity"`
+	UnitPrice           float64 `json:"unit_price"`
+	RefundAmount        float64 `json:"refund_amount"`
+	ReturnToStock       bool    `json:"return_to_stock"`
+	LineNumber          int     `json:"line_number"`
+	SAPUoMEntry         *int    `json:"sap_uom_entry,omitempty"`
+	SAPUgpEntry         *int    `json:"sap_ugp_entry,omitempty"`
+	UoMConversionFactor float64 `json:"uom_conversion_factor,omitempty"`
+	IsBaseUoM           bool    `json:"is_base_uom,omitempty"`
+	SAPTaxCode          string  `json:"sap_tax_code,omitempty"`
 }
 
 type ShortageItem struct {
@@ -100,25 +119,32 @@ type ShortageItem struct {
 }
 
 type SalesOrderV2 struct {
-	ID            uuid.UUID
-	OrderNumber   string
-	StoreID       int32
-	CustomerID    *int32
-	OrderDate     time.Time
-	TotalAmount   float64
-	PaymentStatus string
-	Metadata      json.RawMessage
+	ID              uuid.UUID
+	OrderNumber     string
+	StoreID         int32
+	CustomerID      *uuid.UUID
+	CustomerSAPCode string
+	OrderDate       time.Time
+	TotalAmount     float64
+	PaymentStatus   string
+	Metadata        json.RawMessage
 }
 
 type SalesOrderLineV2 struct {
-	ProductID   int32
-	ProductSKU  string
-	ProductName string
-	Quantity    float64
-	UnitPrice   float64
-	TaxAmount   float64
-	LineTotal   float64
-	LineNumber  int
+	ProductID           int32
+	ProductSKU          string
+	ProductName         string
+	Quantity            float64
+	UoMID               *int32
+	UnitPrice           float64
+	TaxAmount           float64
+	LineTotal           float64
+	LineNumber          int
+	SAPUoMEntry         *int
+	SAPUgpEntry         *int
+	UoMConversionFactor float64
+	IsBaseUoM           bool
+	SAPTaxCode          string
 }
 
 func NewClient(ctx context.Context, cfg *config.Config) (*Client, error) {
@@ -224,15 +250,31 @@ func (c *Client) UpsertProduct(ctx context.Context, sku, name, foreignName strin
 	return id, err
 }
 
-func (c *Client) UpsertBarcode(ctx context.Context, productID int32, barcode string, isPrimary bool) error {
+func (c *Client) ResolvePriceListIDByCode(ctx context.Context, code string) (int32, error) {
+	var id int32
+	err := c.pool.QueryRow(ctx, `SELECT id FROM price_lists WHERE code = $1 LIMIT 1`, code).Scan(&id)
+	return id, err
+}
+
+func (c *Client) UpsertBarcode(ctx context.Context, productID int32, barcode string, uomID *int32, isPrimary bool) error {
+	if isPrimary {
+		_, _ = c.pool.Exec(ctx, `
+			UPDATE product_barcodes
+			SET is_primary = false,
+			    updated_at = CURRENT_TIMESTAMP
+			WHERE product_id = $1 AND barcode <> $2 AND is_primary = true
+		`, productID, barcode)
+	}
 	query := `
-		INSERT INTO product_barcodes (product_id, barcode, is_primary)
-		VALUES ($1, $2, $3)
+		INSERT INTO product_barcodes (product_id, uom_id, barcode, is_primary)
+		VALUES ($1, COALESCE($2, (SELECT base_uom_id FROM products WHERE id = $1)), $3, $4)
 		ON CONFLICT (barcode) DO UPDATE
 		SET product_id = EXCLUDED.product_id,
-		    is_primary = EXCLUDED.is_primary
+		    uom_id = COALESCE(EXCLUDED.uom_id, product_barcodes.uom_id),
+		    is_primary = EXCLUDED.is_primary,
+		    updated_at = CURRENT_TIMESTAMP
 	`
-	_, err := c.pool.Exec(ctx, query, productID, barcode, isPrimary)
+	_, err := c.pool.Exec(ctx, query, productID, uomID, barcode, isPrimary)
 	return err
 }
 
@@ -265,48 +307,61 @@ func (c *Client) UpsertProductPrice(ctx context.Context, productID, priceListID 
 	return err
 }
 
+func parseOptionalIntString(raw string) *int {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return nil
+	}
+	v, err := strconv.Atoi(s)
+	if err != nil {
+		return nil
+	}
+	return &v
+}
+
 // Transaction Query & Posting State
 
 func (c *Client) FetchUnpostedPOSTransactions(ctx context.Context, limit int) ([]POSTransaction, error) {
 	query := `
-		SELECT id, store_id, cashier_id, cashier_session_id, customer_id,
-		       transaction_number, transaction_date, subtotal, discount_amount,
-		       tax_amount, total_amount, amount_paid, status, metadata
-		FROM pos_transactions
-		WHERE status = 'completed'
-		  AND (metadata->>'sap_doc_num' IS NULL OR metadata->>'sap_doc_num' = '')
-		  AND (metadata->>'sap_sync_state' IS NULL OR metadata->>'sap_sync_state' NOT IN ('held_stock', 'adjustment_created_pending_force', 'approved_pending_upload'))
-		ORDER BY id ASC
+		SELECT t.id, t.store_id, t.cashier_id,
+		       COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), NULLIF(u.username, ''), NULLIF(cshr.cashier_code, ''), '')::text AS cashier_name,
+		       t.cashier_session_id,
+		       COALESCE(cs.session_number, '')::text AS session_number,
+		       t.customer_id,
+		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
+		       t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
+		       t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata
+		FROM pos_transactions t
+		LEFT JOIN cashiers cshr ON cshr.id = t.cashier_id
+		LEFT JOIN users u ON u.id = cshr.user_id
+		LEFT JOIN cashier_sessions cs ON cs.id = t.cashier_session_id
+		LEFT JOIN customers cust ON cust.id = t.customer_id
+		WHERE t.status IN ('completed', 'partially_refunded', 'refunded')
+		  AND t.transaction_number NOT LIKE 'SIM-POS-%'
+		  AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
+		  AND (t.metadata->>'sap_sync_state' IS NULL OR t.metadata->>'sap_sync_state' NOT IN ('held_stock', 'adjustment_created_pending_force', 'approved_pending_upload', 'synced'))
+		ORDER BY t.id ASC
 		LIMIT $1
 	`
-	rows, err := c.pool.Query(ctx, query, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var list []POSTransaction
-	for rows.Next() {
-		var t POSTransaction
-		if err := rows.Scan(
-			&t.ID, &t.StoreID, &t.CashierID, &t.CashierSessionID, &t.CustomerID,
-			&t.TransactionNumber, &t.TransactionDate, &t.Subtotal, &t.DiscountAmount,
-			&t.TaxAmount, &t.TotalAmount, &t.AmountPaid, &t.Status, &t.Metadata,
-		); err != nil {
-			return nil, err
-		}
-		list = append(list, t)
-	}
-	return list, rows.Err()
+	return c.scanPOSTransactions(ctx, query, limit)
 }
 
-func (c *Client) FetchTransactionLines(ctx context.Context, transactionID int64) ([]POSTransactionLine, error) {
+func (c *Client) FetchTransactionLines(ctx context.Context, transactionID uuid.UUID) ([]POSTransactionLine, error) {
 	query := `
 		SELECT l.id, l.transaction_id, l.product_id, p.sku, p.name,
 		       l.quantity, l.uom_id, l.unit_price, l.discount_amount,
-		       l.tax_amount, l.subtotal, l.line_total, COALESCE(l.line_number, 0)
+		       l.tax_amount, l.subtotal, l.line_total, COALESCE(l.line_number, 0),
+		       COALESCE(NULLIF(u.metadata->>'sap_uom_entry', ''), NULLIF(bu.metadata->>'sap_uom_entry', ''), NULLIF(p.metadata->>'sap_i_uom_entry', ''), '')::text AS sap_uom_entry,
+		       COALESCE(NULLIF(p.metadata->>'sap_ugp_entry', ''), '')::text AS sap_ugp_entry,
+		       COALESCE(puc.conversion_factor, 1)::float8 AS uom_conversion_factor,
+		       (l.uom_id IS NULL OR l.uom_id = p.base_uom_id)::boolean AS is_base_uom,
+		       COALESCE(NULLIF(p.metadata->>'sap_vat_group', ''), tc.code, '')::text AS sap_tax_code
 		FROM pos_transaction_lines l
 		JOIN products p ON p.id = l.product_id
+		LEFT JOIN units_of_measure u ON u.id = l.uom_id
+		LEFT JOIN units_of_measure bu ON bu.id = p.base_uom_id
+		LEFT JOIN product_uom_conversions puc ON puc.product_id = l.product_id AND puc.from_uom_id = l.uom_id AND puc.to_uom_id = p.base_uom_id
+		LEFT JOIN tax_categories tc ON tc.id = p.tax_category_id
 		WHERE l.transaction_id = $1
 		ORDER BY l.id ASC
 	`
@@ -319,19 +374,23 @@ func (c *Client) FetchTransactionLines(ctx context.Context, transactionID int64)
 	var lines []POSTransactionLine
 	for rows.Next() {
 		var l POSTransactionLine
+		var sapUoMEntryStr, sapUgpEntryStr string
 		if err := rows.Scan(
 			&l.ID, &l.TransactionID, &l.ProductID, &l.ProductSKU, &l.ProductName,
 			&l.Quantity, &l.UoMID, &l.UnitPrice, &l.DiscountAmount,
 			&l.TaxAmount, &l.Subtotal, &l.LineTotal, &l.LineNumber,
+			&sapUoMEntryStr, &sapUgpEntryStr, &l.UoMConversionFactor, &l.IsBaseUoM, &l.SAPTaxCode,
 		); err != nil {
 			return nil, err
 		}
+		l.SAPUoMEntry = parseOptionalIntString(sapUoMEntryStr)
+		l.SAPUgpEntry = parseOptionalIntString(sapUgpEntryStr)
 		lines = append(lines, l)
 	}
 	return lines, rows.Err()
 }
 
-func (c *Client) FetchTransactionPayments(ctx context.Context, transactionID int64) ([]POSPayment, error) {
+func (c *Client) FetchTransactionPayments(ctx context.Context, transactionID uuid.UUID) ([]POSPayment, error) {
 	query := `
 		SELECT id, transaction_id, payment_method, amount, reference_number, payment_date
 		FROM pos_payments
@@ -354,7 +413,7 @@ func (c *Client) FetchTransactionPayments(ctx context.Context, transactionID int
 	return payments, rows.Err()
 }
 
-func (c *Client) MarkTransactionPostedToSAP(ctx context.Context, transactionID int64, sapDocEntry, sapDocNum int) error {
+func (c *Client) MarkTransactionPostedToSAP(ctx context.Context, transactionID uuid.UUID, sapDocEntry, sapDocNum int) error {
 	metaPatch, _ := json.Marshal(map[string]any{
 		"sap_doc_entry":  sapDocEntry,
 		"sap_doc_num":    sapDocNum,
@@ -373,13 +432,18 @@ func (c *Client) MarkTransactionPostedToSAP(ctx context.Context, transactionID i
 
 func (c *Client) FetchUnpostedSalesReturns(ctx context.Context, limit int) ([]SalesReturn, error) {
 	query := `
-		SELECT id, return_number, store_id, cashier_id, customer_id,
-		       original_transaction_id, return_date, return_reason, status,
-		       subtotal, tax_amount, total_refund_amount, metadata
-		FROM sales_returns
-		WHERE status = 'completed'
-		  AND (metadata->>'sap_doc_num' IS NULL OR metadata->>'sap_doc_num' = '')
-		ORDER BY id ASC
+		SELECT sr.id, sr.return_number, sr.store_id, sr.cashier_id, sr.customer_id,
+		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
+		       sr.original_transaction_id, COALESCE(pt.transaction_number, '')::text AS original_transaction_number,
+		       COALESCE(NULLIF(pt.metadata->>'sap_doc_entry', ''), '0')::int AS original_sap_doc_entry,
+		       sr.return_date, sr.return_reason, sr.status,
+		       sr.subtotal, sr.tax_amount, sr.total_refund_amount, sr.metadata
+		FROM sales_returns sr
+		LEFT JOIN customers cust ON cust.id = sr.customer_id
+		LEFT JOIN pos_transactions pt ON pt.id = sr.original_transaction_id
+		WHERE sr.status = 'completed'
+		  AND (sr.metadata->>'sap_doc_num' IS NULL OR sr.metadata->>'sap_doc_num' = '')
+		ORDER BY sr.id ASC
 		LIMIT $1
 	`
 	rows, err := c.pool.Query(ctx, query, limit)
@@ -393,7 +457,8 @@ func (c *Client) FetchUnpostedSalesReturns(ctx context.Context, limit int) ([]Sa
 		var r SalesReturn
 		if err := rows.Scan(
 			&r.ID, &r.ReturnNumber, &r.StoreID, &r.CashierID, &r.CustomerID,
-			&r.OriginalTransactionID, &r.ReturnDate, &r.ReturnReason, &r.Status,
+			&r.CustomerSAPCode, &r.OriginalTransactionID, &r.OriginalTransactionNumber, &r.OriginalSAPDocEntry,
+			&r.ReturnDate, &r.ReturnReason, &r.Status,
 			&r.Subtotal, &r.TaxAmount, &r.TotalRefundAmount, &r.Metadata,
 		); err != nil {
 			return nil, err
@@ -403,13 +468,23 @@ func (c *Client) FetchUnpostedSalesReturns(ctx context.Context, limit int) ([]Sa
 	return list, rows.Err()
 }
 
-func (c *Client) FetchSalesReturnLines(ctx context.Context, returnID int64) ([]SalesReturnLine, error) {
+func (c *Client) FetchSalesReturnLines(ctx context.Context, returnID uuid.UUID) ([]SalesReturnLine, error) {
 	query := `
 		SELECT l.id, l.return_id, l.product_id, p.sku, p.name,
 		       l.original_line_id, l.quantity, l.unit_price, l.refund_amount,
-		       l.return_to_stock, COALESCE(l.line_number, 0)
+		       l.return_to_stock, COALESCE(l.line_number, 0),
+		       COALESCE(NULLIF(u.metadata->>'sap_uom_entry', ''), NULLIF(bu.metadata->>'sap_uom_entry', ''), NULLIF(p.metadata->>'sap_i_uom_entry', ''), '')::text AS sap_uom_entry,
+		       COALESCE(NULLIF(p.metadata->>'sap_ugp_entry', ''), '')::text AS sap_ugp_entry,
+		       COALESCE(puc.conversion_factor, 1)::float8 AS uom_conversion_factor,
+		       (ptl.uom_id IS NULL OR ptl.uom_id = p.base_uom_id)::boolean AS is_base_uom,
+		       COALESCE(NULLIF(p.metadata->>'sap_vat_group', ''), tc.code, '')::text AS sap_tax_code
 		FROM sales_return_lines l
 		JOIN products p ON p.id = l.product_id
+		LEFT JOIN pos_transaction_lines ptl ON ptl.id = l.original_line_id
+		LEFT JOIN units_of_measure u ON u.id = ptl.uom_id
+		LEFT JOIN units_of_measure bu ON bu.id = p.base_uom_id
+		LEFT JOIN product_uom_conversions puc ON puc.product_id = l.product_id AND puc.from_uom_id = ptl.uom_id AND puc.to_uom_id = p.base_uom_id
+		LEFT JOIN tax_categories tc ON tc.id = p.tax_category_id
 		WHERE l.return_id = $1
 		ORDER BY l.id ASC
 	`
@@ -422,19 +497,23 @@ func (c *Client) FetchSalesReturnLines(ctx context.Context, returnID int64) ([]S
 	var lines []SalesReturnLine
 	for rows.Next() {
 		var l SalesReturnLine
+		var sapUoMEntryStr, sapUgpEntryStr string
 		if err := rows.Scan(
 			&l.ID, &l.ReturnID, &l.ProductID, &l.ProductSKU, &l.ProductName,
 			&l.OriginalLineID, &l.Quantity, &l.UnitPrice, &l.RefundAmount,
 			&l.ReturnToStock, &l.LineNumber,
+			&sapUoMEntryStr, &sapUgpEntryStr, &l.UoMConversionFactor, &l.IsBaseUoM, &l.SAPTaxCode,
 		); err != nil {
 			return nil, err
 		}
+		l.SAPUoMEntry = parseOptionalIntString(sapUoMEntryStr)
+		l.SAPUgpEntry = parseOptionalIntString(sapUgpEntryStr)
 		lines = append(lines, l)
 	}
 	return lines, rows.Err()
 }
 
-func (c *Client) MarkSalesReturnPostedToSAP(ctx context.Context, returnID int64, sapDocEntry, sapDocNum int) error {
+func (c *Client) MarkSalesReturnPostedToSAP(ctx context.Context, returnID uuid.UUID, sapDocEntry, sapDocNum int) error {
 	metaPatch, _ := json.Marshal(map[string]any{
 		"sap_doc_entry":  sapDocEntry,
 		"sap_doc_num":    sapDocNum,
@@ -451,7 +530,7 @@ func (c *Client) MarkSalesReturnPostedToSAP(ctx context.Context, returnID int64,
 	return err
 }
 
-func (c *Client) FetchOriginalSAPDocEntry(ctx context.Context, originalTxID int32) (int, error) {
+func (c *Client) FetchOriginalSAPDocEntry(ctx context.Context, originalTxID uuid.UUID) (int, error) {
 	var docEntry int
 	query := `SELECT COALESCE(NULLIF(metadata->>'sap_doc_entry', '')::int, 0) FROM pos_transactions WHERE id = $1`
 	err := c.pool.QueryRow(ctx, query, originalTxID).Scan(&docEntry)
@@ -460,7 +539,7 @@ func (c *Client) FetchOriginalSAPDocEntry(ctx context.Context, originalTxID int3
 
 // FetchCustomerSAPCode looks up the SAP CardCode for a given Nembus customer ID.
 // Reads from customers.customer_code or metadata->>'sap_card_code'.
-func (c *Client) FetchCustomerSAPCode(ctx context.Context, customerID int32) (string, error) {
+func (c *Client) FetchCustomerSAPCode(ctx context.Context, customerID uuid.UUID) (string, error) {
 	var code string
 	query := `
 		SELECT COALESCE(NULLIF(customer_code, ''), NULLIF(metadata->>'sap_card_code', ''), '')
@@ -473,7 +552,7 @@ func (c *Client) FetchCustomerSAPCode(ctx context.Context, customerID int32) (st
 }
 
 // HoldTransactionForStockReview marks a transaction as held in Nembus and submits an approval request.
-func (c *Client) HoldTransactionForStockReview(ctx context.Context, txID int64, txNum string, storeID int32, whCode string, totalAmount float64, shortageItems []ShortageItem, summary string) error {
+func (c *Client) HoldTransactionForStockReview(ctx context.Context, txID uuid.UUID, txNum string, storeID int32, whCode string, totalAmount float64, shortageItems []ShortageItem, summary string) error {
 	metaPatch, _ := json.Marshal(map[string]any{
 		"sap_sync_state": "held_stock",
 		"held_reason":    summary,
@@ -489,7 +568,7 @@ func (c *Client) HoldTransactionForStockReview(ctx context.Context, txID int64, 
 	}
 
 	payload, _ := json.Marshal(map[string]any{
-		"transaction_id":     txID,
+		"transaction_id":     txID.String(),
 		"transaction_number": txNum,
 		"store_id":           storeID,
 		"warehouse_code":     whCode,
@@ -503,7 +582,7 @@ func (c *Client) HoldTransactionForStockReview(ctx context.Context, txID int64, 
 		return err
 	}
 
-	entityID := fmt.Sprintf("%d", txID)
+	entityID := txID.String()
 	query := `
 		INSERT INTO approval_requests (
 			organization_id, domain, action, entity_type, entity_id,
@@ -656,14 +735,23 @@ func (c *Client) SubmitPriceApprovalRequest(ctx context.Context, productID int32
 
 func (c *Client) FetchApprovedPendingPOSTransactions(ctx context.Context, limit int) ([]POSTransaction, error) {
 	query := `
-		SELECT id, store_id, cashier_id, cashier_session_id, customer_id,
-		       transaction_number, transaction_date, subtotal, discount_amount,
-		       tax_amount, total_amount, amount_paid, status, metadata
-		FROM pos_transactions
-		WHERE status = 'completed'
-		  AND metadata->>'sap_sync_state' = 'approved_pending_upload'
-		  AND (metadata->>'sap_doc_num' IS NULL OR metadata->>'sap_doc_num' = '')
-		ORDER BY id ASC
+		SELECT t.id, t.store_id, t.cashier_id,
+		       COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), NULLIF(u.username, ''), NULLIF(cshr.cashier_code, ''), '')::text AS cashier_name,
+		       t.cashier_session_id,
+		       COALESCE(cs.session_number, '')::text AS session_number,
+		       t.customer_id,
+		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
+		       t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
+		       t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata
+		FROM pos_transactions t
+		LEFT JOIN cashiers cshr ON cshr.id = t.cashier_id
+		LEFT JOIN users u ON u.id = cshr.user_id
+		LEFT JOIN cashier_sessions cs ON cs.id = t.cashier_session_id
+		LEFT JOIN customers cust ON cust.id = t.customer_id
+		WHERE t.status IN ('completed', 'partially_refunded', 'refunded')
+		  AND t.metadata->>'sap_sync_state' = 'approved_pending_upload'
+		  AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
+		ORDER BY t.id ASC
 		LIMIT $1
 	`
 	return c.scanPOSTransactions(ctx, query, limit)
@@ -680,7 +768,7 @@ func (c *Client) scanPOSTransactions(ctx context.Context, query string, limit in
 	for rows.Next() {
 		var t POSTransaction
 		if err := rows.Scan(
-			&t.ID, &t.StoreID, &t.CashierID, &t.CashierSessionID, &t.CustomerID,
+			&t.ID, &t.StoreID, &t.CashierID, &t.CashierName, &t.CashierSessionID, &t.SessionNumber, &t.CustomerID, &t.CustomerSAPCode,
 			&t.TransactionNumber, &t.TransactionDate, &t.Subtotal, &t.DiscountAmount,
 			&t.TaxAmount, &t.TotalAmount, &t.AmountPaid, &t.Status, &t.Metadata,
 		); err != nil {
@@ -694,12 +782,16 @@ func (c *Client) scanPOSTransactions(ctx context.Context, query string, limit in
 func (c *Client) FetchUnpostedSalesOrdersV2(ctx context.Context, limit int) ([]SalesOrderV2, error) {
 	query := `
 		SELECT o.id, o.order_number, COALESCE(o.store_id, 0), o.customer_id,
+		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
 		       o.order_date, COALESCE(o.total_amount, 0), COALESCE(o.payment_status::text, ''),
 		       COALESCE(o.metadata, '{}'::jsonb)
 		FROM sales_orders_v2 o
+		LEFT JOIN customers cust ON cust.id = o.customer_id
 		WHERE o.organization_id = $1
+		  AND o.order_number NOT LIKE 'SO-SAP-%'
+		  AND LOWER(COALESCE(o.sales_channel, '')) <> 'pos'
 		  AND (o.metadata->>'sap_doc_num' IS NULL OR o.metadata->>'sap_doc_num' = '')
-		  AND (o.metadata->>'sap_sync_state' IS NULL OR o.metadata->>'sap_sync_state' NOT IN ('held_stock', 'adjustment_created_pending_force', 'approved_pending_upload'))
+		  AND (o.metadata->>'sap_sync_state' IS NULL OR o.metadata->>'sap_sync_state' NOT IN ('held_stock', 'adjustment_created_pending_force', 'approved_pending_upload', 'synced'))
 		  AND (
 		    o.fulfillment_status = 'fulfilled'
 		    OR o.order_status IN ('confirmed', 'fulfilled')
@@ -719,11 +811,14 @@ func (c *Client) FetchUnpostedSalesOrdersV2(ctx context.Context, limit int) ([]S
 	var list []SalesOrderV2
 	for rows.Next() {
 		var o SalesOrderV2
-		var customerID *int32
-		if err := rows.Scan(&o.ID, &o.OrderNumber, &o.StoreID, &customerID, &o.OrderDate, &o.TotalAmount, &o.PaymentStatus, &o.Metadata); err != nil {
+		var customerID pgtype.UUID
+		if err := rows.Scan(&o.ID, &o.OrderNumber, &o.StoreID, &customerID, &o.CustomerSAPCode, &o.OrderDate, &o.TotalAmount, &o.PaymentStatus, &o.Metadata); err != nil {
 			return nil, err
 		}
-		o.CustomerID = customerID
+		if customerID.Valid {
+			u := uuid.UUID(customerID.Bytes)
+			o.CustomerID = &u
+		}
 		list = append(list, o)
 	}
 	return list, rows.Err()
@@ -732,9 +827,11 @@ func (c *Client) FetchUnpostedSalesOrdersV2(ctx context.Context, limit int) ([]S
 func (c *Client) FetchApprovedPendingSalesOrdersV2(ctx context.Context, limit int) ([]SalesOrderV2, error) {
 	query := `
 		SELECT o.id, o.order_number, COALESCE(o.store_id, 0), o.customer_id,
+		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
 		       o.order_date, COALESCE(o.total_amount, 0), COALESCE(o.payment_status::text, ''),
 		       COALESCE(o.metadata, '{}'::jsonb)
 		FROM sales_orders_v2 o
+		LEFT JOIN customers cust ON cust.id = o.customer_id
 		WHERE o.organization_id = $1
 		  AND o.metadata->>'sap_sync_state' = 'approved_pending_upload'
 		  AND (o.metadata->>'sap_doc_num' IS NULL OR o.metadata->>'sap_doc_num' = '')
@@ -753,11 +850,14 @@ func (c *Client) FetchApprovedPendingSalesOrdersV2(ctx context.Context, limit in
 	var list []SalesOrderV2
 	for rows.Next() {
 		var o SalesOrderV2
-		var customerID *int32
-		if err := rows.Scan(&o.ID, &o.OrderNumber, &o.StoreID, &customerID, &o.OrderDate, &o.TotalAmount, &o.PaymentStatus, &o.Metadata); err != nil {
+		var customerID pgtype.UUID
+		if err := rows.Scan(&o.ID, &o.OrderNumber, &o.StoreID, &customerID, &o.CustomerSAPCode, &o.OrderDate, &o.TotalAmount, &o.PaymentStatus, &o.Metadata); err != nil {
 			return nil, err
 		}
-		o.CustomerID = customerID
+		if customerID.Valid {
+			u := uuid.UUID(customerID.Bytes)
+			o.CustomerID = &u
+		}
 		list = append(list, o)
 	}
 	return list, rows.Err()
@@ -766,10 +866,19 @@ func (c *Client) FetchApprovedPendingSalesOrdersV2(ctx context.Context, limit in
 func (c *Client) FetchSalesOrderLinesV2(ctx context.Context, orderID uuid.UUID) ([]SalesOrderLineV2, error) {
 	query := `
 		SELECT l.product_id, COALESCE(p.sku, l.product_sku, ''), COALESCE(p.name, l.product_name, ''),
-		       l.quantity_ordered, l.unit_price, COALESCE(l.tax_amount, 0), COALESCE(l.line_total, 0),
-		       COALESCE(l.line_number, 0)
+		       l.quantity_ordered, l.uom_id, l.unit_price, COALESCE(l.tax_amount, 0), COALESCE(l.line_total, 0),
+		       COALESCE(l.line_number, 0),
+		       COALESCE(NULLIF(u.metadata->>'sap_uom_entry', ''), NULLIF(bu.metadata->>'sap_uom_entry', ''), NULLIF(p.metadata->>'sap_i_uom_entry', ''), '')::text AS sap_uom_entry,
+		       COALESCE(NULLIF(p.metadata->>'sap_ugp_entry', ''), '')::text AS sap_ugp_entry,
+		       COALESCE(puc.conversion_factor, 1)::float8 AS uom_conversion_factor,
+		       (l.uom_id IS NULL OR l.uom_id = p.base_uom_id)::boolean AS is_base_uom,
+		       COALESCE(NULLIF(p.metadata->>'sap_vat_group', ''), tc.code, '')::text AS sap_tax_code
 		FROM sales_order_lines_v2 l
 		LEFT JOIN products p ON p.id = l.product_id
+		LEFT JOIN units_of_measure u ON u.id = l.uom_id
+		LEFT JOIN units_of_measure bu ON bu.id = p.base_uom_id
+		LEFT JOIN product_uom_conversions puc ON puc.product_id = l.product_id AND puc.from_uom_id = l.uom_id AND puc.to_uom_id = p.base_uom_id
+		LEFT JOIN tax_categories tc ON tc.id = COALESCE(l.tax_category_id, p.tax_category_id)
 		WHERE l.sales_order_id = $1
 		ORDER BY l.line_number, l.id
 	`
@@ -782,12 +891,16 @@ func (c *Client) FetchSalesOrderLinesV2(ctx context.Context, orderID uuid.UUID) 
 	var lines []SalesOrderLineV2
 	for rows.Next() {
 		var l SalesOrderLineV2
+		var sapUoMEntryStr, sapUgpEntryStr string
 		if err := rows.Scan(
 			&l.ProductID, &l.ProductSKU, &l.ProductName,
-			&l.Quantity, &l.UnitPrice, &l.TaxAmount, &l.LineTotal, &l.LineNumber,
+			&l.Quantity, &l.UoMID, &l.UnitPrice, &l.TaxAmount, &l.LineTotal, &l.LineNumber,
+			&sapUoMEntryStr, &sapUgpEntryStr, &l.UoMConversionFactor, &l.IsBaseUoM, &l.SAPTaxCode,
 		); err != nil {
 			return nil, err
 		}
+		l.SAPUoMEntry = parseOptionalIntString(sapUoMEntryStr)
+		l.SAPUgpEntry = parseOptionalIntString(sapUgpEntryStr)
 		lines = append(lines, l)
 	}
 	return lines, rows.Err()

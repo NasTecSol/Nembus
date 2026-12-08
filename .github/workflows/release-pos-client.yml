@@ -20,6 +20,14 @@ on:
         required: false
         type: boolean
         default: true
+      channel:
+        description: 'Release channel (use qa for QA verification before stable rollout)'
+        required: false
+        type: choice
+        options:
+          - qa
+          - stable
+        default: qa
 
 jobs:
   build-and-release:
@@ -34,16 +42,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Clone submodule (pos-client frontend)
-        shell: bash
-        env:
-          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
-        run: |
-          git config --global url."https://x-access-token:${SUBMODULE_TOKEN}@github.com/".insteadOf "https://github.com/"
-          git submodule sync --recursive
-          git submodule update --init --force --recursive
-          git config --global --unset url."https://x-access-token:${SUBMODULE_TOKEN}@github.com/".insteadOf
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -63,7 +61,7 @@ jobs:
           if ($manualVersion) {
               $newTag = $manualVersion
           } else {
-              $tags = git tag --sort=-v:refname
+              $tags = git tag --sort=-v:refname | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' }
               $latestTag = $tags | Select-Object -First 1
               if (-not $latestTag) {
                   $newTag = "v1.0.0"
@@ -89,8 +87,8 @@ jobs:
 
       - name: Install Frontend Dependencies
         run: |
-          cd apps/pos-client/frontend
-          npm install --legacy-peer-deps
+          cd apps/frontend
+          npm ci --legacy-peer-deps
 
       - name: Generate Swagger Docs
         run: |
@@ -98,11 +96,23 @@ jobs:
           cd apps/pos-client
           swag init -o docs/swagger --parseDependency --parseInternal
 
+      - name: Run POS Client Tests
+        shell: powershell
+        env:
+          GOPRIVATE: github.com/NasTecSol/*
+          GONOSUMCHECK: github.com/NasTecSol/*
+        run: |
+          cd apps/pos-client
+          go vet ./internal/... ./client/...
+          go test ./internal/... ./client/...
+
       - name: Build POS Client Application
         env:
           VERSION: ${{ steps.versioning.outputs.VERSION }}
-          CLOUD_URL: ${{ secrets.CLOUD_URL || 'https://nembus.nashrms.com' }}
+          CLOUD_URL: ${{ secrets.CLOUD_URL || 'https://www.nasli8.com' }}
           APP_UPDATE_KEY: ${{ secrets.APP_UPDATE_CLIENT_KEY || 'nembus-pos-update-client-key-default' }}
+          OTEL_ENDPOINT: ${{ secrets.OTEL_ENDPOINT || 'https://otel.nashrms.com' }}
+          OTEL_INGEST_TOKEN: ${{ secrets.OTEL_INGEST_TOKEN }}
           GOPRIVATE: github.com/NasTecSol/*
           GONOSUMCHECK: github.com/NasTecSol/*
         run: |
@@ -110,7 +120,9 @@ jobs:
           $version = "${{ steps.versioning.outputs.VERSION }}"
           $cloudUrl = "$env:CLOUD_URL"
           $appKey = "$env:APP_UPDATE_KEY"
-          $ldflags = "-X main.Version=$version -X main.AppUpdateKey=$appKey -X main.CloudURL=$cloudUrl"
+          $otelEndpoint = "$env:OTEL_ENDPOINT"
+          $otelToken = "$env:OTEL_INGEST_TOKEN"
+          $ldflags = "-X main.Version=$version -X main.AppUpdateKey=$appKey -X main.CloudURL=$cloudUrl -X main.OTelEndpoint=$otelEndpoint -X main.OTelIngestToken=$otelToken"
           wails build -platform windows/amd64 -ldflags "$ldflags" -o nembus-client.exe
 
       - name: Calculate Binary Checksum
@@ -128,16 +140,17 @@ jobs:
       - name: Upload Release to Nembus Cloud Server
         shell: powershell
         env:
-          CLOUD_URL: ${{ secrets.CLOUD_URL || 'https://nembus.nashrms.com' }}
+          CLOUD_URL: ${{ secrets.CLOUD_URL || 'https://www.nasli8.com' }}
           RELEASE_SECRET: ${{ secrets.RELEASE_API_SECRET }}
           VERSION: ${{ steps.versioning.outputs.VERSION }}
           SHA256: ${{ steps.checksum.outputs.SHA256 }}
           MANDATORY: ${{ inputs.is_mandatory != false }}
+          CHANNEL: ${{ inputs.channel || 'stable' }}
           NOTES: ${{ inputs.release_notes || 'Automated release build triggered by release-pos branch' }}
         run: |
           $uploadUrl = "$env:CLOUD_URL/api/v1/releases/upload"
           $filePath = (Resolve-Path "apps/pos-client/build/bin/nembus-client.exe").Path
-          Write-Host "Uploading release $env:VERSION to $uploadUrl..."
+          Write-Host "Uploading release $env:VERSION ($env:CHANNEL) to $uploadUrl..."
           
           $headers = @{
               "X-Release-Secret" = "$env:RELEASE_SECRET"
@@ -148,7 +161,7 @@ jobs:
               -H "X-Release-Secret: $env:RELEASE_SECRET" `
               -F "app_name=pos-client" `
               -F "version=$env:VERSION" `
-              -F "channel=stable" `
+              -F "channel=$env:CHANNEL" `
               -F "release_notes=$env:NOTES" `
               -F "checksum_sha256=$env:SHA256" `
               -F "is_mandatory=$env:MANDATORY" `

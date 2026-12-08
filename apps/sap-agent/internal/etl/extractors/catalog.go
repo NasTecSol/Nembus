@@ -141,11 +141,12 @@ func (e *CatalogExtractor) ExtractBarcodes(ctx context.Context) ([]mappings.Cano
 	var barcodes []mappings.CanonicalBarcode
 	for rows.Next() {
 		var b mappings.SAPBarcode
-		var uomCode sql.NullString
-		if err := rows.Scan(&b.BcdEntry, &b.BcdCode, &b.ItemCode, &b.UomEntry, &uomCode); err != nil {
+		var uomCode, isPrimary sql.NullString
+		if err := rows.Scan(&b.BcdEntry, &b.BcdCode, &b.ItemCode, &b.UomEntry, &uomCode, &isPrimary); err != nil {
 			continue
 		}
 		b.UomCode = uomCode.String
+		b.IsPrimary = isPrimary.String
 		barcodes = append(barcodes, b.ToCanonical(false))
 	}
 	return barcodes, nil
@@ -153,6 +154,13 @@ func (e *CatalogExtractor) ExtractBarcodes(ctx context.Context) ([]mappings.Cano
 
 // ExtractPriceLists extracts all price list headers from OPLN.
 func (e *CatalogExtractor) ExtractPriceLists(ctx context.Context) ([]mappings.CanonicalPriceList, error) {
+	return e.ExtractPriceListsWithDefault(ctx, 0)
+}
+
+// ExtractPriceListsWithDefault extracts all price list headers from OPLN and marks
+// the price list matching defaultListNum as is_default = true. If defaultListNum <= 0
+// and no list matches, the first active price list is marked default.
+func (e *CatalogExtractor) ExtractPriceListsWithDefault(ctx context.Context, defaultListNum int64) ([]mappings.CanonicalPriceList, error) {
 	if e.mssql == nil || e.mssql.DB == nil {
 		return nil, fmt.Errorf("mssql database is not connected")
 	}
@@ -169,6 +177,7 @@ func (e *CatalogExtractor) ExtractPriceLists(ctx context.Context) ([]mappings.Ca
 	defer rows.Close()
 
 	var lists []mappings.CanonicalPriceList
+	matchedDefault := false
 	for rows.Next() {
 		var pl mappings.SAPPriceList
 		var name, currency sql.NullString
@@ -177,12 +186,32 @@ func (e *CatalogExtractor) ExtractPriceLists(ctx context.Context) ([]mappings.Ca
 		}
 		pl.ListName = name.String
 		pl.Currency = currency.String
-		lists = append(lists, pl.ToCanonical())
+		canonical := pl.ToCanonical()
+		if defaultListNum > 0 && pl.ListNum == defaultListNum {
+			canonical.IsDefault = true
+			matchedDefault = true
+		}
+		lists = append(lists, canonical)
+	}
+	if defaultListNum > 0 && !matchedDefault {
+		return nil, fmt.Errorf("configured default_price_list_num %d was not found in SAP OPLN", defaultListNum)
+	}
+	if !matchedDefault && len(lists) > 0 {
+		for i := range lists {
+			if lists[i].IsActive {
+				lists[i].IsDefault = true
+				matchedDefault = true
+				break
+			}
+		}
+		if !matchedDefault {
+			lists[0].IsDefault = true
+		}
 	}
 	return lists, nil
 }
 
-// ExtractPriceListItems extracts all item prices from ITM1.
+// ExtractPriceListItems extracts all item base prices from ITM1 and explicit per-UoM prices from ITM9.
 func (e *CatalogExtractor) ExtractPriceListItems(ctx context.Context) ([]mappings.CanonicalPriceListItem, error) {
 	if e.mssql == nil || e.mssql.DB == nil {
 		return nil, fmt.Errorf("mssql database is not connected")
@@ -190,7 +219,7 @@ func (e *CatalogExtractor) ExtractPriceListItems(ctx context.Context) ([]mapping
 
 	rows, err := e.mssql.DB.QueryContext(ctx, schema.QueryPriceListItems)
 	if err != nil {
-		// Attempt fallback without OUOM join
+		// Attempt fallback without OUOM/OITM join
 		var fbErr error
 		rows, fbErr = e.mssql.DB.QueryContext(ctx, schema.QueryPriceListItemsFallback)
 		if fbErr != nil {
@@ -199,7 +228,7 @@ func (e *CatalogExtractor) ExtractPriceListItems(ctx context.Context) ([]mapping
 	}
 	defer rows.Close()
 
-	var items []mappings.CanonicalPriceListItem
+	var baseItems []mappings.CanonicalPriceListItem
 	for rows.Next() {
 		var item mappings.SAPPriceListItem
 		var currency, uomCode sql.NullString
@@ -208,22 +237,70 @@ func (e *CatalogExtractor) ExtractPriceListItems(ctx context.Context) ([]mapping
 		}
 		item.Currency = currency.String
 		item.UomCode = uomCode.String
-		items = append(items, item.ToCanonical())
+		item.Source = "sap_itm1"
+		baseItems = append(baseItems, item.ToCanonical())
 	}
-	return items, nil
+
+	// Best-effort extraction of explicit per-UoM prices from ITM9 (may not exist on older SAP versions).
+	var uomItems []mappings.CanonicalPriceListItem
+	if itm9Rows, itm9Err := e.mssql.DB.QueryContext(ctx, schema.QueryPriceListUoMItems); itm9Err == nil {
+		defer itm9Rows.Close()
+		for itm9Rows.Next() {
+			var item mappings.SAPPriceListItem
+			var currency, uomCode, autoFlag sql.NullString
+			if err := itm9Rows.Scan(&item.ItemCode, &item.PriceList, &item.Price, &currency, &item.UomEntry, &uomCode, &autoFlag); err != nil {
+				continue
+			}
+			item.Currency = currency.String
+			item.UomCode = uomCode.String
+			item.Auto = autoFlag.String
+			item.Source = "sap_itm9"
+			uomItems = append(uomItems, item.ToCanonical())
+		}
+	}
+
+	return mergePriceListItems(baseItems, uomItems), nil
+}
+
+// mergePriceListItems combines ITM1 base prices and ITM9 explicit UoM prices so that
+// ITM1 rows are emitted first and any ITM9 row for the same (SKU, PriceList, UOM)
+// overrides the ITM1 entry while preserving all distinct UoM prices.
+func mergePriceListItems(baseItems, uomItems []mappings.CanonicalPriceListItem) []mappings.CanonicalPriceListItem {
+	if len(uomItems) == 0 {
+		return baseItems
+	}
+	if len(baseItems) == 0 {
+		return uomItems
+	}
+	keyOf := func(it mappings.CanonicalPriceListItem) string {
+		return fmt.Sprintf("%s|%s|%s", it.ProductSKU, it.PriceListCode, it.UOMCode)
+	}
+	overrideKeys := make(map[string]struct{}, len(uomItems))
+	for _, it := range uomItems {
+		overrideKeys[keyOf(it)] = struct{}{}
+	}
+	merged := make([]mappings.CanonicalPriceListItem, 0, len(baseItems)+len(uomItems))
+	for _, it := range baseItems {
+		if _, overridden := overrideKeys[keyOf(it)]; overridden {
+			continue
+		}
+		merged = append(merged, it)
+	}
+	merged = append(merged, uomItems...)
+	return merged
 }
 
 // sapDeltaParams converts a watermark timestamp into SAP B1's calendar date (YYYY-MM-DD)
-// and integer time-of-day (HHMMSS) in local server time.
+// and integer time-of-day (HHMMSS) using the timestamp's own location (SAP server clock),
+// never shifting it into the agent host's local timezone.
 func sapDeltaParams(since time.Time) (string, int, string) {
 	if since.IsZero() {
 		now := time.Now()
 		return now.Format("2006-01-02"), 0, now.Format("2006-01-02T00:00:00")
 	}
-	local := since.Local()
-	sinceDate := local.Format("2006-01-02")
-	sinceTime := local.Hour()*10000 + local.Minute()*100 + local.Second()
-	sinceDateTime := local.Format("2006-01-02T15:04:05")
+	sinceDate := since.Format("2006-01-02")
+	sinceTime := since.Hour()*10000 + since.Minute()*100 + since.Second()
+	sinceDateTime := since.Format("2006-01-02T15:04:05")
 	return sinceDate, sinceTime, sinceDateTime
 }
 
@@ -311,17 +388,18 @@ func (e *CatalogExtractor) ExtractBarcodesDelta(ctx context.Context, since time.
 	var barcodes []mappings.CanonicalBarcode
 	for rows.Next() {
 		var b mappings.SAPBarcode
-		var uomCode sql.NullString
-		if err := rows.Scan(&b.BcdEntry, &b.BcdCode, &b.ItemCode, &b.UomEntry, &uomCode); err != nil {
+		var uomCode, isPrimary sql.NullString
+		if err := rows.Scan(&b.BcdEntry, &b.BcdCode, &b.ItemCode, &b.UomEntry, &uomCode, &isPrimary); err != nil {
 			continue
 		}
 		b.UomCode = uomCode.String
+		b.IsPrimary = isPrimary.String
 		barcodes = append(barcodes, b.ToCanonical(false))
 	}
 	return barcodes, nil
 }
 
-// ExtractPriceListItemsDelta extracts only price items belonging to products created or updated since the given timestamp.
+// ExtractPriceListItemsDelta extracts ITM1 and ITM9 price items belonging to products created or updated since the given timestamp.
 func (e *CatalogExtractor) ExtractPriceListItemsDelta(ctx context.Context, since time.Time) ([]mappings.CanonicalPriceListItem, error) {
 	if e.mssql == nil || e.mssql.DB == nil {
 		return nil, fmt.Errorf("mssql database is not connected")
@@ -338,7 +416,7 @@ func (e *CatalogExtractor) ExtractPriceListItemsDelta(ctx context.Context, since
 	}
 	defer rows.Close()
 
-	var items []mappings.CanonicalPriceListItem
+	var baseItems []mappings.CanonicalPriceListItem
 	for rows.Next() {
 		var item mappings.SAPPriceListItem
 		var currency, uomCode sql.NullString
@@ -347,7 +425,30 @@ func (e *CatalogExtractor) ExtractPriceListItemsDelta(ctx context.Context, since
 		}
 		item.Currency = currency.String
 		item.UomCode = uomCode.String
-		items = append(items, item.ToCanonical())
+		item.Source = "sap_itm1"
+		baseItems = append(baseItems, item.ToCanonical())
 	}
-	return items, nil
+
+	var uomItems []mappings.CanonicalPriceListItem
+	if itm9Rows, itm9Err := e.mssql.DB.QueryContext(ctx, schema.QueryPriceListUoMItemsDelta,
+		sql.Named("SinceDate", sinceDate),
+		sql.Named("SinceTime", sinceTime),
+		sql.Named("SinceDateTime", sinceDateTime),
+	); itm9Err == nil {
+		defer itm9Rows.Close()
+		for itm9Rows.Next() {
+			var item mappings.SAPPriceListItem
+			var currency, uomCode, autoFlag sql.NullString
+			if err := itm9Rows.Scan(&item.ItemCode, &item.PriceList, &item.Price, &currency, &item.UomEntry, &uomCode, &autoFlag); err != nil {
+				continue
+			}
+			item.Currency = currency.String
+			item.UomCode = uomCode.String
+			item.Auto = autoFlag.String
+			item.Source = "sap_itm9"
+			uomItems = append(uomItems, item.ToCanonical())
+		}
+	}
+
+	return mergePriceListItems(baseItems, uomItems), nil
 }

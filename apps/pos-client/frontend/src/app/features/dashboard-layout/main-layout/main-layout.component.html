@@ -1,0 +1,22 @@
+<!-- Modern: top navigation shell -->
+<div *ngIf="isModern" class="bofc-shell">
+  <app-header></app-header>
+  <main class="bofc-content">
+    <router-outlet></router-outlet>
+  </main>
+</div>
+
+<!-- Legacy: sidebar + compact header -->
+<div *ngIf="!isModern" class="flex h-screen bg-white">
+  <div class="w-72 shrink-0 bg-primary">
+    <app-sidebar></app-sidebar>
+  </div>
+  <div class="flex min-w-0 flex-1 flex-col">
+    <div class="container h-auto">
+      <app-header-legacy></app-header-legacy>
+    </div>
+    <div class="w-full flex-1 overflow-y-auto">
+      <router-outlet></router-outlet>
+    </div>
+  </div>
+</div>

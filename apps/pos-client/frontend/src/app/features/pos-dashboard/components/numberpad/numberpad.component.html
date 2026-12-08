@@ -1,0 +1,49 @@
+<div class="flex-box-row overflow-x-auto w-full">
+  <div class="my-4 mx-6 grid w-full grid-cols-1 gap-3 lg:grid-cols-5">
+    
+    <!-- First column -->
+    <div class="col-span-1 lg:grid lg:grid-rows-4 gap-2">
+      <button
+        class="my-2 lg:my-0 row-span-1 row-start-2 flex-box-row aspect-square w-full max-w-[60px] gap-2 rounded-2xl bg-primary  font-semibold text-white shadow"
+        (click)="onBackspace()"
+      >
+        C
+      </button>
+
+      <button
+        class="row-span-2 row-start-3 flex-box-row w-full gap-2 rounded-2xl bg-primary  font-semibold text-white shadow p-6 lg:p-0"
+        (click)="onEnter()"
+      >
+        Enter
+      </button>
+    </div>
+
+    <!-- Middle column -->
+    <div class="col-span-3 grid grid-cols-3 gap-2">
+      <button
+        *ngFor="let btn of buttons"
+        class="flex-box-row aspect-square w-full max-w-[60px] gap-2 rounded-2xl bg-[#2E2F38]  font-semibold text-white shadow"
+        (click)="onButtonClick(btn)"
+      >
+        {{ btn }}
+      </button>
+
+      <button
+        class="flex-box-row aspect-square w-full max-w-[60px] gap-2 rounded-2xl bg-[#2E2F38]  font-semibold text-white shadow"
+        (click)="decrementValue()"
+      >
+        <i class="fa-regular fa-circle-xmark"></i>
+      </button>
+    </div>
+
+    <!-- Last column -->
+    <div class="col-span-1 lg:grid lg:grid-rows-4 gap-2">
+      <button
+        class="p-4 lg-p-0 row-start-3 row-span-2 flex-box-row w-full gap-2 rounded-2xl bg-primary  font-semibold text-white shadow"
+        (click)="onEnter()"
+      >
+        &equals;
+      </button>
+    </div>
+  </div>
+</div>

@@ -57,6 +57,20 @@
         setInterval(syncRunState, 4000);
         checkAgentUpdates();
         setInterval(checkAgentUpdates, 600000);
+
+        // Support deep-linking from the Windows System Tray buttons
+        const applyHashRoute = () => {
+            const hash = (window.location.hash || '').replace(/^#/, '');
+            if (!hash) return;
+            if (hash === 'check-update') {
+                switchTab('tab-dashboard');
+                checkAgentUpdates();
+            } else if (document.getElementById(hash)) {
+                switchTab(hash);
+            }
+        };
+        setTimeout(applyHashRoute, 300);
+        window.addEventListener('hashchange', applyHashRoute);
     });
 
     // -------------------------------------------------------------
@@ -78,7 +92,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ onboarding_completed: false })
                 });
-            } catch (_) {}
+            } catch (_) { }
             switchTab('tab-onboarding');
             goToWizardStep(1);
             await loadConfigAndStatus();
@@ -179,6 +193,14 @@
             setVal('ob-mssql-database', cfg.mssql.database);
             setVal('ob-mapped-company', cfg.mssql.database);
         }
+        if (cfg.service_layer) {
+            setVal('ob-sl-url', cfg.service_layer.url || '');
+            setVal('ob-sl-user', cfg.service_layer.username || cfg.sap_user_mapping || 'manager');
+            setVal('ob-sl-password', cfg.service_layer.password || cfg.sap_password || '');
+        } else {
+            setVal('ob-sl-user', cfg.sap_user_mapping || 'manager');
+            setVal('ob-sl-password', cfg.sap_password || '');
+        }
         if (cfg.cloud) {
             setVal('ob-cloud-url', cfg.cloud.base_url);
             setVal('ob-target-orgid', cfg.cloud.organization_id || 1);
@@ -186,13 +208,88 @@
         setVal('ob-migrator-user', cfg.migrator_user || 'Migrator');
         setVal('ob-migrator-password', cfg.migrator_password || 'Migrator');
         setVal('ob-migrator-role', cfg.migrator_role || 'auto-user');
-        setVal('ob-sap-operator', cfg.sap_user_mapping || 'manager');
-        setVal('ob-sap-password', cfg.sap_password || '');
         setVal('ob-downstream-interval', cfg.downstream_interval_sec || 300);
         setVal('ob-upstream-interval', cfg.upstream_interval_sec || 60);
         setVal('ob-recon-interval', cfg.reconciliation_interval_sec || 3600);
         setVal('ob-target-storeid', cfg.nembus_store_id || 1);
         setVal('ob-default-store', cfg.default_store_code || '01');
+        setVal('ob-default-customer', cfg.default_customer_code || '');
+        if (cfg.default_price_list_num) {
+            setVal('ob-default-pricelist', cfg.default_price_list_num);
+        }
+        populatePaymentAccountSelects('ob', [], [], cfg);
+    }
+
+    function ensureSelectOption(selectEl, value, label) {
+        if (!selectEl || value === undefined || value === null || String(value) === '') return;
+        const strVal = String(value);
+        if (!Array.from(selectEl.options).some(o => o.value === strVal)) {
+            const opt = document.createElement('option');
+            opt.value = strVal;
+            opt.textContent = label || strVal;
+            selectEl.appendChild(opt);
+        }
+        selectEl.value = strVal;
+    }
+
+    function populatePaymentAccountSelects(prefix, financeAccounts, creditCards, cfg) {
+        const cashSel = document.getElementById(`${prefix}-sap-cash-account`);
+        const cardSel = document.getElementById(`${prefix}-sap-card-account`);
+        const bankSel = document.getElementById(`${prefix}-sap-bank-account`);
+        const ccSel = document.getElementById(`${prefix}-sap-credit-card`);
+
+        const accts = Array.isArray(financeAccounts) ? financeAccounts : [];
+        const cards = Array.isArray(creditCards) ? creditCards : [];
+
+        if (accts.length > 0) {
+            [
+                [cashSel, '-- Select Cash Account --'],
+                [cardSel, '-- Select Card G/L Account --'],
+                [bankSel, '-- Select Bank Transfer Account --']
+            ].forEach(([sel, placeholder]) => {
+                if (!sel) return;
+                sel.innerHTML = `<option value="">${placeholder}</option>`;
+                accts.forEach(a => {
+                    const opt = document.createElement('option');
+                    opt.value = a.acct_code;
+                    opt.textContent = a.acct_name ? `${a.acct_code} - ${a.acct_name}` : a.acct_code;
+                    sel.appendChild(opt);
+                });
+            });
+        }
+
+        if (cards.length > 0 && ccSel) {
+            ccSel.innerHTML = '<option value="0">-- None (use Card Clearing G/L) --</option>';
+            cards.forEach(card => {
+                const opt = document.createElement('option');
+                opt.value = String(card.credit_card);
+                opt.dataset.paymentMethodCode = String(card.payment_method_code || 0);
+                opt.textContent = `${card.card_name || ('Card #' + card.credit_card)} (Code: ${card.credit_card}${card.acct_code ? ', G/L: ' + card.acct_code : ''})`;
+                ccSel.appendChild(opt);
+            });
+        }
+
+        if (cfg) {
+            if (cfg.sap_cash_account) ensureSelectOption(cashSel, cfg.sap_cash_account, cfg.sap_cash_account);
+            if (cfg.sap_card_account) ensureSelectOption(cardSel, cfg.sap_card_account, cfg.sap_card_account);
+            if (cfg.sap_bank_transfer_account) ensureSelectOption(bankSel, cfg.sap_bank_transfer_account, cfg.sap_bank_transfer_account);
+            if (cfg.sap_credit_card_code > 0) ensureSelectOption(ccSel, String(cfg.sap_credit_card_code), `SAP Credit Card #${cfg.sap_credit_card_code}`);
+        }
+    }
+
+    async function fetchSAPAccountsForSettings() {
+        try {
+            const res = await fetch('/api/v1/sap/accounts');
+            const data = await res.json();
+            if (!data.success) {
+                showToast(`SAP accounts error: ${data.error || 'unknown error'}`, 'error');
+                return;
+            }
+            populatePaymentAccountSelects('cfg', data.finance_accounts, data.credit_cards, state.config);
+            showToast(`Loaded ${(data.finance_accounts || []).length} G/L accounts & ${(data.credit_cards || []).length} credit cards from SAP`, 'success');
+        } catch (err) {
+            showToast(`Failed to load SAP accounts: ${err.message}`, 'error');
+        }
     }
 
     function populateSettingsForm(cfg) {
@@ -204,14 +301,20 @@
             setVal('cfg-mssql-password', cfg.mssql.password);
             setVal('cfg-mssql-db', cfg.mssql.database);
         }
+        setVal('cfg-sl-url', cfg.service_layer?.url || '');
+        setVal('cfg-sl-user', cfg.service_layer?.username || cfg.sap_user_mapping || 'manager');
+        setVal('cfg-sl-password', cfg.service_layer?.password || cfg.sap_password || '');
         if (cfg.cloud) {
             setVal('cfg-cloud-url', cfg.cloud.base_url);
             setVal('cfg-org-id', cfg.cloud.organization_id);
             setVal('cfg-api-key', cfg.cloud.api_key || cfg.migrator_token || '');
         }
         setVal('cfg-tenant-slug', cfg.tenant_slug || 'demo-retail');
+        setVal('cfg-default-pricelist', cfg.default_price_list_num || 1);
         setVal('cfg-migrator-user', cfg.migrator_user || 'Migrator');
         setVal('cfg-migrator-role', cfg.migrator_role || 'auto-user');
+        setVal('cfg-default-customer', cfg.default_customer_code || '');
+        populatePaymentAccountSelects('cfg', [], [], cfg);
     }
 
     // -------------------------------------------------------------
@@ -351,6 +454,7 @@
         document.getElementById('btn-step2-back')?.addEventListener('click', () => goToWizardStep(1));
         document.getElementById('btn-refresh-tenants')?.addEventListener('click', fetchDiscoveredTenants);
         document.getElementById('btn-refresh-sap-entities')?.addEventListener('click', fetchSAPEntities);
+        document.getElementById('btn-refresh-sap-accounts')?.addEventListener('click', fetchSAPAccountsForSettings);
         document.getElementById('ob-target-orgid')?.addEventListener('change', updateOrgPreview);
         document.getElementById('ob-default-store')?.addEventListener('change', (e) => {
             const storeSelect = document.getElementById('ob-target-storeid');
@@ -559,6 +663,7 @@
                 orgSelect.value = savedOrg;
             }
             updateOrgPreview();
+            populatePaymentAccountSelects('ob', data.finance_accounts, data.credit_cards, state.config);
 
             const stores = Array.isArray(data.stores) ? data.stores : [];
             const savedStoreId = String(state.config?.nembus_store_id || storeIdSelect.value || '');
@@ -590,11 +695,43 @@
             if (savedStoreId && Array.from(storeIdSelect.options).some(o => o.value === savedStoreId)) {
                 storeIdSelect.value = savedStoreId;
             }
+
+            const priceListSelect = document.getElementById('ob-default-pricelist');
+            if (priceListSelect) {
+                const priceLists = Array.isArray(data.price_lists) ? data.price_lists : [];
+                const savedPL = String(state.config?.default_price_list_num || priceListSelect.value || '');
+                priceListSelect.innerHTML = '';
+                if (priceLists.length > 0) {
+                    priceLists.forEach(pl => {
+                        const opt = document.createElement('option');
+                        opt.value = String(pl.list_num);
+                        const curr = pl.currency ? ` • ${pl.currency}` : '';
+                        const inactive = pl.is_active === false ? ' [Inactive]' : '';
+                        opt.textContent = `${pl.name || pl.code} (${pl.code}${curr})${inactive}`;
+                        priceListSelect.appendChild(opt);
+                    });
+                    if (savedPL && priceLists.some(pl => String(pl.list_num) === savedPL)) {
+                        priceListSelect.value = savedPL;
+                    } else {
+                        const firstActive = priceLists.find(pl => pl.is_active !== false);
+                        if (firstActive) {
+                            priceListSelect.value = String(firstActive.list_num);
+                        }
+                    }
+                } else {
+                    priceListSelect.innerHTML = `<option value="${state.config?.default_price_list_num || 1}">Default Price List (PL-${state.config?.default_price_list_num || 1})</option>`;
+                }
+            }
         } catch (err) {
-            appendLog('WARN', `Could not fetch SAP organizations/stores: ${err.message}`);
+            appendLog('WARN', `Could not fetch SAP organizations/stores/price lists: ${err.message}`);
             orgSelect.innerHTML = `<option value="${state.config?.cloud?.organization_id || 1}">Default Org (ID: ${state.config?.cloud?.organization_id || 1})</option>`;
             storeIdSelect.innerHTML = `<option value="${state.config?.nembus_store_id || 1}">Default Store (ID: ${state.config?.nembus_store_id || 1})</option>`;
             storeCodeSelect.innerHTML = `<option value="${state.config?.default_store_code || '01'}">Default (${state.config?.default_store_code || '01'})</option>`;
+            const priceListSelect = document.getElementById('ob-default-pricelist');
+            if (priceListSelect) {
+                const fallbackPL = state.config?.default_price_list_num || 1;
+                priceListSelect.innerHTML = `<option value="${fallbackPL}">Default Price List (PL-${fallbackPL})</option>`;
+            }
             updateOrgPreview();
         }
     }
@@ -605,9 +742,12 @@
         const orgEl = document.getElementById('ob-target-orgid');
         const orgLabel = orgEl?.selectedOptions?.[0]?.textContent || `Org #${getVal('ob-target-orgid')}`;
         setTxt('sum-tenant', `${state.onboarding.selectedTenantName || state.onboarding.selectedTenant} (${orgLabel})`);
+        const plEl = document.getElementById('ob-default-pricelist');
+        const plLabel = plEl?.selectedOptions?.[0]?.textContent || `PL-${getVal('ob-default-pricelist') || 1}`;
+        setTxt('sum-pricelist', plLabel);
         setTxt('sum-user', getVal('ob-migrator-user') || 'Migrator');
         setTxt('sum-role', getVal('ob-migrator-role') || 'auto-user');
-        setTxt('sum-sap-op', getVal('ob-sap-operator') || 'manager');
+        setTxt('sum-sap-op', getVal('ob-sl-user') || 'manager');
         setTxt('sum-downstream', `Every ${getVal('ob-downstream-interval')}s`);
         setTxt('sum-upstream', `Every ${getVal('ob-upstream-interval')}s`);
         setTxt('sum-audit', `Every ${getVal('ob-recon-interval')}s`);
@@ -616,6 +756,12 @@
     async function completeOnboarding() {
         const btn = document.getElementById('btn-finalize-onboarding');
         setButtonLoading(btn, true);
+
+        const sapUser = getVal('ob-sl-user') || 'manager';
+        const sapPass = getVal('ob-sl-password');
+        const orgEl = document.getElementById('ob-target-orgid');
+        const selectedOrgText = (orgEl?.selectedOptions?.[0]?.textContent || '').replace(/\s*\(ID:\s*\d+\)\s*$/, '').trim();
+        const orgName = selectedOrgText && selectedOrgText !== 'Default Org' ? selectedOrgText : '';
 
         const payload = {
             mssql: {
@@ -628,6 +774,13 @@
                 encrypt: document.getElementById('ob-mssql-encrypt')?.checked,
                 connection_timeout_seconds: 15
             },
+            service_layer: {
+                url: getVal('ob-sl-url'),
+                company_db: getVal('ob-mssql-database'),
+                username: sapUser,
+                password: sapPass,
+                insecure_skip_ssl: true
+            },
             cloud: {
                 base_url: getVal('ob-cloud-url'),
                 organization_id: parseInt(getVal('ob-target-orgid')) || 1,
@@ -636,20 +789,31 @@
             },
             tenant_slug: state.onboarding.selectedTenant,
             tenant_name: state.onboarding.selectedTenantName || state.onboarding.selectedTenant,
+            sap_company_db: getVal('ob-mssql-database'),
             migrator_user: getVal('ob-migrator-user') || 'Migrator',
             migrator_password: getVal('ob-migrator-password') || 'Migrator',
             migrator_role: 'auto-user',
             migrator_token: state.onboarding.migratorToken || getVal('ob-derived-token') || '',
-            sap_user_mapping: getVal('ob-sap-operator') || 'manager',
-            sap_password: getVal('ob-sap-password'),
+            sap_user_mapping: sapUser,
+            sap_password: sapPass,
             downstream_interval_sec: parseInt(getVal('ob-downstream-interval')) || 300,
             upstream_interval_sec: parseInt(getVal('ob-upstream-interval')) || 60,
             reconciliation_interval_sec: parseInt(getVal('ob-recon-interval')) || 3600,
             reconciliation_auto_run: document.getElementById('ob-recon-autorun')?.checked,
             nembus_store_id: parseInt(getVal('ob-target-storeid')) || 1,
+            default_price_list_num: parseInt(getVal('ob-default-pricelist')) || 1,
             default_store_code: getVal('ob-default-store') || '01',
+            default_customer_code: getVal('ob-default-customer') || '',
+            sap_cash_account: getVal('ob-sap-cash-account') || '',
+            sap_card_account: getVal('ob-sap-card-account') || '',
+            sap_bank_transfer_account: getVal('ob-sap-bank-account') || '',
+            sap_credit_card_code: parseInt(getVal('ob-sap-credit-card')) || 0,
+            sap_payment_method_code: parseInt(document.getElementById('ob-sap-credit-card')?.selectedOptions?.[0]?.dataset?.paymentMethodCode) || 0,
             batch_size: parseInt(getVal('ob-batch-size')) || 500
         };
+        if (orgName) {
+            payload.organization_name = orgName;
+        }
 
         try {
             const res = await fetch('/api/v1/onboarding/complete', {
@@ -1020,7 +1184,7 @@
                     const statusData = await statusRes.json();
                     state.syncStatus = statusData;
                     updateDashboardSyncCards(statusData);
-                } catch (_) {}
+                } catch (_) { }
             } else {
                 showToast(data.message, 'warning');
                 appendLog('WARN', `[Downstream] ${data.message}`);
@@ -1117,7 +1281,7 @@
                     const statusData = await statusRes.json();
                     state.syncStatus = statusData;
                     updateDashboardSyncCards(statusData);
-                } catch (_) {}
+                } catch (_) { }
             } else {
                 showToast(data.message, 'warning');
                 appendLog('WARN', `[Downstream] ${data.message}`);
@@ -1232,6 +1396,8 @@
     // -------------------------------------------------------------
     function setupSettingsListeners() {
         document.getElementById('btn-save-settings')?.addEventListener('click', async () => {
+            const sapUser = getVal('cfg-sl-user') || 'manager';
+            const sapPass = getVal('cfg-sl-password');
             const payload = {
                 mssql: {
                     host: getVal('cfg-mssql-host'),
@@ -1241,15 +1407,32 @@
                     database: getVal('cfg-mssql-db'),
                     connection_timeout_seconds: 15
                 },
+                service_layer: {
+                    url: getVal('cfg-sl-url'),
+                    company_db: getVal('cfg-mssql-db'),
+                    username: sapUser,
+                    password: sapPass,
+                    insecure_skip_ssl: true
+                },
                 cloud: {
                     base_url: getVal('cfg-cloud-url'),
                     organization_id: parseInt(getVal('cfg-org-id')) || 1,
                     api_key: getVal('cfg-api-key')
                 },
                 tenant_slug: getVal('cfg-tenant-slug'),
+                default_price_list_num: parseInt(getVal('cfg-default-pricelist')) || 1,
+                sap_company_db: getVal('cfg-mssql-db'),
+                sap_user_mapping: sapUser,
+                sap_password: sapPass,
                 migrator_user: getVal('cfg-migrator-user'),
                 migrator_role: getVal('cfg-migrator-role'),
-                migrator_token: getVal('cfg-api-key')
+                migrator_token: getVal('cfg-api-key'),
+                default_customer_code: getVal('cfg-default-customer') || '',
+                sap_cash_account: getVal('cfg-sap-cash-account') || '',
+                sap_card_account: getVal('cfg-sap-card-account') || '',
+                sap_bank_transfer_account: getVal('cfg-sap-bank-account') || '',
+                sap_credit_card_code: parseInt(getVal('cfg-sap-credit-card')) || 0,
+                sap_payment_method_code: parseInt(document.getElementById('cfg-sap-credit-card')?.selectedOptions?.[0]?.dataset?.paymentMethodCode) || 0
             };
 
             try {

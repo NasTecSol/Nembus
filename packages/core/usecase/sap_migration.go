@@ -62,7 +62,7 @@ func ensureMigrationSchema(pool *pgxpool.Pool) {
 				id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 				organization_id INTEGER NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
 				payment_number VARCHAR(50) UNIQUE NOT NULL,
-				customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
+				customer_id UUID REFERENCES customers(id) ON DELETE SET NULL,
 				customer_code VARCHAR(50),
 				payment_date DATE NOT NULL,
 				payment_amount DECIMAL(15,2) NOT NULL CHECK (payment_amount > 0),
@@ -629,10 +629,102 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 					`
 					_ = execWithSavepoint(ctx, tx, lq, templateID, lvl.LevelOrder, lvl.UOMCode, lvl.Multiplier)
 				}
+
+				// Propagate UGP1 edits directly onto products assigned to this UoM group so
+				// downstream UGP1 edits refresh product_uom_conversions and derived prices
+				// even when OITM.UpdateDate has not changed.
+				if grp.Metadata != nil {
+					if rawEntry, ok := grp.Metadata["sap_ugp_entry"]; ok {
+						ugpEntryStr := strings.TrimSpace(fmt.Sprintf("%v", rawEntry))
+						if ugpEntryStr != "" && ugpEntryStr != "0" && ugpEntryStr != "-1" {
+							if grp.BaseUOMCode != "" {
+								_ = execWithSavepoint(ctx, tx, `
+									UPDATE products
+									SET base_uom_id = (SELECT id FROM units_of_measure WHERE code = $3 LIMIT 1),
+									    updated_at = CURRENT_TIMESTAMP
+									WHERE organization_id = $1
+									  AND metadata->>'sap_ugp_entry' = $2
+									  AND base_uom_id IS DISTINCT FROM (SELECT id FROM units_of_measure WHERE code = $3 LIMIT 1);
+								`, payload.OrganizationID, ugpEntryStr, grp.BaseUOMCode)
+							}
+
+							activeAltCodes := make([]string, 0, len(grp.Levels))
+							for _, lvl := range grp.Levels {
+								altCode := strings.TrimSpace(lvl.UOMCode)
+								if altCode == "" {
+									continue
+								}
+								factor := lvl.ConversionFactor
+								if factor <= 0 {
+									factor = lvl.Multiplier
+								}
+								if factor <= 0 {
+									factor = 1.0
+								}
+								if strings.EqualFold(altCode, strings.TrimSpace(grp.BaseUOMCode)) && math.Abs(factor-1.0) <= 1e-9 {
+									continue
+								}
+								activeAltCodes = append(activeAltCodes, altCode)
+								convMeta, _ := json.Marshal(map[string]interface{}{
+									"source":       "sap_ugp1",
+									"sap_ugp_code": grp.Code,
+									"level_order":  lvl.LevelOrder,
+								})
+								_ = execWithSavepoint(ctx, tx, `
+									INSERT INTO product_uom_conversions (product_id, from_uom_id, to_uom_id, conversion_factor, is_default, metadata)
+									SELECT p.id, fu.id, p.base_uom_id, $4, false, $5
+									FROM products p
+									JOIN units_of_measure fu ON fu.code = $3
+									WHERE p.organization_id = $1
+									  AND p.metadata->>'sap_ugp_entry' = $2
+									  AND p.base_uom_id IS NOT NULL
+									  AND fu.id <> p.base_uom_id
+									ON CONFLICT(product_id, from_uom_id, to_uom_id) DO UPDATE SET
+										conversion_factor = excluded.conversion_factor,
+										metadata = COALESCE(product_uom_conversions.metadata, '{}'::jsonb) || excluded.metadata,
+										updated_at = CURRENT_TIMESTAMP;
+								`, payload.OrganizationID, ugpEntryStr, altCode, factor, convMeta)
+							}
+
+							// Prune stale SAP-managed conversions & orphaned derived prices for products in this group
+							_ = execWithSavepoint(ctx, tx, `
+								DELETE FROM product_uom_conversions puc
+								USING products p, units_of_measure fu
+								WHERE puc.product_id = p.id
+								  AND fu.id = puc.from_uom_id
+								  AND p.organization_id = $1
+								  AND p.metadata->>'sap_ugp_entry' = $2
+								  AND COALESCE(puc.metadata->>'source', '') IN ('sap_ugp1', 'sap_sales_uom', 'sap_purchase_uom')
+								  AND (puc.to_uom_id IS DISTINCT FROM p.base_uom_id OR NOT (fu.code = ANY($3)));
+							`, payload.OrganizationID, ugpEntryStr, activeAltCodes)
+
+							_ = execWithSavepoint(ctx, tx, `
+								DELETE FROM product_prices pp
+								USING products p
+								WHERE pp.product_id = p.id
+								  AND p.organization_id = $1
+								  AND p.metadata->>'sap_ugp_entry' = $2
+								  AND COALESCE(pp.metadata->>'source', '') = 'derived_from_uom_conversion'
+								  AND pp.uom_id IS DISTINCT FROM p.base_uom_id
+								  AND NOT EXISTS (
+									SELECT 1 FROM product_uom_conversions puc
+									WHERE puc.product_id = p.id
+									  AND puc.from_uom_id = pp.uom_id
+									  AND puc.to_uom_id = p.base_uom_id
+								  );
+							`, payload.OrganizationID, ugpEntryStr)
+						}
+					}
+				}
 				staged++
 			} else {
 				failed++
 				errs = append(errs, fmt.Sprintf("uom_group %s error: failed to resolve template id: %v", grp.Code, err))
+			}
+		}
+		if staged > 0 {
+			if _, dErr := deriveMissingUoMProductPricesTx(ctx, tx, payload.OrganizationID, nil); dErr != nil {
+				errs = append(errs, fmt.Sprintf("derive uom_groups product prices warning: %v", dErr))
 			}
 		}
 
@@ -711,9 +803,17 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				}
 			}
 
+			sapVatGroup := ""
+			if p.Metadata != nil {
+				if v, ok := p.Metadata["sap_vat_group"].(string); ok {
+					sapVatGroup = strings.TrimSpace(v)
+				}
+			}
+			taxCategoryID := resolveProductTaxCategoryID(ctx, tx, sapVatGroup)
+
 			q := `
 			INSERT INTO products (
-				organization_id, sku, name, description, category_id, brand_id, base_uom_id, product_type,
+				organization_id, sku, name, description, category_id, brand_id, base_uom_id, tax_category_id, product_type,
 				is_serialized, is_batch_managed, is_active, is_sellable, is_purchasable, track_inventory, cost_price, metadata
 			)
 			VALUES (
@@ -721,7 +821,7 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				(SELECT id FROM product_categories WHERE code = $5),
 				(SELECT id FROM brands WHERE code = $6),
 				(SELECT id FROM units_of_measure WHERE code = $7 LIMIT 1),
-				$8, $9, $10, $11, $12, $13, $14, $15, $16
+				$8, $9, $10, $11, $12, $13, $14, $15, $16, $17
 			)
 			ON CONFLICT(organization_id, sku) DO UPDATE SET
 				name = excluded.name,
@@ -729,6 +829,7 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				category_id = excluded.category_id,
 				brand_id = excluded.brand_id,
 				base_uom_id = excluded.base_uom_id,
+				tax_category_id = COALESCE(products.tax_category_id, excluded.tax_category_id),
 				product_type = excluded.product_type,
 				is_active = excluded.is_active,
 				is_sellable = excluded.is_sellable,
@@ -736,7 +837,7 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				cost_price = excluded.cost_price,
 				metadata = excluded.metadata;
 			`
-			if err := execWithSavepoint(ctx, tx, q, payload.OrganizationID, p.SKU, p.Name, p.Description, p.CategoryCode, p.BrandCode, p.BaseUOMCode, p.ProductType, p.IsSerialized, p.IsBatchManaged, p.IsActive, p.IsSellable, p.IsPurchasable, p.TrackInventory, costToApply, metaBytes); err != nil {
+			if err := execWithSavepoint(ctx, tx, q, payload.OrganizationID, p.SKU, p.Name, p.Description, p.CategoryCode, p.BrandCode, p.BaseUOMCode, taxCategoryID, p.ProductType, p.IsSerialized, p.IsBatchManaged, p.IsActive, p.IsSellable, p.IsPurchasable, p.TrackInventory, costToApply, metaBytes); err != nil {
 				failed++
 				errs = append(errs, fmt.Sprintf("product %s error: %v", p.SKU, err))
 			} else {
@@ -754,17 +855,36 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 					})
 				}
 				if p.PrimaryBarcode != "" {
+					// Clear is_primary on any previous barcode of this product when OITM.CodeBars changes
+					_ = execWithSavepoint(ctx, tx, `
+						UPDATE product_barcodes
+						SET is_primary = false,
+						    updated_at = CURRENT_TIMESTAMP
+						WHERE product_id = (SELECT id FROM products WHERE organization_id = $1 AND sku = $2 LIMIT 1)
+						  AND barcode <> $3
+						  AND is_primary = true;
+					`, payload.OrganizationID, p.SKU, p.PrimaryBarcode)
+
 					bq := `
-					INSERT INTO product_barcodes (product_id, barcode, barcode_type, is_primary)
-					SELECT id, $2, 'EAN13', true
+					INSERT INTO product_barcodes (product_id, uom_id, barcode, barcode_type, is_primary)
+					SELECT id, base_uom_id, $2, 'EAN13', true
 					FROM products WHERE organization_id = $1 AND sku = $3
-					ON CONFLICT(barcode) DO UPDATE SET is_primary = true;
+					ON CONFLICT(barcode) DO UPDATE SET
+						product_id = excluded.product_id,
+						uom_id     = COALESCE(excluded.uom_id, product_barcodes.uom_id),
+						is_primary = true,
+						updated_at = CURRENT_TIMESTAMP;
 					`
 					_ = execWithSavepoint(ctx, tx, bq, payload.OrganizationID, p.PrimaryBarcode, p.SKU)
 				}
 
-				// Insert product UOM conversions
+				// Insert product UOM conversions and track active from_uom codes so stale SAP-managed
+				// conversions (e.g. when an item leaves a UoM group) can be pruned safely.
+				activeFromUOMCodes := make([]string, 0, len(p.UOMConversions))
 				for _, conv := range p.UOMConversions {
+					if strings.TrimSpace(conv.FromUOMCode) != "" {
+						activeFromUOMCodes = append(activeFromUOMCodes, strings.TrimSpace(conv.FromUOMCode))
+					}
 					convMeta, _ := json.Marshal(conv.Metadata)
 					_ = execWithSavepoint(ctx, tx, `
 						INSERT INTO units_of_measure (code, name, uom_type, decimal_places, is_active)
@@ -796,18 +916,93 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 					`
 					_ = execWithSavepoint(ctx, tx, cq, payload.OrganizationID, p.SKU, conv.FromUOMCode, conv.ConversionFactor, conv.IsDefault, convMeta, conv.ToUOMCode)
 				}
+
+				// Prune stale SAP-managed conversions and orphaned derived prices (preserving manual Nembus rows)
+				_ = execWithSavepoint(ctx, tx, `
+					DELETE FROM product_uom_conversions puc
+					USING products p, units_of_measure fu
+					WHERE puc.product_id = p.id
+					  AND fu.id = puc.from_uom_id
+					  AND p.organization_id = $1
+					  AND p.sku = $2
+					  AND COALESCE(puc.metadata->>'source', '') IN ('sap_ugp1', 'sap_sales_uom', 'sap_purchase_uom')
+					  AND (puc.to_uom_id IS DISTINCT FROM p.base_uom_id OR NOT (fu.code = ANY($3)));
+				`, payload.OrganizationID, p.SKU, activeFromUOMCodes)
+
+				_ = execWithSavepoint(ctx, tx, `
+					DELETE FROM product_prices pp
+					USING products p
+					WHERE pp.product_id = p.id
+					  AND p.organization_id = $1
+					  AND p.sku = $2
+					  AND COALESCE(pp.metadata->>'source', '') = 'derived_from_uom_conversion'
+					  AND pp.uom_id IS DISTINCT FROM p.base_uom_id
+					  AND NOT EXISTS (
+						SELECT 1 FROM product_uom_conversions puc
+						WHERE puc.product_id = p.id
+						  AND puc.from_uom_id = pp.uom_id
+						  AND puc.to_uom_id = p.base_uom_id
+					  );
+				`, payload.OrganizationID, p.SKU)
+			}
+		}
+		// Refresh derived UoM prices for synced products so newly added/updated conversions
+		// immediately produce pack prices without waiting for a separate price list run.
+		if staged > 0 {
+			syncedSKUs := make([]string, 0, len(payload.Products))
+			for _, p := range payload.Products {
+				if strings.TrimSpace(p.SKU) != "" {
+					syncedSKUs = append(syncedSKUs, p.SKU)
+				}
+			}
+			if len(syncedSKUs) > 0 {
+				if _, dErr := deriveMissingUoMProductPricesTx(ctx, tx, payload.OrganizationID, syncedSKUs); dErr != nil {
+					errs = append(errs, fmt.Sprintf("derive products uom prices warning: %v", dErr))
+				}
 			}
 		}
 
 	case contracts.DomainBarcodes:
 		for _, b := range payload.Barcodes {
+			uomCode := strings.TrimSpace(b.UOMCode)
+			if uomCode != "" {
+				_ = execWithSavepoint(ctx, tx, `
+					INSERT INTO units_of_measure (code, name, uom_type, decimal_places, is_active)
+					VALUES ($1, $1, 'unit', 2, true)
+					ON CONFLICT(code) DO NOTHING;
+				`, uomCode)
+			}
+			if b.IsPrimary {
+				_ = execWithSavepoint(ctx, tx, `
+					UPDATE product_barcodes
+					SET is_primary = false,
+					    updated_at = CURRENT_TIMESTAMP
+					WHERE product_id = (SELECT id FROM products WHERE organization_id = $1 AND sku = $2 LIMIT 1)
+					  AND barcode <> $3
+					  AND is_primary = true;
+				`, payload.OrganizationID, b.ProductSKU, b.Barcode)
+			}
+			metaBytes, _ := json.Marshal(b.Metadata)
+			if len(metaBytes) == 0 || string(metaBytes) == "null" {
+				metaBytes = []byte("{}")
+			}
 			bq := `
-			INSERT INTO product_barcodes (product_id, barcode, barcode_type, is_primary)
-			SELECT id, $2, $3, $4
-			FROM products WHERE organization_id = $1 AND sku = $5
-			ON CONFLICT(barcode) DO UPDATE SET is_primary = excluded.is_primary;
+			INSERT INTO product_barcodes (product_id, uom_id, barcode, barcode_type, is_primary, metadata)
+			SELECT
+				p.id,
+				COALESCE((SELECT id FROM units_of_measure WHERE code = NULLIF($6, '') LIMIT 1), p.base_uom_id),
+				$2, $3, $4, $7
+			FROM products p
+			WHERE p.organization_id = $1 AND p.sku = $5
+			ON CONFLICT(barcode) DO UPDATE SET
+				product_id   = excluded.product_id,
+				uom_id       = COALESCE(excluded.uom_id, product_barcodes.uom_id),
+				barcode_type = COALESCE(NULLIF(excluded.barcode_type, ''), product_barcodes.barcode_type),
+				is_primary   = excluded.is_primary,
+				metadata     = COALESCE(product_barcodes.metadata, '{}'::jsonb) || excluded.metadata,
+				updated_at   = CURRENT_TIMESTAMP;
 			`
-			tag, err := execWithSavepointRows(ctx, tx, bq, payload.OrganizationID, b.Barcode, b.BarcodeType, b.IsPrimary, b.ProductSKU)
+			tag, err := execWithSavepointRows(ctx, tx, bq, payload.OrganizationID, b.Barcode, b.BarcodeType, b.IsPrimary, b.ProductSKU, uomCode, metaBytes)
 			if err != nil {
 				failed++
 				errs = append(errs, fmt.Sprintf("barcode %s error: %v", b.Barcode, err))
@@ -829,38 +1024,59 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 			requiresApproval, requiredPerm, catalogRules = loadCatalogPricePolicy(ctx, tx, payload.OrganizationID)
 		}
 
+		defaultPriceListCode := ""
 		for _, pl := range payload.PriceLists {
+			if pl.IsDefault {
+				defaultPriceListCode = pl.Code
+			}
 			metaBytes, _ := json.Marshal(pl.Metadata)
 			q := `
-			INSERT INTO price_lists (name, code, currency_code, is_active, metadata)
-			VALUES ($1, $2, $3, $4, $5)
+			INSERT INTO price_lists (name, code, currency_code, is_default, is_active, metadata)
+			VALUES ($1, $2, $3, $4, $5, $6)
 			ON CONFLICT(code) DO UPDATE SET
 				name = excluded.name,
 				currency_code = excluded.currency_code,
+				is_default = CASE WHEN excluded.is_default THEN true ELSE price_lists.is_default END,
 				is_active = excluded.is_active,
-				metadata = excluded.metadata;
+				metadata = COALESCE(price_lists.metadata, '{}'::jsonb) || excluded.metadata;
 			`
-			if err := execWithSavepoint(ctx, tx, q, pl.Name, pl.Code, pl.CurrencyCode, pl.IsActive, metaBytes); err != nil {
+			if err := execWithSavepoint(ctx, tx, q, pl.Name, pl.Code, pl.CurrencyCode, pl.IsDefault, pl.IsActive, metaBytes); err != nil {
 				failed++
 				errs = append(errs, fmt.Sprintf("price_list %s error: %v", pl.Code, err))
 			} else {
 				staged++
 			}
 		}
+		if defaultPriceListCode != "" {
+			_ = execWithSavepoint(ctx, tx, `
+				UPDATE price_lists
+				SET is_default = (code = $1),
+				    updated_at = CURRENT_TIMESTAMP
+				WHERE is_default = true OR code = $1;
+			`, defaultPriceListCode)
+		}
 
+		touchedSKUs := make(map[string]struct{})
 		for _, item := range payload.PriceItems {
 			metaBytes, _ := json.Marshal(item.Metadata)
+			if len(metaBytes) == 0 || string(metaBytes) == "null" {
+				metaBytes = []byte("{}")
+			}
+			uomCode := strings.TrimSpace(item.UOMCode)
+			isExplicitITM9Zero := item.Price <= 0 && item.Metadata != nil && fmt.Sprintf("%v", item.Metadata["source"]) == "sap_itm9"
+			rowIsActive := !isExplicitITM9Zero
 
-			if enforcePriceGovernance && requiresApproval {
+			if enforcePriceGovernance && requiresApproval && !isExplicitITM9Zero {
 				if item.Price <= 0 {
 					skipped++
 					continue
 				}
 				var productID int32
 				var currentCost float64
+				var baseUoMID *int32
 				_ = queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error {
-					return r.Scan(&productID, &currentCost)
-				}, `SELECT id, COALESCE(cost_price, 0) FROM products WHERE organization_id = $1 AND sku = $2 LIMIT 1`, payload.OrganizationID, item.ProductSKU)
+					return r.Scan(&productID, &currentCost, &baseUoMID)
+				}, `SELECT id, COALESCE(cost_price, 0), base_uom_id FROM products WHERE organization_id = $1 AND sku = $2 LIMIT 1`, payload.OrganizationID, item.ProductSKU)
 
 				var priceListID int32
 				_ = queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error {
@@ -873,13 +1089,16 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				}
 
 				var uomID *int32
-				if strings.TrimSpace(item.UOMCode) != "" {
+				if uomCode != "" {
 					var uid int32
 					if err := queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error {
 						return r.Scan(&uid)
-					}, `SELECT id FROM units_of_measure WHERE code = $1 LIMIT 1`, item.UOMCode); err == nil && uid > 0 {
+					}, `SELECT id FROM units_of_measure WHERE code = $1 LIMIT 1`, uomCode); err == nil && uid > 0 {
 						uomID = &uid
 					}
+				}
+				if uomID == nil {
+					uomID = baseUoMID
 				}
 
 				var oldPrice float64
@@ -927,29 +1146,97 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				}
 			}
 
-			_ = execWithSavepoint(ctx, tx, `
-				DELETE FROM product_prices 
-				WHERE product_id = (SELECT id FROM products WHERE organization_id = $1 AND sku = $2)
-				  AND price_list_id = (SELECT id FROM price_lists WHERE code = $3)
-				  AND (uom_id IS NOT DISTINCT FROM (SELECT id FROM units_of_measure WHERE code = $4 LIMIT 1));
-			`, payload.OrganizationID, item.ProductSKU, item.PriceListCode, item.UOMCode)
-
+			// Atomic upsert on product_prices to preserve row IDs and avoid
+			// DELETE+INSERT churn that causes uq_product_prices_natural_key (23505)
+			// collisions during POS change-log pull.
+			// Resolve UomEntry=-1 / empty UOMCode to the product's base_uom_id so uom_id is never NULL.
+			// Explicit ITM9 Price=0 overrides are persisted as is_active=false (source='sap_itm9')
+			// so UoM derivation never resurrects a price cleared in SAP.
 			q := `
 			INSERT INTO product_prices (product_id, price_list_id, uom_id, price, is_active, metadata)
-			SELECT p.id, pl.id, (SELECT id FROM units_of_measure WHERE code = $6 LIMIT 1), $3, true, $4
+			SELECT
+				p.id,
+				pl.id,
+				COALESCE((SELECT id FROM units_of_measure WHERE code = NULLIF($6, '') LIMIT 1), p.base_uom_id),
+				$3, $7, $4
 			FROM products p
 			CROSS JOIN price_lists pl
 			WHERE p.organization_id = $1 AND p.sku = $2 AND pl.code = $5
-			LIMIT 1;
+			LIMIT 1
+			ON CONFLICT ON CONSTRAINT uq_product_prices_natural_key DO UPDATE SET
+				price      = excluded.price,
+				is_active  = excluded.is_active,
+				metadata   = COALESCE(product_prices.metadata, '{}'::jsonb) || excluded.metadata,
+				updated_at = CURRENT_TIMESTAMP;
 			`
-			tag, err := execWithSavepointRows(ctx, tx, q, payload.OrganizationID, item.ProductSKU, item.Price, metaBytes, item.PriceListCode, item.UOMCode)
+			tag, err := execWithSavepointRows(ctx, tx, q, payload.OrganizationID, item.ProductSKU, item.Price, metaBytes, item.PriceListCode, uomCode, rowIsActive)
 			if err != nil {
-				failed++
-				errs = append(errs, fmt.Sprintf("price_item %s@%s error: %v", item.ProductSKU, item.PriceListCode, err))
+				// Fallback for databases where uq_product_prices_natural_key is not yet applied:
+				// update existing row in-place first, only inserting when absent.
+				updTag, updErr := execWithSavepointRows(ctx, tx, `
+					UPDATE product_prices
+					SET price = $3,
+					    is_active = $7,
+					    metadata = COALESCE(metadata, '{}'::jsonb) || $4,
+					    updated_at = CURRENT_TIMESTAMP
+					WHERE product_id = (SELECT id FROM products WHERE organization_id = $1 AND sku = $2 LIMIT 1)
+					  AND price_list_id = (SELECT id FROM price_lists WHERE code = $5 LIMIT 1)
+					  AND product_variant_id IS NULL
+					  AND (uom_id IS NOT DISTINCT FROM COALESCE(
+					        (SELECT id FROM units_of_measure WHERE code = NULLIF($6, '') LIMIT 1),
+					        (SELECT base_uom_id FROM products WHERE organization_id = $1 AND sku = $2 LIMIT 1)
+					      ))
+					  AND min_quantity IS NOT DISTINCT FROM 1;
+				`, payload.OrganizationID, item.ProductSKU, item.Price, metaBytes, item.PriceListCode, uomCode, rowIsActive)
+				if updErr == nil && updTag.RowsAffected() > 0 {
+					staged++
+					touchedSKUs[item.ProductSKU] = struct{}{}
+					continue
+				}
+				insTag, insErr := execWithSavepointRows(ctx, tx, `
+					INSERT INTO product_prices (product_id, price_list_id, uom_id, price, is_active, metadata)
+					SELECT
+						p.id,
+						pl.id,
+						COALESCE((SELECT id FROM units_of_measure WHERE code = NULLIF($6, '') LIMIT 1), p.base_uom_id),
+						$3, $7, $4
+					FROM products p
+					CROSS JOIN price_lists pl
+					WHERE p.organization_id = $1 AND p.sku = $2 AND pl.code = $5
+					LIMIT 1;
+				`, payload.OrganizationID, item.ProductSKU, item.Price, metaBytes, item.PriceListCode, uomCode, rowIsActive)
+				if insErr != nil {
+					failed++
+					errs = append(errs, fmt.Sprintf("price_item %s@%s error: %v", item.ProductSKU, item.PriceListCode, insErr))
+				} else if insTag.RowsAffected() == 0 {
+					skipped++
+				} else {
+					staged++
+					touchedSKUs[item.ProductSKU] = struct{}{}
+				}
 			} else if tag.RowsAffected() == 0 {
 				skipped++
 			} else {
 				staged++
+				touchedSKUs[item.ProductSKU] = struct{}{}
+			}
+		}
+
+		// Auto-derive UoM-relative product_prices (base_price * conversion_factor) for product UoMs
+		// that do not have an explicit SAP ITM9 override.
+		if !enforcePriceGovernance && payload.IsLastBatch {
+			if derived, dErr := deriveMissingUoMProductPricesTx(ctx, tx, payload.OrganizationID, nil); dErr != nil {
+				errs = append(errs, fmt.Sprintf("derive uom product prices warning: %v", dErr))
+			} else if derived > 0 {
+				log.Printf("[SAPMigration] org=%d derived %d UoM-relative product_prices rows from product_uom_conversions", payload.OrganizationID, derived)
+			}
+		} else if enforcePriceGovernance && len(touchedSKUs) > 0 {
+			skuSlice := make([]string, 0, len(touchedSKUs))
+			for sku := range touchedSKUs {
+				skuSlice = append(skuSlice, sku)
+			}
+			if _, dErr := deriveMissingUoMProductPricesTx(ctx, tx, payload.OrganizationID, skuSlice); dErr != nil {
+				errs = append(errs, fmt.Sprintf("derive downstream uom product prices warning: %v", dErr))
 			}
 		}
 
@@ -968,6 +1255,19 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				errs = append(errs, fmt.Sprintf("stock %s@%s: product or store not found", inv.ProductSKU, inv.StoreCode))
 				continue
 			}
+
+			// Resolve primary SAP bin location (OIBQ/OBIN) to storage_locations.id (Option A).
+			var storageLocationID *int64
+			binCode := strings.TrimSpace(inv.StorageLocationCode)
+			if binCode != "" {
+				_ = queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error { return r.Scan(&storageLocationID) },
+					`SELECT id FROM storage_locations WHERE store_id = $1 AND code = $2 LIMIT 1`, *storeID, binCode)
+			}
+			if storageLocationID == nil && inv.BinAbsEntry != nil && *inv.BinAbsEntry > 0 {
+				_ = queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error { return r.Scan(&storageLocationID) },
+					`SELECT id FROM storage_locations WHERE store_id = $1 AND (metadata->>'sap_abs_entry')::bigint = $2 LIMIT 1`, *storeID, *inv.BinAbsEntry)
+			}
+
 			prevStaged := staged
 			if inventoryConflictOK {
 				// A24: the conflict target must match the real arbiter index
@@ -977,11 +1277,12 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				// fails inference with 42P10 on every row.
 				q := `
 				INSERT INTO inventory_stock (
-					product_id, store_id, quantity_on_hand, quantity_allocated,
+					product_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated,
 					quantity_available, quantity_on_order, reorder_level, max_stock_level, metadata
 				)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 				ON CONFLICT (product_id, COALESCE(product_variant_id, -1), store_id) DO UPDATE SET
+					storage_location_id = COALESCE(excluded.storage_location_id, inventory_stock.storage_location_id),
 					quantity_on_hand    = excluded.quantity_on_hand,
 					quantity_allocated  = excluded.quantity_allocated,
 					quantity_available  = excluded.quantity_available,
@@ -990,7 +1291,7 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 					max_stock_level     = excluded.max_stock_level,
 					metadata            = COALESCE(inventory_stock.metadata, '{}'::jsonb) || excluded.metadata;
 				`
-				if err := execWithSavepoint(ctx, tx, q, *productID, *storeID, inv.QuantityOnHand, inv.QuantityAllocated, inv.QuantityAvailable, inv.QuantityOnOrder, inv.ReorderLevel, inv.MaxStockLevel, metaBytes); err != nil {
+				if err := execWithSavepoint(ctx, tx, q, *productID, *storeID, storageLocationID, inv.QuantityOnHand, inv.QuantityAllocated, inv.QuantityAvailable, inv.QuantityOnOrder, inv.ReorderLevel, inv.MaxStockLevel, metaBytes); err != nil {
 					failed++
 					errs = append(errs, fmt.Sprintf("stock %s@%s error: %v", inv.ProductSKU, inv.StoreCode, err))
 				} else {
@@ -1002,11 +1303,12 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				// Migration rows never carry a product_variant_id.
 				tag, err := execWithSavepointRows(ctx, tx, `
 				UPDATE inventory_stock SET
-					quantity_on_hand = $3, quantity_allocated = $4, quantity_available = $5,
-					quantity_on_order = $6, reorder_level = $7, max_stock_level = $8,
-					metadata = COALESCE(metadata, '{}'::jsonb) || $9
+					storage_location_id = COALESCE($3, storage_location_id),
+					quantity_on_hand = $4, quantity_allocated = $5, quantity_available = $6,
+					quantity_on_order = $7, reorder_level = $8, max_stock_level = $9,
+					metadata = COALESCE(metadata, '{}'::jsonb) || $10
 				WHERE product_id = $1 AND store_id = $2 AND product_variant_id IS NULL;
-				`, *productID, *storeID, inv.QuantityOnHand, inv.QuantityAllocated, inv.QuantityAvailable, inv.QuantityOnOrder, inv.ReorderLevel, inv.MaxStockLevel, metaBytes)
+				`, *productID, *storeID, storageLocationID, inv.QuantityOnHand, inv.QuantityAllocated, inv.QuantityAvailable, inv.QuantityOnOrder, inv.ReorderLevel, inv.MaxStockLevel, metaBytes)
 				if err != nil {
 					failed++
 					errs = append(errs, fmt.Sprintf("stock %s@%s error: %v", inv.ProductSKU, inv.StoreCode, err))
@@ -1014,11 +1316,11 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 					staged++
 				} else if _, ierr := execWithSavepointRows(ctx, tx, `
 				INSERT INTO inventory_stock (
-					product_id, store_id, quantity_on_hand, quantity_allocated,
+					product_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated,
 					quantity_available, quantity_on_order, reorder_level, max_stock_level, metadata
 				)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
-				`, *productID, *storeID, inv.QuantityOnHand, inv.QuantityAllocated, inv.QuantityAvailable, inv.QuantityOnOrder, inv.ReorderLevel, inv.MaxStockLevel, metaBytes); ierr != nil {
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
+				`, *productID, *storeID, storageLocationID, inv.QuantityOnHand, inv.QuantityAllocated, inv.QuantityAvailable, inv.QuantityOnOrder, inv.ReorderLevel, inv.MaxStockLevel, metaBytes); ierr != nil {
 					failed++
 					errs = append(errs, fmt.Sprintf("stock %s@%s error: %v", inv.ProductSKU, inv.StoreCode, ierr))
 				} else {
@@ -1316,7 +1618,7 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 	case contracts.DomainStockMovements:
 		productCache := make(map[string]*int64)
 		storeCache := make(map[string]*int64)
-		refIDCache := make(map[string]*int64)
+		refIDCache := make(map[string]*string)
 		invIDCache := make(map[string]string)
 
 		for idx, sm := range payload.StockMovements {
@@ -1363,7 +1665,7 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 
 			// A27: resolve reference_id by document type so the movement ledger
 			// (vw_stock_movement_ledger) is not left with dangling references.
-			var referenceID *int64
+			var referenceID *string
 			if sm.ReferenceNumber != "" {
 				cacheKey := sm.ReferenceType + ":" + sm.ReferenceNumber
 				switch sm.ReferenceType {
@@ -1372,7 +1674,7 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 					referenceID, rCached = refIDCache[cacheKey]
 					if !rCached {
 						_ = queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error { return r.Scan(&referenceID) }, `
-							SELECT id FROM goods_receipt_notes 
+							SELECT id::text FROM goods_receipt_notes 
 							WHERE organization_id = $1 
 							  AND (metadata->>'sap_doc_num' = $2 OR metadata->>'sap_doc_entry' = $2 OR grn_number = 'GRN-' || $2 OR grn_number = $2)
 							LIMIT 1`, payload.OrganizationID, sm.ReferenceNumber)
@@ -1383,13 +1685,13 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 					referenceID, rCached = refIDCache[cacheKey]
 					if !rCached {
 						err := queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error { return r.Scan(&referenceID) }, `
-							SELECT id FROM goods_receipt_notes 
+							SELECT id::text FROM goods_receipt_notes 
 							WHERE organization_id = $1 
 							  AND (metadata->>'sap_doc_num' = $2 OR metadata->>'sap_doc_entry' = $2)
 							LIMIT 1`, payload.OrganizationID, sm.ReferenceNumber)
 						if err != nil || referenceID == nil {
 							_ = queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error { return r.Scan(&referenceID) }, `
-								SELECT id FROM purchase_orders 
+								SELECT id::text FROM purchase_orders 
 								WHERE organization_id = $1 
 								  AND (metadata->>'sap_doc_num' = $2 OR metadata->>'sap_doc_entry' = $2 OR po_number = 'PO-' || $2)
 								LIMIT 1`, payload.OrganizationID, sm.ReferenceNumber)
@@ -1401,7 +1703,7 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 					referenceID, rCached = refIDCache[cacheKey]
 					if !rCached {
 						_ = queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error { return r.Scan(&referenceID) }, `
-							SELECT sr.id FROM sales_returns sr
+							SELECT sr.id::text FROM sales_returns sr
 							JOIN stores s ON s.id = sr.store_id
 							WHERE s.organization_id = $1 
 							  AND (sr.metadata->>'sap_doc_num' = $2 OR sr.metadata->>'sap_doc_entry' = $2 OR sr.return_number = 'RET-SAP-' || $2 OR sr.return_number = 'CN-SAP-' || $2 OR sr.return_number = $2)
@@ -1413,7 +1715,7 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 					referenceID, rCached = refIDCache[cacheKey]
 					if !rCached {
 						_ = queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error { return r.Scan(&referenceID) }, `
-							SELECT id FROM transfer_requests 
+							SELECT id::text FROM transfer_requests 
 							WHERE organization_id = $1 
 							  AND (metadata->>'sap_doc_num' = $2 OR metadata->>'sap_doc_entry' = $2 OR transfer_number = 'TR-SAP-' || $2 OR transfer_number = $2)
 							LIMIT 1`, payload.OrganizationID, sm.ReferenceNumber)
@@ -2044,4 +2346,172 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 		RecordsSkipped: skipped,
 		Errors:         errs,
 	}, nil
+}
+
+func isZeroOrExemptSAPVatGroup(vatGroup string) bool {
+	code := strings.ToUpper(strings.TrimSpace(vatGroup))
+	switch code {
+	case "O0", "S0", "X0", "OUT0", "ZERO", "EXEMPT", "E", "EX":
+		return true
+	default:
+		return false
+	}
+}
+
+func resolveProductTaxCategoryID(ctx context.Context, tx pgx.Tx, sapVatGroup string) *int32 {
+	var id int32
+	if sapVatGroup = strings.TrimSpace(sapVatGroup); sapVatGroup != "" {
+		if err := queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error {
+			return r.Scan(&id)
+		}, `SELECT id FROM tax_categories WHERE is_active = true AND (LOWER(code) = LOWER($1) OR LOWER(COALESCE(metadata->>'sap_vat_group', '')) = LOWER($1)) ORDER BY id ASC LIMIT 1`, sapVatGroup); err == nil && id > 0 {
+			return &id
+		}
+	}
+	if isZeroOrExemptSAPVatGroup(sapVatGroup) {
+		if err := queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error {
+			return r.Scan(&id)
+		}, `SELECT id FROM tax_categories WHERE is_active = true AND tax_rate = 0 ORDER BY id ASC LIMIT 1`); err == nil && id > 0 {
+			return &id
+		}
+		return nil
+	}
+	if err := queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error {
+		return r.Scan(&id)
+	}, `SELECT id FROM tax_categories WHERE is_active = true AND tax_rate > 0 ORDER BY (tax_rate = 15.00) DESC, id ASC LIMIT 1`); err == nil && id > 0 {
+		return &id
+	}
+	return nil
+}
+
+// deriveMissingUoMProductPricesTx automatically generates (or refreshes) product_prices
+// rows for product UoMs in product_uom_conversions that do not have an explicit SAP ITM9
+// or manually managed price, using ROUND(base_price * conversion_factor, 2).
+// If skus is non-empty, derivation is scoped to those product SKUs.
+func deriveMissingUoMProductPricesTx(ctx context.Context, tx pgx.Tx, orgID int, skus []string) (int64, error) {
+	skuFilter := ""
+	args := []interface{}{orgID}
+	if len(skus) > 0 {
+		skuFilter = " AND p.sku = ANY($2)"
+		args = append(args, skus)
+	}
+
+	q := fmt.Sprintf(`
+		INSERT INTO product_prices (product_id, price_list_id, uom_id, price, is_active, metadata)
+		SELECT
+			base_pp.product_id,
+			base_pp.price_list_id,
+			puc.from_uom_id,
+			ROUND(base_pp.price * puc.conversion_factor, 2),
+			true,
+			jsonb_build_object(
+				'source', 'derived_from_uom_conversion',
+				'base_price', base_pp.price,
+				'conversion_factor', puc.conversion_factor
+			)
+		FROM product_prices base_pp
+		JOIN products p ON p.id = base_pp.product_id
+		JOIN product_uom_conversions puc
+		  ON puc.product_id = p.id
+		 AND puc.to_uom_id = p.base_uom_id
+		 AND puc.from_uom_id <> p.base_uom_id
+		WHERE p.organization_id = $1
+		  AND base_pp.product_variant_id IS NULL
+		  AND base_pp.uom_id = p.base_uom_id
+		  AND base_pp.min_quantity IS NOT DISTINCT FROM 1
+		  AND base_pp.is_active = true
+		  AND base_pp.price > 0
+		  AND puc.conversion_factor > 0
+		  %s
+		ON CONFLICT ON CONSTRAINT uq_product_prices_natural_key DO UPDATE SET
+			price      = excluded.price,
+			is_active  = true,
+			metadata   = COALESCE(product_prices.metadata, '{}'::jsonb) || excluded.metadata,
+			updated_at = CURRENT_TIMESTAMP
+		WHERE COALESCE(product_prices.metadata->>'source', '') = 'derived_from_uom_conversion';
+	`, skuFilter)
+
+	tag, err := execWithSavepointRows(ctx, tx, q, args...)
+	if err == nil {
+		return tag.RowsAffected(), nil
+	}
+
+	// Fallback for databases without uq_product_prices_natural_key: update existing derived rows,
+	// then insert missing derived rows.
+	updQ := fmt.Sprintf(`
+		UPDATE product_prices pp
+		SET price = ROUND(base_pp.price * puc.conversion_factor, 2),
+		    is_active = true,
+		    metadata = COALESCE(pp.metadata, '{}'::jsonb) || jsonb_build_object(
+		        'source', 'derived_from_uom_conversion',
+		        'base_price', base_pp.price,
+		        'conversion_factor', puc.conversion_factor
+		    ),
+		    updated_at = CURRENT_TIMESTAMP
+		FROM product_prices base_pp
+		JOIN products p ON p.id = base_pp.product_id
+		JOIN product_uom_conversions puc
+		  ON puc.product_id = p.id
+		 AND puc.to_uom_id = p.base_uom_id
+		 AND puc.from_uom_id <> p.base_uom_id
+		WHERE p.organization_id = $1
+		  AND base_pp.product_variant_id IS NULL
+		  AND base_pp.uom_id = p.base_uom_id
+		  AND base_pp.min_quantity IS NOT DISTINCT FROM 1
+		  AND base_pp.is_active = true
+		  AND base_pp.price > 0
+		  AND puc.conversion_factor > 0
+		  AND pp.product_id = base_pp.product_id
+		  AND pp.price_list_id = base_pp.price_list_id
+		  AND pp.product_variant_id IS NULL
+		  AND pp.uom_id = puc.from_uom_id
+		  AND pp.min_quantity IS NOT DISTINCT FROM 1
+		  AND COALESCE(pp.metadata->>'source', '') = 'derived_from_uom_conversion'
+		  %s;
+	`, skuFilter)
+	updTag, updErr := execWithSavepointRows(ctx, tx, updQ, args...)
+	if updErr != nil {
+		return 0, updErr
+	}
+
+	insQ := fmt.Sprintf(`
+		INSERT INTO product_prices (product_id, price_list_id, uom_id, price, is_active, metadata)
+		SELECT
+			base_pp.product_id,
+			base_pp.price_list_id,
+			puc.from_uom_id,
+			ROUND(base_pp.price * puc.conversion_factor, 2),
+			true,
+			jsonb_build_object(
+				'source', 'derived_from_uom_conversion',
+				'base_price', base_pp.price,
+				'conversion_factor', puc.conversion_factor
+			)
+		FROM product_prices base_pp
+		JOIN products p ON p.id = base_pp.product_id
+		JOIN product_uom_conversions puc
+		  ON puc.product_id = p.id
+		 AND puc.to_uom_id = p.base_uom_id
+		 AND puc.from_uom_id <> p.base_uom_id
+		WHERE p.organization_id = $1
+		  AND base_pp.product_variant_id IS NULL
+		  AND base_pp.uom_id = p.base_uom_id
+		  AND base_pp.min_quantity IS NOT DISTINCT FROM 1
+		  AND base_pp.is_active = true
+		  AND base_pp.price > 0
+		  AND puc.conversion_factor > 0
+		  %s
+		  AND NOT EXISTS (
+		      SELECT 1 FROM product_prices existing
+		      WHERE existing.product_id = base_pp.product_id
+		        AND existing.price_list_id = base_pp.price_list_id
+		        AND existing.product_variant_id IS NULL
+		        AND existing.uom_id = puc.from_uom_id
+		        AND existing.min_quantity IS NOT DISTINCT FROM 1
+		  );
+	`, skuFilter)
+	insTag, insErr := execWithSavepointRows(ctx, tx, insQ, args...)
+	if insErr != nil {
+		return updTag.RowsAffected(), insErr
+	}
+	return updTag.RowsAffected() + insTag.RowsAffected(), nil
 }
