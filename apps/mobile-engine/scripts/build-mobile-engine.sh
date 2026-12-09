@@ -40,6 +40,10 @@ if [[ -n "${OTEL_ENDPOINT}" ]]; then
 fi
 if [[ -n "${OTEL_INGEST_TOKEN}" ]]; then
     LDFLAGS="${LDFLAGS} -X ${PKG_PATH}.otelToken=${OTEL_INGEST_TOKEN}"
+elif [[ -n "${OTEL_ENDPOINT}" && "${OTEL_ENDPOINT}" == https://* ]]; then
+    echo "[mobile-engine] WARNING: OTEL_ENDPOINT=${OTEL_ENDPOINT} is set, but OTEL_INGEST_TOKEN is empty!" >&2
+    echo "[mobile-engine] WARNING: Telemetry exports will be rejected with HTTP 401 and will NOT appear in Grafana." >&2
+    echo "[mobile-engine] WARNING: Export OTEL_INGEST_TOKEN=<token> before building, or set OTEL_ENDPOINT=none to disable." >&2
 fi
 
 require_cmd() {

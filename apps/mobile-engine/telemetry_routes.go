@@ -80,11 +80,8 @@ func resolveMobileTelemetryConfig(dataDir string) telemetry.Config {
 		ver = "dev"
 	}
 
-	spoolDir := ""
-	if dataDir != "" {
-		spoolDir = filepath.Join(dataDir, "otel-spool")
-	}
-
+	// NewDiskSpoolRoundTripper appends "otel-spool" under SpoolDir, so pass
+	// dataDir directly to avoid creating <dataDir>/otel-spool/otel-spool.
 	return telemetry.Config{
 		ServiceName:    mobileServiceName,
 		ServiceVersion: ver,
@@ -92,7 +89,7 @@ func resolveMobileTelemetryConfig(dataDir string) telemetry.Config {
 		InstanceID:     resolveMobileInstanceID(dataDir),
 		OTLPEndpoint:   endpoint,
 		IngestToken:    token,
-		SpoolDir:       spoolDir,
+		SpoolDir:       dataDir,
 		MaxSpoolBytes:  mobileMaxSpoolBytes,
 	}
 }
@@ -114,6 +111,9 @@ func resolveMobileInstanceID(dataDir string) string {
 
 func initMobileTelemetry(dataDir string) func(context.Context) error {
 	cfg := resolveMobileTelemetryConfig(dataDir)
+	if cfg.OTLPEndpoint != "" && cfg.IngestToken == "" && strings.HasPrefix(strings.ToLower(cfg.OTLPEndpoint), "https://") {
+		log.Printf("[MobileTelemetry] Warning: OTLP endpoint %q is configured without OTEL_INGEST_TOKEN; exports to authenticated gateways (e.g. otel.nashrms.com) will fail with HTTP 401", cfg.OTLPEndpoint)
+	}
 	shutdown, err := telemetry.Init(context.Background(), cfg)
 	if err != nil {
 		log.Printf("[MobileTelemetry] Warning: OpenTelemetry init failed: %v", err)
