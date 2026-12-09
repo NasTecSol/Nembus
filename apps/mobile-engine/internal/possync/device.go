@@ -102,8 +102,38 @@ func SaveDeviceIdentity(ctx context.Context, pool *pgxpool.Pool, device DeviceId
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('nembus.local_device_config'))`); err != nil {
 		return err
 	}
-	_, _ = tx.Exec(ctx, `ALTER TABLE IF EXISTS local_device_config ADD COLUMN IF NOT EXISTS sync_token TEXT, ADD COLUMN IF NOT EXISTS terminal_code TEXT`)
-	_, _ = tx.Exec(ctx, `ALTER TABLE IF EXISTS pos_terminals ADD COLUMN IF NOT EXISTS terminal_code TEXT`)
+	if err := saveDeviceIdentityTx(ctx, tx, device); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func ensureColumnTx(ctx context.Context, tx pgx.Tx, table, column, alterSQL string) {
+	var exists bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM information_schema.columns
+			WHERE table_schema = current_schema()
+			  AND table_name = $1
+			  AND column_name = $2
+		)
+	`, table, column).Scan(&exists); err == nil && exists {
+		return
+	}
+	spName := fmt.Sprintf("sp_add_%s_%s", table, column)
+	if _, spErr := tx.Exec(ctx, "SAVEPOINT "+spName); spErr == nil {
+		if _, err := tx.Exec(ctx, alterSQL); err != nil {
+			_, _ = tx.Exec(ctx, "ROLLBACK TO SAVEPOINT "+spName)
+		}
+		_, _ = tx.Exec(ctx, "RELEASE SAVEPOINT "+spName)
+	}
+}
+
+func saveDeviceIdentityTx(ctx context.Context, tx pgx.Tx, device DeviceIdentity) error {
+	ensureColumnTx(ctx, tx, "local_device_config", "sync_token", `ALTER TABLE IF EXISTS local_device_config ADD COLUMN IF NOT EXISTS sync_token TEXT`)
+	ensureColumnTx(ctx, tx, "local_device_config", "terminal_code", `ALTER TABLE IF EXISTS local_device_config ADD COLUMN IF NOT EXISTS terminal_code TEXT`)
+	ensureColumnTx(ctx, tx, "pos_terminals", "terminal_code", `ALTER TABLE IF EXISTS pos_terminals ADD COLUMN IF NOT EXISTS terminal_code TEXT`)
+
 	terminalCode := strings.TrimSpace(device.TerminalCode)
 	if device.TerminalID != nil {
 		var dbTerminalCode string
@@ -119,7 +149,7 @@ func SaveDeviceIdentity(ctx context.Context, pool *pgxpool.Pool, device DeviceId
 		}
 	}
 	var id int32
-	err = tx.QueryRow(ctx, `SELECT id FROM local_device_config ORDER BY id LIMIT 1 FOR UPDATE`).Scan(&id)
+	err := tx.QueryRow(ctx, `SELECT id FROM local_device_config ORDER BY id LIMIT 1 FOR UPDATE`).Scan(&id)
 	if err == pgx.ErrNoRows {
 		_, err = tx.Exec(ctx, `INSERT INTO local_device_config(device_name,store_id,pos_terminal_id,sync_token,terminal_code) VALUES($1,$2,$3,NULLIF($4,''),NULLIF($5,''))`,
 			device.Name, device.StoreID, device.TerminalID, device.SyncToken, terminalCode)
@@ -146,7 +176,7 @@ func SaveDeviceIdentity(ctx context.Context, pool *pgxpool.Pool, device DeviceId
 			_, _ = tx.Exec(ctx, `RELEASE SAVEPOINT sp_seed_changelog_watermark`)
 		}
 	}
-	return tx.Commit(ctx)
+	return nil
 }
 
 // ReadLocalTerminalCode resolves the active terminal_code from local_device_config
@@ -257,4 +287,107 @@ func ReadLocalDeviceCredentials(ctx context.Context, pool *pgxpool.Pool) (storeI
 		deviceID = fmt.Sprintf("store-%d-%s", storeID, cleanName)
 	}
 	return storeID, deviceID, strings.TrimSpace(syncToken), nil
+}
+
+// ValidateStoredDeviceIdentity verifies that the store_id and pos_terminal_id
+// persisted in local_device_config still exist and match in the current database
+// (e.g., after restoring a cloud backup).
+func ValidateStoredDeviceIdentity(ctx context.Context, pool *pgxpool.Pool) (valid bool, reason string, err error) {
+	if pool == nil {
+		return false, "database pool is nil", fmt.Errorf("database pool is nil")
+	}
+	var storeID, terminalID *int32
+	err = pool.QueryRow(ctx, `SELECT store_id, pos_terminal_id FROM local_device_config ORDER BY id LIMIT 1`).Scan(&storeID, &terminalID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, "no store configured", nil
+	}
+	if err != nil {
+		return false, "", err
+	}
+	if storeID == nil || *storeID <= 0 {
+		return false, "no store configured", nil
+	}
+
+	var storeExists int
+	err = pool.QueryRow(ctx, `SELECT 1 FROM stores WHERE id = $1`, *storeID).Scan(&storeExists)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, fmt.Sprintf("store %d does not exist in restored database", *storeID), nil
+	}
+	if err != nil {
+		return false, "", err
+	}
+
+	if terminalID != nil && *terminalID > 0 {
+		var terminalExists int
+		err = pool.QueryRow(ctx, `SELECT 1 FROM pos_terminals WHERE id = $1 AND store_id = $2`, *terminalID, *storeID).Scan(&terminalExists)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, fmt.Sprintf("terminal %d does not belong to store %d", *terminalID, *storeID), nil
+		}
+		if err != nil {
+			return false, "", err
+		}
+	}
+
+	return true, "", nil
+}
+
+// SwitchDeviceStore safely re-binds the local POS device to a different store
+// and terminal after confirming no unsynced or quarantined outbox items remain
+// inside the same advisory-locked transaction.
+func SwitchDeviceStore(ctx context.Context, pool *pgxpool.Pool, newIdentity DeviceIdentity) error {
+	if pool == nil {
+		return fmt.Errorf("database pool is nil")
+	}
+	if newIdentity.StoreID <= 0 {
+		return ErrDeviceConfigIncomplete
+	}
+	if newIdentity.TerminalID == nil || *newIdentity.TerminalID <= 0 {
+		return fmt.Errorf("switching store requires selecting a valid terminal for store %d", newIdentity.StoreID)
+	}
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('nembus.local_device_config'))`); err != nil {
+		return err
+	}
+
+	var hasSyncQueue bool
+	if err := tx.QueryRow(ctx, `SELECT to_regclass('sync_queue') IS NOT NULL`).Scan(&hasSyncQueue); err != nil {
+		return fmt.Errorf("check sync_queue existence: %w", err)
+	}
+	if hasSyncQueue {
+		var pendingCount int64
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM sync_queue WHERE status IN ('pending', 'failed', 'quarantined')`).Scan(&pendingCount); err != nil {
+			return fmt.Errorf("count unsynced outbox items: %w", err)
+		}
+		if pendingCount > 0 {
+			return fmt.Errorf("cannot switch store while %d unsynced or quarantined outbox item(s) remain; sync or resolve them first", pendingCount)
+		}
+	}
+
+	if err := saveDeviceIdentityTx(ctx, tx, newIdentity); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// GetBoundStoreID returns the currently bound store_id from local_device_config,
+// or 0 if no device binding has been saved yet.
+func GetBoundStoreID(ctx context.Context, pool *pgxpool.Pool) (int32, error) {
+	if pool == nil {
+		return 0, nil
+	}
+	var storeID int32
+	err := pool.QueryRow(ctx, `SELECT COALESCE(store_id, 0) FROM local_device_config ORDER BY id LIMIT 1`).Scan(&storeID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return storeID, nil
 }
