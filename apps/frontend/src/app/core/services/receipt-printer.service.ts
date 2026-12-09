@@ -7,7 +7,13 @@ import { NativePrinterService } from './native-printer.service';
 
 export interface PrintPayload {
   org_id?: number;
-  printer?: { mode: string; printer_name: string };
+  printer?: {
+    mode: string;
+    printer_name?: string;
+    serial_port?: string;
+    network_ip?: string;
+    network_port?: string;
+  };
   receipt: any;
 }
 
@@ -70,15 +76,16 @@ export class ReceiptPrinterService {
     }
 
     const url = 'http://localhost:8080/api/print/receipt';
-    
+    const desktopPayload = this.enrichDesktopPayload(payload);
+
     try {
-      console.log('🖨️ Sending print payload to thermal printer:', payload);
-      const response = await firstValueFrom(this.http.post<any>(url, payload));
+      console.log('🖨️ Sending print payload to thermal printer:', desktopPayload);
+      const response = await firstValueFrom(this.http.post<any>(url, desktopPayload));
       this.notifyReceiptPrinted(response);
       return 'success';
     } catch (err: any) {
       console.warn('⚠️ Thermal print request failed:', err);
-      return this.openPrinterErrorModal(payload, this.printErrorMessage(err));
+      return this.openPrinterErrorModal(desktopPayload, this.printErrorMessage(err));
     }
   }
 
@@ -142,8 +149,9 @@ export class ReceiptPrinterService {
     }
 
     const url = 'http://localhost:8080/api/print/receipt';
+    const desktopPayload = this.enrichDesktopPayload(currentState.payload);
     try {
-      const response = await firstValueFrom(this.http.post<any>(url, currentState.payload));
+      const response = await firstValueFrom(this.http.post<any>(url, desktopPayload));
       this.notifyReceiptPrinted(response);
       
       // Close modal and resolve promise with success
@@ -194,5 +202,32 @@ export class ReceiptPrinterService {
       errorMessage: '',
       showPreview: false
     });
+  }
+
+  private enrichDesktopPayload(payload: PrintPayload): PrintPayload {
+    let saved: Record<string, any> = {};
+    try {
+      saved = JSON.parse(localStorage.getItem('printer_settings') ?? '{}') || {};
+    } catch {
+      saved = {};
+    }
+    const rawMode = String(saved['mode'] ?? payload.printer?.mode ?? 'usb').toLowerCase();
+    const mode =
+      rawMode === 'network' || rawMode === 'tcp' || rawMode === 'lan'
+        ? 'network'
+        : rawMode === 'serial'
+          ? 'serial'
+          : 'usb';
+    return {
+      ...payload,
+      printer: {
+        ...payload.printer,
+        mode,
+        printer_name: String(saved['printer_name'] ?? payload.printer?.printer_name ?? 'POS-Receipt'),
+        network_ip: String(saved['network_ip'] ?? saved['ip'] ?? payload.printer?.network_ip ?? ''),
+        network_port: String(saved['network_port'] ?? saved['tcp_port'] ?? payload.printer?.network_port ?? '9100'),
+        serial_port: String(saved['serial_port'] ?? saved['port'] ?? payload.printer?.serial_port ?? 'COM1'),
+      },
+    };
   }
 }
