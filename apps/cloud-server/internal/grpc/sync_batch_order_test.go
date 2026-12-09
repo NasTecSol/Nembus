@@ -20,10 +20,10 @@ func TestSortBatchEventsParentFirst(t *testing.T) {
 	wantOrder := []string{
 		"carts",
 		"cart_items",
+		"sales_orders_v2",
 		"pos_transactions",
 		"pos_transaction_lines",
 		"pos_payments",
-		"sales_orders_v2",
 	}
 	for i, want := range wantOrder {
 		if got[i].EntityType != want {

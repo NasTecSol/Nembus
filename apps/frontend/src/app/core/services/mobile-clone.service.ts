@@ -8,6 +8,7 @@ export interface MobileCloneRequest {
   tenantSlug?: string;
   storeId?: number | string;
   force?: boolean;
+  authToken?: string;
 }
 
 export interface MobileCloneStatusPayload {
@@ -61,10 +62,15 @@ export class MobileCloneService {
     if (request.storeId !== undefined) payload['store_id'] = request.storeId;
     if (request.force !== undefined) payload['force'] = request.force;
 
+    const options = request.authToken?.trim()
+      ? { headers: { Authorization: `Bearer ${request.authToken.trim()}` } }
+      : undefined;
+
     return this.http
       .post<WrappedApiResponse<MobileCloneStatusPayload> | MobileCloneStatusPayload>(
         '/api/mobile/clone',
-        payload
+        payload,
+        options
       )
       .pipe(
         switchMap((raw) => {

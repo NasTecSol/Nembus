@@ -3,7 +3,7 @@ name: Mobile POS CI & Native Sync
 on:
   push:
     branches:
-      - '**'
+      - 'release-mob'
     tags:
       - 'v*'
     paths:
@@ -132,6 +132,11 @@ jobs:
           gomobile init
 
       - name: Build Go Mobile Engine (iOS XCFramework & Android AAR)
+        env:
+          OTEL_ENDPOINT: ${{ secrets.OTEL_ENDPOINT || 'https://otel.nashrms.com' }}
+          OTEL_INGEST_TOKEN: ${{ secrets.OTEL_INGEST_TOKEN }}
+          SERVICE_VERSION: ${{ github.ref_name }}
+          SERVICE_ENV: production
         run: |
           export PATH="$(go env GOPATH)/bin:${PATH}"
           chmod +x apps/mobile-engine/scripts/build-mobile-engine.sh
