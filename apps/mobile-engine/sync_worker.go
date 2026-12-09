@@ -44,6 +44,7 @@ func (e *EngineInstance) registerSyncRoutes(api *gin.RouterGroup) {
 	api.POST("/mobile/sync/now", e.handleSyncNow)
 	api.POST("/mobile/device-config", e.handleSaveDeviceConfig)
 	api.POST("/mobile/device-config/switch-store", e.handleSwitchDeviceStore)
+	api.POST("/mobile/sync/quarantined/discard", e.handleDiscardQuarantinedSyncItems)
 }
 
 func (e *EngineInstance) applyOutboxDDL(ctx context.Context, pool *pgxpool.Pool) {
@@ -154,8 +155,11 @@ func (e *EngineInstance) restoreSavedDeviceConfig(ctx context.Context, pool *pgx
 		if sErr := possync.SaveDeviceIdentity(ctx, pool, identity); sErr != nil {
 			if isConfirmedStaleDeviceBindingErr(sErr) {
 				log.Printf("[MobileSync] Saved device identity invalid (%s) — clearing stale binding; re-bind required", sErr.Error())
-				_, _ = pool.Exec(ctx, `DELETE FROM local_device_config`)
-				e.clearStaleMobileDeviceBindingFile()
+				terminalID := int32(0)
+				if identity.TerminalID != nil {
+					terminalID = *identity.TerminalID
+				}
+				e.clearBindingAndQuarantine(ctx, pool, sErr.Error(), terminalID)
 			} else {
 				log.Printf("[MobileSync] Warning: transient error restoring device identity (preserving %s): %v", mobileDeviceConfigFile, sErr)
 			}
@@ -165,8 +169,7 @@ func (e *EngineInstance) restoreSavedDeviceConfig(ctx context.Context, pool *pgx
 				log.Printf("[MobileSync] Warning: validate restored device identity failed: %v", vErr)
 			} else if !valid {
 				log.Printf("[MobileSync] Saved device identity invalid (%s) — clearing stale binding; re-bind required", reason)
-				_, _ = pool.Exec(ctx, `DELETE FROM local_device_config`)
-				e.clearStaleMobileDeviceBindingFile()
+				e.clearBindingAndQuarantine(ctx, pool, reason, 0)
 			}
 		}
 	}
@@ -194,8 +197,11 @@ func (e *EngineInstance) validateOrClearDeviceBindingAfterRestore(ctx context.Co
 				if sErr := possync.SaveDeviceIdentity(ctx, pool, identity); sErr != nil {
 					if isConfirmedStaleDeviceBindingErr(sErr) {
 						log.Printf("[MobileClone] Saved device identity invalid after restore (%s) — clearing stale binding; re-bind required", sErr.Error())
-						_, _ = pool.Exec(ctx, `DELETE FROM local_device_config`)
-						e.clearStaleMobileDeviceBindingFile()
+						terminalID := int32(0)
+						if identity.TerminalID != nil {
+							terminalID = *identity.TerminalID
+						}
+						e.clearBindingAndQuarantine(ctx, pool, sErr.Error(), terminalID)
 					} else {
 						log.Printf("[MobileClone] Warning: transient error restoring saved device identity (preserving %s): %v", mobileDeviceConfigFile, sErr)
 					}
@@ -211,9 +217,22 @@ func (e *EngineInstance) validateOrClearDeviceBindingAfterRestore(ctx context.Co
 	}
 	if !valid {
 		log.Printf("[MobileClone] Saved device identity invalid after restore (%s) — clearing stale binding; re-bind required", reason)
-		_, _ = pool.Exec(ctx, `DELETE FROM local_device_config`)
-		e.clearStaleMobileDeviceBindingFile()
+		e.clearBindingAndQuarantine(ctx, pool, reason, 0)
 	}
+}
+
+func (e *EngineInstance) clearBindingAndQuarantine(ctx context.Context, pool *pgxpool.Pool, reason string, terminalID int32) {
+	keepStoreID := possync.LookupTerminalHomeStoreID(ctx, pool, terminalID)
+	if keepStoreID <= 0 {
+		keepStoreID = possync.LookupConfiguredTerminalStoreID(ctx, pool)
+	}
+	_, _ = pool.Exec(ctx, `DELETE FROM local_device_config`)
+	if qCount, qErr := possync.QuarantineStaleRestoreOutbox(ctx, pool, reason, keepStoreID); qErr != nil {
+		log.Printf("[MobileSync] Warning: failed to quarantine stale restored outbox rows: %v", qErr)
+	} else if qCount > 0 {
+		log.Printf("[MobileSync] Quarantined %d stale outbox item(s) for stores other than %d", qCount, keepStoreID)
+	}
+	e.clearStaleMobileDeviceBindingFile()
 }
 
 func (e *EngineInstance) clearStaleMobileDeviceBindingFile() {
@@ -339,7 +358,8 @@ func (e *EngineInstance) handleSwitchDeviceStore(c *gin.Context) {
 		return
 	}
 
-	if sErr := possync.SwitchDeviceStore(c.Request.Context(), pool, identity); sErr != nil {
+	opts := possync.ParseSwitchStoreOptions(raw)
+	if sErr := possync.SwitchDeviceStoreWithOptions(c.Request.Context(), pool, identity, opts); sErr != nil {
 		log.Printf("[MobileSync] SwitchDeviceStore failed: %v", sErr)
 		c.JSON(http.StatusConflict, apiResponse{Code: http.StatusConflict, Message: sErr.Error(), Data: nil})
 		return
@@ -365,6 +385,32 @@ func (e *EngineInstance) handleSwitchDeviceStore(c *gin.Context) {
 			"tenant_slug": tenantSlug,
 			"sync_active": e.hasSyncService(),
 		},
+	})
+}
+
+func (e *EngineInstance) handleDiscardQuarantinedSyncItems(c *gin.Context) {
+	e.mu.RLock()
+	svc := e.syncService
+	e.mu.RUnlock()
+	if svc == nil {
+		c.JSON(http.StatusServiceUnavailable, apiResponse{Code: http.StatusServiceUnavailable, Message: "SYNC_SERVICE_NOT_RUNNING", Data: nil})
+		return
+	}
+	var req struct {
+		IDs []int64 `json:"ids"`
+	}
+	if c.Request.Body != nil {
+		_ = json.NewDecoder(io.LimitReader(c.Request.Body, 1<<20)).Decode(&req)
+	}
+	count, err := svc.DiscardQuarantinedItems(c.Request.Context(), req.IDs)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiResponse{Code: http.StatusInternalServerError, Message: err.Error(), Data: nil})
+		return
+	}
+	c.JSON(http.StatusOK, apiResponse{
+		Code:    http.StatusOK,
+		Message: "OK",
+		Data:    gin.H{"discarded": count},
 	})
 }
 

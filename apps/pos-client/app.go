@@ -704,12 +704,16 @@ func (a *App) CloneTenantWithOptions(slug string, force bool) string {
 		} else {
 			saveFailedTransient := false
 			confirmedStaleReason := ""
+			staleTerminalID := int32(0)
 			if boundStoreID == 0 {
 				if raw := a.LoadDeviceConfig(); raw != "" {
 					if identity, pErr := sync.ParseDeviceIdentity(raw); pErr == nil {
 						if sErr := sync.SaveDeviceIdentity(deviceCtx, restoredPool, identity); sErr != nil {
 							if isConfirmedStaleDeviceBindingErr(sErr) {
 								confirmedStaleReason = sErr.Error()
+								if identity.TerminalID != nil {
+									staleTerminalID = *identity.TerminalID
+								}
 							} else {
 								saveFailedTransient = true
 								log.Printf("[CloneTenant] Warning: transient error restoring saved device identity (preserving device_config.json): %v", sErr)
@@ -720,16 +724,14 @@ func (a *App) CloneTenantWithOptions(slug string, force bool) string {
 			}
 			if confirmedStaleReason != "" {
 				log.Printf("[CloneTenant] Saved device identity invalid after restore (%s) — clearing stale binding; re-bind required", confirmedStaleReason)
-				_, _ = restoredPool.Exec(deviceCtx, `DELETE FROM local_device_config`)
-				a.clearStaleDeviceBindingFile()
+				a.clearStaleBindingAndQuarantine(deviceCtx, restoredPool, confirmedStaleReason, staleTerminalID)
 			} else if !saveFailedTransient {
 				valid, reason, vErr := sync.ValidateStoredDeviceIdentity(deviceCtx, restoredPool)
 				if vErr != nil {
 					log.Printf("[CloneTenant] Warning: failed to validate stored device identity: %v", vErr)
 				} else if !valid {
 					log.Printf("[CloneTenant] Saved device identity invalid after restore (%s) — clearing stale binding; re-bind required", reason)
-					_, _ = restoredPool.Exec(deviceCtx, `DELETE FROM local_device_config`)
-					a.clearStaleDeviceBindingFile()
+					a.clearStaleBindingAndQuarantine(deviceCtx, restoredPool, reason, 0)
 				}
 			}
 		}
@@ -739,6 +741,20 @@ func (a *App) CloneTenantWithOptions(slug string, force bool) string {
 	a.StartSyncService(tenant.Slug)
 
 	return "Success"
+}
+
+func (a *App) clearStaleBindingAndQuarantine(ctx context.Context, pool *pgxpool.Pool, reason string, terminalID int32) {
+	keepStoreID := sync.LookupTerminalHomeStoreID(ctx, pool, terminalID)
+	if keepStoreID <= 0 {
+		keepStoreID = sync.LookupConfiguredTerminalStoreID(ctx, pool)
+	}
+	_, _ = pool.Exec(ctx, `DELETE FROM local_device_config`)
+	if qCount, qErr := sync.QuarantineStaleRestoreOutbox(ctx, pool, reason, keepStoreID); qErr != nil {
+		log.Printf("[CloneTenant] Warning: failed to quarantine stale restored outbox rows: %v", qErr)
+	} else if qCount > 0 {
+		log.Printf("[CloneTenant] Quarantined %d stale outbox item(s) for stores other than %d after restore", qCount, keepStoreID)
+	}
+	a.clearStaleDeviceBindingFile()
 }
 
 func isConfirmedStaleDeviceBindingErr(err error) bool {
@@ -954,7 +970,7 @@ func (a *App) CreateInitialOrganization(name, code string) string {
 	uc := usecase.NewOrganizationUseCase()
 	uc.SetRepository(a.masterRepo)
 
-	resp := uc.CreateOrganization(a.ctx, name, code, nil, nil, nil, nil, true)
+	resp := uc.CreateOrganization(a.ctx, name, code, nil, nil, nil, nil, true, nil)
 	if resp.StatusCode != 201 {
 		return fmt.Sprintf("Error: %s", resp.Message)
 	}
@@ -1154,7 +1170,8 @@ func (a *App) SwitchDeviceStore(configJSON string) string {
 		return "Error: cannot resolve active tenant database"
 	}
 
-	if err := sync.SwitchDeviceStore(ctx, pool, identity); err != nil {
+	opts := sync.ParseSwitchStoreOptions(configJSON)
+	if err := sync.SwitchDeviceStoreWithOptions(ctx, pool, identity, opts); err != nil {
 		log.Printf("SwitchDeviceStore: failed: %v", err)
 		return fmt.Sprintf("Error: %v", err)
 	}
@@ -1198,6 +1215,16 @@ func (a *App) RetryQuarantinedSyncItems(ids []int64) (int64, error) {
 		return 0, fmt.Errorf("sync service is not running")
 	}
 	return a.syncService.RetryQuarantinedItems(a.ctx, ids)
+}
+
+// DiscardQuarantinedSyncItems marks the specified quarantined/failed sync_queue
+// IDs (or all when ids is empty) as 'discarded' so unrecoverable items stop
+// blocking store switches while remaining auditable in sync_queue.
+func (a *App) DiscardQuarantinedSyncItems(ids []int64) (int64, error) {
+	if a.syncService == nil {
+		return 0, fmt.Errorf("sync service is not running")
+	}
+	return a.syncService.DiscardQuarantinedItems(a.ctx, ids)
 }
 
 // GetDevToken generates a valid development JWT token for local testing and Postman/Wails calls.

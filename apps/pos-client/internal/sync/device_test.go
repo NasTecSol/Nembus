@@ -261,4 +261,68 @@ func TestValidateStoredDeviceIdentityAndSwitchDeviceStore(t *testing.T) {
 	if valid, reason, err := ValidateStoredDeviceIdentity(ctx, pool); err != nil || valid || !strings.Contains(reason, "store 999 does not exist in restored database") {
 		t.Fatalf("missing store ValidateStoredDeviceIdentity = (%v, %q, %v)", valid, reason, err)
 	}
+
+	// Restore recovery keeps sales for the terminal's real store and quarantines
+	// only the other store, plus correlated children. A pending sale for the
+	// currently bound store still blocks a switch. Store 133 does not.
+	if _, err := pool.Exec(ctx, `
+		ALTER TABLE sync_queue ADD COLUMN IF NOT EXISTS payload jsonb DEFAULT '{}'::jsonb;
+		ALTER TABLE sync_queue ADD COLUMN IF NOT EXISTS correlation_id text;
+		ALTER TABLE sync_queue ADD COLUMN IF NOT EXISTS last_error text;
+		ALTER TABLE sync_queue ADD COLUMN IF NOT EXISTS error_class text;
+		ALTER TABLE sync_queue ADD COLUMN IF NOT EXISTS quarantined_at timestamptz;
+		TRUNCATE sync_queue;
+		INSERT INTO sync_queue(status, payload, correlation_id) VALUES
+			('pending', '{"store_id":133}', 'batch-133'),
+			('pending', '{"transaction_id":"tx-133"}', 'batch-133'),
+			('pending', '{"store_id":1}', 'valid-1'),
+			('pending', '{"store_id":999}', 'bound-999');
+	`); err != nil {
+		t.Fatal(err)
+	}
+	if qCount, err := QuarantineStaleRestoreOutbox(ctx, pool, "no store configured", 0); err != nil || qCount != 0 {
+		t.Fatalf("QuarantineStaleRestoreOutbox(keep=0) = (%d, %v), want (0, nil)", qCount, err)
+	}
+	qCount, err := QuarantineStaleRestoreOutbox(ctx, pool, "terminal 6 does not belong to store 133", 1)
+	if err != nil || qCount != 2 {
+		t.Fatalf("QuarantineStaleRestoreOutbox = (%d, %v), want (2, nil)", qCount, err)
+	}
+	var keptPending int64
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM sync_queue WHERE status = 'pending' AND correlation_id IN ('valid-1', 'bound-999')`).Scan(&keptPending); err != nil || keptPending != 2 {
+		t.Fatalf("valid pending rows after quarantine = (%d, %v), want (2, nil)", keptPending, err)
+	}
+	if err := SwitchDeviceStore(ctx, pool, DeviceIdentity{StoreID: 1, TerminalID: &t7, Name: "Till 1"}); err == nil {
+		t.Fatal("SwitchDeviceStore must still block while the bound store has a pending sale")
+	}
+	if _, err := pool.Exec(ctx, `UPDATE sync_queue SET status = 'synced' WHERE correlation_id = 'bound-999'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := SwitchDeviceStore(ctx, pool, DeviceIdentity{StoreID: 1, TerminalID: &t7, Name: "Till 1"}); err != nil {
+		t.Fatalf("SwitchDeviceStore should discard store 133 and keep the destination sale: %v", err)
+	}
+
+	// DiscardMismatchedPending discards wrong-store pending rows + correlated children,
+	// while still refusing to drop valid pending rows for the bound store (store 1).
+	if _, err := pool.Exec(ctx, `
+		TRUNCATE sync_queue;
+		INSERT INTO sync_queue(status, payload, correlation_id) VALUES
+			('pending', '{"store_id":133}', 'poison-133'),
+			('pending', '{"order_id":"ord-133"}', 'poison-133'),
+			('pending', '{"store_id":1}', 'valid-1');
+	`); err != nil {
+		t.Fatal(err)
+	}
+	if err := SwitchDeviceStoreWithOptions(ctx, pool, DeviceIdentity{StoreID: 2, TerminalID: &t8, Name: "Till 2"}, SwitchStoreOptions{DiscardMismatchedPending: true}); err == nil {
+		t.Fatal("SwitchDeviceStoreWithOptions(DiscardMismatchedPending) must still block when valid bound-store pending row exists")
+	}
+	if _, err := pool.Exec(ctx, `UPDATE sync_queue SET status = 'synced' WHERE correlation_id = 'valid-1'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := SwitchDeviceStoreWithOptions(ctx, pool, DeviceIdentity{StoreID: 2, TerminalID: &t8, Name: "Till 2"}, SwitchStoreOptions{DiscardMismatchedPending: true}); err != nil {
+		t.Fatalf("SwitchDeviceStoreWithOptions(DiscardMismatchedPending) with only mismatched rows failed: %v", err)
+	}
+	var discardedCount int64
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM sync_queue WHERE status = 'discarded'`).Scan(&discardedCount); err != nil || discardedCount != 2 {
+		t.Fatalf("discarded count = (%d, %v), want (2, nil)", discardedCount, err)
+	}
 }

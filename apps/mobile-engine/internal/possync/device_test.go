@@ -137,4 +137,47 @@ func TestValidateStoredDeviceIdentityAndSwitchDeviceStore(t *testing.T) {
 	if bound, err := GetBoundStoreID(ctx, pool); err != nil || bound != 2 {
 		t.Fatalf("post-switch GetBoundStoreID = (%d, %v)", bound, err)
 	}
+	if _, err := pool.Exec(ctx, `
+		ALTER TABLE sync_queue ADD COLUMN IF NOT EXISTS payload jsonb DEFAULT '{}'::jsonb;
+		ALTER TABLE sync_queue ADD COLUMN IF NOT EXISTS correlation_id text;
+		ALTER TABLE sync_queue ADD COLUMN IF NOT EXISTS last_error text;
+		ALTER TABLE sync_queue ADD COLUMN IF NOT EXISTS error_class text;
+		ALTER TABLE sync_queue ADD COLUMN IF NOT EXISTS quarantined_at timestamptz;
+		TRUNCATE sync_queue;
+		INSERT INTO sync_queue(status, payload, correlation_id) VALUES
+			('pending', '{"store_id":133}', 'mob-133'),
+			('pending', '{"transaction_id":"tx-133"}', 'mob-133'),
+			('pending', '{"store_id":2}', 'mob-valid');
+	`); err != nil {
+		t.Fatal(err)
+	}
+	if qCount, err := QuarantineStaleRestoreOutbox(ctx, pool, "stale restore", 2); err != nil || qCount != 2 {
+		t.Fatalf("QuarantineStaleRestoreOutbox = (%d, %v), want (2, nil)", qCount, err)
+	}
+	var kept int64
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM sync_queue WHERE status = 'pending' AND correlation_id = 'mob-valid'`).Scan(&kept); err != nil || kept != 1 {
+		t.Fatalf("kept pending = (%d, %v), want (1, nil)", kept, err)
+	}
+	if err := SwitchDeviceStore(ctx, pool, DeviceIdentity{StoreID: 1, TerminalID: &t7, Name: "Mobile 1"}); err == nil {
+		t.Fatal("SwitchDeviceStore must block while store 2 still has a pending sale")
+	}
+	if _, err := pool.Exec(ctx, `UPDATE sync_queue SET status = 'synced' WHERE correlation_id = 'mob-valid'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := SwitchDeviceStore(ctx, pool, DeviceIdentity{StoreID: 1, TerminalID: &t7, Name: "Mobile 1"}); err != nil {
+		t.Fatalf("SwitchDeviceStore should discard store 133 after the valid sale is synced: %v", err)
+	}
+}
+
+func TestClassifySyncErrorOwnershipPermanent(t *testing.T) {
+	for _, msg := range []string{
+		"server rejected: ownership violation on pos_transactions: payload store_id 133 does not match authorized store 1",
+		"server rejected: store_id mismatch: event store 133 does not match authenticated terminal store 1",
+		"server rejected: ownership violation on restaurant_order_items: parent order 3fb845f7 belongs to store 133, not authorized store 1",
+		"terminal 6 does not belong to store 133",
+	} {
+		if got := ClassifySyncError(fmt.Errorf("%s", msg)); got != ErrorClassPermanent {
+			t.Fatalf("ClassifySyncError(%q) = %s, want permanent", msg, got)
+		}
+	}
 }
