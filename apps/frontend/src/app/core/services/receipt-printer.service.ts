@@ -1,7 +1,9 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
+import { AppCapabilitiesService } from '../config/app-capabilities';
+import { NativePrinterService } from './native-printer.service';
 
 export interface PrintPayload {
   org_id?: number;
@@ -33,6 +35,8 @@ export class ReceiptPrinterService {
   });
 
   public modalState$ = this.modalStateSubject.asObservable();
+  private readonly capabilities = inject(AppCapabilitiesService);
+  private readonly nativePrinter = inject(NativePrinterService);
 
   constructor(
     private http: HttpClient,
@@ -40,10 +44,31 @@ export class ReceiptPrinterService {
   ) {}
 
   /**
-   * Main entry point to send print requests to localhost:8080 thermal printer.
+   * Main entry point to send print requests.
+   * On mobile POS, routes through NativePrinterService (LAN TCP 9100 or Bluetooth BLE).
+   * On desktop POS, sends to localhost:8080 thermal printer.
    * If request fails, opens the Printer Error / Receipt Preview modal.
    */
   async printReceipt(payload: PrintPayload): Promise<PrintResult> {
+    if (this.capabilities.isMobile) {
+      const cfg = this.nativePrinter.getConfig();
+      const enrichedPayload: PrintPayload = {
+        ...payload,
+        printer: {
+          mode: cfg.mode,
+          printer_name: cfg.printer_name || payload.printer?.printer_name || 'Mobile Printer',
+        },
+      };
+      try {
+        await this.nativePrinter.printWithConfig(payload.receipt);
+        this.toastr.success('Receipt printed successfully');
+        return 'success';
+      } catch (err: any) {
+        console.warn('⚠️ Mobile thermal print request failed:', err);
+        return this.openPrinterErrorModal(enrichedPayload, this.printErrorMessage(err));
+      }
+    }
+
     const url = 'http://localhost:8080/api/print/receipt';
     
     try {
@@ -93,6 +118,28 @@ export class ReceiptPrinterService {
     if (!currentState.payload) return false;
 
     this.modalStateSubject.next({ ...currentState, isRetrying: true });
+
+    if (this.capabilities.isMobile) {
+      try {
+        await this.nativePrinter.printWithConfig(currentState.payload.receipt);
+        this.toastr.success('Receipt printed successfully');
+        if (currentState.resolve) {
+          currentState.resolve('success');
+        }
+        this.closeModal();
+        return true;
+      } catch (err: any) {
+        console.warn('⚠️ Mobile retry print failed:', err);
+        const msg = this.printErrorMessage(err);
+        this.toastr.error(msg);
+        this.modalStateSubject.next({
+          ...currentState,
+          isRetrying: false,
+          errorMessage: msg
+        });
+        return false;
+      }
+    }
 
     const url = 'http://localhost:8080/api/print/receipt';
     try {
