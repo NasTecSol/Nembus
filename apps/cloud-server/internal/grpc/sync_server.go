@@ -280,9 +280,44 @@ func sortBatchEventsParentFirst(events []*syncpb.SyncEvent) []*syncpb.SyncEvent 
 	ordered := make([]*syncpb.SyncEvent, len(events))
 	copy(ordered, events)
 	sort.SliceStable(ordered, func(i, j int) bool {
-		return upstreamBatchEntityRank(ordered[i].GetEntityType()) < upstreamBatchEntityRank(ordered[j].GetEntityType())
+		return upstreamBatchEventRank(ordered[i]) < upstreamBatchEventRank(ordered[j])
 	})
 	return ordered
+}
+
+func cartEventHasConvertedOrder(ev *syncpb.SyncEvent) bool {
+	if ev == nil {
+		return false
+	}
+	raw := strings.TrimSpace(string(ev.GetPayloadJson()))
+	if raw == "" {
+		return strings.EqualFold(strings.TrimSpace(ev.GetAction()), "UPDATE")
+	}
+	var payload map[string]interface{}
+	if err := json.Unmarshal([]byte(raw), &payload); err != nil {
+		return strings.EqualFold(strings.TrimSpace(ev.GetAction()), "UPDATE")
+	}
+	v, ok := payload["converted_to_order_id"]
+	if !ok || v == nil {
+		return false
+	}
+	if s, ok := v.(string); ok {
+		return strings.TrimSpace(s) != ""
+	}
+	return true
+}
+
+func upstreamBatchEventRank(ev *syncpb.SyncEvent) int {
+	if ev == nil {
+		return 200
+	}
+	entityType := strings.ToLower(strings.TrimSpace(ev.GetEntityType()))
+	if entityType == "carts" && cartEventHasConvertedOrder(ev) {
+		// Cart conversion UPDATE references sales_orders_v2(id) via fk_carts_converted_to_order,
+		// so it must run after sales_orders_v2 (50) while cart INSERT stays at 30.
+		return 58
+	}
+	return upstreamBatchEntityRank(entityType)
 }
 
 func upstreamBatchEntityRank(entityType string) int {
@@ -295,16 +330,16 @@ func upstreamBatchEntityRank(entityType string) int {
 		return 30
 	case "cart_items":
 		return 40
-	case "pos_transactions":
-		return 50
-	case "pos_transaction_lines":
-		return 60
-	case "pos_payments":
-		return 70
 	case "sales_orders_v2":
-		return 80
+		return 50
 	case "sales_order_lines_v2":
-		return 90
+		return 55
+	case "pos_transactions":
+		return 60
+	case "pos_transaction_lines":
+		return 70
+	case "pos_payments":
+		return 80
 	case "sales_returns":
 		return 100
 	case "sales_return_lines":

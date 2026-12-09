@@ -794,29 +794,55 @@ LEFT JOIN product_barcodes      pb_base      ON p.id = pb_base.product_id AND pb
 -- Variant barcodes (FIX 9.1 / 9.4)
 LEFT JOIN product_barcodes      pb_variant   ON pv.id = pb_variant.product_variant_id AND pb_variant.is_primary = true
 LEFT JOIN tax_categories        tc           ON p.tax_category_id = tc.id
--- Retail price: base product
+-- Retail price: base product (active selling retail list, prefers is_default=true)
 LEFT JOIN product_prices pp_retail
     ON p.id = pp_retail.product_id
     AND pp_retail.product_variant_id IS NULL
-    AND pp_retail.price_list_id = (SELECT id FROM price_lists WHERE code = 'RETAIL_SAR' AND is_active = true LIMIT 1)
+    AND pp_retail.uom_id = p.base_uom_id
+    AND pp_retail.min_quantity IS NOT DISTINCT FROM 1
+    AND pp_retail.price_list_id = (
+        SELECT id FROM price_lists
+        WHERE is_active = true AND price_list_type = 'retail'
+        ORDER BY is_default DESC, id ASC
+        LIMIT 1
+    )
     AND pp_retail.is_active = true
 -- Retail price: variant (FIX 9.2 / 9.3)
 LEFT JOIN product_prices pp_retail_v
     ON p.id = pp_retail_v.product_id
     AND pp_retail_v.product_variant_id = pv.id
-    AND pp_retail_v.price_list_id = (SELECT id FROM price_lists WHERE code = 'RETAIL_SAR' AND is_active = true LIMIT 1)
+    AND pp_retail_v.min_quantity IS NOT DISTINCT FROM 1
+    AND pp_retail_v.price_list_id = (
+        SELECT id FROM price_lists
+        WHERE is_active = true AND price_list_type = 'retail'
+        ORDER BY is_default DESC, id ASC
+        LIMIT 1
+    )
     AND pp_retail_v.is_active = true
--- Promo price: base product
+-- Promo price: base product (active selling promotional list)
 LEFT JOIN product_prices pp_promo
     ON p.id = pp_promo.product_id
     AND pp_promo.product_variant_id IS NULL
-    AND pp_promo.price_list_id = (SELECT id FROM price_lists WHERE code = 'PROMO_SAR' AND is_active = true LIMIT 1)
+    AND pp_promo.uom_id = p.base_uom_id
+    AND pp_promo.min_quantity IS NOT DISTINCT FROM 1
+    AND pp_promo.price_list_id = (
+        SELECT id FROM price_lists
+        WHERE is_active = true AND price_list_type = 'promotional'
+        ORDER BY is_default DESC, id ASC
+        LIMIT 1
+    )
     AND pp_promo.is_active = true
 -- Promo price: variant
 LEFT JOIN product_prices pp_promo_v
     ON p.id = pp_promo_v.product_id
     AND pp_promo_v.product_variant_id = pv.id
-    AND pp_promo_v.price_list_id = (SELECT id FROM price_lists WHERE code = 'PROMO_SAR' AND is_active = true LIMIT 1)
+    AND pp_promo_v.min_quantity IS NOT DISTINCT FROM 1
+    AND pp_promo_v.price_list_id = (
+        SELECT id FROM price_lists
+        WHERE is_active = true AND price_list_type = 'promotional'
+        ORDER BY is_default DESC, id ASC
+        LIMIT 1
+    )
     AND pp_promo_v.is_active = true
 WHERE p.is_active = true
   AND p.is_sellable = true
@@ -912,7 +938,10 @@ BEGIN
                 'price', (
                     SELECT ppv.price
                     FROM product_prices ppv
-                    INNER JOIN price_lists plv ON ppv.price_list_id = plv.id AND plv.is_active = true
+                    INNER JOIN price_lists plv
+                      ON ppv.price_list_id = plv.id
+                     AND plv.is_active = true
+                     AND plv.price_list_type IN ('retail', 'wholesale', 'promotional')
                     WHERE ppv.product_id = pv.product_id
                       AND ppv.product_variant_id = pv.id
                       AND ppv.is_active = true
@@ -960,7 +989,10 @@ BEGIN
                                                        OR (cat.product_variant_id IS NULL AND pb.product_variant_id IS NULL)))
                     ) AS rec
              FROM product_prices pp
-             INNER JOIN price_lists pl ON pp.price_list_id = pl.id AND pl.is_active = true
+             INNER JOIN price_lists pl
+               ON pp.price_list_id = pl.id
+              AND pl.is_active = true
+              AND pl.price_list_type IN ('retail', 'wholesale', 'promotional')
              LEFT JOIN units_of_measure uom ON pp.uom_id = uom.id
              WHERE pp.product_id = cat.product_id
                AND (pp.product_variant_id = cat.product_variant_id OR pp.product_variant_id IS NULL)

@@ -178,9 +178,9 @@ func (s *BackupServer) StreamBackup(req *backuppb.BackupRequest, stream backuppb
 	// Export complete schema DDL + data ONLY for master data required for POS offline operations
 	var pgArgs []string
 	if req.Compressed {
-		pgArgs = []string{"--no-password", "--format=custom"}
+		pgArgs = []string{"--no-password", "--no-owner", "--no-privileges", "--format=custom"}
 	} else {
-		pgArgs = []string{"--no-password", "--format=plain"}
+		pgArgs = []string{"--no-password", "--no-owner", "--no-privileges", "--format=plain"}
 	}
 
 	for _, tbl := range tablesToExcludeData {

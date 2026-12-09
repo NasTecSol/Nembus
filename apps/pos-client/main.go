@@ -8,22 +8,14 @@ import (
 
 	"github.com/NasTecSol/nembus-client/internal/config"
 	"github.com/NasTecSol/nembus-client/internal/updater"
-	"github.com/NasTecSol/nembus-client/internal/zatca"
 	"github.com/NasTecSol/nembus-core/biometrics/installer"
-	"github.com/NasTecSol/nembus-core/handler"
-	"github.com/NasTecSol/nembus-core/middleware"
 	"github.com/NasTecSol/nembus-core/middleware/manager"
 	"github.com/NasTecSol/nembus-core/repository"
-	router "github.com/NasTecSol/nembus-core/routing"
 	"github.com/NasTecSol/nembus-core/telemetry"
-	"github.com/NasTecSol/nembus-core/usecase"
 
 	_ "github.com/NasTecSol/nembus-client/docs/swagger" // Swagger generated docs
 
-	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
-	swaggerFiles "github.com/swaggo/files"
-	ginSwagger "github.com/swaggo/gin-swagger"
 
 	"embed"
 
@@ -88,200 +80,6 @@ func setupDatabase(ctx context.Context, cfg *config.Config) (*pgxpool.Pool, *rep
 	return pool, queries, nil
 }
 
-// setupRouter initializes handlers, use cases, middleware, and routes, then returns the configured router
-func setupRouter(tenantManager *manager.Manager, masterRepo *repository.Queries, userUC *usecase.UserUseCase, orgUC *usecase.OrganizationUseCase, authUC *usecase.AuthUseCase, moduleUC *usecase.ModuleUseCase, imageUC *usecase.ImageUseCase, navigationUC *usecase.NavigationUseCase, permissionUC *usecase.PermissionUseCase, roleUC *usecase.RoleUseCase, menuUC *usecase.MenuUseCase, submenuUC *usecase.SubmenuUseCase, posUC *usecase.PosUseCase, posPaymentUC *usecase.PosPaymentUseCase, salesReturnUC *usecase.SalesReturnUseCase, posTerminalsUC *usecase.PosTerminalsUseCase, storageLocationsUC *usecase.StorageLocationsUseCase, tenantUC *usecase.TenantUseCase, storesUC *usecase.StoreUseCase, cartUC *usecase.CartUseCase, orderUC *usecase.OrderUseCase, invoiceUC *usecase.InvoiceUseCase, restaurantUC *usecase.RestaurantUseCase, customerUC *usecase.CustomerUseCase, uomUC *usecase.UOMUseCase, priceListsUC *usecase.PriceListsUseCase, taxCategoriesUC *usecase.TaxCategoriesUseCase, cashierSessionUC *usecase.CashierSessionUseCase, brandUC *usecase.BrandUseCase, cashierUC *usecase.CashierUseCase, productBarcodeUC *usecase.ProductBarcodeUseCase, productPricingUC *usecase.ProductPricingUseCase, inventoryStockUC *usecase.InventoryStockUseCase, productVariantUC *usecase.ProductVariantUseCase, promotionUC *usecase.PromotionUseCase, loyaltyUC *usecase.LoyaltyUseCase, productCatalogUC *usecase.ProductCatalogUseCase, printUC *usecase.PrintUseCase, businessPartnerUC *usecase.BusinessPartnerUseCase, bpPriceContractUC *usecase.BPPriceContractUseCase, paymentTermsUC *usecase.PaymentTermsUseCase, purchaseOrdersUC *usecase.PurchaseOrdersUseCase, cfg *config.Config) *gin.Engine {
-	if cfg.Env == "production" || cfg.Env == "prod" {
-		gin.SetMode(gin.ReleaseMode)
-	}
-
-	r := gin.Default()
-
-	r.Use(func(c *gin.Context) {
-		origin := c.Request.Header.Get("Origin")
-		if origin != "" {
-			c.Writer.Header().Set("Access-Control-Allow-Origin", origin)
-		} else {
-			c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
-		}
-		c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-		c.Writer.Header().Set("Access-Control-Allow-Headers", "Origin, Content-Type, Authorization, x-tenant-id, x-m2m-key, x-authorization-token, X-Authorization-Token, ngrok-skip-browser-warning, Accept, X-Requested-With, Cache-Control, Pragma, Access-Control-Request-Headers, Access-Control-Request-Method, traceparent, tracestate")
-		c.Writer.Header().Set("Access-Control-Expose-Headers", "Content-Length, X-Trace-ID")
-		c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
-
-		if c.Request.Method == "OPTIONS" {
-			c.AbortWithStatus(204)
-			return
-		}
-		c.Next()
-	})
-
-	r.Use(middleware.OTelGinMiddleware("nembus-pos-client"))
-	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
-	r.GET("/health", healthCheck)
-
-	if cfg.Env == "development" || cfg.Env == "dev" {
-		devHandler := handler.NewDevHandler()
-		r.GET("/dev/token", devHandler.GetDevToken)
-	}
-
-	auth := r.Group("/api/auth")
-	auth.Use(middleware.TenantMiddleware(tenantManager))
-	{
-		authHandler := handler.NewAuthHandler(authUC)
-		auth.POST("/login", authHandler.Login)
-		auth.POST("/login/biometric", authHandler.LoginWithBiometric)
-		auth.POST("/authorize-action", authHandler.AuthorizeAction)
-		auth.POST("/authorize-action/biometric", authHandler.AuthorizeActionWithBiometric)
-	}
-
-	publicTenants := r.Group("/api/tenants")
-	publicTenants.Use(middleware.MasterRepositoryMiddleware(masterRepo))
-	{
-		tenantHandler := handler.NewTenantHandler(tenantUC)
-		publicTenants.GET("/:slug", tenantHandler.GetTenantBySlug)
-		publicTenants.GET("/active", tenantHandler.ListActiveTenants)
-	}
-
-	// Local onboarding bootstraps a locally signed JWT using the shared M2M key.
-	router.RegisterM2MRoutes(r.Group("/api"), handler.NewM2MHandler())
-
-	api := r.Group("/api")
-	api.Use(middleware.JWTAuthMiddleware())
-	api.Use(middleware.TenantMiddleware(tenantManager))
-	{
-		userHandler := handler.NewUserHandler(userUC)
-		router.RegisterUserRoutes(api, userHandler)
-		biometricHandler := handler.NewBiometricHandler(usecase.NewBiometricUseCase())
-		router.RegisterBiometricRoutes(api, biometricHandler)
-		moduleHandler := handler.NewModuleHandler(moduleUC)
-		router.RegisterModuleRoutes(api, moduleHandler)
-		imageHandler := handler.NewImageHandler(imageUC)
-		router.RegisterImageRoutes(api, imageHandler)
-		organizationHandler := handler.NewOrganizationHandler(orgUC)
-		router.RegisterOrganizationRoutes(api, organizationHandler)
-		navigationHandler := handler.NewNavigationHandler(navigationUC, roleUC, userUC)
-		router.RegisterNavigationRoutes(api, navigationHandler)
-		permissionHandler := handler.NewPermissionHandler(permissionUC)
-		router.RegisterPermissionRoutes(api, permissionHandler)
-		roleHandler := handler.NewRoleHandler(roleUC)
-		router.RegisterRoleRoutes(api, roleHandler)
-		menuHandler := handler.NewMenuHandler(menuUC)
-		router.RegisterMenuRoutes(api, menuHandler)
-		submenuHandler := handler.NewSubmenuHandler(submenuUC)
-		router.RegisterSubmenuRoutes(api, submenuHandler)
-		posHandler := handler.NewPosHandler(posUC, posPaymentUC)
-		router.RegisterPosRoutes(api, posHandler)
-		salesReturnHandler := handler.NewSalesReturnHandler(salesReturnUC)
-		router.RegisterSalesReturnRoutes(api, salesReturnHandler)
-
-		approvalsUC := usecase.NewApprovalsUseCase()
-		approvalsUC.RegisterAccommodator("pos_return", usecase.NewSalesReturnApprovalAccommodator())
-		router.RegisterApprovalsRoutes(api, handler.NewApprovalsHandler(approvalsUC))
-		posTerminalsHandler := handler.NewPosTerminalsHandler(posTerminalsUC)
-		router.RegisterPosTerminalsRoutes(api, posTerminalsHandler)
-		storageLocationsHandler := handler.NewStorageLocationsHandler(storageLocationsUC)
-		router.RegisterStorageLocationsRoutes(api, storageLocationsHandler)
-		tenantHandler := handler.NewTenantHandler(tenantUC)
-		router.RegisterTenantRoutes(api, tenantHandler)
-		storeHandler := handler.NewStoreHandler(storesUC)
-		router.RegisterStoreRoutes(api, storeHandler)
-		priceListsHandler := handler.NewPriceListsHandler(priceListsUC)
-		router.RegisterPriceListRoutes(api, priceListsHandler)
-		taxCategoriesHandler := handler.NewTaxCategoriesHandler(taxCategoriesUC)
-		router.RegisterTaxCategoryRoutes(api, taxCategoriesHandler)
-		uomHandler := handler.NewUOMHandler(uomUC)
-		router.RegisterUOMRoutes(api, uomHandler)
-		restaurantHandler := handler.NewRestaurantHandler(restaurantUC)
-		router.RegisterRestaurantRoutes(api, restaurantHandler)
-		customerHandler := handler.NewCustomerHandler(customerUC)
-		customerHandler.EnableLocalCreationSync()
-		router.RegisterCustomerRoutes(api, customerHandler)
-		businessPartnerHandler := handler.NewBusinessPartnerHandler(businessPartnerUC)
-		router.RegisterBusinessPartnerRoutes(api, businessPartnerHandler)
-		bpPriceContractHandler := handler.NewBPPriceContractHandler(bpPriceContractUC)
-		router.RegisterBPPriceContractRoutes(api, bpPriceContractHandler)
-		paymentTermsHandler := handler.NewPaymentTermsHandler(paymentTermsUC)
-		router.RegisterPaymentTermRoutes(api, paymentTermsHandler)
-
-		// [NEW] Cart and Order Modules
-		cartHandler := handler.NewCartHandler(cartUC)
-		router.RegisterCartRoutes(api, cartHandler)
-		orderHandler := handler.NewOrderHandler(orderUC)
-		router.RegisterOrderRoutes(api, orderHandler)
-		invoiceHandler := handler.NewInvoiceHandler(invoiceUC)
-		router.RegisterInvoiceRoutes(api, invoiceHandler)
-
-		cashierSessionHandler := handler.NewCashierSessionHandler(cashierSessionUC)
-		router.RegisterCashierSessionRoutes(api, cashierSessionHandler)
-
-		productBarcodeHandler := handler.NewProductBarcodeHandler(productBarcodeUC)
-		router.RegisterProductBarcodeRoutes(api, productBarcodeHandler)
-		// Brand and Cashier routes
-		brandHandler := handler.NewBrandHandler(brandUC)
-		router.RegisterBrandRoutes(api, brandHandler)
-		cashierHandler := handler.NewCashierHandler(cashierUC)
-		router.RegisterCashierRoutes(api, cashierHandler)
-		productPricingHandler := handler.NewProductPricingHandler(productPricingUC)
-		router.RegisterProductPricingRoutes(api, productPricingHandler)
-		inventoryStockHandler := handler.NewInventoryStockHandler(inventoryStockUC)
-		router.RegisterInventoryStockRoutes(api, inventoryStockHandler)
-		productVariantHandler := handler.NewProductVariantHandler(productVariantUC)
-		router.RegisterProductVariantRoutes(api, productVariantHandler)
-
-		// [NEW] Promotions module
-		promotionHandler := handler.NewPromotionHandler(promotionUC)
-		router.RegisterPromotionRoutes(api, promotionHandler)
-
-		// [NEW] Loyalty Rules module
-		loyaltyHandler := handler.NewLoyaltyHandler(loyaltyUC)
-		router.RegisterLoyaltyRoutes(api, loyaltyHandler)
-
-		// [NEW] Product Catalog module (admin: products + embedded variants)
-		productCatalogHandler := handler.NewProductCatalogHandler(productCatalogUC)
-		router.RegisterProductCatalogRoutes(api, productCatalogHandler)
-
-		// [NEW] Template-based ESC/POS receipt printing
-		printHandler := handler.NewPrintHandler(printUC)
-		router.RegisterPrintRoutes(api, printHandler)
-		router.RegisterReceiptTemplateRoutes(api, handler.NewReceiptTemplateHandler())
-
-		// [NEW] Purchase Orders
-		purchaseOrdersHandler := handler.NewPurchaseOrdersHandler(purchaseOrdersUC)
-		router.RegisterPurchaseOrderRoutes(api, purchaseOrdersHandler)
-
-		// ZATCA Phase 2 + Sync Routes
-		zatcaCfg := &usecase.ZatcaConfig{
-			LocalPOS: true,
-			Env:      cfg.ZatcaEnv,
-			BaseURL:  cfg.ZatcaBaseURL,
-			OrgVATID: cfg.ZatcaOrgVATID,
-		}
-		zatcaUC := usecase.NewZatcaUseCase(zatcaCfg)
-		posHandler.SetZatcaConfig(zatcaCfg)
-		cartHandler.SetZatcaConfig(zatcaCfg)
-		orderHandler.SetZatcaConfig(zatcaCfg)
-		zatcaUC.SetRepository(masterRepo)
-		zatcaHandler := handler.NewZatcaHandler(zatcaUC)
-		// Onboarding calls ZATCA directly and persists credentials in the
-		// request's local tenant repository, just like local signing/reporting.
-		zatcaHandler.SetOnboarder(zatca.NewOnboarder(zatcaCfg, cfg.CloudURL))
-		zatcaReporter := zatca.NewReporter(zatcaCfg)
-		posHandler.SetZatcaReporter(zatcaReporter)
-		cartHandler.SetZatcaReporter(zatcaReporter)
-		orderHandler.SetZatcaReporter(zatcaReporter)
-		zatcaHandler.SetOrderReporter(zatcaReporter)
-		router.RegisterZatcaRoutes(api, zatcaHandler)
-		router.RegisterZatcaSyncStatusRoute(api, zatcaHandler)
-
-		// Notification Center Routes (In-App Bell & Notifications)
-		notifUC := usecase.NewNotificationUseCase(masterRepo)
-		notifHandler := handler.NewNotificationHandler(notifUC)
-		router.RegisterNotificationRoutes(api, notifHandler)
-	}
-
-	return r
-}
-
 // Application Version & Update configuration (populated via -ldflags at build time)
 var (
 	Version         = "v1.0.0"
@@ -290,10 +88,6 @@ var (
 	OTelEndpoint    = ""
 	OTelIngestToken = ""
 )
-
-func healthCheck(c *gin.Context) {
-	c.JSON(200, gin.H{"status": "OK"})
-}
 
 func main() {
 	flagInstallWorker := flag.Bool("install-drivers-worker", false, "Internal elevated worker for DigitalPersona driver installation")

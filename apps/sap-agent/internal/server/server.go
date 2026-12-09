@@ -621,13 +621,14 @@ func (s *Server) handleSaveConfig(c *gin.Context) {
 	if req.DefaultPriceListNum > 0 {
 		current.DefaultPriceListNum = req.DefaultPriceListNum
 	}
-	if len(req.PriceListMappings) > 0 {
-		if current.PriceListMappings == nil {
-			current.PriceListMappings = make(map[int64]string, len(req.PriceListMappings))
-		}
+	if req.PriceListMappings != nil {
+		replaced := make(map[int64]string, len(req.PriceListMappings))
 		for k, v := range req.PriceListMappings {
-			current.PriceListMappings[k] = strings.ToLower(strings.TrimSpace(v))
+			if normalized := strings.ToLower(strings.TrimSpace(v)); normalized != "" {
+				replaced[k] = normalized
+			}
 		}
+		current.PriceListMappings = replaced
 	}
 	if err := current.ValidatePriceListConfig(); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -805,12 +806,13 @@ func (s *Server) handleOnboardingSAPEntities(c *gin.Context) {
 	creditCards := querySAPCreditCards(ctx, client.DB)
 
 	c.JSON(http.StatusOK, gin.H{
-		"success":          true,
-		"organizations":    orgs,
-		"stores":           stores,
-		"price_lists":      priceLists,
-		"finance_accounts": financeAccounts,
-		"credit_cards":     creditCards,
+		"success":             true,
+		"organizations":       orgs,
+		"stores":              stores,
+		"price_lists":         priceLists,
+		"price_list_mappings": config.Get().PriceListMappings,
+		"finance_accounts":    financeAccounts,
+		"credit_cards":        creditCards,
 	})
 }
 
@@ -1257,13 +1259,14 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 	if req.DefaultPriceListNum > 0 {
 		current.DefaultPriceListNum = req.DefaultPriceListNum
 	}
-	if len(req.PriceListMappings) > 0 {
-		if current.PriceListMappings == nil {
-			current.PriceListMappings = make(map[int64]string, len(req.PriceListMappings))
-		}
+	if req.PriceListMappings != nil {
+		replaced := make(map[int64]string, len(req.PriceListMappings))
 		for k, v := range req.PriceListMappings {
-			current.PriceListMappings[k] = strings.ToLower(strings.TrimSpace(v))
+			if normalized := strings.ToLower(strings.TrimSpace(v)); normalized != "" {
+				replaced[k] = normalized
+			}
 		}
+		current.PriceListMappings = replaced
 	}
 	if err := current.ValidatePriceListConfig(); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})

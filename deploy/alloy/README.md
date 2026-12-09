@@ -4,7 +4,7 @@ Nembus uses **Grafana Cloud** for traces (Tempo), metrics (Prometheus/Mimir), an
 
 - **Local development**: Apps export to Alloy on `http://127.0.0.1:4318` (configured in `apps/cloud-server/.env.dev` and `apps/pos-client/.env.dev`), and Alloy forwards batches using gzip compression to your Grafana Cloud OTLP endpoint.
 - **EC2 Cloud Server (`pos-api`)**: Exports internally over `nembus-observability-net` to `http://alloy:4318`.
-- **Edge Windows Apps (`pos-client`, `sap-agent`, `biometric-agent`)**: Export over HTTPS to `https://otel.nashrms.com` (Nginx validates `OTEL_INGEST_TOKEN` and proxies to Alloy on `127.0.0.1:4318`) with a bounded 50 MB FIFO disk spool for offline resilience.
+- **Edge Windows & Mobile Apps (`pos-client`, `pos-mobile`, `sap-agent`, `biometric-agent`)**: Export over HTTPS to `https://otel.nashrms.com` (Nginx validates `OTEL_INGEST_TOKEN` and proxies to Alloy on `127.0.0.1:4318`) with a bounded FIFO disk spool (50 MB desktop / 15 MB mobile) for offline resilience.
 
 ---
 
@@ -58,12 +58,13 @@ Hit `http://localhost:8080/health`, then inspect Grafana Cloud:
 
 ## 3. Importing Nembus Dashboards into Grafana Cloud
 
-Five Grafana dashboards live in `deploy/alloy/dashboards/`:
+Six Grafana dashboards live in `deploy/alloy/dashboards/`:
 - `00-nembus-ecosystem-overview.json`
 - `01-nembus-cloud-server.json`
 - `02-nembus-pos-client.json`
 - `03-nembus-sap-agent.json`
 - `04-nembus-biometric-agent.json`
+- `05-nembus-pos-mobile.json`
 
 Import them in Grafana Cloud via **Dashboards → New → Import** and select your stack's Prometheus, Loki, and Tempo datasources in the `$ds_prometheus`, `$ds_loki`, and `$ds_tempo` dropdowns.
 
