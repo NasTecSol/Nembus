@@ -34,6 +34,11 @@ func TestSellingPriceListNumsAndValidation(t *testing.T) {
 		t.Fatal("expected error when DefaultPriceListNum points to a 'purchase' list")
 	}
 
+	cfg.DefaultPriceListNum = 99
+	if err := cfg.ValidatePriceListConfig(); err == nil {
+		t.Fatal("expected error when DefaultPriceListNum is unclassified while mappings are present")
+	}
+
 	cfg.DefaultPriceListNum = 2
 	if err := cfg.ValidatePriceListConfig(); err != nil {
 		t.Fatalf("expected valid config when DefaultPriceListNum points to 'retail', got: %v", err)

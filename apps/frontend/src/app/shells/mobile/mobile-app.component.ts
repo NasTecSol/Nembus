@@ -1,6 +1,6 @@
 import { Component, Inject, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { CommonModule, DOCUMENT } from '@angular/common';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { Subject } from 'rxjs';
 import { filter, takeUntil } from 'rxjs/operators';
 import { TranslateService } from '@ngx-translate/core';
@@ -8,11 +8,11 @@ import { AuthService } from '../../core/services/auth.service';
 import { BofcLayoutService } from '../../core/services/bofc-layout.service';
 import { CashierSessionService } from '../../core/services/cashier-session.service';
 import { DeviceConfigService } from '../../core/services/device-config.service';
+import { MobileAnalyticsService } from '../../core/services/mobile-analytics.service';
 import { MobileEngineService } from '../../core/services/mobile-engine.service';
 import { UiThemeService } from '../../core/services/ui-theme.service';
 import { PrinterErrorModalComponent } from '../../shared/printer-error-modal/printer-error-modal.component';
 import { MobileReauthModalComponent } from './components/mobile-reauth-modal/mobile-reauth-modal.component';
-import { MobileSyncDrawerComponent } from './components/mobile-sync-drawer/mobile-sync-drawer.component';
 
 export interface MobileNavItem {
   id: 'retail' | 'restaurant' | 'kds' | 'stock' | 'more';
@@ -28,11 +28,8 @@ export interface MobileNavItem {
   imports: [
     CommonModule,
     RouterOutlet,
-    RouterLink,
-    RouterLinkActive,
     PrinterErrorModalComponent,
     MobileReauthModalComponent,
-    MobileSyncDrawerComponent,
   ],
   templateUrl: './mobile-app.component.html',
   styleUrls: ['./mobile-app.component.scss'],
@@ -63,6 +60,7 @@ export class MobileAppComponent implements OnInit, OnDestroy {
   });
 
   readonly mobileEngine = inject(MobileEngineService);
+  private readonly mobileAnalytics = inject(MobileAnalyticsService);
   readonly reauthModal = viewChild(MobileReauthModalComponent);
   readonly isOnline = this.mobileEngine.isOnline;
   readonly isEngineReady = this.mobileEngine.isReady;
@@ -89,6 +87,7 @@ export class MobileAppComponent implements OnInit, OnDestroy {
       .subscribe((event) => {
         const url = event.urlAfterRedirects || event.url || '';
         this.currentUrl.set(url);
+        this.mobileAnalytics.trackScreenView(url);
 
         const isBackoffice = url.includes('/backoffice');
         const root = this.document.documentElement;
@@ -104,12 +103,32 @@ export class MobileAppComponent implements OnInit, OnDestroy {
   async ngOnInit(): Promise<void> {
     try {
       await this.mobileEngine.initialize();
+      this.mobileAnalytics.initialize();
       await this.deviceConfig.restore();
       this.initPersistentLanguage();
       this.uiTheme.applyFromNavigationStorage();
       this.bofcLayout.initDocumentClass();
 
       const currentPath = window.location.pathname;
+      const urlParams = new URLSearchParams(window.location.search);
+      const forceSetup =
+        currentPath === '/auth/setup' && urlParams.get('forceSetup') === 'true';
+
+      if (forceSetup) {
+        return;
+      }
+
+      const isSetupComplete =
+        localStorage.getItem('mobile_setup_completed') === 'true' &&
+        Boolean(localStorage.getItem('last_cloned_tenant'));
+
+      if (!isSetupComplete) {
+        if (!currentPath.startsWith('/auth/setup') && !currentPath.startsWith('/mobile/clone')) {
+          await this.router.navigate(['/auth/setup']);
+        }
+        return;
+      }
+
       if (this.authService.isLoggedIn()) {
         if (currentPath === '/' || currentPath === '/auth/login' || currentPath === '') {
           await this.router.navigate(['/dashboard/pos']);
@@ -122,6 +141,7 @@ export class MobileAppComponent implements OnInit, OnDestroy {
         }
       }
     } catch (err) {
+      this.mobileAnalytics.trackError(err, { errorType: 'mobile_app_init' });
       console.error('Error in MobileAppComponent initialization:', err);
     }
   }
@@ -140,6 +160,7 @@ export class MobileAppComponent implements OnInit, OnDestroy {
   }
 
   goToReauth(): void {
+    this.mobileAnalytics.trackReauthPrompt();
     const modal = this.reauthModal();
     if (modal) {
       this.mobileEngine.markRequiresOnlineReauth(true);

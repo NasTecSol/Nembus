@@ -38,6 +38,16 @@
                 "glob": "order-receipt.html",
                 "input": "src",
                 "output": "/"
+              },
+              {
+                "glob": "{pglite,initdb}.{wasm,data}",
+                "input": "node_modules/@electric-sql/pglite/dist",
+                "output": "/assets/pglite"
+              },
+              {
+                "glob": "{pglite,initdb}.{wasm,data}",
+                "input": "node_modules/@electric-sql/pglite/dist",
+                "output": "/"
               }
             ],
             "styles": [
@@ -49,6 +59,9 @@
                 "inline": false
               }
             },
+            "externalDependencies": [
+              "node:module"
+            ],
             "scripts": []
           },
           "configurations": {
@@ -258,6 +271,16 @@
               {
                 "glob": "order-receipt.html",
                 "input": "src",
+                "output": "/"
+              },
+              {
+                "glob": "{pglite,initdb}.{wasm,data}",
+                "input": "node_modules/@electric-sql/pglite/dist",
+                "output": "/assets/pglite"
+              },
+              {
+                "glob": "{pglite,initdb}.{wasm,data}",
+                "input": "node_modules/@electric-sql/pglite/dist",
                 "output": "/"
               }
             ],

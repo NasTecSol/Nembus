@@ -4,6 +4,7 @@ import { toObservable } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { APP_CAPABILITIES, AppCapabilities } from '../config/app-capabilities';
+import { PGliteWebBridgeService } from './pglite-web-bridge.service';
 
 export interface NembusEngineStartOptions {
   cloudBaseUrl?: string;
@@ -92,7 +93,8 @@ export class MobileEngineService implements OnDestroy {
   constructor(
     private readonly ngZone: NgZone,
     @Inject(DOCUMENT) private readonly document: Document,
-    @Optional() @Inject(APP_CAPABILITIES) private readonly capabilities?: AppCapabilities
+    @Optional() @Inject(APP_CAPABILITIES) private readonly capabilities?: AppCapabilities,
+    @Optional() private readonly pgliteBridge?: PGliteWebBridgeService
   ) {}
 
   async initialize(): Promise<void> {
@@ -122,7 +124,17 @@ export class MobileEngineService implements OnDestroy {
           this.engineRestartedHandle = await plugin.addListener('engineRestarted', (status) => {
             this.ngZone.run(() => {
               this.applyEngineStatus(status);
-              this.isReady.set(!!status?.running && (status.port ?? 0) > 0);
+              if (status?.running && (status.port ?? 0) > 0 && this.pgliteBridge) {
+                void this.pgliteBridge
+                  .connectAndInit(status.port, status.localToken || '')
+                  .then(() => this.ngZone.run(() => this.isReady.set(true)))
+                  .catch((err) => {
+                    console.error('[MobileEngineService] PGlite reconnect failed:', err);
+                    this.ngZone.run(() => this.isReady.set(false));
+                  });
+              } else {
+                this.isReady.set(!!status?.running && (status.port ?? 0) > 0);
+              }
             });
           });
         }
@@ -134,6 +146,9 @@ export class MobileEngineService implements OnDestroy {
           });
         }
         this.applyEngineStatus(status);
+        if (this.pgliteBridge && status.port) {
+          await this.pgliteBridge.connectAndInit(status.port, status.localToken || '');
+        }
         await this.loadJwtIntoCache();
         this.isReady.set(true);
         this.initialized = true;
@@ -168,6 +183,7 @@ export class MobileEngineService implements OnDestroy {
   }
 
   async stop(): Promise<void> {
+    this.pgliteBridge?.disconnect();
     const plugin = this.getNativePlugin();
     if (plugin) {
       await plugin.stop();
@@ -290,6 +306,9 @@ export class MobileEngineService implements OnDestroy {
         forceRestart: true,
       });
       this.applyEngineStatus(restarted);
+      if (this.pgliteBridge && restarted.port) {
+        await this.pgliteBridge.connectAndInit(restarted.port, restarted.localToken || '');
+      }
       const recovered = await this.pingHealthEndpoint(this.baseUrl(), this.localToken());
       this.isReady.set(recovered);
       return recovered;

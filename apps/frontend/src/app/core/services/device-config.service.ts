@@ -1,5 +1,8 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Optional } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { StoreService } from './store.service';
+import { MobileEngineService } from './mobile-engine.service';
 
 /** Keys that belong to device-level setup (not per-session auth). */
 const DEVICE_KEYS = [
@@ -46,7 +49,11 @@ export interface DeviceConfig {
 
 @Injectable({ providedIn: 'root' })
 export class DeviceConfigService {
-  constructor(private storeService: StoreService) {}
+  constructor(
+    private storeService: StoreService,
+    @Optional() private http?: HttpClient,
+    @Optional() private mobileEngine?: MobileEngineService
+  ) {}
 
   /**
    * Called once at application boot (AppComponent.ngOnInit).
@@ -59,7 +66,12 @@ export class DeviceConfigService {
   async restore(): Promise<void> {
     try {
       const wailsApp = this.wailsApp();
-      if (!wailsApp) return; // Running in browser dev server — skip
+      if (!wailsApp) {
+        // Mobile POS: push any existing localStorage device setup to the local
+        // PGlite engine so local_device_config and background gRPC sync start immediately.
+        await this.syncMobileDeviceConfig();
+        return;
+      }
 
       const raw: string = await wailsApp.LoadDeviceConfig();
       if (!raw) {
@@ -131,7 +143,10 @@ export class DeviceConfigService {
   async save(): Promise<void> {
     try {
       const wailsApp = this.wailsApp();
-      if (!wailsApp) return;
+      if (!wailsApp) {
+        await this.syncMobileDeviceConfig();
+        return;
+      }
 
       const config: DeviceConfig = {};
       for (const key of DEVICE_KEYS) {
@@ -147,6 +162,27 @@ export class DeviceConfigService {
   }
 
   // ── private helpers ───────────────────────────────────────────────────────
+
+  private async syncMobileDeviceConfig(): Promise<void> {
+    if (!this.http || !this.mobileEngine?.isNativeRuntime()) {
+      return;
+    }
+    const config: DeviceConfig = {};
+    for (const key of DEVICE_KEYS) {
+      const v = localStorage.getItem(key);
+      if (v !== null && v !== '') {
+        (config as any)[key] = v;
+      }
+    }
+    if (!config.store_id && !config.last_cloned_tenant && !config.tenantId) {
+      return;
+    }
+    try {
+      await firstValueFrom(this.http.post('/api/mobile/device-config', config));
+    } catch (err) {
+      console.warn('⚠️ DeviceConfigService: mobile device-config sync failed (non-fatal):', err);
+    }
+  }
 
   private wailsApp(): any | null {
     try {

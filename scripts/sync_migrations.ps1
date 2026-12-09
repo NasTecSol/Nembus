@@ -15,6 +15,7 @@ $CoreDir          = Join-Path $RepoRoot "packages\core"
 $CoreMigrations   = Join-Path $CoreDir "db\migrations"
 $ServerMigrations = Join-Path $RepoRoot "apps\cloud-server\migrations"
 $ClientMigrations = Join-Path $RepoRoot "apps\pos-client\migrations"
+$MobileMigrations = Join-Path $RepoRoot "apps\mobile-engine\migrations"
 
 $Utf8NoBom = New-Object System.Text.UTF8Encoding $false
 
@@ -85,6 +86,11 @@ if (Test-Path $CoreMigrations) {
 
         # Write without UTF-8 BOM so Goose parses '-- +goose Up' cleanly
         [System.IO.File]::WriteAllText($targetPath, $content, $Utf8NoBom)
+
+        if (Test-Path $MobileMigrations) {
+            $mobileTargetPath = Join-Path $MobileMigrations $targetName
+            [System.IO.File]::WriteAllText($mobileTargetPath, $content, $Utf8NoBom)
+        }
     }
 
     # Also ensure POS client extensions use Unix LF without BOM

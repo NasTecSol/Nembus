@@ -113,7 +113,9 @@ func ProcessOrderAutomationBatch(ctx context.Context, pool *pgxpool.Pool, submit
 			continue
 		}
 		orderCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
-		orderCtx = context.WithValue(orderCtx, middleware.RepoKey, repository.New(pool))
+		// Reuse the acquired conn so MaxConns=1 pools (e.g. PGlite) never
+		// self-deadlock while holding the session advisory lock.
+		orderCtx = context.WithValue(orderCtx, middleware.RepoKey, repository.New(conn))
 		entry, submitErr := submitter.SubmitSalesOrder(orderCtx, current.id)
 		cancel()
 		status, delay, message := "done", time.Duration(0), ""
