@@ -159,22 +159,13 @@ export class ProductService {
         }
       }
 
-      return list.map(pkg => {
-        let type = pkg.price_list_type;
-        if (!type) {
-          const name = (pkg.price_list_name || pkg.price_list || '').toLowerCase();
-          const code = (pkg.price_list_code || '').toLowerCase();
-          if (name.includes('wholesale') || code.includes('ws') || pkg.price_list_id === 2) {
-            type = 'wholesale';
-          } else {
-            type = 'retail';
-          }
-        }
-        return {
+      const SELLING_TYPES = new Set(['retail', 'wholesale', 'promotional']);
+      return list
+        .map(pkg => ({
           ...pkg,
-          price_list_type: type
-        };
-      });
+          price_list_type: (pkg.price_list_type ?? '').trim().toLowerCase()
+        }))
+        .filter(pkg => SELLING_TYPES.has(pkg.price_list_type));
     })();
 
     // Check if the backend returns promotion info at the root level of the product
@@ -222,10 +213,10 @@ export class ProductService {
       return promoA - promoB;
     });
 
-    // Default package for pricing and barcode
+    // Default package for pricing and barcode (selling lists only; never fall back to PL-1 or base/purchase)
     const defaultPackage = pckgs.find(p => (p.price_list_type ?? '') === 'retail')
-      || pckgs.find(p => p.price_list_id === 1)
-      || pckgs[0];
+      || pckgs.find(p => (p.price_list_type ?? '') === 'wholesale')
+      || pckgs.find(p => (p.price_list_type ?? '') === 'promotional');
 
     const packagePrice = (defaultPackage?.price !== undefined && defaultPackage?.price !== null)
       ? defaultPackage.price
