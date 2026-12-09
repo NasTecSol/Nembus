@@ -359,11 +359,29 @@
                                         </select>
                                     </div>
                                     <div class="form-group">
-                                        <label>Default Price List (from SAP OPLN)</label>
+                                        <label>Default Selling Price List (from SAP OPLN)</label>
                                         <select id="ob-default-pricelist">
                                             <option value="">Loading SAP price lists...</option>
                                         </select>
-                                        <span class="help-text">All SAP price lists &amp; UoM prices will be migrated; the selected list is marked as default.</span>
+                                        <span class="help-text">Must map to a selling type (<code>retail</code>, <code>wholesale</code>, or <code>promotional</code>). Base &amp; purchase lists are blocked at POS.</span>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>SAP Price List &rarr; Nembus Type Mapping</label>
+                                        <div style="max-height: 210px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;">
+                                            <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                                                <thead>
+                                                    <tr style="background: rgba(255,255,255,0.04); text-align: left;">
+                                                        <th style="padding: 6px 8px;">SAP List</th>
+                                                        <th style="padding: 6px 8px;">Name</th>
+                                                        <th style="padding: 6px 8px;">Nembus List Type</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody id="ob-pricelist-mapping-body">
+                                                    <tr><td colspan="3" style="padding: 8px; opacity: 0.7;">Click "Refresh SAP Orgs, Stores &amp; Price Lists" to load SAP OPLN lists.</td></tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        <span class="help-text">Only lists mapped to <code>retail</code>, <code>wholesale</code>, or <code>promotional</code> are reconciled for POS selling prices.</span>
                                     </div>
                                     <button type="button" class="btn btn-sm btn-outline" id="btn-refresh-sap-entities">&#x21bb; Refresh SAP Orgs, Stores &amp; Price Lists</button>
                                     <div class="mapping-preview-card">
@@ -1079,9 +1097,30 @@
                                     <input type="number" id="cfg-org-id">
                                 </div>
                                 <div class="form-group flex-1">
-                                    <label>Default Price List # (SAP OPLN)</label>
+                                    <label>Default Selling Price List # (SAP OPLN)</label>
                                     <input type="number" id="cfg-default-pricelist" min="1" placeholder="1">
                                 </div>
+                            </div>
+                            <div class="form-group">
+                                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                                    <label style="margin-bottom: 0;">SAP Price List &rarr; Nembus Type Mapping</label>
+                                    <button type="button" class="btn btn-sm btn-outline" id="btn-cfg-load-pricelists">&#x21bb; Load SAP Price Lists</button>
+                                </div>
+                                <div style="max-height: 200px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;">
+                                    <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                                        <thead>
+                                            <tr style="background: rgba(255,255,255,0.04); text-align: left;">
+                                                <th style="padding: 6px 8px;">SAP List</th>
+                                                <th style="padding: 6px 8px;">Name</th>
+                                                <th style="padding: 6px 8px;">Nembus List Type</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="cfg-pricelist-mapping-body">
+                                            <tr><td colspan="3" style="padding: 8px; opacity: 0.7;">Click "Load SAP Price Lists" to fetch live SAP OPLN lists.</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <span class="help-text">Classify each SAP price list (<code>retail</code>, <code>wholesale</code>, <code>promotional</code>, <code>base</code>, or <code>purchase</code>). Default selling list cannot be <code>base</code> or <code>purchase</code>.</span>
                             </div>
                             <div class="form-group-row">
                                 <div class="form-group flex-1">

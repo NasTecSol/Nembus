@@ -9,9 +9,46 @@ import (
 	"testing"
 	"time"
 
+	"github.com/NasTecSol/nembus-core/grpc/syncpb"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+func TestSortBatchEventsParentFirstCheckoutOrder(t *testing.T) {
+	events := []*syncpb.SyncEvent{
+		{EntityType: "pos_payments", Action: "INSERT", PayloadJson: []byte(`{"id":"p1"}`)},
+		{EntityType: "pos_transaction_lines", Action: "INSERT", PayloadJson: []byte(`{"id":"l1"}`)},
+		{EntityType: "pos_transactions", Action: "INSERT", PayloadJson: []byte(`{"id":"t1","sales_order_id":"o1"}`)},
+		{EntityType: "carts", Action: "UPDATE", PayloadJson: []byte(`{"id":"c1","converted_to_order_id":"o1"}`)},
+		{EntityType: "sales_order_lines_v2", Action: "INSERT", PayloadJson: []byte(`{"id":"ol1"}`)},
+		{EntityType: "sales_orders_v2", Action: "INSERT", PayloadJson: []byte(`{"id":"o1","source_cart_id":"c1"}`)},
+		{EntityType: "cart_items", Action: "INSERT", PayloadJson: []byte(`{"id":"ci1"}`)},
+		{EntityType: "carts", Action: "INSERT", PayloadJson: []byte(`{"id":"c1","converted_to_order_id":null}`)},
+		{EntityType: "cashier_sessions", Action: "UPDATE", PayloadJson: []byte(`{"id":"s1"}`)},
+	}
+
+	sorted := sortBatchEventsParentFirst(events)
+	got := make([]string, len(sorted))
+	for i, ev := range sorted {
+		got[i] = ev.EntityType + ":" + ev.Action
+	}
+	want := []string{
+		"cashier_sessions:UPDATE",
+		"carts:INSERT",
+		"cart_items:INSERT",
+		"sales_orders_v2:INSERT",
+		"sales_order_lines_v2:INSERT",
+		"carts:UPDATE",
+		"pos_transactions:INSERT",
+		"pos_transaction_lines:INSERT",
+		"pos_payments:INSERT",
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("unexpected order at index %d: got=%v want=%v", i, got, want)
+		}
+	}
+}
 
 func TestCheckoutParentsBeforePOS(t *testing.T) {
 	dsn := os.Getenv("NEMBUS_SYNC_TEST_DATABASE_URL")

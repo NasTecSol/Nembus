@@ -16,6 +16,7 @@ import { CashierSessionService } from "../../../../core/services/cashier-session
 import { UpdateService } from "../../../../core/services/update.service";
 import { M2mTokenService } from "../../../../core/services/m2m-token.service";
 import { BiometricScannerService } from "../../../../core/services/biometric-scanner.service";
+import { MobileEngineService } from "../../../../core/services/mobile-engine.service";
 
 @Component({
   selector: "app-auth",
@@ -25,6 +26,7 @@ import { BiometricScannerService } from "../../../../core/services/biometric-sca
 })
 export class PosSignInNembusComponent implements OnInit {
   private readonly capabilities = inject(AppCapabilitiesService);
+  private readonly mobileEngine = inject(MobileEngineService, { optional: true });
   @ViewChild('adminEmailInput') adminEmailInputRef?: ElementRef<HTMLInputElement>;
 
   public email = "";
@@ -730,53 +732,66 @@ export class PosSignInNembusComponent implements OnInit {
 
       this.http.post<any>(this.loginUrl, payload, { headers: { 'x-tenant-id': tenantId } }).subscribe({
         next: async (res) => {
-          const token = res?.data;
-          if (!token) {
-            this.errorMsg = "Login failed";
-            this.isLoggingInCashier = false;
-            return;
-          }
-
-          const decoded: any = jwtDecode(token);
-          const loggedUserId = decoded?.user_id;
-          if (!loggedUserId) {
-            this.errorMsg = "Login failed";
-            this.isLoggingInCashier = false;
-            return;
-          }
-
-          localStorage.setItem("token", token);
-          localStorage.setItem("decoded", JSON.stringify(decoded));
-          const cashierOrgId = decoded?.organization_id ?? decoded?.organizationId ?? decoded?.org_id ?? decoded?.orgId;
-          if (cashierOrgId !== undefined && cashierOrgId !== null) {
-            localStorage.setItem("organization_id", String(cashierOrgId));
-          }
-          localStorage.setItem("cashier_mode", "true");
-          localStorage.setItem("cashier_id", String(this.selectedCashier.id));
-
           try {
-            await this.sessionService.fetchActiveSession(this.selectedCashier.id);
+            const token =
+              typeof res?.data === "string"
+                ? res.data
+                : (res?.data?.token ?? res?.token);
+            if (!token || typeof token !== "string") {
+              this.errorMsg = "Login failed";
+              this.isLoggingInCashier = false;
+              return;
+            }
+
+            const decoded: any = jwtDecode(token);
+            const loggedUserId = decoded?.user_id;
+            if (!loggedUserId) {
+              this.errorMsg = "Login failed";
+              this.isLoggingInCashier = false;
+              return;
+            }
+
+            localStorage.setItem("token", token);
+            localStorage.setItem("decoded", JSON.stringify(decoded));
+            if (this.capabilities.usesLocalEngine && this.mobileEngine) {
+              await this.mobileEngine.setJwt(token);
+            }
+            const cashierOrgId = decoded?.organization_id ?? decoded?.organizationId ?? decoded?.org_id ?? decoded?.orgId;
+            if (cashierOrgId !== undefined && cashierOrgId !== null) {
+              localStorage.setItem("organization_id", String(cashierOrgId));
+            }
+            localStorage.setItem("cashier_mode", "true");
+            localStorage.setItem("cashier_id", String(this.selectedCashier.id));
+
+            try {
+              await this.sessionService.fetchActiveSession(this.selectedCashier.id);
+            } catch (err) {
+              console.warn('No active session found or error checking active session on login:', err);
+            }
+
+            this.deviceConfig.save();
+
+            const navUrl = `${this.apiUrl}/api/navigation/user/${loggedUserId}`;
+            this.http.get<any>(navUrl).subscribe({
+              next: (navRes) => {
+                sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
+                this.toasty.success("Cashier login successful");
+                this.isLoggingInCashier = false;
+                this.navigateToDashboard();
+              },
+              error: () => {
+                sessionStorage.setItem("UI-navigations", "[]");
+                this.toasty.warning("Failed to load user navigation");
+                this.isLoggingInCashier = false;
+                this.navigateToDashboard();
+              },
+            });
           } catch (err) {
-            console.warn('No active session found or error checking active session on login:', err);
+            console.error('Unexpected error completing cashier login:', err);
+            this.errorMsg = this.getLoadError(err, 'Cashier login failed.');
+            this.toasty.error(this.errorMsg);
+            this.isLoggingInCashier = false;
           }
-
-          this.deviceConfig.save();
-
-          const navUrl = `${this.apiUrl}/api/navigation/user/${loggedUserId}`;
-          this.http.get<any>(navUrl).subscribe({
-            next: (navRes) => {
-              sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
-              this.toasty.success("Cashier login successful");
-              this.isLoggingInCashier = false;
-              this.navigateToDashboard();
-            },
-            error: () => {
-              sessionStorage.setItem("UI-navigations", "[]");
-              this.toasty.warning("Failed to load user navigation");
-              this.isLoggingInCashier = false;
-              this.navigateToDashboard();
-            },
-          });
         },
         error: (err) => {
           this.errorMsg = this.getLoadError(err, 'Cashier login failed.');
@@ -803,9 +818,12 @@ export class PosSignInNembusComponent implements OnInit {
     const payload = { user_login: this.email, password: this.password };
 
     this.http.post<any>(this.loginUrl, payload).subscribe({
-      next: (res) => {
-        const token = res?.data;
-        if (!token) {
+      next: async (res) => {
+        const token =
+          typeof res?.data === "string"
+            ? res.data
+            : (res?.data?.token ?? res?.token);
+        if (!token || typeof token !== "string") {
           this.errorMsg = "Login failed";
           return;
         }
@@ -819,6 +837,9 @@ export class PosSignInNembusComponent implements OnInit {
 
         localStorage.setItem("token", token);
         localStorage.setItem("decoded", JSON.stringify(decoded));
+        if (this.capabilities.usesLocalEngine && this.mobileEngine) {
+          await this.mobileEngine.setJwt(token);
+        }
         const adminOrgId = decoded?.organization_id ?? decoded?.organizationId ?? decoded?.org_id ?? decoded?.orgId;
         if (adminOrgId !== undefined && adminOrgId !== null) {
           localStorage.setItem("organization_id", String(adminOrgId));

@@ -376,7 +376,10 @@ func (c *AgentConfig) ValidatePriceListConfig() error {
 	}
 	if c.DefaultPriceListNum > 0 && len(c.PriceListMappings) > 0 {
 		t := strings.ToLower(strings.TrimSpace(c.PriceListMappings[c.DefaultPriceListNum]))
-		if t != "" && t != "retail" && t != "wholesale" && t != "promotional" {
+		if t != "retail" && t != "wholesale" && t != "promotional" {
+			if t == "" {
+				return fmt.Errorf("default_price_list_num %d is unclassified; classify it as retail, wholesale, or promotional before setting it as default", c.DefaultPriceListNum)
+			}
 			return fmt.Errorf("default_price_list_num %d is mapped as %q; only retail, wholesale, or promotional lists may be default", c.DefaultPriceListNum, t)
 		}
 	}

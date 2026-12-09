@@ -14,7 +14,7 @@ import (
 func TestLocalM2MSetup(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("JWT_SECRET", "local-setup-test-secret")
-	r := setupRouter(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, &config.Config{})
+	r := buildDesktopRouter(nil, nil, &config.Config{})
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodOptions, "/api/m2m/tokens", nil)
 	req.Header.Set("Origin", "http://wails.localhost")

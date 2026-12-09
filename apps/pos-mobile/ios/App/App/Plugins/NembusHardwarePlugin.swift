@@ -147,13 +147,8 @@ public class NembusHardwarePlugin: CAPPlugin, CAPBridgedPlugin, CBCentralManager
             case .poweredOff:
                 self.failActivePrintJobLocked("Bluetooth is turned off.")
             default:
-                // Wait for centralManagerDidUpdateState callback, bounded by a timeout
-                self.scanWorkItem?.cancel()
-                let waitTimeout = DispatchWorkItem { [weak self] in
-                    self?.finishScanWithErrorLocked("Bluetooth did not become ready before scan timed out.")
-                }
-                self.scanWorkItem = waitTimeout
-                self.bleQueue.asyncAfter(deadline: .now() + Self.scanStateWaitTimeoutSeconds, execute: waitTimeout)
+                // Wait for centralManagerDidUpdateState callback; bounded by job.timeoutItem above
+                break
             }
         }
     }

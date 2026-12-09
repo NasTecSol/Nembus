@@ -133,10 +133,24 @@ public class NembusEnginePlugin: CAPPlugin, CAPBridgedPlugin {
                 addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
                 let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
                 if addStatus != errSecSuccess {
+                    #if targetEnvironment(simulator)
+                    if addStatus == errSecMissingEntitlement {
+                        UserDefaults.standard.set(value, forKey: Self.simulatorFallbackKey(key))
+                        call.resolve()
+                        return
+                    }
+                    #endif
                     call.reject("Keychain add failed with OSStatus \(addStatus)")
                     return
                 }
             } else if updateStatus != errSecSuccess {
+                #if targetEnvironment(simulator)
+                if updateStatus == errSecMissingEntitlement {
+                    UserDefaults.standard.set(value, forKey: Self.simulatorFallbackKey(key))
+                    call.resolve()
+                    return
+                }
+                #endif
                 call.reject("Keychain update failed with OSStatus \(updateStatus)")
                 return
             }
@@ -164,6 +178,12 @@ public class NembusEnginePlugin: CAPPlugin, CAPBridgedPlugin {
             let status = SecItemCopyMatching(query as CFDictionary, &item)
 
             if status == errSecItemNotFound {
+                #if targetEnvironment(simulator)
+                if let fallback = UserDefaults.standard.string(forKey: Self.simulatorFallbackKey(key)) {
+                    call.resolve(["value": fallback])
+                    return
+                }
+                #endif
                 call.resolve(["value": NSNull()])
                 return
             }
@@ -171,6 +191,16 @@ public class NembusEnginePlugin: CAPPlugin, CAPBridgedPlugin {
             guard status == errSecSuccess,
                   let data = item as? Data,
                   let value = String(data: data, encoding: .utf8) else {
+                #if targetEnvironment(simulator)
+                if status == errSecMissingEntitlement {
+                    if let fallback = UserDefaults.standard.string(forKey: Self.simulatorFallbackKey(key)) {
+                        call.resolve(["value": fallback])
+                    } else {
+                        call.resolve(["value": NSNull()])
+                    }
+                    return
+                }
+                #endif
                 call.reject("Keychain read failed with OSStatus \(status)")
                 return
             }
@@ -193,6 +223,13 @@ public class NembusEnginePlugin: CAPPlugin, CAPBridgedPlugin {
             ]
 
             let status = SecItemDelete(query as CFDictionary)
+            #if targetEnvironment(simulator)
+            UserDefaults.standard.removeObject(forKey: Self.simulatorFallbackKey(key))
+            if status == errSecMissingEntitlement {
+                call.resolve()
+                return
+            }
+            #endif
             if status != errSecSuccess && status != errSecItemNotFound {
                 call.reject("Keychain delete failed with OSStatus \(status)")
                 return
@@ -201,6 +238,12 @@ public class NembusEnginePlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve()
         }
     }
+
+    #if targetEnvironment(simulator)
+    private static func simulatorFallbackKey(_ key: String) -> String {
+        return "\(keychainService).sim.\(key)"
+    }
+    #endif
 
     // MARK: - Foreground Health Check & Auto-Restart
 
@@ -289,13 +332,25 @@ public class NembusEnginePlugin: CAPPlugin, CAPBridgedPlugin {
         let localToken = try generateRandomHexToken(byteCount: 32)
 
         var boundPort: Int = 0
-        try NembusMobileengineStartMobileEngine(
+        var startError: NSError?
+        let started = NembusMobileengineStartMobileEngine(
             dbPath,
             cloudBaseUrl,
             grpcAddress,
             localToken,
-            &boundPort
+            &boundPort,
+            &startError
         )
+        if !started {
+            if let err = startError {
+                throw err
+            }
+            throw NSError(
+                domain: "NembusEnginePlugin",
+                code: 500,
+                userInfo: [NSLocalizedDescriptionKey: "NembusMobileengineStartMobileEngine failed without an error message"]
+            )
+        }
 
         if boundPort <= 0 {
             throw NSError(
@@ -316,11 +371,9 @@ public class NembusEnginePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func stopEngineLocked() {
-        do {
-            try NembusMobileengineStopMobileEngine()
-        } catch {
-            // Ensure state resets cleanly even if engine was already stopped by OS
-        }
+        var stopError: NSError?
+        _ = NembusMobileengineStopMobileEngine(&stopError)
+        // Ensure state resets cleanly even if engine was already stopped by OS
         isRunning = false
         currentPort = 0
         currentLocalToken = ""
