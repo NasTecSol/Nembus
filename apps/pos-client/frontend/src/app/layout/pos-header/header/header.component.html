@@ -292,6 +292,18 @@
         [title]="pendingSyncCount + ' waiting to sync; ' + quarantinedSyncCount + ' need attention'">
         <i class="fas fa-cloud-upload-alt"></i>
         <span>{{ pendingSyncCount + quarantinedSyncCount }} unsynced</span>
+        <button *ngIf="quarantinedSyncCount > 0" type="button"
+          class="rounded border border-amber-400 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+          [disabled]="syncActionBusy"
+          (click)="retryQuarantinedSync()">
+          Retry
+        </button>
+        <button *ngIf="quarantinedSyncCount > 0" type="button"
+          class="rounded border border-amber-400 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+          [disabled]="syncActionBusy"
+          (click)="discardQuarantinedSync()">
+          Discard
+        </button>
       </div>
 
       <!-- User Profile (Avatar only below 981px) -->

@@ -67,6 +67,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   public drawerAmount: number = 0;
   public pendingSyncCount = 0;
   public quarantinedSyncCount = 0;
+  public syncActionBusy = false;
 
   // Permission-driven UI flags
   public canAccessItems: boolean = true;
@@ -406,6 +407,43 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     this.isDropdownOpen = false;
     this.router.navigateByUrl('/auth/login', { replaceUrl: true });
     this.router.navigate(['/auth/login']);
+  }
+
+  async retryQuarantinedSync(): Promise<void> {
+    if (this.syncActionBusy) return;
+    const retry = window.confirm(
+      'Retry sales that failed to sync? A sale for the wrong store will fail again and stay on this device.'
+    );
+    if (!retry) return;
+    await this.runQuarantineAction('RetryQuarantinedSyncItems', 'Queued failed sales for sync.');
+  }
+
+  async discardQuarantinedSync(): Promise<void> {
+    if (this.syncActionBusy) return;
+    const discard = window.confirm(
+      'Discard sales that cannot sync? They will not be posted to the cloud or SAP. This cannot be undone.'
+    );
+    if (!discard) return;
+    await this.runQuarantineAction('DiscardQuarantinedSyncItems', 'Discarded sales that cannot sync.');
+  }
+
+  private async runQuarantineAction(method: 'RetryQuarantinedSyncItems' | 'DiscardQuarantinedSyncItems', success: string): Promise<void> {
+    this.syncActionBusy = true;
+    try {
+      const app = (window as any).go?.main?.App;
+      if (!app?.[method]) {
+        this.toasty.warning('Sync actions are available on the POS device only.');
+        return;
+      }
+      await app[method]([]);
+      await this.refreshSyncQueueStatus();
+      this.toasty.success(success);
+    } catch (error) {
+      console.warn(`Could not run ${method}:`, error);
+      this.toasty.error('Could not update the sync queue.');
+    } finally {
+      this.syncActionBusy = false;
+    }
   }
 
   private async refreshSyncQueueStatus(): Promise<void> {

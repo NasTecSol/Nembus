@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -254,17 +255,21 @@ func (e *CatalogExtractor) ExtractSellingPriceListItems(ctx context.Context, sel
 	var uomItems []mappings.CanonicalPriceListItem
 	if itm9Rows, itm9Err := e.mssql.DB.QueryContext(ctx, schema.QuerySellingPriceListUoMItems,
 		sql.Named("PriceListNums", csvNums),
-	); itm9Err == nil {
+	); itm9Err != nil {
+		log.Printf("[SAP-AGENT] ⚠️ ITM9 UoM price query failed (falling back to ITM1): %v", itm9Err)
+	} else {
 		defer itm9Rows.Close()
 		for itm9Rows.Next() {
 			var item mappings.SAPPriceListItem
 			var currency, uomCode, autoFlag sql.NullString
-			if err := itm9Rows.Scan(&item.ItemCode, &item.PriceList, &item.Price, &currency, &item.UomEntry, &uomCode, &autoFlag); err != nil {
+			var reduceBy sql.NullFloat64
+			if err := itm9Rows.Scan(&item.ItemCode, &item.PriceList, &item.Price, &currency, &item.UomEntry, &uomCode, &autoFlag, &reduceBy); err != nil {
 				continue
 			}
 			item.Currency = currency.String
 			item.UomCode = uomCode.String
 			item.Auto = autoFlag.String
+			item.ReduceBy = reduceBy.Float64
 			item.Source = "sap_itm9"
 			uomItems = append(uomItems, item.ToCanonical())
 		}
@@ -303,19 +308,23 @@ func (e *CatalogExtractor) ExtractPriceListItems(ctx context.Context) ([]mapping
 		baseItems = append(baseItems, item.ToCanonical())
 	}
 
-	// Best-effort extraction of explicit per-UoM prices from ITM9 (may not exist on older SAP versions).
+	// Best-effort extraction of verbatim per-UoM prices from ITM9 (may not exist on older SAP versions).
 	var uomItems []mappings.CanonicalPriceListItem
-	if itm9Rows, itm9Err := e.mssql.DB.QueryContext(ctx, schema.QueryPriceListUoMItems); itm9Err == nil {
+	if itm9Rows, itm9Err := e.mssql.DB.QueryContext(ctx, schema.QueryPriceListUoMItems); itm9Err != nil {
+		log.Printf("[SAP-AGENT] ⚠️ ITM9 UoM price query failed (falling back to ITM1): %v", itm9Err)
+	} else {
 		defer itm9Rows.Close()
 		for itm9Rows.Next() {
 			var item mappings.SAPPriceListItem
 			var currency, uomCode, autoFlag sql.NullString
-			if err := itm9Rows.Scan(&item.ItemCode, &item.PriceList, &item.Price, &currency, &item.UomEntry, &uomCode, &autoFlag); err != nil {
+			var reduceBy sql.NullFloat64
+			if err := itm9Rows.Scan(&item.ItemCode, &item.PriceList, &item.Price, &currency, &item.UomEntry, &uomCode, &autoFlag, &reduceBy); err != nil {
 				continue
 			}
 			item.Currency = currency.String
 			item.UomCode = uomCode.String
 			item.Auto = autoFlag.String
+			item.ReduceBy = reduceBy.Float64
 			item.Source = "sap_itm9"
 			uomItems = append(uomItems, item.ToCanonical())
 		}
@@ -496,17 +505,21 @@ func (e *CatalogExtractor) ExtractPriceListItemsDelta(ctx context.Context, since
 		sql.Named("SinceDate", sinceDate),
 		sql.Named("SinceTime", sinceTime),
 		sql.Named("SinceDateTime", sinceDateTime),
-	); itm9Err == nil {
+	); itm9Err != nil {
+		log.Printf("[SAP-AGENT] ⚠️ ITM9 UoM price query failed (falling back to ITM1): %v", itm9Err)
+	} else {
 		defer itm9Rows.Close()
 		for itm9Rows.Next() {
 			var item mappings.SAPPriceListItem
 			var currency, uomCode, autoFlag sql.NullString
-			if err := itm9Rows.Scan(&item.ItemCode, &item.PriceList, &item.Price, &currency, &item.UomEntry, &uomCode, &autoFlag); err != nil {
+			var reduceBy sql.NullFloat64
+			if err := itm9Rows.Scan(&item.ItemCode, &item.PriceList, &item.Price, &currency, &item.UomEntry, &uomCode, &autoFlag, &reduceBy); err != nil {
 				continue
 			}
 			item.Currency = currency.String
 			item.UomCode = uomCode.String
 			item.Auto = autoFlag.String
+			item.ReduceBy = reduceBy.Float64
 			item.Source = "sap_itm9"
 			uomItems = append(uomItems, item.ToCanonical())
 		}

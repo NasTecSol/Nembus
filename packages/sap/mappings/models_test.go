@@ -834,4 +834,28 @@ func TestPriceListItemSourceMetadata(t *testing.T) {
 	if itm9.Metadata["source"] != "sap_itm9" || itm9.Metadata["sap_auto"] != "N" {
 		t.Fatalf("expected sap_itm9 metadata with sap_auto=N, got %+v", itm9.Metadata)
 	}
+
+	itm9AutoReduce := (&mappings.SAPPriceListItem{
+		ItemCode:  "ITEM-001",
+		PriceList: 2,
+		Price:     40.00,
+		Currency:  "SAR",
+		UomEntry:  3,
+		UomCode:   "PACK",
+		Source:    "sap_itm9",
+		Auto:      "Y",
+		ReduceBy:  -33.3333,
+	}).ToCanonical()
+	if itm9AutoReduce.Price != 40.00 {
+		t.Fatalf("expected Price 40.00, got %f", itm9AutoReduce.Price)
+	}
+	if itm9AutoReduce.Metadata["source"] != "sap_itm9" {
+		t.Fatalf("expected source sap_itm9, got %v", itm9AutoReduce.Metadata["source"])
+	}
+	if itm9AutoReduce.Metadata["sap_auto"] != "Y" {
+		t.Fatalf("expected sap_auto Y, got %v", itm9AutoReduce.Metadata["sap_auto"])
+	}
+	if itm9AutoReduce.Metadata["sap_reduce_by"] != -33.3333 {
+		t.Fatalf("expected sap_reduce_by -33.3333, got %v", itm9AutoReduce.Metadata["sap_reduce_by"])
+	}
 }
