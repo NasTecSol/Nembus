@@ -283,3 +283,32 @@ func TestZatcaCertificateIssuerDomainComponents(t *testing.T) {
 		t.Fatalf("wrong issuer name: %s", got)
 	}
 }
+
+func TestZatcaInvoiceAcceptsSixDecimalUnitPrice(t *testing.T) {
+	input := testInvoiceInput()
+	input.Subtotal = "8.70"
+	input.TaxAmount = "1.31"
+	input.TotalAmount = "10.01"
+	input.Lines = []InvoiceLineInput{{
+		LineNumber:  1,
+		ProductName: "Six-decimal SAP item",
+		Quantity:    "10.000",
+		UnitCode:    "PCE",
+		UnitPrice:   "0.869565",
+		LineTotal:   "8.70",
+		TaxAmount:   "1.31",
+		TaxPercent:  "15.00",
+		TaxCategory: "S",
+	}}
+	rawXML, err := BuildInvoiceXML(input)
+	if err != nil {
+		t.Fatalf("expected 6-decimal unit price with 2-decimal totals to pass ZATCA validation, got: %v", err)
+	}
+	xmlText := string(rawXML)
+	if !strings.Contains(xmlText, `<cbc:PriceAmount currencyID="SAR">0.869565</cbc:PriceAmount>`) {
+		t.Fatalf("expected 6-decimal PriceAmount in UBL XML, got:\n%s", xmlText)
+	}
+	if !strings.Contains(xmlText, `<cbc:LineExtensionAmount currencyID="SAR">8.70</cbc:LineExtensionAmount>`) {
+		t.Fatalf("expected 2-decimal LineExtensionAmount in UBL XML, got:\n%s", xmlText)
+	}
+}

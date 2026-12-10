@@ -511,7 +511,7 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
         product_id: item.productId,
         menu_item_name: item.name,
         quantity: Number(item.quantity),
-        unit_price: Number(item.unitPrice.toFixed(2)),
+        unit_price: Number(item.unitPrice.toFixed(6)),
         subtotal: Number(item.subtotal.toFixed(2)),
         modifiers_total: Number(this.getModifiersTotal(item).toFixed(2)),
         modifiers_snapshot: this.buildModifiersSnapshot(item),
