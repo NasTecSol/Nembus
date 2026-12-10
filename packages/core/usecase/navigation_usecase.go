@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/NasTecSol/nembus-core/repository"
 	"github.com/NasTecSol/nembus-core/utils"
@@ -33,7 +34,28 @@ func (uc *NavigationUseCase) GetUserNavigation(ctx context.Context, userID int32
 		return utils.NewResponse(utils.CodeError, err.Error(), nil)
 	}
 
-	return utils.NewResponse(utils.CodeOK, "navigation fetched successfully", navigation)
+	user, err := uc.repo.GetUser(ctx, userID)
+	if err != nil {
+		return utils.NewResponse(utils.CodeError, err.Error(), nil)
+	}
+	organization, err := uc.repo.GetOrganization(ctx, user.OrganizationID)
+	if err != nil {
+		return utils.NewResponse(utils.CodeError, err.Error(), nil)
+	}
+
+	// Return only the organization UI preference here; other organization
+	// metadata can contain settings that are not needed by the navigation UI.
+	metadata := map[string]json.RawMessage{}
+	var organizationMetadata map[string]json.RawMessage
+	if len(organization.Metadata) > 0 && json.Unmarshal(organization.Metadata, &organizationMetadata) == nil {
+		if uiTheme, ok := organizationMetadata["ui_theme"]; ok {
+			metadata["ui_theme"] = uiTheme
+		}
+	}
+
+	response := utils.NewResponse(utils.CodeOK, "navigation fetched successfully", navigation)
+	response.Metadata = metadata
+	return response
 }
 
 // GetNavigationByRoleCode fetches complete navigation structure for a given role code
