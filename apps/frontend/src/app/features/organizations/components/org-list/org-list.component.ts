@@ -131,6 +131,10 @@ performDelete(): void {
     this.router.navigate(['/admin/organizations', org.id, 'edit']);
   }
 
+  openOrganizationDetails(org: Organization): void {
+    if (org.id) this.router.navigate(['/admin/organizations', org.id]);
+  }
+
 deleteOrganization(org: Organization): void {
   this.openDeleteConfirm(org);
 }

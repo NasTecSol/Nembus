@@ -59,7 +59,8 @@ submenuCode!: string;
     tax_id: null,
     currency_code: '',
     fiscal_year_variant: null,
-    is_active: true
+    is_active: true,
+    metadata: { ui_theme: 'legacy' },
   };
 
   // ── Inline validation errors ──
@@ -116,7 +117,13 @@ submenuCode!: string;
         )
       }).subscribe({
         next: ({ org, zatca }) => {
-          this.form = { ...org };
+          this.form = {
+            ...org,
+            metadata: {
+              ...org.metadata,
+              ui_theme: org.metadata?.ui_theme === 'modern' ? 'modern' : 'legacy',
+            },
+          };
           this.zatcaSeller = { ...this.zatcaSeller, ...org.metadata?.zatca?.seller };
           this.zatcaEnabled = !!(org.metadata?.zatca?.enabled ?? zatca?.enabled);
           this.isLoading = false;
@@ -134,6 +141,10 @@ submenuCode!: string;
       this.submenuCode = 'add_org';
       this.zatcaEnabled = false;
     }
+  }
+
+  selectUiTheme(theme: 'legacy' | 'modern'): void {
+    this.form.metadata = { ...this.form.metadata, ui_theme: theme };
   }
 
   // ── Validation ──
