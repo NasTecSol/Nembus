@@ -296,7 +296,7 @@ export class CreateInvoiceComponent implements OnInit, OnDestroy {
       tax_amount: (Number(it.tax_amount) || 0).toFixed(2),
       tax_category_id: 1,
       tax_rate: (Number(it.tax_rate) || 15).toFixed(2),
-      unit_price: (Number(it.unit_price) || 0).toFixed(2),
+      unit_price: (Number(it.unit_price) || 0).toFixed(6),
       uom_id: 1
     }));
 

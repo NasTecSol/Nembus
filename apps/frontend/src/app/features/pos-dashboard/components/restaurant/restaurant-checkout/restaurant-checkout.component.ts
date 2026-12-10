@@ -279,7 +279,7 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
       return {
         product_id: item.productId!,
         quantity: (Number(item.quantity) || 0).toString(),
-        unit_price: (Number(item.unitPrice) || 0).toFixed(2),
+        unit_price: (Number(item.unitPrice) || 0).toFixed(6),
         subtotal: lineSubtotal.toFixed(2),
         discount_amount: lineDiscount.toFixed(2),
         tax_amount: lineTax.toFixed(2),

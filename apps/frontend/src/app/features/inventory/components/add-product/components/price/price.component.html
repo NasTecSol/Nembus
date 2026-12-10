@@ -67,7 +67,7 @@
             class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-gray-400">
             {{ currencySymbol }}
           </span>
-          <input class="input border-white-light pl-10" type="number" step="0.01" min="0" [(ngModel)]="row.price"
+          <input class="input border-white-light pl-10" type="number" step="0.000001" min="0" [(ngModel)]="row.price"
             [name]="'price_' + i" placeholder="0.00" />
         </div>
 
@@ -270,7 +270,7 @@
             class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-gray-400">
             {{ currencySymbol }}
           </span>
-          <input class="input border-white-light pl-10" type="number" step="0.01" min="0" [(ngModel)]="row.price"
+          <input class="input border-white-light pl-10" type="number" step="0.000001" min="0" [(ngModel)]="row.price"
             [name]="'uomPrice_' + i" placeholder="0.00" />
         </div>
 

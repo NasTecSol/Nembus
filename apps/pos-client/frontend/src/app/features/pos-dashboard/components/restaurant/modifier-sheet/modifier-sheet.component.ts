@@ -356,7 +356,7 @@ export class ModifierSheetComponent implements OnChanges {
       selectedComboComponents: selectedCombos.length > 0 ? selectedCombos : undefined,
       quantity: this.quantity,
       notes: this.notes,
-      unitPrice: Number(this.unitPrice.toFixed(2)),
+      unitPrice: Number(this.unitPrice.toFixed(6)),
       subtotal: Number(this.grandTotal.toFixed(2))
     });
   }

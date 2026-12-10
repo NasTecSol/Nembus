@@ -142,7 +142,7 @@ CREATE TABLE invoice_lines (
     
     -- Quantity and pricing
     quantity DECIMAL(15,3) DEFAULT 1.000,
-    unit_price DECIMAL(15,2) NOT NULL,
+    unit_price NUMERIC(19,6) NOT NULL,
     discount_amount DECIMAL(15,2) DEFAULT 0.00,
     tax_amount DECIMAL(15,2) DEFAULT 0.00,
     line_total DECIMAL(15,2) NOT NULL,
@@ -302,7 +302,7 @@ CREATE TABLE quote_lines (
     
     -- Quantity and pricing
     quantity DECIMAL(15,3) NOT NULL CHECK (quantity > 0),
-    unit_price DECIMAL(15,2) NOT NULL,
+    unit_price NUMERIC(19,6) NOT NULL,
     discount_amount DECIMAL(15,2) DEFAULT 0.00,
     tax_amount DECIMAL(15,2) DEFAULT 0.00,
     line_total DECIMAL(15,2) NOT NULL,
@@ -327,7 +327,7 @@ CREATE TABLE sales_return_lines (
     product_variant_id INTEGER REFERENCES product_variants(id) ON DELETE SET NULL,
     original_line_id   UUID REFERENCES pos_transaction_lines(id) ON DELETE SET NULL,
     quantity           DECIMAL(15,3) NOT NULL,
-    unit_price         DECIMAL(15,4) NOT NULL,
+    unit_price         NUMERIC(19,6) NOT NULL,
     refund_amount      DECIMAL(15,2) NOT NULL,
     return_to_stock    BOOLEAN   DEFAULT true,
     serial_number      VARCHAR(100),

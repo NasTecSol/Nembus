@@ -3,9 +3,28 @@ package usecase
 import (
 	"fmt"
 	"math"
+	"strings"
 )
 
-const catalogPriceEpsilon = 0.0001
+// CatalogPriceEpsilon is half of the 6th decimal place (NUMERIC(19,6)),
+// matching SAP Business One unit-price precision while absorbing float64 noise.
+const CatalogPriceEpsilon = 0.0000005
+const catalogPriceEpsilon = CatalogPriceEpsilon
+
+// FormatUnitPrice formats a unit price or cost with at least 2 and up to 6
+// decimal places, trimming trailing zeros beyond the 2nd decimal place.
+func FormatUnitPrice(v float64) string {
+	s := fmt.Sprintf("%.6f", v)
+	if dot := strings.IndexByte(s, '.'); dot >= 0 {
+		end := len(s)
+		minEnd := dot + 3 // keep at least 2 decimal places
+		for end > minEnd && s[end-1] == '0' {
+			end--
+		}
+		return s[:end]
+	}
+	return s
+}
 
 // CatalogPriceRules holds parsed approval_policies.rules for catalog.price_change.
 type CatalogPriceRules struct {
@@ -72,7 +91,7 @@ func EvaluateSellPriceChange(requiresApproval bool, rules CatalogPriceRules, old
 	if !requiresApproval || !hasActivePrice || oldPrice <= 0 {
 		return false, ""
 	}
-	if math.Abs(newPrice-oldPrice) <= catalogPriceEpsilon {
+	if math.Abs(newPrice-oldPrice) <= CatalogPriceEpsilon {
 		return false, ""
 	}
 
@@ -82,17 +101,17 @@ func EvaluateSellPriceChange(requiresApproval bool, rules CatalogPriceRules, old
 		pct := ((newPrice - oldPrice) / oldPrice) * 100.0
 		if rules.HasCostIncreaseThreshold && pct < rules.CostIncreaseThresholdPct {
 			if belowCost {
-				return true, fmt.Sprintf("Selling price %.2f is below cost price %.2f", newPrice, cost)
+				return true, fmt.Sprintf("Selling price %s is below cost price %s", FormatUnitPrice(newPrice), FormatUnitPrice(cost))
 			}
 			return false, ""
 		}
 		if rules.HasCostIncreaseThreshold {
-			reason = fmt.Sprintf("Selling price increased by %.1f%% from %.2f to %.2f (threshold: %.1f%%)", pct, oldPrice, newPrice, rules.CostIncreaseThresholdPct)
+			reason = fmt.Sprintf("Selling price increased by %.1f%% from %s to %s (threshold: %.1f%%)", pct, FormatUnitPrice(oldPrice), FormatUnitPrice(newPrice), rules.CostIncreaseThresholdPct)
 		} else {
-			reason = fmt.Sprintf("Selling price increased from %.2f to %.2f", oldPrice, newPrice)
+			reason = fmt.Sprintf("Selling price increased from %s to %s", FormatUnitPrice(oldPrice), FormatUnitPrice(newPrice))
 		}
 		if belowCost {
-			reason = fmt.Sprintf("%s; selling price %.2f is below cost price %.2f", reason, newPrice, cost)
+			reason = fmt.Sprintf("%s; selling price %s is below cost price %s", reason, FormatUnitPrice(newPrice), FormatUnitPrice(cost))
 		}
 		return true, reason
 	}
@@ -101,13 +120,13 @@ func EvaluateSellPriceChange(requiresApproval bool, rules CatalogPriceRules, old
 		return false, ""
 	}
 	if rules.PriceDropRequiresApproval {
-		reason = fmt.Sprintf("Selling price dropped from %.2f to %.2f", oldPrice, newPrice)
+		reason = fmt.Sprintf("Selling price dropped from %s to %s", FormatUnitPrice(oldPrice), FormatUnitPrice(newPrice))
 		if belowCost {
-			reason = fmt.Sprintf("%s; selling price %.2f is below cost price %.2f", reason, newPrice, cost)
+			reason = fmt.Sprintf("%s; selling price %s is below cost price %s", reason, FormatUnitPrice(newPrice), FormatUnitPrice(cost))
 		}
 		return true, reason
 	}
-	reason = fmt.Sprintf("Selling price dropped from %.2f to %.2f; selling price %.2f is below cost price %.2f", oldPrice, newPrice, newPrice, cost)
+	reason = fmt.Sprintf("Selling price dropped from %s to %s; selling price %s is below cost price %s", FormatUnitPrice(oldPrice), FormatUnitPrice(newPrice), FormatUnitPrice(newPrice), FormatUnitPrice(cost))
 	return true, reason
 }
 
@@ -117,11 +136,14 @@ func EvaluateCostChange(requiresApproval bool, rules CatalogPriceRules, oldCost,
 	if !requiresApproval || !rules.HasCostIncreaseThreshold || newCost <= 0 || oldCost <= 0 || newCost <= oldCost {
 		return false, ""
 	}
+	if math.Abs(newCost-oldCost) <= CatalogPriceEpsilon {
+		return false, ""
+	}
 	pct := ((newCost - oldCost) / oldCost) * 100.0
 	if pct < rules.CostIncreaseThresholdPct {
 		return false, ""
 	}
-	reason = fmt.Sprintf("Cost price increased by %.1f%% (from %.2f to %.2f, threshold: %.1f%%)",
-		pct, oldCost, newCost, rules.CostIncreaseThresholdPct)
+	reason = fmt.Sprintf("Cost price increased by %.1f%% (from %s to %s, threshold: %.1f%%)",
+		pct, FormatUnitPrice(oldCost), FormatUnitPrice(newCost), rules.CostIncreaseThresholdPct)
 	return true, reason
 }
