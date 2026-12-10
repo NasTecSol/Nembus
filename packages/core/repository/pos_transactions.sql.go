@@ -530,7 +530,7 @@ SELECT
     t.customer_id,
     t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
     t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata,
-    COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code
+    COALESCE(NULLIF(cust.metadata->>'sap_card_code', ''), NULLIF(cust.customer_code, ''), '')::text AS customer_sap_code
 FROM pos_transactions t
 LEFT JOIN cashiers cshr ON t.cashier_id = cshr.id
 LEFT JOIN users cashier ON cshr.user_id = cashier.id
@@ -1214,7 +1214,7 @@ SELECT
     t.cashier_session_id,
     t.customer_id,
     COALESCE(cust.name, COALESCE(t.metadata->>'customer_name', ''))::text AS customer_name,
-    COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
+    COALESCE(NULLIF(cust.metadata->>'sap_card_code', ''), NULLIF(cust.customer_code, ''), '')::text AS customer_sap_code,
     t.transaction_number,
     t.transaction_date,
     t.subtotal,
@@ -1329,7 +1329,7 @@ SELECT
     t.customer_id,
     t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
     t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata,
-    COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code
+    COALESCE(NULLIF(cust.metadata->>'sap_card_code', ''), NULLIF(cust.customer_code, ''), '')::text AS customer_sap_code
 FROM pos_transactions t
 LEFT JOIN cashiers cshr ON t.cashier_id = cshr.id
 LEFT JOIN users cashier ON cshr.user_id = cashier.id

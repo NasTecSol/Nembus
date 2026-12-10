@@ -26,6 +26,15 @@ type Config struct {
 	SAPPaymentMethodCode   int
 	SAPPaymentAccounts     map[string]string
 
+	// SAP Business Partner auto-provisioning (customers created in Nembus/POS).
+	SAPBPAutoCreate       bool
+	SAPBPGroupCode        int
+	SAPBPSeries           int // BusinessPartners series for SAP-generated CardCodes (0 = SAP default)
+	SAPBPCurrency         string
+	SAPBPPaymentTermsCode int // OCTG.GroupNum
+	SAPBPCreditLimit      float64
+	SAPBPTaxGroup         string // OVTG.Code (BusinessPartners.VatGroup)
+
 	// SAP Direct MSSQL
 	SAPMSSQLEnabled  bool
 	SAPMSSQLHost     string
@@ -72,6 +81,13 @@ func LoadConfig() (*Config, error) {
 		SAPBankTransferAccount: getEnv("SAP_BANK_TRANSFER_ACCOUNT", ""),
 		SAPCreditCardCode:      getEnvInt("SAP_CREDIT_CARD_CODE", 0),
 		SAPPaymentMethodCode:   getEnvInt("SAP_PAYMENT_METHOD_CODE", 0),
+		SAPBPAutoCreate:        getEnvBool("SAP_BP_AUTO_CREATE", false),
+		SAPBPGroupCode:         getEnvInt("SAP_BP_GROUP_CODE", 0),
+		SAPBPSeries:            getEnvInt("SAP_BP_SERIES", 0),
+		SAPBPCurrency:          getEnv("SAP_BP_CURRENCY", ""),
+		SAPBPPaymentTermsCode:  getEnvInt("SAP_BP_PAYMENT_TERMS_CODE", 0),
+		SAPBPCreditLimit:       getEnvFloat("SAP_BP_CREDIT_LIMIT", 0),
+		SAPBPTaxGroup:          getEnv("SAP_BP_TAX_GROUP", ""),
 
 		SAPMSSQLEnabled:  getEnvBool("SAP_MSSQL_ENABLED", false),
 		SAPMSSQLHost:     getEnv("SAP_MSSQL_HOST", "127.0.0.1"),
@@ -115,6 +131,15 @@ func getEnvInt(key string, defaultVal int) int {
 	if val := os.Getenv(key); val != "" {
 		if i, err := strconv.Atoi(val); err == nil {
 			return i
+		}
+	}
+	return defaultVal
+}
+
+func getEnvFloat(key string, defaultVal float64) float64 {
+	if val := os.Getenv(key); val != "" {
+		if f, err := strconv.ParseFloat(val, 64); err == nil {
+			return f
 		}
 	}
 	return defaultVal

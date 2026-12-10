@@ -135,6 +135,12 @@
             },
             "cloud-production": {
               "browser": "src/main.cloud.ts",
+              "tsConfig": "tsconfig.cloud.app.json",
+              "assets": [
+                "src/assets",
+                { "glob": "**/*", "input": "public" },
+                { "glob": "order-receipt.html", "input": "src", "output": "/" }
+              ],
               "outputPath": {
                 "base": "dist-cloud",
                 "browser": ""
@@ -161,6 +167,12 @@
             },
             "cloud-development": {
               "browser": "src/main.cloud.ts",
+              "tsConfig": "tsconfig.cloud.app.json",
+              "assets": [
+                "src/assets",
+                { "glob": "**/*", "input": "public" },
+                { "glob": "order-receipt.html", "input": "src", "output": "/" }
+              ],
               "outputPath": {
                 "base": "dist-cloud",
                 "browser": ""

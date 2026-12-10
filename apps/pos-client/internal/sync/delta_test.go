@@ -255,6 +255,45 @@ func TestCustomerPullDoesNotOverwriteUnsentLocalCreation(t *testing.T) {
 	if oldCode != "ADIL01_r5" || oldActive || newCode != "ADIL01" || !newActive {
 		t.Fatalf("unexpected cashiers reconciliation state: old=(%q,%v) new=(%q,%v)", oldCode, oldActive, newCode, newActive)
 	}
+
+	// Verify two cashiers swapping cashier_code within a single change page
+	// does not collide on cashiers_store_id_cashier_code_key.
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO cashiers(id, user_id, store_id, cashier_code, is_active)
+		VALUES (10, 250, 1, 'CASH-A', true), (11, 251, 1, 'CASH-B', true);
+	`); err != nil {
+		t.Fatal(err)
+	}
+	swapEvents := []*syncpb.ChangeEvent{
+		{
+			Seq:         13049,
+			EntityType:  "cashiers",
+			EntityId:    10,
+			Op:          "UPSERT",
+			PayloadJson: []byte(`{"id":10,"user_id":250,"store_id":1,"cashier_code":"CASH-B","is_active":true}`),
+		},
+		{
+			Seq:         13050,
+			EntityType:  "cashiers",
+			EntityId:    11,
+			Op:          "UPSERT",
+			PayloadJson: []byte(`{"id":11,"user_id":251,"store_id":1,"cashier_code":"CASH-A","is_active":true}`),
+		},
+	}
+	if err := s.saveChangePage(1, 13050, swapEvents, 0); err != nil {
+		t.Fatalf("saveChangePage cashiers swapped-codes collision failed: %v", err)
+	}
+	var c10Code, c11Code string
+	var c10Active, c11Active bool
+	if err := pool.QueryRow(ctx, `SELECT cashier_code, is_active FROM cashiers WHERE id = 10`).Scan(&c10Code, &c10Active); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT cashier_code, is_active FROM cashiers WHERE id = 11`).Scan(&c11Code, &c11Active); err != nil {
+		t.Fatal(err)
+	}
+	if c10Code != "CASH-B" || !c10Active || c11Code != "CASH-A" || !c11Active {
+		t.Fatalf("unexpected swapped cashiers state: id10=(%q,%v) id11=(%q,%v)", c10Code, c10Active, c11Code, c11Active)
+	}
 }
 
 type backlogSyncServer struct {

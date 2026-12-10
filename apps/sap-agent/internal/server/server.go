@@ -488,9 +488,16 @@ func (s *Server) ensureOnboardingOrganization(ctx context.Context, cfg *config.A
 func (s *Server) handleSaveConfig(c *gin.Context) {
 	var req struct {
 		config.AgentConfig
-		OnboardingCompleted  *bool `json:"onboarding_completed"`
-		SAPCreditCardCode    *int  `json:"sap_credit_card_code"`
-		SAPPaymentMethodCode *int  `json:"sap_payment_method_code"`
+		OnboardingCompleted   *bool    `json:"onboarding_completed"`
+		SAPCreditCardCode     *int     `json:"sap_credit_card_code"`
+		SAPPaymentMethodCode  *int     `json:"sap_payment_method_code"`
+		SAPBPAutoCreate       *bool    `json:"sap_bp_auto_create"`
+		SAPBPGroupCode        *int     `json:"sap_bp_group_code"`
+		SAPBPSeries           *int     `json:"sap_bp_series"`
+		SAPBPCurrency         *string  `json:"sap_bp_currency"`
+		SAPBPPaymentTermsCode *int     `json:"sap_bp_payment_terms_code"`
+		SAPBPCreditLimit      *float64 `json:"sap_bp_credit_limit"`
+		SAPBPTaxGroup         *string  `json:"sap_bp_tax_group"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -611,6 +618,27 @@ func (s *Server) handleSaveConfig(c *gin.Context) {
 	}
 	if req.SAPPaymentMethodCode != nil && *req.SAPPaymentMethodCode >= 0 {
 		current.SAPPaymentMethodCode = *req.SAPPaymentMethodCode
+	}
+	if req.SAPBPAutoCreate != nil {
+		current.SAPBPAutoCreate = *req.SAPBPAutoCreate
+	}
+	if req.SAPBPGroupCode != nil && *req.SAPBPGroupCode >= 0 {
+		current.SAPBPGroupCode = *req.SAPBPGroupCode
+	}
+	if req.SAPBPSeries != nil && *req.SAPBPSeries >= 0 {
+		current.SAPBPSeries = *req.SAPBPSeries
+	}
+	if req.SAPBPCurrency != nil {
+		current.SAPBPCurrency = strings.TrimSpace(*req.SAPBPCurrency)
+	}
+	if req.SAPBPPaymentTermsCode != nil && *req.SAPBPPaymentTermsCode >= 0 {
+		current.SAPBPPaymentTermsCode = *req.SAPBPPaymentTermsCode
+	}
+	if req.SAPBPCreditLimit != nil && *req.SAPBPCreditLimit >= 0 {
+		current.SAPBPCreditLimit = *req.SAPBPCreditLimit
+	}
+	if req.SAPBPTaxGroup != nil {
+		current.SAPBPTaxGroup = strings.TrimSpace(*req.SAPBPTaxGroup)
 	}
 	if len(req.SAPPaymentAccounts) > 0 {
 		current.SAPPaymentAccounts = req.SAPPaymentAccounts
@@ -1156,6 +1184,13 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 		SAPCreditCardCode         int                       `json:"sap_credit_card_code"`
 		SAPPaymentMethodCode      int                       `json:"sap_payment_method_code"`
 		SAPPaymentAccounts        map[string]string         `json:"sap_payment_accounts"`
+		SAPBPAutoCreate           *bool                     `json:"sap_bp_auto_create"`
+		SAPBPGroupCode            int                       `json:"sap_bp_group_code"`
+		SAPBPSeries               int                       `json:"sap_bp_series"`
+		SAPBPCurrency             string                    `json:"sap_bp_currency"`
+		SAPBPPaymentTermsCode     int                       `json:"sap_bp_payment_terms_code"`
+		SAPBPCreditLimit          float64                   `json:"sap_bp_credit_limit"`
+		SAPBPTaxGroup             string                    `json:"sap_bp_tax_group"`
 		BatchSize                 int                       `json:"batch_size"`
 	}
 
@@ -1295,6 +1330,27 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 	}
 	if len(req.SAPPaymentAccounts) > 0 {
 		current.SAPPaymentAccounts = req.SAPPaymentAccounts
+	}
+	if req.SAPBPAutoCreate != nil {
+		current.SAPBPAutoCreate = *req.SAPBPAutoCreate
+	}
+	if req.SAPBPGroupCode > 0 {
+		current.SAPBPGroupCode = req.SAPBPGroupCode
+	}
+	if req.SAPBPSeries > 0 {
+		current.SAPBPSeries = req.SAPBPSeries
+	}
+	if strings.TrimSpace(req.SAPBPCurrency) != "" {
+		current.SAPBPCurrency = strings.TrimSpace(req.SAPBPCurrency)
+	}
+	if req.SAPBPPaymentTermsCode > 0 {
+		current.SAPBPPaymentTermsCode = req.SAPBPPaymentTermsCode
+	}
+	if req.SAPBPCreditLimit > 0 {
+		current.SAPBPCreditLimit = req.SAPBPCreditLimit
+	}
+	if strings.TrimSpace(req.SAPBPTaxGroup) != "" {
+		current.SAPBPTaxGroup = strings.TrimSpace(req.SAPBPTaxGroup)
 	}
 	if req.BatchSize > 0 {
 		current.BatchSize = req.BatchSize
@@ -1736,6 +1792,13 @@ func (s *Server) buildPipeConfig() *legacyconfig.Config {
 		SAPBankTransferAccount: cfg.SAPBankTransferAccount,
 		SAPCreditCardCode:      cfg.SAPCreditCardCode,
 		SAPPaymentMethodCode:   cfg.SAPPaymentMethodCode,
+		SAPBPAutoCreate:        cfg.SAPBPAutoCreate,
+		SAPBPGroupCode:         cfg.SAPBPGroupCode,
+		SAPBPSeries:            cfg.SAPBPSeries,
+		SAPBPCurrency:          cfg.SAPBPCurrency,
+		SAPBPPaymentTermsCode:  cfg.SAPBPPaymentTermsCode,
+		SAPBPCreditLimit:       cfg.SAPBPCreditLimit,
+		SAPBPTaxGroup:          cfg.SAPBPTaxGroup,
 		SAPPaymentAccounts:     cfg.SAPPaymentAccounts,
 		SAPMSSQLEnabled:        true,
 		SAPMSSQLHost:           cfg.MSSQL.Host,

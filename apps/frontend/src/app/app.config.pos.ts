@@ -2,7 +2,7 @@ import { ApplicationConfig, importProvidersFrom } from "@angular/core";
 import { NgxsStoragePluginModule, StorageOption } from "@ngxs/storage-plugin";
 import { NgxsModule } from "@ngxs/store";
 import { environment } from "../environments/environment";
-import { createAppConfig } from "./app.config";
+import { createAppConfig } from "./app.config.shared";
 import { POS_ROUTES } from "./app.routes.pos";
 import { CartState } from "./core/store/cart/cart.state";
 import { RestaurantOrderState } from "./core/store/restaurant/restaurant-order.state";
