@@ -34,6 +34,33 @@ export class BofcLayoutService {
     this.applyDocumentClass(mode);
   }
 
+  /** Apply the organization default returned with the user's navigation response. */
+  applyNavigationTheme(response: unknown): BofcShellLayout {
+    const payload = response as any;
+    const data = payload?.data;
+    const candidates = [
+      payload?.ui_theme,
+      payload?.metadata?.ui_theme,
+      payload?.organization?.metadata?.ui_theme,
+      payload?.organization_metadata?.ui_theme,
+      data?.ui_theme,
+      data?.metadata?.ui_theme,
+      data?.organization?.metadata?.ui_theme,
+      data?.organization_metadata?.ui_theme,
+      ...(Array.isArray(data) ? data.flatMap((item: any) => [
+        item?.ui_theme,
+        item?.metadata?.ui_theme,
+        item?.organization?.metadata?.ui_theme,
+        item?.organization_metadata?.ui_theme,
+      ]) : []),
+    ];
+    const theme = candidates.find((value): value is BofcShellLayout =>
+      value === 'legacy' || value === 'modern'
+    ) ?? 'legacy';
+    this.setLayout(theme);
+    return theme;
+  }
+
   toggleLayout(): void {
     this.setLayout(this.isModern ? 'legacy' : 'modern');
   }
@@ -54,7 +81,7 @@ export class BofcLayoutService {
     if (stored === 'modern' || stored === 'legacy') {
       return stored;
     }
-    // Default: legacy for stable rollout; users opt into modern from profile/settings.
+    // Use legacy before the navigation API supplies the organization's default.
     return 'legacy';
   }
 }

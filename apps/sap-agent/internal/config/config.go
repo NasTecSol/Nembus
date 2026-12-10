@@ -95,6 +95,15 @@ type AgentConfig struct {
 	SAPBankTransferAccount string            `json:"sap_bank_transfer_account,omitempty"`
 	SAPCreditCardCode      int               `json:"sap_credit_card_code,omitempty"`
 	SAPPaymentMethodCode   int               `json:"sap_payment_method_code,omitempty"`
+
+	// Business Partner auto-provisioning for customers created in Nembus/POS.
+	SAPBPAutoCreate       bool    `json:"sap_bp_auto_create,omitempty"`
+	SAPBPGroupCode        int     `json:"sap_bp_group_code,omitempty"`
+	SAPBPSeries           int     `json:"sap_bp_series,omitempty"`
+	SAPBPCurrency         string  `json:"sap_bp_currency,omitempty"`
+	SAPBPPaymentTermsCode int     `json:"sap_bp_payment_terms_code,omitempty"`
+	SAPBPCreditLimit      float64 `json:"sap_bp_credit_limit,omitempty"`
+	SAPBPTaxGroup         string  `json:"sap_bp_tax_group,omitempty"`
 	SAPPaymentAccounts     map[string]string `json:"sap_payment_accounts,omitempty"`
 
 	// Pipeline Scheduling & Automation

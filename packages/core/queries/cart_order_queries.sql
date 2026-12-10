@@ -1691,7 +1691,7 @@ RETURNING *;
 
 -- name: ListUnpostedSalesOrdersV2ForSAP :many
 SELECT o.*,
-    COALESCE(NULLIF(c.customer_code, ''), NULLIF(c.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code
+    COALESCE(NULLIF(c.metadata->>'sap_card_code', ''), NULLIF(c.customer_code, ''), '')::text AS customer_sap_code
 FROM sales_orders_v2 o
 LEFT JOIN customers c ON c.id = o.customer_id
 WHERE o.organization_id = $1
@@ -1706,7 +1706,7 @@ LIMIT $2;
 
 -- name: ListApprovedPendingSalesOrdersV2ForSAP :many
 SELECT o.*,
-    COALESCE(NULLIF(c.customer_code, ''), NULLIF(c.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code
+    COALESCE(NULLIF(c.metadata->>'sap_card_code', ''), NULLIF(c.customer_code, ''), '')::text AS customer_sap_code
 FROM sales_orders_v2 o
 LEFT JOIN customers c ON c.id = o.customer_id
 WHERE o.organization_id = $1

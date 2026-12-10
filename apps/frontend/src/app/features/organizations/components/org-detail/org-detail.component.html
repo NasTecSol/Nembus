@@ -1,0 +1,72 @@
+<section class="animate-fade-in">
+  <div class="container space-y-5 px-3 py-1">
+    <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center gap-3">
+        <button type="button" (click)="goBack()" aria-label="Back to organizations"
+          class="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">
+          <i class="fa fa-arrow-left"></i>
+        </button>
+        <div>
+          <p class="text-sm text-gray-500">Organizations</p>
+          <h1 class="text-2xl font-bold text-gray-900">{{ organization?.name || 'Organization details' }}</h1>
+        </div>
+      </div>
+      <button *ngIf="organization" type="button" (click)="editOrganization()"
+        class="btn-submit flex items-center justify-center gap-2">
+        <i class="fa fa-edit"></i><span>Edit configuration</span>
+      </button>
+    </header>
+
+    <div *ngIf="loading" class="rounded-xl border border-gray-200 bg-white p-10 text-center text-gray-500">
+      <i class="fa fa-spinner fa-spin me-2"></i>Loading organization details...
+    </div>
+
+    <div *ngIf="!loading && errorMessage" class="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
+      {{ errorMessage }}
+    </div>
+
+    <ng-container *ngIf="!loading && organization as org">
+      <div class="grid gap-5 lg:grid-cols-2">
+        <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <h2 class="mb-4 text-lg font-semibold text-gray-900">Organization information</h2>
+          <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+            <div><dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Name</dt><dd class="mt-1 text-sm text-gray-900">{{ org.name || '—' }}</dd></div>
+            <div><dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Code</dt><dd class="mt-1 font-mono text-sm text-gray-900">{{ org.code || '—' }}</dd></div>
+            <div><dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Legal name</dt><dd class="mt-1 text-sm text-gray-900">{{ org.legal_name || '—' }}</dd></div>
+            <div><dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Tax ID</dt><dd class="mt-1 text-sm text-gray-900">{{ org.tax_id || '—' }}</dd></div>
+            <div><dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Currency</dt><dd class="mt-1 text-sm text-gray-900">{{ org.currency_code || '—' }}</dd></div>
+            <div><dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Fiscal year</dt><dd class="mt-1 text-sm text-gray-900">{{ org.fiscal_year_variant || 'Default' }}</dd></div>
+            <div><dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Status</dt>
+              <dd class="mt-1"><span class="rounded-full px-2.5 py-1 text-xs font-medium" [ngClass]="org.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'">{{ org.is_active ? 'Active' : 'Inactive' }}</span></dd>
+            </div>
+            <div><dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Organization ID</dt><dd class="mt-1 text-sm text-gray-900">{{ org.id ?? '—' }}</dd></div>
+            <div *ngIf="org.created_at"><dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Created</dt><dd class="mt-1 text-sm text-gray-900">{{ org.created_at | date:'medium' }}</dd></div>
+            <div *ngIf="org.updated_at"><dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Last updated</dt><dd class="mt-1 text-sm text-gray-900">{{ org.updated_at | date:'medium' }}</dd></div>
+          </dl>
+        </section>
+
+        <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div class="mb-4 flex items-center justify-between">
+            <h2 class="text-lg font-semibold text-gray-900">ZATCA configuration</h2>
+            <span class="rounded-full px-2.5 py-1 text-xs font-medium"
+              [ngClass]="org.metadata?.zatca?.enabled ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'">
+              {{ org.metadata?.zatca?.enabled ? 'Enabled' : 'Disabled' }}
+            </span>
+          </div>
+          <dl *ngIf="zatcaSellerEntries.length; else noSellerDetails" class="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+            <div *ngFor="let entry of zatcaSellerEntries">
+              <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ entry.label }}</dt>
+              <dd class="mt-1 break-words text-sm text-gray-900">{{ entry.value || '—' }}</dd>
+            </div>
+          </dl>
+          <ng-template #noSellerDetails><p class="text-sm text-gray-500">No ZATCA seller details are configured.</p></ng-template>
+        </section>
+      </div>
+
+      <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <h2 class="mb-3 text-lg font-semibold text-gray-900">Organization metadata</h2>
+        <pre class="max-h-[32rem] overflow-auto rounded-lg bg-gray-50 p-4 text-xs leading-5 text-gray-700">{{ metadataJson }}</pre>
+      </section>
+    </ng-container>
+  </div>
+</section>

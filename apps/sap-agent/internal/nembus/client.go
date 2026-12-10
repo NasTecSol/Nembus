@@ -328,7 +328,7 @@ func (c *Client) FetchUnpostedPOSTransactions(ctx context.Context, limit int) ([
 		       t.cashier_session_id,
 		       COALESCE(cs.session_number, '')::text AS session_number,
 		       t.customer_id,
-		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
+		       COALESCE(NULLIF(cust.metadata->>'sap_card_code', ''), NULLIF(cust.customer_code, ''), '')::text AS customer_sap_code,
 		       t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
 		       t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata
 		FROM pos_transactions t
@@ -433,7 +433,7 @@ func (c *Client) MarkTransactionPostedToSAP(ctx context.Context, transactionID u
 func (c *Client) FetchUnpostedSalesReturns(ctx context.Context, limit int) ([]SalesReturn, error) {
 	query := `
 		SELECT sr.id, sr.return_number, sr.store_id, sr.cashier_id, sr.customer_id,
-		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
+		       COALESCE(NULLIF(cust.metadata->>'sap_card_code', ''), NULLIF(cust.customer_code, ''), '')::text AS customer_sap_code,
 		       sr.original_transaction_id, COALESCE(pt.transaction_number, '')::text AS original_transaction_number,
 		       COALESCE(NULLIF(pt.metadata->>'sap_doc_entry', ''), '0')::int AS original_sap_doc_entry,
 		       sr.return_date, sr.return_reason, sr.status,
@@ -542,7 +542,7 @@ func (c *Client) FetchOriginalSAPDocEntry(ctx context.Context, originalTxID uuid
 func (c *Client) FetchCustomerSAPCode(ctx context.Context, customerID uuid.UUID) (string, error) {
 	var code string
 	query := `
-		SELECT COALESCE(NULLIF(customer_code, ''), NULLIF(metadata->>'sap_card_code', ''), '')
+		SELECT COALESCE(NULLIF(metadata->>'sap_card_code', ''), NULLIF(customer_code, ''), '')
 		FROM customers
 		WHERE id = $1
 		LIMIT 1
@@ -740,7 +740,7 @@ func (c *Client) FetchApprovedPendingPOSTransactions(ctx context.Context, limit 
 		       t.cashier_session_id,
 		       COALESCE(cs.session_number, '')::text AS session_number,
 		       t.customer_id,
-		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
+		       COALESCE(NULLIF(cust.metadata->>'sap_card_code', ''), NULLIF(cust.customer_code, ''), '')::text AS customer_sap_code,
 		       t.transaction_number, t.transaction_date, t.subtotal, t.discount_amount,
 		       t.tax_amount, t.total_amount, t.amount_paid, t.status, t.metadata
 		FROM pos_transactions t
@@ -782,7 +782,7 @@ func (c *Client) scanPOSTransactions(ctx context.Context, query string, limit in
 func (c *Client) FetchUnpostedSalesOrdersV2(ctx context.Context, limit int) ([]SalesOrderV2, error) {
 	query := `
 		SELECT o.id, o.order_number, COALESCE(o.store_id, 0), o.customer_id,
-		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
+		       COALESCE(NULLIF(cust.metadata->>'sap_card_code', ''), NULLIF(cust.customer_code, ''), '')::text AS customer_sap_code,
 		       o.order_date, COALESCE(o.total_amount, 0), COALESCE(o.payment_status::text, ''),
 		       COALESCE(o.metadata, '{}'::jsonb)
 		FROM sales_orders_v2 o
@@ -827,7 +827,7 @@ func (c *Client) FetchUnpostedSalesOrdersV2(ctx context.Context, limit int) ([]S
 func (c *Client) FetchApprovedPendingSalesOrdersV2(ctx context.Context, limit int) ([]SalesOrderV2, error) {
 	query := `
 		SELECT o.id, o.order_number, COALESCE(o.store_id, 0), o.customer_id,
-		       COALESCE(NULLIF(cust.customer_code, ''), NULLIF(cust.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
+		       COALESCE(NULLIF(cust.metadata->>'sap_card_code', ''), NULLIF(cust.customer_code, ''), '')::text AS customer_sap_code,
 		       o.order_date, COALESCE(o.total_amount, 0), COALESCE(o.payment_status::text, ''),
 		       COALESCE(o.metadata, '{}'::jsonb)
 		FROM sales_orders_v2 o

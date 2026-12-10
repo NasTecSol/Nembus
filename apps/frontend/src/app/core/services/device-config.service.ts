@@ -1,8 +1,15 @@
-import { Injectable, Optional } from '@angular/core';
+import { Inject, Injectable, InjectionToken, Optional } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { StoreService } from './store.service';
-import { MobileEngineService } from './mobile-engine.service';
+
+export interface MobileEngineRuntimeDetector {
+  isNativeRuntime(): boolean;
+}
+
+export const MOBILE_ENGINE_RUNTIME = new InjectionToken<MobileEngineRuntimeDetector>(
+  'MOBILE_ENGINE_RUNTIME',
+);
 
 /** Keys that belong to device-level setup (not per-session auth). */
 const DEVICE_KEYS = [
@@ -82,7 +89,7 @@ export class DeviceConfigService {
   constructor(
     private storeService: StoreService,
     @Optional() private http?: HttpClient,
-    @Optional() private mobileEngine?: MobileEngineService
+    @Optional() @Inject(MOBILE_ENGINE_RUNTIME) private mobileEngine?: MobileEngineRuntimeDetector
   ) {}
 
   /**

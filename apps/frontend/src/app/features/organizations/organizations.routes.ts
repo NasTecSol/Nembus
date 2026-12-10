@@ -91,4 +91,11 @@ export const ORGANIZATIONS_ROUTES: Routes = [
     path: "new",
     component: AddOrgComponent,
   },
+  {
+    path: ":id",
+    loadComponent: () =>
+      import("./components/org-detail/org-detail.component").then(
+        (m) => m.OrgDetailComponent,
+      ),
+  },
 ];
