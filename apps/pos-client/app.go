@@ -681,13 +681,125 @@ func (a *App) CloneTenantWithOptions(slug string, force bool) string {
 
 	emitProgress("complete", 100, 0, "", 0, "Organization cloned successfully!")
 
-	// 6. Start sync service for this tenant
+	// 6. Validate saved device identity against the restored database before starting sync
 	if a.tenantManager != nil {
 		a.tenantManager.InvalidateNegativeCache(tenant.Slug)
 	}
+	deviceCtx, cancelDevice := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancelDevice()
+	if a.tenantManager == nil && a.masterRepo != nil {
+		a.tenantManager = manager.NewManager(a.masterRepo)
+	}
+	var restoredPool *pgxpool.Pool
+	if a.tenantManager != nil {
+		restoredPool, _ = a.tenantManager.GetPool(deviceCtx, tenant.Slug)
+	}
+	if restoredPool == nil {
+		restoredPool = recoveryPool
+	}
+	if restoredPool != nil {
+		boundStoreID, bErr := sync.GetBoundStoreID(deviceCtx, restoredPool)
+		if bErr != nil {
+			log.Printf("[CloneTenant] Warning: failed to read local device binding after restore: %v", bErr)
+		} else {
+			saveFailedTransient := false
+			confirmedStaleReason := ""
+			staleTerminalID := int32(0)
+			if boundStoreID == 0 {
+				if raw := a.LoadDeviceConfig(); raw != "" {
+					if identity, pErr := sync.ParseDeviceIdentity(raw); pErr == nil {
+						if sErr := sync.SaveDeviceIdentity(deviceCtx, restoredPool, identity); sErr != nil {
+							if isConfirmedStaleDeviceBindingErr(sErr) {
+								confirmedStaleReason = sErr.Error()
+								if identity.TerminalID != nil {
+									staleTerminalID = *identity.TerminalID
+								}
+							} else {
+								saveFailedTransient = true
+								log.Printf("[CloneTenant] Warning: transient error restoring saved device identity (preserving device_config.json): %v", sErr)
+							}
+						}
+					}
+				}
+			}
+			if confirmedStaleReason != "" {
+				log.Printf("[CloneTenant] Saved device identity invalid after restore (%s) — clearing stale binding; re-bind required", confirmedStaleReason)
+				a.clearStaleBindingAndQuarantine(deviceCtx, restoredPool, confirmedStaleReason, staleTerminalID)
+			} else if !saveFailedTransient {
+				valid, reason, vErr := sync.ValidateStoredDeviceIdentity(deviceCtx, restoredPool)
+				if vErr != nil {
+					log.Printf("[CloneTenant] Warning: failed to validate stored device identity: %v", vErr)
+				} else if !valid {
+					log.Printf("[CloneTenant] Saved device identity invalid after restore (%s) — clearing stale binding; re-bind required", reason)
+					a.clearStaleBindingAndQuarantine(deviceCtx, restoredPool, reason, 0)
+				}
+			}
+		}
+	}
+
+	// 7. Start sync service for this tenant
 	a.StartSyncService(tenant.Slug)
 
 	return "Success"
+}
+
+func (a *App) clearStaleBindingAndQuarantine(ctx context.Context, pool *pgxpool.Pool, reason string, terminalID int32) {
+	keepStoreID := sync.LookupTerminalHomeStoreID(ctx, pool, terminalID)
+	if keepStoreID <= 0 {
+		keepStoreID = sync.LookupConfiguredTerminalStoreID(ctx, pool)
+	}
+	_, _ = pool.Exec(ctx, `DELETE FROM local_device_config`)
+	if qCount, qErr := sync.QuarantineStaleRestoreOutbox(ctx, pool, reason, keepStoreID); qErr != nil {
+		log.Printf("[CloneTenant] Warning: failed to quarantine stale restored outbox rows: %v", qErr)
+	} else if qCount > 0 {
+		log.Printf("[CloneTenant] Quarantined %d stale outbox item(s) for stores other than %d after restore", qCount, keepStoreID)
+	}
+	a.clearStaleDeviceBindingFile()
+}
+
+func isConfirmedStaleDeviceBindingErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "does not belong to store") ||
+		strings.Contains(msg, "does not exist")
+}
+
+// clearStaleDeviceBindingFile removes store/terminal binding fields from
+// ~/.nembus/device_config.json while preserving non-binding settings such as
+// app_language or printer preferences.
+func (a *App) clearStaleDeviceBindingFile() {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return
+	}
+	path := filepath.Join(home, ".nembus", "device_config.json")
+	data, err := os.ReadFile(path)
+	if err != nil || len(data) == 0 {
+		return
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return
+	}
+	changed := false
+	for _, key := range []string{"store_id", "terminal_id", "pos_terminal_id", "terminal_code", "store_data", "terminal_name"} {
+		if _, exists := fields[key]; exists {
+			delete(fields, key)
+			changed = true
+		}
+	}
+	if !changed {
+		return
+	}
+	cleaned, err := json.Marshal(fields)
+	if err != nil {
+		return
+	}
+	if err := os.WriteFile(path, cleaned, 0644); err != nil {
+		log.Printf("[CloneTenant] Warning: failed to write cleaned device_config.json: %v", err)
+	}
 }
 
 // StartSyncService starts the background synchronization worker
@@ -776,7 +888,7 @@ func (a *App) InitializeSync() {
 	}
 }
 
-func buildDesktopRouter(tenantManager *manager.Manager, masterRepo *repository.Queries, cfg *config.Config) *gin.Engine {
+func buildDesktopRouter(tenantManager *manager.Manager, masterRepo *repository.Queries, cfg *config.Config, extraMiddleware ...gin.HandlerFunc) *gin.Engine {
 	r := poshttp.NewEngine(tenantManager, masterRepo, poshttp.Config{
 		Env:           cfg.Env,
 		ServiceName:   "nembus-pos-client",
@@ -793,6 +905,7 @@ func buildDesktopRouter(tenantManager *manager.Manager, masterRepo *repository.Q
 		},
 		EnableBiometrics:    true,
 		EnablePublicTenants: true,
+		ExtraMiddleware:     extraMiddleware,
 	})
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	return r
@@ -807,7 +920,14 @@ func (a *App) runBackend(masterPool *pgxpool.Pool) {
 
 	// reuse the pool
 	a.tenantManager = manager.NewManager(a.masterRepo)
-	r := buildDesktopRouter(a.tenantManager, a.masterRepo, a.cfg)
+	storeGuard := middleware.LocalStoreBindingGuard(func(ctx context.Context) (int32, error) {
+		pool := a.activeTenantPool(ctx)
+		if pool == nil {
+			return 0, nil
+		}
+		return sync.GetBoundStoreID(ctx, pool)
+	})
+	r := buildDesktopRouter(a.tenantManager, a.masterRepo, a.cfg, storeGuard)
 	r.Static("/images", "./images")
 
 	log.Printf("Starting Gin HTTP server on port %s (Swagger: http://localhost:%s/swagger/index.html)", a.cfg.Port, a.cfg.Port)
@@ -850,7 +970,7 @@ func (a *App) CreateInitialOrganization(name, code string) string {
 	uc := usecase.NewOrganizationUseCase()
 	uc.SetRepository(a.masterRepo)
 
-	resp := uc.CreateOrganization(a.ctx, name, code, nil, nil, nil, nil, true)
+	resp := uc.CreateOrganization(a.ctx, name, code, nil, nil, nil, nil, true, nil)
 	if resp.StatusCode != 201 {
 		return fmt.Sprintf("Error: %s", resp.Message)
 	}
@@ -1031,6 +1151,54 @@ func (a *App) SaveDeviceConfig(configJSON string) string {
 	return "OK"
 }
 
+// SwitchDeviceStore safely re-binds the local POS terminal to a new store and
+// terminal after confirming no unsynced or quarantined outbox items remain.
+func (a *App) SwitchDeviceStore(configJSON string) string {
+	identity, err := sync.ParseDeviceIdentity(configJSON)
+	if err != nil {
+		return fmt.Sprintf("Error: %v", err)
+	}
+	if a.masterRepo == nil {
+		return "Error: local database is not ready to switch store"
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	pool := a.activeTenantPool(ctx)
+	if pool == nil {
+		return "Error: cannot resolve active tenant database"
+	}
+
+	opts := sync.ParseSwitchStoreOptions(configJSON)
+	if err := sync.SwitchDeviceStoreWithOptions(ctx, pool, identity, opts); err != nil {
+		log.Printf("SwitchDeviceStore: failed: %v", err)
+		return fmt.Sprintf("Error: %v", err)
+	}
+
+	configJSON = sync.EnrichDeviceConfigJSON(ctx, pool, configJSON)
+
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return fmt.Sprintf("Error: cannot get home dir: %v", err)
+	}
+	dir := filepath.Join(home, ".nembus")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return fmt.Sprintf("Error: cannot create dir: %v", err)
+	}
+	path := filepath.Join(dir, "device_config.json")
+	if err := os.WriteFile(path, []byte(configJSON), 0644); err != nil {
+		return fmt.Sprintf("Error: cannot write config: %v", err)
+	}
+	log.Printf("SwitchDeviceStore: switched device binding to store %d", identity.StoreID)
+
+	if a.syncService != nil {
+		a.syncService.SyncNow()
+	}
+
+	return "Success"
+}
+
 // GetSyncQueueStatus returns the current pending and quarantined counts plus
 // details of quarantined outbox entries for the POS header badge.
 func (a *App) GetSyncQueueStatus() (*sync.SyncQueueStatus, error) {
@@ -1047,6 +1215,16 @@ func (a *App) RetryQuarantinedSyncItems(ids []int64) (int64, error) {
 		return 0, fmt.Errorf("sync service is not running")
 	}
 	return a.syncService.RetryQuarantinedItems(a.ctx, ids)
+}
+
+// DiscardQuarantinedSyncItems marks the specified quarantined/failed sync_queue
+// IDs (or all when ids is empty) as 'discarded' so unrecoverable items stop
+// blocking store switches while remaining auditable in sync_queue.
+func (a *App) DiscardQuarantinedSyncItems(ids []int64) (int64, error) {
+	if a.syncService == nil {
+		return 0, fmt.Errorf("sync service is not running")
+	}
+	return a.syncService.DiscardQuarantinedItems(a.ctx, ids)
 }
 
 // GetDevToken generates a valid development JWT token for local testing and Postman/Wails calls.

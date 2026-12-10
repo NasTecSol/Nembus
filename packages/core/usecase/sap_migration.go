@@ -1079,7 +1079,19 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				metaBytes = []byte("{}")
 			}
 			uomCode := strings.TrimSpace(item.UOMCode)
-			isExplicitITM9Zero := item.Price <= 0 && item.Metadata != nil && fmt.Sprintf("%v", item.Metadata["source"]) == "sap_itm9"
+			sapAuto := ""
+			if item.Metadata != nil {
+				if v, ok := item.Metadata["sap_auto"]; ok && v != nil {
+					sapAuto = strings.ToUpper(strings.TrimSpace(fmt.Sprintf("%v", v)))
+				}
+			}
+			isExplicitITM9Zero := item.Price <= 0 && item.Metadata != nil &&
+				fmt.Sprintf("%v", item.Metadata["source"]) == "sap_itm9" &&
+				sapAuto != "Y"
+			if item.Price <= 0 && !isExplicitITM9Zero {
+				skipped++
+				continue
+			}
 			rowIsActive := !isExplicitITM9Zero
 
 			if enforcePriceGovernance && requiresApproval && !isExplicitITM9Zero {

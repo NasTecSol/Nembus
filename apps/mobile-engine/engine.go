@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/NasTecSol/nembus-core/middleware"
 	"github.com/NasTecSol/nembus-core/middleware/manager"
 	"github.com/NasTecSol/nembus-core/poshttp"
 	"github.com/NasTecSol/nembus-core/repository"
@@ -432,6 +433,10 @@ func (e *EngineInstance) handleInitPGlite(c *gin.Context) {
 	tenantMgr := manager.NewSingleTenantManager(pool, "")
 	tenantRepo := repository.New(pool)
 
+	storeGuard := middleware.LocalStoreBindingGuard(func(ctx context.Context) (int32, error) {
+		return possync.GetBoundStoreID(ctx, e.pgPool())
+	})
+
 	r := poshttp.NewEngine(tenantMgr, tenantRepo, poshttp.Config{
 		Env:                 "production",
 		ServiceName:         mobileServiceName,
@@ -440,7 +445,7 @@ func (e *EngineInstance) handleInitPGlite(c *gin.Context) {
 		EnablePublicTenants: false,
 		DisableOTel:         false,
 		CORSHandler:         pgliteMobileCORSMiddleware(),
-		ExtraMiddleware:     []gin.HandlerFunc{e.mobileTokenMiddleware(), mobileRequestTimingMiddleware()},
+		ExtraMiddleware:     []gin.HandlerFunc{e.mobileTokenMiddleware(), mobileRequestTimingMiddleware(), storeGuard},
 	})
 
 	r.GET("/ws/pglite", e.bridge.HandleWebSocket)

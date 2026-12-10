@@ -3,6 +3,7 @@ package mobileengine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -42,6 +43,8 @@ func (e *EngineInstance) registerSyncRoutes(api *gin.RouterGroup) {
 	api.GET("/mobile/sync/status", e.handleSyncStatus)
 	api.POST("/mobile/sync/now", e.handleSyncNow)
 	api.POST("/mobile/device-config", e.handleSaveDeviceConfig)
+	api.POST("/mobile/device-config/switch-store", e.handleSwitchDeviceStore)
+	api.POST("/mobile/sync/quarantined/discard", e.handleDiscardQuarantinedSyncItems)
 }
 
 func (e *EngineInstance) applyOutboxDDL(ctx context.Context, pool *pgxpool.Pool) {
@@ -133,6 +136,15 @@ func (e *EngineInstance) stopSyncService() {
 	}
 }
 
+func isConfirmedStaleDeviceBindingErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "does not belong to store") ||
+		strings.Contains(msg, "does not exist")
+}
+
 func (e *EngineInstance) restoreSavedDeviceConfig(ctx context.Context, pool *pgxpool.Pool) {
 	rawBytes, err := os.ReadFile(mobileDeviceConfigFile)
 	if err != nil || len(rawBytes) == 0 {
@@ -140,12 +152,114 @@ func (e *EngineInstance) restoreSavedDeviceConfig(ctx context.Context, pool *pgx
 	}
 	raw := string(rawBytes)
 	if identity, err := possync.ParseDeviceIdentity(raw); err == nil {
-		if err := possync.SaveDeviceIdentity(ctx, pool, identity); err != nil {
-			log.Printf("[MobileSync] Warning: restore device identity failed: %v", err)
+		if sErr := possync.SaveDeviceIdentity(ctx, pool, identity); sErr != nil {
+			if isConfirmedStaleDeviceBindingErr(sErr) {
+				log.Printf("[MobileSync] Saved device identity invalid (%s) — clearing stale binding; re-bind required", sErr.Error())
+				terminalID := int32(0)
+				if identity.TerminalID != nil {
+					terminalID = *identity.TerminalID
+				}
+				e.clearBindingAndQuarantine(ctx, pool, sErr.Error(), terminalID)
+			} else {
+				log.Printf("[MobileSync] Warning: transient error restoring device identity (preserving %s): %v", mobileDeviceConfigFile, sErr)
+			}
+		} else {
+			valid, reason, vErr := possync.ValidateStoredDeviceIdentity(ctx, pool)
+			if vErr != nil {
+				log.Printf("[MobileSync] Warning: validate restored device identity failed: %v", vErr)
+			} else if !valid {
+				log.Printf("[MobileSync] Saved device identity invalid (%s) — clearing stale binding; re-bind required", reason)
+				e.clearBindingAndQuarantine(ctx, pool, reason, 0)
+			}
 		}
 	}
 	if slug := extractTenantFromConfigJSON(raw); slug != "" {
 		e.ensureSyncService(slug)
+	}
+}
+
+// validateOrClearDeviceBindingAfterRestore verifies that the device's saved
+// store/terminal binding still exists in the freshly restored PGlite database.
+// Stale bindings are logged and cleared from both local_device_config and
+// device_config.json (preserving non-binding settings).
+func (e *EngineInstance) validateOrClearDeviceBindingAfterRestore(ctx context.Context, pool *pgxpool.Pool) {
+	if pool == nil {
+		return
+	}
+	boundStoreID, bErr := possync.GetBoundStoreID(ctx, pool)
+	if bErr != nil {
+		log.Printf("[MobileClone] Warning: failed to read local device binding after restore: %v", bErr)
+		return
+	}
+	if boundStoreID == 0 {
+		if rawBytes, err := os.ReadFile(mobileDeviceConfigFile); err == nil && len(rawBytes) > 0 {
+			if identity, pErr := possync.ParseDeviceIdentity(string(rawBytes)); pErr == nil {
+				if sErr := possync.SaveDeviceIdentity(ctx, pool, identity); sErr != nil {
+					if isConfirmedStaleDeviceBindingErr(sErr) {
+						log.Printf("[MobileClone] Saved device identity invalid after restore (%s) — clearing stale binding; re-bind required", sErr.Error())
+						terminalID := int32(0)
+						if identity.TerminalID != nil {
+							terminalID = *identity.TerminalID
+						}
+						e.clearBindingAndQuarantine(ctx, pool, sErr.Error(), terminalID)
+					} else {
+						log.Printf("[MobileClone] Warning: transient error restoring saved device identity (preserving %s): %v", mobileDeviceConfigFile, sErr)
+					}
+					return
+				}
+			}
+		}
+	}
+	valid, reason, vErr := possync.ValidateStoredDeviceIdentity(ctx, pool)
+	if vErr != nil {
+		log.Printf("[MobileClone] Warning: failed to validate stored device identity: %v", vErr)
+		return
+	}
+	if !valid {
+		log.Printf("[MobileClone] Saved device identity invalid after restore (%s) — clearing stale binding; re-bind required", reason)
+		e.clearBindingAndQuarantine(ctx, pool, reason, 0)
+	}
+}
+
+func (e *EngineInstance) clearBindingAndQuarantine(ctx context.Context, pool *pgxpool.Pool, reason string, terminalID int32) {
+	keepStoreID := possync.LookupTerminalHomeStoreID(ctx, pool, terminalID)
+	if keepStoreID <= 0 {
+		keepStoreID = possync.LookupConfiguredTerminalStoreID(ctx, pool)
+	}
+	_, _ = pool.Exec(ctx, `DELETE FROM local_device_config`)
+	if qCount, qErr := possync.QuarantineStaleRestoreOutbox(ctx, pool, reason, keepStoreID); qErr != nil {
+		log.Printf("[MobileSync] Warning: failed to quarantine stale restored outbox rows: %v", qErr)
+	} else if qCount > 0 {
+		log.Printf("[MobileSync] Quarantined %d stale outbox item(s) for stores other than %d", qCount, keepStoreID)
+	}
+	e.clearStaleMobileDeviceBindingFile()
+}
+
+func (e *EngineInstance) clearStaleMobileDeviceBindingFile() {
+	data, err := os.ReadFile(mobileDeviceConfigFile)
+	if err != nil || len(data) == 0 {
+		return
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return
+	}
+	changed := false
+	for _, key := range []string{"store_id", "terminal_id", "pos_terminal_id", "terminal_code", "store_data", "terminal_name"} {
+		if _, exists := fields[key]; exists {
+			delete(fields, key)
+			changed = true
+		}
+	}
+	if !changed {
+		return
+	}
+	cleaned, err := json.Marshal(fields)
+	if err != nil {
+		return
+	}
+	if err := os.WriteFile(mobileDeviceConfigFile, cleaned, 0o600); err != nil {
+		log.Printf("[MobileClone] Warning: failed to write cleaned %s: %v", mobileDeviceConfigFile, err)
 	}
 }
 
@@ -182,19 +296,26 @@ func (e *EngineInstance) handleSaveDeviceConfig(c *gin.Context) {
 	}
 
 	raw := string(body)
-	_ = os.WriteFile(mobileDeviceConfigFile, body, 0o600)
+	identity, pErr := possync.ParseDeviceIdentity(raw)
+	if pErr != nil && !errors.Is(pErr, possync.ErrDeviceConfigIncomplete) {
+		c.JSON(http.StatusBadRequest, apiResponse{Code: http.StatusBadRequest, Message: pErr.Error(), Data: nil})
+		return
+	}
 
 	pool := e.pgPool()
-	if pool != nil {
+	if pool != nil && pErr == nil {
 		// Clear any previously mis-stored JWT (pos_m2m_token) from sync_token.
 		_, _ = pool.Exec(c.Request.Context(), `UPDATE local_device_config SET sync_token = NULL WHERE sync_token LIKE 'eyJ%'`)
 
-		if identity, pErr := possync.ParseDeviceIdentity(raw); pErr == nil {
-			if sErr := possync.SaveDeviceIdentity(c.Request.Context(), pool, identity); sErr != nil {
-				log.Printf("[MobileSync] SaveDeviceIdentity failed: %v", sErr)
-			}
+		if sErr := possync.SaveDeviceIdentity(c.Request.Context(), pool, identity); sErr != nil {
+			log.Printf("[MobileSync] SaveDeviceIdentity failed: %v", sErr)
+			c.JSON(http.StatusConflict, apiResponse{Code: http.StatusConflict, Message: sErr.Error(), Data: nil})
+			return
 		}
+		raw = possync.EnrichDeviceConfigJSON(c.Request.Context(), pool, raw)
 	}
+
+	_ = os.WriteFile(mobileDeviceConfigFile, []byte(raw), 0o600)
 
 	tenantSlug := extractTenantFromConfigJSON(raw)
 	if tenantSlug == "" {
@@ -211,6 +332,85 @@ func (e *EngineInstance) handleSaveDeviceConfig(c *gin.Context) {
 			"tenant_slug": tenantSlug,
 			"sync_active": e.hasSyncService(),
 		},
+	})
+}
+
+// handleSwitchDeviceStore safely re-binds the mobile POS device to a different
+// store and terminal only when no pending, failed, or quarantined sync_queue
+// items remain, persisting device_config.json only after DB commit.
+func (e *EngineInstance) handleSwitchDeviceStore(c *gin.Context) {
+	body, err := io.ReadAll(io.LimitReader(c.Request.Body, 1<<20))
+	if err != nil || len(body) == 0 {
+		c.JSON(http.StatusBadRequest, apiResponse{Code: http.StatusBadRequest, Message: "INVALID_DEVICE_CONFIG", Data: nil})
+		return
+	}
+
+	raw := string(body)
+	identity, pErr := possync.ParseDeviceIdentity(raw)
+	if pErr != nil {
+		c.JSON(http.StatusConflict, apiResponse{Code: http.StatusConflict, Message: pErr.Error(), Data: nil})
+		return
+	}
+
+	pool := e.pgPool()
+	if pool == nil {
+		c.JSON(http.StatusServiceUnavailable, apiResponse{Code: http.StatusServiceUnavailable, Message: "DB_NOT_READY", Data: nil})
+		return
+	}
+
+	opts := possync.ParseSwitchStoreOptions(raw)
+	if sErr := possync.SwitchDeviceStoreWithOptions(c.Request.Context(), pool, identity, opts); sErr != nil {
+		log.Printf("[MobileSync] SwitchDeviceStore failed: %v", sErr)
+		c.JSON(http.StatusConflict, apiResponse{Code: http.StatusConflict, Message: sErr.Error(), Data: nil})
+		return
+	}
+
+	raw = possync.EnrichDeviceConfigJSON(c.Request.Context(), pool, raw)
+	_ = os.WriteFile(mobileDeviceConfigFile, []byte(raw), 0o600)
+
+	tenantSlug := extractTenantFromConfigJSON(raw)
+	if tenantSlug == "" {
+		tenantSlug = strings.TrimSpace(c.GetHeader("x-tenant-id"))
+	}
+	if svc := e.ensureSyncService(tenantSlug); svc != nil {
+		svc.SyncNow()
+	}
+
+	c.JSON(http.StatusOK, apiResponse{
+		Code:    http.StatusOK,
+		Message: "OK",
+		Data: gin.H{
+			"store_id":    identity.StoreID,
+			"terminal_id": identity.TerminalID,
+			"tenant_slug": tenantSlug,
+			"sync_active": e.hasSyncService(),
+		},
+	})
+}
+
+func (e *EngineInstance) handleDiscardQuarantinedSyncItems(c *gin.Context) {
+	e.mu.RLock()
+	svc := e.syncService
+	e.mu.RUnlock()
+	if svc == nil {
+		c.JSON(http.StatusServiceUnavailable, apiResponse{Code: http.StatusServiceUnavailable, Message: "SYNC_SERVICE_NOT_RUNNING", Data: nil})
+		return
+	}
+	var req struct {
+		IDs []int64 `json:"ids"`
+	}
+	if c.Request.Body != nil {
+		_ = json.NewDecoder(io.LimitReader(c.Request.Body, 1<<20)).Decode(&req)
+	}
+	count, err := svc.DiscardQuarantinedItems(c.Request.Context(), req.IDs)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiResponse{Code: http.StatusInternalServerError, Message: err.Error(), Data: nil})
+		return
+	}
+	c.JSON(http.StatusOK, apiResponse{
+		Code:    http.StatusOK,
+		Message: "OK",
+		Data:    gin.H{"discarded": count},
 	})
 }
 

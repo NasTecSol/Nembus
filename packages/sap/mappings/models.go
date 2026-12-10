@@ -1203,6 +1203,7 @@ type SAPPriceListItem struct {
 	UomCode   string  `json:"uom_code,omitempty"`
 	Source    string  `json:"source,omitempty"`
 	Auto      string  `json:"auto,omitempty"`
+	ReduceBy  float64 `json:"reduce_by,omitempty"`
 }
 
 type CanonicalPriceListItem struct {
@@ -1225,6 +1226,9 @@ func (item *SAPPriceListItem) ToCanonical() CanonicalPriceListItem {
 	}
 	if strings.TrimSpace(item.Auto) != "" {
 		meta["sap_auto"] = strings.TrimSpace(item.Auto)
+	}
+	if source == "sap_itm9" {
+		meta["sap_reduce_by"] = item.ReduceBy
 	}
 	return CanonicalPriceListItem{
 		PriceListCode: fmt.Sprintf("PL-%d", item.PriceList),
