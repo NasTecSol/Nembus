@@ -44,6 +44,22 @@ const productPricesReconcileNaturalKeySQL = `
 	  AND p.min_quantity IS NOT DISTINCT FROM inc.min_quantity
 `
 
+// cashiersReconcileNaturalKeySQL renames and deactivates any stale local cashier row
+// holding the same (store_id, cashier_code) natural key under a different id before
+// inserting the canonical Cloud row. Updating instead of deleting preserves local
+// historical FK references (cashier_sessions, pos_transactions, sales_orders_v2)
+// while preventing SQLSTATE 23505 deadlocks on cashiers_store_id_cashier_code_key.
+const cashiersReconcileNaturalKeySQL = `
+	UPDATE cashiers c
+	SET cashier_code = LEFT(c.cashier_code, GREATEST(1, 50 - LENGTH('_r' || c.id::text))) || '_r' || c.id::text,
+	    is_active    = false,
+	    updated_at   = CURRENT_TIMESTAMP
+	FROM json_populate_record(NULL::cashiers, $1::json) inc
+	WHERE c.id <> inc.id
+	  AND c.store_id = inc.store_id
+	  AND c.cashier_code = inc.cashier_code
+`
+
 var errStreamChangesUnimplemented = errors.New("StreamChanges RPC is not implemented by cloud server")
 
 // fetchChangesGRPC pulls monotonic change_log events via StreamChanges (Phase 3),
@@ -312,6 +328,10 @@ func (s *SyncService) saveChangePageContext(ctx context.Context, storeID int32, 
 				if _, err := tx.Exec(ctx, productPricesReconcileNaturalKeySQL, string(ev.PayloadJson)); err != nil {
 					return fmt.Errorf("reconcile change_log product_prices ID %s (seq %d): %w", entityKey, ev.Seq, err)
 				}
+			} else if ev.EntityType == "cashiers" {
+				if _, err := tx.Exec(ctx, cashiersReconcileNaturalKeySQL, string(ev.PayloadJson)); err != nil {
+					return fmt.Errorf("reconcile change_log cashiers ID %s (seq %d): %w", entityKey, ev.Seq, err)
+				}
 			}
 			if _, err := tx.Exec(ctx, query, string(ev.PayloadJson)); err != nil {
 				return fmt.Errorf("apply change_log %s ID %s (seq %d): %w", ev.EntityType, entityKey, ev.Seq, err)
@@ -567,6 +587,10 @@ func (s *SyncService) saveDeltaPageContext(ctx context.Context, storeID int32, e
 			eventKey := syncpb.ResolveEntityKey(event.EntityKey, event.EntityId)
 			if entity == "product_prices" {
 				if _, err := tx.Exec(ctx, productPricesReconcileNaturalKeySQL, string(event.PayloadJson)); err != nil {
+					return fmt.Errorf("reconcile %s ID %s: %w", entity, eventKey, err)
+				}
+			} else if entity == "cashiers" {
+				if _, err := tx.Exec(ctx, cashiersReconcileNaturalKeySQL, string(event.PayloadJson)); err != nil {
 					return fmt.Errorf("reconcile %s ID %s: %w", entity, eventKey, err)
 				}
 			}

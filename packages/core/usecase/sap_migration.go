@@ -2446,7 +2446,10 @@ func deriveMissingUoMProductPricesTx(ctx context.Context, tx pgx.Tx, orgID int, 
 		JOIN price_lists pl
 		  ON pl.id = base_pp.price_list_id
 		 AND pl.is_active = true
-		 AND pl.price_list_type IN ('retail', 'wholesale', 'promotional')
+		 AND (
+			pl.price_list_type IS NULL
+			OR pl.price_list_type IN ('retail', 'wholesale', 'promotional')
+		 )
 		JOIN products p ON p.id = base_pp.product_id
 		JOIN product_uom_conversions puc
 		  ON puc.product_id = p.id
@@ -2489,7 +2492,10 @@ func deriveMissingUoMProductPricesTx(ctx context.Context, tx pgx.Tx, orgID int, 
 		JOIN price_lists pl
 		  ON pl.id = base_pp.price_list_id
 		 AND pl.is_active = true
-		 AND pl.price_list_type IN ('retail', 'wholesale', 'promotional')
+		 AND (
+			pl.price_list_type IS NULL
+			OR pl.price_list_type IN ('retail', 'wholesale', 'promotional')
+		 )
 		JOIN products p ON p.id = base_pp.product_id
 		JOIN product_uom_conversions puc
 		  ON puc.product_id = p.id
@@ -2532,7 +2538,10 @@ func deriveMissingUoMProductPricesTx(ctx context.Context, tx pgx.Tx, orgID int, 
 		JOIN price_lists pl
 		  ON pl.id = base_pp.price_list_id
 		 AND pl.is_active = true
-		 AND pl.price_list_type IN ('retail', 'wholesale', 'promotional')
+		 AND (
+			pl.price_list_type IS NULL
+			OR pl.price_list_type IN ('retail', 'wholesale', 'promotional')
+		 )
 		JOIN products p ON p.id = base_pp.product_id
 		JOIN product_uom_conversions puc
 		  ON puc.product_id = p.id
