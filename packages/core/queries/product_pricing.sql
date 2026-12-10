@@ -197,7 +197,7 @@ SELECT
     base_pp.product_id,
     base_pp.price_list_id,
     puc.from_uom_id,
-    ROUND(base_pp.price * puc.conversion_factor, 2),
+    ROUND(base_pp.price * puc.conversion_factor, 6),
     1,
     true,
     jsonb_build_object(

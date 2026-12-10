@@ -614,7 +614,7 @@ export class ApprovalWorkspaceComponent implements OnInit {
     if (value == null || !Number.isFinite(value)) return '—';
     return value.toLocaleString(this.locale, {
       minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      maximumFractionDigits: 6,
     });
   }
 

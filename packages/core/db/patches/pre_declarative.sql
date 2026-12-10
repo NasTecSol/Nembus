@@ -440,3 +440,38 @@ BEGIN
 END $$;
 
 DROP FUNCTION IF EXISTS pg_temp.det_uuid(text, bigint);
+
+-- =====================================================================
+-- 6-decimal unit price/cost upgrade (NUMERIC(19,6)):
+-- Drop dependent views before Atlas declarative schema apply alters
+-- column precision; 90_views_functions.sql immediately recreates them.
+-- Idempotent: runs only when any target price/cost column has scale < 6.
+-- =====================================================================
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE (table_schema = 'public' AND (
+                (table_name = 'products' AND column_name = 'cost_price') OR
+                (table_name = 'product_prices' AND column_name = 'price') OR
+                (table_name = 'purchase_order_lines' AND column_name = 'unit_price') OR
+                (table_name = 'goods_receipt_note_items' AND column_name = 'unit_cost') OR
+                (table_name = 'pos_transaction_lines' AND column_name IN ('unit_price', 'cost_price')) OR
+                (table_name = 'menu_items' AND column_name IN ('base_price', 'cost_price')) OR
+                (table_name = 'invoice_lines' AND column_name = 'unit_price')
+            ))
+          AND numeric_scale < 6
+    ) THEN
+        DROP VIEW IF EXISTS public.vw_pos_product_catalog CASCADE;
+        DROP VIEW IF EXISTS public.v_master_product_catalog CASCADE;
+        DROP VIEW IF EXISTS public.vw_recipe_bom CASCADE;
+        DROP VIEW IF EXISTS public.vw_restaurant_menu CASCADE;
+        DROP VIEW IF EXISTS public.vw_profit_margin_analysis CASCADE;
+        DROP VIEW IF EXISTS public.vw_realtime_pnl CASCADE;
+        DROP VIEW IF EXISTS public.vw_stock_movement_ledger CASCADE;
+        DROP VIEW IF EXISTS public.vw_vendor_performance_ppv CASCADE;
+        DROP VIEW IF EXISTS public.vw_accounts_payable CASCADE;
+        DROP VIEW IF EXISTS public.vw_supplier_aging_report CASCADE;
+    END IF;
+END $$;

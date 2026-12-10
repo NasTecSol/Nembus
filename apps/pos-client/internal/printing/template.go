@@ -139,7 +139,7 @@ func BuildReceipt(tmpl ReceiptTemplate, data ReceiptData) []byte {
 		subtotal += total
 		name := PadRight(it.Name, 24)
 		qty := PadLeft(fmt.Sprintf("%.0f", it.Qty), 6)
-		price := PadLeft(fmt.Sprintf("%.2f", it.Price), 9)
+		price := PadLeft(formatReceiptPrice(it.Price), 9)
 		tot := PadLeft(fmt.Sprintf("%.2f", total), 9)
 		p(name + qty + price + tot + "\n")
 	}
@@ -516,5 +516,21 @@ func BuildMadaReceipt(d MadaReceiptData) []byte {
 	w(CmdFeedLines(3))
 	w(CmdCut())
 	return buf.Bytes()
+}
+
+// formatReceiptPrice formats a unit price with at least 2 and up to 6 decimal
+// places, trimming trailing zeros beyond the 2nd decimal place so standard
+// 2-decimal prices stay compact while 4-6 decimal SAP prices print accurately.
+func formatReceiptPrice(v float64) string {
+	s := fmt.Sprintf("%.6f", v)
+	if dot := strings.IndexByte(s, '.'); dot >= 0 {
+		end := len(s)
+		minEnd := dot + 3
+		for end > minEnd && s[end-1] == '0' {
+			end--
+		}
+		return s[:end]
+	}
+	return s
 }
 
