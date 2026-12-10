@@ -1413,6 +1413,22 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 			if pt.PartnerType == "customer" {
 				// A19/A30: mirror customer business partners into the customers table
 				// (which has no business_partner_id column; keyed by (organization_id, customer_code)).
+				//
+				// A customer created in Nembus/POS and auto-provisioned in SAP by the agent keeps its
+				// Nembus customer_code (CUST-*) and carries metadata.sap_card_code. Adopt the SAP code
+				// as its customer_code first so the upsert below merges into that row instead of
+				// creating a duplicate customer for the same Business Partner.
+				_ = execWithSavepoint(ctx, tx, `
+					UPDATE customers c
+					SET customer_code = $2, updated_at = CURRENT_TIMESTAMP
+					WHERE c.organization_id = $1
+					  AND c.customer_code <> $2
+					  AND c.metadata->>'sap_card_code' = $2
+					  AND NOT EXISTS (
+					      SELECT 1 FROM customers x
+					      WHERE x.organization_id = $1 AND x.customer_code = $2
+					  );
+				`, payload.OrganizationID, pt.Code)
 				custQ := `
 				INSERT INTO customers (organization_id, customer_code, name, email, phone, is_active, credit_limit, outstanding_balance, metadata)
 				VALUES ($1, $2, $3, NULLIF($4, ''), NULLIF($5, ''), $6, $7, $8, $9)

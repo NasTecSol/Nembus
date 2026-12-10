@@ -3922,7 +3922,7 @@ func (q *Queries) ListActiveCarts(ctx context.Context, arg ListActiveCartsParams
 
 const listApprovedPendingSalesOrdersV2ForSAP = `-- name: ListApprovedPendingSalesOrdersV2ForSAP :many
 SELECT o.id, o.order_number, o.organization_id, o.store_id, o.customer_id, o.customer_name, o.customer_email, o.customer_phone, o.order_type, o.order_status, o.payment_status, o.fulfillment_status, o.sales_channel, o.order_source, o.referral_source, o.source_cart_id, o.created_by_user_id, o.assigned_to_user_id, o.order_date, o.confirmed_date, o.expected_delivery_date, o.actual_delivery_date, o.cancelled_date, o.subtotal, o.discount_amount, o.tax_amount, o.shipping_amount, o.adjustment_amount, o.total_amount, o.paid_amount, o.refunded_amount, o.balance_due, o.coupon_code, o.discount_codes, o.promotional_credits, o.shipping_address, o.billing_address, o.shipping_method, o.shipping_carrier, o.tracking_number, o.tracking_url, o.payment_method, o.payment_gateway, o.payment_terms, o.payment_due_date, o.pos_terminal_id, o.cashier_id, o.is_gift, o.gift_message, o.special_instructions, o.internal_notes, o.tags, o.priority, o.metadata, o.created_at, o.updated_at,
-    COALESCE(NULLIF(c.customer_code, ''), NULLIF(c.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code
+    COALESCE(NULLIF(c.metadata->>'sap_card_code', ''), NULLIF(c.customer_code, ''), '')::text AS customer_sap_code
 FROM sales_orders_v2 o
 LEFT JOIN customers c ON c.id = o.customer_id
 WHERE o.organization_id = $1
@@ -6132,7 +6132,7 @@ func (q *Queries) ListSalesOrdersV2(ctx context.Context, arg ListSalesOrdersV2Pa
 
 const listUnpostedSalesOrdersV2ForSAP = `-- name: ListUnpostedSalesOrdersV2ForSAP :many
 SELECT o.id, o.order_number, o.organization_id, o.store_id, o.customer_id, o.customer_name, o.customer_email, o.customer_phone, o.order_type, o.order_status, o.payment_status, o.fulfillment_status, o.sales_channel, o.order_source, o.referral_source, o.source_cart_id, o.created_by_user_id, o.assigned_to_user_id, o.order_date, o.confirmed_date, o.expected_delivery_date, o.actual_delivery_date, o.cancelled_date, o.subtotal, o.discount_amount, o.tax_amount, o.shipping_amount, o.adjustment_amount, o.total_amount, o.paid_amount, o.refunded_amount, o.balance_due, o.coupon_code, o.discount_codes, o.promotional_credits, o.shipping_address, o.billing_address, o.shipping_method, o.shipping_carrier, o.tracking_number, o.tracking_url, o.payment_method, o.payment_gateway, o.payment_terms, o.payment_due_date, o.pos_terminal_id, o.cashier_id, o.is_gift, o.gift_message, o.special_instructions, o.internal_notes, o.tags, o.priority, o.metadata, o.created_at, o.updated_at,
-    COALESCE(NULLIF(c.customer_code, ''), NULLIF(c.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code
+    COALESCE(NULLIF(c.metadata->>'sap_card_code', ''), NULLIF(c.customer_code, ''), '')::text AS customer_sap_code
 FROM sales_orders_v2 o
 LEFT JOIN customers c ON c.id = o.customer_id
 WHERE o.organization_id = $1

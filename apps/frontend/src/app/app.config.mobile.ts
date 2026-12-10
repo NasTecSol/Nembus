@@ -13,11 +13,12 @@ import {
 import { NgxsStoragePluginModule, StorageOption } from '@ngxs/storage-plugin';
 import { NgxsModule } from '@ngxs/store';
 import { environment } from '../environments/environment';
-import { createAppConfig } from './app.config';
+import { createAppConfig } from './app.config.shared';
 import { MOBILE_ROUTES } from './app.routes.mobile';
 import { mobileApiInterceptor } from './core/interceptors/mobile-api.interceptor';
 import { MobileEngineService } from './core/services/mobile-engine.service';
 import { MobileErrorHandler } from './core/services/mobile-error-handler';
+import { MOBILE_ENGINE_RUNTIME } from './core/services/device-config.service';
 import { CartState } from './core/store/cart/cart.state';
 import { RestaurantOrderState } from './core/store/restaurant/restaurant-order.state';
 
@@ -30,6 +31,7 @@ export const mobileAppConfig: ApplicationConfig = createAppConfig(
       withInterceptorsFromDi()
     ),
     provideAppInitializer(() => inject(MobileEngineService).initialize()),
+    { provide: MOBILE_ENGINE_RUNTIME, useExisting: MobileEngineService },
     { provide: ErrorHandler, useClass: MobileErrorHandler },
     importProvidersFrom(
       NgxsModule.forRoot([CartState, RestaurantOrderState], {

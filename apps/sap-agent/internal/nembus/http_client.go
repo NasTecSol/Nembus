@@ -826,13 +826,13 @@ func (c *HTTPClient) FetchCustomerSAPCode(ctx context.Context, customerID uuid.U
 		Data map[string]any `json:"data"`
 	}
 	if err := json.Unmarshal(bodyBytes, &env); err == nil && env.Data != nil {
-		if code, ok := env.Data["customer_code"].(string); ok && strings.TrimSpace(code) != "" {
-			return strings.TrimSpace(code), nil
-		}
 		if meta, ok := env.Data["metadata"].(map[string]any); ok {
 			if code, ok := meta["sap_card_code"].(string); ok && strings.TrimSpace(code) != "" {
 				return strings.TrimSpace(code), nil
 			}
+		}
+		if code, ok := env.Data["customer_code"].(string); ok && strings.TrimSpace(code) != "" {
+			return strings.TrimSpace(code), nil
 		}
 	}
 	return c.cfg.NembusDefaultCustomer, nil

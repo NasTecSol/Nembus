@@ -121,6 +121,10 @@ type UpstreamSync struct {
 	logFunc       func(domain, level, msg string)
 	retryMu       sync.Mutex
 	failedRetries map[string]retryEntry
+
+	// Auto-provisioned SAP business partners (customer UUID -> verified CardCode).
+	bpMu       sync.Mutex
+	bpVerified map[uuid.UUID]string
 }
 
 func NewUpstreamSync(cfg *config.Config, sapClient SAPClient, nembusClient NembusClient, sqliteStore ...*db.SQLiteStore) *UpstreamSync {
@@ -1104,6 +1108,15 @@ func (s *UpstreamSync) postTransactionToSAP(ctx context.Context, tx *nembus.POST
 }
 
 func (s *UpstreamSync) resolveDocumentCardCode(ctx context.Context, customerSAPCode string, customerID *uuid.UUID) (string, error) {
+	if customerID != nil && *customerID != uuid.Nil {
+		code, handled, err := s.ensureSAPBusinessPartner(ctx, customerSAPCode, *customerID)
+		if err != nil {
+			return "", err
+		}
+		if handled {
+			return code, nil
+		}
+	}
 	if trimmed := strings.TrimSpace(customerSAPCode); trimmed != "" {
 		return trimmed, nil
 	}
