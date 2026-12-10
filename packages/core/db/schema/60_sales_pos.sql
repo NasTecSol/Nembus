@@ -46,7 +46,7 @@ CREATE TABLE draft_cart_template_items (
     uom_id INTEGER REFERENCES units_of_measure(id) ON DELETE SET NULL,
     
     -- Price reference (for comparison)
-    last_known_price DECIMAL(15,2),
+    last_known_price NUMERIC(19,6),
     
     -- Priority for auto-reorder
     priority INTEGER DEFAULT 0,
@@ -176,7 +176,7 @@ CREATE TABLE sales_order_lines_v2 (
     uom_id INTEGER REFERENCES units_of_measure(id) ON DELETE SET NULL,
     
     -- Pricing
-    unit_price DECIMAL(15,2) NOT NULL,
+    unit_price NUMERIC(19,6) NOT NULL,
     discount_amount DECIMAL(15,2) DEFAULT 0.00,
     discount_percentage DECIMAL(5,2) DEFAULT 0.00,
     tax_amount DECIMAL(15,2) DEFAULT 0.00,
@@ -198,7 +198,7 @@ CREATE TABLE sales_order_lines_v2 (
     customization_details JSONB DEFAULT '{}',
     
     -- Cost tracking (for profitability)
-    unit_cost DECIMAL(15,2),
+    unit_cost NUMERIC(19,6),
     
     notes TEXT,
     metadata JSONB DEFAULT '{}',
