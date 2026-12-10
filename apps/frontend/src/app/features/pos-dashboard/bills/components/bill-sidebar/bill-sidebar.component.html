@@ -87,7 +87,7 @@
               </p>
             </div>
             <div class="flex items-center justify-between text-[10px]">
-              <span class="text-slate-400 font-mono text-[9px]" dir="ltr">SKU: {{ item.product_sku }}</span>
+              <span *ngIf="item.product_sku" class="text-slate-400 font-mono text-[9px]" dir="ltr">SKU: {{ item.product_sku }}</span>
               <div class="text-slate-550 flex items-center gap-1.5">
                 <bdi class="font-medium">
                   <span class="font-bold text-slate-700">{{ item.quantity }}</span> &times; {{ formatAmount(item.unit_price) }}
@@ -249,7 +249,7 @@
   <!-- Return / Refund Modal -->
   <app-return-modal
     [isVisible]="showReturnModal"
-    [transaction]="transaction"
+    [transaction]="returnTransaction || transaction"
     (closed)="showReturnModal = false"
     (returnProcessed)="onReturnCompleted($event)"
     (exchangeInCart)="onExchangeInCart($event)"

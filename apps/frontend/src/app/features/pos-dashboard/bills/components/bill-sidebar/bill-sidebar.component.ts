@@ -34,6 +34,7 @@ export class BillSidebarComponent implements OnChanges {
     public activeTab: string = '';
     public isPrinting: boolean = false;
     public showReturnModal: boolean = false;
+    public returnTransaction: PosTransaction | null = null;
 
     constructor(
         private printerService: ReceiptPrinterService,
@@ -59,6 +60,11 @@ export class BillSidebarComponent implements OnChanges {
             this.activeTab = '';
             this.isPrinting = false;
             this.showReturnModal = false;
+            this.returnTransaction = null;
+
+            if (this.transaction.metadata?.is_restaurant_order) {
+                return;
+            }
 
             // Fetch full transaction details if lines are empty or need enrichment
             if (!this.transaction.lines || this.transaction.lines.length === 0 || this.transaction.lines.some(l => l.returned_quantity === undefined)) {
@@ -304,6 +310,24 @@ export class BillSidebarComponent implements OnChanges {
             return;
         }
 
+        if (this.transaction.metadata?.is_restaurant_order) {
+            const posTxnId = this.transaction.metadata?.pos_transaction_id;
+            if (!posTxnId) {
+                this.toasty.warning('Only paid orders with a POS transaction can be returned.');
+                return;
+            }
+            try {
+                const full = await this.posTransactionService.getTransactionFull(posTxnId);
+                if (full) {
+                    this.returnTransaction = full;
+                }
+            } catch (err) {
+                console.warn('⚠️ Could not fetch full transaction details:', err);
+            }
+            this.showReturnModal = true;
+            return;
+        }
+
         try {
             const full = await this.posTransactionService.getTransactionFull(this.transaction.id);
             if (full && full.lines && full.lines.length > 0) {
@@ -317,24 +341,32 @@ export class BillSidebarComponent implements OnChanges {
             console.warn('⚠️ Could not fetch full transaction details:', err);
         }
 
+        this.returnTransaction = this.transaction;
         this.showReturnModal = true;
     }
 
     async onReturnCompleted(event: { transaction: PosTransaction; returnResult: ReturnProcessedResult }): Promise<void> {
         if (!this.transaction) return;
 
+        const isRestaurantOrder = !!this.transaction.metadata?.is_restaurant_order;
+        const targetTxnId = isRestaurantOrder
+            ? this.transaction.metadata?.pos_transaction_id
+            : this.transaction.id;
+
         let full: PosTransaction | null = null;
-        try {
-            full = await this.posTransactionService.getTransactionFull(this.transaction.id);
-            if (full && full.lines && full.lines.length > 0) {
-                this.transaction = {
-                    ...this.transaction,
-                    ...full,
-                    lines: [...full.lines]
-                };
+        if (targetTxnId) {
+            try {
+                full = await this.posTransactionService.getTransactionFull(targetTxnId);
+                if (full && full.lines && full.lines.length > 0 && !isRestaurantOrder) {
+                    this.transaction = {
+                        ...this.transaction,
+                        ...full,
+                        lines: [...full.lines]
+                    };
+                }
+            } catch (e) {
+                console.warn('Could not re-fetch full transaction after return:', e);
             }
-        } catch (e) {
-            console.warn('Could not re-fetch full transaction after return:', e);
         }
 
         // 1. Update local transaction status & metadata (use backend status if returned, fallback to calculated)

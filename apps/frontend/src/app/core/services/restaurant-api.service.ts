@@ -745,8 +745,8 @@ export class RestaurantApiService {
    * returning 500 on the deployed server, so KDS/table occupancy is derived
    * from this list and filtered by status on the client.
    */
-  getStoreOrders(storeId: number): Observable<RestaurantOrder[]> {
-    const url = `${this.apiUrl}/stores/${storeId}/orders`;
+  getStoreOrders(storeId: number, includeItems = false): Observable<RestaurantOrder[]> {
+    const url = `${this.apiUrl}/stores/${storeId}/orders${includeItems ? '?include_items=true' : ''}`;
     console.log('[Restaurant diagnostics] GET store orders', { url, storeId });
     return this.http.get<any>(url).pipe(
       tap(response => console.log('[Restaurant diagnostics] store orders raw response', response)),
