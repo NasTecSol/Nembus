@@ -5,6 +5,7 @@ import {
   ElementRef,
   HostListener,
   Inject,
+  inject,
   OnDestroy,
   OnInit,
   ViewChild
@@ -32,6 +33,8 @@ import { RestaurantOrderState } from '../../../core/store/restaurant/restaurant-
 import { KitchenDisplayService } from '../../../core/services/kitchen-display.service';
 import { CustomerDisplayService } from '../../../core/services/customer-display.service';
 import { ZatcaService } from '../../../core/services/zatca.service';
+import { AppCapabilitiesService } from '../../../core/config/app-capabilities';
+import { NativePrinterService } from '../../../core/services/native-printer.service';
 
 @Component({
   selector: 'app-header',
@@ -75,6 +78,15 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   public hamburgerMenuItems: NavMenuItem[] = [];
   public isRestaurantMode: boolean = false;
   @ViewChild('searchInput') private searchInputRef?: ElementRef<HTMLInputElement>;
+
+  private readonly capabilities = inject(AppCapabilitiesService);
+  private readonly nativePrinter = inject(NativePrinterService);
+  public readonly isPosMode: boolean = this.capabilities.isPos;
+
+  openPosPrinterConfig(): void {
+    this.isDropdownOpen = false;
+    this.nativePrinter.openConfigModal();
+  }
 
   private subscription: Subscription[] = [];
 

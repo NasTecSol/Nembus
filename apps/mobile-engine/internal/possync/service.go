@@ -131,6 +131,10 @@ DROP TRIGGER IF EXISTS trg_sync_sales_return_lines ON sales_return_lines;
 CREATE TRIGGER trg_sync_sales_return_lines AFTER INSERT ON sales_return_lines FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('sales_return_lines');
 DROP TRIGGER IF EXISTS trg_sync_stock_movements ON stock_movements;
 CREATE TRIGGER trg_sync_stock_movements AFTER INSERT ON stock_movements FOR EACH ROW WHEN (NEW.movement_type IN ('stock_adjustment', 'adjustment', 'waste', 'damage', 'physical_count', 'recipe_deduction', 'recipe_reversal')) EXECUTE FUNCTION trg_enqueue_sync_outbox('stock_movements');
+DROP TRIGGER IF EXISTS trg_sync_restaurant_orders ON restaurant_orders;
+CREATE TRIGGER trg_sync_restaurant_orders AFTER INSERT OR UPDATE ON restaurant_orders FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('restaurant_orders');
+DROP TRIGGER IF EXISTS trg_sync_restaurant_order_items ON restaurant_order_items;
+CREATE TRIGGER trg_sync_restaurant_order_items AFTER INSERT OR UPDATE ON restaurant_order_items FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('restaurant_order_items');
 `
 
 // OrderSubmitter submits a fulfilled sales order to ZATCA (satisfied by *localzatca.Reporter and *corezatca.Service).
@@ -649,6 +653,22 @@ const pendingOutboxSQL = `
 			(q.entity_type = 'sales_return_lines'
 			AND parent.entity_type = 'sales_returns'
 			AND parent.entity_id = (q.payload->>'return_id'))
+			OR
+			(q.entity_type = 'restaurant_orders'
+			AND parent.entity_type = 'customers'
+			AND parent.entity_id = (q.payload->>'customer_id'))
+			OR
+			(q.entity_type = 'restaurant_orders'
+			AND parent.entity_type = 'cashier_sessions'
+			AND parent.entity_id = (q.payload->>'cashier_session_id'))
+			OR
+			(q.entity_type = 'restaurant_orders'
+			AND parent.entity_type = 'pos_transactions'
+			AND parent.entity_id = (q.payload->>'pos_transaction_id'))
+			OR
+			(q.entity_type = 'restaurant_order_items'
+			AND parent.entity_type = 'restaurant_orders'
+			AND parent.entity_id = (q.payload->>'order_id'))
 		)
 		AND parent.status IN ('pending', 'failed', 'quarantined')
 		AND (
@@ -1417,6 +1437,51 @@ func (s *SyncService) RetryQuarantinedItems(ctx context.Context, ids []int64) (i
 	if rowsAffected > 0 {
 		log.Printf("[gRPC SYNC] Reset %d quarantined/failed sync_queue items to pending for immediate retry", rowsAffected)
 		s.SyncNow()
+	}
+	return rowsAffected, nil
+}
+
+// DiscardQuarantinedItems marks specific (or all, when ids is empty) quarantined
+// or failed sync_queue items as 'discarded' so unrecoverable rows stop blocking
+// store re-binds while remaining auditable in sync_queue.
+func (s *SyncService) DiscardQuarantinedItems(ctx context.Context, ids []int64) (int64, error) {
+	if s.masterPool == nil {
+		return 0, fmt.Errorf("sync database pool is not initialized")
+	}
+	if ctx == nil {
+		ctx = s.ctx
+	}
+	execCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	s.ensureOutboxSchema(execCtx)
+
+	var rowsAffected int64
+	if len(ids) > 0 {
+		tag, err := s.masterPool.Exec(execCtx, `
+			UPDATE sync_queue
+			SET status     = 'discarded',
+			    last_error = CASE WHEN COALESCE(last_error, '') = '' THEN 'discarded by operator' ELSE last_error || ' [discarded by operator]' END
+			WHERE id = ANY($1) AND status IN ('quarantined', 'failed');
+		`, ids)
+		if err != nil {
+			return 0, fmt.Errorf("failed to discard quarantined sync_queue items: %w", err)
+		}
+		rowsAffected = tag.RowsAffected()
+	} else {
+		tag, err := s.masterPool.Exec(execCtx, `
+			UPDATE sync_queue
+			SET status     = 'discarded',
+			    last_error = CASE WHEN COALESCE(last_error, '') = '' THEN 'discarded by operator' ELSE last_error || ' [discarded by operator]' END
+			WHERE status IN ('quarantined', 'failed');
+		`)
+		if err != nil {
+			return 0, fmt.Errorf("failed to discard all quarantined sync_queue items: %w", err)
+		}
+		rowsAffected = tag.RowsAffected()
+	}
+
+	if rowsAffected > 0 {
+		log.Printf("[gRPC SYNC] Discarded %d quarantined/failed sync_queue items", rowsAffected)
 	}
 	return rowsAffected, nil
 }

@@ -29,6 +29,7 @@ export interface ApprovalRequest {
   decided?: string;
   decisionNote?: string;
   executionNote?: string;
+  action?: string;
 }
 
 @Injectable({ providedIn: 'root' })

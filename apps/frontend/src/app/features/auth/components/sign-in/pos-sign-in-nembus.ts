@@ -82,6 +82,31 @@ export class PosSignInNembusComponent implements OnInit {
   ) { }
 
   showResetConfig = false;
+  private previousBoundStoreId: string | null = null;
+
+  private validateCashierStoreBinding(): string | null {
+    const boundStoreId = localStorage.getItem('store_id')?.trim();
+    const cashierStoreRaw = this.selectedCashier?.store_id;
+    const cashierStoreId =
+      cashierStoreRaw !== undefined && cashierStoreRaw !== null
+        ? String(cashierStoreRaw).trim()
+        : '';
+
+    if (boundStoreId && cashierStoreId && boundStoreId !== cashierStoreId) {
+      return `This terminal is bound to store ${boundStoreId}. Cashier belongs to store ${cashierStoreId}. Ask an admin to switch store and re-bind this terminal.`;
+    }
+    return null;
+  }
+
+  private clearCashierSessionState(): void {
+    localStorage.removeItem("token");
+    localStorage.removeItem("decoded");
+    localStorage.removeItem("cashier_mode");
+    localStorage.removeItem("cashier_id");
+    localStorage.removeItem("cashier_session");
+    localStorage.removeItem("organization_id");
+    this.sessionService?.clearSession?.();
+  }
 
   private getM2mToken(): string {
     const token = this.m2mTokenService.getToken();
@@ -259,9 +284,24 @@ export class PosSignInNembusComponent implements OnInit {
   }
 
   selectStore(store: any) {
+    const newStoreId = store.id?.toString?.() ?? String(store.id);
+    const existingStoreId = localStorage.getItem("store_id")?.trim() || null;
+
     this.selectedStore = store;
-    localStorage.setItem("store_id", store.id?.toString?.() ?? String(store.id));
-    this.storeService.setStoreData(store);
+    this.selectedTerminal = null;
+    this.terminals = [];
+
+    if (existingStoreId && existingStoreId !== newStoreId) {
+      this.previousBoundStoreId = existingStoreId;
+    } else {
+      this.previousBoundStoreId = null;
+      localStorage.removeItem("terminal_id");
+      localStorage.removeItem("pos_terminal_id");
+      localStorage.removeItem("terminal_code");
+      localStorage.removeItem("terminal_name");
+      localStorage.setItem("store_id", newStoreId);
+      this.storeService.setStoreData(store);
+    }
 
     this.errorMsg = "";
     this.cashierStep = "terminal";
@@ -336,14 +376,46 @@ export class PosSignInNembusComponent implements OnInit {
       console.error('Failed to update terminal association on production:', err);
     }
 
-    localStorage.setItem(
-      "terminal_id",
-      terminal.id?.toString?.() ?? String(terminal.id)
-    );
-    localStorage.setItem(
-      "terminal_name",
-      terminal.terminal_name ?? terminal.name ?? ''
-    );
+    const storeIdStr = this.selectedStore?.id?.toString?.() ?? String(this.selectedStore?.id ?? '');
+    const terminalIdStr = terminal.id?.toString?.() ?? String(terminal.id);
+    const terminalCode = terminal.terminal_code ?? terminal.code ?? '';
+    const terminalName = terminal.terminal_name ?? terminal.name ?? '';
+
+    if (this.previousBoundStoreId && storeIdStr && storeIdStr !== this.previousBoundStoreId) {
+      const switchRes = await this.deviceConfig.switchStoreAndRebind({
+        store_id: storeIdStr,
+        store_data: JSON.stringify(this.selectedStore),
+        terminal_id: terminalIdStr,
+        terminal_code: terminalCode,
+        terminal_name: terminalName,
+      });
+      if (switchRes && !switchRes.ok) {
+        const msg = switchRes.error || 'Failed to switch store and re-bind terminal.';
+        this.errorMsg = msg;
+        this.toasty.error(msg);
+        this.loadingCashiers = false;
+        return;
+      }
+      this.previousBoundStoreId = null;
+    } else {
+      localStorage.setItem("terminal_id", terminalIdStr);
+      if (terminalCode) {
+        localStorage.setItem("terminal_code", terminalCode);
+      }
+      localStorage.setItem("terminal_name", terminalName);
+
+      const saveRes = await this.deviceConfig.save();
+      if (saveRes && !saveRes.ok) {
+        const msg = saveRes.error || 'Failed to save device configuration';
+        localStorage.removeItem("terminal_id");
+        localStorage.removeItem("terminal_code");
+        localStorage.removeItem("terminal_name");
+        this.errorMsg = msg;
+        this.toasty.error(msg);
+        this.loadingCashiers = false;
+        return;
+      }
+    }
 
     this.loadingCashiers = false;
     this.cashierStep = "cashier";
@@ -636,6 +708,15 @@ export class PosSignInNembusComponent implements OnInit {
   }
 
   private async completeBiometricLoginWithToken(token: string, decoded: any, userId: number) {
+    const storeMismatchErr = this.validateCashierStoreBinding();
+    if (storeMismatchErr) {
+      this.clearCashierSessionState();
+      this.errorMsg = storeMismatchErr;
+      this.toasty.error(storeMismatchErr);
+      this.isLoggingInCashier = false;
+      return;
+    }
+
     this.isLoggingInCashier = true;
     try {
       localStorage.setItem("token", token);
@@ -649,7 +730,15 @@ export class PosSignInNembusComponent implements OnInit {
         console.warn('No active session on login:', err);
       }
 
-      this.deviceConfig.save();
+      const saveRes = await this.deviceConfig.save();
+      if (saveRes && !saveRes.ok) {
+        const msg = saveRes.error || 'Failed to save device configuration';
+        this.clearCashierSessionState();
+        this.errorMsg = msg;
+        this.toasty.error(msg);
+        this.isLoggingInCashier = false;
+        return;
+      }
 
       const navUrl = `${this.apiUrl}/api/navigation/user/${userId}`;
       this.http.get<any>(navUrl).subscribe({
@@ -668,6 +757,7 @@ export class PosSignInNembusComponent implements OnInit {
       });
     } catch (err) {
       console.error('Error completing biometric login:', err);
+      this.clearCashierSessionState();
       this.errorMsg = "Biometric verification failed. Cashier login unverified.";
       this.toasty.error("Biometric login failed");
       this.isLoggingInCashier = false;
@@ -686,6 +776,14 @@ export class PosSignInNembusComponent implements OnInit {
     }
     if (!this.cashierPin) {
       this.errorMsg = "Please enter password/PIN";
+      return;
+    }
+
+    const storeMismatchErr = this.validateCashierStoreBinding();
+    if (storeMismatchErr) {
+      this.clearCashierSessionState();
+      this.errorMsg = storeMismatchErr;
+      this.toasty.error(storeMismatchErr);
       return;
     }
 
@@ -769,7 +867,15 @@ export class PosSignInNembusComponent implements OnInit {
               console.warn('No active session found or error checking active session on login:', err);
             }
 
-            this.deviceConfig.save();
+            const saveRes = await this.deviceConfig.save();
+            if (saveRes && !saveRes.ok) {
+              const msg = saveRes.error || 'Failed to save device configuration';
+              this.clearCashierSessionState();
+              this.errorMsg = msg;
+              this.toasty.error(msg);
+              this.isLoggingInCashier = false;
+              return;
+            }
 
             const navUrl = `${this.apiUrl}/api/navigation/user/${loggedUserId}`;
             this.http.get<any>(navUrl).subscribe({

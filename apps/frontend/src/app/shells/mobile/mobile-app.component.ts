@@ -12,6 +12,7 @@ import { MobileAnalyticsService } from '../../core/services/mobile-analytics.ser
 import { MobileEngineService } from '../../core/services/mobile-engine.service';
 import { UiThemeService } from '../../core/services/ui-theme.service';
 import { PrinterErrorModalComponent } from '../../shared/printer-error-modal/printer-error-modal.component';
+import { PosPrinterConfigModalComponent } from '../../shared/pos-printer-config-modal/pos-printer-config-modal.component';
 import { MobileReauthModalComponent } from './components/mobile-reauth-modal/mobile-reauth-modal.component';
 
 export interface MobileNavItem {
@@ -29,6 +30,7 @@ export interface MobileNavItem {
     CommonModule,
     RouterOutlet,
     PrinterErrorModalComponent,
+    PosPrinterConfigModalComponent,
     MobileReauthModalComponent,
   ],
   templateUrl: './mobile-app.component.html',

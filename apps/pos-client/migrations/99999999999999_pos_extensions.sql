@@ -164,7 +164,22 @@ CREATE TRIGGER trg_sync_stock_movements
     WHEN (NEW.movement_type IN ('stock_adjustment', 'adjustment', 'waste', 'damage', 'physical_count', 'recipe_deduction', 'recipe_reversal'))
     EXECUTE FUNCTION trg_enqueue_sync_outbox('stock_movements');
 
+-- Automatically enqueue restaurant orders and items into sync_queue
+DROP TRIGGER IF EXISTS trg_sync_restaurant_orders ON restaurant_orders;
+CREATE TRIGGER trg_sync_restaurant_orders
+    AFTER INSERT OR UPDATE ON restaurant_orders
+    FOR EACH ROW
+    EXECUTE FUNCTION trg_enqueue_sync_outbox('restaurant_orders');
+
+DROP TRIGGER IF EXISTS trg_sync_restaurant_order_items ON restaurant_order_items;
+CREATE TRIGGER trg_sync_restaurant_order_items
+    AFTER INSERT OR UPDATE ON restaurant_order_items
+    FOR EACH ROW
+    EXECUTE FUNCTION trg_enqueue_sync_outbox('restaurant_order_items');
+
 -- +goose Down
+DROP TRIGGER IF EXISTS trg_sync_restaurant_order_items ON restaurant_order_items;
+DROP TRIGGER IF EXISTS trg_sync_restaurant_orders ON restaurant_orders;
 DROP TRIGGER IF EXISTS trg_sync_user_biometric_templates ON user_biometric_templates;
 DROP TRIGGER IF EXISTS trg_sync_stock_movements ON stock_movements;
 DROP TRIGGER IF EXISTS trg_sync_sales_return_lines ON sales_return_lines;

@@ -38,6 +38,11 @@ var permanentValidationSubstrings = []string{
 	"checkout line ID belongs to another order",
 	"empty sync payload",
 	"invalid transaction payload",
+	"ownership violation",
+	"store_id mismatch",
+	"does not match authorized store",
+	"does not match authenticated terminal",
+	"does not belong to store",
 }
 
 // ClassifySyncError categorizes a push/sync error into permanent (quarantine immediately)

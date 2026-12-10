@@ -105,7 +105,7 @@ func ReplayPlainDump(ctx context.Context, pool *pgxpool.Pool, r io.Reader) (*Sta
 				if shouldSkipStatement(stmt) {
 					stats.SkippedStatements++
 				} else if stmt != "" && stmt != ";" {
-					if _, err := conn.Exec(ctx, stmt); err != nil {
+					if err := executeRestoreStatement(ctx, conn, stmt); err != nil {
 						return stats, fmt.Errorf("restore: exec SQL (%s): %w", truncateForErr(stmt), err)
 					}
 					stats.StatementsExecuted++
@@ -123,7 +123,7 @@ func ReplayPlainDump(ctx context.Context, pool *pgxpool.Pool, r io.Reader) (*Sta
 		if shouldSkipStatement(rem) {
 			stats.SkippedStatements++
 		} else {
-			if _, err := conn.Exec(ctx, rem); err != nil {
+			if err := executeRestoreStatement(ctx, conn, rem); err != nil {
 				return stats, fmt.Errorf("restore: exec trailing SQL (%s): %w", truncateForErr(rem), err)
 			}
 			stats.StatementsExecuted++
