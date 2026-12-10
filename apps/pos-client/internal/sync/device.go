@@ -596,9 +596,10 @@ func QuarantineStaleRestoreOutbox(ctx context.Context, pool *pgxpool.Pool, reaso
 		correlationClause = `
 			NULLIF(TRIM(COALESCE(sq.correlation_id, '')), '') IS NOT NULL
 			AND NULLIF(TRIM(COALESCE(sq.correlation_id, '')), '') IN (SELECT corr_id FROM mismatched WHERE corr_id IS NOT NULL)
-			AND NOT (
+			AND NOT COALESCE(
 				(sq.payload->>'store_id') ~ '^[0-9]+$'
-				AND (sq.payload->>'store_id')::int = $1
+				AND (sq.payload->>'store_id')::int = $1,
+				FALSE
 			)`
 	}
 
@@ -675,9 +676,10 @@ func discardUnrecoverableOutboxTx(ctx context.Context, tx pgx.Tx, currentStoreID
 				OR sq.last_error ILIKE '%store_id mismatch%'
 				OR sq.last_error ILIKE '%does not belong to store%'
 			)
-			AND NOT (
+			AND NOT COALESCE(
 				(sq.payload->>'store_id') ~ '^[0-9]+$'
-				AND (sq.payload->>'store_id')::int = $2
+				AND (sq.payload->>'store_id')::int = $2,
+				FALSE
 			)
 		)`
 	}
@@ -686,9 +688,10 @@ func discardUnrecoverableOutboxTx(ctx context.Context, tx pgx.Tx, currentStoreID
 		correlationClause = `
 			NULLIF(TRIM(COALESCE(sq.correlation_id, '')), '') IS NOT NULL
 			AND NULLIF(TRIM(COALESCE(sq.correlation_id, '')), '') IN (SELECT corr_id FROM mismatched WHERE corr_id IS NOT NULL)
-			AND NOT (
+			AND NOT COALESCE(
 				(sq.payload->>'store_id') ~ '^[0-9]+$'
-				AND ((sq.payload->>'store_id')::int = $1 OR (sq.payload->>'store_id')::int = $2)
+				AND ((sq.payload->>'store_id')::int = $1 OR (sq.payload->>'store_id')::int = $2),
+				FALSE
 			)`
 	}
 	corrSelect := `NULL::text`
@@ -758,7 +761,7 @@ func countBlockingOutboxTx(ctx context.Context, tx pgx.Tx, currentStoreID, newSt
 			COUNT(*) FILTER (
 				WHERE status = 'pending'
 				  AND NOT (
-					((payload->>'store_id') ~ '^[0-9]+$' AND (payload->>'store_id')::int = $1)
+					COALESCE((payload->>'store_id') ~ '^[0-9]+$' AND (payload->>'store_id')::int = $1, FALSE)
 					OR (
 						NULLIF(TRIM(COALESCE(correlation_id, '')), '') IS NOT NULL
 						AND NULLIF(TRIM(COALESCE(correlation_id, '')), '') IN (SELECT corr_id FROM destination WHERE corr_id IS NOT NULL)
@@ -768,7 +771,7 @@ func countBlockingOutboxTx(ctx context.Context, tx pgx.Tx, currentStoreID, newSt
 			COUNT(*) FILTER (
 				WHERE status IN ('failed', 'quarantined')
 				  AND NOT (
-					((payload->>'store_id') ~ '^[0-9]+$' AND (payload->>'store_id')::int = $1)
+					COALESCE((payload->>'store_id') ~ '^[0-9]+$' AND (payload->>'store_id')::int = $1, FALSE)
 					OR (
 						NULLIF(TRIM(COALESCE(correlation_id, '')), '') IS NOT NULL
 						AND NULLIF(TRIM(COALESCE(correlation_id, '')), '') IN (SELECT corr_id FROM destination WHERE corr_id IS NOT NULL)
