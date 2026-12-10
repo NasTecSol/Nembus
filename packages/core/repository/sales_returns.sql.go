@@ -407,7 +407,7 @@ func (q *Queries) ListSalesReturnsByTransaction(ctx context.Context, originalTra
 
 const listUnpostedSalesReturnsForSAP = `-- name: ListUnpostedSalesReturnsForSAP :many
 SELECT sr.id, sr.return_number, sr.store_id, sr.cashier_id, sr.cashier_session_id, sr.customer_id, sr.original_transaction_id, sr.return_date, sr.return_reason, sr.status, sr.subtotal, sr.tax_amount, sr.total_refund_amount, sr.refund_method, sr.refund_reference, sr.approved_by, sr.notes, sr.metadata, sr.created_at, sr.updated_at,
-    COALESCE(NULLIF(c.customer_code, ''), NULLIF(c.metadata->>'sap_card_code', ''), '')::text AS customer_sap_code,
+    COALESCE(NULLIF(c.metadata->>'sap_card_code', ''), NULLIF(c.customer_code, ''), '')::text AS customer_sap_code,
     COALESCE(NULLIF(pt.metadata->>'sap_doc_entry', ''), '0')::int AS original_sap_doc_entry,
     COALESCE(pt.transaction_number, '')::text AS original_transaction_number
 FROM sales_returns sr

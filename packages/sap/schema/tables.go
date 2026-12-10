@@ -861,15 +861,15 @@ SELECT
         NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
         ''
     ) AS UomCode,
-    ISNULL(i.Auto, 'N') AS Auto,
-    ISNULL(i.ReduceBy, 0.0) AS ReduceBy
+    ISNULL(i.AutoUpdate, 'N') AS Auto,
+    ISNULL(i.Factor, 0.0) AS ReduceBy
 FROM ITM9 i
 LEFT JOIN OUOM u ON i.UomEntry = u.UomEntry
 LEFT JOIN OITM m ON i.ItemCode = m.ItemCode
 LEFT JOIN OUGP ug ON m.UgpEntry = ug.UgpEntry AND m.UgpEntry > 0
 LEFT JOIN OUOM bu ON ug.BaseUom = bu.UomEntry
 LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry AND m.IUoMEntry > 0
-WHERE (ISNULL(i.Price, 0.0) > 0 OR (ISNULL(i.Auto, 'N') = 'N' AND ISNULL(i.Price, 0.0) = 0))
+WHERE (ISNULL(i.Price, 0.0) > 0 OR (ISNULL(i.AutoUpdate, 'N') = 'N' AND ISNULL(i.Price, 0.0) = 0))
 ORDER BY i.ItemCode, i.PriceList, i.UomEntry;
 `
 
@@ -889,15 +889,15 @@ SELECT
         NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
         ''
     ) AS UomCode,
-    ISNULL(i.Auto, 'N') AS Auto,
-    ISNULL(i.ReduceBy, 0.0) AS ReduceBy
+    ISNULL(i.AutoUpdate, 'N') AS Auto,
+    ISNULL(i.Factor, 0.0) AS ReduceBy
 FROM ITM9 i
 LEFT JOIN OUOM u ON i.UomEntry = u.UomEntry
 INNER JOIN OITM m ON i.ItemCode = m.ItemCode
 LEFT JOIN OUGP ug ON m.UgpEntry = ug.UgpEntry AND m.UgpEntry > 0
 LEFT JOIN OUOM bu ON ug.BaseUom = bu.UomEntry
 LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry AND m.IUoMEntry > 0
-WHERE (ISNULL(i.Price, 0.0) > 0 OR (ISNULL(i.Auto, 'N') = 'N' AND ISNULL(i.Price, 0.0) = 0))
+WHERE (ISNULL(i.Price, 0.0) > 0 OR (ISNULL(i.AutoUpdate, 'N') = 'N' AND ISNULL(i.Price, 0.0) = 0))
   AND (
     m.UpdateDate > CAST(@SinceDate AS DATE)
     OR (m.UpdateDate = CAST(@SinceDate AS DATE) AND ISNULL(m.UpdateTS, 0) >= @SinceTime)
@@ -952,15 +952,15 @@ SELECT
         NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
         ''
     ) AS UomCode,
-    ISNULL(i.Auto, 'N') AS Auto,
-    ISNULL(i.ReduceBy, 0.0) AS ReduceBy
+    ISNULL(i.AutoUpdate, 'N') AS Auto,
+    ISNULL(i.Factor, 0.0) AS ReduceBy
 FROM ITM9 i
 LEFT JOIN OUOM u ON i.UomEntry = u.UomEntry
 INNER JOIN OITM m ON i.ItemCode = m.ItemCode
 LEFT JOIN OUGP ug ON m.UgpEntry = ug.UgpEntry AND m.UgpEntry > 0
 LEFT JOIN OUOM bu ON ug.BaseUom = bu.UomEntry
 LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry AND m.IUoMEntry > 0
-WHERE (ISNULL(i.Price, 0.0) > 0 OR (ISNULL(i.Auto, 'N') = 'N' AND ISNULL(i.Price, 0.0) = 0))
+WHERE (ISNULL(i.Price, 0.0) > 0 OR (ISNULL(i.AutoUpdate, 'N') = 'N' AND ISNULL(i.Price, 0.0) = 0))
   AND CHARINDEX(',' + CAST(i.PriceList AS VARCHAR(20)) + ',', ',' + @PriceListNums + ',') > 0
 ORDER BY i.ItemCode, i.PriceList, i.UomEntry;
 `

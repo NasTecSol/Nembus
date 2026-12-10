@@ -534,6 +534,50 @@
 
                                 <div class="config-card">
                                     <div class="card-icon-title">
+                                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+                                        <span>SAP Business Partner Auto-Create (OCRD)</span>
+                                    </div>
+                                    <p class="config-desc">Automatically create customers added in Nembus/POS inside SAP B1 and sync back the SAP-assigned CardCode.</p>
+                                    <div class="form-group">
+                                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                            <input type="checkbox" id="ob-sap-bp-auto-create" style="width:auto;">
+                                            <span>Auto-create missing POS customers in SAP</span>
+                                        </label>
+                                    </div>
+                                    <div class="form-group-row">
+                                        <div class="form-group flex-1">
+                                            <label>BP Group Code (OCRG)</label>
+                                            <input type="number" id="ob-sap-bp-group-code" placeholder="e.g. 100" min="0">
+                                        </div>
+                                        <div class="form-group flex-1">
+                                            <label>BP Numbering Series (NNM1)</label>
+                                            <input type="number" id="ob-sap-bp-series" placeholder="0 = auto fallback" min="0">
+                                        </div>
+                                    </div>
+                                    <div class="form-group-row">
+                                        <div class="form-group flex-1">
+                                            <label>Default Currency (OCRN)</label>
+                                            <input type="text" id="ob-sap-bp-currency" placeholder="e.g. SAR">
+                                        </div>
+                                        <div class="form-group flex-1">
+                                            <label>Tax / VAT Group (OVTG)</label>
+                                            <input type="text" id="ob-sap-bp-tax-group" placeholder="e.g. O1">
+                                        </div>
+                                    </div>
+                                    <div class="form-group-row">
+                                        <div class="form-group flex-1">
+                                            <label>Payment Terms Code (OCTG)</label>
+                                            <input type="number" id="ob-sap-bp-payment-terms" placeholder="e.g. -1 or 1" min="0">
+                                        </div>
+                                        <div class="form-group flex-1">
+                                            <label>Default Credit Limit</label>
+                                            <input type="number" id="ob-sap-bp-credit-limit" placeholder="e.g. 0" min="0" step="0.01">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="config-card">
+                                    <div class="card-icon-title">
                                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                                         <span>Cashier &amp; Historical Window</span>
                                     </div>
@@ -1165,6 +1209,47 @@
                                 <div class="form-group flex-1">
                                     <label>SAP Credit Card Voucher (OCRC, optional)</label>
                                     <select id="cfg-sap-credit-card"><option value="0">-- None (use Card Clearing G/L) --</option></select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-box">
+                            <h3>SAP Business Partner Auto-Create (OCRD)</h3>
+                            <p class="help-text" style="margin-bottom:12px;">When enabled, customers created in Nembus/POS without a SAP CardCode are automatically created in SAP B1 using these defaults, and the SAP-assigned CardCode is synced back to Cloud and POS.</p>
+                            <div class="form-group">
+                                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                    <input type="checkbox" id="cfg-sap-bp-auto-create" style="width:auto;">
+                                    <span>Auto-create missing POS customers in SAP</span>
+                                </label>
+                            </div>
+                            <div class="form-group-row">
+                                <div class="form-group flex-1">
+                                    <label>BP Group Code (OCRG)</label>
+                                    <input type="number" id="cfg-sap-bp-group-code" placeholder="e.g. 100" min="0">
+                                </div>
+                                <div class="form-group flex-1">
+                                    <label>BP Numbering Series (NNM1)</label>
+                                    <input type="number" id="cfg-sap-bp-series" placeholder="0 = auto fallback" min="0">
+                                </div>
+                            </div>
+                            <div class="form-group-row">
+                                <div class="form-group flex-1">
+                                    <label>Default Currency (OCRN)</label>
+                                    <input type="text" id="cfg-sap-bp-currency" placeholder="e.g. SAR">
+                                </div>
+                                <div class="form-group flex-1">
+                                    <label>Tax / VAT Group (OVTG)</label>
+                                    <input type="text" id="cfg-sap-bp-tax-group" placeholder="e.g. O1">
+                                </div>
+                            </div>
+                            <div class="form-group-row">
+                                <div class="form-group flex-1">
+                                    <label>Payment Terms Code (OCTG)</label>
+                                    <input type="number" id="cfg-sap-bp-payment-terms" placeholder="e.g. 1" min="0">
+                                </div>
+                                <div class="form-group flex-1">
+                                    <label>Default Credit Limit</label>
+                                    <input type="number" id="cfg-sap-bp-credit-limit" placeholder="e.g. 0" min="0" step="0.01">
                                 </div>
                             </div>
                         </div>
