@@ -227,13 +227,22 @@ func (e *EngineInstance) querySyncStatus(c *gin.Context) (SyncStatus, error) {
 	}
 
 	var pending, synced, failed int
+	var lastErr string
 	err := pool.QueryRow(c.Request.Context(), `
 		SELECT
 			COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN status = 'synced'  THEN 1 ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN status = 'failed'  THEN 1 ELSE 0 END), 0)
+			COALESCE(SUM(CASE WHEN status IN ('failed', 'quarantined') THEN 1 ELSE 0 END), 0),
+			COALESCE((
+				SELECT last_error
+				FROM sync_queue
+				WHERE status IN ('failed', 'quarantined', 'pending')
+				  AND NULLIF(TRIM(last_error), '') IS NOT NULL
+				ORDER BY COALESCE(quarantined_at, created_at) DESC, id DESC
+				LIMIT 1
+			), '')
 		FROM sync_queue
-	`).Scan(&pending, &synced, &failed)
+	`).Scan(&pending, &synced, &failed, &lastErr)
 	if err != nil {
 		return SyncStatus{Status: "error", LastError: err.Error()}, err
 	}
@@ -249,6 +258,7 @@ func (e *EngineInstance) querySyncStatus(c *gin.Context) (SyncStatus, error) {
 		Synced:     synced,
 		Failed:     failed,
 		LastSyncAt: time.Now().UTC().Format(time.RFC3339),
+		LastError:  lastErr,
 	}, nil
 }
 
@@ -282,8 +292,10 @@ func (e *EngineInstance) handleSyncNow(c *gin.Context) {
 		slug = strings.TrimSpace(c.GetHeader("x-tenant-id"))
 	}
 	if svc := e.ensureSyncService(slug); svc != nil {
-		_, _ = svc.ResetFailedItems()
-		svc.SyncNow()
+		if retried, err := svc.RetryQuarantinedItems(c.Request.Context(), nil); err != nil || retried == 0 {
+			_, _ = svc.ResetFailedItems()
+			svc.SyncNow()
+		}
 	}
 
 	st, err := e.querySyncStatus(c)

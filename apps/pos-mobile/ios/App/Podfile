@@ -16,6 +16,13 @@ def capacitor_pods
   pod 'CapacitorNetwork', :path => '../../node_modules/@capacitor/network'
 end
 
+# Skip GoogleMLKit on Apple Silicon arm64 iOS Simulators when IOS_SIMULATOR=1
+# (placed outside `capacitor_pods` so `npx cap sync` preserves it).
+def pod(name = nil, *requirements)
+  return if ENV['IOS_SIMULATOR'] == '1' && name == 'CapacitorMlkitBarcodeScanning'
+  super
+end
+
 target 'App' do
   capacitor_pods
   # Add your Pods here
@@ -23,10 +30,16 @@ end
 
 post_install do |installer|
   assertDeploymentTarget(installer)
+  mlkit_installed = installer.pods_project.targets.any? { |t| t.name == 'CapacitorMlkitBarcodeScanning' }
   installer.pods_project.targets.each do |target|
     target.build_configurations.each do |config|
       if config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 15.0
         config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+      end
+      if mlkit_installed
+        # GoogleMLKit 5.x excludes arm64 on iphonesimulator in Pods-App.*.xcconfig;
+        # mirror that onto every Pod target so Capacitor and App never mismatch simulator archs.
+        config.build_settings['EXCLUDED_ARCHS[sdk=iphonesimulator*]'] = 'arm64'
       end
     end
   end

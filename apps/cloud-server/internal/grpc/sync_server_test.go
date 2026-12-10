@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/NasTecSol/nembus-core/grpc/syncpb"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -47,6 +49,128 @@ func TestSortBatchEventsParentFirstCheckoutOrder(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("unexpected order at index %d: got=%v want=%v", i, got, want)
 		}
+	}
+}
+
+func TestSortBatchEventsParentFirstRestaurantOrder(t *testing.T) {
+	events := []*syncpb.SyncEvent{
+		{EntityType: "stock_movements", Action: "INSERT", PayloadJson: []byte(`{"id":"sm1"}`)},
+		{EntityType: "restaurant_order_items", Action: "INSERT", PayloadJson: []byte(`{"id":"roi1"}`)},
+		{EntityType: "restaurant_orders", Action: "INSERT", PayloadJson: []byte(`{"id":"ro1","pos_transaction_id":"t1"}`)},
+		{EntityType: "pos_payments", Action: "INSERT", PayloadJson: []byte(`{"id":"p1"}`)},
+		{EntityType: "pos_transaction_lines", Action: "INSERT", PayloadJson: []byte(`{"id":"l1"}`)},
+		{EntityType: "pos_transactions", Action: "INSERT", PayloadJson: []byte(`{"id":"t1"}`)},
+		{EntityType: "cashier_sessions", Action: "UPDATE", PayloadJson: []byte(`{"id":"s1"}`)},
+	}
+
+	sorted := sortBatchEventsParentFirst(events)
+	want := []string{
+		"cashier_sessions",
+		"pos_transactions",
+		"pos_transaction_lines",
+		"pos_payments",
+		"restaurant_orders",
+		"restaurant_order_items",
+		"stock_movements",
+	}
+	for i, w := range want {
+		if sorted[i].EntityType != w {
+			t.Fatalf("index %d: got %q, want %q", i, sorted[i].EntityType, w)
+		}
+	}
+}
+
+type fakeBoolRow struct {
+	val bool
+	err error
+}
+
+func (r fakeBoolRow) Scan(dest ...any) error {
+	if r.err != nil {
+		return r.err
+	}
+	if len(dest) == 1 {
+		if ptr, ok := dest[0].(*bool); ok {
+			*ptr = r.val
+			return nil
+		}
+	}
+	return fmt.Errorf("unexpected scan dest %T", dest)
+}
+
+type fakeRefCheckDB struct {
+	tables   map[string]bool
+	existing map[string]map[string]bool
+}
+
+func (f *fakeRefCheckDB) Exec(context.Context, string, ...interface{}) (pgconn.CommandTag, error) {
+	return pgconn.CommandTag{}, nil
+}
+func (f *fakeRefCheckDB) Query(context.Context, string, ...interface{}) (pgx.Rows, error) {
+	return nil, errors.New("not implemented")
+}
+func (f *fakeRefCheckDB) CopyFrom(context.Context, pgx.Identifier, []string, pgx.CopyFromSource) (int64, error) {
+	return 0, errors.New("not implemented")
+}
+func (f *fakeRefCheckDB) QueryRow(_ context.Context, sql string, args ...interface{}) pgx.Row {
+	if strings.Contains(sql, "to_regclass") && len(args) == 1 {
+		tbl, _ := args[0].(string)
+		return fakeBoolRow{val: f.tables[tbl]}
+	}
+	if len(args) == 1 {
+		id, _ := args[0].(string)
+		for tbl, ids := range f.existing {
+			if strings.Contains(sql, tbl) {
+				return fakeBoolRow{val: ids[id]}
+			}
+		}
+	}
+	return fakeBoolRow{val: false}
+}
+
+func TestSanitizeRestaurantOrderSyncPayload(t *testing.T) {
+	ctx := context.Background()
+	missingCartID := "11111111-1111-4111-8111-111111111111"
+	existingCartID := "22222222-2222-4222-8222-222222222222"
+	missingKioskID := "33333333-3333-4333-8333-333333333333"
+	existingKioskID := "44444444-4444-4444-8444-444444444444"
+
+	db := &fakeRefCheckDB{
+		tables: map[string]bool{
+			"restaurant_carts": true,
+			"kiosk_sessions":   true,
+		},
+		existing: map[string]map[string]bool{
+			"restaurant_carts": {existingCartID: true},
+			"kiosk_sessions":   {existingKioskID: true},
+		},
+	}
+
+	// Missing local-only references are stripped to null to avoid SQLSTATE 23503.
+	raw := []byte(fmt.Sprintf(`{"id":"55555555-5555-4555-8555-555555555555","source_cart_id":%q,"kiosk_session_id":%q,"order_number":"RORD-1"}`, missingCartID, missingKioskID))
+	got, err := sanitizeRestaurantOrderSyncPayload(ctx, db, raw)
+	if err != nil {
+		t.Fatalf("sanitize missing refs: %v", err)
+	}
+	var parsed map[string]json.RawMessage
+	if err := json.Unmarshal(got, &parsed); err != nil {
+		t.Fatalf("unmarshal sanitized: %v", err)
+	}
+	if string(parsed["source_cart_id"]) != "null" {
+		t.Fatalf("expected missing source_cart_id to be null, got %s", parsed["source_cart_id"])
+	}
+	if string(parsed["kiosk_session_id"]) != "null" {
+		t.Fatalf("expected missing kiosk_session_id to be null, got %s", parsed["kiosk_session_id"])
+	}
+
+	// Existing cloud references are preserved unchanged.
+	rawPresent := []byte(fmt.Sprintf(`{"id":"55555555-5555-4555-8555-555555555555","source_cart_id":%q,"kiosk_session_id":%q}`, existingCartID, existingKioskID))
+	gotPresent, err := sanitizeRestaurantOrderSyncPayload(ctx, db, rawPresent)
+	if err != nil {
+		t.Fatalf("sanitize present refs: %v", err)
+	}
+	if string(gotPresent) != string(rawPresent) {
+		t.Fatalf("expected existing refs to be preserved, got %s", gotPresent)
 	}
 }
 

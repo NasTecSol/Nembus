@@ -78,6 +78,9 @@ func TestPushEntityRankOrder(t *testing.T) {
 		{"pos_payments", "INSERT"},
 		{"sales_returns", "INSERT"},
 		{"sales_return_lines", "INSERT"},
+		{"restaurant_orders", "INSERT"},
+		{"restaurant_order_items", "INSERT"},
+		{"stock_movements", "INSERT"},
 		{"zatca_invoices", "INSERT"},
 	}
 

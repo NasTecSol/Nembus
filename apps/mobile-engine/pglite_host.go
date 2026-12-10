@@ -246,7 +246,7 @@ func (h *PGliteHost) handlePostgresSyncStatus(c *gin.Context) {
 		SELECT
 			COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN status = 'synced'  THEN 1 ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN status = 'failed'  THEN 1 ELSE 0 END), 0)
+			COALESCE(SUM(CASE WHEN status IN ('failed', 'quarantined') THEN 1 ELSE 0 END), 0)
 		FROM sync_queue
 	`).Scan(&pending, &synced, &failed)
 	if err != nil {

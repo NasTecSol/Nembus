@@ -16,10 +16,10 @@
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		A084ECDBA7D38E1E42DFC39D /* Pods_App.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */; };
 		AA1000012026120500000001 /* NembusViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000022026120500000001 /* NembusViewController.swift */; };
-		AA1000102026120500000001 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000112026120500000001 /* SceneDelegate.swift */; };
 		AA1000032026120500000001 /* NembusEnginePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000042026120500000001 /* NembusEnginePlugin.swift */; };
 		AA1000052026120500000001 /* NembusHardwarePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000062026120500000001 /* NembusHardwarePlugin.swift */; };
 		AA1000072026120500000001 /* NembusMobileEngine.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA1000082026120500000001 /* NembusMobileEngine.xcframework */; };
+		AA1000102026120500000001 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000112026120500000001 /* SceneDelegate.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,10 +33,10 @@
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		AA1000022026120500000001 /* NembusViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NembusViewController.swift; sourceTree = "<group>"; };
-		AA1000112026120500000001 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		AA1000042026120500000001 /* NembusEnginePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NembusEnginePlugin.swift; sourceTree = "<group>"; };
 		AA1000062026120500000001 /* NembusHardwarePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NembusHardwarePlugin.swift; sourceTree = "<group>"; };
 		AA1000082026120500000001 /* NembusMobileEngine.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = NembusMobileEngine.xcframework; path = Frameworks/NembusMobileEngine.xcframework; sourceTree = "<group>"; };
+		AA1000112026120500000001 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_App.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF51FD2D460BCFE21FA515B2 /* Pods-App.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.release.xcconfig"; path = "Pods/Target Support Files/Pods-App/Pods-App.release.xcconfig"; sourceTree = "<group>"; };
 		FC68EB0AF532CFC21C3344DD /* Pods-App.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.debug.xcconfig"; path = "Pods/Target Support Files/Pods-App/Pods-App.debug.xcconfig"; sourceTree = "<group>"; };

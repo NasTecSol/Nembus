@@ -344,6 +344,12 @@ func upstreamBatchEntityRank(entityType string) int {
 		return 100
 	case "sales_return_lines":
 		return 110
+	case "restaurant_orders":
+		return 120
+	case "restaurant_order_items":
+		return 130
+	case "stock_movements":
+		return 140
 	default:
 		return 200
 	}
@@ -867,6 +873,13 @@ func (s *SyncServer) upsertEntityJSONWithAuthDB(ctx context.Context, db reposito
 			}
 		}
 	}
+	if entityType == "restaurant_orders" {
+		sanitized, sanErr := sanitizeRestaurantOrderSyncPayload(ctx, db, payload)
+		if sanErr != nil {
+			return fmt.Errorf("prepare restaurant_orders payload (action=%s): %w", action, sanErr)
+		}
+		payload = sanitized
+	}
 	conflictWhere := entityConflictOwnershipWhere(entityType)
 	query := fmt.Sprintf(`
 		INSERT INTO %s
@@ -896,6 +909,62 @@ func (s *SyncServer) upsertEntityJSONWithAuthDB(ctx context.Context, db reposito
 		}
 	}
 	return nil
+}
+
+func sanitizeRestaurantOrderSyncPayload(ctx context.Context, db repository.DBTX, payload []byte) ([]byte, error) {
+	if len(payload) == 0 || db == nil {
+		return payload, nil
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &raw); err != nil {
+		return payload, nil
+	}
+
+	optionalRefs := []struct {
+		field string
+		table string
+	}{
+		{field: "source_cart_id", table: "restaurant_carts"},
+		{field: "kiosk_session_id", table: "kiosk_sessions"},
+	}
+
+	changed := false
+	for _, ref := range optionalRefs {
+		refID := jsonEntityIDString(raw[ref.field])
+		if refID == "" {
+			continue
+		}
+		if _, parseErr := uuid.Parse(refID); parseErr != nil {
+			continue
+		}
+		var tableExists bool
+		if err := db.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, ref.table).Scan(&tableExists); err != nil {
+			return nil, fmt.Errorf("check optional parent table %s: %w", ref.table, err)
+		}
+		if !tableExists {
+			raw[ref.field] = json.RawMessage("null")
+			changed = true
+			continue
+		}
+		var exists bool
+		query := fmt.Sprintf(`SELECT EXISTS(SELECT 1 FROM %s WHERE id = $1::uuid)`, pgx.Identifier{ref.table}.Sanitize())
+		if err := db.QueryRow(ctx, query, refID).Scan(&exists); err != nil {
+			return nil, fmt.Errorf("check optional parent %s(%s): %w", ref.table, refID, err)
+		}
+		if !exists {
+			raw[ref.field] = json.RawMessage("null")
+			changed = true
+		}
+	}
+
+	if !changed {
+		return payload, nil
+	}
+	sanitized, err := json.Marshal(raw)
+	if err != nil {
+		return nil, fmt.Errorf("marshal sanitized restaurant_orders payload: %w", err)
+	}
+	return sanitized, nil
 }
 
 func entityConflictOwnershipWhere(entityType string) string {

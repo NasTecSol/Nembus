@@ -93,6 +93,7 @@ func withRestaurantTx(ctx context.Context, explicitPool *pgxpool.Pool, repo *rep
 			_ = tx.Rollback(ctx)
 		}()
 
+		_, _ = tx.Exec(ctx, "SELECT set_config('nembus.correlation_id', $1, true)", uuid.NewString())
 		qtx := repository.New(tx)
 		resp := fn(qtx)
 		if resp == nil || resp.StatusCode >= 400 {

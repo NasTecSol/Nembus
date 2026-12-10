@@ -650,6 +650,10 @@ const pendingOutboxSQL = `
 			AND parent.entity_type = 'customers'
 			AND parent.entity_id = (q.payload->>'customer_id'))
 			OR
+			(q.entity_type = 'pos_transactions'
+			AND parent.entity_type = 'cashier_sessions'
+			AND parent.entity_id = (q.payload->>'cashier_session_id'))
+			OR
 			(q.entity_type = 'sales_return_lines'
 			AND parent.entity_type = 'sales_returns'
 			AND parent.entity_id = (q.payload->>'return_id'))

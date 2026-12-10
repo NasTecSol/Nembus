@@ -537,7 +537,7 @@ func (e *EngineInstance) handleHealth(c *gin.Context) {
 		if err := pool.QueryRow(c.Request.Context(), `
 			SELECT
 				COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0),
-				COALESCE(SUM(CASE WHEN status = 'failed'  THEN 1 ELSE 0 END), 0)
+				COALESCE(SUM(CASE WHEN status IN ('failed', 'quarantined') THEN 1 ELSE 0 END), 0)
 			FROM sync_queue
 		`).Scan(&counts.Pending, &counts.Failed); err != nil {
 			dbReady = false

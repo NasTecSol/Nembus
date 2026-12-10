@@ -264,9 +264,17 @@ func TestPendingOutboxSQLStructure(t *testing.T) {
 		"q.entity_type IN ('pos_transactions', 'sales_returns')",
 		"parent.entity_type = 'customers'",
 		"parent.entity_id = (q.payload->>'customer_id')",
+		"q.entity_type = 'pos_transactions'",
+		"parent.entity_type = 'cashier_sessions'",
+		"parent.entity_id = (q.payload->>'cashier_session_id')",
 		"q.entity_type = 'sales_return_lines'",
 		"parent.entity_type = 'sales_returns'",
 		"parent.entity_id = (q.payload->>'return_id')",
+		"q.entity_type = 'restaurant_orders'",
+		"parent.entity_id = (q.payload->>'pos_transaction_id')",
+		"q.entity_type = 'restaurant_order_items'",
+		"parent.entity_type = 'restaurant_orders'",
+		"parent.entity_id = (q.payload->>'order_id')",
 		"parent.status IN ('pending', 'failed', 'quarantined')",
 	}
 	for _, clause := range requiredClauses {
@@ -442,6 +450,9 @@ func TestOrderChangePageEventsParentBeforeChild(t *testing.T) {
 
 func TestOrderBatchEventsDependencyOrdering(t *testing.T) {
 	events := []OutboxItem{
+		{ID: 10, EntityType: "stock_movements", Action: "INSERT"},
+		{ID: 9, EntityType: "restaurant_order_items", Action: "INSERT"},
+		{ID: 8, EntityType: "restaurant_orders", Action: "INSERT"},
 		{ID: 7, EntityType: "pos_payments", Action: "INSERT"},
 		{ID: 6, EntityType: "pos_transaction_lines", Action: "INSERT"},
 		{ID: 5, EntityType: "pos_transactions", Action: "INSERT"},
@@ -463,6 +474,9 @@ func TestOrderBatchEventsDependencyOrdering(t *testing.T) {
 		{"pos_transactions", "INSERT"},
 		{"pos_transaction_lines", "INSERT"},
 		{"pos_payments", "INSERT"},
+		{"restaurant_orders", "INSERT"},
+		{"restaurant_order_items", "INSERT"},
+		{"stock_movements", "INSERT"},
 	}
 	for i, w := range want {
 		if events[i].EntityType != w.entity || events[i].Action != w.action {

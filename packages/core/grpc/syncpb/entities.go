@@ -136,6 +136,12 @@ func PushEntityRank(entity, action string) int {
 		return 50
 	case "sales_return_lines":
 		return 55
+	case "restaurant_orders":
+		return 60
+	case "restaurant_order_items":
+		return 65
+	case "stock_movements":
+		return 70
 	case "zatca_invoices":
 		return 80
 	default:
