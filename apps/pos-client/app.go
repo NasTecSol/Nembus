@@ -970,7 +970,7 @@ func (a *App) CreateInitialOrganization(name, code string) string {
 	uc := usecase.NewOrganizationUseCase()
 	uc.SetRepository(a.masterRepo)
 
-	resp := uc.CreateOrganization(a.ctx, name, code, nil, nil, nil, nil, true, nil)
+	resp := uc.CreateOrganization(a.ctx, name, code, nil, nil, nil, nil, true)
 	if resp.StatusCode != 201 {
 		return fmt.Sprintf("Error: %s", resp.Message)
 	}

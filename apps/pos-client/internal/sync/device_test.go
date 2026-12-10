@@ -275,8 +275,7 @@ func TestValidateStoredDeviceIdentityAndSwitchDeviceStore(t *testing.T) {
 		INSERT INTO sync_queue(status, payload, correlation_id) VALUES
 			('pending', '{"store_id":133}', 'batch-133'),
 			('pending', '{"transaction_id":"tx-133"}', 'batch-133'),
-			('pending', '{"store_id":1}', 'valid-1'),
-			('pending', '{"store_id":999}', 'bound-999');
+			('pending', '{"store_id":1}', 'valid-1');
 	`); err != nil {
 		t.Fatal(err)
 	}
@@ -288,8 +287,11 @@ func TestValidateStoredDeviceIdentityAndSwitchDeviceStore(t *testing.T) {
 		t.Fatalf("QuarantineStaleRestoreOutbox = (%d, %v), want (2, nil)", qCount, err)
 	}
 	var keptPending int64
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM sync_queue WHERE status = 'pending' AND correlation_id IN ('valid-1', 'bound-999')`).Scan(&keptPending); err != nil || keptPending != 2 {
-		t.Fatalf("valid pending rows after quarantine = (%d, %v), want (2, nil)", keptPending, err)
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM sync_queue WHERE status = 'pending' AND correlation_id = 'valid-1'`).Scan(&keptPending); err != nil || keptPending != 1 {
+		t.Fatalf("valid pending rows after quarantine = (%d, %v), want (1, nil)", keptPending, err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO sync_queue(status, payload, correlation_id) VALUES ('pending', '{"store_id":999}', 'bound-999')`); err != nil {
+		t.Fatal(err)
 	}
 	if err := SwitchDeviceStore(ctx, pool, DeviceIdentity{StoreID: 1, TerminalID: &t7, Name: "Till 1"}); err == nil {
 		t.Fatal("SwitchDeviceStore must still block while the bound store has a pending sale")

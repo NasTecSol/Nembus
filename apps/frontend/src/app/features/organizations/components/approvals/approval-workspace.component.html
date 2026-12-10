@@ -167,6 +167,28 @@
           </p>
         </div>
         <div class="panel-actions">
+          <div class="view-toggle">
+            <button
+              type="button"
+              class="icon-button"
+              [class.active]="viewMode === 'grid'"
+              (click)="viewMode = 'grid'"
+              [attr.aria-label]="'APPROVALS.GRID_VIEW' | approvalTranslate"
+              [attr.aria-pressed]="viewMode === 'grid'"
+            >
+              <i class="fas fa-th-large" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              class="icon-button"
+              [class.active]="viewMode === 'list'"
+              (click)="viewMode = 'list'"
+              [attr.aria-label]="'APPROVALS.LIST_VIEW' | approvalTranslate"
+              [attr.aria-pressed]="viewMode === 'list'"
+            >
+              <i class="fas fa-list" aria-hidden="true"></i>
+            </button>
+          </div>
           <button
             type="button"
             class="icon-button"
@@ -251,7 +273,7 @@
           </option>
         </select>
       </div>
-      <ng-container *ngIf="view === 'pending'; else requestTable">
+      <ng-container *ngIf="viewMode === 'grid'; else requestTable">
         <div *ngIf="filteredEntries.length" class="approval-grid">
           <article
             *ngFor="let request of filteredEntries"
@@ -301,7 +323,6 @@
                 <ng-container *ngIf="catalogDetails(request) as catalog">
                   <div class="catalog-product">
                     <strong class="catalog-name">{{ catalog.product }}</strong>
-                    <span *ngIf="catalog.sku" class="catalog-sku">{{ catalog.sku }}</span>
                   </div>
                   <p *ngIf="catalog.uom && catalog.uom !== '—'" class="catalog-uom">
                     UOM: {{ catalog.uom }}
@@ -402,59 +423,80 @@
                 }}</small>
               </div>
 
-              <ng-container *ngIf="!isOwnRequest(request); else ownCard">
-                <div
-                  *ngIf="rejectingCardId !== request.id"
-                  class="card-actions"
-                >
-                  <button
-                    type="button"
-                    class="reject-button card-btn"
-                    (click)="startRejectFromCard(request, $event)"
-                    [disabled]="saving"
+              <ng-container *ngIf="view === 'pending'; else decisionCard">
+                <ng-container *ngIf="!isOwnRequest(request); else ownCard">
+                  <div
+                    *ngIf="rejectingCardId !== request.id"
+                    class="card-actions"
                   >
-                    Reject
-                  </button>
-                  <button
-                    type="button"
-                    class="primary-button card-btn"
-                    (click)="approveFromCard(request, $event)"
-                    [disabled]="saving"
-                  >
-                    Approve
-                  </button>
-                </div>
-                <div
-                  *ngIf="rejectingCardId === request.id"
-                  class="card-reject"
-                  (click)="$event.stopPropagation()"
-                >
-                  <textarea
-                    rows="2"
-                    [(ngModel)]="cardRejectNote"
-                    placeholder="Reason for rejection (required)"
-                  ></textarea>
-                  <div class="card-actions">
-                    <button
-                      type="button"
-                      class="secondary-button card-btn"
-                      (click)="cancelCardReject($event)"
-                    >
-                      Cancel
-                    </button>
                     <button
                       type="button"
                       class="reject-button card-btn"
-                      (click)="confirmRejectFromCard(request, $event)"
-                      [disabled]="!cardRejectNote.trim() || saving"
+                      (click)="startRejectFromCard(request, $event)"
+                      [disabled]="saving"
                     >
-                      Confirm reject
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      class="primary-button card-btn"
+                      (click)="approveFromCard(request, $event)"
+                      [disabled]="saving"
+                    >
+                      Approve
                     </button>
                   </div>
-                </div>
+                  <div
+                    *ngIf="rejectingCardId === request.id"
+                    class="card-reject"
+                    (click)="$event.stopPropagation()"
+                  >
+                    <textarea
+                      rows="2"
+                      [(ngModel)]="cardRejectNote"
+                      placeholder="Reason for rejection (required)"
+                    ></textarea>
+                    <div class="card-actions">
+                      <button
+                        type="button"
+                        class="secondary-button card-btn"
+                        (click)="cancelCardReject($event)"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        class="reject-button card-btn"
+                        (click)="confirmRejectFromCard(request, $event)"
+                        [disabled]="!cardRejectNote.trim() || saving"
+                      >
+                        Confirm reject
+                      </button>
+                    </div>
+                  </div>
+                </ng-container>
+                <ng-template #ownCard>
+                  <p class="own-card-note">You submitted this request</p>
+                </ng-template>
               </ng-container>
-              <ng-template #ownCard>
-                <p class="own-card-note">You submitted this request</p>
+
+              <ng-template #decisionCard>
+                <div class="card-decision">
+                  <span class="badge" [ngClass]="request.status">
+                    {{ preview.statusLabels[request.status] | approvalTranslate }}
+                  </span>
+                  <div *ngIf="request.decided" class="decision-meta">
+                    <small>{{ request.reviewer }}</small>
+                    <small>{{
+                      request.decided | date: "dd MMM yyyy, HH:mm" : "" : locale
+                    }}</small>
+                  </div>
+                  <div *ngIf="view === 'history' && request.execution && request.execution !== 'not_applied'" class="execution-status">
+                    <span class="badge" [ngClass]="request.execution">
+                      {{ preview.executionLabels[request.execution] | approvalTranslate }}
+                    </span>
+                  </div>
+                </div>
               </ng-template>
             </footer>
           </article>
@@ -532,18 +574,25 @@
                   ) | approvalTranslate: { id: request.id }
                 "
               >
-                <td>
-                  <strong class="request-title">{{
-                    request.title | approvalTranslate
-                  }}</strong
-                  ><small class="reference"
-                    >{{ request.id }} · {{ request.reference }}</small
-                  >
+<td>
+                  <div class="request-title-wrap">
+                    <span class="status-dot" [ngClass]="getStatusDotClass(request.status)"></span>
+                    <strong class="request-title" [title]="request.title">
+                      {{ (getSummaryPrefix(request).length > 50 ? (getSummaryPrefix(request) | slice:0:50) + '…' : getSummaryPrefix(request)) | approvalTranslate }}
+                    </strong>
+                  </div>
+                  <div class="request-detail" *ngIf="getCatalogDetail(request)">
+                    {{ getCatalogDetail(request) }}
+                  </div>
+                  <div class="request-detail" *ngIf="getSapShortageDetail(request)">
+                    {{ getSapShortageDetail(request) }}
+                  </div>
                 </td>
                 <td>
-                  <span class="domain-label">{{
-                    request.domain | approvalTranslate
-                  }}</span
+                  <span class="domain-badge" [attr.data-domain]="request.domain">
+                    <i class="fas" [ngClass]="getDomainIcon(request.domain)" aria-hidden="true"></i>
+                    {{ request.domain | approvalTranslate }}
+                  </span
                   ><small>{{ request.location | approvalTranslate }}</small>
                 </td>
                 <td>
