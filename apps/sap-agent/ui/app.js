@@ -214,6 +214,14 @@
         setVal('ob-target-storeid', cfg.nembus_store_id || 1);
         setVal('ob-default-store', cfg.default_store_code || '01');
         setVal('ob-default-customer', cfg.default_customer_code || '');
+        const obBPAuto = document.getElementById('ob-sap-bp-auto-create');
+        if (obBPAuto) obBPAuto.checked = !!cfg.sap_bp_auto_create;
+        setVal('ob-sap-bp-group-code', cfg.sap_bp_group_code || '');
+        setVal('ob-sap-bp-series', cfg.sap_bp_series || '');
+        setVal('ob-sap-bp-currency', cfg.sap_bp_currency || '');
+        setVal('ob-sap-bp-tax-group', cfg.sap_bp_tax_group || '');
+        setVal('ob-sap-bp-payment-terms', cfg.sap_bp_payment_terms_code || '');
+        setVal('ob-sap-bp-credit-limit', cfg.sap_bp_credit_limit || '');
         if (cfg.default_price_list_num) {
             setVal('ob-default-pricelist', cfg.default_price_list_num);
         }
@@ -314,6 +322,14 @@
         setVal('cfg-migrator-user', cfg.migrator_user || 'Migrator');
         setVal('cfg-migrator-role', cfg.migrator_role || 'auto-user');
         setVal('cfg-default-customer', cfg.default_customer_code || '');
+        const cfgBPAuto = document.getElementById('cfg-sap-bp-auto-create');
+        if (cfgBPAuto) cfgBPAuto.checked = !!cfg.sap_bp_auto_create;
+        setVal('cfg-sap-bp-group-code', cfg.sap_bp_group_code || '');
+        setVal('cfg-sap-bp-series', cfg.sap_bp_series || '');
+        setVal('cfg-sap-bp-currency', cfg.sap_bp_currency || '');
+        setVal('cfg-sap-bp-tax-group', cfg.sap_bp_tax_group || '');
+        setVal('cfg-sap-bp-payment-terms', cfg.sap_bp_payment_terms_code || '');
+        setVal('cfg-sap-bp-credit-limit', cfg.sap_bp_credit_limit || '');
         populatePaymentAccountSelects('cfg', [], [], cfg);
     }
 
@@ -920,6 +936,13 @@
             sap_bank_transfer_account: getVal('ob-sap-bank-account') || '',
             sap_credit_card_code: parseInt(getVal('ob-sap-credit-card')) || 0,
             sap_payment_method_code: parseInt(document.getElementById('ob-sap-credit-card')?.selectedOptions?.[0]?.dataset?.paymentMethodCode) || 0,
+            sap_bp_auto_create: !!document.getElementById('ob-sap-bp-auto-create')?.checked,
+            sap_bp_group_code: parseInt(getVal('ob-sap-bp-group-code')) || 0,
+            sap_bp_series: parseInt(getVal('ob-sap-bp-series')) || 0,
+            sap_bp_currency: (getVal('ob-sap-bp-currency') || '').trim(),
+            sap_bp_tax_group: (getVal('ob-sap-bp-tax-group') || '').trim(),
+            sap_bp_payment_terms_code: parseInt(getVal('ob-sap-bp-payment-terms')) || 0,
+            sap_bp_credit_limit: parseFloat(getVal('ob-sap-bp-credit-limit')) || 0,
             batch_size: parseInt(getVal('ob-batch-size')) || 500
         };
         if (orgName) {
@@ -1544,7 +1567,14 @@
                 sap_card_account: getVal('cfg-sap-card-account') || '',
                 sap_bank_transfer_account: getVal('cfg-sap-bank-account') || '',
                 sap_credit_card_code: parseInt(getVal('cfg-sap-credit-card')) || 0,
-                sap_payment_method_code: parseInt(document.getElementById('cfg-sap-credit-card')?.selectedOptions?.[0]?.dataset?.paymentMethodCode) || 0
+                sap_payment_method_code: parseInt(document.getElementById('cfg-sap-credit-card')?.selectedOptions?.[0]?.dataset?.paymentMethodCode) || 0,
+                sap_bp_auto_create: !!document.getElementById('cfg-sap-bp-auto-create')?.checked,
+                sap_bp_group_code: parseInt(getVal('cfg-sap-bp-group-code')) || 0,
+                sap_bp_series: parseInt(getVal('cfg-sap-bp-series')) || 0,
+                sap_bp_currency: (getVal('cfg-sap-bp-currency') || '').trim(),
+                sap_bp_tax_group: (getVal('cfg-sap-bp-tax-group') || '').trim(),
+                sap_bp_payment_terms_code: parseInt(getVal('cfg-sap-bp-payment-terms')) || 0,
+                sap_bp_credit_limit: parseFloat(getVal('cfg-sap-bp-credit-limit')) || 0
             };
 
             try {
