@@ -143,6 +143,16 @@ export class PosSignInNembusComponent implements OnInit {
       } catch (err) {
         console.warn('Error restoring saved device config on boot:', err);
       }
+    } else if (storeId && storeDataRaw && !terminalId) {
+      try {
+        this.selectedStore = JSON.parse(storeDataRaw);
+        this.selectedTerminal = null;
+        this.showCashierLogin = true;
+        this.cashierStep = 'terminal';
+        this.fetchTerminals();
+      } catch (err) {
+        console.warn('Error restoring store without terminal on boot:', err);
+      }
     }
   }
 
@@ -199,6 +209,11 @@ export class PosSignInNembusComponent implements OnInit {
       };
       this.cashierStep = "cashier";
       this.fetchCashiers();
+    } else if (storeId && storeDataRaw && !terminalId) {
+      this.selectedStore ||= JSON.parse(storeDataRaw);
+      this.selectedTerminal = null;
+      this.cashierStep = "terminal";
+      this.fetchTerminals();
     } else {
       this.cashierStep = "store";
       this.fetchStores();
@@ -331,6 +346,8 @@ export class PosSignInNembusComponent implements OnInit {
         next: (response) => {
           if (Array.isArray(response)) {
             this.terminals = response;
+          } else if (response && 'data' in response && response.data === null) {
+            this.terminals = [];
           } else if (response?.data && Array.isArray(response.data)) {
             this.terminals = response.data;
           } else {
@@ -391,12 +408,14 @@ export class PosSignInNembusComponent implements OnInit {
       });
       if (switchRes && !switchRes.ok) {
         const msg = switchRes.error || 'Failed to switch store and re-bind terminal.';
+        this.selectedTerminal = null;
         this.errorMsg = msg;
         this.toasty.error(msg);
         this.loadingCashiers = false;
         return;
       }
       this.previousBoundStoreId = null;
+      this.showResetConfig = true;
     } else {
       localStorage.setItem("terminal_id", terminalIdStr);
       if (terminalCode) {
@@ -410,11 +429,13 @@ export class PosSignInNembusComponent implements OnInit {
         localStorage.removeItem("terminal_id");
         localStorage.removeItem("terminal_code");
         localStorage.removeItem("terminal_name");
+        this.selectedTerminal = null;
         this.errorMsg = msg;
         this.toasty.error(msg);
         this.loadingCashiers = false;
         return;
       }
+      this.showResetConfig = true;
     }
 
     this.loadingCashiers = false;
@@ -484,7 +505,7 @@ export class PosSignInNembusComponent implements OnInit {
     const isDeviceConfigured = this.showResetConfig;
 
     if (this.cashierStep === "terminal") {
-      if (isDeviceConfigured) {
+      if (isDeviceConfigured && !this.previousBoundStoreId && !!localStorage.getItem("terminal_id")) {
         this.switchToNormalLogin();
         return;
       }
@@ -492,7 +513,9 @@ export class PosSignInNembusComponent implements OnInit {
       this.selectedStore = null;
       this.selectedTerminal = null;
       this.selectedCashier = null;
-      localStorage.removeItem("store_id");
+      if (!this.previousBoundStoreId) {
+        localStorage.removeItem("store_id");
+      }
       this.fetchStores();
     } else if (this.cashierStep === "cashier") {
       if (isDeviceConfigured) {

@@ -164,13 +164,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .card-btn { width: 100%; padding: 9px 10px; font-size: 11px; }
 .card-reject textarea { width: 100%; margin-bottom: 8px; min-height: 68px; resize: vertical; font-size: 11px; }
 .own-card-note { margin: 0; font-size: 11px; color: #94a3b8; text-align: center; padding: 6px; background: #f8fafc; border-radius: 8px; }
-.grid-empty { margin: 8px 21px 24px; border: 1px dashed var(--line); border-radius: 12px; background: #fafbfd; }
+  .card-decision { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  .card-decision .badge { font-size: 10px; padding: 3px 8px; }
+  .decision-meta { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 9px; text-align: end; }
+  .execution-status .badge { font-size: 9px; padding: 2px 6px; }
+  .grid-empty { margin: 8px 21px 24px; border: 1px dashed var(--line); border-radius: 12px; background: #fafbfd; }
 .panel, .detail-card { border: 1px solid var(--line); border-radius: 12px; background: white; box-shadow: 0 3px 12px #17203303; }
 .panel { overflow: hidden; }
 .panel-heading { padding: 21px; }
 .panel-actions { display: flex; align-items: center; gap: 8px; }
 .icon-button { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 6px; background: white; color: #64748b; font-size: 12px; }
-.icon-button:hover { background: #f1f5f9; color: var(--accent); }
+  .icon-button:hover { background: #f1f5f9; color: var(--accent); }
 .count-chip { border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; color: var(--muted); font-size: 11px; white-space: nowrap; }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 21px 20px; }
 input, select, textarea { border: 1px solid #dce2e9; border-radius: 7px; background: white; padding: 10px 12px; font-size: 12px; color: #334155; }
@@ -186,9 +190,17 @@ tbody tr { transition: background .15s ease; }
 tbody tr:hover { background: #f8fafc; }
 tbody tr:last-child td { border-bottom: 0; }
 .clickable-row { cursor: pointer; }
-.clickable-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.request-title { display: block; min-width: 205px; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
-.reference { color: #8290a5; font-size: 10px; }
+  .clickable-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .request-title-wrap { display: flex; align-items: center; gap: 8px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .status-pending { background: #f59e0b; box-shadow: 0 0 0 2px #fef3c7; }
+  .status-approved { background: #10b981; box-shadow: 0 0 0 2px #d1fae5; }
+  .status-rejected { background: #ef4444; box-shadow: 0 0 0 2px #fee2e2; }
+  .status-cancelled { background: #94a3b8; box-shadow: 0 0 0 2px #f1f5f9; }
+  .request-title { display: block; min-width: 205px; font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+  .request-action { display: inline-block; padding: 2px 8px; border-radius: 4px; background: #f1f5f9; color: #475569; font-size: 10px; font-weight: 600; text-transform: capitalize; margin-bottom: 4px; }
+  .request-detail { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .reference { color: #8290a5; font-size: 10px; }
 .domain-label, .person { display: block; margin-bottom: 4px; }
 .domain-label { min-width: 160px; }
 .date-cell { white-space: nowrap; }
@@ -243,3 +255,19 @@ textarea { width: 100%; resize: vertical; min-height: 100px; }
 .form-error { font-size: 12px; margin-top: 10px; }
 @media (max-width: 1000px) { .detail-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) { .approval-page { padding-inline: 4px; } .page-heading { flex-direction: column; align-items: flex-start; } .insights-metrics { grid-template-columns: 1fr; } .metric-chip { border-inline-end: 0; border-bottom: 1px solid #f0f2f6; } .metric-chip:last-child { border-bottom: 0; } .filters { padding-inline: 15px; } .search-field { flex-basis: 100%; min-width: 0; } .filters select { max-width: none; flex: 1; min-width: 0; } .panel-heading { padding: 18px 15px; } .detail-card { padding: 18px; } .table-footer span:last-child { display: none; } .overview-grid { grid-template-columns: 1fr; } .approval-grid { grid-template-columns: 1fr; padding-inline: 15px; } }
+.domain-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #f1f5f9; color: #475569; font-size: 11px; font-weight: 600; text-transform: capitalize; white-space: nowrap; }
+.domain-badge i { font-size: 11px; color: var(--accent); }
+.domain-badge[data-domain="catalog"],
+.domain-badge[data-domain="Price Changes"] { background: #fef3c7; color: #b45309; }
+.domain-badge[data-domain="catalog"] i,
+.domain-badge[data-domain="Price Changes"] i { color: #b45309; }
+.domain-badge[data-domain="sap_invoice"],
+.domain-badge[data-domain="Oversell Invoices"] { background: #e0e7ff; color: #3730a3; }
+.domain-badge[data-domain="sap_invoice"] i,
+.domain-badge[data-domain="Oversell Invoices"] i { color: #3730a3; }
+.domain-badge[data-domain="Transfer Requests"] { background: #dbeafe; color: #1d4ed8; }
+.domain-badge[data-domain="Transfer Requests"] i { color: #1d4ed8; }
+.domain-badge[data-domain="Purchase Orders"] { background: #fce7f3; color: #be185d; }
+.domain-badge[data-domain="Purchase Orders"] i { color: #be185d; }
+.domain-badge[data-domain="Goods Receipts"] { background: #dcfce7; color: #166534; }
+.domain-badge[data-domain="Goods Receipts"] i { color: #166534; }
