@@ -13,6 +13,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -421,59 +422,83 @@ func (c *CloudClient) lookupCloudProductBySKU(ctx context.Context, baseURL, jwt,
 	return nil, nil
 }
 
-func (c *CloudClient) submitCatalogApprovalRequest(ctx context.Context, baseURL, jwt, tenantID string, orgID int, entityID, summary string, payload coreusecase.CatalogPriceChangePayload) error {
-	// Check if there is already a pending approval request for this entityID.
-	// If it already proposes the exact same price, skip cancel+resubmit to avoid
-	// approval ID churn and notification spam on every sync cycle.
-	listURL := fmt.Sprintf("%s/api/approvals?domain=catalog&status=pending&limit=100", baseURL)
-	if listReq, err := http.NewRequestWithContext(ctx, http.MethodGet, listURL, nil); err == nil {
-		listReq.Header.Set("Authorization", "Bearer "+jwt)
-		listReq.Header.Set("x-tenant-id", tenantID)
-		if listResp, err := c.httpClient.Do(listReq); err == nil {
-			var pending []struct {
-				ID       int64           `json:"id"`
-				EntityID string          `json:"entity_id"`
-				Payload  json.RawMessage `json:"payload"`
-			}
-			_ = json.NewDecoder(listResp.Body).Decode(&pending)
-			listResp.Body.Close()
+type pendingCatalogApproval struct {
+	ID       int64           `json:"id"`
+	EntityID string          `json:"entity_id"`
+	Payload  json.RawMessage `json:"payload"`
+}
 
-			var staleIDs []int64
-			hasMatchingPending := false
-			for _, p := range pending {
-				if p.EntityID != entityID || p.ID <= 0 {
-					continue
-				}
-				if !hasMatchingPending && payload.NewPrice != nil && len(p.Payload) > 0 {
-					var existing map[string]any
-					if uErr := json.Unmarshal(p.Payload, &existing); uErr == nil {
-						if rawNew, ok := existing["new_price"]; ok && rawNew != nil {
-							existingNewPrice := parseFlexibleFloat(rawNew)
-							if math.Abs(existingNewPrice-*payload.NewPrice) <= 0.0001 {
-								hasMatchingPending = true
-								continue
-							}
+func (c *CloudClient) fetchPendingCatalogApprovals(ctx context.Context, baseURL, jwt, tenantID string) map[string][]pendingCatalogApproval {
+	listURL := fmt.Sprintf("%s/api/approvals?domain=catalog&status=pending&limit=500", baseURL)
+	listReq, err := http.NewRequestWithContext(ctx, http.MethodGet, listURL, nil)
+	if err != nil {
+		return nil
+	}
+	listReq.Header.Set("Authorization", "Bearer "+jwt)
+	listReq.Header.Set("x-tenant-id", tenantID)
+	listResp, err := c.httpClient.Do(listReq)
+	if err != nil {
+		return nil
+	}
+	defer listResp.Body.Close()
+	if listResp.StatusCode != http.StatusOK {
+		return nil
+	}
+	var pending []pendingCatalogApproval
+	if err := json.NewDecoder(listResp.Body).Decode(&pending); err != nil {
+		return nil
+	}
+	byEntity := make(map[string][]pendingCatalogApproval, len(pending))
+	for _, p := range pending {
+		if p.ID <= 0 || p.EntityID == "" {
+			continue
+		}
+		byEntity[p.EntityID] = append(byEntity[p.EntityID], p)
+	}
+	return byEntity
+}
+
+func (c *CloudClient) submitCatalogApprovalRequest(ctx context.Context, baseURL, jwt, tenantID string, orgID int, entityID, summary string, payload coreusecase.CatalogPriceChangePayload, pendingByEntity map[string][]pendingCatalogApproval) error {
+	// Check if there is already a pending approval request for this entityID.
+	// If it already proposes the exact same price (within 6-decimal epsilon), skip cancel+resubmit
+	// to avoid approval ID churn and notification spam on every sync cycle.
+	if pendingByEntity == nil {
+		pendingByEntity = c.fetchPendingCatalogApprovals(ctx, baseURL, jwt, tenantID)
+	}
+	if existingForEntity := pendingByEntity[entityID]; len(existingForEntity) > 0 {
+		var staleIDs []int64
+		hasMatchingPending := false
+		for _, p := range existingForEntity {
+			if !hasMatchingPending && payload.NewPrice != nil && len(p.Payload) > 0 {
+				var existing map[string]any
+				if uErr := json.Unmarshal(p.Payload, &existing); uErr == nil {
+					if rawNew, ok := existing["new_price"]; ok && rawNew != nil {
+						existingNewPrice := parseFlexibleFloat(rawNew)
+						if math.Abs(existingNewPrice-*payload.NewPrice) <= coreusecase.CatalogPriceEpsilon {
+							hasMatchingPending = true
+							continue
 						}
 					}
 				}
-				staleIDs = append(staleIDs, p.ID)
 			}
+			staleIDs = append(staleIDs, p.ID)
+		}
 
-			for _, id := range staleIDs {
-				cancelURL := fmt.Sprintf("%s/api/approvals/%d/cancel", baseURL, id)
-				if cReq, cErr := http.NewRequestWithContext(ctx, http.MethodPost, cancelURL, nil); cErr == nil {
-					cReq.Header.Set("Authorization", "Bearer "+jwt)
-					cReq.Header.Set("x-tenant-id", tenantID)
-					if cResp, doErr := c.httpClient.Do(cReq); doErr == nil {
-						cResp.Body.Close()
-					}
+		for _, id := range staleIDs {
+			cancelURL := fmt.Sprintf("%s/api/approvals/%d/cancel", baseURL, id)
+			if cReq, cErr := http.NewRequestWithContext(ctx, http.MethodPost, cancelURL, nil); cErr == nil {
+				cReq.Header.Set("Authorization", "Bearer "+jwt)
+				cReq.Header.Set("x-tenant-id", tenantID)
+				if cResp, doErr := c.httpClient.Do(cReq); doErr == nil {
+					cResp.Body.Close()
 				}
 			}
-
-			if hasMatchingPending {
-				return nil
-			}
 		}
+
+		if hasMatchingPending {
+			return nil
+		}
+		delete(pendingByEntity, entityID)
 	}
 
 	_, requestedBy := parseCloudJWTClaims(jwt)
@@ -541,7 +566,62 @@ func (c *CloudClient) FilterDownstreamPriceItems(ctx context.Context, items []ma
 		return items, nil
 	}
 
-	productCache := make(map[string]*cloudCatalogProduct)
+	// Pre-fetch unique SKUs concurrently with a bounded worker pool so large catalogs
+	// do not block downstream sync for minutes on sequential HTTP round trips.
+	uniqueSKUs := make([]string, 0, len(items))
+	seenSKU := make(map[string]struct{}, len(items))
+	for _, item := range items {
+		isExplicitITM9Zero := item.Price <= 0 && item.Metadata != nil && fmt.Sprintf("%v", item.Metadata["source"]) == "sap_itm9"
+		if isExplicitITM9Zero || item.Price <= 0 {
+			continue
+		}
+		skuKey := strings.ToUpper(strings.TrimSpace(item.ProductSKU))
+		if skuKey == "" {
+			continue
+		}
+		if _, exists := seenSKU[skuKey]; !exists {
+			seenSKU[skuKey] = struct{}{}
+			uniqueSKUs = append(uniqueSKUs, strings.TrimSpace(item.ProductSKU))
+		}
+	}
+
+	type skuLookupResult struct {
+		prod *cloudCatalogProduct
+		err  error
+	}
+	lookupResults := make(map[string]skuLookupResult, len(uniqueSKUs))
+	if len(uniqueSKUs) > 0 {
+		const maxLookupWorkers = 8
+		workers := maxLookupWorkers
+		if len(uniqueSKUs) < workers {
+			workers = len(uniqueSKUs)
+		}
+		skuCh := make(chan string, len(uniqueSKUs))
+		for _, s := range uniqueSKUs {
+			skuCh <- s
+		}
+		close(skuCh)
+
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+		wg.Add(workers)
+		for w := 0; w < workers; w++ {
+			go func() {
+				defer wg.Done()
+				for sku := range skuCh {
+					prod, lookupErr := c.lookupCloudProductBySKU(ctx, baseURL, jwt, tenantID, orgID, sku)
+					mu.Lock()
+					lookupResults[strings.ToUpper(sku)] = skuLookupResult{prod: prod, err: lookupErr}
+					mu.Unlock()
+				}
+			}()
+		}
+		wg.Wait()
+	}
+
+	// Fetch pending catalog approvals once per sync cycle (lazy-loaded on first held item).
+	var pendingByEntity map[string][]pendingCatalogApproval
+	pendingLoaded := false
 
 	for _, item := range items {
 		isExplicitITM9Zero := item.Price <= 0 && item.Metadata != nil && fmt.Sprintf("%v", item.Metadata["source"]) == "sap_itm9"
@@ -553,16 +633,17 @@ func (c *CloudClient) FilterDownstreamPriceItems(ctx context.Context, items []ma
 			continue
 		}
 		skuKey := strings.ToUpper(strings.TrimSpace(item.ProductSKU))
-		prod, cached := productCache[skuKey]
-		if !cached {
-			var lookupErr error
-			prod, lookupErr = c.lookupCloudProductBySKU(ctx, baseURL, jwt, tenantID, orgID, item.ProductSKU)
-			if lookupErr != nil {
-				heldNotices = append(heldNotices, fmt.Sprintf("SKU %s lookup error: %v", item.ProductSKU, lookupErr))
-				continue
-			}
-			productCache[skuKey] = prod
+		res, ok := lookupResults[skuKey]
+		if !ok {
+			prod, lookupErr := c.lookupCloudProductBySKU(ctx, baseURL, jwt, tenantID, orgID, item.ProductSKU)
+			res = skuLookupResult{prod: prod, err: lookupErr}
+			lookupResults[skuKey] = res
 		}
+		if res.err != nil {
+			heldNotices = append(heldNotices, fmt.Sprintf("SKU %s lookup error: %v", item.ProductSKU, res.err))
+			continue
+		}
+		prod := res.prod
 
 		// Brand-new product not yet in Nembus: apply initial price directly
 		if prod == nil || prod.ProductID <= 0 {
@@ -602,7 +683,7 @@ func (c *CloudClient) FilterDownstreamPriceItems(ctx context.Context, items []ma
 		}
 
 		oldPrice := matchedPrice.Price
-		if math.Abs(item.Price-oldPrice) <= 0.0001 {
+		if math.Abs(item.Price-oldPrice) <= coreusecase.CatalogPriceEpsilon {
 			// Price is unchanged in Nembus; skip unnecessary write
 			continue
 		}
@@ -635,6 +716,11 @@ func (c *CloudClient) FilterDownstreamPriceItems(ctx context.Context, items []ma
 		}
 		summary := fmt.Sprintf("Price revision for SKU %s (%s): %s", item.ProductSKU, item.PriceListCode, reason)
 
+		if !pendingLoaded {
+			pendingByEntity = c.fetchPendingCatalogApprovals(ctx, baseURL, jwt, tenantID)
+			pendingLoaded = true
+		}
+
 		err := c.submitCatalogApprovalRequest(ctx, baseURL, jwt, tenantID, orgID, entityID, summary, coreusecase.CatalogPriceChangePayload{
 			ProductID:    prod.ProductID,
 			ProductSKU:   item.ProductSKU,
@@ -644,14 +730,14 @@ func (c *CloudClient) FilterDownstreamPriceItems(ctx context.Context, items []ma
 			NewPrice:     &newP,
 			OldCostPrice: oldCostPtr,
 			Reason:       reason,
-		})
+		}, pendingByEntity)
 		if err != nil {
 			// If approval submission failed, still hold back direct overwrite and log the error
-			heldNotices = append(heldNotices, fmt.Sprintf("SKU %s (%s) price %.2f -> %.2f held (approval submit error: %v)", item.ProductSKU, item.PriceListCode, oldPrice, item.Price, err))
+			heldNotices = append(heldNotices, fmt.Sprintf("SKU %s (%s) price %s -> %s held (approval submit error: %v)", item.ProductSKU, item.PriceListCode, coreusecase.FormatUnitPrice(oldPrice), coreusecase.FormatUnitPrice(item.Price), err))
 			continue
 		}
 
-		heldNotices = append(heldNotices, fmt.Sprintf("SKU %s (%s): held active price %.2f and created approval request for new price %.2f", item.ProductSKU, item.PriceListCode, oldPrice, item.Price))
+		heldNotices = append(heldNotices, fmt.Sprintf("SKU %s (%s): held active price %s and created approval request for new price %s", item.ProductSKU, item.PriceListCode, coreusecase.FormatUnitPrice(oldPrice), coreusecase.FormatUnitPrice(item.Price)))
 	}
 
 	return directItems, heldNotices

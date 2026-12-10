@@ -2451,7 +2451,7 @@ func deriveMissingUoMProductPricesTx(ctx context.Context, tx pgx.Tx, orgID int, 
 			base_pp.product_id,
 			base_pp.price_list_id,
 			puc.from_uom_id,
-			ROUND(base_pp.price * puc.conversion_factor, 2),
+			ROUND(base_pp.price * puc.conversion_factor, 6),
 			true,
 			jsonb_build_object(
 				'source', 'derived_from_uom_conversion',
@@ -2496,7 +2496,7 @@ func deriveMissingUoMProductPricesTx(ctx context.Context, tx pgx.Tx, orgID int, 
 	// then insert missing derived rows.
 	updQ := fmt.Sprintf(`
 		UPDATE product_prices pp
-		SET price = ROUND(base_pp.price * puc.conversion_factor, 2),
+		SET price = ROUND(base_pp.price * puc.conversion_factor, 6),
 		    is_active = true,
 		    metadata = COALESCE(pp.metadata, '{}'::jsonb) || jsonb_build_object(
 		        'source', 'derived_from_uom_conversion',
@@ -2543,7 +2543,7 @@ func deriveMissingUoMProductPricesTx(ctx context.Context, tx pgx.Tx, orgID int, 
 			base_pp.product_id,
 			base_pp.price_list_id,
 			puc.from_uom_id,
-			ROUND(base_pp.price * puc.conversion_factor, 2),
+			ROUND(base_pp.price * puc.conversion_factor, 6),
 			true,
 			jsonb_build_object(
 				'source', 'derived_from_uom_conversion',

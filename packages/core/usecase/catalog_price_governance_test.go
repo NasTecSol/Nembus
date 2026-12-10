@@ -106,3 +106,37 @@ func TestEvaluateCostChange_Threshold(t *testing.T) {
 		t.Fatal("expected no hold when cost_increase_threshold_pct is omitted")
 	}
 }
+
+func TestFormatUnitPrice_SixDecimalPrecision(t *testing.T) {
+	cases := []struct {
+		in   float64
+		want string
+	}{
+		{10, "10.00"},
+		{10.5, "10.50"},
+		{10.1234, "10.1234"},
+		{0.869565, "0.869565"},
+		{115.000000, "115.00"},
+	}
+	for _, tc := range cases {
+		if got := FormatUnitPrice(tc.in); got != tc.want {
+			t.Fatalf("FormatUnitPrice(%v) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestEvaluateSellPriceChange_SixDecimalPrecision(t *testing.T) {
+	rules := CatalogPriceRules{PriceDropRequiresApproval: true}
+	// Identical to 6 decimal places -> no hold
+	if hold, _ := EvaluateSellPriceChange(true, rules, 0.869565, 0.869565, 0.5, true); hold {
+		t.Fatal("expected no hold for identical 6-decimal prices")
+	}
+	// Differs at 6th decimal place (drop) -> hold with full precision in reason
+	hold, reason := EvaluateSellPriceChange(true, rules, 0.869565, 0.869564, 0.5, true)
+	if !hold {
+		t.Fatal("expected hold for 6th-decimal price drop")
+	}
+	if !strings.Contains(reason, "0.869565") || !strings.Contains(reason, "0.869564") {
+		t.Fatalf("expected 6-decimal values in reason, got %q", reason)
+	}
+}
