@@ -301,6 +301,7 @@ SET search_path TO public;
 	}
 
 	e.applyOutboxDDL(ctx, pool)
+	e.validateOrClearDeviceBindingAfterRestore(ctx, pool)
 	e.ensureSyncService(tenantSlug)
 
 	durMs := float64(time.Since(cloneStart).Microseconds()) / 1000.0

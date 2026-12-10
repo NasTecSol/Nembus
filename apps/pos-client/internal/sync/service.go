@@ -1441,6 +1441,51 @@ func (s *SyncService) RetryQuarantinedItems(ctx context.Context, ids []int64) (i
 	return rowsAffected, nil
 }
 
+// DiscardQuarantinedItems marks specific (or all, when ids is empty) quarantined
+// or failed sync_queue items as 'discarded' so unrecoverable rows stop blocking
+// store re-binds while remaining auditable in sync_queue.
+func (s *SyncService) DiscardQuarantinedItems(ctx context.Context, ids []int64) (int64, error) {
+	if s.masterPool == nil {
+		return 0, fmt.Errorf("sync database pool is not initialized")
+	}
+	if ctx == nil {
+		ctx = s.ctx
+	}
+	execCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	s.ensureOutboxSchema(execCtx)
+
+	var rowsAffected int64
+	if len(ids) > 0 {
+		tag, err := s.masterPool.Exec(execCtx, `
+			UPDATE sync_queue
+			SET status     = 'discarded',
+			    last_error = CASE WHEN COALESCE(last_error, '') = '' THEN 'discarded by operator' ELSE last_error || ' [discarded by operator]' END
+			WHERE id = ANY($1) AND status IN ('quarantined', 'failed');
+		`, ids)
+		if err != nil {
+			return 0, fmt.Errorf("failed to discard quarantined sync_queue items: %w", err)
+		}
+		rowsAffected = tag.RowsAffected()
+	} else {
+		tag, err := s.masterPool.Exec(execCtx, `
+			UPDATE sync_queue
+			SET status     = 'discarded',
+			    last_error = CASE WHEN COALESCE(last_error, '') = '' THEN 'discarded by operator' ELSE last_error || ' [discarded by operator]' END
+			WHERE status IN ('quarantined', 'failed');
+		`)
+		if err != nil {
+			return 0, fmt.Errorf("failed to discard all quarantined sync_queue items: %w", err)
+		}
+		rowsAffected = tag.RowsAffected()
+	}
+
+	if rowsAffected > 0 {
+		log.Printf("[gRPC SYNC] Discarded %d quarantined/failed sync_queue items", rowsAffected)
+	}
+	return rowsAffected, nil
+}
+
 // ResetFailedItems resets legacy 'failed' sync_queue entries back to 'pending' so they are
 // retried on the next sync cycle. Quarantined items remain quarantined until operator retry.
 func (s *SyncService) ResetFailedItems() (int64, error) {
