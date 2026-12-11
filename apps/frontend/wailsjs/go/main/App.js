@@ -30,6 +30,10 @@ export function CreateInitialTenant(arg1, arg2) {
   return window['go']['main']['App']['CreateInitialTenant'](arg1, arg2);
 }
 
+export function DiscardQuarantinedSyncItems(arg1) {
+  return window['go']['main']['App']['DiscardQuarantinedSyncItems'](arg1);
+}
+
 export function FetchCloudTenants(arg1) {
   return window['go']['main']['App']['FetchCloudTenants'](arg1);
 }
@@ -120,4 +124,8 @@ export function StartGeideaPayment(arg1, arg2, arg3) {
 
 export function StartSyncService(arg1) {
   return window['go']['main']['App']['StartSyncService'](arg1);
+}
+
+export function SwitchDeviceStore(arg1) {
+  return window['go']['main']['App']['SwitchDeviceStore'](arg1);
 }
