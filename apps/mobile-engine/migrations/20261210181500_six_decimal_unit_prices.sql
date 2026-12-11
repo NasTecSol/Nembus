@@ -23,8 +23,8 @@ ALTER TABLE public.purchase_order_lines ALTER COLUMN unit_price TYPE NUMERIC(19,
 ALTER TABLE public.goods_receipt_note_items ALTER COLUMN unit_cost TYPE NUMERIC(19,6);
 ALTER TABLE public.sales_order_lines ALTER COLUMN unit_price TYPE NUMERIC(19,6);
 ALTER TABLE public.cart_items ALTER COLUMN unit_price TYPE NUMERIC(19,6);
-ALTER TABLE public.rfq_items ALTER COLUMN target_price TYPE NUMERIC(19,6);
-ALTER TABLE public.rfq_response_items ALTER COLUMN unit_price TYPE NUMERIC(19,6);
+ALTER TABLE IF EXISTS public.rfq_items ALTER COLUMN target_price TYPE NUMERIC(19,6);
+ALTER TABLE IF EXISTS public.rfq_response_items ALTER COLUMN unit_price TYPE NUMERIC(19,6);
 ALTER TABLE public.draft_cart_template_items ALTER COLUMN last_known_price TYPE NUMERIC(19,6);
 ALTER TABLE public.sales_order_lines_v2 ALTER COLUMN unit_price TYPE NUMERIC(19,6);
 ALTER TABLE public.sales_order_lines_v2 ALTER COLUMN unit_cost TYPE NUMERIC(19,6);
