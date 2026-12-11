@@ -5,7 +5,10 @@
 // Network printing works on all platforms.
 package printing
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // ─── ESC/POS byte constants ───────────────────────────────────────────────────
 
@@ -130,28 +133,55 @@ func DividerWidth(width int) []byte {
 	return []byte(strings.Repeat("-", width) + "\n")
 }
 
-// PadRight pads s with spaces on the right to width w.
+// PadRight pads s with spaces on the right to width w (rune-aware).
 func PadRight(s string, w int) string {
-	if len(s) >= w {
-		return s[:w]
+	runes := []rune(s)
+	if len(runes) >= w {
+		return string(runes[:w])
 	}
-	return s + strings.Repeat(" ", w-len(s))
+	return s + strings.Repeat(" ", w-len(runes))
 }
 
-// PadLeft pads s with spaces on the left to width w.
+// PadLeft pads s with spaces on the left to width w (rune-aware).
 func PadLeft(s string, w int) string {
-	if len(s) >= w {
-		return s[:w]
+	runes := []rune(s)
+	if len(runes) >= w {
+		return string(runes[:w])
 	}
-	return strings.Repeat(" ", w-len(s)) + s
+	return strings.Repeat(" ", w-len(runes)) + s
 }
 
 // Col2 returns a two-column line: left-aligned + right-aligned within width.
 func Col2(left, right string, width int) []byte {
-	space := width - len(left) - len(right)
+	space := width - utf8.RuneCountInString(left) - utf8.RuneCountInString(right)
 	if space < 1 {
 		space = 1
 	}
 	line := left + strings.Repeat(" ", space) + right + "\n"
 	return []byte(line)
+}
+
+// CmdRasterImage wraps a 1-bit MSB-first monochrome bitmap in ESC/POS GS v 0.
+func CmdRasterImage(widthBytes, height int, bitmap []byte) []byte {
+	if widthBytes <= 0 || height <= 0 || len(bitmap) == 0 {
+		return nil
+	}
+	header := []byte{
+		GS, 'v', '0', 0,
+		byte(widthBytes & 0xFF), byte((widthBytes >> 8) & 0xFF),
+		byte(height & 0xFF), byte((height >> 8) & 0xFF),
+	}
+	out := make([]byte, 0, len(header)+len(bitmap))
+	out = append(out, header...)
+	out = append(out, bitmap...)
+	return out
+}
+
+func containsNonASCII(s string) bool {
+	for _, r := range s {
+		if r > 0x7F {
+			return true
+		}
+	}
+	return false
 }

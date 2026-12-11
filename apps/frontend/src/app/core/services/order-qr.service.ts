@@ -41,7 +41,12 @@ export class OrderQrService {
         completedAt: new Date().toISOString()
       };
 
-      const encoded = btoa(JSON.stringify(payload));
+      const jsonBytes = new TextEncoder().encode(JSON.stringify(payload));
+      let binary = '';
+      jsonBytes.forEach((b) => {
+        binary += String.fromCharCode(b);
+      });
+      const encoded = encodeURIComponent(btoa(binary));
       // Always use the production public URL so the QR is scannable from any device (phone, tablet).
       // Points to the standalone order-receipt.html (a plain static file, no Angular routing needed).
       // This avoids the Angular router's catch-all redirect to auth/login for unauthenticated users.
