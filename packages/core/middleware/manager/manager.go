@@ -182,7 +182,7 @@ func PatchDatabase(ctx context.Context, pool *pgxpool.Pool) error {
 			item_description TEXT,
 			quantity DECIMAL(15,3) NOT NULL CHECK (quantity > 0),
 			uom_id INTEGER REFERENCES units_of_measure(id) ON DELETE SET NULL,
-			target_price DECIMAL(15,4),
+			target_price NUMERIC(19,6),
 			line_number INTEGER NOT NULL,
 			notes TEXT,
 			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -211,7 +211,7 @@ func PatchDatabase(ctx context.Context, pool *pgxpool.Pool) error {
 			rfq_item_id UUID REFERENCES rfq_items(id) ON DELETE SET NULL,
 			uom_id INTEGER NOT NULL REFERENCES units_of_measure(id) ON DELETE RESTRICT,
 			quantity DECIMAL(15,3) NOT NULL CHECK (quantity > 0),
-			unit_price DECIMAL(15,4) NOT NULL DEFAULT 0.0000,
+			unit_price NUMERIC(19,6) NOT NULL DEFAULT 0.000000,
 			tax_amount DECIMAL(15,2) DEFAULT 0.00,
 			line_total DECIMAL(15,2) NOT NULL DEFAULT 0.00,
 			delivery_lead_time_days INTEGER,
