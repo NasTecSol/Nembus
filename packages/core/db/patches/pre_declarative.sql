@@ -21,32 +21,39 @@ BEGIN
 END $$;
 
 -- product_prices: drop obsolete unique constraints before Atlas re-applies uq_product_prices_natural_key.
-ALTER TABLE public.product_prices
-    DROP CONSTRAINT IF EXISTS uq_product_prices_product_price_list;
-ALTER TABLE public.product_prices
-    DROP CONSTRAINT IF EXISTS uq_product_prices_natural_key;
+DO $$
+BEGIN
+    IF to_regclass('public.product_prices') IS NOT NULL THEN
+        ALTER TABLE public.product_prices
+            DROP CONSTRAINT IF EXISTS uq_product_prices_product_price_list;
+        ALTER TABLE public.product_prices
+            DROP CONSTRAINT IF EXISTS uq_product_prices_natural_key;
 
--- Normalize legacy rows so the natural key matches declarative schema (NULLS NOT DISTINCT).
-UPDATE public.product_prices
-SET min_quantity = 1
-WHERE min_quantity IS NULL;
+        -- Normalize legacy rows so the natural key matches declarative schema (NULLS NOT DISTINCT).
+        UPDATE public.product_prices
+        SET min_quantity = 1
+        WHERE min_quantity IS NULL;
 
-UPDATE public.product_prices pp
-SET uom_id = p.base_uom_id
-FROM public.products p
-WHERE pp.product_id = p.id
-  AND pp.uom_id IS NULL
-  AND p.base_uom_id IS NOT NULL;
+        IF to_regclass('public.products') IS NOT NULL THEN
+            UPDATE public.product_prices pp
+            SET uom_id = p.base_uom_id
+            FROM public.products p
+            WHERE pp.product_id = p.id
+              AND pp.uom_id IS NULL
+              AND p.base_uom_id IS NOT NULL;
+        END IF;
 
--- Remove exact duplicates on (product_id, price_list_id, product_variant_id, uom_id, min_quantity).
-DELETE FROM public.product_prices a
-USING public.product_prices b
-WHERE a.id < b.id
-  AND a.product_id = b.product_id
-  AND a.price_list_id = b.price_list_id
-  AND a.product_variant_id IS NOT DISTINCT FROM b.product_variant_id
-  AND a.uom_id IS NOT DISTINCT FROM b.uom_id
-  AND a.min_quantity IS NOT DISTINCT FROM b.min_quantity;
+        -- Remove exact duplicates on (product_id, price_list_id, product_variant_id, uom_id, min_quantity).
+        DELETE FROM public.product_prices a
+        USING public.product_prices b
+        WHERE a.id < b.id
+          AND a.product_id = b.product_id
+          AND a.price_list_id = b.price_list_id
+          AND a.product_variant_id IS NOT DISTINCT FROM b.product_variant_id
+          AND a.uom_id IS NOT DISTINCT FROM b.uom_id
+          AND a.min_quantity IS NOT DISTINCT FROM b.min_quantity;
+    END IF;
+END $$;
 
 -- purchase_orders: rename legacy partner index after column rename (idempotent).
 DO $$
