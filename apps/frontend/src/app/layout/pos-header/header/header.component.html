@@ -58,6 +58,14 @@
                 </a>
               </li>
 
+              <!-- POS Printer Setup (Mobile & Desktop Wails POS) -->
+              <li *ngIf="isPosMode">
+                <a (click)="openPosPrinterConfig()" class="cursor-pointer">
+                  <i class="fas fa-print text-primary"></i>
+                  <span>Printer Setup</span>
+                </a>
+              </li>
+
               <!-- Always-visible: Settings -->
               <li>
                 <a routerLink="/dashboard/settings" (click)="isDropdownOpen=false" class="cursor-pointer">
@@ -244,6 +252,18 @@
 
     <!-- Right Status & Profile Group -->
     <div class="flex items-center gap-2 shrink-0 ms-auto">
+      <!-- POS Printer Config Button (Mobile & Desktop Wails POS) -->
+      <button
+        *ngIf="isPosMode"
+        type="button"
+        class="h-9 sm:h-9.5 px-2.5 rounded-lg border border-primary/20 bg-secondary text-primary hover:bg-secondary/80 text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm shrink-0"
+        (click)="openPosPrinterConfig()"
+        title="Printer Setup & Test"
+      >
+        <i class="fas fa-print text-sm"></i>
+        <span class="hidden min-[981px]:inline">Printer</span>
+      </button>
+
       <!-- Drawer Amount Badge (Icon + Amount only below 981px) -->
       <div
         *ngIf="isCashierMode && hasActiveSession"

@@ -30,8 +30,8 @@ export const environment: AppEnvironment = {
   mobile: true,
   localdev: false,
   baseUrl: readRuntimeValue(runtimeEnv?.baseUrl) || 'http://127.0.0.1:8080',
-  m2mBootstrapSecret: '',
-  cloudBaseUrl: readRuntimeValue(runtimeEnv?.cloudBaseUrl),
-  grpcAddress: readRuntimeValue(runtimeEnv?.grpcAddress),
+  m2mBootstrapSecret: '96a4f0d46e6b9ec8604766288a1f16767ef4c53c361c8dc3dfeb418a9cb7637c',
+  cloudBaseUrl: readRuntimeValue(runtimeEnv?.cloudBaseUrl) || 'https://nembus.nashrms.com',
+  grpcAddress: readRuntimeValue(runtimeEnv?.grpcAddress) || 'nembus.nashrms.com:50051',
   zatcaEnv: runtimeZatcaEnv,
 };

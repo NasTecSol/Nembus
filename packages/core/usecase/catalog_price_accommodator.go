@@ -53,7 +53,7 @@ func (a *CatalogPriceAccommodator) Accommodate(ctx context.Context, repo *reposi
 			uom = pgtype.Int4{Int32: *payload.UoMID, Valid: true}
 		}
 		var priceNumeric pgtype.Numeric
-		if err := priceNumeric.Scan(fmt.Sprintf("%.2f", *payload.NewPrice)); err != nil {
+		if err := priceNumeric.Scan(fmt.Sprintf("%.6f", *payload.NewPrice)); err != nil {
 			return fmt.Errorf("failed scanning new price: %w", err)
 		}
 		_, err := repo.UpsertProductPrice(ctx, repository.UpsertProductPriceParams{
@@ -78,7 +78,7 @@ func (a *CatalogPriceAccommodator) Accommodate(ctx context.Context, repo *reposi
 	// 2. If NewCostPrice is supplied and >= 0, update products.cost_price
 	if payload.NewCostPrice != nil && *payload.NewCostPrice >= 0 {
 		var costNumeric pgtype.Numeric
-		if err := costNumeric.Scan(fmt.Sprintf("%.4f", *payload.NewCostPrice)); err != nil {
+		if err := costNumeric.Scan(fmt.Sprintf("%.6f", *payload.NewCostPrice)); err != nil {
 			return fmt.Errorf("failed scanning new cost price: %w", err)
 		}
 		_, err := repo.UpdateProductCostPrice(ctx, repository.UpdateProductCostPriceParams{

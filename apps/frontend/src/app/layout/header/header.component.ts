@@ -169,9 +169,17 @@ export class HeaderComponent implements OnInit, OnDestroy {
   }
 
   selectStore(store: StoreData) {
+    const prevStoreId = localStorage.getItem('store_id');
+    const nextStoreId = store?.id != null ? String(store.id) : '';
     this.selectedStore = store.name;
     this.storeDropdownOpen = false;
     this.storeService.setStoreData(store);
+    if (prevStoreId && nextStoreId && prevStoreId !== nextStoreId) {
+      localStorage.removeItem('terminal_id');
+      localStorage.removeItem('pos_terminal_id');
+      localStorage.removeItem('terminal_code');
+      localStorage.removeItem('terminal_name');
+    }
     console.log('Selected store:', store);
   }
 

@@ -217,6 +217,83 @@ func TestCustomerPullDoesNotOverwriteUnsentLocalCreation(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM user_biometric_templates), (SELECT count(*) FROM role_permissions)`).Scan(&bioCount, &rpCount); err != nil || bioCount != 0 || rpCount != 0 {
 		t.Fatalf("leaf delete counts: bio=%d rp=%d err=%v", bioCount, rpCount, err)
 	}
+
+	// Verify cashiers natural-key reconciliation prevents SQLSTATE 23505 on (store_id, cashier_code)
+	// while preserving old row IDs referenced by historical local sessions/transactions.
+	if _, err := pool.Exec(ctx, `
+		CREATE TABLE cashiers (
+			id integer PRIMARY KEY,
+			user_id integer NOT NULL,
+			store_id integer NOT NULL,
+			cashier_code varchar(50) NOT NULL,
+			is_active boolean DEFAULT true,
+			updated_at timestamp DEFAULT CURRENT_TIMESTAMP,
+			UNIQUE(store_id, cashier_code)
+		);
+		INSERT INTO cashiers(id, user_id, store_id, cashier_code, is_active) VALUES (5, 249, 1, 'ADIL01', true);
+	`); err != nil {
+		t.Fatal(err)
+	}
+	cashierEv := &syncpb.ChangeEvent{
+		Seq:         13048,
+		EntityType:  "cashiers",
+		EntityId:    1,
+		Op:          "UPSERT",
+		PayloadJson: []byte(`{"id":1,"user_id":249,"store_id":1,"cashier_code":"ADIL01","is_active":true}`),
+	}
+	if err := s.saveChangePage(1, 13048, []*syncpb.ChangeEvent{cashierEv}, 0); err != nil {
+		t.Fatalf("saveChangePage cashiers natural-key collision failed: %v", err)
+	}
+	var oldCode, newCode string
+	var oldActive, newActive bool
+	if err := pool.QueryRow(ctx, `SELECT cashier_code, is_active FROM cashiers WHERE id = 5`).Scan(&oldCode, &oldActive); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT cashier_code, is_active FROM cashiers WHERE id = 1`).Scan(&newCode, &newActive); err != nil {
+		t.Fatal(err)
+	}
+	if oldCode != "ADIL01_r5" || oldActive || newCode != "ADIL01" || !newActive {
+		t.Fatalf("unexpected cashiers reconciliation state: old=(%q,%v) new=(%q,%v)", oldCode, oldActive, newCode, newActive)
+	}
+
+	// Verify two cashiers swapping cashier_code within a single change page
+	// does not collide on cashiers_store_id_cashier_code_key.
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO cashiers(id, user_id, store_id, cashier_code, is_active)
+		VALUES (10, 250, 1, 'CASH-A', true), (11, 251, 1, 'CASH-B', true);
+	`); err != nil {
+		t.Fatal(err)
+	}
+	swapEvents := []*syncpb.ChangeEvent{
+		{
+			Seq:         13049,
+			EntityType:  "cashiers",
+			EntityId:    10,
+			Op:          "UPSERT",
+			PayloadJson: []byte(`{"id":10,"user_id":250,"store_id":1,"cashier_code":"CASH-B","is_active":true}`),
+		},
+		{
+			Seq:         13050,
+			EntityType:  "cashiers",
+			EntityId:    11,
+			Op:          "UPSERT",
+			PayloadJson: []byte(`{"id":11,"user_id":251,"store_id":1,"cashier_code":"CASH-A","is_active":true}`),
+		},
+	}
+	if err := s.saveChangePage(1, 13050, swapEvents, 0); err != nil {
+		t.Fatalf("saveChangePage cashiers swapped-codes collision failed: %v", err)
+	}
+	var c10Code, c11Code string
+	var c10Active, c11Active bool
+	if err := pool.QueryRow(ctx, `SELECT cashier_code, is_active FROM cashiers WHERE id = 10`).Scan(&c10Code, &c10Active); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT cashier_code, is_active FROM cashiers WHERE id = 11`).Scan(&c11Code, &c11Active); err != nil {
+		t.Fatal(err)
+	}
+	if c10Code != "CASH-B" || !c10Active || c11Code != "CASH-A" || !c11Active {
+		t.Fatalf("unexpected swapped cashiers state: id10=(%q,%v) id11=(%q,%v)", c10Code, c10Active, c11Code, c11Active)
+	}
 }
 
 type backlogSyncServer struct {

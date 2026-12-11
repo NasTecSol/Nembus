@@ -16,6 +16,7 @@ import { CashierSessionService } from "../../../../core/services/cashier-session
 import { UpdateService } from "../../../../core/services/update.service";
 import { M2mTokenService } from "../../../../core/services/m2m-token.service";
 import { BiometricScannerService } from "../../../../core/services/biometric-scanner.service";
+import { MobileEngineService } from "../../../../core/services/mobile-engine.service";
 
 @Component({
   selector: "app-auth",
@@ -25,6 +26,7 @@ import { BiometricScannerService } from "../../../../core/services/biometric-sca
 })
 export class PosSignInComponent implements OnInit {
   private readonly capabilities = inject(AppCapabilitiesService);
+  private readonly mobileEngine = inject(MobileEngineService, { optional: true });
   @ViewChild('adminEmailInput') adminEmailInputRef?: ElementRef<HTMLInputElement>;
 
   public email = "";
@@ -80,6 +82,31 @@ export class PosSignInComponent implements OnInit {
   ) { }
 
   showResetConfig = false;
+  private previousBoundStoreId: string | null = null;
+
+  private validateCashierStoreBinding(): string | null {
+    const boundStoreId = localStorage.getItem('store_id')?.trim();
+    const cashierStoreRaw = this.selectedCashier?.store_id;
+    const cashierStoreId =
+      cashierStoreRaw !== undefined && cashierStoreRaw !== null
+        ? String(cashierStoreRaw).trim()
+        : '';
+
+    if (boundStoreId && cashierStoreId && boundStoreId !== cashierStoreId) {
+      return `This terminal is bound to store ${boundStoreId}. Cashier belongs to store ${cashierStoreId}. Ask an admin to switch store and re-bind this terminal.`;
+    }
+    return null;
+  }
+
+  private clearCashierSessionState(): void {
+    localStorage.removeItem("token");
+    localStorage.removeItem("decoded");
+    localStorage.removeItem("cashier_mode");
+    localStorage.removeItem("cashier_id");
+    localStorage.removeItem("cashier_session");
+    localStorage.removeItem("organization_id");
+    this.sessionService?.clearSession?.();
+  }
 
   private getM2mToken(): string {
     const token = this.m2mTokenService.getToken();
@@ -115,6 +142,16 @@ export class PosSignInComponent implements OnInit {
         this.fetchCashiers();
       } catch (err) {
         console.warn('Error restoring saved device config on boot:', err);
+      }
+    } else if (storeId && storeDataRaw && !terminalId) {
+      try {
+        this.selectedStore = JSON.parse(storeDataRaw);
+        this.selectedTerminal = null;
+        this.showCashierLogin = true;
+        this.cashierStep = 'terminal';
+        this.fetchTerminals();
+      } catch (err) {
+        console.warn('Error restoring store without terminal on boot:', err);
       }
     }
   }
@@ -172,6 +209,11 @@ export class PosSignInComponent implements OnInit {
       };
       this.cashierStep = "cashier";
       this.fetchCashiers();
+    } else if (storeId && storeDataRaw && !terminalId) {
+      this.selectedStore ||= JSON.parse(storeDataRaw);
+      this.selectedTerminal = null;
+      this.cashierStep = "terminal";
+      this.fetchTerminals();
     } else {
       this.cashierStep = "store";
       this.fetchStores();
@@ -257,9 +299,24 @@ export class PosSignInComponent implements OnInit {
   }
 
   selectStore(store: any) {
+    const newStoreId = store.id?.toString?.() ?? String(store.id);
+    const existingStoreId = localStorage.getItem("store_id")?.trim() || null;
+
     this.selectedStore = store;
-    localStorage.setItem("store_id", store.id?.toString?.() ?? String(store.id));
-    this.storeService.setStoreData(store);
+    this.selectedTerminal = null;
+    this.terminals = [];
+
+    if (existingStoreId && existingStoreId !== newStoreId) {
+      this.previousBoundStoreId = existingStoreId;
+    } else {
+      this.previousBoundStoreId = null;
+      localStorage.removeItem("terminal_id");
+      localStorage.removeItem("pos_terminal_id");
+      localStorage.removeItem("terminal_code");
+      localStorage.removeItem("terminal_name");
+      localStorage.setItem("store_id", newStoreId);
+      this.storeService.setStoreData(store);
+    }
 
     this.errorMsg = "";
     this.cashierStep = "terminal";
@@ -289,6 +346,8 @@ export class PosSignInComponent implements OnInit {
         next: (response) => {
           if (Array.isArray(response)) {
             this.terminals = response;
+          } else if (response && 'data' in response && response.data === null) {
+            this.terminals = [];
           } else if (response?.data && Array.isArray(response.data)) {
             this.terminals = response.data;
           } else {
@@ -334,14 +393,50 @@ export class PosSignInComponent implements OnInit {
       console.error('Failed to update terminal association on production:', err);
     }
 
-    localStorage.setItem(
-      "terminal_id",
-      terminal.id?.toString?.() ?? String(terminal.id)
-    );
-    localStorage.setItem(
-      "terminal_name",
-      terminal.terminal_name ?? terminal.name ?? ''
-    );
+    const storeIdStr = this.selectedStore?.id?.toString?.() ?? String(this.selectedStore?.id ?? '');
+    const terminalIdStr = terminal.id?.toString?.() ?? String(terminal.id);
+    const terminalCode = terminal.terminal_code ?? terminal.code ?? '';
+    const terminalName = terminal.terminal_name ?? terminal.name ?? '';
+
+    if (this.previousBoundStoreId && storeIdStr && storeIdStr !== this.previousBoundStoreId) {
+      const switchRes = await this.deviceConfig.switchStoreAndRebind({
+        store_id: storeIdStr,
+        store_data: JSON.stringify(this.selectedStore),
+        terminal_id: terminalIdStr,
+        terminal_code: terminalCode,
+        terminal_name: terminalName,
+      });
+      if (switchRes && !switchRes.ok) {
+        const msg = switchRes.error || 'Failed to switch store and re-bind terminal.';
+        this.selectedTerminal = null;
+        this.errorMsg = msg;
+        this.toasty.error(msg);
+        this.loadingCashiers = false;
+        return;
+      }
+      this.previousBoundStoreId = null;
+      this.showResetConfig = true;
+    } else {
+      localStorage.setItem("terminal_id", terminalIdStr);
+      if (terminalCode) {
+        localStorage.setItem("terminal_code", terminalCode);
+      }
+      localStorage.setItem("terminal_name", terminalName);
+
+      const saveRes = await this.deviceConfig.save();
+      if (saveRes && !saveRes.ok) {
+        const msg = saveRes.error || 'Failed to save device configuration';
+        localStorage.removeItem("terminal_id");
+        localStorage.removeItem("terminal_code");
+        localStorage.removeItem("terminal_name");
+        this.selectedTerminal = null;
+        this.errorMsg = msg;
+        this.toasty.error(msg);
+        this.loadingCashiers = false;
+        return;
+      }
+      this.showResetConfig = true;
+    }
 
     this.loadingCashiers = false;
     this.cashierStep = "cashier";
@@ -410,7 +505,7 @@ export class PosSignInComponent implements OnInit {
     const isDeviceConfigured = this.showResetConfig;
 
     if (this.cashierStep === "terminal") {
-      if (isDeviceConfigured) {
+      if (isDeviceConfigured && !this.previousBoundStoreId && !!localStorage.getItem("terminal_id")) {
         this.switchToNormalLogin();
         return;
       }
@@ -418,7 +513,9 @@ export class PosSignInComponent implements OnInit {
       this.selectedStore = null;
       this.selectedTerminal = null;
       this.selectedCashier = null;
-      localStorage.removeItem("store_id");
+      if (!this.previousBoundStoreId) {
+        localStorage.removeItem("store_id");
+      }
       this.fetchStores();
     } else if (this.cashierStep === "cashier") {
       if (isDeviceConfigured) {
@@ -635,6 +732,15 @@ export class PosSignInComponent implements OnInit {
   }
 
   private async completeBiometricLoginWithToken(token: string, decoded: any, userId: number) {
+    const storeMismatchErr = this.validateCashierStoreBinding();
+    if (storeMismatchErr) {
+      this.clearCashierSessionState();
+      this.errorMsg = storeMismatchErr;
+      this.toasty.error(storeMismatchErr);
+      this.isLoggingInCashier = false;
+      return;
+    }
+
     this.isLoggingInCashier = true;
     try {
       localStorage.setItem("token", token);
@@ -648,7 +754,15 @@ export class PosSignInComponent implements OnInit {
         console.warn('No active session on login:', err);
       }
 
-      this.deviceConfig.save();
+      const saveRes = await this.deviceConfig.save();
+      if (saveRes && !saveRes.ok) {
+        const msg = saveRes.error || 'Failed to save device configuration';
+        this.clearCashierSessionState();
+        this.errorMsg = msg;
+        this.toasty.error(msg);
+        this.isLoggingInCashier = false;
+        return;
+      }
 
       const navUrl = `${this.apiUrl}/api/navigation/user/${userId}`;
       this.http.get<any>(navUrl).subscribe({
@@ -667,6 +781,7 @@ export class PosSignInComponent implements OnInit {
       });
     } catch (err) {
       console.error('Error completing biometric login:', err);
+      this.clearCashierSessionState();
       this.errorMsg = "Biometric verification failed. Cashier login unverified.";
       this.toasty.error("Biometric login failed");
       this.isLoggingInCashier = false;
@@ -685,6 +800,14 @@ export class PosSignInComponent implements OnInit {
     }
     if (!this.cashierPin) {
       this.errorMsg = "Please enter password/PIN";
+      return;
+    }
+
+    const storeMismatchErr = this.validateCashierStoreBinding();
+    if (storeMismatchErr) {
+      this.clearCashierSessionState();
+      this.errorMsg = storeMismatchErr;
+      this.toasty.error(storeMismatchErr);
       return;
     }
 
@@ -732,53 +855,74 @@ export class PosSignInComponent implements OnInit {
 
       this.http.post<any>(this.loginUrl, payload, { headers: { 'x-tenant-id': tenantId } }).subscribe({
         next: async (res) => {
-          const token = res?.data;
-          if (!token) {
-            this.errorMsg = "Login failed";
-            this.isLoggingInCashier = false;
-            return;
-          }
-
-          const decoded: any = jwtDecode(token);
-          const loggedUserId = decoded?.user_id;
-          if (!loggedUserId) {
-            this.errorMsg = "Login failed";
-            this.isLoggingInCashier = false;
-            return;
-          }
-
-          localStorage.setItem("token", token);
-          localStorage.setItem("decoded", JSON.stringify(decoded));
-          const cashierOrgId = decoded?.organization_id ?? decoded?.organizationId ?? decoded?.org_id ?? decoded?.orgId;
-          if (cashierOrgId !== undefined && cashierOrgId !== null) {
-            localStorage.setItem("organization_id", String(cashierOrgId));
-          }
-          localStorage.setItem("cashier_mode", "true");
-          localStorage.setItem("cashier_id", String(this.selectedCashier.id));
-
           try {
-            await this.sessionService.fetchActiveSession(this.selectedCashier.id);
+            const token =
+              typeof res?.data === "string"
+                ? res.data
+                : (res?.data?.token ?? res?.token);
+            if (!token || typeof token !== "string") {
+              this.errorMsg = "Login failed";
+              this.isLoggingInCashier = false;
+              return;
+            }
+
+            const decoded: any = jwtDecode(token);
+            const loggedUserId = decoded?.user_id;
+            if (!loggedUserId) {
+              this.errorMsg = "Login failed";
+              this.isLoggingInCashier = false;
+              return;
+            }
+
+            localStorage.setItem("token", token);
+            localStorage.setItem("decoded", JSON.stringify(decoded));
+            if (this.capabilities.usesLocalEngine && this.mobileEngine) {
+              await this.mobileEngine.setJwt(token);
+            }
+            const cashierOrgId = decoded?.organization_id ?? decoded?.organizationId ?? decoded?.org_id ?? decoded?.orgId;
+            if (cashierOrgId !== undefined && cashierOrgId !== null) {
+              localStorage.setItem("organization_id", String(cashierOrgId));
+            }
+            localStorage.setItem("cashier_mode", "true");
+            localStorage.setItem("cashier_id", String(this.selectedCashier.id));
+
+            try {
+              await this.sessionService.fetchActiveSession(this.selectedCashier.id);
+            } catch (err) {
+              console.warn('No active session found or error checking active session on login:', err);
+            }
+
+            const saveRes = await this.deviceConfig.save();
+            if (saveRes && !saveRes.ok) {
+              const msg = saveRes.error || 'Failed to save device configuration';
+              this.clearCashierSessionState();
+              this.errorMsg = msg;
+              this.toasty.error(msg);
+              this.isLoggingInCashier = false;
+              return;
+            }
+
+            const navUrl = `${this.apiUrl}/api/navigation/user/${loggedUserId}`;
+            this.http.get<any>(navUrl).subscribe({
+              next: (navRes) => {
+                sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
+                this.toasty.success("Cashier login successful");
+                this.isLoggingInCashier = false;
+                this.navigateToDashboard();
+              },
+              error: () => {
+                sessionStorage.setItem("UI-navigations", "[]");
+                this.toasty.warning("Failed to load user navigation");
+                this.isLoggingInCashier = false;
+                this.navigateToDashboard();
+              },
+            });
           } catch (err) {
-            console.warn('No active session found or error checking active session on login:', err);
+            console.error('Unexpected error completing cashier login:', err);
+            this.errorMsg = this.getLoadError(err, 'Cashier login failed.');
+            this.toasty.error(this.errorMsg);
+            this.isLoggingInCashier = false;
           }
-
-          this.deviceConfig.save();
-
-          const navUrl = `${this.apiUrl}/api/navigation/user/${loggedUserId}`;
-          this.http.get<any>(navUrl).subscribe({
-            next: (navRes) => {
-              sessionStorage.setItem("UI-navigations", JSON.stringify(navRes));
-              this.toasty.success("Cashier login successful");
-              this.isLoggingInCashier = false;
-              this.navigateToDashboard();
-            },
-            error: () => {
-              sessionStorage.setItem("UI-navigations", "[]");
-              this.toasty.warning("Failed to load user navigation");
-              this.isLoggingInCashier = false;
-              this.navigateToDashboard();
-            },
-          });
         },
         error: (err) => {
           this.errorMsg = this.getLoadError(err, 'Cashier login failed.');
@@ -805,9 +949,12 @@ export class PosSignInComponent implements OnInit {
     const payload = { user_login: this.email, password: this.password };
 
     this.http.post<any>(this.loginUrl, payload).subscribe({
-      next: (res) => {
-        const token = res?.data;
-        if (!token) {
+      next: async (res) => {
+        const token =
+          typeof res?.data === "string"
+            ? res.data
+            : (res?.data?.token ?? res?.token);
+        if (!token || typeof token !== "string") {
           this.errorMsg = "Login failed";
           return;
         }
@@ -821,6 +968,9 @@ export class PosSignInComponent implements OnInit {
 
         localStorage.setItem("token", token);
         localStorage.setItem("decoded", JSON.stringify(decoded));
+        if (this.capabilities.usesLocalEngine && this.mobileEngine) {
+          await this.mobileEngine.setJwt(token);
+        }
         const adminOrgId = decoded?.organization_id ?? decoded?.organizationId ?? decoded?.org_id ?? decoded?.orgId;
         if (adminOrgId !== undefined && adminOrgId !== null) {
           localStorage.setItem("organization_id", String(adminOrgId));

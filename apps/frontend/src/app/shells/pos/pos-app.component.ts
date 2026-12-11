@@ -10,14 +10,16 @@ import { CashierSessionService } from '../../core/services/cashier-session.servi
 import { UiThemeService } from '../../core/services/ui-theme.service';
 import { BofcLayoutService } from '../../core/services/bofc-layout.service';
 import { PrinterErrorModalComponent } from '../../shared/printer-error-modal/printer-error-modal.component';
+import { PosPrinterConfigModalComponent } from '../../shared/pos-printer-config-modal/pos-printer-config-modal.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, PrinterErrorModalComponent],
+  imports: [CommonModule, RouterOutlet, PrinterErrorModalComponent, PosPrinterConfigModalComponent],
   template: `
     <router-outlet></router-outlet>
     <app-printer-error-modal></app-printer-error-modal>
+    <app-pos-printer-config-modal></app-pos-printer-config-modal>
   `,
 })
 export class PosAppComponent implements OnInit {

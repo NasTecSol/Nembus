@@ -75,6 +75,43 @@ func TestMergePriceListItems(t *testing.T) {
 	}
 }
 
+func TestMergePriceListItems_PreservesITM9AutoReduceBy(t *testing.T) {
+	base := []mappings.CanonicalPriceListItem{
+		{
+			PriceListCode: "PL-2",
+			ProductSKU:    "SKU-2",
+			UOMCode:       "PACK",
+			Price:         30.0,
+			Metadata:      map[string]interface{}{"source": "sap_itm1"},
+		},
+	}
+	uom := []mappings.CanonicalPriceListItem{
+		(&mappings.SAPPriceListItem{
+			ItemCode:  "SKU-2",
+			PriceList: 2,
+			Price:     40.0,
+			Currency:  "SAR",
+			UomEntry:  3,
+			UomCode:   "PACK",
+			Source:    "sap_itm9",
+			Auto:      "Y",
+			ReduceBy:  -33.3333,
+		}).ToCanonical(),
+	}
+
+	merged := mergePriceListItems(base, uom)
+	if len(merged) != 1 {
+		t.Fatalf("expected 1 merged item, got %d: %+v", len(merged), merged)
+	}
+	it := merged[0]
+	if it.Price != 40.0 {
+		t.Fatalf("expected ITM9 Auto='Y' override price 40.0, got %f", it.Price)
+	}
+	if it.Metadata["source"] != "sap_itm9" || it.Metadata["sap_auto"] != "Y" || it.Metadata["sap_reduce_by"] != -33.3333 {
+		t.Fatalf("expected ITM9 Auto='Y' metadata with sap_reduce_by=-33.3333, got %+v", it.Metadata)
+	}
+}
+
 func TestIsMissingSAPObjectError(t *testing.T) {
 	if !isMissingSAPObjectError(errors.New("mssql: Invalid object name 'OUGP'.")) {
 		t.Fatalf("expected true for SQL Server Invalid object name error")

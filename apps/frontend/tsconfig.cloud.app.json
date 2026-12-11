@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/cloud",
+    "types": []
+  },
+  "files": [
+    "src/main.cloud.ts"
+  ],
+  "include": [
+    "src/**/*.d.ts"
+  ]
+}

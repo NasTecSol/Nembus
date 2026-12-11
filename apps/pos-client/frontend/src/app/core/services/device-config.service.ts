@@ -29,6 +29,7 @@ export interface DeviceConfig {
   store_id?: string;
   store_data?: string;       // JSON string of the full store object
   terminal_id?: string;
+  pos_terminal_id?: string;
   terminal_code?: string;
   terminal_name?: string;
   cashier_id?: string;
@@ -44,11 +45,36 @@ export interface DeviceConfig {
   local_mac_address?: string;
 }
 
+export interface DeviceConfigSaveResult {
+  ok: boolean;
+  error?: string;
+  raw?: string;
+}
+
+const SESSION_TRANSIENT_KEYS = [
+  'token',
+  'decoded',
+  'cashier_id',
+  'cashier_mode',
+  'cashier_session',
+  'organization_id',
+  'UI-navigations',
+] as const;
+
+const BINDING_KEYS = [
+  'pos_terminal_id',
+  'terminal_id',
+  'terminal_code',
+  'terminal_name',
+  'store_id',
+  'store_data',
+] as const;
+
 @Injectable({ providedIn: 'root' })
 export class DeviceConfigService {
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
-  private saveWaiters: Array<{ resolve: () => void; reject: (error: unknown) => void }> = [];
-  private saveInProgress: Promise<void> | null = null;
+  private saveWaiters: Array<{ resolve: (result: DeviceConfigSaveResult) => void; reject: (error: unknown) => void }> = [];
+  private saveInProgress: Promise<DeviceConfigSaveResult> | null = null;
   constructor(private storeService: StoreService) {}
 
   /**
@@ -81,6 +107,15 @@ export class DeviceConfigService {
         }
       }
 
+      // Explicitly prune any binding keys that are absent or empty in the loaded JSON
+      // so stale WebView2 localStorage bindings cannot resurrect on reboot.
+      for (const key of BINDING_KEYS) {
+        const value = config[key];
+        if (value === undefined || value === null || String(value).trim() === '') {
+          localStorage.removeItem(key);
+        }
+      }
+
       // Keep both legacy tenant keys consistent before making unauthenticated login requests.
       const tenantId = config.last_cloned_tenant || config.tenantId ||
         localStorage.getItem('last_cloned_tenant') || localStorage.getItem('tenantId') ||
@@ -92,7 +127,7 @@ export class DeviceConfigService {
 
       // Also restore the reactive StoreService state so the rest of the
       // app can subscribe to storeData$ / paymentOptions$ normally.
-      if (config.store_data) {
+      if (config.store_data && String(config.store_data).trim() !== '') {
         try {
           const storeData = JSON.parse(config.store_data);
           // setStoreData already persists to localStorage — avoid double-write
@@ -101,6 +136,8 @@ export class DeviceConfigService {
         } catch {
           console.warn('DeviceConfigService: failed to parse stored store_data');
         }
+      } else {
+        this.storeService?.clearStoreData?.();
       }
 
       // Re-configure local Geidea payment terminal if settings exist and enabled
@@ -129,10 +166,10 @@ export class DeviceConfigService {
 
   /**
    * Saves a snapshot of the device setup keys to disk.
-   * Call this after a successful cashier login.
+   * Call this after a successful cashier login or setup step and inspect `result.ok`.
    */
-  save(): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
+  save(): Promise<DeviceConfigSaveResult> {
+    return new Promise<DeviceConfigSaveResult>((resolve, reject) => {
       this.saveWaiters.push({ resolve, reject });
       if (this.saveTimer) clearTimeout(this.saveTimer);
       this.saveTimer = setTimeout(() => {
@@ -140,6 +177,116 @@ export class DeviceConfigService {
         void this.flushSave();
       }, 75);
     });
+  }
+
+  /**
+   * Clears stale auth/session keys from localStorage and sessionStorage.
+   * When `clearBinding` is true, also clears store and terminal binding keys.
+   */
+  clearSessionAndTransientState(options?: { clearBinding?: boolean }): void {
+    for (const key of SESSION_TRANSIENT_KEYS) {
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
+    }
+    if (options?.clearBinding) {
+      for (const key of BINDING_KEYS) {
+        localStorage.removeItem(key);
+        sessionStorage.removeItem(key);
+      }
+      this.storeService?.clearStoreData?.();
+    }
+  }
+
+  /**
+   * Atomically switches this terminal's bound store and terminal on the backend,
+   * only updating localStorage after backend validation and persistence succeed.
+   */
+  async switchStoreAndRebind(newConfig: Partial<DeviceConfig>): Promise<DeviceConfigSaveResult> {
+    try {
+      await this.cancelAndDrainPendingSaves();
+
+      const payload: DeviceConfig = {};
+      for (const key of DEVICE_KEYS) {
+        const v = localStorage.getItem(key);
+        if (v !== null) (payload as any)[key] = v;
+      }
+      for (const [key, value] of Object.entries(newConfig)) {
+        if (value === undefined || value === null || value === '') {
+          delete (payload as any)[key];
+        } else {
+          (payload as any)[key] = String(value);
+        }
+      }
+      if (newConfig.pos_terminal_id && !payload.terminal_id) {
+        payload.terminal_id = String(newConfig.pos_terminal_id);
+      }
+
+      const wailsApp = this.wailsApp();
+      if (wailsApp) {
+        const fn = typeof wailsApp.SwitchDeviceStore === 'function'
+          ? wailsApp.SwitchDeviceStore.bind(wailsApp)
+          : wailsApp.SaveDeviceConfig.bind(wailsApp);
+        const result: string = await fn(JSON.stringify(payload));
+        const parsed = this.parseWailsSaveResult(result);
+        if (!parsed.ok) {
+          console.warn('⚠️ DeviceConfigService: switchStoreAndRebind failed:', parsed.error);
+          return parsed;
+        }
+      }
+
+      // Only mutate localStorage after backend commit succeeds
+      this.clearSessionAndTransientState({ clearBinding: false });
+      for (const [key, value] of Object.entries(newConfig)) {
+        if (value === undefined || value === null || value === '') {
+          localStorage.removeItem(key);
+        } else {
+          localStorage.setItem(key, String(value));
+        }
+      }
+      if (newConfig.terminal_id !== undefined && newConfig.terminal_id !== null && newConfig.terminal_id !== '') {
+        localStorage.setItem('terminal_id', String(newConfig.terminal_id));
+      } else if (newConfig.pos_terminal_id !== undefined && newConfig.pos_terminal_id !== null && newConfig.pos_terminal_id !== '') {
+        localStorage.setItem('terminal_id', String(newConfig.pos_terminal_id));
+      }
+      if (newConfig.store_data) {
+        try {
+          this.storeService?.setStoreData?.(JSON.parse(newConfig.store_data));
+        } catch {
+          console.warn('DeviceConfigService: failed to parse store_data during store switch');
+        }
+      }
+      return { ok: true };
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      console.warn('⚠️ DeviceConfigService: switchStoreAndRebind exception:', err);
+      return { ok: false, error };
+    }
+  }
+
+  private async cancelAndDrainPendingSaves(): Promise<void> {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+    if (this.saveWaiters.length) {
+      const waiters = this.saveWaiters.splice(0);
+      waiters.forEach(waiter => waiter.resolve({ ok: true }));
+    }
+    if (this.saveInProgress) {
+      try {
+        await this.saveInProgress;
+      } catch {
+        // Earlier save error is handled by its own waiters; proceed with atomic store switch.
+      }
+    }
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+    if (this.saveWaiters.length) {
+      const waiters = this.saveWaiters.splice(0);
+      waiters.forEach(waiter => waiter.resolve({ ok: true }));
+    }
   }
 
   private async flushSave(): Promise<void> {
@@ -151,8 +298,8 @@ export class DeviceConfigService {
     const waiters = this.saveWaiters.splice(0);
     this.saveInProgress = this.persistCurrentConfig();
     try {
-      await this.saveInProgress;
-      waiters.forEach(waiter => waiter.resolve());
+      const result = await this.saveInProgress;
+      waiters.forEach(waiter => waiter.resolve(result));
     } catch (error) {
       waiters.forEach(waiter => waiter.reject(error));
     } finally {
@@ -161,10 +308,10 @@ export class DeviceConfigService {
     }
   }
 
-  private async persistCurrentConfig(): Promise<void> {
+  private async persistCurrentConfig(): Promise<DeviceConfigSaveResult> {
     try {
       const wailsApp = this.wailsApp();
-      if (!wailsApp) return;
+      if (!wailsApp) return { ok: true };
 
       const config: DeviceConfig = {};
       for (const key of DEVICE_KEYS) {
@@ -173,10 +320,29 @@ export class DeviceConfigService {
       }
 
       const result: string = await wailsApp.SaveDeviceConfig(JSON.stringify(config));
+      const parsed = this.parseWailsSaveResult(result);
+      if (!parsed.ok) {
+        console.warn('⚠️ DeviceConfigService: SaveDeviceConfig returned error:', parsed.error);
+        return parsed;
+      }
       console.log('💾 DeviceConfigService: config saved:', result);
+      return parsed;
     } catch (err) {
-      console.warn('⚠️ DeviceConfigService: save failed (non-fatal):', err);
+      const error = err instanceof Error ? err.message : String(err);
+      console.warn('⚠️ DeviceConfigService: save failed:', err);
+      return { ok: false, error };
     }
+  }
+
+  private parseWailsSaveResult(result: unknown): DeviceConfigSaveResult {
+    if (typeof result === 'string' && result.trim().startsWith('Error:')) {
+      return {
+        ok: false,
+        error: result.trim().replace(/^Error:\s*/i, ''),
+        raw: result,
+      };
+    }
+    return { ok: true, raw: typeof result === 'string' ? result : undefined };
   }
 
   // ── private helpers ───────────────────────────────────────────────────────

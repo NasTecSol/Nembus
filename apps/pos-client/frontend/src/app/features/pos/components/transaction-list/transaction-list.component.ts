@@ -562,7 +562,7 @@ export class TransactionListComponent implements OnInit, OnDestroy {
         <tr style="${isLineRef ? 'text-decoration: line-through; color: #888;' : ''}">
           <td style="padding: 4px 0;">${line.product_name} ${isLineRef ? '<b style="color:red;">[REFUNDED]</b>' : ''}<br><small style="color: #666;">SKU: ${line.product_sku}</small></td>
           <td style="text-align: center;">${line.quantity}</td>
-          <td style="text-align: right;">SAR ${line.unit_price.toFixed(2)}</td>
+          <td style="text-align: right;">SAR ${line.unit_price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })}</td>
           <td style="text-align: right;">SAR ${line.line_total.toFixed(2)}</td>
         </tr>
       `;

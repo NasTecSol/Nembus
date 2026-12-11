@@ -11,6 +11,7 @@ import { environment } from "../../../../../environments/environment";
 import { TenantService, Tenant } from "../../../../core/services/tenant.service";
 import { BiometricScannerService } from "../../../../core/services/biometric-scanner.service";
 import { AppCapabilitiesService } from "../../../../core/config/app-capabilities";
+import { BofcLayoutService } from "../../../../core/services/bofc-layout.service";
 
 @Component({
   selector: "app-auth",
@@ -52,7 +53,8 @@ export class SignInComponent implements OnInit {
     private toasty: ToastyService,
     private http: HttpClient,
     private tenantService: TenantService,
-    private biometricService: BiometricScannerService
+    private biometricService: BiometricScannerService,
+    private bofcLayout: BofcLayoutService
   ) { }
 
   async ngOnInit() {
@@ -143,6 +145,7 @@ export class SignInComponent implements OnInit {
           next: (navRes) => {
             console.log('Navigation response:', navRes);
             sessionStorage.setItem('UI-navigations', JSON.stringify(navRes));
+            this.bofcLayout.applyNavigationTheme(navRes);
             this.toasty.success('Login is successful');
             this.isLoggingIn = false;
             this.router.navigateByUrl(this.capabilities.backofficeRoute('/dashboard'));
@@ -200,6 +203,7 @@ export class SignInComponent implements OnInit {
         this.http.get<any>(`${this.apiUrl}/api/navigation/user/${userId}`).subscribe({ next: resolve, error: reject });
       });
       sessionStorage.setItem('UI-navigations', JSON.stringify(navRes));
+      this.bofcLayout.applyNavigationTheme(navRes);
       this.toasty.success('Fingerprint sign-in successful');
       await this.router.navigateByUrl(this.capabilities.backofficeRoute('/dashboard'));
     } catch (err: any) {

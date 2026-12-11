@@ -379,7 +379,7 @@ export class ReturnModalComponent implements OnChanges {
           product_variant_id: item.product_variant_id || null,
           original_line_id: item.line_id,
           quantity: Number(item.return_quantity || 0).toFixed(3),
-          unit_price: Number(item.unit_price || 0).toFixed(2),
+          unit_price: Number(item.unit_price || 0).toFixed(6),
           refund_amount: Number(lineTotal.toFixed(2)).toFixed(2),
           // Keep the API flag aligned with the selected disposition: only
           // good items are eligible for sellable stock.

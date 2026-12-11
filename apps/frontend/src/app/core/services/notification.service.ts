@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { BehaviorSubject, Observable, Subscription, catchError, of, tap } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
 import { environment } from '../../../environments/environment';
+import { AppCapabilitiesService } from '../config/app-capabilities';
 import { AuthService } from './auth.service';
 
 export interface AppNotification {
@@ -64,13 +65,15 @@ export class NotificationService implements OnDestroy {
 
   private socket?: WebSocket;
   private reconnectTimer?: any;
+  private reconnectAttempts = 0;
   private pollTimer?: any;
   private isDestroyed = false;
 
   constructor(
     private http: HttpClient,
     private authService: AuthService,
-    private toastr: ToastrService
+    private toastr: ToastrService,
+    private capabilities: AppCapabilitiesService
   ) {
     this.refresh();
     this.initWebSocket();
@@ -95,6 +98,7 @@ export class NotificationService implements OnDestroy {
   }
 
   public loadRecentNotifications(limit = 10): void {
+    if (!this.authService.getToken()) return;
     const params = new HttpParams().set('limit', limit.toString());
     this.http.get<any>(this.baseUrl, { params }).pipe(
       catchError(() => of({ data: [] }))
@@ -105,6 +109,7 @@ export class NotificationService implements OnDestroy {
   }
 
   public refreshUnreadCount(): void {
+    if (!this.authService.getToken()) return;
     this.http.get<any>(`${this.baseUrl}/unread-count`).pipe(
       catchError(() => of({ count: 0 }))
     ).subscribe(res => {
@@ -191,15 +196,26 @@ export class NotificationService implements OnDestroy {
   // ----------------------------------------------------
 
   private initWebSocket(): void {
-    if (this.isDestroyed) return;
+    if (this.isDestroyed || this.capabilities.isPos) return;
 
     const token = this.authService.getToken();
-    if (!token) {
-      this.scheduleReconnect(5000);
+    if (!token || this.isTokenExpired(token)) {
+      // Do not hammer the server with a stale JWT; wait (with backoff) for a refresh/login.
+      this.scheduleReconnect(10000);
       return;
     }
 
-    const tenantId = localStorage.getItem('tenant_slug') || localStorage.getItem('tenant_id') || 'nastecsol';
+    const tenantId =
+      localStorage.getItem('tenantId') ||
+      localStorage.getItem('last_cloned_tenant') ||
+      localStorage.getItem('pos_m2m_tenant_id') ||
+      localStorage.getItem('tenant_slug') ||
+      localStorage.getItem('tenant_id') ||
+      '';
+    if (!tenantId) {
+      this.scheduleReconnect(10000);
+      return;
+    }
 
     try {
       const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -213,7 +229,7 @@ export class NotificationService implements OnDestroy {
       this.socket = new WebSocket(wsUrl);
 
       this.socket.onopen = () => {
-        // Connected successfully
+        this.reconnectAttempts = 0;
       };
 
       this.socket.onmessage = (event) => {
@@ -257,11 +273,24 @@ export class NotificationService implements OnDestroy {
     }
   }
 
-  private scheduleReconnect(delayMs: number): void {
+  private isTokenExpired(token: string): boolean {
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now() + 5000;
+    } catch {
+      return false;
+    }
+  }
+
+  // Exponential backoff (base, 2x, 4x ... capped at 5 min) with jitter. Reset on a successful open.
+  private scheduleReconnect(baseDelayMs: number): void {
     if (this.isDestroyed) return;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    const delay =
+      Math.min(baseDelayMs * Math.pow(2, this.reconnectAttempts), 300000) + Math.floor(Math.random() * 1000);
+    this.reconnectAttempts = Math.min(this.reconnectAttempts + 1, 10);
     this.reconnectTimer = setTimeout(() => {
       this.initWebSocket();
-    }, delayMs);
+    }, delay);
   }
 }

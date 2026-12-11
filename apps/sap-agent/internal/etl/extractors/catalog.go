@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/NasTecSol/nembus-sap/mappings"
@@ -157,10 +158,14 @@ func (e *CatalogExtractor) ExtractPriceLists(ctx context.Context) ([]mappings.Ca
 	return e.ExtractPriceListsWithDefault(ctx, 0)
 }
 
-// ExtractPriceListsWithDefault extracts all price list headers from OPLN and marks
-// the price list matching defaultListNum as is_default = true. If defaultListNum <= 0
-// and no list matches, the first active price list is marked default.
+// ExtractPriceListsWithDefault extracts SAP OPLN price lists without explicit type mappings.
 func (e *CatalogExtractor) ExtractPriceListsWithDefault(ctx context.Context, defaultListNum int64) ([]mappings.CanonicalPriceList, error) {
+	return e.ExtractPriceListsWithMappings(ctx, defaultListNum, nil)
+}
+
+// ExtractPriceListsWithMappings extracts all price list headers from OPLN, applies operator-configured
+// price_list_type classifications, and marks only an explicitly configured selling list as default.
+func (e *CatalogExtractor) ExtractPriceListsWithMappings(ctx context.Context, defaultListNum int64, typeMappings map[int64]string) ([]mappings.CanonicalPriceList, error) {
 	if e.mssql == nil || e.mssql.DB == nil {
 		return nil, fmt.Errorf("mssql database is not connected")
 	}
@@ -187,7 +192,13 @@ func (e *CatalogExtractor) ExtractPriceListsWithDefault(ctx context.Context, def
 		pl.ListName = name.String
 		pl.Currency = currency.String
 		canonical := pl.ToCanonical()
+		if typeMappings != nil {
+			canonical.PriceListType = mappings.NormalizePriceListType(typeMappings[pl.ListNum])
+		}
 		if defaultListNum > 0 && pl.ListNum == defaultListNum {
+			if canonical.PriceListType != "" && !mappings.IsSellingPriceListType(canonical.PriceListType) {
+				return nil, fmt.Errorf("configured default_price_list_num %d is classified as %q and cannot be a selling default", defaultListNum, canonical.PriceListType)
+			}
 			canonical.IsDefault = true
 			matchedDefault = true
 		}
@@ -196,19 +207,56 @@ func (e *CatalogExtractor) ExtractPriceListsWithDefault(ctx context.Context, def
 	if defaultListNum > 0 && !matchedDefault {
 		return nil, fmt.Errorf("configured default_price_list_num %d was not found in SAP OPLN", defaultListNum)
 	}
-	if !matchedDefault && len(lists) > 0 {
-		for i := range lists {
-			if lists[i].IsActive {
-				lists[i].IsDefault = true
-				matchedDefault = true
-				break
-			}
-		}
-		if !matchedDefault {
-			lists[0].IsDefault = true
+	return lists, nil
+}
+
+// ExtractSellingPriceListItems extracts active ITM1 prices and explicit ITM9 per-UoM overrides
+// directly for the given selling OPLN.ListNum values regardless of OITM.UpdateDate (Rule 4).
+func (e *CatalogExtractor) ExtractSellingPriceListItems(ctx context.Context, sellingListNums []int64) ([]mappings.CanonicalPriceListItem, error) {
+	if e.mssql == nil || e.mssql.DB == nil {
+		return nil, fmt.Errorf("mssql database is not connected")
+	}
+	if len(sellingListNums) == 0 {
+		return nil, nil
+	}
+	parts := make([]string, 0, len(sellingListNums))
+	for _, n := range sellingListNums {
+		if n > 0 {
+			parts = append(parts, fmt.Sprintf("%d", n))
 		}
 	}
-	return lists, nil
+	if len(parts) == 0 {
+		return nil, nil
+	}
+	csvNums := strings.Join(parts, ",")
+
+	rows, err := e.mssql.DB.QueryContext(ctx, schema.QuerySellingPriceListItems,
+		sql.Named("PriceListNums", csvNums),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query selling ITM1 price lists (%s): %w", csvNums, err)
+	}
+	defer rows.Close()
+
+	var baseItems []mappings.CanonicalPriceListItem
+	for rows.Next() {
+		var item mappings.SAPPriceListItem
+		var currency, uomCode sql.NullString
+		if err := rows.Scan(&item.ItemCode, &item.PriceList, &item.Price, &currency, &item.UomEntry, &uomCode); err != nil {
+			continue
+		}
+		item.Currency = currency.String
+		item.UomCode = uomCode.String
+		item.Source = "sap_itm1"
+		baseItems = append(baseItems, item.ToCanonical())
+	}
+
+	uomItems, err := queryITM9(ctx, e.mssql.DB, schema.QuerySellingPriceListUoMItems, sql.Named("PriceListNums", csvNums))
+	if err != nil {
+		return nil, err
+	}
+
+	return mergePriceListItems(baseItems, uomItems), nil
 }
 
 // ExtractPriceListItems extracts all item base prices from ITM1 and explicit per-UoM prices from ITM9.
@@ -241,22 +289,10 @@ func (e *CatalogExtractor) ExtractPriceListItems(ctx context.Context) ([]mapping
 		baseItems = append(baseItems, item.ToCanonical())
 	}
 
-	// Best-effort extraction of explicit per-UoM prices from ITM9 (may not exist on older SAP versions).
-	var uomItems []mappings.CanonicalPriceListItem
-	if itm9Rows, itm9Err := e.mssql.DB.QueryContext(ctx, schema.QueryPriceListUoMItems); itm9Err == nil {
-		defer itm9Rows.Close()
-		for itm9Rows.Next() {
-			var item mappings.SAPPriceListItem
-			var currency, uomCode, autoFlag sql.NullString
-			if err := itm9Rows.Scan(&item.ItemCode, &item.PriceList, &item.Price, &currency, &item.UomEntry, &uomCode, &autoFlag); err != nil {
-				continue
-			}
-			item.Currency = currency.String
-			item.UomCode = uomCode.String
-			item.Auto = autoFlag.String
-			item.Source = "sap_itm9"
-			uomItems = append(uomItems, item.ToCanonical())
-		}
+	// Best-effort extraction of verbatim per-UoM prices from ITM9 (may not exist on older SAP versions).
+	uomItems, err := queryITM9(ctx, e.mssql.DB, schema.QueryPriceListUoMItems)
+	if err != nil {
+		return nil, err
 	}
 
 	return mergePriceListItems(baseItems, uomItems), nil
@@ -429,25 +465,9 @@ func (e *CatalogExtractor) ExtractPriceListItemsDelta(ctx context.Context, since
 		baseItems = append(baseItems, item.ToCanonical())
 	}
 
-	var uomItems []mappings.CanonicalPriceListItem
-	if itm9Rows, itm9Err := e.mssql.DB.QueryContext(ctx, schema.QueryPriceListUoMItemsDelta,
-		sql.Named("SinceDate", sinceDate),
-		sql.Named("SinceTime", sinceTime),
-		sql.Named("SinceDateTime", sinceDateTime),
-	); itm9Err == nil {
-		defer itm9Rows.Close()
-		for itm9Rows.Next() {
-			var item mappings.SAPPriceListItem
-			var currency, uomCode, autoFlag sql.NullString
-			if err := itm9Rows.Scan(&item.ItemCode, &item.PriceList, &item.Price, &currency, &item.UomEntry, &uomCode, &autoFlag); err != nil {
-				continue
-			}
-			item.Currency = currency.String
-			item.UomCode = uomCode.String
-			item.Auto = autoFlag.String
-			item.Source = "sap_itm9"
-			uomItems = append(uomItems, item.ToCanonical())
-		}
+	uomItems, err := queryITM9(ctx, e.mssql.DB, schema.QueryPriceListUoMItemsDelta, sql.Named("SinceDate", sinceDate), sql.Named("SinceTime", sinceTime), sql.Named("SinceDateTime", sinceDateTime))
+	if err != nil {
+		return nil, err
 	}
 
 	return mergePriceListItems(baseItems, uomItems), nil

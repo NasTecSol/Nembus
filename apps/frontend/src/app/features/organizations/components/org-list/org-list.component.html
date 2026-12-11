@@ -97,7 +97,13 @@
           <!-- Data Rows -->
           <tr
             *ngFor="let org of filteredOrganizations"
-            class="transition-colors hover:bg-gray-50"
+            (click)="openOrganizationDetails(org)"
+            (keydown.enter)="openOrganizationDetails(org)"
+            (keydown.space)="$event.preventDefault(); openOrganizationDetails(org)"
+            tabindex="0"
+            role="link"
+            [attr.aria-label]="'View organization details for ' + org.name"
+            class="cursor-pointer transition-colors hover:bg-gray-50 focus:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary"
           >
             <!-- Organization Name + Code -->
             <td class="px-6 py-4">
@@ -157,7 +163,7 @@
                 <button
                   type="button"
                   [disabled]="isZatcaUpdating(org.id!)"
-                  (click)="toggleZatca(org)"
+                  (click)="$event.stopPropagation(); toggleZatca(org)"
                   class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-200 focus:outline-none"
                   [ngClass]="isZatcaEnabled(org) ? 'bg-primary' : 'bg-gray-300'"
                   [class.opacity-50]="isZatcaUpdating(org.id!)"
@@ -184,7 +190,7 @@
             <td class="px-6 py-4 text-right">
               <div class="relative inline-block">
                 <button
-                  (click)="toggleDropdown(org.id!)"
+                  (click)="$event.stopPropagation(); toggleDropdown(org.id!)"
                   class="flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700">
                   <i class="fa fa-ellipsis-v text-sm"></i>
                 </button>
@@ -195,7 +201,7 @@
                   class="absolute right-0 z-50 mt-1 w-48 rounded-lg border-1 border-gray-200 bg-white py-1 shadow-lg"
                 >
                   <button
-                    (click)="navigateToEditConfiguration(org)"
+                    (click)="$event.stopPropagation(); navigateToEditConfiguration(org)"
                     class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
                   >
                     <i class="fa fa-edit w-4 text-center text-gray-400"></i>
@@ -203,7 +209,7 @@
                   </button>
                   <div class="border-t border-gray-100 my-0.5"></div>
                   <button
-                    (click)="deleteOrganization(org)"
+                    (click)="$event.stopPropagation(); deleteOrganization(org)"
                     class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50"
                   >
                     <i class="fa fa-trash w-4 text-center text-red-400"></i>

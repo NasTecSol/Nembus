@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
+	"strings"
 	"sync"
 )
 
@@ -54,8 +56,12 @@ type AgentConfig struct {
 	// Defaults to 1 if unset.
 	NembusStoreID        int         `json:"nembus_store_id"`
 	// DefaultPriceListNum is the SAP OPLN.ListNum marked as is_default = true in Nembus
-	// and used as the default price list for POS/Service Layer sync. Defaults to 1 if unset.
-	DefaultPriceListNum  int64       `json:"default_price_list_num,omitempty"`
+	// and used as the default selling price list for POS/Service Layer sync.
+	// Must map to a selling type ("retail", "wholesale", "promotional"), never "base" or "purchase".
+	DefaultPriceListNum  int64            `json:"default_price_list_num,omitempty"`
+	// PriceListMappings maps SAP OPLN.ListNum -> Nembus price_list_type
+	// ("base", "purchase", "retail", "wholesale", "promotional").
+	PriceListMappings    map[int64]string `json:"price_list_mappings,omitempty"`
 	// CashierDrawerLimit is the default cash drawer limit for imported cashiers. Defaults to 5000.
 	CashierDrawerLimit   float64     `json:"cashier_drawer_limit"`
 	// CashierDiscountLimit is the default max discount % for imported cashiers. Defaults to 20.
@@ -89,6 +95,15 @@ type AgentConfig struct {
 	SAPBankTransferAccount string            `json:"sap_bank_transfer_account,omitempty"`
 	SAPCreditCardCode      int               `json:"sap_credit_card_code,omitempty"`
 	SAPPaymentMethodCode   int               `json:"sap_payment_method_code,omitempty"`
+
+	// Business Partner auto-provisioning for customers created in Nembus/POS.
+	SAPBPAutoCreate       bool    `json:"sap_bp_auto_create,omitempty"`
+	SAPBPGroupCode        int     `json:"sap_bp_group_code,omitempty"`
+	SAPBPSeries           int     `json:"sap_bp_series,omitempty"`
+	SAPBPCurrency         string  `json:"sap_bp_currency,omitempty"`
+	SAPBPPaymentTermsCode int     `json:"sap_bp_payment_terms_code,omitempty"`
+	SAPBPCreditLimit      float64 `json:"sap_bp_credit_limit,omitempty"`
+	SAPBPTaxGroup         string  `json:"sap_bp_tax_group,omitempty"`
 	SAPPaymentAccounts     map[string]string `json:"sap_payment_accounts,omitempty"`
 
 	// Pipeline Scheduling & Automation
@@ -119,7 +134,8 @@ func DefaultConfig() *AgentConfig {
 		DefaultStoreCode:     "01",
 		DefaultCustomerCode:  "",
 		NembusStoreID:        1,
-		DefaultPriceListNum:  1,
+		DefaultPriceListNum:  0,
+		PriceListMappings:    map[int64]string{},
 		CashierDrawerLimit:   5000,
 		CashierDiscountLimit: 20,
 		InvoiceStartDate:     "2000-01-01",
@@ -328,4 +344,53 @@ func Get() *AgentConfig {
 		return DefaultConfig()
 	}
 	return globalConfig
+}
+
+// SellingPriceListNums returns the sorted SAP OPLN.ListNum values explicitly mapped to
+// selling price list types ("retail", "wholesale", "promotional").
+func (c *AgentConfig) SellingPriceListNums() []int64 {
+	if c == nil || len(c.PriceListMappings) == 0 {
+		return nil
+	}
+	var nums []int64
+	for listNum, plType := range c.PriceListMappings {
+		if listNum <= 0 {
+			continue
+		}
+		switch strings.ToLower(strings.TrimSpace(plType)) {
+		case "retail", "wholesale", "promotional":
+			nums = append(nums, listNum)
+		}
+	}
+	sort.Slice(nums, func(i, j int) bool { return nums[i] < nums[j] })
+	return nums
+}
+
+// ValidatePriceListConfig verifies that price_list_mappings only contain valid Nembus types
+// and that default_price_list_num (when set) does not point to a base or purchase list.
+func (c *AgentConfig) ValidatePriceListConfig() error {
+	if c == nil {
+		return nil
+	}
+	for listNum, raw := range c.PriceListMappings {
+		t := strings.ToLower(strings.TrimSpace(raw))
+		if t == "" {
+			continue
+		}
+		switch t {
+		case "base", "purchase", "retail", "wholesale", "promotional":
+		default:
+			return fmt.Errorf("invalid price_list_type %q for SAP list %d (must be base, purchase, retail, wholesale, or promotional)", raw, listNum)
+		}
+	}
+	if c.DefaultPriceListNum > 0 && len(c.PriceListMappings) > 0 {
+		t := strings.ToLower(strings.TrimSpace(c.PriceListMappings[c.DefaultPriceListNum]))
+		if t != "retail" && t != "wholesale" && t != "promotional" {
+			if t == "" {
+				return fmt.Errorf("default_price_list_num %d is unclassified; classify it as retail, wholesale, or promotional before setting it as default", c.DefaultPriceListNum)
+			}
+			return fmt.Errorf("default_price_list_num %d is mapped as %q; only retail, wholesale, or promotional lists may be default", c.DefaultPriceListNum, t)
+		}
+	}
+	return nil
 }

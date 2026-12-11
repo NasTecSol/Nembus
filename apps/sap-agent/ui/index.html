@@ -359,11 +359,29 @@
                                         </select>
                                     </div>
                                     <div class="form-group">
-                                        <label>Default Price List (from SAP OPLN)</label>
+                                        <label>Default Selling Price List (from SAP OPLN)</label>
                                         <select id="ob-default-pricelist">
                                             <option value="">Loading SAP price lists...</option>
                                         </select>
-                                        <span class="help-text">All SAP price lists &amp; UoM prices will be migrated; the selected list is marked as default.</span>
+                                        <span class="help-text">Must map to a selling type (<code>retail</code>, <code>wholesale</code>, or <code>promotional</code>). Base &amp; purchase lists are blocked at POS.</span>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>SAP Price List &rarr; Nembus Type Mapping</label>
+                                        <div style="max-height: 210px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;">
+                                            <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                                                <thead>
+                                                    <tr style="background: rgba(255,255,255,0.04); text-align: left;">
+                                                        <th style="padding: 6px 8px;">SAP List</th>
+                                                        <th style="padding: 6px 8px;">Name</th>
+                                                        <th style="padding: 6px 8px;">Nembus List Type</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody id="ob-pricelist-mapping-body">
+                                                    <tr><td colspan="3" style="padding: 8px; opacity: 0.7;">Click "Refresh SAP Orgs, Stores &amp; Price Lists" to load SAP OPLN lists.</td></tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        <span class="help-text">Only lists mapped to <code>retail</code>, <code>wholesale</code>, or <code>promotional</code> are reconciled for POS selling prices.</span>
                                     </div>
                                     <button type="button" class="btn btn-sm btn-outline" id="btn-refresh-sap-entities">&#x21bb; Refresh SAP Orgs, Stores &amp; Price Lists</button>
                                     <div class="mapping-preview-card">
@@ -511,6 +529,50 @@
                                     <div class="form-group">
                                         <label>Bank Transfer G/L Account (SAP OACT)</label>
                                         <select id="ob-sap-bank-account"><option value="">-- Select Bank Transfer Account --</option></select>
+                                    </div>
+                                </div>
+
+                                <div class="config-card">
+                                    <div class="card-icon-title">
+                                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+                                        <span>SAP Business Partner Auto-Create (OCRD)</span>
+                                    </div>
+                                    <p class="config-desc">Automatically create customers added in Nembus/POS inside SAP B1 and sync back the SAP-assigned CardCode.</p>
+                                    <div class="form-group">
+                                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                            <input type="checkbox" id="ob-sap-bp-auto-create" style="width:auto;">
+                                            <span>Auto-create missing POS customers in SAP</span>
+                                        </label>
+                                    </div>
+                                    <div class="form-group-row">
+                                        <div class="form-group flex-1">
+                                            <label>BP Group Code (OCRG)</label>
+                                            <input type="number" id="ob-sap-bp-group-code" placeholder="e.g. 100" min="0">
+                                        </div>
+                                        <div class="form-group flex-1">
+                                            <label>BP Numbering Series (NNM1)</label>
+                                            <input type="number" id="ob-sap-bp-series" placeholder="0 = auto fallback" min="0">
+                                        </div>
+                                    </div>
+                                    <div class="form-group-row">
+                                        <div class="form-group flex-1">
+                                            <label>Default Currency (OCRN)</label>
+                                            <input type="text" id="ob-sap-bp-currency" placeholder="e.g. SAR">
+                                        </div>
+                                        <div class="form-group flex-1">
+                                            <label>Tax / VAT Group (OVTG)</label>
+                                            <input type="text" id="ob-sap-bp-tax-group" placeholder="e.g. O1">
+                                        </div>
+                                    </div>
+                                    <div class="form-group-row">
+                                        <div class="form-group flex-1">
+                                            <label>Payment Terms Code (OCTG)</label>
+                                            <input type="number" id="ob-sap-bp-payment-terms" placeholder="e.g. -1 or 1" min="0">
+                                        </div>
+                                        <div class="form-group flex-1">
+                                            <label>Default Credit Limit</label>
+                                            <input type="number" id="ob-sap-bp-credit-limit" placeholder="e.g. 0" min="0" step="0.01">
+                                        </div>
                                     </div>
                                 </div>
 
@@ -1079,9 +1141,30 @@
                                     <input type="number" id="cfg-org-id">
                                 </div>
                                 <div class="form-group flex-1">
-                                    <label>Default Price List # (SAP OPLN)</label>
+                                    <label>Default Selling Price List # (SAP OPLN)</label>
                                     <input type="number" id="cfg-default-pricelist" min="1" placeholder="1">
                                 </div>
+                            </div>
+                            <div class="form-group">
+                                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                                    <label style="margin-bottom: 0;">SAP Price List &rarr; Nembus Type Mapping</label>
+                                    <button type="button" class="btn btn-sm btn-outline" id="btn-cfg-load-pricelists">&#x21bb; Load SAP Price Lists</button>
+                                </div>
+                                <div style="max-height: 200px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;">
+                                    <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                                        <thead>
+                                            <tr style="background: rgba(255,255,255,0.04); text-align: left;">
+                                                <th style="padding: 6px 8px;">SAP List</th>
+                                                <th style="padding: 6px 8px;">Name</th>
+                                                <th style="padding: 6px 8px;">Nembus List Type</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="cfg-pricelist-mapping-body">
+                                            <tr><td colspan="3" style="padding: 8px; opacity: 0.7;">Click "Load SAP Price Lists" to fetch live SAP OPLN lists.</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <span class="help-text">Classify each SAP price list (<code>retail</code>, <code>wholesale</code>, <code>promotional</code>, <code>base</code>, or <code>purchase</code>). Default selling list cannot be <code>base</code> or <code>purchase</code>.</span>
                             </div>
                             <div class="form-group-row">
                                 <div class="form-group flex-1">
@@ -1126,6 +1209,47 @@
                                 <div class="form-group flex-1">
                                     <label>SAP Credit Card Voucher (OCRC, optional)</label>
                                     <select id="cfg-sap-credit-card"><option value="0">-- None (use Card Clearing G/L) --</option></select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-box">
+                            <h3>SAP Business Partner Auto-Create (OCRD)</h3>
+                            <p class="help-text" style="margin-bottom:12px;">When enabled, customers created in Nembus/POS without a SAP CardCode are automatically created in SAP B1 using these defaults, and the SAP-assigned CardCode is synced back to Cloud and POS.</p>
+                            <div class="form-group">
+                                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                    <input type="checkbox" id="cfg-sap-bp-auto-create" style="width:auto;">
+                                    <span>Auto-create missing POS customers in SAP</span>
+                                </label>
+                            </div>
+                            <div class="form-group-row">
+                                <div class="form-group flex-1">
+                                    <label>BP Group Code (OCRG)</label>
+                                    <input type="number" id="cfg-sap-bp-group-code" placeholder="e.g. 100" min="0">
+                                </div>
+                                <div class="form-group flex-1">
+                                    <label>BP Numbering Series (NNM1)</label>
+                                    <input type="number" id="cfg-sap-bp-series" placeholder="0 = auto fallback" min="0">
+                                </div>
+                            </div>
+                            <div class="form-group-row">
+                                <div class="form-group flex-1">
+                                    <label>Default Currency (OCRN)</label>
+                                    <input type="text" id="cfg-sap-bp-currency" placeholder="e.g. SAR">
+                                </div>
+                                <div class="form-group flex-1">
+                                    <label>Tax / VAT Group (OVTG)</label>
+                                    <input type="text" id="cfg-sap-bp-tax-group" placeholder="e.g. O1">
+                                </div>
+                            </div>
+                            <div class="form-group-row">
+                                <div class="form-group flex-1">
+                                    <label>Payment Terms Code (OCTG)</label>
+                                    <input type="number" id="cfg-sap-bp-payment-terms" placeholder="e.g. 1" min="0">
+                                </div>
+                                <div class="form-group flex-1">
+                                    <label>Default Credit Limit</label>
+                                    <input type="number" id="cfg-sap-bp-credit-limit" placeholder="e.g. 0" min="0" step="0.01">
                                 </div>
                             </div>
                         </div>

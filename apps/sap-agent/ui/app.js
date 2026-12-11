@@ -214,6 +214,14 @@
         setVal('ob-target-storeid', cfg.nembus_store_id || 1);
         setVal('ob-default-store', cfg.default_store_code || '01');
         setVal('ob-default-customer', cfg.default_customer_code || '');
+        const obBPAuto = document.getElementById('ob-sap-bp-auto-create');
+        if (obBPAuto) obBPAuto.checked = !!cfg.sap_bp_auto_create;
+        setVal('ob-sap-bp-group-code', cfg.sap_bp_group_code || '');
+        setVal('ob-sap-bp-series', cfg.sap_bp_series || '');
+        setVal('ob-sap-bp-currency', cfg.sap_bp_currency || '');
+        setVal('ob-sap-bp-tax-group', cfg.sap_bp_tax_group || '');
+        setVal('ob-sap-bp-payment-terms', cfg.sap_bp_payment_terms_code || '');
+        setVal('ob-sap-bp-credit-limit', cfg.sap_bp_credit_limit || '');
         if (cfg.default_price_list_num) {
             setVal('ob-default-pricelist', cfg.default_price_list_num);
         }
@@ -314,6 +322,14 @@
         setVal('cfg-migrator-user', cfg.migrator_user || 'Migrator');
         setVal('cfg-migrator-role', cfg.migrator_role || 'auto-user');
         setVal('cfg-default-customer', cfg.default_customer_code || '');
+        const cfgBPAuto = document.getElementById('cfg-sap-bp-auto-create');
+        if (cfgBPAuto) cfgBPAuto.checked = !!cfg.sap_bp_auto_create;
+        setVal('cfg-sap-bp-group-code', cfg.sap_bp_group_code || '');
+        setVal('cfg-sap-bp-series', cfg.sap_bp_series || '');
+        setVal('cfg-sap-bp-currency', cfg.sap_bp_currency || '');
+        setVal('cfg-sap-bp-tax-group', cfg.sap_bp_tax_group || '');
+        setVal('cfg-sap-bp-payment-terms', cfg.sap_bp_payment_terms_code || '');
+        setVal('cfg-sap-bp-credit-limit', cfg.sap_bp_credit_limit || '');
         populatePaymentAccountSelects('cfg', [], [], cfg);
     }
 
@@ -454,6 +470,7 @@
         document.getElementById('btn-step2-back')?.addEventListener('click', () => goToWizardStep(1));
         document.getElementById('btn-refresh-tenants')?.addEventListener('click', fetchDiscoveredTenants);
         document.getElementById('btn-refresh-sap-entities')?.addEventListener('click', fetchSAPEntities);
+        document.getElementById('btn-cfg-load-pricelists')?.addEventListener('click', loadSettingsSAPPriceLists);
         document.getElementById('btn-refresh-sap-accounts')?.addEventListener('click', fetchSAPAccountsForSettings);
         document.getElementById('ob-target-orgid')?.addEventListener('change', updateOrgPreview);
         document.getElementById('ob-default-store')?.addEventListener('change', (e) => {
@@ -699,8 +716,9 @@
             const priceListSelect = document.getElementById('ob-default-pricelist');
             if (priceListSelect) {
                 const priceLists = Array.isArray(data.price_lists) ? data.price_lists : [];
+                const savedMappings = data.price_list_mappings || state.config?.price_list_mappings || {};
                 const savedPL = String(state.config?.default_price_list_num || priceListSelect.value || '');
-                priceListSelect.innerHTML = '';
+                priceListSelect.innerHTML = '<option value="">-- Select Default Selling Price List --</option>';
                 if (priceLists.length > 0) {
                     priceLists.forEach(pl => {
                         const opt = document.createElement('option');
@@ -713,13 +731,18 @@
                     if (savedPL && priceLists.some(pl => String(pl.list_num) === savedPL)) {
                         priceListSelect.value = savedPL;
                     } else {
-                        const firstActive = priceLists.find(pl => pl.is_active !== false);
-                        if (firstActive) {
-                            priceListSelect.value = String(firstActive.list_num);
+                        const firstSelling = priceLists.find(pl => {
+                            const t = String(savedMappings[String(pl.list_num)] || '').toLowerCase();
+                            return t === 'retail' || t === 'wholesale' || t === 'promotional';
+                        });
+                        if (firstSelling) {
+                            priceListSelect.value = String(firstSelling.list_num);
                         }
                     }
+                    renderPriceListMappingTable('ob-pricelist-mapping-body', priceLists, savedMappings);
+                    renderPriceListMappingTable('cfg-pricelist-mapping-body', priceLists, savedMappings);
                 } else {
-                    priceListSelect.innerHTML = `<option value="${state.config?.default_price_list_num || 1}">Default Price List (PL-${state.config?.default_price_list_num || 1})</option>`;
+                    priceListSelect.innerHTML = '<option value="">-- No SAP Price Lists Found --</option>';
                 }
             }
         } catch (err) {
@@ -736,6 +759,96 @@
         }
     }
 
+    function renderPriceListMappingTable(tbodyId, priceLists, savedMappings = {}) {
+        const tbody = document.getElementById(tbodyId);
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        if (!Array.isArray(priceLists) || priceLists.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="3" style="padding: 8px; opacity: 0.7;">No SAP OPLN price lists found.</td></tr>';
+            return;
+        }
+        const options = [
+            { value: '', label: '-- Unclassified --' },
+            { value: 'retail', label: 'Retail (Selling)' },
+            { value: 'wholesale', label: 'Wholesale (Selling)' },
+            { value: 'promotional', label: 'Promotional (Selling)' },
+            { value: 'base', label: 'Base (Non-selling)' },
+            { value: 'purchase', label: 'Purchase (Non-selling)' }
+        ];
+        priceLists.forEach(pl => {
+            const listNum = String(pl.list_num ?? pl.metadata?.sap_list_num ?? '');
+            if (!listNum) return;
+            const mapped = String(savedMappings?.[listNum] || pl.price_list_type || '').toLowerCase();
+            const tr = document.createElement('tr');
+            tr.style.borderTop = '1px solid rgba(255,255,255,0.08)';
+            const code = pl.code || `PL-${listNum}`;
+            const curr = pl.currency || pl.currency_code ? ` (${pl.currency || pl.currency_code})` : '';
+            const tdCode = document.createElement('td');
+            tdCode.style.padding = '6px 8px';
+            tdCode.innerHTML = `<code>${code}</code>`;
+            const tdName = document.createElement('td');
+            tdName.style.padding = '6px 8px';
+            tdName.textContent = `${pl.name || code}${curr}`;
+            const tdSel = document.createElement('td');
+            tdSel.style.padding = '4px 8px';
+            const sel = document.createElement('select');
+            sel.dataset.listNum = listNum;
+            sel.style.width = '100%';
+            sel.style.padding = '4px 6px';
+            sel.style.fontSize = '12px';
+            options.forEach(o => {
+                const opt = document.createElement('option');
+                opt.value = o.value;
+                opt.textContent = o.label;
+                if (o.value === mapped) opt.selected = true;
+                sel.appendChild(opt);
+            });
+            tdSel.appendChild(sel);
+            tr.appendChild(tdCode);
+            tr.appendChild(tdName);
+            tr.appendChild(tdSel);
+            tbody.appendChild(tr);
+        });
+    }
+
+    function collectPriceListMappings(tbodyId) {
+        const tbody = document.getElementById(tbodyId);
+        if (!tbody) return null;
+        const selects = tbody.querySelectorAll('select[data-list-num]');
+        if (selects.length === 0) return null;
+        const out = {};
+        selects.forEach(sel => {
+            const num = sel.dataset.listNum;
+            const val = String(sel.value || '').trim().toLowerCase();
+            if (num && val) {
+                out[num] = val;
+            }
+        });
+        return out;
+    }
+
+    async function loadSettingsSAPPriceLists() {
+        const btn = document.getElementById('btn-cfg-load-pricelists');
+        if (btn) btn.disabled = true;
+        try {
+            const res = await fetch('/api/v1/sap/price-lists');
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || `HTTP ${res.status}`);
+            }
+            renderPriceListMappingTable(
+                'cfg-pricelist-mapping-body',
+                data.price_lists || [],
+                data.price_list_mappings || state.config?.price_list_mappings || {}
+            );
+            showToast(`Loaded ${(data.price_lists || []).length} SAP price lists`, 'success');
+        } catch (err) {
+            showToast(`Failed to load SAP price lists: ${err.message}`, 'error');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
     function updateReviewSummary() {
         setTxt('sum-mssql', `${getVal('ob-mssql-host')}:${getVal('ob-mssql-port')} [${getVal('ob-mssql-database')}]`);
         setTxt('sum-cloud', getVal('ob-cloud-url'));
@@ -743,8 +856,11 @@
         const orgLabel = orgEl?.selectedOptions?.[0]?.textContent || `Org #${getVal('ob-target-orgid')}`;
         setTxt('sum-tenant', `${state.onboarding.selectedTenantName || state.onboarding.selectedTenant} (${orgLabel})`);
         const plEl = document.getElementById('ob-default-pricelist');
-        const plLabel = plEl?.selectedOptions?.[0]?.textContent || `PL-${getVal('ob-default-pricelist') || 1}`;
-        setTxt('sum-pricelist', plLabel);
+        const plNum = getVal('ob-default-pricelist') || '';
+        const mappings = collectPriceListMappings('ob-pricelist-mapping-body') || {};
+        const mappedSummary = Object.entries(mappings).map(([k, v]) => `PL-${k}:${v}`).join(', ');
+        const plLabel = plEl?.selectedOptions?.[0]?.textContent || `PL-${plNum || 1}`;
+        setTxt('sum-pricelist', mappedSummary ? `${plLabel} [${mappedSummary}]` : plLabel);
         setTxt('sum-user', getVal('ob-migrator-user') || 'Migrator');
         setTxt('sum-role', getVal('ob-migrator-role') || 'auto-user');
         setTxt('sum-sap-op', getVal('ob-sl-user') || 'manager');
@@ -754,6 +870,16 @@
     }
 
     async function completeOnboarding() {
+        const defaultPL = parseInt(getVal('ob-default-pricelist')) || 0;
+        const plMappings = collectPriceListMappings('ob-pricelist-mapping-body');
+        if (defaultPL > 0 && plMappings !== null) {
+            const defaultPLType = plMappings[String(defaultPL)] || '';
+            if (defaultPLType !== 'retail' && defaultPLType !== 'wholesale' && defaultPLType !== 'promotional') {
+                const label = defaultPLType ? `"${defaultPLType}"` : 'unclassified';
+                showToast(`PL-${defaultPL} is ${label}; classify it as retail, wholesale, or promotional before using it as default.`, 'error');
+                return;
+            }
+        }
         const btn = document.getElementById('btn-finalize-onboarding');
         setButtonLoading(btn, true);
 
@@ -801,7 +927,8 @@
             reconciliation_interval_sec: parseInt(getVal('ob-recon-interval')) || 3600,
             reconciliation_auto_run: document.getElementById('ob-recon-autorun')?.checked,
             nembus_store_id: parseInt(getVal('ob-target-storeid')) || 1,
-            default_price_list_num: parseInt(getVal('ob-default-pricelist')) || 1,
+            default_price_list_num: parseInt(getVal('ob-default-pricelist')) || 0,
+            price_list_mappings: collectPriceListMappings('ob-pricelist-mapping-body'),
             default_store_code: getVal('ob-default-store') || '01',
             default_customer_code: getVal('ob-default-customer') || '',
             sap_cash_account: getVal('ob-sap-cash-account') || '',
@@ -809,6 +936,13 @@
             sap_bank_transfer_account: getVal('ob-sap-bank-account') || '',
             sap_credit_card_code: parseInt(getVal('ob-sap-credit-card')) || 0,
             sap_payment_method_code: parseInt(document.getElementById('ob-sap-credit-card')?.selectedOptions?.[0]?.dataset?.paymentMethodCode) || 0,
+            sap_bp_auto_create: !!document.getElementById('ob-sap-bp-auto-create')?.checked,
+            sap_bp_group_code: parseInt(getVal('ob-sap-bp-group-code')) || 0,
+            sap_bp_series: parseInt(getVal('ob-sap-bp-series')) || 0,
+            sap_bp_currency: (getVal('ob-sap-bp-currency') || '').trim(),
+            sap_bp_tax_group: (getVal('ob-sap-bp-tax-group') || '').trim(),
+            sap_bp_payment_terms_code: parseInt(getVal('ob-sap-bp-payment-terms')) || 0,
+            sap_bp_credit_limit: parseFloat(getVal('ob-sap-bp-credit-limit')) || 0,
             batch_size: parseInt(getVal('ob-batch-size')) || 500
         };
         if (orgName) {
@@ -1420,7 +1554,8 @@
                     api_key: getVal('cfg-api-key')
                 },
                 tenant_slug: getVal('cfg-tenant-slug'),
-                default_price_list_num: parseInt(getVal('cfg-default-pricelist')) || 1,
+                default_price_list_num: parseInt(getVal('cfg-default-pricelist')) || 0,
+                price_list_mappings: collectPriceListMappings('cfg-pricelist-mapping-body'),
                 sap_company_db: getVal('cfg-mssql-db'),
                 sap_user_mapping: sapUser,
                 sap_password: sapPass,
@@ -1432,7 +1567,14 @@
                 sap_card_account: getVal('cfg-sap-card-account') || '',
                 sap_bank_transfer_account: getVal('cfg-sap-bank-account') || '',
                 sap_credit_card_code: parseInt(getVal('cfg-sap-credit-card')) || 0,
-                sap_payment_method_code: parseInt(document.getElementById('cfg-sap-credit-card')?.selectedOptions?.[0]?.dataset?.paymentMethodCode) || 0
+                sap_payment_method_code: parseInt(document.getElementById('cfg-sap-credit-card')?.selectedOptions?.[0]?.dataset?.paymentMethodCode) || 0,
+                sap_bp_auto_create: !!document.getElementById('cfg-sap-bp-auto-create')?.checked,
+                sap_bp_group_code: parseInt(getVal('cfg-sap-bp-group-code')) || 0,
+                sap_bp_series: parseInt(getVal('cfg-sap-bp-series')) || 0,
+                sap_bp_currency: (getVal('cfg-sap-bp-currency') || '').trim(),
+                sap_bp_tax_group: (getVal('cfg-sap-bp-tax-group') || '').trim(),
+                sap_bp_payment_terms_code: parseInt(getVal('cfg-sap-bp-payment-terms')) || 0,
+                sap_bp_credit_limit: parseFloat(getVal('cfg-sap-bp-credit-limit')) || 0
             };
 
             try {
@@ -1442,8 +1584,10 @@
                     body: JSON.stringify(payload)
                 });
                 const data = await res.json();
-                if (data.success) {
+                if (res.ok && data.success) {
                     showToast('System configuration saved!', 'success');
+                } else {
+                    showToast(data.error || 'Failed to save settings', 'error');
                 }
             } catch (err) {
                 showToast(`Failed to save settings: ${err.message}`, 'error');

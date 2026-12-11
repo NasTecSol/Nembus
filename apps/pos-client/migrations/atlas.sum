@@ -1,3 +1,6 @@
-h1:RF/213KuvHDpjUmy+B5V1cb9YS0YiX8zCqb1+d2cRno=
+h1:uSmTBePAWLK3XBApMlNG7pcXAxGqFrWUAIooAb7BYEo=
 20260918111505_initial_schema.sql h1:14kxjqOthMSBwBZKTumm5Hsom7RN04qgqt2el++PbTc=
-99999999999999_pos_extensions.sql h1:OTN1XTdJLV/6eXLli0eIF45GX0E/J4xPGmnDOpSkKCQ=
+20261208165500_pricing_guardrails_and_zatca_order_jobs.sql h1:BZx4kOiDs4KgmOcTf/lg6AzEzFPQBplwWcsSfM0+zdw=
+20261208185500_pos_selling_price_views.sql h1:VX1U3Qv2MjQtJtOdKbX3wDsoP9GYtZpopzociQb3rsA=
+20261210181500_six_decimal_unit_prices.sql h1:Kq77jHNWtXppjX4qkDEbs/QXI3e8AXuV2CLOK6ifQVI=
+99999999999999_pos_extensions.sql h1:1tQR7g6W31FN/CP9Y9CTEy8le/kn+PjGZ+KIHlEbi6c=

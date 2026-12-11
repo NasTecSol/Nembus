@@ -34,6 +34,9 @@ jobs:
     name: Build and Deploy Release to Nembus Cloud
     runs-on: windows-latest
 
+    env:
+      CLOUD_URL: ${{ secrets.CLOUD_URL || 'https://nembus.nashrms.com' }}
+
     permissions:
       contents: write
 
@@ -109,7 +112,7 @@ jobs:
       - name: Build POS Client Application
         env:
           VERSION: ${{ steps.versioning.outputs.VERSION }}
-          CLOUD_URL: ${{ secrets.CLOUD_URL || 'https://www.nasli8.com' }}
+          CLOUD_URL: ${{ secrets.CLOUD_URL || 'https://nembus.nashrms.com' }}
           APP_UPDATE_KEY: ${{ secrets.APP_UPDATE_CLIENT_KEY || 'nembus-pos-update-client-key-default' }}
           OTEL_ENDPOINT: ${{ secrets.OTEL_ENDPOINT || 'https://otel.nashrms.com' }}
           OTEL_INGEST_TOKEN: ${{ secrets.OTEL_INGEST_TOKEN }}
@@ -140,7 +143,6 @@ jobs:
       - name: Upload Release to Nembus Cloud Server
         shell: powershell
         env:
-          CLOUD_URL: ${{ secrets.CLOUD_URL || 'https://www.nasli8.com' }}
           RELEASE_SECRET: ${{ secrets.RELEASE_API_SECRET }}
           VERSION: ${{ steps.versioning.outputs.VERSION }}
           SHA256: ${{ steps.checksum.outputs.SHA256 }}

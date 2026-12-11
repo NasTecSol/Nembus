@@ -802,6 +802,7 @@ SELECT
     ISNULL(i.UomEntry, -1) AS UomEntry,
     COALESCE(
         NULLIF(LTRIM(RTRIM(u.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(bu.UomCode)), ''),
         NULLIF(LTRIM(RTRIM(iu.UomCode)), ''),
         NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
         ''
@@ -809,7 +810,9 @@ SELECT
 FROM ITM1 i
 LEFT JOIN OUOM u ON i.UomEntry = u.UomEntry
 INNER JOIN OITM m ON i.ItemCode = m.ItemCode
-LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry
+LEFT JOIN OUGP ug ON m.UgpEntry = ug.UgpEntry AND m.UgpEntry > 0
+LEFT JOIN OUOM bu ON ug.BaseUom = bu.UomEntry
+LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry AND m.IUoMEntry > 0
 WHERE i.Price > 0 AND (
     m.UpdateDate > CAST(@SinceDate AS DATE)
     OR (m.UpdateDate = CAST(@SinceDate AS DATE) AND ISNULL(m.UpdateTS, 0) >= @SinceTime)
@@ -841,8 +844,9 @@ WHERE i.Price > 0
 ORDER BY i.ItemCode, i.PriceList;
 `
 
-// QueryPriceListUoMItems extracts explicit manual per-UoM prices (Auto = 'N', including
-// explicit Price = 0 overrides) from ITM9. Auto = 'Y' rows are owned by Nembus derivation.
+// QueryPriceListUoMItems extracts all per-UoM prices from ITM9 verbatim (both Auto = 'N'
+// manual overrides and Auto = 'Y' auto-calculated rows including ReduceBy adjustments and
+// explicit Price = 0 overrides).
 const QueryPriceListUoMItems = `
 SELECT
     i.ItemCode,
@@ -857,20 +861,20 @@ SELECT
         NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
         ''
     ) AS UomCode,
-    ISNULL(i.Auto, 'N') AS Auto
+    ISNULL(i.AutoUpdate, 'N') AS Auto,
+    ISNULL(i.Factor, 0.0) AS ReduceBy
 FROM ITM9 i
 LEFT JOIN OUOM u ON i.UomEntry = u.UomEntry
 LEFT JOIN OITM m ON i.ItemCode = m.ItemCode
 LEFT JOIN OUGP ug ON m.UgpEntry = ug.UgpEntry AND m.UgpEntry > 0
 LEFT JOIN OUOM bu ON ug.BaseUom = bu.UomEntry
 LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry AND m.IUoMEntry > 0
-WHERE ISNULL(i.Auto, 'N') = 'N'
-  AND ISNULL(i.Price, 0.0) >= 0
+WHERE (ISNULL(i.Price, 0.0) > 0 OR (ISNULL(i.AutoUpdate, 'N') = 'N' AND ISNULL(i.Price, 0.0) = 0))
 ORDER BY i.ItemCode, i.PriceList, i.UomEntry;
 `
 
-// QueryPriceListUoMItemsDelta extracts explicit manual per-UoM prices (Auto = 'N') from ITM9
-// for items modified since @SinceDate/@SinceTime.
+// QueryPriceListUoMItemsDelta extracts all per-UoM prices from ITM9 verbatim (including
+// Auto = 'Y' rows with ReduceBy adjustments) for items modified since @SinceDate/@SinceTime.
 const QueryPriceListUoMItemsDelta = `
 SELECT
     i.ItemCode,
@@ -885,21 +889,79 @@ SELECT
         NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
         ''
     ) AS UomCode,
-    ISNULL(i.Auto, 'N') AS Auto
+    ISNULL(i.AutoUpdate, 'N') AS Auto,
+    ISNULL(i.Factor, 0.0) AS ReduceBy
 FROM ITM9 i
 LEFT JOIN OUOM u ON i.UomEntry = u.UomEntry
 INNER JOIN OITM m ON i.ItemCode = m.ItemCode
 LEFT JOIN OUGP ug ON m.UgpEntry = ug.UgpEntry AND m.UgpEntry > 0
 LEFT JOIN OUOM bu ON ug.BaseUom = bu.UomEntry
 LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry AND m.IUoMEntry > 0
-WHERE ISNULL(i.Auto, 'N') = 'N'
-  AND ISNULL(i.Price, 0.0) >= 0
+WHERE (ISNULL(i.Price, 0.0) > 0 OR (ISNULL(i.AutoUpdate, 'N') = 'N' AND ISNULL(i.Price, 0.0) = 0))
   AND (
     m.UpdateDate > CAST(@SinceDate AS DATE)
     OR (m.UpdateDate = CAST(@SinceDate AS DATE) AND ISNULL(m.UpdateTS, 0) >= @SinceTime)
     OR m.CreateDate > CAST(@SinceDate AS DATE)
     OR (m.CreateDate = CAST(@SinceDate AS DATE) AND ISNULL(m.CreateTS, 0) >= @SinceTime)
   )
+ORDER BY i.ItemCode, i.PriceList, i.UomEntry;
+`
+
+// QuerySellingPriceListItems extracts active ITM1 prices for a comma-separated list of
+// selling OPLN.ListNum values (e.g. "2,3,5") regardless of OITM.UpdateDate so edits made
+// on SAP's Inventory -> Price Lists screen are always detected.
+const QuerySellingPriceListItems = `
+SELECT
+    i.ItemCode,
+    i.PriceList,
+    ISNULL(i.Price, 0.0) AS Price,
+    ISNULL(i.Currency, '') AS Currency,
+    ISNULL(i.UomEntry, -1) AS UomEntry,
+    COALESCE(
+        NULLIF(LTRIM(RTRIM(u.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(bu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(iu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
+        ''
+    ) AS UomCode
+FROM ITM1 i
+LEFT JOIN OUOM u ON i.UomEntry = u.UomEntry
+INNER JOIN OITM m ON i.ItemCode = m.ItemCode
+LEFT JOIN OUGP ug ON m.UgpEntry = ug.UgpEntry AND m.UgpEntry > 0
+LEFT JOIN OUOM bu ON ug.BaseUom = bu.UomEntry
+LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry AND m.IUoMEntry > 0
+WHERE i.Price > 0
+  AND CHARINDEX(',' + CAST(i.PriceList AS VARCHAR(20)) + ',', ',' + @PriceListNums + ',') > 0
+ORDER BY i.ItemCode, i.PriceList;
+`
+
+// QuerySellingPriceListUoMItems extracts all per-UoM prices from ITM9 verbatim (both Auto = 'N'
+// manual overrides and Auto = 'Y' auto-calculated rows including ReduceBy adjustments and
+// explicit Price = 0 overrides) for selling OPLN.ListNum values regardless of OITM.UpdateDate.
+const QuerySellingPriceListUoMItems = `
+SELECT
+    i.ItemCode,
+    i.PriceList,
+    ISNULL(i.Price, 0.0) AS Price,
+    ISNULL(i.Currency, '') AS Currency,
+    ISNULL(i.UomEntry, -1) AS UomEntry,
+    COALESCE(
+        NULLIF(LTRIM(RTRIM(u.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(bu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(iu.UomCode)), ''),
+        NULLIF(LTRIM(RTRIM(m.InvntryUom)), ''),
+        ''
+    ) AS UomCode,
+    ISNULL(i.AutoUpdate, 'N') AS Auto,
+    ISNULL(i.Factor, 0.0) AS ReduceBy
+FROM ITM9 i
+LEFT JOIN OUOM u ON i.UomEntry = u.UomEntry
+INNER JOIN OITM m ON i.ItemCode = m.ItemCode
+LEFT JOIN OUGP ug ON m.UgpEntry = ug.UgpEntry AND m.UgpEntry > 0
+LEFT JOIN OUOM bu ON ug.BaseUom = bu.UomEntry
+LEFT JOIN OUOM iu ON m.IUoMEntry = iu.UomEntry AND m.IUoMEntry > 0
+WHERE (ISNULL(i.Price, 0.0) > 0 OR (ISNULL(i.AutoUpdate, 'N') = 'N' AND ISNULL(i.Price, 0.0) = 0))
+  AND CHARINDEX(',' + CAST(i.PriceList AS VARCHAR(20)) + ',', ',' + @PriceListNums + ',') > 0
 ORDER BY i.ItemCode, i.PriceList, i.UomEntry;
 `
 

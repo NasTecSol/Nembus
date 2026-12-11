@@ -4,7 +4,7 @@ const CLOUD_AUTH_ROUTES: Routes = [
   {
     path: "auth",
     loadChildren: () =>
-      import("./features/auth/auth-routes").then((m) => m.Auth_ROUTES),
+      import("./features/auth/auth-routes.cloud").then((m) => m.CLOUD_AUTH_ROUTES),
   },
 ];
 

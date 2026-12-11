@@ -25,6 +25,7 @@ import (
 	"github.com/NasTecSol/nembus-sap-agent/internal/db"
 	"github.com/NasTecSol/nembus-sap-agent/internal/discovery"
 	"github.com/NasTecSol/nembus-sap-agent/internal/etl"
+	"github.com/NasTecSol/nembus-sap-agent/internal/etl/extractors"
 	"github.com/NasTecSol/nembus-sap-agent/internal/nembus"
 	"github.com/NasTecSol/nembus-sap-agent/internal/pipeline"
 	"github.com/NasTecSol/nembus-sap-agent/internal/reconciliation"
@@ -147,6 +148,7 @@ func (s *Server) setupRoutes() {
 		api.POST("/onboarding/sap-entities", s.handleOnboardingSAPEntities)
 		api.POST("/onboarding/login", s.handleOnboardingLogin)
 		api.POST("/onboarding/complete", s.handleOnboardingComplete)
+		api.GET("/sap/price-lists", s.handleGetSAPPriceLists)
 
 		// Connection & Schema Discovery
 		api.POST("/test-connection/mssql", s.handleTestMSSQL)
@@ -486,9 +488,16 @@ func (s *Server) ensureOnboardingOrganization(ctx context.Context, cfg *config.A
 func (s *Server) handleSaveConfig(c *gin.Context) {
 	var req struct {
 		config.AgentConfig
-		OnboardingCompleted  *bool `json:"onboarding_completed"`
-		SAPCreditCardCode    *int  `json:"sap_credit_card_code"`
-		SAPPaymentMethodCode *int  `json:"sap_payment_method_code"`
+		OnboardingCompleted   *bool    `json:"onboarding_completed"`
+		SAPCreditCardCode     *int     `json:"sap_credit_card_code"`
+		SAPPaymentMethodCode  *int     `json:"sap_payment_method_code"`
+		SAPBPAutoCreate       *bool    `json:"sap_bp_auto_create"`
+		SAPBPGroupCode        *int     `json:"sap_bp_group_code"`
+		SAPBPSeries           *int     `json:"sap_bp_series"`
+		SAPBPCurrency         *string  `json:"sap_bp_currency"`
+		SAPBPPaymentTermsCode *int     `json:"sap_bp_payment_terms_code"`
+		SAPBPCreditLimit      *float64 `json:"sap_bp_credit_limit"`
+		SAPBPTaxGroup         *string  `json:"sap_bp_tax_group"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -610,6 +619,27 @@ func (s *Server) handleSaveConfig(c *gin.Context) {
 	if req.SAPPaymentMethodCode != nil && *req.SAPPaymentMethodCode >= 0 {
 		current.SAPPaymentMethodCode = *req.SAPPaymentMethodCode
 	}
+	if req.SAPBPAutoCreate != nil {
+		current.SAPBPAutoCreate = *req.SAPBPAutoCreate
+	}
+	if req.SAPBPGroupCode != nil && *req.SAPBPGroupCode >= 0 {
+		current.SAPBPGroupCode = *req.SAPBPGroupCode
+	}
+	if req.SAPBPSeries != nil && *req.SAPBPSeries >= 0 {
+		current.SAPBPSeries = *req.SAPBPSeries
+	}
+	if req.SAPBPCurrency != nil {
+		current.SAPBPCurrency = strings.TrimSpace(*req.SAPBPCurrency)
+	}
+	if req.SAPBPPaymentTermsCode != nil && *req.SAPBPPaymentTermsCode >= 0 {
+		current.SAPBPPaymentTermsCode = *req.SAPBPPaymentTermsCode
+	}
+	if req.SAPBPCreditLimit != nil && *req.SAPBPCreditLimit >= 0 {
+		current.SAPBPCreditLimit = *req.SAPBPCreditLimit
+	}
+	if req.SAPBPTaxGroup != nil {
+		current.SAPBPTaxGroup = strings.TrimSpace(*req.SAPBPTaxGroup)
+	}
 	if len(req.SAPPaymentAccounts) > 0 {
 		current.SAPPaymentAccounts = req.SAPPaymentAccounts
 	}
@@ -618,6 +648,19 @@ func (s *Server) handleSaveConfig(c *gin.Context) {
 	}
 	if req.DefaultPriceListNum > 0 {
 		current.DefaultPriceListNum = req.DefaultPriceListNum
+	}
+	if req.PriceListMappings != nil {
+		replaced := make(map[int64]string, len(req.PriceListMappings))
+		for k, v := range req.PriceListMappings {
+			if normalized := strings.ToLower(strings.TrimSpace(v)); normalized != "" {
+				replaced[k] = normalized
+			}
+		}
+		current.PriceListMappings = replaced
+	}
+	if err := current.ValidatePriceListConfig(); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 	if req.DefaultStoreCode != "" {
 		current.DefaultStoreCode = req.DefaultStoreCode
@@ -791,12 +834,13 @@ func (s *Server) handleOnboardingSAPEntities(c *gin.Context) {
 	creditCards := querySAPCreditCards(ctx, client.DB)
 
 	c.JSON(http.StatusOK, gin.H{
-		"success":          true,
-		"organizations":    orgs,
-		"stores":           stores,
-		"price_lists":      priceLists,
-		"finance_accounts": financeAccounts,
-		"credit_cards":     creditCards,
+		"success":             true,
+		"organizations":       orgs,
+		"stores":              stores,
+		"price_lists":         priceLists,
+		"price_list_mappings": config.Get().PriceListMappings,
+		"finance_accounts":    financeAccounts,
+		"credit_cards":        creditCards,
 	})
 }
 
@@ -1131,6 +1175,7 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 		ReconciliationAutoRun     bool                      `json:"reconciliation_auto_run"`
 		NembusStoreID             int                       `json:"nembus_store_id"`
 		DefaultPriceListNum       int64                     `json:"default_price_list_num"`
+		PriceListMappings         map[int64]string          `json:"price_list_mappings"`
 		DefaultStoreCode          string                    `json:"default_store_code"`
 		DefaultCustomerCode       string                    `json:"default_customer_code"`
 		SAPCashAccount            string                    `json:"sap_cash_account"`
@@ -1139,6 +1184,13 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 		SAPCreditCardCode         int                       `json:"sap_credit_card_code"`
 		SAPPaymentMethodCode      int                       `json:"sap_payment_method_code"`
 		SAPPaymentAccounts        map[string]string         `json:"sap_payment_accounts"`
+		SAPBPAutoCreate           *bool                     `json:"sap_bp_auto_create"`
+		SAPBPGroupCode            int                       `json:"sap_bp_group_code"`
+		SAPBPSeries               int                       `json:"sap_bp_series"`
+		SAPBPCurrency             string                    `json:"sap_bp_currency"`
+		SAPBPPaymentTermsCode     int                       `json:"sap_bp_payment_terms_code"`
+		SAPBPCreditLimit          float64                   `json:"sap_bp_credit_limit"`
+		SAPBPTaxGroup             string                    `json:"sap_bp_tax_group"`
 		BatchSize                 int                       `json:"batch_size"`
 	}
 
@@ -1242,6 +1294,19 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 	if req.DefaultPriceListNum > 0 {
 		current.DefaultPriceListNum = req.DefaultPriceListNum
 	}
+	if req.PriceListMappings != nil {
+		replaced := make(map[int64]string, len(req.PriceListMappings))
+		for k, v := range req.PriceListMappings {
+			if normalized := strings.ToLower(strings.TrimSpace(v)); normalized != "" {
+				replaced[k] = normalized
+			}
+		}
+		current.PriceListMappings = replaced
+	}
+	if err := current.ValidatePriceListConfig(); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 	if req.DefaultStoreCode != "" {
 		current.DefaultStoreCode = req.DefaultStoreCode
 	}
@@ -1265,6 +1330,27 @@ func (s *Server) handleOnboardingComplete(c *gin.Context) {
 	}
 	if len(req.SAPPaymentAccounts) > 0 {
 		current.SAPPaymentAccounts = req.SAPPaymentAccounts
+	}
+	if req.SAPBPAutoCreate != nil {
+		current.SAPBPAutoCreate = *req.SAPBPAutoCreate
+	}
+	if req.SAPBPGroupCode > 0 {
+		current.SAPBPGroupCode = req.SAPBPGroupCode
+	}
+	if req.SAPBPSeries > 0 {
+		current.SAPBPSeries = req.SAPBPSeries
+	}
+	if strings.TrimSpace(req.SAPBPCurrency) != "" {
+		current.SAPBPCurrency = strings.TrimSpace(req.SAPBPCurrency)
+	}
+	if req.SAPBPPaymentTermsCode > 0 {
+		current.SAPBPPaymentTermsCode = req.SAPBPPaymentTermsCode
+	}
+	if req.SAPBPCreditLimit > 0 {
+		current.SAPBPCreditLimit = req.SAPBPCreditLimit
+	}
+	if strings.TrimSpace(req.SAPBPTaxGroup) != "" {
+		current.SAPBPTaxGroup = strings.TrimSpace(req.SAPBPTaxGroup)
 	}
 	if req.BatchSize > 0 {
 		current.BatchSize = req.BatchSize
@@ -1706,6 +1792,13 @@ func (s *Server) buildPipeConfig() *legacyconfig.Config {
 		SAPBankTransferAccount: cfg.SAPBankTransferAccount,
 		SAPCreditCardCode:      cfg.SAPCreditCardCode,
 		SAPPaymentMethodCode:   cfg.SAPPaymentMethodCode,
+		SAPBPAutoCreate:        cfg.SAPBPAutoCreate,
+		SAPBPGroupCode:         cfg.SAPBPGroupCode,
+		SAPBPSeries:            cfg.SAPBPSeries,
+		SAPBPCurrency:          cfg.SAPBPCurrency,
+		SAPBPPaymentTermsCode:  cfg.SAPBPPaymentTermsCode,
+		SAPBPCreditLimit:       cfg.SAPBPCreditLimit,
+		SAPBPTaxGroup:          cfg.SAPBPTaxGroup,
 		SAPPaymentAccounts:     cfg.SAPPaymentAccounts,
 		SAPMSSQLEnabled:        true,
 		SAPMSSQLHost:           cfg.MSSQL.Host,
@@ -2231,5 +2324,38 @@ func (s *Server) handleApplyUpdate(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"status":  "updating",
 		"message": "Update initiated. SAP Agent is downloading binary, verifying checksum, and restarting.",
+	})
+}
+
+// handleGetSAPPriceLists fetches live SAP OPLN price lists along with the agent's current
+// price_list_mappings and default_price_list_num so onboarding can classify each list once.
+func (s *Server) handleGetSAPPriceLists(c *gin.Context) {
+	cfg := config.Get()
+	mssqlClient := s.mssql
+	if mssqlClient == nil || mssqlClient.DB == nil {
+		if cfg.MSSQL.Host == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "SAP MSSQL connection is not configured"})
+			return
+		}
+		var err error
+		mssqlClient, err = db.NewMSSQLClient(cfg.MSSQL)
+		if err != nil {
+			c.JSON(http.StatusBadGateway, gin.H{"error": fmt.Sprintf("failed to connect to SAP MSSQL: %v", err)})
+			return
+		}
+		defer mssqlClient.Close()
+	}
+
+	ext := extractors.NewCatalogExtractor(mssqlClient)
+	lists, err := ext.ExtractPriceListsWithMappings(c.Request.Context(), cfg.DefaultPriceListNum, cfg.PriceListMappings)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": fmt.Sprintf("failed to read SAP OPLN price lists: %v", err)})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"price_lists":            lists,
+		"price_list_mappings":    cfg.PriceListMappings,
+		"default_price_list_num": cfg.DefaultPriceListNum,
 	})
 }

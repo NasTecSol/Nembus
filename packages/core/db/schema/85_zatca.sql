@@ -142,7 +142,7 @@ CREATE TABLE invoice_lines (
     
     -- Quantity and pricing
     quantity DECIMAL(15,3) DEFAULT 1.000,
-    unit_price DECIMAL(15,2) NOT NULL,
+    unit_price NUMERIC(19,6) NOT NULL,
     discount_amount DECIMAL(15,2) DEFAULT 0.00,
     tax_amount DECIMAL(15,2) DEFAULT 0.00,
     line_total DECIMAL(15,2) NOT NULL,
@@ -302,7 +302,7 @@ CREATE TABLE quote_lines (
     
     -- Quantity and pricing
     quantity DECIMAL(15,3) NOT NULL CHECK (quantity > 0),
-    unit_price DECIMAL(15,2) NOT NULL,
+    unit_price NUMERIC(19,6) NOT NULL,
     discount_amount DECIMAL(15,2) DEFAULT 0.00,
     tax_amount DECIMAL(15,2) DEFAULT 0.00,
     line_total DECIMAL(15,2) NOT NULL,
@@ -327,7 +327,7 @@ CREATE TABLE sales_return_lines (
     product_variant_id INTEGER REFERENCES product_variants(id) ON DELETE SET NULL,
     original_line_id   UUID REFERENCES pos_transaction_lines(id) ON DELETE SET NULL,
     quantity           DECIMAL(15,3) NOT NULL,
-    unit_price         DECIMAL(15,4) NOT NULL,
+    unit_price         NUMERIC(19,6) NOT NULL,
     refund_amount      DECIMAL(15,2) NOT NULL,
     return_to_stock    BOOLEAN   DEFAULT true,
     serial_number      VARCHAR(100),
@@ -588,5 +588,19 @@ CREATE TABLE change_log_meta (
     min_retained_seq    BIGINT NOT NULL DEFAULT 0,
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Delayed ZATCA order submission queue (sales_orders_v2)
+CREATE TABLE zatca_order_jobs (
+    order_id        UUID PRIMARY KEY REFERENCES sales_orders_v2(id) ON DELETE CASCADE,
+    revision        BIGINT NOT NULL DEFAULT 1,
+    status          TEXT NOT NULL DEFAULT 'pending',
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_error      TEXT,
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_zatca_order_jobs_ready ON zatca_order_jobs(next_attempt_at) WHERE status = 'pending';
+
 
 

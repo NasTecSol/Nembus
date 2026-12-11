@@ -2,45 +2,87 @@ package mobileengine
 
 import (
 	"context"
+	"crypto/subtle"
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
+	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/NasTecSol/nembus-mobile-engine/internal/offline"
+	"github.com/NasTecSol/nembus-core/middleware"
+	"github.com/NasTecSol/nembus-core/middleware/manager"
+	"github.com/NasTecSol/nembus-core/poshttp"
+	"github.com/NasTecSol/nembus-core/repository"
+	"github.com/NasTecSol/nembus-core/telemetry"
+	"github.com/NasTecSol/nembus-mobile-engine/internal/possync"
 	"github.com/NasTecSol/nembus-mobile-engine/migrations"
 	"github.com/gin-gonic/gin"
-	_ "modernc.org/sqlite"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 )
 
-const shutdownTimeout = 5 * time.Second
+const (
+	shutdownTimeout      = 5 * time.Second
+	defaultCloudURL      = "https://nembus.nashrms.com"
+	defaultGRPCAddr      = "nembus.nashrms.com:50051"
+	defaultJWTSecret     = "nembus-desktop-jwt-secret-2024"
+	defaultBackupAuthTok = "nembus"
+)
 
-// EngineInstance encapsulates a running local HTTP engine instance, its SQLite
-// database connection, and its Gin router. All fields are unexported so the
-// package stays gomobile-bind compatible while allowing tests and internal
-// route registrations to inspect config, DB, and router without global leakage.
+type apiResponse struct {
+	Code    int         `json:"code"`
+	Message string      `json:"message"`
+	Data    interface{} `json:"data"`
+}
+
+type syncQueueCounts struct {
+	Pending int `json:"pending"`
+	Failed  int `json:"failed"`
+}
+
+type healthData struct {
+	Status          string          `json:"status"`
+	Engine          string          `json:"engine"`
+	DBReady         bool            `json:"db_ready"`
+	PGliteConnected bool            `json:"pglite_connected"`
+	Port            int             `json:"port"`
+	SyncQueue       syncQueueCounts `json:"sync_queue"`
+}
+
+// EngineInstance encapsulates the PGlite-backed mobile HTTP engine, its
+// WebView Postgres wire bridge, its single-connection pgxpool, and its shared
+// poshttp Gin router. All fields are unexported for gomobile bind safety.
 type EngineInstance struct {
-	mu         sync.RWMutex
-	ctx        context.Context
-	cancel     context.CancelFunc
-	wg         sync.WaitGroup
-	dbPath     string
-	cloudURL   string
-	grpcAddr   string
-	localToken string
-	port       int
-	db         *sql.DB
-	router     *gin.Engine
-	httpServer *http.Server
-	listener   net.Listener
-	running    bool
-	serveDone  chan struct{}
+	mu           sync.RWMutex
+	initMu       sync.Mutex
+	ctx          context.Context
+	cancel       context.CancelFunc
+	wg           sync.WaitGroup
+	dbPath       string
+	cloudURL     string
+	grpcAddr     string
+	localToken   string
+	port         int
+	bridge       *pgliteWireBridge
+	pool         *pgxpool.Pool
+	syncService  *possync.SyncService
+	otelShutdown func(context.Context) error
+	activeRouter http.Handler
+	httpServer   *http.Server
+	listener     net.Listener
+	running      bool
+	dbReady      bool
+	serveDone    chan struct{}
 }
 
 var (
@@ -48,9 +90,11 @@ var (
 	activeEngine *EngineInstance
 )
 
-// StartMobileEngine initializes SQLite with WAL mode and embedded migrations,
-// binds strictly to 127.0.0.1:0, and starts the authenticated local Gin HTTP
-// server. Returns the OS-assigned ephemeral loopback port.
+// StartMobileEngine starts the PGlite wire bridge and loopback HTTP server on
+// 127.0.0.1:0, returning the OS-assigned ephemeral loopback port. Once the
+// Capacitor WebView connects @electric-sql/pglite to /ws/pglite and calls
+// POST /api/mobile/pglite/init, the engine runs embedded PostgreSQL migrations
+// and activates the shared packages/core/poshttp router.
 func StartMobileEngine(dbPath, cloudURL, grpcAddr, localToken string) (int, error) {
 	engineMu.Lock()
 	defer engineMu.Unlock()
@@ -59,7 +103,6 @@ func StartMobileEngine(dbPath, cloudURL, grpcAddr, localToken string) (int, erro
 		if activeEngine.IsRunning() {
 			return 0, fmt.Errorf("mobile engine: already running on port %d", activeEngine.Port())
 		}
-		// Clean up any dead/crashed instance so SQLite handles & WAL locks are never leaked.
 		_ = activeEngine.Stop()
 		activeEngine = nil
 	}
@@ -69,21 +112,18 @@ func StartMobileEngine(dbPath, cloudURL, grpcAddr, localToken string) (int, erro
 		return 0, err
 	}
 
-	offline.SetGlobalDBPath(inst.DBPath())
 	activeEngine = inst
 	return inst.Port(), nil
 }
 
-// StopMobileEngine gracefully shuts down the active HTTP server with a 5-second
-// timeout, closes the SQLite database, and resets running state.
+// StopMobileEngine gracefully shuts down the active HTTP server, closes the
+// pgxpool and WebView PGlite wire bridge, and resets running state.
 func StopMobileEngine() error {
 	engineMu.Lock()
 	defer engineMu.Unlock()
 
 	inst := activeEngine
 	activeEngine = nil
-	offline.SetGlobalDBPath("")
-
 	if inst == nil {
 		return nil
 	}
@@ -110,93 +150,86 @@ func IsEngineRunning() bool {
 	return activeEngine != nil && activeEngine.IsRunning()
 }
 
-// StartEngineInstance creates and starts an isolated EngineInstance without
-// mutating global singleton state. Exported with gomobile-safe parameter/return
-// types so tests and route packages can manage independent instances cleanly.
+// StartEngineInstance creates and starts an isolated PGlite-backed
+// EngineInstance without mutating global singleton state.
 func StartEngineInstance(dbPath, cloudURL, grpcAddr, localToken string) (*EngineInstance, error) {
-	cleanDBPath := strings.TrimSpace(dbPath)
-	cleanCloudURL := strings.TrimSpace(cloudURL)
-	cleanGRPCAddr := strings.TrimSpace(grpcAddr)
 	cleanToken := strings.TrimSpace(localToken)
-
-	if cleanDBPath == "" {
-		return nil, errors.New("mobile engine: dbPath must not be empty")
-	}
 	if cleanToken == "" {
 		return nil, errors.New("mobile engine: localToken must not be empty")
 	}
 
-	if cleanDBPath != ":memory:" && !strings.HasPrefix(cleanDBPath, "file:") {
-		dir := filepath.Dir(cleanDBPath)
-		if dir != "" && dir != "." {
-			if err := os.MkdirAll(dir, 0o750); err != nil {
-				return nil, fmt.Errorf("mobile engine: create db directory: %w", err)
+	if strings.TrimSpace(os.Getenv("JWT_SECRET")) == "" {
+		_ = os.Setenv("JWT_SECRET", defaultJWTSecret)
+	}
+
+	// Ensure relative runtime config paths (e.g. config/m2m_clients.json) write
+	// inside the writable mobile app sandbox instead of iOS's read-only "/".
+	var dataDir string
+	if cleanDB := strings.TrimSpace(dbPath); cleanDB != "" && cleanDB != ":memory:" {
+		resolved := filepath.Dir(cleanDB)
+		if resolved != "" && resolved != "." && resolved != "/" {
+			if err := os.MkdirAll(resolved, 0o750); err == nil {
+				_ = os.Chdir(resolved)
+				dataDir = resolved
 			}
 		}
 	}
 
-	db, err := sql.Open("sqlite", cleanDBPath)
+	otelShutdown := initMobileTelemetry(dataDir)
+
+	cleanCloudURL := strings.TrimSpace(cloudURL)
+	if cleanCloudURL == "" {
+		cleanCloudURL = defaultCloudURL
+	}
+	cleanGRPCAddr := strings.TrimSpace(grpcAddr)
+	if cleanGRPCAddr == "" {
+		cleanGRPCAddr = defaultGRPCAddr
+	}
+
+	bridge, err := newPGliteWireBridge(cleanToken)
 	if err != nil {
-		return nil, fmt.Errorf("mobile engine: open sqlite: %w", err)
-	}
-	// Keep a single pooled connection so per-connection SQLite PRAGMAs
-	// (busy_timeout, foreign_keys) apply deterministically to every query.
-	db.SetMaxOpenConns(1)
-
-	if err := db.Ping(); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("mobile engine: ping sqlite: %w", err)
-	}
-
-	pragmas := []string{
-		"PRAGMA journal_mode=WAL;",
-		"PRAGMA busy_timeout=5000;",
-		"PRAGMA foreign_keys=ON;",
-	}
-	for _, pragma := range pragmas {
-		if _, err := db.Exec(pragma); err != nil {
-			_ = db.Close()
-			return nil, fmt.Errorf("mobile engine: exec %q: %w", pragma, err)
-		}
-	}
-
-	if err := migrations.ApplyMigrations(db); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("mobile engine: apply migrations: %w", err)
+		return nil, err
 	}
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		_ = db.Close()
+		bridge.Close()
 		return nil, fmt.Errorf("mobile engine: listen on 127.0.0.1:0: %w", err)
 	}
 
 	tcpAddr, ok := ln.Addr().(*net.TCPAddr)
 	if !ok || tcpAddr.Port <= 0 {
 		_ = ln.Close()
-		_ = db.Close()
+		bridge.Close()
 		return nil, errors.New("mobile engine: failed to resolve bound ephemeral port")
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 
 	inst := &EngineInstance{
-		ctx:        ctx,
-		cancel:     cancel,
-		dbPath:     cleanDBPath,
-		cloudURL:   cleanCloudURL,
-		grpcAddr:   cleanGRPCAddr,
-		localToken: cleanToken,
-		port:       tcpAddr.Port,
-		db:         db,
-		listener:   ln,
-		running:    true,
-		serveDone:  make(chan struct{}),
+		ctx:          ctx,
+		cancel:       cancel,
+		dbPath:       strings.TrimSpace(dbPath),
+		cloudURL:     cleanCloudURL,
+		grpcAddr:     cleanGRPCAddr,
+		localToken:   cleanToken,
+		port:         tcpAddr.Port,
+		bridge:       bridge,
+		otelShutdown: otelShutdown,
+		listener:     ln,
+		running:      true,
+		serveDone:    make(chan struct{}),
 	}
 
-	inst.router = newMobileRouter(inst)
+	inst.activeRouter = inst.buildBootstrapRouter()
+
 	srv := &http.Server{
-		Handler:           inst.router,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			inst.mu.RLock()
+			h := inst.activeRouter
+			inst.mu.RUnlock()
+			h.ServeHTTP(w, r)
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	inst.httpServer = srv
@@ -213,8 +246,330 @@ func StartEngineInstance(dbPath, cloudURL, grpcAddr, localToken string) (*Engine
 	return inst, nil
 }
 
-// Stop gracefully shuts down this EngineInstance's HTTP server (5s timeout) and
-// closes its SQLite database connection.
+func (e *EngineInstance) buildBootstrapRouter() *gin.Engine {
+	gin.SetMode(gin.ReleaseMode)
+	r := gin.New()
+	r.Use(gin.Recovery())
+	r.Use(pgliteMobileCORSMiddleware())
+	r.Use(e.mobileTokenMiddleware())
+
+	r.GET("/ws/pglite", e.bridge.HandleWebSocket)
+	r.GET("/health", e.handleHealth)
+
+	api := r.Group("/api")
+	api.POST("/mobile/pglite/init", e.handleInitPGlite)
+	e.registerCloudTenantProxy(api)
+	e.registerPrintingRoutes(api)
+	e.registerSyncRoutes(api)
+	e.registerCloneRoutes(api)
+	e.registerTelemetryRoutes(api)
+
+	return r
+}
+
+func (e *EngineInstance) mobileTokenMiddleware() gin.HandlerFunc {
+	expected := []byte(e.localToken)
+	return func(c *gin.Context) {
+		if c.Request.Method == http.MethodOptions || c.Request.URL.Path == "/ws/pglite" {
+			c.Next()
+			return
+		}
+		provided := strings.TrimSpace(c.GetHeader("X-Local-Engine-Token"))
+		if subtle.ConstantTimeCompare([]byte(provided), expected) != 1 {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, apiResponse{
+				Code:    http.StatusUnauthorized,
+				Message: "UNAUTHORIZED_LOCAL_ENGINE",
+				Data:    nil,
+			})
+			return
+		}
+		c.Next()
+	}
+}
+
+func mobileRequestTimingMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		start := time.Now()
+		c.Next()
+		elapsed := time.Since(start)
+		status := c.Writer.Status()
+		if elapsed >= 250*time.Millisecond || status >= 500 {
+			log.Printf("[MobileHTTP] %s %s -> %d (%s)", c.Request.Method, c.Request.URL.Path, status, elapsed.Round(time.Millisecond))
+		}
+	}
+}
+
+// handleInitPGlite runs the embedded PostgreSQL Goose migrations +
+// manager.PatchDatabase over the connected WebView PGlite wire bridge, opens
+// the single-connection pgxpool, and switches the active router to the shared
+// packages/core/poshttp.NewEngine.
+func (e *EngineInstance) handleInitPGlite(c *gin.Context) {
+	e.initMu.Lock()
+	defer e.initMu.Unlock()
+	initStart := time.Now()
+	initStatus := "error"
+	defer func() {
+		if initStatus != "skipped" {
+			durMs := float64(time.Since(initStart).Microseconds()) / 1000.0
+			telemetry.RecordMobilePGliteInit(c.Request.Context(), telemetry.DynamicTenantSlug(), initStatus, durMs)
+		}
+	}()
+
+	if e.isDBReady() {
+		initStatus = "skipped"
+		c.JSON(http.StatusOK, apiResponse{
+			Code:    http.StatusOK,
+			Message: "OK",
+			Data: gin.H{
+				"engine":   "pglite",
+				"db_ready": true,
+				"port":     e.Port(),
+			},
+		})
+		return
+	}
+
+	if e.bridge == nil || !e.bridge.IsConnected() {
+		c.JSON(http.StatusServiceUnavailable, apiResponse{
+			Code:    http.StatusServiceUnavailable,
+			Message: "PGLITE_WEBSOCKET_NOT_CONNECTED",
+			Data:    nil,
+		})
+		return
+	}
+
+	dsn := e.bridge.DSN()
+
+	// 1. Run embedded PostgreSQL Goose migrations only if core schema is not yet
+	// present (fresh install). A cloud-cloned database already carries the full
+	// tenant schema (managed by Atlas) without a goose_db_version table.
+	sqlDB, err := sql.Open("pgx", dsn)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiResponse{
+			Code:    http.StatusInternalServerError,
+			Message: fmt.Sprintf("open migration sql.DB: %v", err),
+			Data:    nil,
+		})
+		return
+	}
+	sqlDB.SetMaxOpenConns(1)
+	sqlDB.SetMaxIdleConns(1)
+
+	var schemaExists bool
+	if err := sqlDB.QueryRowContext(c.Request.Context(), `SELECT to_regclass('public.organizations') IS NOT NULL`).Scan(&schemaExists); err != nil {
+		_ = sqlDB.Close()
+		c.JSON(http.StatusInternalServerError, apiResponse{
+			Code:    http.StatusInternalServerError,
+			Message: fmt.Sprintf("check existing schema: %v", err),
+			Data:    nil,
+		})
+		return
+	}
+
+	if !schemaExists {
+		goose.SetBaseFS(migrations.PostgresFS)
+		if err := goose.SetDialect("postgres"); err != nil {
+			_ = sqlDB.Close()
+			c.JSON(http.StatusInternalServerError, apiResponse{
+				Code:    http.StatusInternalServerError,
+				Message: fmt.Sprintf("goose set dialect: %v", err),
+				Data:    nil,
+			})
+			return
+		}
+		if err := goose.Up(sqlDB, ".", goose.WithAllowMissing()); err != nil {
+			_ = sqlDB.Close()
+			c.JSON(http.StatusInternalServerError, apiResponse{
+				Code:    http.StatusInternalServerError,
+				Message: fmt.Sprintf("goose up: %v", err),
+				Data:    nil,
+			})
+			return
+		}
+	}
+	_ = sqlDB.Close()
+
+	// 2. Open single-connection pgxpool (MaxConns=1 for PGlite single-user mode)
+	poolCfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiResponse{
+			Code:    http.StatusInternalServerError,
+			Message: fmt.Sprintf("parse DSN: %v", err),
+			Data:    nil,
+		})
+		return
+	}
+	poolCfg.MaxConns = 1
+	poolCfg.MinConns = 1
+	// PGlite uses one persistent backend session; CacheDescribe uses unnamed
+	// statements (zero SQLSTATE 42P05 prepared-statement collisions across
+	// reconnects/clones) while caching parameter OIDs so pgx encodes types like
+	// pgtype.Numeric -> int4 (e.g. COALESCE($5, 1)) identically to Postgres.
+	poolCfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeCacheDescribe
+	telemetry.AttachPoolTracer(poolCfg, "mobile-pglite")
+
+	pool, err := pgxpool.NewWithConfig(e.baseContext(), poolCfg)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiResponse{
+			Code:    http.StatusInternalServerError,
+			Message: fmt.Sprintf("open pgxpool: %v", err),
+			Data:    nil,
+		})
+		return
+	}
+	telemetry.RegisterPoolMetrics(pool, "mobile-pglite")
+
+	if err := manager.PatchDatabase(c.Request.Context(), pool); err != nil {
+		pool.Close()
+		c.JSON(http.StatusInternalServerError, apiResponse{
+			Code:    http.StatusInternalServerError,
+			Message: fmt.Sprintf("patch database: %v", err),
+			Data:    nil,
+		})
+		return
+	}
+
+	// 3. Mount shared packages/core/poshttp.NewEngine + mobile-specific routes
+	tenantMgr := manager.NewSingleTenantManager(pool, "")
+	tenantRepo := repository.New(pool)
+
+	storeGuard := middleware.LocalStoreBindingGuard(func(ctx context.Context) (int32, error) {
+		return possync.GetBoundStoreID(ctx, e.pgPool())
+	})
+
+	r := poshttp.NewEngine(tenantMgr, tenantRepo, poshttp.Config{
+		Env:                 "production",
+		ServiceName:         mobileServiceName,
+		CloudURL:            e.CloudURL(),
+		EnableBiometrics:    false,
+		EnablePublicTenants: false,
+		DisableOTel:         false,
+		CORSHandler:         pgliteMobileCORSMiddleware(),
+		ExtraMiddleware:     []gin.HandlerFunc{e.mobileTokenMiddleware(), mobileRequestTimingMiddleware(), storeGuard},
+	})
+
+	r.GET("/ws/pglite", e.bridge.HandleWebSocket)
+	api := r.Group("/api")
+	api.POST("/mobile/pglite/init", e.handleInitPGlite)
+	e.registerCloudTenantProxy(api)
+	e.registerPrintingRoutes(api)
+	e.registerSyncRoutes(api)
+	e.registerCloneRoutes(api)
+	e.registerTelemetryRoutes(api)
+
+	e.mu.Lock()
+	if e.pool != nil {
+		e.pool.Close()
+	}
+	e.pool = pool
+	e.activeRouter = r
+	e.dbReady = true
+	e.mu.Unlock()
+
+	e.applyOutboxDDL(c.Request.Context(), pool)
+	e.restoreSavedDeviceConfig(c.Request.Context(), pool)
+	initStatus = "ok"
+
+	c.JSON(http.StatusOK, apiResponse{
+		Code:    http.StatusOK,
+		Message: "OK",
+		Data: gin.H{
+			"engine":   "pglite",
+			"db_ready": true,
+			"port":     e.Port(),
+		},
+	})
+}
+
+func (e *EngineInstance) registerCloudTenantProxy(api *gin.RouterGroup) {
+	if api == nil {
+		return
+	}
+	api.GET("/mobile/cloud/tenants/active", func(c *gin.Context) {
+		e.proxyCloudTenantGET(c, "/api/tenants/active")
+	})
+	api.GET("/mobile/cloud/tenants/:slug", func(c *gin.Context) {
+		slug := strings.TrimSpace(c.Param("slug"))
+		if slug == "" {
+			c.JSON(http.StatusBadRequest, apiResponse{Code: http.StatusBadRequest, Message: "slug is required", Data: nil})
+			return
+		}
+		e.proxyCloudTenantGET(c, "/api/tenants/"+url.PathEscape(slug))
+	})
+}
+
+func (e *EngineInstance) proxyCloudTenantGET(c *gin.Context, path string) {
+	cloudBase := strings.TrimRight(strings.TrimSpace(e.CloudURL()), "/")
+	if cloudBase == "" {
+		cloudBase = defaultCloudURL
+	}
+	targetURL := cloudBase + path
+	req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodGet, targetURL, nil)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiResponse{Code: http.StatusInternalServerError, Message: err.Error(), Data: nil})
+		return
+	}
+	// Match pos-client FetchCloudTenants: always send x-tenant-id: masterdb.
+	req.Header.Set("x-tenant-id", "masterdb")
+	req.Header.Set("Accept", "application/json")
+
+	httpClient := telemetry.WrapHTTPClient(&http.Client{Timeout: 15 * time.Second})
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, apiResponse{Code: http.StatusBadGateway, Message: fmt.Sprintf("cloud tenant lookup failed: %v", err), Data: nil})
+		return
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, apiResponse{Code: http.StatusBadGateway, Message: err.Error(), Data: nil})
+		return
+	}
+	contentType := resp.Header.Get("Content-Type")
+	if contentType == "" {
+		contentType = "application/json; charset=utf-8"
+	}
+	c.Data(resp.StatusCode, contentType, body)
+}
+
+func (e *EngineInstance) handleHealth(c *gin.Context) {
+	pool := e.pgPool()
+	dbReady := e.isDBReady() && pool != nil
+	counts := syncQueueCounts{}
+
+	if dbReady {
+		if err := pool.QueryRow(c.Request.Context(), `
+			SELECT
+				COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN status = 'failed'  THEN 1 ELSE 0 END), 0)
+			FROM sync_queue
+		`).Scan(&counts.Pending, &counts.Failed); err != nil {
+			dbReady = false
+		}
+	}
+
+	status := "ok"
+	if !dbReady {
+		status = "waiting_for_pglite"
+	}
+
+	c.JSON(http.StatusOK, apiResponse{
+		Code:    http.StatusOK,
+		Message: "OK",
+		Data: healthData{
+			Status:          status,
+			Engine:          "pglite",
+			DBReady:         dbReady,
+			PGliteConnected: e.bridge != nil && e.bridge.IsConnected(),
+			Port:            e.Port(),
+			SyncQueue:       counts,
+		},
+	})
+}
+
+// Stop gracefully shuts down this EngineInstance's HTTP server, closes its
+// pgxpool, and tears down the WebView PGlite wire bridge.
 func (e *EngineInstance) Stop() error {
 	if e == nil {
 		return nil
@@ -223,23 +578,29 @@ func (e *EngineInstance) Stop() error {
 	e.mu.Lock()
 	srv := e.httpServer
 	ln := e.listener
-	db := e.db
+	pool := e.pool
+	bridge := e.bridge
 	done := e.serveDone
 	cancel := e.cancel
+	otelShutdown := e.otelShutdown
 	e.running = false
+	e.dbReady = false
 	e.port = 0
 	e.httpServer = nil
 	e.listener = nil
-	e.db = nil
+	e.pool = nil
+	e.bridge = nil
 	e.cancel = nil
+	e.otelShutdown = nil
 	e.mu.Unlock()
 
 	if cancel != nil {
 		cancel()
 	}
 
-	var errs []error
+	e.stopSyncService()
 
+	var errs []error
 	if srv != nil {
 		ctx, shutdownCancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer shutdownCancel()
@@ -259,21 +620,24 @@ func (e *EngineInstance) Stop() error {
 		}
 	}
 
-	cleanupSyncWorker(e)
 	e.wg.Wait()
 
-	if db != nil {
-		if err := db.Close(); err != nil {
-			errs = append(errs, fmt.Errorf("mobile engine: close sqlite: %w", err))
-		}
+	if pool != nil {
+		pool.Close()
+	}
+	if bridge != nil {
+		bridge.Close()
 	}
 
 	cleanupCloneState(e)
-
+	if otelShutdown != nil {
+		otelCtx, otelCancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		_ = otelShutdown(otelCtx)
+		otelCancel()
+	}
 	return errors.Join(errs...)
 }
 
-// Port returns the bound loopback port for this instance, or 0 if stopped.
 func (e *EngineInstance) Port() int {
 	if e == nil {
 		return 0
@@ -286,7 +650,6 @@ func (e *EngineInstance) Port() int {
 	return e.port
 }
 
-// IsRunning reports whether this engine instance is actively serving.
 func (e *EngineInstance) IsRunning() bool {
 	if e == nil {
 		return false
@@ -296,7 +659,6 @@ func (e *EngineInstance) IsRunning() bool {
 	return e.running
 }
 
-// DBPath returns the SQLite database file path configured for this instance.
 func (e *EngineInstance) DBPath() string {
 	if e == nil {
 		return ""
@@ -306,7 +668,6 @@ func (e *EngineInstance) DBPath() string {
 	return e.dbPath
 }
 
-// CloudURL returns the upstream Cloud HTTP base URL configured for this instance.
 func (e *EngineInstance) CloudURL() string {
 	if e == nil {
 		return ""
@@ -316,7 +677,6 @@ func (e *EngineInstance) CloudURL() string {
 	return e.cloudURL
 }
 
-// GRPCAddr returns the upstream Cloud gRPC address configured for this instance.
 func (e *EngineInstance) GRPCAddr() string {
 	if e == nil {
 		return ""
@@ -326,22 +686,22 @@ func (e *EngineInstance) GRPCAddr() string {
 	return e.grpcAddr
 }
 
-func (e *EngineInstance) dbConn() *sql.DB {
+func (e *EngineInstance) pgPool() *pgxpool.Pool {
 	if e == nil {
 		return nil
 	}
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	return e.db
+	return e.pool
 }
 
-func (e *EngineInstance) ginRouter() *gin.Engine {
+func (e *EngineInstance) isDBReady() bool {
 	if e == nil {
-		return nil
+		return false
 	}
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	return e.router
+	return e.dbReady
 }
 
 func (e *EngineInstance) baseContext() context.Context {
@@ -355,13 +715,4 @@ func (e *EngineInstance) baseContext() context.Context {
 		return context.Background()
 	}
 	return ctx
-}
-
-func (e *EngineInstance) token() string {
-	if e == nil {
-		return ""
-	}
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	return e.localToken
 }

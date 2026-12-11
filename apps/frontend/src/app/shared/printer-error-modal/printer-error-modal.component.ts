@@ -1,7 +1,9 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
+import { AppCapabilitiesService } from '../../core/config/app-capabilities';
+import { NativePrinterService } from '../../core/services/native-printer.service';
 import { ReceiptPrinterService, PrinterModalState } from '../../core/services/receipt-printer.service';
 import { StoreService } from '../../core/services/store.service';
 
@@ -21,6 +23,14 @@ export class PrinterErrorModalComponent implements OnInit, OnDestroy {
     showPreview: false
   };
   private sub: Subscription | null = null;
+  private readonly capabilities = inject(AppCapabilitiesService);
+  private readonly nativePrinter = inject(NativePrinterService);
+  public readonly isMobileMode: boolean = this.capabilities.isMobile;
+  public readonly isPosMode: boolean = this.capabilities.isPos;
+
+  onConfigurePosPrinter(): void {
+    this.nativePrinter.openConfigModal();
+  }
 
   constructor(
     private printerService: ReceiptPrinterService,

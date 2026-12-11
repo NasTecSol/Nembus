@@ -117,4 +117,29 @@ describe('NativePrinterService', () => {
       { name: 'Star SM-L200', address: '66:77:88:99:AA:BB' },
     ]);
   });
+
+  it('persists LAN printer config and sends test receipt via /api/mobile/print/lan', async () => {
+    localStorage.removeItem('printer_settings');
+    const saved = service.saveConfig({
+      mode: 'lan',
+      ip: '192.168.18.52',
+      tcp_port: 9100,
+      paper_width_mm: 80,
+    });
+
+    expect(saved.ip).toBe('192.168.18.52');
+    expect(saved.printer_name).toBe('LAN 192.168.18.52:9100');
+    expect(service.isConfigured()).toBeTrue();
+
+    const promise = service.printTestReceipt();
+    const req = httpMock.expectOne('/api/mobile/print/lan');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body.host).toBe('192.168.18.52');
+    expect(req.request.body.port).toBe(9100);
+    expect(req.request.body.receipt.store_name).toBe('Nembus Mobile POS');
+    req.flush({ code: 200, message: 'OK' });
+
+    await promise;
+    localStorage.removeItem('printer_settings');
+  });
 });

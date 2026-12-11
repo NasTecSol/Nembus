@@ -5,6 +5,14 @@
 @import "./assets/styles/pos/index.css";
 @import "./assets/styles/bofc/index.css";
 
+/* Native mobile-app feel: disable double-tap zoom, pinch zoom text autoscaling, and rubber-band overscroll */
+html,
+body {
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
 :is(html.pos-theme, html.bofc-theme) .container {
   max-width: none !important;
   width: 100% !important;

@@ -303,6 +303,31 @@ func TestClassifySyncError(t *testing.T) {
 			want: ErrorClassPermanent,
 		},
 		{
+			name: "Store ownership violation on payload store_id is permanent",
+			err:  errors.New("server rejected: ownership violation on pos_transactions: payload store_id 133 does not match authorized store 1"),
+			want: ErrorClassPermanent,
+		},
+		{
+			name: "Event store_id mismatch is permanent",
+			err:  errors.New("server rejected: store_id mismatch: event store 133 does not match authenticated terminal store 1"),
+			want: ErrorClassPermanent,
+		},
+		{
+			name: "Terminal ownership violation is permanent",
+			err:  errors.New("server rejected: ownership violation on pos_transactions: payload pos_terminal_id 6 does not match authenticated terminal 1"),
+			want: ErrorClassPermanent,
+		},
+		{
+			name: "Parent store ownership violation on child item is permanent",
+			err:  errors.New("server rejected: ownership violation on restaurant_order_items: parent order 3fb845f7 belongs to store 133, not authorized store 1"),
+			want: ErrorClassPermanent,
+		},
+		{
+			name: "Terminal does not belong to store is permanent",
+			err:  errors.New("terminal 6 does not belong to store 133"),
+			want: ErrorClassPermanent,
+		},
+		{
 			name: "gRPC InvalidArgument is permanent",
 			err:  status.Error(codes.InvalidArgument, "tenant_slug is required"),
 			want: ErrorClassPermanent,
