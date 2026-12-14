@@ -312,7 +312,6 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   // Edit forms states
   public activePriceLists: any[] = [];
   public activeUoms: any[] = [];
-  public readonly defaultUomCodes = ['EA', 'KG', 'PCS', 'BOX', 'CTN', 'PK', 'DZ'];
   public newBarcodeValue = "";
   public newBarcodeType = "EAN13";
   public newBarcodeIsPrimary = false;
@@ -320,7 +319,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   
   public newPriceValue: number | null = null;
   public newPriceListId: number | null = null;
-  public newPriceUomCode = "EA";
+  public newPriceUomId: number | null = null;
   public newPriceMinQuantity = 1;
   public newPriceValidFrom = "";
   public newPriceValidTo = "";
@@ -857,6 +856,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     this.stockUpdateForm = this.createDefaultStockUpdateForm();
     this.stockUpdateErrorMessage = "";
     this.newBarcodeUomId = product.baseUomId ?? null;
+    this.newPriceUomId = product.baseUomId ? Number(product.baseUomId) : null;
     this.newConversionFromUomId = null;
     this.newConversionToUomId = product.baseUomId ?? null;
     this.newConversionFactor = null;
@@ -2130,6 +2130,11 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     this.http.get<any>(`${this.apiUrl}/api/uoms`).subscribe({
       next: (res) => {
         this.activeUoms = Array.isArray(res) ? res : (res?.data || []);
+        if (!this.newPriceUomId) {
+          const baseId = this.selectedProduct?.baseUomId ? Number(this.selectedProduct.baseUomId) : null;
+          const firstId = this.activeUoms[0]?.id ? Number(this.activeUoms[0].id) : null;
+          this.newPriceUomId = baseId ?? firstId;
+        }
       },
       error: (err) => console.error("Error fetching active UOMs:", err)
     });
@@ -2198,6 +2203,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     const payload = {
       price: String(this.editingPriceValue),
       price_list_id: priceItem.price_list_id,
+      uom_id: priceItem.uom_id ?? null,
       uom_code: priceItem.uom_code,
       min_quantity: priceItem.min_quantity != null ? String(priceItem.min_quantity) : "1",
       valid_from: priceItem.valid_from ? new Date(priceItem.valid_from).toISOString() : null,
@@ -2236,16 +2242,20 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   public addPrice(): void {
     if (!this.selectedProduct || this.newPriceValue === null || this.newPriceValue < 0 || !this.newPriceListId) return;
 
+    const uomId = this.newPriceUomId
+      ? Number(this.newPriceUomId)
+      : (this.selectedProduct.baseUomId ? Number(this.selectedProduct.baseUomId) : (this.activeUoms[0]?.id ? Number(this.activeUoms[0].id) : null));
     const payload = {
+      is_active: true,
+      metadata: {},
+      min_quantity: Number(this.newPriceMinQuantity ?? 1),
       price: Number(this.newPriceValue),
       price_list_id: Number(this.newPriceListId),
-      uom_code: this.newPriceUomCode,
-      min_quantity: Number(this.newPriceMinQuantity ?? 1),
-      valid_from: this.newPriceValidFrom ? new Date(this.newPriceValidFrom).toISOString() : null,
-      valid_to: this.newPriceValidTo ? new Date(this.newPriceValidTo).toISOString() : null,
-      is_active: true,
       product_id: this.selectedProduct.id,
-      product_variant_id: this.selectedVariantId
+      product_variant_id: this.selectedVariantId,
+      uom_id: uomId,
+      valid_from: this.newPriceValidFrom ? new Date(this.newPriceValidFrom).toISOString() : null,
+      valid_to: this.newPriceValidTo ? new Date(this.newPriceValidTo).toISOString() : null
     };
 
     this.http.post(`${this.apiUrl}/api/product-prices`, payload).subscribe({

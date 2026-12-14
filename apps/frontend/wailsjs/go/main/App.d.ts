@@ -19,6 +19,8 @@ export function CreateInitialOrganization(arg1:string,arg2:string):Promise<strin
 
 export function CreateInitialTenant(arg1:string,arg2:string):Promise<string>;
 
+export function DiscardQuarantinedSyncItems(arg1:Array<number>):Promise<number>;
+
 export function FetchCloudTenants(arg1:string):Promise<any>;
 
 export function GeideaCancel():Promise<void>;
@@ -64,3 +66,5 @@ export function StartDatabase(arg1:string,arg2:string,arg3:string,arg4:number):P
 export function StartGeideaPayment(arg1:number,arg2:number,arg3:string):Promise<string>;
 
 export function StartSyncService(arg1:string):Promise<void>;
+
+export function SwitchDeviceStore(arg1:string):Promise<string>;
