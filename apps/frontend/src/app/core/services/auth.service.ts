@@ -1,11 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { AppCapabilitiesService } from '../config/app-capabilities';
+import { CurrencyService } from './currency.service';
+import { environment } from '../../../environments/environment';
 
 @Injectable({
   providedIn: 'root',
 })
 export class AuthService {
   private readonly capabilities = inject(AppCapabilitiesService);
+  private readonly currencyService = inject(CurrencyService);
   private readonly mockEmail = 'test@gmail.com';
   private readonly mockPassword = '123456';
 
@@ -43,6 +46,42 @@ export class AuthService {
     if (orgId !== undefined && orgId !== null) {
       localStorage.setItem('organization_id', String(orgId));
     }
+    if (this.capabilities.isPos) {
+      this.syncCurrencyAfterLogin(token, decodedToken, orgId);
+    }
+  }
+
+  syncCurrencyAfterLogin(token: string, decodedToken: any, orgId?: unknown): void {
+    const resolvedOrgId = orgId ?? decodedToken?.organization_id ?? decodedToken?.organizationId ?? decodedToken?.org_id ?? decodedToken?.orgId;
+    const tokenCurrency = decodedToken?.currency_code ?? decodedToken?.currencyCode;
+    if (typeof tokenCurrency === 'string' && tokenCurrency.trim() !== '') {
+      this.currencyService.setCurrency(tokenCurrency);
+    }
+
+    const numericOrgId = Number(resolvedOrgId);
+    if (!Number.isInteger(numericOrgId) || numericOrgId <= 0 || typeof fetch !== 'function') {
+      return;
+    }
+
+    const tenantId = localStorage.getItem('tenantId') || localStorage.getItem('last_cloned_tenant') || '';
+    const headers: Record<string, string> = {
+      'Authorization': `Bearer ${token}`,
+    };
+    if (tenantId) {
+      headers['x-tenant-id'] = tenantId;
+    }
+
+    void fetch(`${environment.baseUrl}/api/organizations/${numericOrgId}`, { headers })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        const code = body?.data?.currency_code ?? body?.currency_code;
+        if (typeof code === 'string' && code.trim() !== '') {
+          this.currencyService.setCurrency(code);
+        }
+      })
+      .catch(() => {
+        // Non-blocking: keep existing persisted/default currency if offline or request fails.
+      });
   }
 
   /**
@@ -75,8 +114,8 @@ export class AuthService {
       localStorage.removeItem('store_data');
       localStorage.removeItem('terminal_id');
       localStorage.removeItem('terminal_name');
+      this.currencyService.clearCurrency();
     }
-    localStorage.removeItem('currency_code');
 
     // Permissions & navigation
     sessionStorage.removeItem('UI-navigations');

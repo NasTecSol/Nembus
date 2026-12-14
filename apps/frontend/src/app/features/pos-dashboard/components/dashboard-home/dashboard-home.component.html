@@ -299,11 +299,11 @@
                 </div>
                 <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
                   <p class="text-xs font-semibold uppercase tracking-wide text-emerald-600">{{ 'POS.DASHBOARD_HOME.OPENING_BALANCE' | translate }}</p>
-                  <p class="mt-1 text-base font-bold text-emerald-700">SAR {{ (openingBalance || 0) | number:'1.2-2' }}</p>
+                  <p class="mt-1 text-base font-bold text-emerald-700">{{ currencyService.currency() }} {{ (openingBalance || 0) | number:'1.2-2' }}</p>
                 </div>
                 <div class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3">
                   <p class="text-xs font-semibold uppercase tracking-wide text-sky-600">{{ 'POS.DASHBOARD_HOME.CURRENT_CASH' | translate }}</p>
-                  <p class="mt-1 text-base font-bold text-sky-700">SAR {{ (currentCash || 0) | number:'1.2-2' }}</p>
+                  <p class="mt-1 text-base font-bold text-sky-700">{{ currencyService.currency() }} {{ (currentCash || 0) | number:'1.2-2' }}</p>
                 </div>
               </div>
 
@@ -426,7 +426,7 @@
                         </span>
                       </td>
                       <td class="py-3 px-2 text-sm text-gray-600 font-semibold">{{ tx.customer }}</td>
-                      <td class="py-3 px-2 text-end text-sm font-bold text-gray-800">SAR {{ tx.amount.toFixed(2) }}</td>
+                      <td class="py-3 px-2 text-end text-sm font-bold text-gray-800">{{ currencyService.currency() }} {{ tx.amount.toFixed(2) }}</td>
                       <td class="py-3 px-2 text-center">
                         <span [class]="getStatusClass(tx.status) + ' rounded-full px-2.5 py-1 text-xs font-semibold'">
                           {{ getStatusLabel(tx.status) }}
@@ -469,7 +469,7 @@
                     <img [src]="item.image" [alt]="item.name" class="w-12 h-12 rounded-xl object-cover bg-gray-100" />
                     <div>
                       <p class="text-sm font-semibold text-gray-800">{{ item.name }}</p>
-                      <p class="text-xs text-gray-500">SAR {{ item.price.toFixed(2) }}</p>
+                      <p class="text-xs text-gray-500">{{ currencyService.currency() }} {{ item.price.toFixed(2) }}</p>
                     </div>
                   </div>
                   <div class="text-end">

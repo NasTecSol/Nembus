@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
@@ -15,6 +15,7 @@ import { ClearCart } from '../../../core/store/cart/cart.actions';
 import { CartUIService } from '../../../core/services/cart-ui.service';
 import { formatLocalTime, calculateDuration } from '../../../core/utils/date-time.utils';
 import { ReceiptPrinterService } from '../../../core/services/receipt-printer.service';
+import { CurrencyService } from '../../../core/services/currency.service';
 
 @Component({
   selector: 'app-active-sessions',
@@ -104,7 +105,7 @@ import { ReceiptPrinterService } from '../../../core/services/receipt-printer.se
                 </div>
                 <div>
                   <p class="text-slate-400 text-xs mb-1">{{ 'POS.ACTIVE_SESSION.DRAWER_AMOUNT' | translate }}</p>
-                  <p class="text-base font-semibold text-emerald-400">SAR {{ drawerAmount | number:'1.2-2' }}</p>
+                  <p class="text-base font-semibold text-emerald-400">{{ currencyService.currency() }} {{ drawerAmount | number:'1.2-2' }}</p>
                 </div>
                 <div>
                   <p class="text-slate-400 text-xs mb-1">{{ 'POS.ACTIVE_SESSION.TOTAL_ORDERS' | translate }}</p>
@@ -162,7 +163,7 @@ import { ReceiptPrinterService } from '../../../core/services/receipt-printer.se
                     </span>
                   </div>
                   <span class="text-2xl font-bold text-emerald-700">
-                    SAR {{ expectedDrawerBalance | number:'1.2-2' }}
+                    {{ currencyService.currency() }} {{ expectedDrawerBalance | number:'1.2-2' }}
                   </span>
                 </div>
               </div>
@@ -296,6 +297,7 @@ import { ReceiptPrinterService } from '../../../core/services/receipt-printer.se
   `]
 })
 export class ActiveSessionsComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   public session: CashierSession | null = null;
   public hasActiveSession = false;
   public isLoading = true;

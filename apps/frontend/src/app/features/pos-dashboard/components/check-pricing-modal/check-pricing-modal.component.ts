@@ -1,8 +1,9 @@
-import { Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Product, ProductService } from '../../../../core/services/product.service';
+import { CurrencyService } from '../../../../core/services/currency.service';
 
 @Component({
   selector: 'app-check-pricing-modal',
@@ -11,6 +12,7 @@ import { Product, ProductService } from '../../../../core/services/product.servi
   templateUrl: './check-pricing-modal.component.html',
 })
 export class CheckPricingModalComponent implements OnInit, OnChanges {
+  public readonly currencyService = inject(CurrencyService);
   @Input() isVisible: boolean = false;
   @Output() closed = new EventEmitter<void>();
 
