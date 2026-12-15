@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -10,7 +12,22 @@ import (
 	"github.com/NasTecSol/nembus-core/utils" // Assuming your NewResponse is here
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+func parseDefaultTaxCategoryID(raw json.RawMessage) (pgtype.Int4, bool, error) {
+	if len(raw) == 0 {
+		return pgtype.Int4{}, false, nil
+	}
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return pgtype.Int4{}, true, nil
+	}
+	var id int32
+	if err := json.Unmarshal(raw, &id); err != nil || id <= 0 {
+		return pgtype.Int4{}, true, strconv.ErrSyntax
+	}
+	return pgtype.Int4{Int32: id, Valid: true}, true, nil
+}
 
 // OrganizationHandler holds the use case
 type OrganizationHandler struct {
@@ -65,6 +82,15 @@ func (h *OrganizationHandler) CreateOrganization(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid request: "+err.Error(), nil))
 		return
 	}
+	defaultTaxCategoryID, _, err := parseDefaultTaxCategoryID(req.DefaultTaxCategoryID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid default_tax_category_id", nil))
+		return
+	}
+	var defaultTaxCategoryIDPtr *int32
+	if defaultTaxCategoryID.Valid {
+		defaultTaxCategoryIDPtr = &defaultTaxCategoryID.Int32
+	}
 
 	// Call UseCase
 	resp := h.useCase.CreateOrganization(
@@ -76,6 +102,7 @@ func (h *OrganizationHandler) CreateOrganization(c *gin.Context) {
 		req.CurrencyCode,
 		req.FiscalYearVariant,
 		req.IsActive,
+		defaultTaxCategoryIDPtr,
 	)
 
 	// Respond with the standard response
@@ -239,6 +266,11 @@ func (h *OrganizationHandler) UpdateOrganization(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid request: "+err.Error(), nil))
 		return
 	}
+	defaultTaxCategoryID, setDefaultTaxCategoryID, err := parseDefaultTaxCategoryID(req.DefaultTaxCategoryID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid default_tax_category_id", nil))
+		return
+	}
 
 	// Call UseCase
 	// Call UseCase
@@ -252,6 +284,8 @@ func (h *OrganizationHandler) UpdateOrganization(c *gin.Context) {
 		req.FiscalYearVariant,
 		req.IsActive,
 		req.Metadata,
+		defaultTaxCategoryID,
+		setDefaultTaxCategoryID,
 	)
 
 	// Respond with the standard response
