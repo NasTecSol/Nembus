@@ -2,6 +2,7 @@ package printing
 
 import (
 	"bytes"
+	"runtime"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -91,8 +92,10 @@ func TestBuildReceipt_ArabicRasterAndRunePadding(t *testing.T) {
 	if len(out) == 0 {
 		t.Fatal("expected non-empty receipt")
 	}
-	// On Windows, Arabic lines should emit ESC/POS GS v 0 raster graphics (1D 76 30 00)
-	if !bytes.Contains(out, []byte{GS, 'v', '0', 0}) {
-		t.Errorf("expected GS v 0 raster command for Arabic text")
+	if runtime.GOOS == "windows" {
+		// On Windows, Arabic lines should emit ESC/POS GS v 0 raster graphics (1D 76 30 00)
+		if !bytes.Contains(out, []byte{GS, 'v', '0', 0}) {
+			t.Errorf("expected GS v 0 raster command for Arabic text")
+		}
 	}
 }
