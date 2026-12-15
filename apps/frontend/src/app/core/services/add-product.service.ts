@@ -12,6 +12,7 @@ export class AddProductService {
   private productPayload: any = {
     allow_decimal_quantity: true,
     barcode: null,
+    barcode_type: 'EAN13',
     base_uom_id: null,
     brand_id: null,
     category_id: null,
@@ -38,6 +39,7 @@ export class AddProductService {
   private productVariants$ = new BehaviorSubject<any[]>([]);
   private hasVariants$ = new BehaviorSubject<boolean>(true);
   private trackInventory$ = new BehaviorSubject<boolean>(true);
+  private currencyCode$ = new BehaviorSubject<string>('SAR');
 
   constructor(private http: HttpClient) {}
 
@@ -70,15 +72,26 @@ export class AddProductService {
   getTrackInventory() {
     return this.trackInventory$.getValue();
   }
+  setCurrencyCode(code: string) {
+    if (code) this.currencyCode$.next(code);
+  }
+  getCurrencyCode() {
+    return this.currencyCode$.getValue();
+  }
+  getCurrencyCode$() {
+    return this.currencyCode$.asObservable();
+  }
 
   submitProduct() {
-    return this.http.post(`${this.apiUrl}/api/pos/products`, this.productPayload);
+    const payload = { ...this.productPayload };
+    delete payload.has_variants;
+    delete payload.barcode_type;
+    return this.http.post(`${this.apiUrl}/api/pos/products`, payload);
   }
 
   /** Save the API response — emits to all subscribers */
   setCreatedProduct(product: any) {
     this.createdProduct$.next(product);
-    console.log('CREATED PRODUCT SAVED:', product);
   }
 
   /** Observable — subscribe to react to changes */

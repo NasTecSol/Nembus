@@ -40,16 +40,23 @@ export class TaxInfoComponent implements OnInit {
       this.toasty.error('Please select an organization before submitting.');
       return;
     }
-    if (!payload?.name?.trim() || !payload?.sku?.trim()) {
-      this.toasty.error('Please enter a product name before submitting.');
+    if (!payload?.tax_category_id && !payload?.is_tax_exempt) {
+      this.toasty.error('Please select a tax category before submitting.');
       return;
     }
+
+    const existing = this.addProductService.getCreatedProduct();
+    if (existing?.id) {
+      this.stepComplete.emit();
+      return;
+    }
+
     this.addProductService.submitProduct().subscribe({
       next: (res: any) => {
-        console.log('Product created successfully:', res);
-        this.addProductService.setCreatedProduct(res.data);
+        this.addProductService.setCreatedProduct(res?.data || res);
         this.addProductService.clearCreatedProductVariants();
         this.stepComplete.emit();
+
         const productId = Number(this.addProductService.getCreatedProduct()?.id || 0);
         const hasVariants = !!this.addProductService.getPayload()?.has_variants;
         if (!productId) {
@@ -74,7 +81,7 @@ export class TaxInfoComponent implements OnInit {
     }
     const payload = {
       barcode,
-      barcode_type: 'EAN13',
+      barcode_type: (this.addProductService.getPayload().barcode_type || 'EAN13'),
       is_primary: true,
       metadata: {},
       product_id: productId,
