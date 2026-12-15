@@ -143,7 +143,7 @@ func (h *CustomerHandler) CreateCustomer(c *gin.Context) {
 		}
 		if _, err := tx.Exec(c.Request.Context(), `
 			INSERT INTO sync_queue (entity_type, entity_id, action, payload, status, priority)
-			SELECT 'customers', $1, 'INSERT', row_to_json(customers)::jsonb, 'pending', 10
+			SELECT 'customers', customers.id::text, 'INSERT', row_to_json(customers)::jsonb, 'pending', 10
 			FROM customers WHERE id = $1::uuid`, customer.ID.String()); err != nil {
 			c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "customer sync queue failed: "+err.Error(), nil))
 			return

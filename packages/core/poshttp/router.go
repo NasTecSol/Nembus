@@ -206,6 +206,9 @@ func NewEngine(tenantManager *manager.Manager, masterRepo *repository.Queries, c
 		router.RegisterTaxCategoryRoutes(api, taxCategoriesHandler)
 		uomHandler := handler.NewUOMHandler(uomUC)
 		router.RegisterUOMRoutes(api, uomHandler)
+		uomPackagingTemplateUC := usecase.NewUomPackagingTemplateUseCase()
+		uomPackagingTemplateHandler := handler.NewUomPackagingTemplateHandler(uomPackagingTemplateUC)
+		router.RegisterUomPackagingTemplateRoutes(api, uomPackagingTemplateHandler)
 		restaurantHandler := handler.NewRestaurantHandler(restaurantUC)
 		router.RegisterRestaurantRoutes(api, restaurantHandler)
 		customerHandler := handler.NewCustomerHandler(customerUC)
@@ -240,6 +243,8 @@ func NewEngine(tenantManager *manager.Manager, masterRepo *repository.Queries, c
 		router.RegisterInventoryStockRoutes(api, inventoryStockHandler)
 		productVariantHandler := handler.NewProductVariantHandler(productVariantUC)
 		router.RegisterProductVariantRoutes(api, productVariantHandler)
+		productVariantAxesHandler := handler.NewProductVariantAxesHandler(usecase.NewProductVariantAxesUseCase())
+		router.RegisterProductVariantAxesRoutes(api, productVariantAxesHandler)
 
 		promotionHandler := handler.NewPromotionHandler(promotionUC)
 		router.RegisterPromotionRoutes(api, promotionHandler)

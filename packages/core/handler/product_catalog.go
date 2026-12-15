@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/NasTecSol/nembus-core/middleware"
 	"github.com/NasTecSol/nembus-core/repository"
@@ -10,11 +12,152 @@ import (
 	"github.com/NasTecSol/nembus-core/utils"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // ProductCatalogHandler handles admin product catalog requests.
 type ProductCatalogHandler struct {
 	useCase *usecase.ProductCatalogUseCase
+}
+
+// GetProductCatalogPage returns a lightweight, filtered product page.
+// @Summary      Get paginated product catalog
+// @Description  Returns a lightweight product page with optional filters and selected fields. Variants and their attribute maps are not embedded.
+// @Tags         products
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        x-tenant-id    header  string  true   "Tenant identifier"
+// @Param        Authorization  header  string  true   "Bearer token"
+// @Param        limit          query   int     false  "Page size (default 50, max 100)"
+// @Param        offset         query   int     false  "Page offset (default 0)"
+// @Param        q              query   string  false  "Name or SKU contains"
+// @Param        barcode        query   string  false  "Barcode prefix"
+// @Param        category_id    query   int     false  "Exact category ID"
+// @Param        brand_id       query   int     false  "Exact brand ID"
+// @Param        is_active      query   bool    false  "Filter by active state"
+// @Param        has_variants   query   bool    false  "Filter for products with active variants"
+// @Param        sellable       query   bool    false  "Filter by sellable state"
+// @Param        fields         query   string  false  "Comma-separated fields: sku, category, brand, base_uom, pack_levels, variant_count, barcode_count, stock, status, updated_at"
+// @Success      200  {object}  usecase.ProductCatalogPage
+// @Failure      400  {object}  repository.Response
+// @Failure      401  {object}  repository.Response
+// @Failure      500  {object}  repository.Response
+// @Router       /api/products/catalog/page [get]
+func (h *ProductCatalogHandler) GetProductCatalogPage(c *gin.Context) {
+	orgID, hasOrg := middleware.GetOrganizationIDFromContext(c)
+	if queryOrg := c.Query("organization_id"); queryOrg != "" {
+		parsed, err := strconv.ParseInt(queryOrg, 10, 32)
+		if err != nil || parsed <= 0 {
+			c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid organization_id", nil))
+			return
+		}
+		if hasOrg && orgID != int32(parsed) {
+			c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "organization_id does not match the authenticated organization", nil))
+			return
+		}
+		orgID, hasOrg = int32(parsed), true
+	}
+	if !hasOrg || orgID <= 0 {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "organization_id is required", nil))
+		return
+	}
+	limit, err := strconv.ParseInt(c.DefaultQuery("limit", "50"), 10, 32)
+	if err != nil || limit < 1 || limit > 100 {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "limit must be between 1 and 100", nil))
+		return
+	}
+	offset, err := strconv.ParseInt(c.DefaultQuery("offset", "0"), 10, 32)
+	if err != nil || offset < 0 {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "offset must be non-negative", nil))
+		return
+	}
+
+	fields, err := parseProductCatalogPageFields(c.Query("fields"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, err.Error(), nil))
+		return
+	}
+	params := repository.GetProductCatalogPageParams{
+		OrganizationID: orgID,
+		PageLimit:      int32(limit),
+		PageOffset:     int32(offset),
+	}
+	if value := strings.TrimSpace(c.Query("q")); value != "" {
+		params.Q = pgtype.Text{String: value, Valid: true}
+	}
+	if value := strings.TrimSpace(c.Query("barcode")); value != "" {
+		params.BarcodePrefix = pgtype.Text{String: value, Valid: true}
+	}
+	for _, filter := range []struct {
+		name string
+		dest *pgtype.Int4
+	}{
+		{name: "category_id", dest: &params.CategoryID},
+		{name: "brand_id", dest: &params.BrandID},
+	} {
+		if value := c.Query(filter.name); value != "" {
+			parsed, err := strconv.ParseInt(value, 10, 32)
+			if err != nil || parsed <= 0 {
+				c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid "+filter.name, nil))
+				return
+			}
+			*filter.dest = pgtype.Int4{Int32: int32(parsed), Valid: true}
+		}
+	}
+	for _, filter := range []struct {
+		name string
+		dest *pgtype.Bool
+	}{
+		{name: "is_active", dest: &params.IsActive},
+		{name: "has_variants", dest: &params.HasVariants},
+		{name: "sellable", dest: &params.Sellable},
+	} {
+		if value := c.Query(filter.name); value != "" {
+			parsed, err := strconv.ParseBool(value)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid "+filter.name, nil))
+				return
+			}
+			*filter.dest = pgtype.Bool{Bool: parsed, Valid: true}
+		}
+	}
+	repo := h.getRepositoryFromContext(c)
+	if repo == nil {
+		return
+	}
+	uc := usecase.NewProductCatalogUseCase()
+	uc.SetRepository(repo)
+	resp := uc.GetPage(c.Request.Context(), params, fields)
+	if resp.StatusCode >= http.StatusBadRequest {
+		c.JSON(resp.StatusCode, resp)
+		return
+	}
+	c.JSON(http.StatusOK, resp.Data)
+}
+
+func parseProductCatalogPageFields(raw string) ([]string, error) {
+	allowed := []string{"sku", "category", "brand", "base_uom", "pack_levels", "variant_count", "barcode_count", "stock", "status", "updated_at"}
+	valid := make(map[string]struct{}, len(allowed))
+	for _, name := range allowed {
+		valid[name] = struct{}{}
+	}
+	if strings.TrimSpace(raw) == "" {
+		return allowed, nil
+	}
+	fields := make([]string, 0, len(allowed))
+	seen := make(map[string]struct{})
+	for _, field := range strings.Split(raw, ",") {
+		field = strings.TrimSpace(strings.ToLower(field))
+		if _, ok := valid[field]; !ok {
+			return nil, fmt.Errorf("unsupported field: %s", field)
+		}
+		if _, ok := seen[field]; !ok {
+			seen[field] = struct{}{}
+			fields = append(fields, field)
+		}
+	}
+	return fields, nil
 }
 
 // NewProductCatalogHandler creates a new ProductCatalogHandler.
@@ -363,5 +506,3 @@ func (h *ProductCatalogHandler) GetMasterProductCatalogByID(c *gin.Context) {
 	)
 	c.JSON(resp.StatusCode, resp)
 }
-
-
