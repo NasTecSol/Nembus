@@ -8,6 +8,7 @@ import { TranslateModule } from "@ngx-translate/core";
 import { HttpClient } from "@angular/common/http";
 import { environment } from "../../../../../environments/environment";
 import { ToastrService } from "ngx-toastr";
+import { PriceCheckQrModalComponent } from "../price-check-qr-modal/price-check-qr-modal.component";
 
 interface Store {
   id: number;
@@ -81,11 +82,12 @@ interface Cashier {
 
 @Component({
   selector: "app-storeslist",
-  imports: [CommonModule, FormsModule, TranslateModule, AccordionComponent],
+  imports: [CommonModule, FormsModule, TranslateModule, AccordionComponent, PriceCheckQrModalComponent],
   templateUrl: "./storeslist.component.html",
 })
 export class StoreslistComponent implements OnInit {
   private apiUrl = environment.baseUrl;
+  isPriceCheckQrModalOpen = false;
 
   constructor(
     private router: Router,

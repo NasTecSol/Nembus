@@ -8,6 +8,15 @@
         <span translate>STORES_LOCATIONS.STORES_LOCATION</span>
       </h2>
       <div class="flex items-center gap-2">
+        <button
+          *ngIf="selectedStore"
+          (click)="isPriceCheckQrModalOpen = true"
+          class="flex w-full min-h-12 items-center justify-center gap-2 rounded-lg border border-teal-600 px-4 text-teal-700 hover:bg-teal-50 transition-all md:w-auto text-base font-medium"
+          role="button"
+        >
+          <i class="fas fa-qrcode"></i>
+          <span>Price Check QR</span>
+        </button>
         <button (click)="configureStore()" class="flex w-full min-h-12 items-center justify-center gap-2 rounded-lg border border-selectedobj px-4 text-selectedobj hover:bg-[#009689]/10 transition-all md:w-auto text-lg font-medium" role="button">
           <i class="fas fa-cog"></i>
           <span>Configure Store</span>
@@ -514,4 +523,10 @@
       </div>
     </div>
   </div>
+  <app-price-check-qr-modal
+    [isOpen]="isPriceCheckQrModalOpen"
+    [storeId]="selectedStore?.id ?? null"
+    [storeName]="selectedStore?.name ?? ''"
+    (closed)="isPriceCheckQrModalOpen = false"
+  ></app-price-check-qr-modal>
 </section>

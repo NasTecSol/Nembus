@@ -792,12 +792,29 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       })();
       const storeName = decoded?.org_name_en || decoded?.organization_name || '';
       const currency = localStorage.getItem('currency_code') || decoded?.currency_code || 'SAR';
-      const qrDataUrl = await this.orderQrService.generateOrderQr(cartSnapshot, {
-        paymentMethod: paymentMethod,
-        currency: currency,
-        storeName: storeName
-      });
-      this.customerDisplayService.broadcastOrderCompleted(cartSnapshot, qrDataUrl);
+      const storeId = Number(localStorage.getItem('store_id') || decoded?.store_id || 0) || 0;
+      const isRestaurantOrder = Boolean(
+        cartSnapshot?.orderType ||
+        cartSnapshot?.tableName ||
+        (localStorage.getItem('business_type') || '').toLowerCase().includes('restaurant') ||
+        (localStorage.getItem('business_type') || '').toLowerCase().includes('cafe')
+      );
+      if (isRestaurantOrder) {
+        const qrResult = await this.orderQrService.generateOrderTrackingQr(cartSnapshot, {
+          paymentMethod: paymentMethod,
+          currency: currency,
+          storeName: storeName,
+          storeId: storeId
+        });
+        this.customerDisplayService.broadcastOrderCompleted(cartSnapshot, qrResult.dataUrl, qrResult.mode);
+      } else {
+        const qrDataUrl = await this.orderQrService.generateOrderQr(cartSnapshot, {
+          paymentMethod: paymentMethod,
+          currency: currency,
+          storeName: storeName
+        });
+        this.customerDisplayService.broadcastOrderCompleted(cartSnapshot, qrDataUrl, 'receipt');
+      }
 
       // Clear cart state
       this.store.dispatch(new ClearCart());
