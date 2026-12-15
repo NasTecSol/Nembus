@@ -7,23 +7,102 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		097FC4FA534D50A963EC368E /* OrderTrackerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76CA5A206D0DC2C6F1645701 /* OrderTrackerView.swift */; };
+		0F5AB6A72EA16A8946C48D21 /* TimerSoundService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D977D2B5A6B83353C548287F /* TimerSoundService.swift */; };
+		1DB2B9D8C8E9E2D01CEC6D60 /* complete.caf in Resources */ = {isa = PBXBuildFile; fileRef = 1D505043A7B41EA64352F24D /* complete.caf */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
+		337F4C9590CF249D4D3108BD /* NembusOrderAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01E08096BA9C8A2770B48D69 /* NembusOrderAttributes.swift */; };
+		38D34FA573B26C841680B9DC /* TimerSoundService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D977D2B5A6B83353C548287F /* TimerSoundService.swift */; };
+		3925CD52B840F1B89AEFB246 /* ClipRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2334919BB2A3DD7B37B84D56 /* ClipRootView.swift */; };
+		39AB0EAA43A7BD18C7EB49BD /* complete.caf in Resources */ = {isa = PBXBuildFile; fileRef = 1D505043A7B41EA64352F24D /* complete.caf */; };
+		46DCCD9A9E3BF3FD965B6556 /* PriceCheckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1F4F531C4FD456EF11F670 /* PriceCheckView.swift */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		552BB2B5216C1F04B4E221FE /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 96BEF5FB8399ACEA46FD6DAB /* Foundation.framework */; };
+		662CDC7ED5ECC19174DB37E6 /* OrderTrackerViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A182F3FCD9864B1D45AAE3A /* OrderTrackerViewModel.swift */; };
+		6745067A3A66040A70F634FE /* NembusClip.app in Embed App Clips */ = {isa = PBXBuildFile; fileRef = 3B93E3446CE745FB03D4D723 /* NembusClip.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		80C0CFD197D19A593CEBE1A2 /* NembusWidgetLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D05B8C5FC6997680343E537 /* NembusWidgetLiveActivity.swift */; };
+		83D41EF9CD8BA9CBCF9802A3 /* ClipRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 608A1AA1B6868F2F1E0E3BA1 /* ClipRoute.swift */; };
+		84255F99C29A32F1EE29BF16 /* OrderTrackerViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A182F3FCD9864B1D45AAE3A /* OrderTrackerViewModel.swift */; };
+		850B770694F687D7E34988AA /* PriceCheckViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4294FD5D900CB879F56FEE9 /* PriceCheckViewModel.swift */; };
+		869FE1542C8E3F6B57887B86 /* NembusClipApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8D6294108E4E8B1437AD6DE /* NembusClipApp.swift */; };
+		90D6BB3B5FE47C63ADEAA2BE /* PriceCheckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1F4F531C4FD456EF11F670 /* PriceCheckView.swift */; };
+		9984B9A0B563755B70CCE132 /* NembusOrderAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01E08096BA9C8A2770B48D69 /* NembusOrderAttributes.swift */; };
+		9D74A8D09ADEABE35ABDB6AE /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 96BEF5FB8399ACEA46FD6DAB /* Foundation.framework */; };
+		9EF423F53FEB7F61E9AA18F3 /* ClipRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 608A1AA1B6868F2F1E0E3BA1 /* ClipRoute.swift */; };
 		A084ECDBA7D38E1E42DFC39D /* Pods_App.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */; };
 		AA1000012026120500000001 /* NembusViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000022026120500000001 /* NembusViewController.swift */; };
-		AA1000102026120500000001 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000112026120500000001 /* SceneDelegate.swift */; };
 		AA1000032026120500000001 /* NembusEnginePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000042026120500000001 /* NembusEnginePlugin.swift */; };
 		AA1000052026120500000001 /* NembusHardwarePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000062026120500000001 /* NembusHardwarePlugin.swift */; };
 		AA1000072026120500000001 /* NembusMobileEngine.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA1000082026120500000001 /* NembusMobileEngine.xcframework */; };
+		AA1000102026120500000001 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000112026120500000001 /* SceneDelegate.swift */; };
+		AC69DCDB93A0ABE8ABD4BBA4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 602AE3507C44C219105507A1 /* Assets.xcassets */; };
+		AE6AC66B1D24D9C3E9D2B782 /* ClipRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2334919BB2A3DD7B37B84D56 /* ClipRootView.swift */; };
+		C35C70093DB3BAF3D4599598 /* OrderTrackerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76CA5A206D0DC2C6F1645701 /* OrderTrackerView.swift */; };
+		C483741DB71B0F744C41830C /* BarcodeScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8D728506AB1954EBEF08C50 /* BarcodeScannerView.swift */; };
+		C9F337E22D8CA7C88183A873 /* NembusWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09A9C558F2B3C4BC095D9414 /* NembusWidgetBundle.swift */; };
+		D338D90F71A25093D688C729 /* NembusOrderAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01E08096BA9C8A2770B48D69 /* NembusOrderAttributes.swift */; };
+		D4B29D3E670261C0E8929AFE /* PriceCheckViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4294FD5D900CB879F56FEE9 /* PriceCheckViewModel.swift */; };
+		E4C26485D8CE8C3EE8DF8A66 /* BarcodeScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8D728506AB1954EBEF08C50 /* BarcodeScannerView.swift */; };
+		EAFF2D6C56D5D7EBC507B8B6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 83EFD6B12D3A0AEEDAB4DBE0 /* Assets.xcassets */; };
+		F38223DA9DD10664FE8530F1 /* NembusWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A979C758446DC8EAC88A68CA /* NembusWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		817403C290F98992C656E44D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 974736436A711FE2622B337E;
+			remoteInfo = NembusClip;
+		};
+		F30FBD8DEC330C7C97620334 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 18CE63BA7273111CFC0DE2C7;
+			remoteInfo = NembusWidgetExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		69E726F06C3E34C0E737A9F6 /* Embed App Clips */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/AppClips";
+			dstSubfolderSpec = 16;
+			files = (
+				6745067A3A66040A70F634FE /* NembusClip.app in Embed App Clips */,
+			);
+			name = "Embed App Clips";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CCF77B39F2FEA1B13FE8181F /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				F38223DA9DD10664FE8530F1 /* NembusWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		01E08096BA9C8A2770B48D69 /* NembusOrderAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NembusOrderAttributes.swift; sourceTree = "<group>"; };
+		09A9C558F2B3C4BC095D9414 /* NembusWidgetBundle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NembusWidgetBundle.swift; sourceTree = "<group>"; };
+		0D1790F93D7B2DDC431B9863 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		1601EC2165ADC770119BB935 /* NembusWidgetExtension.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = NembusWidgetExtension.entitlements; sourceTree = "<group>"; };
+		1D505043A7B41EA64352F24D /* complete.caf */ = {isa = PBXFileReference; includeInIndex = 1; path = complete.caf; sourceTree = "<group>"; };
+		2334919BB2A3DD7B37B84D56 /* ClipRootView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ClipRootView.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
+		3B93E3446CE745FB03D4D723 /* NembusClip.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NembusClip.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -32,17 +111,41 @@
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
+		5A182F3FCD9864B1D45AAE3A /* OrderTrackerViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OrderTrackerViewModel.swift; sourceTree = "<group>"; };
+		602AE3507C44C219105507A1 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		608A1AA1B6868F2F1E0E3BA1 /* ClipRoute.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ClipRoute.swift; sourceTree = "<group>"; };
+		69E0A28B66FEB469D8AE25F1 /* NembusClip.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = NembusClip.entitlements; sourceTree = "<group>"; };
+		76CA5A206D0DC2C6F1645701 /* OrderTrackerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OrderTrackerView.swift; sourceTree = "<group>"; };
+		7D05B8C5FC6997680343E537 /* NembusWidgetLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NembusWidgetLiveActivity.swift; sourceTree = "<group>"; };
+		83EFD6B12D3A0AEEDAB4DBE0 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		96BEF5FB8399ACEA46FD6DAB /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		A979C758446DC8EAC88A68CA /* NembusWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NembusWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA1000022026120500000001 /* NembusViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NembusViewController.swift; sourceTree = "<group>"; };
-		AA1000112026120500000001 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		AA1000042026120500000001 /* NembusEnginePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NembusEnginePlugin.swift; sourceTree = "<group>"; };
 		AA1000062026120500000001 /* NembusHardwarePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NembusHardwarePlugin.swift; sourceTree = "<group>"; };
 		AA1000082026120500000001 /* NembusMobileEngine.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = NembusMobileEngine.xcframework; path = Frameworks/NembusMobileEngine.xcframework; sourceTree = "<group>"; };
+		AA1000112026120500000001 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_App.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF51FD2D460BCFE21FA515B2 /* Pods-App.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.release.xcconfig"; path = "Pods/Target Support Files/Pods-App/Pods-App.release.xcconfig"; sourceTree = "<group>"; };
+		C4294FD5D900CB879F56FEE9 /* PriceCheckViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PriceCheckViewModel.swift; sourceTree = "<group>"; };
+		C8D728506AB1954EBEF08C50 /* BarcodeScannerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BarcodeScannerView.swift; sourceTree = "<group>"; };
+		CD1F4F531C4FD456EF11F670 /* PriceCheckView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PriceCheckView.swift; sourceTree = "<group>"; };
+		D4C1500EF5802DC7999E77A0 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		D8D6294108E4E8B1437AD6DE /* NembusClipApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NembusClipApp.swift; sourceTree = "<group>"; };
+		D977D2B5A6B83353C548287F /* TimerSoundService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimerSoundService.swift; sourceTree = "<group>"; };
 		FC68EB0AF532CFC21C3344DD /* Pods-App.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.debug.xcconfig"; path = "Pods/Target Support Files/Pods-App/Pods-App.debug.xcconfig"; sourceTree = "<group>"; };
+		FFB23DF07970FE4D3996C600 /* App.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		4066A68699D7241EEA2854DB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				552BB2B5216C1F04B4E221FE /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3011FED79650016851F /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -52,16 +155,53 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		9592B0E9C83D80C65AFF8C79 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9D74A8D09ADEABE35ABDB6AE /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		1BA7246D033CB093467A8060 /* NembusClip */ = {
+			isa = PBXGroup;
+			children = (
+				D8D6294108E4E8B1437AD6DE /* NembusClipApp.swift */,
+				2334919BB2A3DD7B37B84D56 /* ClipRootView.swift */,
+				5A182F3FCD9864B1D45AAE3A /* OrderTrackerViewModel.swift */,
+				76CA5A206D0DC2C6F1645701 /* OrderTrackerView.swift */,
+				C4294FD5D900CB879F56FEE9 /* PriceCheckViewModel.swift */,
+				C8D728506AB1954EBEF08C50 /* BarcodeScannerView.swift */,
+				CD1F4F531C4FD456EF11F670 /* PriceCheckView.swift */,
+				D977D2B5A6B83353C548287F /* TimerSoundService.swift */,
+				602AE3507C44C219105507A1 /* Assets.xcassets */,
+				1D505043A7B41EA64352F24D /* complete.caf */,
+				D4C1500EF5802DC7999E77A0 /* Info.plist */,
+				69E0A28B66FEB469D8AE25F1 /* NembusClip.entitlements */,
+			);
+			name = NembusClip;
+			path = NembusClip;
+			sourceTree = "<group>";
+		};
 		27E2DDA53C4D2A4D1A88CE4A /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
 				AA1000082026120500000001 /* NembusMobileEngine.xcframework */,
 				AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */,
+				3D96323A756E65E3D1498DF3 /* iOS */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		3D96323A756E65E3D1498DF3 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				96BEF5FB8399ACEA46FD6DAB /* Foundation.framework */,
+			);
+			name = iOS;
 			sourceTree = "<group>";
 		};
 		504EC2FB1FED79650016851F = {
@@ -71,6 +211,9 @@
 				504EC3051FED79650016851F /* Products */,
 				7F8756D8B27F46E3366F6CEA /* Pods */,
 				27E2DDA53C4D2A4D1A88CE4A /* Frameworks */,
+				70F0FD2917F9F9E60FA1327D /* Shared */,
+				1BA7246D033CB093467A8060 /* NembusClip */,
+				F315C5335D8D4EF89AEBA741 /* NembusWidget */,
 			);
 			sourceTree = "<group>";
 		};
@@ -78,6 +221,8 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				A979C758446DC8EAC88A68CA /* NembusWidgetExtension.appex */,
+				3B93E3446CE745FB03D4D723 /* NembusClip.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -96,8 +241,19 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				FFB23DF07970FE4D3996C600 /* App.entitlements */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		70F0FD2917F9F9E60FA1327D /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				01E08096BA9C8A2770B48D69 /* NembusOrderAttributes.swift */,
+				608A1AA1B6868F2F1E0E3BA1 /* ClipRoute.swift */,
+			);
+			name = Shared;
+			path = Shared;
 			sourceTree = "<group>";
 		};
 		7F8756D8B27F46E3366F6CEA /* Pods */ = {
@@ -118,9 +274,39 @@
 			path = Plugins;
 			sourceTree = "<group>";
 		};
+		F315C5335D8D4EF89AEBA741 /* NembusWidget */ = {
+			isa = PBXGroup;
+			children = (
+				09A9C558F2B3C4BC095D9414 /* NembusWidgetBundle.swift */,
+				7D05B8C5FC6997680343E537 /* NembusWidgetLiveActivity.swift */,
+				83EFD6B12D3A0AEEDAB4DBE0 /* Assets.xcassets */,
+				0D1790F93D7B2DDC431B9863 /* Info.plist */,
+				1601EC2165ADC770119BB935 /* NembusWidgetExtension.entitlements */,
+			);
+			name = NembusWidget;
+			path = NembusWidget;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		18CE63BA7273111CFC0DE2C7 /* NembusWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AC69F3F13BC0C30CA68F252A /* Build configuration list for PBXNativeTarget "NembusWidgetExtension" */;
+			buildPhases = (
+				88623BABBB282AC8BB03E7C5 /* Sources */,
+				4066A68699D7241EEA2854DB /* Frameworks */,
+				A9C42B84859A7D5DE7F4C53B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NembusWidgetExtension;
+			productName = NembusWidgetExtension;
+			productReference = A979C758446DC8EAC88A68CA /* NembusWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		504EC3031FED79650016851F /* App */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 504EC3161FED79650016851F /* Build configuration list for PBXNativeTarget "App" */;
@@ -130,15 +316,36 @@
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
 				9592DBEFFC6D2A0C8D5DEB22 /* [CP] Embed Pods Frameworks */,
+				69E726F06C3E34C0E737A9F6 /* Embed App Clips */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5644C04F7D53D6DE1C8E7483 /* PBXTargetDependency */,
 			);
 			name = App;
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		974736436A711FE2622B337E /* NembusClip */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1A72676661DE45971E09DA42 /* Build configuration list for PBXNativeTarget "NembusClip" */;
+			buildPhases = (
+				F153B8C37C5FB9D7198B4300 /* Sources */,
+				9592B0E9C83D80C65AFF8C79 /* Frameworks */,
+				3F25A4992B59D51DBFBBE34A /* Resources */,
+				CCF77B39F2FEA1B13FE8181F /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D22BF77ACCA5A7D79183561C /* PBXTargetDependency */,
+			);
+			name = NembusClip;
+			productName = NembusClip;
+			productReference = 3B93E3446CE745FB03D4D723 /* NembusClip.app */;
+			productType = "com.apple.product-type.application.on-demand-install-capable";
 		};
 /* End PBXNativeTarget section */
 
@@ -165,18 +372,27 @@
 				Base,
 			);
 			mainGroup = 504EC2FB1FED79650016851F;
-			packageReferences = (
-			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				18CE63BA7273111CFC0DE2C7 /* NembusWidgetExtension */,
+				974736436A711FE2622B337E /* NembusClip */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		3F25A4992B59D51DBFBBE34A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AC69DCDB93A0ABE8ABD4BBA4 /* Assets.xcassets in Resources */,
+				39AB0EAA43A7BD18C7EB49BD /* complete.caf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3021FED79650016851F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -187,6 +403,15 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				1DB2B9D8C8E9E2D01CEC6D60 /* complete.caf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A9C42B84859A7D5DE7F4C53B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EAFF2D6C56D5D7EBC507B8B6 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -238,10 +463,61 @@
 				AA1000012026120500000001 /* NembusViewController.swift in Sources */,
 				AA1000032026120500000001 /* NembusEnginePlugin.swift in Sources */,
 				AA1000052026120500000001 /* NembusHardwarePlugin.swift in Sources */,
+				9984B9A0B563755B70CCE132 /* NembusOrderAttributes.swift in Sources */,
+				83D41EF9CD8BA9CBCF9802A3 /* ClipRoute.swift in Sources */,
+				3925CD52B840F1B89AEFB246 /* ClipRootView.swift in Sources */,
+				84255F99C29A32F1EE29BF16 /* OrderTrackerViewModel.swift in Sources */,
+				C35C70093DB3BAF3D4599598 /* OrderTrackerView.swift in Sources */,
+				D4B29D3E670261C0E8929AFE /* PriceCheckViewModel.swift in Sources */,
+				C483741DB71B0F744C41830C /* BarcodeScannerView.swift in Sources */,
+				46DCCD9A9E3BF3FD965B6556 /* PriceCheckView.swift in Sources */,
+				38D34FA573B26C841680B9DC /* TimerSoundService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		88623BABBB282AC8BB03E7C5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C9F337E22D8CA7C88183A873 /* NembusWidgetBundle.swift in Sources */,
+				80C0CFD197D19A593CEBE1A2 /* NembusWidgetLiveActivity.swift in Sources */,
+				337F4C9590CF249D4D3108BD /* NembusOrderAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F153B8C37C5FB9D7198B4300 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				869FE1542C8E3F6B57887B86 /* NembusClipApp.swift in Sources */,
+				AE6AC66B1D24D9C3E9D2B782 /* ClipRootView.swift in Sources */,
+				662CDC7ED5ECC19174DB37E6 /* OrderTrackerViewModel.swift in Sources */,
+				097FC4FA534D50A963EC368E /* OrderTrackerView.swift in Sources */,
+				850B770694F687D7E34988AA /* PriceCheckViewModel.swift in Sources */,
+				E4C26485D8CE8C3EE8DF8A66 /* BarcodeScannerView.swift in Sources */,
+				90D6BB3B5FE47C63ADEAA2BE /* PriceCheckView.swift in Sources */,
+				0F5AB6A72EA16A8946C48D21 /* TimerSoundService.swift in Sources */,
+				D338D90F71A25093D688C729 /* NembusOrderAttributes.swift in Sources */,
+				9EF423F53FEB7F61E9AA18F3 /* ClipRoute.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5644C04F7D53D6DE1C8E7483 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = NembusClip;
+			target = 974736436A711FE2622B337E /* NembusClip */;
+			targetProxy = 817403C290F98992C656E44D /* PBXContainerItemProxy */;
+		};
+		D22BF77ACCA5A7D79183561C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = NembusWidgetExtension;
+			target = 18CE63BA7273111CFC0DE2C7 /* NembusWidgetExtension */;
+			targetProxy = F30FBD8DEC330C7C97620334 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -263,6 +539,36 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		1B00AD9DBC2DA312DEB2A806 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = NembusClip/NembusClip.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4Y49KAWKZE;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = NembusClip/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nembus.pos.Clip;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 		504EC3141FED79650016851F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -376,9 +682,11 @@
 			baseConfigurationReference = FC68EB0AF532CFC21C3344DD /* Pods-App.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 4Y49KAWKZE;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "";
 				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Nembus;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
@@ -387,7 +695,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 2.0.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lresolv",
@@ -395,6 +703,7 @@
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.nembus.pos;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -406,9 +715,11 @@
 			baseConfigurationReference = AF51FD2D460BCFE21FA515B2 /* Pods-App.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 4Y49KAWKZE;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "";
 				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Nembus;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
@@ -417,22 +728,120 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 2.0.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lresolv",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.nembus.pos;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
+		5385D99D271688537C011FBE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = NembusWidget/NembusWidgetExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4Y49KAWKZE;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = NembusWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nembus.pos.Clip.NembusWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		9F2C8F6DB4AEBB2A240581E3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = NembusWidget/NembusWidgetExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4Y49KAWKZE;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = NembusWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nembus.pos.Clip.NembusWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		D17CAB0C0340D6465B4F4374 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = NembusClip/NembusClip.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 4Y49KAWKZE;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = NembusClip/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nembus.pos.Clip;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		1A72676661DE45971E09DA42 /* Build configuration list for PBXNativeTarget "NembusClip" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1B00AD9DBC2DA312DEB2A806 /* Release */,
+				D17CAB0C0340D6465B4F4374 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		504EC2FF1FED79650016851F /* Build configuration list for PBXProject "App" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -447,6 +856,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AC69F3F13BC0C30CA68F252A /* Build configuration list for PBXNativeTarget "NembusWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9F2C8F6DB4AEBB2A240581E3 /* Release */,
+				5385D99D271688537C011FBE /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

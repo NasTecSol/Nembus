@@ -90,6 +90,10 @@ RETURNING *;
 DELETE FROM uom_packaging_template_levels
 WHERE id = $1;
 
+-- name: DeleteUomPackagingTemplateLevels :exec
+DELETE FROM uom_packaging_template_levels
+WHERE template_id = $1;
+
 
 
 -- ================================

@@ -4,7 +4,6 @@ import { FormsModule } from "@angular/forms";
 import { ItemDetailComponent } from "./components/item-detail/item-detail.component";
 import { DimensionComponent } from "./components/dimension/dimension.component";
 import { InventoryDetailComponent } from "./components/inventory-detail/inventory-detail.component";
-import { TaxInfoComponent } from "./components/tax-info/tax-info.component";
 import { PriceComponent } from "./components/price/price.component";
 import { Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
@@ -23,38 +22,45 @@ import { Subscription } from "rxjs";
     ItemDetailComponent,
     InventoryDetailComponent,
     RecipeDetailComponent,
-    TaxInfoComponent,
     PriceComponent,
     PackagingComponent,
   ],
   templateUrl: "./add-product.component.html",
+  styleUrl: "./add-product.component.scss",
 })
 export class AddProductComponent implements OnInit, OnDestroy {
   private hasVariantsSub?: Subscription;
   private trackInventorySub?: Subscription;
 
   public roleTabs: string[] = [
-    "Item Details",
-    "Tax Info",
+    "Basics",
     "Product Variants",
     "Inventory Details",
     "Prices",
   ];
-  public roleActiveTab: string = "Item Details";
+  public roleActiveTab: string = "Basics";
+  readonly tabMeta: Record<string, { title: string; subtitle: string }> = {
+    "Basics": { title: "Basics", subtitle: "Identity, catalog & tax" },
+    "Product Variants": { title: "Variants", subtitle: "Attribute matrix" },
+    "Inventory Details": { title: "Inventory", subtitle: "Store & location" },
+    "Recipe": { title: "Recipe", subtitle: "BOM" },
+    "Prices": { title: "Pricing", subtitle: "Base & pack prices" },
+  };
   tabTranslationMap: Record<string, string> = {
-    "Item Details": "INVENTORY.ITEM_DETAILS",
+    "Basics": "Basics",
+    "Catalog": "Catalog",
     "Dimensions": "INVENTORY.DIMENSIONS",
-    "Inventory Details": "INVENTORY.INVENTORY_DETAILS",
-    "Recipe": "INVENTORY.RECIPE",
-    "Tax Info": "INVENTORY.TAX_INFO",
+    "Inventory Details": "Inventory",
+    "Recipe": "Recipe",
+    "Tax Info": "Tax",
     "WholeSale & UoM": "INVENTORY.WHOLESALE_UOM",
-    "Product Variants": "INVENTORY.PRODUCT_VARIANTS",
-    "Prices": "INVENTORY.PRICES",
+    "Product Variants": "Variants",
+    "Prices": "Pricing",
   };
 
   constructor(
     private location: Location,
-    private addProductService: AddProductService,
+    public addProductService: AddProductService,
     private router: Router
   ) { }
 
@@ -77,7 +83,7 @@ export class AddProductComponent implements OnInit, OnDestroy {
     const hasVariants = this.addProductService.getHasVariants();
     const trackInventory = this.addProductService.getTrackInventory();
 
-    const tabs: string[] = ["Item Details", "Tax Info"];
+    const tabs: string[] = ["Basics"];
 
     if (hasVariants) {
       tabs.push("Product Variants");
@@ -100,6 +106,97 @@ export class AddProductComponent implements OnInit, OnDestroy {
 
   setActiveTab(tab: string) {
     this.roleActiveTab = tab;
+  }
+
+  get variantsEnabled(): boolean {
+    return this.addProductService.getHasVariants();
+  }
+
+  get inventoryTrackingEnabled(): boolean {
+    return this.addProductService.getTrackInventory();
+  }
+
+  get sellableEnabled(): boolean {
+    return !!this.addProductService.getPayload()?.is_sellable;
+  }
+
+  get purchasableEnabled(): boolean {
+    return !!this.addProductService.getPayload()?.is_purchasable;
+  }
+
+  setVariantsEnabled(event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.addProductService.setField("has_variants", checked);
+    if (checked) {
+      this.addProductService.setField("barcode", "");
+    }
+  }
+
+  setInventoryTrackingEnabled(event: Event): void {
+    this.addProductService.setField("track_inventory", (event.target as HTMLInputElement).checked);
+  }
+
+  setSellableEnabled(event: Event): void {
+    this.addProductService.setField("is_sellable", (event.target as HTMLInputElement).checked);
+  }
+
+  setPurchasableEnabled(event: Event): void {
+    this.addProductService.setField("is_purchasable", (event.target as HTMLInputElement).checked);
+  }
+
+  goToPreviousStep(): void {
+    const currentIndex = this.roleTabs.indexOf(this.roleActiveTab);
+    const previous = this.roleTabs[currentIndex - 1];
+    if (previous) {
+      this.roleActiveTab = previous;
+    }
+  }
+
+  get productName(): string {
+    const name = this.addProductService.getPayload()?.name;
+    return typeof name === "string" && name.trim() ? name.trim() : "Untitled product";
+  }
+
+  get productSku(): string {
+    const sku = this.addProductService.getPayload()?.sku;
+    return typeof sku === "string" ? sku.trim() : "";
+  }
+
+  get hasBaseUom(): boolean {
+    return !!this.addProductService.getPayload()?.base_uom_id;
+  }
+
+  get productCreated(): boolean {
+    return !!this.addProductService.getCreatedProduct();
+  }
+
+  get variantsConfigured(): boolean {
+    return !this.addProductService.getHasVariants()
+      || (this.addProductService.getCreatedProductVariants() || []).length > 0;
+  }
+
+  get completedStepCount(): number {
+    const payload = this.addProductService.getPayload() || {};
+    const productCreated = this.productCreated;
+    const variantsReady = this.variantsConfigured;
+    const inventoryOrRecipeReady = payload.track_inventory === false || productCreated;
+    const pricingReady = productCreated;
+    const states: Record<string, boolean> = {
+      "Basics": !!payload.name && !!payload.organization_id && !!payload.base_uom_id && !!payload.tax_category_id && productCreated,
+      "Product Variants": variantsReady,
+      "Inventory Details": inventoryOrRecipeReady,
+      "Recipe": inventoryOrRecipeReady,
+      "Prices": pricingReady,
+    };
+    return this.roleTabs.filter(tab => states[tab]).length;
+  }
+
+  get readiness(): number {
+    return this.roleTabs.length ? Math.round((this.completedStepCount / this.roleTabs.length) * 100) : 0;
+  }
+
+  isStepComplete(tab: string): boolean {
+    return this.roleTabs.indexOf(tab) < this.roleTabs.indexOf(this.roleActiveTab);
   }
 
   markCurrentTabCompleteAndAdvance() {

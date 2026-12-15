@@ -10,6 +10,7 @@ import (
 	"github.com/NasTecSol/nembus-core/utils"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // UomPackagingTemplateHandler handles packaging template and level endpoints.
@@ -232,6 +233,69 @@ func (h *UomPackagingTemplateHandler) ListLevels(c *gin.Context) {
 	c.JSON(resp.StatusCode, resp)
 }
 
+type ReplaceUomPackagingTemplateLevelsRequest struct {
+	Levels []LevelPayload `json:"levels" binding:"required"`
+}
+
+// ReplaceLevels atomically replaces all levels of an existing template.
+// @Summary      Replace packaging template levels
+// @Description  Replaces a template's complete level ladder in one transaction. Orders must start at 1 without gaps and every UOM code must exist.
+// @Tags         uom-packaging-templates
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        x-tenant-id    header  string                                    true  "Tenant identifier"
+// @Param        Authorization  header  string                                    true  "Bearer token"
+// @Param        id             path    int                                       true  "Template ID"
+// @Param        body           body    ReplaceUomPackagingTemplateLevelsRequest true  "Replacement levels"
+// @Success      200  {object}  repository.Response
+// @Failure      400  {object}  repository.Response
+// @Failure      401  {object}  repository.Response
+// @Failure      500  {object}  repository.Response
+// @Router       /api/uom-packaging-templates/{id}/levels [put]
+func (h *UomPackagingTemplateHandler) ReplaceLevels(c *gin.Context) {
+	repo := h.getRepositoryFromContext(c)
+	if repo == nil {
+		return
+	}
+	templateID, err := strconv.ParseInt(c.Param("id"), 10, 32)
+	if err != nil || templateID <= 0 {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid template_id", nil))
+		return
+	}
+	var req ReplaceUomPackagingTemplateLevelsRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid request", nil))
+		return
+	}
+	levels := make([]usecase.LevelPayloadInput, len(req.Levels))
+	for i, level := range req.Levels {
+		levels[i] = usecase.LevelPayloadInput{LevelOrder: level.LevelOrder, UomCode: level.UomCode, Multiplier: level.Multiplier}
+	}
+	pool, ok := c.Request.Context().Value(middleware.PoolKey).(*pgxpool.Pool)
+	if !ok || pool == nil {
+		c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "tenant database not available", nil))
+		return
+	}
+	tx, err := pool.Begin(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "could not begin template level transaction", err.Error()))
+		return
+	}
+	defer tx.Rollback(c.Request.Context())
+	h.useCase.SetRepository(repo.WithTx(tx))
+	resp := h.useCase.ReplaceLevels(c.Request.Context(), int32(templateID), levels)
+	if resp.StatusCode >= http.StatusBadRequest {
+		c.JSON(resp.StatusCode, resp)
+		return
+	}
+	if err := tx.Commit(c.Request.Context()); err != nil {
+		c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "failed to commit template level replacement", err.Error()))
+		return
+	}
+	c.JSON(resp.StatusCode, resp)
+}
+
 // UpdateLevel handles PUT /api/uom-packaging-template-levels/:level_id
 // @Summary      Update a template level
 // @Tags         uom-packaging-templates
@@ -381,4 +445,3 @@ func (h *UomPackagingTemplateHandler) GetTemplatesByUomID(c *gin.Context) {
 	resp := h.useCase.GetTemplatesByUomID(c.Request.Context(), uomID)
 	c.JSON(resp.StatusCode, resp)
 }
-

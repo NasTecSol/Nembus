@@ -1429,17 +1429,18 @@ type OrderStatusHistory struct {
 }
 
 type Organization struct {
-	ID                int32            `json:"id"`
-	Name              string           `json:"name"`
-	Code              string           `json:"code"`
-	LegalName         pgtype.Text      `json:"legal_name"`
-	TaxID             pgtype.Text      `json:"tax_id"`
-	CurrencyCode      pgtype.Text      `json:"currency_code"`
-	FiscalYearVariant pgtype.Text      `json:"fiscal_year_variant"`
-	IsActive          pgtype.Bool      `json:"is_active"`
-	Metadata          json.RawMessage  `json:"metadata"`
-	CreatedAt         pgtype.Timestamp `json:"created_at"`
-	UpdatedAt         pgtype.Timestamp `json:"updated_at"`
+	ID                   int32            `json:"id"`
+	Name                 string           `json:"name"`
+	Code                 string           `json:"code"`
+	LegalName            pgtype.Text      `json:"legal_name"`
+	TaxID                pgtype.Text      `json:"tax_id"`
+	CurrencyCode         pgtype.Text      `json:"currency_code"`
+	FiscalYearVariant    pgtype.Text      `json:"fiscal_year_variant"`
+	IsActive             pgtype.Bool      `json:"is_active"`
+	Metadata             json.RawMessage  `json:"metadata"`
+	CreatedAt            pgtype.Timestamp `json:"created_at"`
+	UpdatedAt            pgtype.Timestamp `json:"updated_at"`
+	DefaultTaxCategoryID pgtype.Int4      `json:"default_tax_category_id"`
 }
 
 type PartnerAddress struct {
@@ -1726,6 +1727,16 @@ type ProductVariant struct {
 	Metadata          json.RawMessage  `json:"metadata"`
 	CreatedAt         pgtype.Timestamp `json:"created_at"`
 	UpdatedAt         pgtype.Timestamp `json:"updated_at"`
+}
+
+type ProductVariantAx struct {
+	ID        int32            `json:"id"`
+	ProductID int32            `json:"product_id"`
+	Name      string           `json:"name"`
+	SortOrder int32            `json:"sort_order"`
+	Values    json.RawMessage  `json:"values"`
+	CreatedAt pgtype.Timestamp `json:"created_at"`
+	UpdatedAt pgtype.Timestamp `json:"updated_at"`
 }
 
 type ProfitLossAnalytic struct {

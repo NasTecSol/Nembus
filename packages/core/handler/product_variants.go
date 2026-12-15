@@ -1,17 +1,21 @@
 package handler
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
 	"github.com/NasTecSol/nembus-core/middleware"
 	"github.com/NasTecSol/nembus-core/repository"
 	"github.com/NasTecSol/nembus-core/usecase"
 	"github.com/NasTecSol/nembus-core/utils"
-	"encoding/json"
-	"net/http"
-
-	"strconv"
-
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type ProductVariantHandler struct {
@@ -62,27 +66,135 @@ func (h *ProductVariantHandler) CreateProductVariant(c *gin.Context) {
 		return
 	}
 
-	meta, err := bytesFromMap(req.Metadata)
+	arg, err := productVariantParams(req.ProductID, req.VariantSku, req.VariantName, req.VariantAttributes, req.IsActive, req.Metadata)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid metadata", nil))
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, err.Error(), nil))
 		return
-	}
-
-	arg := repository.CreateProductVariantParams{
-		ProductID:         req.ProductID,
-		VariantSku:        req.VariantSku,
-		VariantName:       pgtype.Text{String: req.VariantName, Valid: req.VariantName != ""},
-		VariantAttributes: json.RawMessage("{}"),
-		IsActive:          boolPtr(req.IsActive),
-		Metadata:          meta,
-	}
-
-	if req.VariantAttributes != nil {
-		arg.VariantAttributes, _ = json.Marshal(req.VariantAttributes)
 	}
 
 	resp := h.useCase.CreateProductVariant(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
+}
+
+func productVariantParams(productID int32, sku, name string, attributes map[string]interface{}, active *bool, metadata map[string]interface{}) (repository.CreateProductVariantParams, error) {
+	if productID <= 0 {
+		return repository.CreateProductVariantParams{}, errors.New("product_id must be positive")
+	}
+	if strings.TrimSpace(sku) == "" {
+		return repository.CreateProductVariantParams{}, errors.New("variant_sku is required")
+	}
+	if strings.TrimSpace(name) == "" {
+		return repository.CreateProductVariantParams{}, errors.New("variant_name is required")
+	}
+	attrs := json.RawMessage("{}")
+	if attributes != nil {
+		encoded, err := json.Marshal(attributes)
+		if err != nil {
+			return repository.CreateProductVariantParams{}, errors.New("invalid variant_attributes")
+		}
+		attrs = encoded
+	}
+	meta := json.RawMessage("{}")
+	if metadata != nil {
+		encoded, err := json.Marshal(metadata)
+		if err != nil {
+			return repository.CreateProductVariantParams{}, errors.New("invalid metadata")
+		}
+		meta = encoded
+	}
+	activeValue := true
+	if active != nil {
+		activeValue = *active
+	}
+	return repository.CreateProductVariantParams{
+		ProductID:         productID,
+		VariantSku:        sku,
+		VariantName:       pgtype.Text{String: name, Valid: true},
+		VariantAttributes: attrs,
+		IsActive:          pgtype.Bool{Bool: activeValue, Valid: true},
+		Metadata:          meta,
+	}, nil
+}
+
+// BulkCreateProductVariants inserts a product's variants atomically.
+// @Summary      Bulk create product variants
+// @Description  Creates 1 to 400 variants for one product in a single transaction. A duplicate SKU fails the whole batch.
+// @Tags         product-variants
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        x-tenant-id    header  string                       true  "Tenant identifier"
+// @Param        Authorization  header  string                       true  "Bearer token"
+// @Param        body           body    BulkProductVariantRequest    true  "Product and variants"
+// @Success      201  {object}  repository.Response
+// @Failure      400  {object}  repository.Response
+// @Failure      401  {object}  repository.Response
+// @Failure      500  {object}  repository.Response
+// @Router       /api/product-variants/bulk [post]
+func (h *ProductVariantHandler) BulkCreateProductVariants(c *gin.Context) {
+	repo := h.getRepositoryFromContext(c)
+	if repo == nil {
+		return
+	}
+	var req BulkProductVariantRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid request", nil))
+		return
+	}
+	if req.ProductID <= 0 {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "product_id must be positive", nil))
+		return
+	}
+	if len(req.Variants) == 0 || len(req.Variants) > 400 {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "variants must contain between 1 and 400 rows", nil))
+		return
+	}
+	args := make([]repository.CreateProductVariantParams, len(req.Variants))
+	for i, variant := range req.Variants {
+		arg, err := productVariantParams(req.ProductID, variant.VariantSku, variant.VariantName, variant.VariantAttributes, variant.IsActive, nil)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, err.Error(), nil))
+			return
+		}
+		args[i] = arg
+	}
+
+	pool, ok := c.Request.Context().Value(middleware.PoolKey).(*pgxpool.Pool)
+	if !ok || pool == nil {
+		c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "tenant database not available", nil))
+		return
+	}
+	tx, err := pool.Begin(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "could not begin variant transaction", err.Error()))
+		return
+	}
+	defer tx.Rollback(context.Background())
+
+	txRepo := repo.WithTx(tx)
+	created := make([]repository.ProductVariant, 0, len(args))
+	for i, arg := range args {
+		row, err := txRepo.CreateProductVariant(c.Request.Context(), arg)
+		if err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "duplicate variant_sku: "+arg.VariantSku, nil))
+				return
+			}
+			if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+				c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "product_id does not exist", nil))
+				return
+			}
+			c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "failed to create variant "+req.Variants[i].VariantSku, err.Error()))
+			return
+		}
+		created = append(created, row)
+	}
+	if err := tx.Commit(c.Request.Context()); err != nil {
+		c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "failed to commit variant batch", err.Error()))
+		return
+	}
+	c.JSON(http.StatusCreated, utils.NewResponse(utils.CodeCreated, "product variants created successfully", created))
 }
 
 // ---------------- UPDATE ----------------

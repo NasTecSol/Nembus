@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from "@angular/core";
+import { Component, OnInit, OnDestroy, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
@@ -8,6 +8,7 @@ import { RestaurantApiService, MenuItemModifier, MenuItem } from "../../../../co
 import { StoreService } from "../../../../core/services/store.service";
 import { ToastyService } from "../../../../core/services/toasty.service";
 import { AuthService } from "../../../../core/services/auth.service";
+import { CurrencyService } from "../../../../core/services/currency.service";
 
 export interface ProductUomOption {
   uomId?: number;
@@ -76,6 +77,7 @@ export interface GroupOption {
   templateUrl: "./menu-modifiers.component.html",
 })
 export class MenuModifiersComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   public parseFloat = parseFloat;
   public searchTerm: string = "";
   public modifiers: any[] = [];

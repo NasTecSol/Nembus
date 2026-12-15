@@ -10,6 +10,7 @@ import { PosTransactionService, PosTransaction, PosTransactionLine } from '../..
 import { InvoiceService, PaginatedInvoicesResponse } from '../../../../../core/services/invoice.service';
 import { ToastyService } from '../../../../../core/services/toasty.service';
 import { AppCapabilitiesService } from '../../../../../core/config/app-capabilities';
+import { CurrencyService } from '../../../../../core/services/currency.service';
 
 export interface InvoiceRecord {
   id: number | string;
@@ -44,6 +45,7 @@ export interface InvoiceRecord {
   styleUrl: './invoice-list.component.scss'
 })
 export class InvoiceListComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   private readonly capabilities = inject(AppCapabilitiesService);
   submenuId = 140;
   submenuName = 'Invoice List';

@@ -596,6 +596,7 @@ export class PosSignInNembusComponent implements OnInit {
 
       localStorage.setItem("token", token);
       localStorage.setItem("decoded", JSON.stringify(decoded));
+      this.authService.syncCurrencyAfterLogin(token, decoded);
       localStorage.removeItem("cashier_mode");
       localStorage.removeItem("cashier_id");
       this.sessionService.clearSession();
@@ -744,6 +745,7 @@ export class PosSignInNembusComponent implements OnInit {
     try {
       localStorage.setItem("token", token);
       localStorage.setItem("decoded", JSON.stringify(decoded));
+      this.authService.syncCurrencyAfterLogin(token, decoded);
       localStorage.setItem("cashier_mode", "true");
       localStorage.setItem("cashier_id", String(this.selectedCashier.id));
 
@@ -881,6 +883,7 @@ export class PosSignInNembusComponent implements OnInit {
             if (cashierOrgId !== undefined && cashierOrgId !== null) {
               localStorage.setItem("organization_id", String(cashierOrgId));
             }
+            this.authService.syncCurrencyAfterLogin(token, decoded, cashierOrgId);
             localStorage.setItem("cashier_mode", "true");
             localStorage.setItem("cashier_id", String(this.selectedCashier.id));
 
@@ -973,6 +976,7 @@ export class PosSignInNembusComponent implements OnInit {
         if (adminOrgId !== undefined && adminOrgId !== null) {
           localStorage.setItem("organization_id", String(adminOrgId));
         }
+        this.authService.syncCurrencyAfterLogin(token, decoded, adminOrgId);
         localStorage.removeItem("cashier_mode");
         localStorage.removeItem("cashier_id");
         if (!this.capabilities.isPos) {

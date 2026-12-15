@@ -23,6 +23,7 @@ import (
 	"github.com/NasTecSol/nembus-core/telemetry"
 	"github.com/NasTecSol/nembus-core/usecase"
 	cloudzatca "github.com/NasTecSol/nembus-core/zatca"
+	"github.com/NasTecSol/nembus-server/internal/appclip"
 	grpcbackup "github.com/NasTecSol/nembus-server/internal/grpc"
 	"github.com/NasTecSol/nembus-server/internal/notification"
 
@@ -120,6 +121,23 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 	r.Use(middleware.OTelGinMiddleware("nembus-cloud-server"))
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	r.GET("/health", healthCheck)
+
+	// iOS App Clip & Live Activity (AASA, public order tracker + price check, fallback web pages)
+	appClipStore := appclip.NewPGStore(masterPool)
+	if masterPool != nil {
+		if err := appClipStore.EnsureSchema(context.Background()); err != nil {
+			log.Printf("WARN: failed to initialize app_clip_tokens schema: %v", err)
+		}
+	}
+	appClipCfg := appclip.DefaultConfig()
+	if base := strings.TrimSpace(os.Getenv("APP_CLIP_PUBLIC_BASE_URL")); base != "" {
+		appClipCfg.PublicBaseURL = base
+	}
+	if teamID := strings.TrimSpace(os.Getenv("APPLE_TEAM_ID")); teamID != "" {
+		appClipCfg.AppleTeamID = teamID
+	}
+	appClipHandler := appclip.NewHandler(appClipCfg, appClipStore, appclip.NewPGResolver(tenantManager))
+	appClipHandler.RegisterPublicRoutes(r)
 
 	if env := strings.ToLower(strings.TrimSpace(os.Getenv("ENV"))); env == "development" || env == "dev" {
 		devHandler := handler.NewDevHandler()
@@ -247,6 +265,8 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		router.RegisterStockCountRoutes(api, stockCountsHandler)
 		productVariantHandler := handler.NewProductVariantHandler(productVariantUC)
 		router.RegisterProductVariantRoutes(api, productVariantHandler)
+		productVariantAxesHandler := handler.NewProductVariantAxesHandler(usecase.NewProductVariantAxesUseCase())
+		router.RegisterProductVariantAxesRoutes(api, productVariantAxesHandler)
 
 		// [NEW] Promotions module
 		promotionHandler := handler.NewPromotionHandler(promotionUC)
@@ -271,6 +291,9 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		// [NEW] M2M Token management
 		m2mHandler := handler.NewM2MHandler()
 		router.RegisterM2MRoutes(r.Group("/api"), m2mHandler)
+
+		// iOS App Clip token issuance (POS order tracking & retail store price-check QR)
+		appClipHandler.RegisterAuthenticatedRoutes(api)
 
 		// [NEW] Warehouse Logistics (Transfer Requests, Goods Receipt Notes & Purchase Orders)
 		transferRequestsHandler := handler.NewTransferRequestsHandler(transferRequestsUC)

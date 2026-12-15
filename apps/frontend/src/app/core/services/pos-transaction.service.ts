@@ -117,8 +117,17 @@ export class PosTransactionService {
    * GET /api/pos/stores/{store_id}/transactions?page=1&limit=50
    * List POS transactions for a store (Paginated)
    */
-  async getStoreTransactions(storeId: number, page: number = 1, limit: number = 50): Promise<PaginatedPosTransactions> {
-    const url = `${this.apiUrl}/api/pos/stores/${storeId}/transactions?page=${page}&limit=${limit}`;
+  async getStoreTransactions(
+    storeId: number,
+    page: number = 1,
+    limit: number = 50,
+    fromDate?: string,
+    toDate?: string,
+  ): Promise<PaginatedPosTransactions> {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (fromDate) params.set('from_date', fromDate);
+    if (toDate) params.set('to_date', toDate);
+    const url = `${this.apiUrl}/api/pos/stores/${storeId}/transactions?${params.toString()}`;
     console.log('🔵 Fetching POS transactions for store:', storeId, 'URL:', url);
 
     try {
