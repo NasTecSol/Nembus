@@ -138,6 +138,31 @@ func setupTestRouter(store Store, resolver TenantDataResolver) *gin.Engine {
 	return r
 }
 
+func TestRegisterAuthenticatedRoutesSharesStoreWildcard(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	api := r.Group("/api")
+	api.GET("/stores/:id/receipt-template-default", func(c *gin.Context) {
+		c.Status(http.StatusNoContent)
+	})
+
+	h := NewHandler(DefaultConfig(), newMemStore(), &mockResolver{})
+	h.RegisterAuthenticatedRoutes(api)
+
+	routes := make(map[string]bool)
+	for _, route := range r.Routes() {
+		routes[route.Method+" "+route.Path] = true
+	}
+	for _, route := range []string{
+		"GET /api/stores/:id/price-check-qr",
+		"POST /api/stores/:id/price-check-qr/regenerate",
+	} {
+		if !routes[route] {
+			t.Errorf("missing route %s", route)
+		}
+	}
+}
+
 func TestGetAASAIncludesTeamIDPrefix(t *testing.T) {
 	r := setupTestRouter(newMemStore(), &mockResolver{})
 	w := httptest.NewRecorder()
