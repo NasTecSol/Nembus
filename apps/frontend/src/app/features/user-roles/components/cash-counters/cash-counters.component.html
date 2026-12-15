@@ -1,3 +1,27 @@
-<div>
-  <h2>Cash counters</h2>
-</div>
+<section class="py-5">
+  <div class="border-b border-slate-100 pb-4">
+    <h2 class="text-base font-semibold text-slate-900">Cash counters</h2>
+    <p class="mt-1 text-sm text-slate-500">POS terminals assigned to this cashier.</p>
+  </div>
+
+  <div *ngIf="isLoading" class="py-8 text-center text-sm text-slate-500">Loading cash counters…</div>
+  <div *ngIf="errorMessage" class="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+    {{ errorMessage }}
+  </div>
+
+  <div *ngIf="!isLoading && !errorMessage && terminals.length === 0" class="mt-5 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
+    No cash counters assigned.
+  </div>
+
+  <div *ngIf="!isLoading && terminals.length > 0" class="mt-5 divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200">
+    <div *ngFor="let terminal of terminals" class="flex items-center justify-between gap-4 px-4 py-3">
+      <div>
+        <p class="font-medium text-slate-900">{{ terminal.terminal_name || terminal.terminal_code }}</p>
+        <p *ngIf="terminal.terminal_name" class="mt-0.5 font-mono text-xs text-slate-500">{{ terminal.terminal_code }}</p>
+      </div>
+      <span class="rounded-full px-2.5 py-1 text-xs font-medium" [ngClass]="terminal.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'">
+        {{ terminal.is_active ? 'Active' : 'Inactive' }}
+      </span>
+    </div>
+  </div>
+</section>

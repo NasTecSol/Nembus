@@ -55,6 +55,17 @@ export class PosTerminalService {
   }
 
   /**
+   * GET /api/pos/stores/{store_id}/terminals/cashier/{cashier_id}
+   * List terminals assigned to a cashier in a specific store.
+   */
+  async getTerminalsForCashier(storeId: number, cashierId: number): Promise<PosTerminal[]> {
+    const url = `${this.apiUrl}/api/pos/stores/${storeId}/terminals/cashier/${cashierId}`;
+    const response = await firstValueFrom(this.http.get<any>(url));
+    if (Array.isArray(response)) return response;
+    return Array.isArray(response?.data) ? response.data : [];
+  }
+
+  /**
    * GET /api/pos/terminals
    * Fetch all terminals across all stores
    */

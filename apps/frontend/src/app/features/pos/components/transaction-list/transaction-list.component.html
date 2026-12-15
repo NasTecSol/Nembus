@@ -165,20 +165,19 @@
           </select>
         </div>
 
-        <!-- Date Filter -->
-        <div class="flex items-center gap-2">
-          <span class="text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">Date:</span>
-          <select 
-            [(ngModel)]="dateFilter" 
-            (change)="applyFilters()"
-            class="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-primary"
-          >
-            <option value="all">All Time</option>
-            <option value="today">Today</option>
-            <option value="yesterday">Yesterday</option>
-            <option value="last7">Last 7 Days</option>
-            <option value="last30">Last 30 Days</option>
-          </select>
+        <!-- Custom Date Range -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-gray-500 whitespace-nowrap">Date</span>
+          <div class="flex items-center rounded-lg border border-gray-200 bg-slate-50 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
+          <input type="date" [(ngModel)]="customFromDate" [max]="customToDate || maxDate" (ngModelChange)="onDateRangeChange('from')" aria-label="From date"
+              class="w-32 border border-transparent bg-transparent px-2.5 py-1.5 text-xs text-gray-700 outline-none" [ngClass]="{ 'border-red-500': invalidDateField === 'from' }" />
+            <span class="text-xs text-gray-400">—</span>
+          <input type="date" [(ngModel)]="customToDate" [min]="customFromDate || null" [max]="maxDate" (ngModelChange)="onDateRangeChange('to')" aria-label="To date"
+              class="w-32 border border-transparent bg-transparent px-2.5 py-1.5 text-xs text-gray-700 outline-none" [ngClass]="{ 'border-red-500': invalidDateField === 'to' }" />
+          </div>
+          <button type="button" (click)="resetDateRange()" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition hover:bg-slate-100 hover:text-gray-700" aria-label="Reset to today" title="Reset to today">
+            <i class="fa fa-rotate-left text-xs"></i>
+          </button>
         </div>
 
       </div>
