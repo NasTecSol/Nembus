@@ -296,9 +296,11 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m0 0l-6-6m6 6l6-6"/>
                 </svg>
-                Scan for order details
+                {{ orderQrMode === 'order_tracker' ? 'Scan to track your order' : 'Scan for order details' }}
               </p>
-              <p class="text-slate-500 text-xs mt-0.5">Use your phone camera</p>
+              <p class="text-slate-500 text-xs mt-0.5">
+                {{ orderQrMode === 'order_tracker' ? 'No app needed — live status on your phone' : 'Use your phone camera' }}
+              </p>
             </div>
           </div>
 
