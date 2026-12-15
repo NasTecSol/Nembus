@@ -44,7 +44,10 @@ export class TransactionListComponent implements OnInit, OnDestroy {
   public searchKeyword: string = '';
   public statusFilter: string = 'all'; // all, completed, voided, refunded, pending
   public typeFilter: string = 'all';   // all, retail, wholesale
-  public dateFilter: string = 'all';   // all, today, yesterday, last7, last30
+  public customFromDate = this.getTodayDate();
+  public customToDate = this.getTodayDate();
+  public readonly maxDate = this.getTodayDate();
+  public invalidDateField: 'from' | 'to' | null = null;
 
   // Modals state
   public selectedTransaction: PosTransaction | null = null;
@@ -118,10 +121,13 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     try {
       const storeId = this.selectedStore?.id || 1;
 
+      const { fromDate, toDate } = this.getDateRange();
       const result = await this.posTransactionService.getStoreTransactions(
         storeId,
         this.currentPage,
-        this.pageSize
+        this.pageSize,
+        fromDate,
+        toDate,
       );
       
       this.transactions = result.data || [];
@@ -151,6 +157,36 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     }
     this.currentPage = 1;
     this.loadTransactions(1);
+  }
+
+  onDateRangeChange(changed: 'from' | 'to'): void {
+    this.invalidDateField = null;
+    if (changed === 'from' && this.customFromDate && !this.customToDate) {
+      this.customToDate = this.customFromDate;
+    }
+    if (changed === 'to' && this.customToDate && !this.customFromDate) {
+      this.customFromDate = this.customToDate;
+    }
+    if (this.customFromDate && this.customToDate && this.customFromDate > this.customToDate) {
+      this.invalidDateField = changed;
+      return;
+    }
+    const today = this.getTodayDate();
+    if ((this.customFromDate && this.customFromDate > today) || (this.customToDate && this.customToDate > today)) {
+      this.invalidDateField = this.customFromDate > today ? 'from' : 'to';
+      return;
+    }
+    this.currentPage = 1;
+    void this.loadTransactions(1);
+  }
+
+  resetDateRange(): void {
+    const today = this.getTodayDate();
+    this.customFromDate = today;
+    this.customToDate = today;
+    this.invalidDateField = null;
+    this.currentPage = 1;
+    void this.loadTransactions(1);
   }
 
   get startIndex(): number {
@@ -216,33 +252,6 @@ export class TransactionListComponent implements OnInit, OnDestroy {
       result = result.filter(t => t.cashier_id === Number(this.selectedCashierId));
     }
 
-    if (this.dateFilter !== 'all') {
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-      result = result.filter(t => {
-        const trxDate = new Date(this.getUtcDate(t.transaction_date || t.created_at));
-        const dayOnly = new Date(trxDate.getFullYear(), trxDate.getMonth(), trxDate.getDate());
-
-        if (this.dateFilter === 'today') {
-          return dayOnly.getTime() === today.getTime();
-        } else if (this.dateFilter === 'yesterday') {
-          const yest = new Date(today);
-          yest.setDate(today.getDate() - 1);
-          return dayOnly.getTime() === yest.getTime();
-        } else if (this.dateFilter === 'last7') {
-          const d7 = new Date(today);
-          d7.setDate(today.getDate() - 7);
-          return dayOnly >= d7;
-        } else if (this.dateFilter === 'last30') {
-          const d30 = new Date(today);
-          d30.setDate(today.getDate() - 30);
-          return dayOnly >= d30;
-        }
-        return true;
-      });
-    }
-
     if (keyword) {
       result = result.filter(t => 
         (t.transaction_number && t.transaction_number.toLowerCase().includes(keyword)) ||
@@ -261,6 +270,21 @@ export class TransactionListComponent implements OnInit, OnDestroy {
       const dB = dateB ? this.getUtcDate(dateB).getTime() : 0;
       return dB - dA;
     });
+  }
+
+  private getDateRange(): { fromDate?: string; toDate?: string } {
+    return {
+      fromDate: this.customFromDate || undefined,
+      toDate: this.customToDate || undefined,
+    };
+  }
+
+  private getTodayDate(): string {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   // --- Computed Metrics ---
