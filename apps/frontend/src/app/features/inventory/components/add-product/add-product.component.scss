@@ -1,0 +1,57 @@
+:host {
+  display: block;
+}
+
+/* The wizard owns the visual language for every child step. Child components
+   keep their API/data logic; these rules make their existing forms read as the
+   compact grouped editor shown in the product-creation design. */
+:host ::ng-deep add-tax-info form,
+:host ::ng-deep app-packaging form,
+:host ::ng-deep add-inventory-detail form,
+:host ::ng-deep app-recipe-detail > div,
+:host ::ng-deep add-price > div {
+  min-width: 0;
+}
+
+:host ::ng-deep app-packaging h3,
+:host ::ng-deep add-inventory-detail h3,
+:host ::ng-deep add-price h3 {
+  color: #0f172a;
+}
+
+:host ::ng-deep app-packaging .input,
+:host ::ng-deep add-inventory-detail .input,
+:host ::ng-deep add-price .input {
+  border-color: #e2e8f0;
+  border-radius: 0.5rem;
+  box-shadow: none;
+}
+
+:host ::ng-deep app-packaging .input:focus,
+:host ::ng-deep add-inventory-detail .input:focus,
+:host ::ng-deep add-price .input:focus {
+  border-color: #009689;
+  outline: none;
+  box-shadow: 0 0 0 2px rgb(0 150 137 / 12%);
+}
+
+:host ::ng-deep app-packaging .rounded-lg,
+:host ::ng-deep add-inventory-detail .rounded-lg,
+:host ::ng-deep add-price .rounded-lg {
+  border-color: #e2e8f0;
+}
+
+:host ::ng-deep app-recipe-detail .bg-gradient-to-r {
+  background: #fff;
+  border-color: #e2e8f0;
+  box-shadow: none;
+}
+
+:host ::ng-deep app-recipe-detail .bg-gradient-to-r .text-white,
+:host ::ng-deep app-recipe-detail .bg-gradient-to-r .text-slate-300 {
+  color: #0f172a;
+}
+
+:host ::ng-deep app-recipe-detail .bg-gradient-to-r .text-slate-400 {
+  color: #64748b;
+}

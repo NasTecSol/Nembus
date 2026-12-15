@@ -9,6 +9,7 @@ import { AddProductService } from "../../../../../../core/services/add-product.s
 import { ToastyService } from "../../../../../../core/services/toasty.service";
 
 export interface PricingRow {
+  uomId: number | null;
   priceListId: number | null;
   productVariantId: number | null;
   barcode: string;
@@ -16,6 +17,13 @@ export interface PricingRow {
   minQty: number | null;
   maxQty: number | null;
   duplicateError?: boolean;
+}
+
+export interface UnitOption {
+  uomId: number;
+  label: string;
+  multiplierToBase: number;
+  isBase: boolean;
 }
 
 export interface UomRow {
@@ -91,6 +99,7 @@ export class PriceComponent implements OnInit, OnDestroy {
     this.fetchUomOptions();
 
     this.hasVariants = !!this.addProductService.getPayload()?.has_variants;
+    this.currencySymbol = (this.addProductService.getCurrencyCode() || 'SAR') + ' ';
 
     const product = this.addProductService.getCreatedProduct();
     const rawBaseUomId = product?.base_uom_id ?? this.addProductService.getPayload()?.base_uom_id;
@@ -103,6 +112,7 @@ export class PriceComponent implements OnInit, OnDestroy {
             this.baseUnit = res.data.code || res.data.name || "";
             this.addProductService.setBaseUnit(this.baseUnit);
           }
+          this.syncBaseUomOnRows();
           this.fetchPackagingTemplates();
         },
         error: (err) => {
@@ -141,6 +151,13 @@ export class PriceComponent implements OnInit, OnDestroy {
   fetchPriceLists(): void {
     this.http.get<any>(`${this.apiUrl}/api/price-lists/active`).subscribe((res) => {
       this.priceList = res.data.map((pl: any) => ({ id: pl.id, name: pl.name }));
+      if (this.priceList.length > 0) {
+        this.pricingRows.forEach((row) => {
+          if (!row.priceListId) {
+            row.priceListId = this.priceList[0].id;
+          }
+        });
+      }
     });
   }
 
@@ -178,17 +195,110 @@ export class PriceComponent implements OnInit, OnDestroy {
       });
   }
 
-  availablePriceLists(currentIndex: number): { id: number; name: string }[] {
-    if (this.hasVariants) {
-      return this.priceList;
+  availablePriceLists(_currentIndex: number): { id: number; name: string }[] {
+    return this.priceList;
+  }
+
+  get availableUnits(): UnitOption[] {
+    const units: UnitOption[] = [];
+    if (this.baseUomId) {
+      units.push({
+        uomId: this.baseUomId,
+        label: this.baseUnit || "Base",
+        multiplierToBase: 1,
+        isBase: true,
+      });
     }
 
-    const usedIds = this.pricingRows
-      .filter((_, i) => i !== currentIndex)
-      .map((r) => r.priceListId)
-      .filter((id): id is number => id !== null);
+    let runningMultiplier = 1;
+    const baseLabel = this.baseUnit || "-";
+    for (const row of this.uomRows) {
+      const id = Number(row.uomId || 0);
+      const factor = Number(row.convFactor || 0);
+      if (!id || factor <= 0) continue;
 
-    return this.priceList.filter((pl) => !usedIds.includes(pl.id));
+      if (!row.convUnit || row.convUnit === baseLabel) {
+        runningMultiplier = factor;
+      } else {
+        runningMultiplier = runningMultiplier * factor;
+      }
+
+      if (!units.some((u) => u.uomId === id)) {
+        units.push({
+          uomId: id,
+          label: row.uomName ? `${row.uomName} (${runningMultiplier} ${baseLabel})` : `UOM #${id}`,
+          multiplierToBase: runningMultiplier,
+          isBase: false,
+        });
+      }
+    }
+    return units;
+  }
+
+  get hasPackUnits(): boolean {
+    return this.availableUnits.some((u) => !u.isBase);
+  }
+
+  private syncBaseUomOnRows(): void {
+    if (!this.baseUomId) return;
+    this.pricingRows.forEach((row) => {
+      if (!row.uomId) {
+        row.uomId = this.baseUomId;
+      }
+    });
+  }
+
+  autoFillPackPrices(): void {
+    const packUnits = this.availableUnits.filter((u) => !u.isBase);
+    if (packUnits.length === 0) return;
+
+    const baseRows = this.pricingRows.filter(
+      (r) => Number(r.uomId) === Number(this.baseUomId) && r.priceListId && r.price != null
+    );
+    if (baseRows.length === 0) {
+      this.toasty.warning("Enter a base unit price first to calculate pack prices.");
+      return;
+    }
+
+    const nextRows = [...this.pricingRows];
+    let addedOrUpdated = 0;
+
+    for (const baseRow of baseRows) {
+      for (const pack of packUnits) {
+        const calculatedPrice = Number((Number(baseRow.price) * pack.multiplierToBase).toFixed(2));
+        const existingIdx = nextRows.findIndex(
+          (r) =>
+            Number(r.uomId) === pack.uomId &&
+            Number(r.priceListId) === Number(baseRow.priceListId) &&
+            (!this.hasVariants || Number(r.productVariantId) === Number(baseRow.productVariantId))
+        );
+
+        if (existingIdx >= 0) {
+          if (nextRows[existingIdx].price == null) {
+            nextRows[existingIdx] = { ...nextRows[existingIdx], price: calculatedPrice };
+            addedOrUpdated++;
+          }
+        } else {
+          nextRows.push({
+            uomId: pack.uomId,
+            priceListId: baseRow.priceListId,
+            productVariantId: baseRow.productVariantId,
+            barcode: "",
+            price: calculatedPrice,
+            minQty: baseRow.minQty ?? 0,
+            maxQty: baseRow.maxQty ?? 0,
+            duplicateError: false,
+          });
+          addedOrUpdated++;
+        }
+      }
+    }
+
+    this.pricingRows = nextRows;
+    this.clearPricingErrors();
+    if (addedOrUpdated > 0) {
+      this.toasty.success("Pack prices calculated from base price.");
+    }
   }
 
   addPricingRow(): void {
@@ -210,7 +320,11 @@ export class PriceComponent implements OnInit, OnDestroy {
     const isDuplicate = this.pricingRows.some(
       (r, i) =>
         i !== index &&
+        r.uomId !== null &&
+        row.uomId !== null &&
+        Number(r.uomId) === Number(row.uomId) &&
         r.priceListId !== null &&
+        row.priceListId !== null &&
         Number(r.priceListId) === Number(row.priceListId) &&
         (!this.hasVariants ||
           (r.productVariantId !== null &&
@@ -228,7 +342,8 @@ export class PriceComponent implements OnInit, OnDestroy {
 
   private emptyPricingRow(): PricingRow {
     return {
-      priceListId: null,
+      uomId: this.baseUomId,
+      priceListId: this.priceList[0]?.id ?? null,
       productVariantId: null,
       barcode: "",
       price: null,
@@ -432,88 +547,138 @@ export class PriceComponent implements OnInit, OnDestroy {
   onSubmit(): void {
     if (this.hasAnyError) return;
 
-    const product = this.addProductService.getCreatedProduct();
-    if (!product?.id) {
-      this.toasty.error("Product not found. Complete previous steps first.");
-      return;
-    }
-
-    if (this.hasVariants && this.productVariants.length === 0) {
-      this.toasty.error("Please save product variants first.");
-      return;
-    }
-
-    const productId = Number(product.id);
-    const baseRows = this.pricingRows.filter((r) => r.priceListId && r.price != null);
-    const packRows = this.uomRows.filter((r) => r.uomId && r.priceListId && r.price != null);
-
-    if (this.hasVariants) {
-      const baseMissingVariant = baseRows.some((r) => !r.productVariantId);
-      const packMissingVariant = packRows.some((r) => !r.productVariantId);
-      if (baseMissingVariant || packMissingVariant) {
-        this.toasty.error("Please select product variant for all filled price rows.");
-        return;
-      }
-    }
-
-    const priceEntries: any[] = [];
-
-    baseRows.forEach((row) => {
-      priceEntries.push({
-        is_active: true,
-        price_list_id: Number(row.priceListId),
-        product_id: productId,
-        product_variant_id: this.hasVariants ? Number(row.productVariantId) : null,
-        uom_id: this.baseUomId,
-        min_quantity: row.minQty ?? 0,
-        max_quantity: row.maxQty ?? 0,
-        price: row.price,
-        valid_from: null,
-        valid_to: null,
-        metadata: { additionalProp1: {} },
-      });
-    });
-
-    packRows.forEach((row) => {
-      priceEntries.push({
-        is_active: true,
-        price_list_id: Number(row.priceListId),
-        product_id: productId,
-        product_variant_id: this.hasVariants ? Number(row.productVariantId) : null,
-        uom_id: Number(row.uomId),
-        min_quantity: row.minQty ?? 0,
-        max_quantity: row.maxQty ?? 0,
-        price: row.price,
-        valid_from: null,
-        valid_to: null,
-        metadata: { additionalProp1: {} },
-      });
-    });
-
-    const priceRequests = priceEntries.map((payload) =>
-      this.addProductService.postProductPrice(payload)
+    const filledRows = this.pricingRows.filter((row) =>
+      row.priceListId && row.price != null
     );
 
-    const barcodeRequests = this.hasVariants
-      ? this.buildVariantBarcodeRequests(productId)
-      : [];
+    if (this.hasVariants) {
+      const hasCompletedCell = filledRows.some((row) =>
+        row.productVariantId && row.barcode?.trim() && row.price != null
+      );
+      if (!hasCompletedCell) {
+        this.toasty.error("Enter at least one barcode and price for a variant.");
+        return;
+      }
+    } else if (filledRows.length === 0) {
+      this.toasty.error("Enter at least one price.");
+      return;
+    }
 
-    const requests = [...priceRequests, ...barcodeRequests];
+    const existing = this.addProductService.getCreatedProduct();
+    if (existing?.id) {
+      this.saveCreatedProduct(Number(existing.id));
+      return;
+    }
+
+    this.addProductService.submitProduct().subscribe({
+      next: (res: any) => {
+        const productId = Number(res?.data?.id || res?.data?.product_id || res?.id || 0);
+        if (!productId) {
+          this.toasty.error("The product was saved but returned no id. Please retry.");
+          return;
+        }
+        this.addProductService.setCreatedProduct(res?.data || res);
+        this.saveCreatedProduct(productId);
+      },
+      error: () => this.toasty.error("Failed to create product"),
+    });
+  }
+
+  private saveCreatedProduct(productId: number): void {
+    if (this.hasVariants) {
+      this.saveVariantsChunk(productId, 0);
+      return;
+    }
+    this.savePricesAndConversions(productId);
+  }
+
+  private saveVariantsChunk(productId: number, offset: number): void {
+    const variants = this.addProductService.getProductVariants() || [];
+    const unsaved = variants.filter((variant: any) => !variant.id);
+    const chunk = unsaved.slice(offset, offset + 25);
+
+    if (chunk.length === 0) {
+      this.savePricesAndConversions(productId);
+      return;
+    }
+
+    const requests = chunk.map((variant: any) => this.addProductService.postProductVariant({
+      is_active: variant.is_active ?? true,
+      metadata: variant.metadata || {},
+      product_id: productId,
+      variant_attributes: variant.variant_attributes || {},
+      variant_name: variant.variant_name || "",
+      variant_sku: variant.variant_sku || "",
+    }));
+
+    forkJoin(requests).subscribe({
+      next: (responses: any[]) => {
+        const created = responses.map((response: any) => response?.data ?? response);
+        created.forEach((variant: any, index: number) => {
+          if (chunk[index]) {
+            chunk[index].id = variant?.id;
+          }
+        });
+        this.addProductService.setCreatedProductVariants(created);
+        this.saveVariantsChunk(productId, offset + chunk.length);
+      },
+      error: () => this.toasty.error("Variant save failed. Retry to continue with unsaved variants."),
+    });
+  }
+
+  private savePricesAndConversions(productId: number): void {
+    const conversionRequests = this.uomRows
+      .filter((row) => row.uomId)
+      .map((row) => this.http.post(`${this.apiUrl}/api/products/${productId}/uom-conversions`, {
+        from_uom_id: Number(row.uomId),
+        to_uom_id: this.baseUomId,
+        conversion_factor: String(row.convFactor ?? 1),
+        is_default: false,
+      }));
+
+    const priceEntries = this.pricingRows
+      .filter((row) => row.priceListId && row.price != null)
+      .map((row) => ({
+        is_active: true,
+        price_list_id: Number(row.priceListId),
+        product_id: productId,
+        product_variant_id: this.hasVariants ? Number(row.productVariantId) : null,
+        uom_id: Number(row.uomId || this.baseUomId),
+        min_quantity: Number(row.minQty ?? 1),
+        price: Number(row.price),
+      }));
+
+    const barcodeEntries = this.hasVariants
+      ? this.buildVariantBarcodeRequests(productId).map((request: any) => request)
+      : this.pricingRows
+          .filter((row) => row.barcode?.trim())
+          .map((row) => this.http.post(`${this.apiUrl}/api/product-barcodes`, {
+            barcode: row.barcode.trim(),
+            barcode_type: "EAN13",
+            is_primary: true,
+            product_id: productId,
+            product_variant_id: null,
+            uom_id: Number(row.uomId || this.baseUomId),
+          }));
+
+    const requests = [
+      ...conversionRequests,
+      ...priceEntries.map((payload) => this.addProductService.postProductPrice(payload)),
+      ...barcodeEntries,
+    ];
 
     if (requests.length === 0) {
-      this.toasty.error("Please add at least one pricing row.");
+      this.toasty.success("Product saved successfully.");
+      this.stepComplete.emit();
       return;
     }
 
     forkJoin(requests).subscribe({
       next: () => {
-        this.toasty.success("Prices saved successfully!");
+        this.toasty.success("Product saved successfully.");
         this.stepComplete.emit();
       },
-      error: (err) => {
-        console.error("Price/barcode creation failed", err);
-        this.toasty.error("Price creation failed");
-      },
+      error: () => this.toasty.error("Product saved, but prices, barcodes, or packs could not finish. Retry to complete them."),
     });
   }
 
@@ -530,6 +695,7 @@ export class PriceComponent implements OnInit, OnDestroy {
   private buildVariantBarcodeRequests(productId: number) {
     const rows = [...this.pricingRows, ...this.uomRows] as Array<{
       productVariantId: number | null;
+      uomId: number | string | null;
       barcode: string;
     }>;
     const seen = new Set<string>();
@@ -537,6 +703,7 @@ export class PriceComponent implements OnInit, OnDestroy {
     return rows
       .map((row) => ({
         variantId: Number(row.productVariantId || 0),
+        uomId: Number(row.uomId || this.baseUomId),
         barcode: (row.barcode || "").trim(),
       }))
       .filter((row) => row.variantId > 0 && !!row.barcode)
@@ -554,6 +721,7 @@ export class PriceComponent implements OnInit, OnDestroy {
           metadata: {},
           product_id: productId,
           product_variant_id: row.variantId,
+          uom_id: row.uomId,
         };
         return this.http.post(`${this.addProductService.apiUrl}/api/product-barcodes`, payload);
       });
