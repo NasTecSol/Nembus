@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
@@ -9,6 +9,7 @@ import { StoreService } from '../../../../core/services/store.service';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { environment } from '../../../../../environments/environment';
+import { CurrencyService } from '../../../../core/services/currency.service';
 
 interface ActiveSessionRow {
   cashierId: number;
@@ -35,6 +36,7 @@ interface ActiveSessionRow {
   styleUrl: './active-sessions.component.scss'
 })
 export class ActiveSessionsComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   public selectedStore: any = null;
   public activeSessions: ActiveSessionRow[] = [];
   public filteredSessions: ActiveSessionRow[] = [];

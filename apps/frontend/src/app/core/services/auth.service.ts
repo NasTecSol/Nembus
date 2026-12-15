@@ -46,9 +46,7 @@ export class AuthService {
     if (orgId !== undefined && orgId !== null) {
       localStorage.setItem('organization_id', String(orgId));
     }
-    if (this.capabilities.isPos) {
-      this.syncCurrencyAfterLogin(token, decodedToken, orgId);
-    }
+    this.syncCurrencyAfterLogin(token, decodedToken, orgId);
   }
 
   syncCurrencyAfterLogin(token: string, decodedToken: any, orgId?: unknown): void {
@@ -71,13 +69,35 @@ export class AuthService {
       headers['x-tenant-id'] = tenantId;
     }
 
+    const applyOrgCurrency = (org: any): boolean => {
+      const code = org?.currency_code;
+      if (typeof code === 'string' && code.trim() !== '') {
+        this.currencyService.setCurrency(code);
+        return true;
+      }
+      return false;
+    };
+
     void fetch(`${environment.baseUrl}/api/organizations/${numericOrgId}`, { headers })
       .then((res) => (res.ok ? res.json() : null))
       .then((body) => {
-        const code = body?.data?.currency_code ?? body?.currency_code;
-        if (typeof code === 'string' && code.trim() !== '') {
-          this.currencyService.setCurrency(code);
+        const org = body?.data ?? body;
+        if (applyOrgCurrency(org)) {
+          return;
         }
+        return fetch(`${environment.baseUrl}/api/organizations`, { headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((listBody) => {
+            const list = Array.isArray(listBody?.data)
+              ? listBody.data
+              : Array.isArray(listBody?.data?.organizations)
+                ? listBody.data.organizations
+                : Array.isArray(listBody)
+                  ? listBody
+                  : [];
+            const match = list.find((o: any) => Number(o?.id) === numericOrgId) ?? (list.length === 1 ? list[0] : null);
+            applyOrgCurrency(match);
+          });
       })
       .catch(() => {
         // Non-blocking: keep existing persisted/default currency if offline or request fails.

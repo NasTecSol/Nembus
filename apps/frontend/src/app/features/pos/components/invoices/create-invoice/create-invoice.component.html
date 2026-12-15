@@ -361,22 +361,22 @@
           <div class="space-y-2.5 text-xs font-mono">
             <div class="flex justify-between text-gray-600">
               <span>Subtotal (Excl. VAT):</span>
-              <span class="font-bold text-gray-800">SAR {{ subtotal | number:'1.2-2' }}</span>
+              <span class="font-bold text-gray-800">{{ currencyService.currency() }} {{ subtotal | number:'1.2-2' }}</span>
             </div>
 
             <div *ngIf="totalDiscount > 0" class="flex justify-between text-red-600">
               <span>Total Discount:</span>
-              <span class="font-bold">-SAR {{ totalDiscount | number:'1.2-2' }}</span>
+              <span class="font-bold">-{{ currencyService.currency() }} {{ totalDiscount | number:'1.2-2' }}</span>
             </div>
 
             <div class="flex justify-between text-gray-600">
               <span>VAT / Tax (15%):</span>
-              <span class="font-bold text-gray-800">SAR {{ totalTax | number:'1.2-2' }}</span>
+              <span class="font-bold text-gray-800">{{ currencyService.currency() }} {{ totalTax | number:'1.2-2' }}</span>
             </div>
 
             <div class="border-t-2 border-dashed border-gray-200 pt-3 flex justify-between items-baseline">
               <span class="text-sm font-black text-gray-900">Grand Total:</span>
-              <span class="text-xl font-black text-primary">SAR {{ grandTotal | number:'1.2-2' }}</span>
+              <span class="text-xl font-black text-primary">{{ currencyService.currency() }} {{ grandTotal | number:'1.2-2' }}</span>
             </div>
           </div>
 
