@@ -13,32 +13,39 @@ import (
 
 // OrganizationOutput is the response shape for organization APIs. Metadata is json.RawMessage so JSONB marshals as JSON.
 type OrganizationOutput struct {
-	ID                int32            `json:"id"`
-	Name              string           `json:"name"`
-	Code              string           `json:"code"`
-	LegalName         pgtype.Text      `json:"legal_name"`
-	TaxID             pgtype.Text      `json:"tax_id"`
-	CurrencyCode      pgtype.Text      `json:"currency_code"`
-	FiscalYearVariant pgtype.Text      `json:"fiscal_year_variant"`
-	IsActive          pgtype.Bool      `json:"is_active"`
-	Metadata          json.RawMessage  `json:"metadata"`
-	CreatedAt         pgtype.Timestamp `json:"created_at"`
-	UpdatedAt         pgtype.Timestamp `json:"updated_at"`
+	ID                   int32            `json:"id"`
+	Name                 string           `json:"name"`
+	Code                 string           `json:"code"`
+	LegalName            pgtype.Text      `json:"legal_name"`
+	TaxID                pgtype.Text      `json:"tax_id"`
+	CurrencyCode         pgtype.Text      `json:"currency_code"`
+	FiscalYearVariant    pgtype.Text      `json:"fiscal_year_variant"`
+	DefaultTaxCategoryID *int32           `json:"default_tax_category_id"`
+	IsActive             pgtype.Bool      `json:"is_active"`
+	Metadata             json.RawMessage  `json:"metadata"`
+	CreatedAt            pgtype.Timestamp `json:"created_at"`
+	UpdatedAt            pgtype.Timestamp `json:"updated_at"`
 }
 
 func orgToOutput(o repository.Organization) OrganizationOutput {
+	var defaultTaxCategoryID *int32
+	if o.DefaultTaxCategoryID.Valid {
+		id := o.DefaultTaxCategoryID.Int32
+		defaultTaxCategoryID = &id
+	}
 	return OrganizationOutput{
-		ID:                o.ID,
-		Name:              o.Name,
-		Code:              o.Code,
-		LegalName:         o.LegalName,
-		TaxID:             o.TaxID,
-		CurrencyCode:      o.CurrencyCode,
-		FiscalYearVariant: o.FiscalYearVariant,
-		IsActive:          o.IsActive,
-		Metadata:          utils.BytesToJSONRawMessage(o.Metadata),
-		CreatedAt:         o.CreatedAt,
-		UpdatedAt:         o.UpdatedAt,
+		ID:                   o.ID,
+		Name:                 o.Name,
+		Code:                 o.Code,
+		LegalName:            o.LegalName,
+		TaxID:                o.TaxID,
+		CurrencyCode:         o.CurrencyCode,
+		FiscalYearVariant:    o.FiscalYearVariant,
+		DefaultTaxCategoryID: defaultTaxCategoryID,
+		IsActive:             o.IsActive,
+		Metadata:             utils.BytesToJSONRawMessage(o.Metadata),
+		CreatedAt:            o.CreatedAt,
+		UpdatedAt:            o.UpdatedAt,
 	}
 }
 
@@ -58,7 +65,7 @@ func (uc *OrganizationUseCase) SetRepository(repo *repository.Queries) {
 }
 
 // CreateOrganization creates a new organization
-func (uc *OrganizationUseCase) CreateOrganization(ctx context.Context, name, code string, legalName, taxID, currencyCode, fiscalYearVariant *string, isActive bool) *repository.Response {
+func (uc *OrganizationUseCase) CreateOrganization(ctx context.Context, name, code string, legalName, taxID, currencyCode, fiscalYearVariant *string, isActive bool, defaultTaxCategoryID *int32) *repository.Response {
 	if uc.repo == nil {
 		return utils.NewResponse(utils.CodeError, "repository not set", nil)
 	}
@@ -67,6 +74,9 @@ func (uc *OrganizationUseCase) CreateOrganization(ctx context.Context, name, cod
 	}
 	if code == "" {
 		return utils.NewResponse(utils.CodeBadReq, "code cannot be empty", nil)
+	}
+	if resp := uc.validateDefaultTaxCategory(ctx, defaultTaxCategoryID); resp != nil {
+		return resp
 	}
 
 	// Prepare optional fields
@@ -95,14 +105,15 @@ func (uc *OrganizationUseCase) CreateOrganization(ctx context.Context, name, cod
 
 	// Call repository
 	org, err := uc.repo.CreateOrganization(ctx, repository.CreateOrganizationParams{
-		Name:              name,
-		Code:              code,
-		LegalName:         legalNameText,
-		TaxID:             taxIDText,
-		CurrencyCode:      currencyCodeText,
-		FiscalYearVariant: fiscalYearVariantText,
-		IsActive:          pgtype.Bool{Bool: isActive, Valid: true},
-		Metadata:          []byte("{}"),
+		Name:                 name,
+		Code:                 code,
+		LegalName:            legalNameText,
+		TaxID:                taxIDText,
+		CurrencyCode:         currencyCodeText,
+		FiscalYearVariant:    fiscalYearVariantText,
+		IsActive:             pgtype.Bool{Bool: isActive, Valid: true},
+		Metadata:             []byte("{}"),
+		DefaultTaxCategoryID: pgtype.Int4{Valid: defaultTaxCategoryID != nil, Int32: valueOrZero(defaultTaxCategoryID)},
 	})
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, err.Error(), nil)
@@ -185,7 +196,7 @@ func (uc *OrganizationUseCase) ListOrganizations(ctx context.Context, limit, off
 }
 
 // UpdateOrganization updates an organization
-func (uc *OrganizationUseCase) UpdateOrganization(ctx context.Context, id string, name, legalName, taxID, currencyCode, fiscalYearVariant *string, isActive *bool, metadata *json.RawMessage) *repository.Response {
+func (uc *OrganizationUseCase) UpdateOrganization(ctx context.Context, id string, name, legalName, taxID, currencyCode, fiscalYearVariant *string, isActive *bool, metadata *json.RawMessage, defaultTaxCategoryID pgtype.Int4, setDefaultTaxCategoryID bool) *repository.Response {
 	if uc.repo == nil {
 		return utils.NewResponse(utils.CodeError, "repository not set", nil)
 	}
@@ -194,6 +205,15 @@ func (uc *OrganizationUseCase) UpdateOrganization(ctx context.Context, id string
 	orgID, err := strconv.ParseInt(id, 10, 32)
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, "invalid organization ID", nil)
+	}
+	if setDefaultTaxCategoryID {
+		var requested *int32
+		if defaultTaxCategoryID.Valid {
+			requested = &defaultTaxCategoryID.Int32
+		}
+		if resp := uc.validateDefaultTaxCategory(ctx, requested); resp != nil {
+			return resp
+		}
 	}
 
 	// Prepare optional fields
@@ -234,20 +254,43 @@ func (uc *OrganizationUseCase) UpdateOrganization(ctx context.Context, id string
 
 	// Call repository
 	org, err := uc.repo.UpdateOrganization(ctx, repository.UpdateOrganizationParams{
-		ID:                int32(orgID),
-		Name:              nameText,
-		LegalName:         legalNameText,
-		TaxID:             taxIDText,
-		CurrencyCode:      currencyCodeText,
-		FiscalYearVariant: fiscalYearVariantText,
-		IsActive:          isActiveBool,
-		Metadata:          metadataJSON,
+		ID:                      int32(orgID),
+		Name:                    nameText,
+		LegalName:               legalNameText,
+		TaxID:                   taxIDText,
+		CurrencyCode:            currencyCodeText,
+		FiscalYearVariant:       fiscalYearVariantText,
+		IsActive:                isActiveBool,
+		Metadata:                metadataJSON,
+		DefaultTaxCategoryID:    defaultTaxCategoryID,
+		SetDefaultTaxCategoryID: setDefaultTaxCategoryID,
 	})
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, err.Error(), nil)
 	}
 
 	return utils.NewResponse(utils.CodeOK, "organization updated successfully", orgToOutput(org))
+}
+
+func valueOrZero(value *int32) int32 {
+	if value == nil {
+		return 0
+	}
+	return *value
+}
+
+func (uc *OrganizationUseCase) validateDefaultTaxCategory(ctx context.Context, id *int32) *repository.Response {
+	if id == nil {
+		return nil
+	}
+	if *id <= 0 {
+		return utils.NewResponse(utils.CodeBadReq, "default_tax_category_id must be a positive ID", nil)
+	}
+	category, err := uc.repo.GetTaxCategory(ctx, *id)
+	if err != nil || !category.IsActive.Valid || !category.IsActive.Bool {
+		return utils.NewResponse(utils.CodeBadReq, "default_tax_category_id must reference an active tax category", nil)
+	}
+	return nil
 }
 
 // DeleteOrganization deletes an organization

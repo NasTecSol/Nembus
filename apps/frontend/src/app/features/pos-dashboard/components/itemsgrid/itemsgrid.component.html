@@ -558,7 +558,7 @@
               <!-- Price + Selection Indicator -->
               <div class="ms-3 flex flex-col items-end gap-2">
                 <span *ngIf="variant.price" class="text-base font-bold text-primary">
-                  SAR {{ variant.price.toFixed(2) }}
+                  {{ currencyService.currency() }} {{ variant.price.toFixed(2) }}
                 </span>
                 <span *ngIf="!variant.price" class="text-xs text-gray-400">
                   {{ 'POS.ITEMS_GRID.SEE_PACKAGES' | translate }}

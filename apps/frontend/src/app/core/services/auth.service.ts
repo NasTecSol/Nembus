@@ -1,11 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { AppCapabilitiesService } from '../config/app-capabilities';
+import { CurrencyService } from './currency.service';
+import { environment } from '../../../environments/environment';
 
 @Injectable({
   providedIn: 'root',
 })
 export class AuthService {
   private readonly capabilities = inject(AppCapabilitiesService);
+  private readonly currencyService = inject(CurrencyService);
   private readonly mockEmail = 'test@gmail.com';
   private readonly mockPassword = '123456';
 
@@ -43,6 +46,62 @@ export class AuthService {
     if (orgId !== undefined && orgId !== null) {
       localStorage.setItem('organization_id', String(orgId));
     }
+    this.syncCurrencyAfterLogin(token, decodedToken, orgId);
+  }
+
+  syncCurrencyAfterLogin(token: string, decodedToken: any, orgId?: unknown): void {
+    const resolvedOrgId = orgId ?? decodedToken?.organization_id ?? decodedToken?.organizationId ?? decodedToken?.org_id ?? decodedToken?.orgId;
+    const tokenCurrency = decodedToken?.currency_code ?? decodedToken?.currencyCode;
+    if (typeof tokenCurrency === 'string' && tokenCurrency.trim() !== '') {
+      this.currencyService.setCurrency(tokenCurrency);
+    }
+
+    const numericOrgId = Number(resolvedOrgId);
+    if (!Number.isInteger(numericOrgId) || numericOrgId <= 0 || typeof fetch !== 'function') {
+      return;
+    }
+
+    const tenantId = localStorage.getItem('tenantId') || localStorage.getItem('last_cloned_tenant') || '';
+    const headers: Record<string, string> = {
+      'Authorization': `Bearer ${token}`,
+    };
+    if (tenantId) {
+      headers['x-tenant-id'] = tenantId;
+    }
+
+    const applyOrgCurrency = (org: any): boolean => {
+      const code = org?.currency_code;
+      if (typeof code === 'string' && code.trim() !== '') {
+        this.currencyService.setCurrency(code);
+        return true;
+      }
+      return false;
+    };
+
+    void fetch(`${environment.baseUrl}/api/organizations/${numericOrgId}`, { headers })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        const org = body?.data ?? body;
+        if (applyOrgCurrency(org)) {
+          return;
+        }
+        return fetch(`${environment.baseUrl}/api/organizations`, { headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((listBody) => {
+            const list = Array.isArray(listBody?.data)
+              ? listBody.data
+              : Array.isArray(listBody?.data?.organizations)
+                ? listBody.data.organizations
+                : Array.isArray(listBody)
+                  ? listBody
+                  : [];
+            const match = list.find((o: any) => Number(o?.id) === numericOrgId) ?? (list.length === 1 ? list[0] : null);
+            applyOrgCurrency(match);
+          });
+      })
+      .catch(() => {
+        // Non-blocking: keep existing persisted/default currency if offline or request fails.
+      });
   }
 
   /**
@@ -75,8 +134,8 @@ export class AuthService {
       localStorage.removeItem('store_data');
       localStorage.removeItem('terminal_id');
       localStorage.removeItem('terminal_name');
+      this.currencyService.clearCurrency();
     }
-    localStorage.removeItem('currency_code');
 
     // Permissions & navigation
     sessionStorage.removeItem('UI-navigations');

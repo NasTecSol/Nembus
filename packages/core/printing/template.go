@@ -102,27 +102,27 @@ func BuildReceipt(tmpl ReceiptTemplate, data ReceiptData) []byte {
 	w(CmdInit())
 
 	// ── HEADER ─────────────────────────────────────────────────────────
-	writeReceiptHeader(w, p, tmpl, config)
+	writeReceiptHeader(&buf, tmpl, config)
 	w(DividerWidth(width))
 
 	// ── RECEIPT INFO ────────────────────────────────────────────────────
 	w(CmdAlign("left"))
 	if config.ShowReceiptNumber && config.ShowDate {
-		w(Col2("Receipt #: "+data.ReceiptNumber, now.Format("02-Jan-06 15:04"), width))
+		writeCol2(&buf, "Receipt #: "+data.ReceiptNumber, now.Format("02-Jan-06 15:04"), width, false)
 	} else if config.ShowReceiptNumber && data.ReceiptNumber != "" {
-		p("Receipt #: " + data.ReceiptNumber + "\n")
+		writeText(&buf, "Receipt #: "+data.ReceiptNumber, "left", false, false)
 	} else if config.ShowDate {
 		p(now.Format("02-Jan-06 15:04") + "\n")
 	}
 	if config.ShowCashier && data.Cashier != "" && config.ShowTerminal && data.Terminal != "" {
-		w(Col2("Cashier: "+data.Cashier, "Terminal: "+data.Terminal, width))
+		writeCol2(&buf, "Cashier: "+data.Cashier, "Terminal: "+data.Terminal, width, false)
 	} else if config.ShowCashier && data.Cashier != "" {
-		p("Cashier: " + data.Cashier + "\n")
+		writeText(&buf, "Cashier: "+data.Cashier, "left", false, false)
 	} else if config.ShowTerminal && data.Terminal != "" {
-		p("Terminal: " + data.Terminal + "\n")
+		writeText(&buf, "Terminal: "+data.Terminal, "left", false, false)
 	}
 	if config.ShowCustomer && data.Customer != "" {
-		p("Customer : " + data.Customer + "\n")
+		writeText(&buf, "Customer : "+data.Customer, "left", false, false)
 	}
 	w(DividerWidth(width))
 
@@ -143,11 +143,10 @@ func BuildReceipt(tmpl ReceiptTemplate, data ReceiptData) []byte {
 		}
 		total := it.Qty * it.Price
 		subtotal += total
-		name := PadRight(it.Name, itemWidth)
-		qty := PadLeft(fmt.Sprintf("%.0f", it.Qty), qtyWidth)
-		price := PadLeft(fmt.Sprintf("%.2f", it.Price), priceWidth)
-		tot := PadLeft(fmt.Sprintf("%.2f", total), totalWidth)
-		p(name + qty + price + tot + "\n")
+		qty := fmt.Sprintf("%.0f", it.Qty)
+		price := fmt.Sprintf("%.2f", it.Price)
+		tot := fmt.Sprintf("%.2f", total)
+		writeItemRow(&buf, it.Name, qty, price, tot, itemWidth, qtyWidth, priceWidth, totalWidth)
 	}
 	if !config.ShowItems {
 		for _, it := range data.Items {
@@ -195,12 +194,12 @@ func BuildReceipt(tmpl ReceiptTemplate, data ReceiptData) []byte {
 	// ── PAYMENT METHOD ──────────────────────────────────────────────────
 	w(CmdAlign("left"))
 	if config.ShowPaymentMethod && data.PaymentMethod != "" {
-		p("Payment : " + data.PaymentMethod + "\n")
+		writeText(&buf, "Payment : "+data.PaymentMethod, "left", false, false)
 	}
 	nl()
 
 	// ── FOOTER ──────────────────────────────────────────────────────────
-	writeReceiptFooter(w, p, tmpl, config, width)
+	writeReceiptFooter(&buf, tmpl, config, width)
 
 	if data.QRCodeBase64 != "" {
 		nl()
@@ -249,47 +248,37 @@ func receiptColumnWidths(paperWidthMM int) (item, qty, price, total int) {
 	return 24, 6, 9, 9
 }
 
-func writeReceiptHeader(w func([]byte), p func(string), tmpl ReceiptTemplate, config ReceiptTemplateConfig) {
-	w(CmdAlign("center"))
+func writeReceiptHeader(buf *bytes.Buffer, tmpl ReceiptTemplate, config ReceiptTemplateConfig) {
+	buf.Write(CmdAlign("center"))
 	if config.ShowOrganizationName && tmpl.Header.Name != "" {
-		w(CmdDoubleSize(true))
-		w(CmdBold(true))
-		p(tmpl.Header.Name + "\n")
-		w(CmdDoubleSize(false))
-		w(CmdBold(false))
+		writeText(buf, tmpl.Header.Name, "center", true, true)
 	}
 	if config.ShowLegalName && tmpl.Header.Address != "" {
-		p(tmpl.Header.Address + "\n")
+		writeText(buf, tmpl.Header.Address, "center", false, false)
 	}
 	for _, line := range config.HeaderLines {
-		p(line + "\n")
+		writeText(buf, line, "center", false, false)
 	}
 	if config.ShowTaxID && tmpl.Header.TaxID != "" {
-		p("TIN: " + tmpl.Header.TaxID + "\n")
+		writeText(buf, "TIN: "+tmpl.Header.TaxID, "center", false, false)
 	}
 	if tmpl.Header.Phone != "" {
-		p("Tel: " + tmpl.Header.Phone + "\n")
+		writeText(buf, "Tel: "+tmpl.Header.Phone, "center", false, false)
 	}
 	if tmpl.Header.Website != "" {
-		p(tmpl.Header.Website + "\n")
+		writeText(buf, tmpl.Header.Website, "center", false, false)
 	}
 }
 
-func writeReceiptFooter(w func([]byte), p func(string), tmpl ReceiptTemplate, config ReceiptTemplateConfig, width int) {
-	w(CmdAlign("center"))
-	w(DividerWidth(width))
+func writeReceiptFooter(buf *bytes.Buffer, tmpl ReceiptTemplate, config ReceiptTemplateConfig, width int) {
+	buf.Write(CmdAlign("center"))
+	buf.Write(DividerWidth(width))
 	if len(config.FooterLines) > 0 {
 		for i, line := range config.FooterLines {
-			if i == 0 {
-				w(CmdBold(true))
-			}
-			p(line + "\n")
-			if i == 0 {
-				w(CmdBold(false))
-			}
+			writeText(buf, line, "center", i == 0, false)
 		}
 	}
-	w(DividerWidth(width))
+	buf.Write(DividerWidth(width))
 }
 
 // BuildSummaryReceipt composes the ESC/POS byte stream for a Z-Report / Session Summary report.
@@ -311,7 +300,7 @@ func BuildSummaryReceipt(tmpl ReceiptTemplate, data ReceiptData) []byte {
 	w(CmdInit())
 
 	// ── HEADER ─────────────────────────────────────────────────────────
-	writeReceiptHeader(w, p, tmpl, config)
+	writeReceiptHeader(&buf, tmpl, config)
 	w(DividerWidth(width))
 
 	// ── REPORT TITLE ───────────────────────────────────────────────────
@@ -381,7 +370,7 @@ func BuildSummaryReceipt(tmpl ReceiptTemplate, data ReceiptData) []byte {
 	}
 
 	// ── FOOTER ──────────────────────────────────────────────────────────
-	writeReceiptFooter(w, p, tmpl, config, width)
+	writeReceiptFooter(&buf, tmpl, config, width)
 	w(CmdAlign("center"))
 	p(fmt.Sprintf("Printed on %s\n", now.Format("02-Jan-06 15:04:05")))
 	w(DividerWidth(width))
@@ -391,4 +380,56 @@ func BuildSummaryReceipt(tmpl ReceiptTemplate, data ReceiptData) []byte {
 	w(CmdCut())
 
 	return buf.Bytes()
+}
+
+func writeText(buf *bytes.Buffer, text string, align string, bold bool, doubleSize bool) {
+	if containsNonASCII(text) {
+		if raster := renderTextLineRaster(text, align, bold, doubleSize); len(raster) > 0 {
+			buf.Write(CmdAlign("left"))
+			buf.Write(raster)
+			return
+		}
+	}
+	buf.Write(CmdAlign(align))
+	if doubleSize {
+		buf.Write(CmdDoubleSize(true))
+	}
+	if bold {
+		buf.Write(CmdBold(true))
+	}
+	buf.WriteString(text + "\n")
+	if bold {
+		buf.Write(CmdBold(false))
+	}
+	if doubleSize {
+		buf.Write(CmdDoubleSize(false))
+	}
+}
+
+func writeCol2(buf *bytes.Buffer, left, right string, width int, bold bool) {
+	if containsNonASCII(left) || containsNonASCII(right) {
+		if raster := renderTwoColRaster(left, right, bold); len(raster) > 0 {
+			buf.Write(CmdAlign("left"))
+			buf.Write(raster)
+			return
+		}
+	}
+	if bold {
+		buf.Write(CmdBold(true))
+	}
+	buf.Write(Col2(left, right, width))
+	if bold {
+		buf.Write(CmdBold(false))
+	}
+}
+
+func writeItemRow(buf *bytes.Buffer, name, qty, price, total string, itemWidth, qtyWidth, priceWidth, totalWidth int) {
+	if containsNonASCII(name) {
+		if raster := renderItemRowRaster(name, qty, price, total); len(raster) > 0 {
+			buf.Write(CmdAlign("left"))
+			buf.Write(raster)
+			return
+		}
+	}
+	buf.WriteString(PadRight(name, itemWidth) + PadLeft(qty, qtyWidth) + PadLeft(price, priceWidth) + PadLeft(total, totalWidth) + "\n")
 }

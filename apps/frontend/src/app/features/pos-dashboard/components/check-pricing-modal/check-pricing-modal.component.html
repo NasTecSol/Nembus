@@ -61,7 +61,7 @@
               <span class="font-bold text-[#0e1726] block">{{ p.name }}</span>
               <span class="text-xs text-gray-light block mt-0.5">SKU: {{ p.sku || 'N/A' }} • {{ p.category || 'N/A' }}</span>
             </div>
-            <span class="font-bold text-selectedobj">{{ p.price != null ? 'SAR ' + (p.price | number:'1.2-2') : 'N/A' }}</span>
+            <span class="font-bold text-selectedobj">{{ p.price != null ? (p.packages?.[0]?.currency_code || currencyService.currency()) + ' ' + (p.price | number:'1.2-2') : 'N/A' }}</span>
           </button>
         </div>
       </div>
@@ -109,7 +109,7 @@
           <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col justify-between">
             <span class="text-[10px] font-bold text-gray uppercase tracking-wider block mb-1">{{ 'POS.CHECK_PRICING.RETAIL' | translate }}</span>
             <span class="text-xl font-extrabold text-[#0e1726]">
-              {{ scannedProduct.retail_price != null ? 'SAR ' + (scannedProduct.retail_price | number:'1.2-2') : 'N/A' }}
+              {{ scannedProduct.retail_price != null ? (scannedProduct.packages?.[0]?.currency_code || currencyService.currency()) + ' ' + (scannedProduct.retail_price | number:'1.2-2') : 'N/A' }}
             </span>
           </div>
 
@@ -117,7 +117,7 @@
           <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col justify-between">
             <span class="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">{{ 'POS.CHECK_PRICING.WHOLESALE' | translate }}</span>
             <span class="text-xl font-extrabold text-selectedobj">
-              {{ scannedProduct.price != null ? 'SAR ' + (scannedProduct.price | number:'1.2-2') : 'N/A' }}
+              {{ scannedProduct.price != null ? (scannedProduct.packages?.[0]?.currency_code || currencyService.currency()) + ' ' + (scannedProduct.price | number:'1.2-2') : 'N/A' }}
             </span>
           </div>
 
@@ -201,7 +201,7 @@
                   </td>
                   <td class="px-4 py-2.5 text-gray font-mono">{{ (pkg.barcodes && pkg.barcodes.length > 0) ? pkg.barcodes.join(', ') : 'N/A' }}</td>
                   <td class="px-4 py-2.5 text-end font-bold text-selectedobj">
-                    {{ pkg.price != null ? (pkg.currency_code || 'SAR') + ' ' + (pkg.price | number:'1.2-2') : 'N/A' }}
+                    {{ pkg.price != null ? (pkg.currency_code || currencyService.currency()) + ' ' + (pkg.price | number:'1.2-2') : 'N/A' }}
                   </td>
                 </tr>
               </tbody>

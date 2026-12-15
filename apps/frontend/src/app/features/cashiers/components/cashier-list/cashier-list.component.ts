@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, HostListener } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
@@ -9,6 +9,7 @@ import { StoreService, StoreData } from '../../../../core/services/store.service
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { environment } from '../../../../../environments/environment';
+import { CurrencyService } from '../../../../core/services/currency.service';
 
 export interface EnrichedCashier {
   id: number;
@@ -34,6 +35,7 @@ export interface EnrichedCashier {
   styleUrl: './cashier-list.component.scss'
 })
 export class CashierListComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   submenuId = 28;
   submenuName = 'Cashier List';
   submenuCode = 'cashier_list';

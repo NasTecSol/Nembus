@@ -22,6 +22,7 @@ func RegisterUomPackagingTemplateRoutes(r *gin.RouterGroup, h *handler.UomPackag
 		// Levels for a template
 		templates.POST("/:id/levels", h.CreateLevel)
 		templates.GET("/:id/levels", h.ListLevels)
+		templates.PUT("/:id/levels", h.ReplaceLevels)
 	}
 
 	levels := r.Group("/uom-packaging-template-levels")

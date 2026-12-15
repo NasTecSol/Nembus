@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, OnDestroy, AfterViewInit, ViewChild, ElementRef, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, AfterViewInit, ViewChild, ElementRef, ChangeDetectorRef, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ItemSidebarComponent } from '../item-sidebar/item-sidebar.component';
@@ -18,6 +18,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 import { getProductStockUsage, getStockUnitsPerPackage } from '../../../../core/utils/wholesale-stock';
+import { CurrencyService } from '../../../../core/services/currency.service';
 
 interface Category {
     id: number;
@@ -40,6 +41,7 @@ interface UOMConversion {
     templateUrl: './itemsgrid.component.html',
 })
 export class ItemsgridComponent implements OnInit, OnDestroy, AfterViewInit {
+    public readonly currencyService = inject(CurrencyService);
     public products: Product[] = [];
     public filteredProducts: Product[] = [];
     public displayedProducts: Product[] = [];
@@ -633,7 +635,7 @@ closeDetail(): void {
     getDetailDisplayPrice(): string {
         const pkg = this.detailPackage;
         if (!pkg || pkg.price == null) return 'N/A';
-        return `${pkg.currency_code || 'SAR'} ${(pkg.price * this.detailQty).toFixed(2)}`;
+        return `${pkg.currency_code || this.currencyService.code} ${(pkg.price * this.detailQty).toFixed(2)}`;
     }
 
     /** Returns packages filtered by type for the detail panel price table */
@@ -1134,9 +1136,9 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
         return `${pkg.uom_name} (${pkg.uom_code})`;
     }
 
-    // Helper: Get currency code for a product (from first package, fallback SAR)
+    // Helper: Get currency code for a product (from first package, fallback to org currency)
     getCurrency(product: Product): string {
-        return product.packages?.[0]?.currency_code || 'SAR';
+        return product.packages?.[0]?.currency_code || this.currencyService.code;
     }
 
     // Returns true if any of the product's packages are retail type
@@ -1155,7 +1157,7 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
     }
 
     // Helper: Format price
-    formatPrice(price: number | null | undefined, currencyCode: string = 'SAR'): string {
+    formatPrice(price: number | null | undefined, currencyCode: string = this.currencyService.code): string {
         if (price === null || price === undefined || isNaN(Number(price))) {
             return 'N/A';
         }

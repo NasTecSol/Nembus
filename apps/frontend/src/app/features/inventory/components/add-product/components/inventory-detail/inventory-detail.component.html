@@ -1,162 +1,80 @@
-<form class="flex-grow" (ngSubmit)="onSubmit()">
-  <div class="mb-4 space-y-3" *ngIf="hasVariants && selectedVariantCards.length > 0">
-    <div *ngFor="let variantCard of selectedVariantCards; trackBy: trackByVariantCard"
-      class="custom-shadow flex flex-col justify-between gap-4 rounded-xl border border-white-light bg-white p-4 md:flex-row md:items-center">
-      <div class="min-w-0 flex-1">
-        <div class="mb-2 flex flex-wrap items-center gap-2 text-xs">
-          <span class="rounded bg-secondary px-2 py-1 font-semibold text-primary">PRODUCT INFO</span>
-          <span class="text-gray-500">SKU: {{ variantCard.variant_sku || "-" }}</span>
-          <span class="rounded px-2 py-1 font-medium"
-            [ngClass]="variantCard.is_active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'">
-            {{ variantCard.is_active ? "Active" : "Inactive" }}
-          </span>
-        </div>
-
-        <h4 class="truncate text-lg font-semibold text-primary">
-          {{ variantCard.variant_name }}
-        </h4>
-
-        <div class="mt-2 flex flex-wrap gap-2">
-          <ng-container *ngIf="(variantCard.variant_attributes | keyvalue).length > 0; else noVariantAttributes">
-            <span *ngFor="let attr of variantCard.variant_attributes | keyvalue"
-              class="rounded bg-secondary px-2 py-1 text-xs text-gray-700">
-              {{ attr.key }}: {{ attr.value }}
-            </span>
-          </ng-container>
-          <ng-template #noVariantAttributes>
-            <span class="text-xs text-gray-500">No variant attributes</span>
-          </ng-template>
-        </div>
-      </div>
-
-      <img [src]="variantCard.image_url || defaultVariantImage" (error)="onVariantImageError($event)"
-        [alt]="variantCard.variant_name" class="h-24 w-24 rounded-lg border border-white-light object-cover" />
-    </div>
-  </div>
-
-  <!-- First Grid Section -->
-  <div class="form-row">
-    <div class="form-group">
-      <label class="block" translate>INVENTORY.STORE</label>
-      <select class="input border-white-light" name="storeId" [(ngModel)]="inventoryPayload.store_id"
-        (ngModelChange)="onStoreChange($event)" [ngModelOptions]="{ standalone: true }">
-        <option [ngValue]="null">
-          {{ "INVENTORY.SELECT_STORE" | translate }}
-        </option>
-        <option *ngFor="let store of stores" [value]="store.id">
-          {{ store.name }}
-        </option>
-      </select>
-    </div>
-
-    <div class="form-group">
-      <label class="block" translate>INVENTORY.STORAGE_LOCATION</label>
-      <select class="input border-white-light" name="storageLocationId"
-        [(ngModel)]="inventoryPayload.storage_location_id" [ngModelOptions]="{ standalone: true }"
-        [disabled]="!inventoryPayload.store_id || storageLocations.length === 0">
-        <option [ngValue]="null">
-          {{ storageLocations.length === 0 && inventoryPayload.store_id
-          ? ("INVENTORY.NO_LOCATIONS" | translate)
-          : ("INVENTORY.SELECT_STORAGE_LOCATION" | translate) }}
-        </option>
-        <option *ngFor="let location of storageLocations" [value]="location.id">
-          {{ location.name }}
-        </option>
-      </select>
-    </div>
-
-    <div class="form-group" *ngIf="hasVariants">
-      <label class="block" translate>INVENTORY.PRODUCT_VARIANT</label>
-      <select class="input border-white-light" name="productVariantId" [(ngModel)]="inventoryPayload.product_variant_id"
-        (ngModelChange)="onVariantSelectionChange($event)" [ngModelOptions]="{ standalone: true }"
-        [disabled]="productVariants.length === 0">
-        <option [ngValue]="null">
-          {{ productVariants.length === 0
-          ? ("INVENTORY.NO_PRODUCT_VARIANTS" | translate)
-          : ("INVENTORY.SELECT_PRODUCT_VARIANT" | translate) }}
-        </option>
-        <option *ngFor="let variant of productVariants" [ngValue]="variant.id">
-          {{ variant.variant_name }}
-        </option>
-      </select>
-    </div>
-
-    <div class="form-group">
-      <label for="quantityOnHand" translate>INVENTORY.ON_HAND</label>
-      <input id="quantityOnHand" name="quantityOnHand" class="input border-white-light" type="number" min="0"
-        [(ngModel)]="inventoryPayload.quantity_on_hand" [placeholder]="'INVENTORY.ENTER' | translate" required />
-    </div>
-
-
-  </div>
-
-  <!-- Second Grid Section -->
-  <div class="form-row">
-    <div class="form-group">
-      <label for="quantityAvailable" translate>INVENTORY.QUANTITY_AVAILABLE</label>
-      <input id="quantityAvailable" name="quantityAvailable" class="input border-white-light" type="number" min="0"
-        [(ngModel)]="inventoryPayload.quantity_available" [placeholder]="'INVENTORY.ENTER' | translate" required />
-    </div>
-    <div class="form-group">
-      <label for="quantityAllocated" translate>INVENTORY.QUANTITY_ALLOCATED</label>
-      <input id="quantityAllocated" name="quantityAllocated" class="input border-white-light" type="number" min="0"
-        [(ngModel)]="inventoryPayload.quantity_allocated" [placeholder]="'INVENTORY.ENTER' | translate" required />
-    </div>
-
-    <div class="form-group">
-      <label for="quantityOnOrder" translate>INVENTORY.QUANTITY_ON_ORDER</label>
-      <input id="quantityOnOrder" name="quantityOnOrder" class="input border-white-light" type="number" min="0"
-        [(ngModel)]="inventoryPayload.quantity_on_order" [placeholder]="'INVENTORY.ENTER' | translate" required />
-    </div>
-
-    <div class="form-group">
-      <label for="quantityInTransit" translate>INVENTORY.QUANTITY_IN_TRANSIT</label>
-      <input id="quantityInTransit" name="quantityInTransit" class="input border-white-light" type="number" min="0"
-        [(ngModel)]="inventoryPayload.quantity_in_transit" [placeholder]="'INVENTORY.ENTER' | translate" required />
-    </div>
-
-
-  </div>
-
-  <!-- Third Grid Section -->
-  <div class="form-row">
-    <div class="form-group">
-      <label for="reorderLevel" translate>INVENTORY.REORDER_LEVEL</label>
-      <input id="reorderLevel" name="reorderLevel" class="input border-white-light" type="number" min="0"
-        [(ngModel)]="inventoryPayload.reorder_level" [placeholder]="'INVENTORY.ENTER' | translate" required />
-    </div>
-    <div class="form-group">
-      <label for="reorderQuantity" translate>INVENTORY.REORDER_QUANTITY</label>
-      <input id="reorderQuantity" name="reorderQuantity" class="input border-white-light" type="number" min="0"
-        [(ngModel)]="inventoryPayload.reorder_quantity" [placeholder]="'INVENTORY.ENTER' | translate" required />
-    </div>
-
-    <div class="form-group">
-      <label for="maxStockLevel" translate>INVENTORY.MAX_STOCK_LEVEL</label>
-      <input id="maxStockLevel" name="maxStockLevel" class="input border-white-light" type="number" min="0"
-        [(ngModel)]="inventoryPayload.max_stock_level" [placeholder]="'INVENTORY.ENTER' | translate" required />
-    </div>
-  </div>
-
-  <!-- Error / Success messages -->
-  <!-- <div *ngIf="errorMessage" class="mt-3 text-center text-red-500 text-sm">
+<form class="flex flex-grow flex-col" (ngSubmit)="onSubmit()">
+  <div *ngIf="errorMessage" class="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
     {{ errorMessage }}
   </div>
-  <div *ngIf="successMessage" class="mt-3 text-center text-green-500 text-sm">
-    {{ successMessage }}
-  </div> -->
 
-  <!-- Submit button: pinned at bottom center on md+ -->
-  <div class="absolute right-0 bottom-50 left-0 hidden justify-center md:flex">
-    <button type="submit" class="btn-primary h-12 md:w-30" [disabled]="isSubmitting" translate>
-      {{ isSubmitting ? ('INVENTORY.SUBMITTING' | translate) : ('INVENTORY.SUBMIT' | translate) }}
-    </button>
-  </div>
+  <!-- Primary section: Store, Location & Opening On-Hand -->
+  <section class="pb-5">
+    <div class="border-b border-slate-100 pb-4">
+      <h3 class="text-base font-semibold text-slate-900">Opening stock</h3>
+      <p class="mt-1 text-sm text-slate-500">Select the store, location, and opening on-hand quantity.</p>
+    </div>
+    <div class="grid gap-4 py-5 md:grid-cols-2">
+      <label class="block"><span class="mb-1.5 block text-sm font-medium text-slate-700" translate>INVENTORY.STORE</span>
+        <select class="input w-full border-slate-200" name="storeId" [(ngModel)]="inventoryPayload.store_id" (ngModelChange)="onStoreChange($event)"><option [ngValue]="null">{{ "INVENTORY.SELECT_STORE" | translate }}</option><option *ngFor="let store of stores" [value]="store.id">{{ store.name }}</option></select>
+      </label>
+      <label class="block"><span class="mb-1.5 block text-sm font-medium text-slate-700" translate>INVENTORY.STORAGE_LOCATION</span>
+        <select class="input w-full border-slate-200" name="storageLocationId" [(ngModel)]="inventoryPayload.storage_location_id" [disabled]="!inventoryPayload.store_id || storageLocations.length === 0"><option [ngValue]="null">{{ storageLocations.length === 0 && inventoryPayload.store_id ? ("INVENTORY.NO_LOCATIONS" | translate) : ("INVENTORY.SELECT_STORAGE_LOCATION" | translate) }}</option><option *ngFor="let location of storageLocations" [value]="location.id">{{ location.name }}</option></select>
+      </label>
+      <label *ngIf="!hasVariants" class="block md:col-span-2">
+        <span class="mb-1.5 block text-sm font-medium text-slate-700" translate>INVENTORY.ON_HAND</span>
+        <input name="quantityOnHand" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_on_hand" (ngModelChange)="onOnHandChange($event)" required />
+      </label>
+    </div>
 
-  <!-- Submit button for small screens -->
-  <div class="mt-5 flex justify-center md:hidden">
-    <button type="submit" class="btn-primary h-12 md:w-30" [disabled]="isSubmitting" translate>
-      {{ isSubmitting ? ('INVENTORY.SUBMITTING' | translate) : ('INVENTORY.SUBMIT' | translate) }}
-    </button>
+    <!-- Variant stock table when Variants is enabled -->
+    <div *ngIf="hasVariants" class="overflow-hidden rounded-lg border border-slate-200">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 bg-slate-50/70 text-left text-xs uppercase tracking-wide text-slate-500">
+              <th class="px-4 py-2.5" translate>INVENTORY.PRODUCT_VARIANT</th>
+              <th class="px-4 py-2.5">SKU</th>
+              <th class="w-36 px-4 py-2.5" translate>INVENTORY.ON_HAND</th>
+              <th class="w-36 px-4 py-2.5" translate>INVENTORY.REORDER_LEVEL</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let row of variantStockRows; let i = index">
+              <td class="px-4 py-2.5 font-medium text-slate-900">{{ row.variantName }}</td>
+              <td class="px-4 py-2.5 font-mono text-xs text-slate-500">{{ row.sku }}</td>
+              <td class="px-4 py-2.5">
+                <input class="input w-full border-slate-200" type="number" min="0" [name]="'variantOnHand_' + i" [(ngModel)]="row.onHand" />
+              </td>
+              <td class="px-4 py-2.5">
+                <input class="input w-full border-slate-200" type="number" min="0" [name]="'variantReorder_' + i" [(ngModel)]="row.reorderLevel" />
+              </td>
+            </tr>
+            <tr *ngIf="variantStockRows.length === 0">
+              <td colspan="4" class="px-4 py-6 text-center text-sm text-slate-500">
+                No product variants available — save variants in the Variants step first.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Compact secondary section: Replenishment & Extra Quantities (default 0) -->
+  <section class="border-t border-slate-100 pt-5">
+    <div class="pb-4">
+      <h3 class="text-sm font-semibold text-slate-900">Replenishment &amp; extra quantities</h3>
+      <p class="mt-0.5 text-xs text-slate-500">Optional thresholds and secondary stock buckets (default 0).</p>
+    </div>
+    <div class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      <label *ngIf="!hasVariants" class="block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.QUANTITY_AVAILABLE</span><input name="quantityAvailable" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_available" /></label>
+      <label class="block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.QUANTITY_ALLOCATED</span><input name="quantityAllocated" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_allocated" /></label>
+      <label class="block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.QUANTITY_ON_ORDER</span><input name="quantityOnOrder" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_on_order" /></label>
+      <label class="block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.QUANTITY_IN_TRANSIT</span><input name="quantityInTransit" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_in_transit" /></label>
+      <label *ngIf="!hasVariants" class="block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.REORDER_LEVEL</span><input name="reorderLevel" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.reorder_level" /></label>
+      <label class="block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.REORDER_QUANTITY</span><input name="reorderQuantity" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.reorder_quantity" /></label>
+      <label class="block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.MAX_STOCK_LEVEL</span><input name="maxStockLevel" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.max_stock_level" /></label>
+    </div>
+  </section>
+
+  <div class="mt-6 flex h-10 items-center justify-end gap-3 border-t border-slate-100 pt-4">
+    <button type="button" class="btn h-10 !w-auto px-6" [disabled]="isSubmitting" (click)="skip()">Skip</button>
+    <button type="submit" class="btn-primary h-10 !w-auto px-6" [disabled]="isSubmitting">{{ isSubmitting ? ('INVENTORY.SUBMITTING' | translate) : ('INVENTORY.SUBMIT' | translate) }}</button>
   </div>
 </form>

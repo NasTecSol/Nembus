@@ -1,7 +1,8 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 import { SupervisorAuthModalComponent } from '../../../../shared/supervisor-auth-modal/supervisor-auth-modal.component';
+import { CurrencyService } from '../../../../core/services/currency.service';
 
 @Component({
   selector: 'app-expired-order-modal',
@@ -10,6 +11,7 @@ import { SupervisorAuthModalComponent } from '../../../../shared/supervisor-auth
   templateUrl: './expired-order-modal.component.html',
 })
 export class ExpiredOrderModalComponent {
+  public readonly currencyService = inject(CurrencyService);
   @Input() isOpen = false;
   @Input() cartNumber: string = '';
   @Input() expiryHours: number = 2;

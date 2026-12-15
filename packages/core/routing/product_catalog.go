@@ -12,6 +12,7 @@ func RegisterProductCatalogRoutes(r *gin.RouterGroup, h *handler.ProductCatalogH
 	{
 		// Admin catalog: products with embedded variants
 		products.GET("/catalog", h.ListProductsWithVariants)
+		products.GET("/catalog/page", h.GetProductCatalogPage)
 		// Master catalog: full product details including variants, pricing, barcodes, UOMs, conversions
 		products.GET("/master-catalog", h.GetMasterProductCatalog)
 		products.GET("/master-catalog/stock", h.GetMasterProductStockCatalog)
@@ -23,4 +24,3 @@ func RegisterProductCatalogRoutes(r *gin.RouterGroup, h *handler.ProductCatalogH
 		products.GET("/master-catalog/product/:productID", h.GetMasterProductCatalogByID)
 	}
 }
-

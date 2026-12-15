@@ -47,7 +47,7 @@
         </div>
         <div *ngIf="amount > 0" class="flex justify-between items-center pb-2 border-b border-gray-200">
           <span class="text-gray-500">{{ 'POS.EXPIRED_ORDER.TOTAL_AMOUNT' | translate }}:</span>
-          <span class="font-bold text-primary">SAR {{ amount | number:'1.2-2' }}</span>
+          <span class="font-bold text-primary">{{ currencyService.currency() }} {{ amount | number:'1.2-2' }}</span>
         </div>
         <div *ngIf="createdAt" class="flex justify-between items-center">
           <span class="text-gray-500">{{ 'POS.EXPIRED_ORDER.CREATED_AT' | translate }}:</span>

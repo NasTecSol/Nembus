@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"encoding/json"
+	"math/big"
 	"strconv"
 
 	"github.com/NasTecSol/nembus-core/repository"
@@ -241,6 +242,54 @@ func (uc *UomPackagingTemplateUseCase) ListLevels(ctx context.Context, templateI
 	return utils.NewResponse(utils.CodeOK, "template levels listed", out)
 }
 
+// ReplaceLevels replaces every level for a template. Callers should provide a
+// transaction-scoped repository so validation and writes remain atomic.
+func (uc *UomPackagingTemplateUseCase) ReplaceLevels(ctx context.Context, templateID int32, levels []LevelPayloadInput) *repository.Response {
+	if resp := uc.repoOrErr(); resp != nil {
+		return resp
+	}
+	if _, err := uc.repo.GetUomPackagingTemplate(ctx, templateID); err != nil {
+		return utils.NewResponse(utils.CodeNotFound, "packaging template not found", nil)
+	}
+	for i, level := range levels {
+		if level.LevelOrder != int32(i+1) {
+			return utils.NewResponse(utils.CodeBadReq, "level_order must start at 1 and have no gaps", nil)
+		}
+		if level.UomCode == "" {
+			return utils.NewResponse(utils.CodeBadReq, "uom_code is required", nil)
+		}
+		multiplier, ok := new(big.Rat).SetString(level.Multiplier)
+		if !ok || multiplier.Sign() <= 0 {
+			return utils.NewResponse(utils.CodeBadReq, "multiplier must be a positive number", nil)
+		}
+		if _, err := uc.repo.GetUnitOfMeasureByCode(ctx, level.UomCode); err != nil {
+			return utils.NewResponse(utils.CodeBadReq, "unknown uom_code: "+level.UomCode, nil)
+		}
+	}
+	if err := uc.repo.DeleteUomPackagingTemplateLevels(ctx, templateID); err != nil {
+		return utils.NewResponse(utils.CodeError, "failed to clear template levels", err.Error())
+	}
+	created := make([]UomPackagingTemplateLevelOutput, 0, len(levels))
+	for _, level := range levels {
+		uom, _ := uc.repo.GetUnitOfMeasureByCode(ctx, level.UomCode)
+		var multiplier pgtype.Numeric
+		if err := multiplier.Scan(level.Multiplier); err != nil {
+			return utils.NewResponse(utils.CodeBadReq, "invalid multiplier", nil)
+		}
+		row, err := uc.repo.CreateUomPackagingTemplateLevel(ctx, repository.CreateUomPackagingTemplateLevelParams{
+			TemplateID: templateID,
+			LevelOrder: level.LevelOrder,
+			UomID:      uom.ID,
+			Multiplier: multiplier,
+		})
+		if err != nil {
+			return utils.NewResponse(utils.CodeError, "failed to replace template levels", err.Error())
+		}
+		created = append(created, levelToOutput(row))
+	}
+	return utils.NewResponse(utils.CodeOK, "template levels replaced successfully", created)
+}
+
 // UpdateLevel updates a template level.
 func (uc *UomPackagingTemplateUseCase) UpdateLevel(
 	ctx context.Context,
@@ -342,9 +391,9 @@ func (uc *UomPackagingTemplateUseCase) GetTemplateWithLevels(ctx context.Context
 
 // CreateUomPackagingTemplatePipelineInput represents parameters for creating UOM template pipeline.
 type CreateUomPackagingTemplatePipelineInput struct {
-	OrganizationID int32                   `json:"organization_id"`
-	UomID          int32                   `json:"uom_id"`
-	Templates      []TemplatePayloadInput  `json:"templates"`
+	OrganizationID int32                  `json:"organization_id"`
+	UomID          int32                  `json:"uom_id"`
+	Templates      []TemplatePayloadInput `json:"templates"`
 }
 
 type TemplatePayloadInput struct {
@@ -408,4 +457,3 @@ func (uc *UomPackagingTemplateUseCase) GetTemplatesByUomID(
 
 	return utils.NewResponse(utils.CodeOK, "packaging templates fetched successfully", rows)
 }
-

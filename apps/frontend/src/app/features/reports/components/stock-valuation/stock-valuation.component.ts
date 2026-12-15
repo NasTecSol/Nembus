@@ -6,6 +6,7 @@ import { catchError, map } from 'rxjs/operators';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { CurrencyService } from '../../../../core/services/currency.service';
 import * as XLSX from 'xlsx';
 import {
   NgApexchartsModule,
@@ -152,6 +153,7 @@ export interface InventoryTotals {
   styleUrl: './stock-valuation.component.scss'
 })
 export class StockValuationComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   private readonly http = inject(HttpClient);
   private readonly authService = inject(AuthService);
   private readonly toastyService = inject(ToastyService);
