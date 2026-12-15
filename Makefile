@@ -116,6 +116,7 @@ tidy:
 swagger:
 	@echo "==> Generating Swagger documentation..."
 	@cd apps/cloud-server && swag init -g main.go --dir ./,../../packages/core/handler -o docs/swagger -p camelcase --parseInternal --parseDependency
+	@cd apps/pos-client && swag init -g main.go --dir ./,../../packages/core/handler -o docs/swagger -p camelcase --parseInternal --parseDependency
 
 test:
 	@echo "==> Running tests across packages..."

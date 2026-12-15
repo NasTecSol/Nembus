@@ -41,6 +41,13 @@ func TestNewEngineMobileSingleTenantOmitsMasterPublicTenants(t *testing.T) {
 		"POST /api/cashier-sessions",
 		"PUT /api/cashier-sessions/:id/close",
 		"GET /api/orders",
+		"GET /api/uom-packaging-templates",
+		"POST /api/uom-packaging-templates/pipeline",
+		"PUT /api/uom-packaging-templates/:id/levels",
+		"GET /api/products/:product_id/variant-axes",
+		"PUT /api/products/:product_id/variant-axes",
+		"POST /api/product-variants/bulk",
+		"GET /api/products/catalog/page",
 	}
 	for _, sig := range required {
 		if !routes[sig] {
@@ -75,6 +82,13 @@ func TestNewEngineDesktopRegistersPublicTenantsAndDevToken(t *testing.T) {
 		"GET /api/tenants/:slug",
 		"POST /api/auth/login",
 		"POST /api/carts/:id/checkout",
+		"GET /api/uom-packaging-templates",
+		"POST /api/uom-packaging-templates/pipeline",
+		"PUT /api/uom-packaging-templates/:id/levels",
+		"GET /api/products/:product_id/variant-axes",
+		"PUT /api/products/:product_id/variant-axes",
+		"POST /api/product-variants/bulk",
+		"GET /api/products/catalog/page",
 	} {
 		if !routes[sig] {
 			t.Errorf("missing expected desktop route: %s", sig)

@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { Component, EventEmitter, OnInit, Output } from "@angular/core";
+import { Component, EventEmitter, Input, OnInit, Output } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
 import { environment } from "../../../../../../../environments/environment";
 import { HttpClient } from '@angular/common/http';
@@ -7,6 +7,7 @@ import { FormsModule } from "@angular/forms";
 import { forkJoin } from "rxjs";
 import { AddProductService } from "../../../../../../core/services/add-product.service";
 import { AuthService } from "../../../../../../core/services/auth.service";
+import { ToastyService } from "../../../../../../core/services/toasty.service";
 export interface PackagingTemplate {
   id: number;
   organization_id: number;
@@ -35,6 +36,8 @@ interface CategoryApiItem {
   templateUrl: "./item-detail.component.html",
 })
 export class ItemDetailComponent implements OnInit {
+  @Input() section: "basics" | "catalog" | "all" = "all";
+  @Input() showActions = true;
   @Output() stepComplete = new EventEmitter<void>();
   public isTyping: boolean = false;
   public hasVariants: boolean = true;
@@ -46,23 +49,41 @@ export class ItemDetailComponent implements OnInit {
   allCategories: CategoryApiItem[] = [];
   childCategories: CategoryApiItem[] = [];
   selectedParentId: number | null = null;
-  stores: { id: number; name: string }[] = [];
+  stores: { id: number; name: string; currency_code?: string }[] = [];
+  currencyCode: string = 'SAR';
   selectedStoreId: number | null = null;
   selectedChildCategoryId: number | null = null;
   uom: { id: number; name: string; code: string; type: string }[] = [];
   selectedUomId: number | null = null;
   barcodeValue: string = '';
+  barcodeType: string = 'EAN13';
+  barcodeTypes: string[] = ['EAN13', 'EAN8', 'UPC', 'CODE128', 'CODE39', 'ITF', 'QR'];
   brands: { id: number; name: string }[] = [];
   selectedBrandId: number | null = null;
+  tax: any[] = [];
+  selectedTaxId: number | null = null;
+  priceLists: { id: number; name: string }[] = [];
+  selectedPriceListId: number | null = null;
+  sellingPrice: number | null = null;
   constructor(
     private http: HttpClient,
     public addProductService: AddProductService,
-    private authService: AuthService
+    private authService: AuthService,
+    private toasty: ToastyService
   ) { }
   ngOnInit(): void {
-    this.addProductService.setField("has_variants", this.hasVariants);
-    
     const payload = this.addProductService.getPayload();
+    this.productName = payload?.name || '';
+    this.productDescription = payload?.description || '';
+    this.productType = payload?.product_type || 'FINISHED_GOODS';
+    if (!payload?.product_type) {
+      this.addProductService.setField('product_type', this.productType);
+    }
+    this.barcodeValue = payload?.barcode || '';
+    this.barcodeType = this.barcodeTypes.includes(payload?.barcode_type) ? payload.barcode_type : 'EAN13';
+    this.addProductService.setField('barcode_type', this.barcodeType);
+    this.hasVariants = payload?.has_variants ?? true;
+    this.addProductService.setField("has_variants", this.hasVariants);
     if (payload?.organization_id) {
       this.selectedStoreId = payload.organization_id;
     } else {
@@ -75,22 +96,46 @@ export class ItemDetailComponent implements OnInit {
     if (payload?.brand_id) {
       this.selectedBrandId = payload.brand_id;
     }
-    this.fetchOragnization();
-    this.fetchBrands();
-    this.fetchParentCategories();
-    this.fetchUOM();
+    if (payload?.tax_category_id) {
+      this.selectedTaxId = payload.tax_category_id;
+    }
+    if (this.section === "basics" || this.section === "all") {
+      this.fetchTax();
+      this.fetchPriceLists();
+    }
+    if (this.section === "catalog" || this.section === "all") {
+      this.fetchOragnization();
+      this.fetchBrands();
+      this.fetchParentCategories();
+      this.fetchUOM();
+    }
   }
   fetchOragnization() {
     this.http.get<any>(`${this.apiUrl}/api/organizations`).subscribe(res => {
       this.stores = res.data.map((store: any) => ({
         id: store.id,
-        name: store.name
+        name: store.name,
+        currency_code: store.currency_code
       }));
+      if (!this.selectedStoreId && this.stores.length > 0) {
+        this.onStoreChange(this.stores[0].id);
+      } else if (this.selectedStoreId) {
+        const selected = this.stores.find(s => s.id === this.selectedStoreId);
+        if (selected?.currency_code) {
+          this.currencyCode = selected.currency_code;
+          this.addProductService.setCurrencyCode(selected.currency_code);
+        }
+      }
     });
   }
   onStoreChange(value: number | string | null | undefined) {
     this.selectedStoreId = this.parseCategoryId(value);
     this.addProductService.setField('organization_id', this.selectedStoreId);
+    const selected = this.stores.find(s => s.id === this.selectedStoreId);
+    if (selected?.currency_code) {
+      this.currencyCode = selected.currency_code;
+      this.addProductService.setCurrencyCode(selected.currency_code);
+    }
   }
   fetchBrands() {
     this.http.get<any>(`${this.apiUrl}/api/brands/active`).subscribe(res => {
@@ -161,10 +206,16 @@ export class ItemDetailComponent implements OnInit {
         type: uom.uom_type,
         code: uom.code
       }));
-      // Initialize matching UOM if UOM is already selected
+      // Initialize matching UOM if UOM is already selected, otherwise pre-select common default (Pcs / Piece / Each / Unit)
       const baseUomId = this.addProductService.getPayload()?.base_uom_id;
       if (baseUomId) {
         this.selectedUomId = baseUomId;
+      } else if (this.uom.length > 0) {
+        const defaultUom = this.uom.find(u =>
+          /^(pcs|pc|piece|pieces|ea|each|unit)$/i.test((u.code || '').trim()) ||
+          /^(pcs|pc|piece|pieces|each|unit)$/i.test((u.name || '').trim())
+        ) ?? this.uom[0];
+        this.onUomChange(defaultUom.id);
       }
     });
   }
@@ -218,6 +269,10 @@ export class ItemDetailComponent implements OnInit {
     // Save in main product payload
     this.addProductService.setField('barcode', value);
   }
+  onBarcodeTypeChange(value: string) {
+    this.barcodeType = value;
+    this.addProductService.setField('barcode_type', value);
+  }
   onHasVariantsChange(event: Event) {
     const checked = (event.target as HTMLInputElement).checked;
     this.hasVariants = checked;
@@ -237,8 +292,124 @@ export class ItemDetailComponent implements OnInit {
   onCancel() {
     this.isTyping = false;
   }
+  fetchTax() {
+    this.http.get<any>(`${this.apiUrl}/api/tax-categories/active`).subscribe(res => {
+      this.tax = res.data || [];
+      if (!this.selectedTaxId && this.tax.length > 0) {
+        const defaultTax = this.tax.find(t =>
+          Number(t.tax_rate) === 15 ||
+          /standard|vat/i.test(`${t.name || ''} ${t.code || ''}`)
+        ) ?? this.tax[0];
+        this.onTaxChange(defaultTax.id);
+      }
+    });
+  }
+  fetchPriceLists() {
+    this.http.get<any>(`${this.apiUrl}/api/price-lists/active`).subscribe(res => {
+      this.priceLists = (res?.data || []).map((pl: any) => ({ id: pl.id, name: pl.name }));
+      if (!this.selectedPriceListId && this.priceLists.length > 0) {
+        this.selectedPriceListId = this.priceLists[0].id;
+      }
+    });
+  }
+  onTaxChange(taxId: number | string | null | undefined) {
+    const id = this.parseCategoryId(taxId);
+    this.selectedTaxId = id;
+    this.addProductService.setField('tax_category_id', this.selectedTaxId);
+  }
   onNext(): void {
-    this.stepComplete.emit();
+    const payload = this.addProductService.getPayload();
+    if (!payload?.organization_id) {
+      this.toasty.error('Please select an organization before submitting.');
+      return;
+    }
+    if (!payload?.name?.trim() || !payload?.sku?.trim()) {
+      this.toasty.error('Please enter a product name before submitting.');
+      return;
+    }
+
+    const existing = this.addProductService.getCreatedProduct();
+    if (existing?.id) {
+      this.stepComplete.emit();
+      return;
+    }
+
+    this.addProductService.submitProduct().subscribe({
+      next: (res: any) => {
+        this.addProductService.setCreatedProduct(res?.data || res);
+        this.addProductService.clearCreatedProductVariants();
+        this.stepComplete.emit();
+
+        const productId = Number(this.addProductService.getCreatedProduct()?.id || 0);
+        const hasVariants = !!this.addProductService.getPayload()?.has_variants;
+        if (!productId) {
+          this.toasty.error('Invalid product id');
+          return;
+        }
+        if (!hasVariants) {
+          this.postBarcode(productId);
+          this.postSellingPrice(productId, payload.base_uom_id ? Number(payload.base_uom_id) : null);
+        }
+        this.toasty.success('Product added successfully');
+      },
+      error: (err) => {
+        console.error('Error while adding product:', err);
+        this.toasty.error('Failed to add product');
+      }
+    });
+  }
+  postSellingPrice(productId: number, baseUomId: number | null) {
+    if (this.sellingPrice === null || this.sellingPrice === undefined || Number.isNaN(Number(this.sellingPrice))) {
+      return;
+    }
+    if (!this.selectedPriceListId) {
+      return;
+    }
+    const pricePayload = {
+      is_active: true,
+      price_list_id: Number(this.selectedPriceListId),
+      product_id: productId,
+      product_variant_id: null,
+      uom_id: baseUomId,
+      min_quantity: 0,
+      max_quantity: 0,
+      price: Number(this.sellingPrice),
+      valid_from: null,
+      valid_to: null,
+      metadata: { additionalProp1: {} },
+    };
+    this.addProductService.postProductPrice(pricePayload).subscribe({
+      next: () => {
+        console.log('Selling price saved successfully');
+      },
+      error: (err) => {
+        console.error('Failed to save selling price:', err);
+        this.toasty.error('Product created, but failed to save selling price');
+      }
+    });
+  }
+  postBarcode(productId: number) {
+    const barcode = (this.addProductService.getPayload().barcode || '').trim();
+    if (!barcode) {
+      return;
+    }
+    const payload = {
+      barcode,
+      barcode_type: (this.addProductService.getPayload().barcode_type || this.barcodeType || 'EAN13'),
+      is_primary: true,
+      metadata: {},
+      product_id: productId,
+      product_variant_id: null
+    };
+    this.http.post(`${this.addProductService.apiUrl}/api/product-barcodes`, payload)
+      .subscribe({
+        next: (res) => {
+          console.log('Barcode created successfully:', res);
+        },
+        error: (err) => {
+          console.error('Failed to create barcode:', err);
+        }
+      });
   }
   private extractVariantAttributes(category: CategoryApiItem | undefined): string[] {
     if (!category) {

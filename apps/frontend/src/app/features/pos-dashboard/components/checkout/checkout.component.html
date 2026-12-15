@@ -36,7 +36,7 @@
               <p *ngIf="item.size" class="text-[10px] lg:text-xs text-gray-400 truncate">{{ item.size }}</p>
             </div>
             <p class="font-bold shrink-0" [ngClass]="item.isReturn ? 'text-red-600' : 'text-gray-800'">
-              {{ item.isReturn ? '-' : '' }}SAR {{ (item.price * item.quantity).toFixed(2) }}
+              {{ item.isReturn ? '-' : '' }}{{ currencyService.currency() }} {{ (item.price * item.quantity).toFixed(2) }}
             </p>
           </div>
         </div>
@@ -46,12 +46,12 @@
           <div class="flex justify-between text-xs lg:text-sm text-gray-600">
             <span>{{ 'POS.CHECKOUT.SUBTOTAL' | translate }}</span>
             <span class="font-semibold" [ngClass]="(cart?.subTotal || 0) < 0 ? 'text-red-600' : ''">
-              {{ (cart?.subTotal || 0) < 0 ? '-' : '' }}SAR {{ displaySubtotal | number:'1.2-2' }}
+              {{ (cart?.subTotal || 0) < 0 ? '-' : '' }}{{ currencyService.currency() }} {{ displaySubtotal | number:'1.2-2' }}
             </span>
           </div>
           <div *ngIf="!isRefundMode || calculateTax() > 0" class="flex justify-between text-xs lg:text-sm text-gray-600">
             <span>{{ 'POS.CHECKOUT.TAX_VAT' | translate }}</span>
-            <span class="font-semibold">SAR {{ calculateTax() | number:'1.2-2' }}</span>
+            <span class="font-semibold">{{ currencyService.currency() }} {{ calculateTax() | number:'1.2-2' }}</span>
           </div>
           <div *ngIf="hasDiscount()" class="flex justify-between text-xs lg:text-sm text-green-600">
             <span>
@@ -62,13 +62,13 @@
                 {{ 'POS.CHECKOUT.DISCOUNT' | translate }}<ng-container *ngIf="cart?.discount"> ({{ cart?.discount }}%)</ng-container>
               </ng-template>
             </span>
-            <span class="font-semibold">-SAR {{ calculateDiscount() | number:'1.2-2' }}</span>
+            <span class="font-semibold">-{{ currencyService.currency() }} {{ calculateDiscount() | number:'1.2-2' }}</span>
           </div>
           <div class="flex justify-between text-sm sm:text-base lg:text-lg font-bold pt-2 border-t border-gray-200"
                [ngClass]="isRefundMode ? 'text-red-700' : 'text-gray-900'">
             <span>{{ (isRefundMode ? 'POS.CHECKOUT.REFUND_DUE' : 'POS.CHECKOUT.TOTAL_DUE') | translate }}</span>
             <span [ngClass]="isRefundMode ? 'text-red-600 font-black' : 'text-primary'">
-              SAR {{ (isRefundMode ? refundDue : getTotal()) | number:'1.2-2' }}
+              {{ currencyService.currency() }} {{ (isRefundMode ? refundDue : getTotal()) | number:'1.2-2' }}
             </span>
           </div>
         </div>
@@ -156,7 +156,7 @@
                   (click)="setQuickCash(amount)"
                   [ngClass]="isRefundMode ? 'hover:border-red-400 hover:bg-red-50/50' : 'hover:border-primary hover:bg-blue-50/50'"
                   class="bg-white border border-gray-200 rounded-lg py-2 lg:py-2.5 font-bold text-gray-800 transition-colors text-xs lg:text-sm shadow-sm">
-                  SAR {{ amount.toFixed(2) }}
+                  {{ currencyService.currency() }} {{ amount.toFixed(2) }}
                 </button>
               </div>
             </div>
@@ -238,7 +238,7 @@
                   <span class="font-semibold text-gray-800 truncate">{{ split.name }}</span>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
-                  <span class="font-bold text-emerald-700">SAR {{ split.amount.toFixed(2) }}</span>
+                  <span class="font-bold text-emerald-700">{{ currencyService.currency() }} {{ split.amount.toFixed(2) }}</span>
                   <button (click)="removeSplitPayment(idx)" class="text-red-500 hover:text-red-700 p-1">
                     <i class="fas fa-trash-alt text-xs"></i>
                   </button>
@@ -250,11 +250,11 @@
             <div class="grid grid-cols-2 gap-2 text-xs font-semibold p-2.5 bg-slate-100/90 border border-slate-200 rounded-xl shadow-2xs">
               <div class="flex justify-between">
                 <span class="text-slate-500">{{ 'POS.CHECKOUT.TOTAL_PAID' | translate }}:</span>
-                <span class="font-extrabold text-slate-900">SAR {{ getTotalSplitPaid() | number:'1.2-2' }}</span>
+                <span class="font-extrabold text-slate-900">{{ currencyService.currency() }} {{ getTotalSplitPaid() | number:'1.2-2' }}</span>
               </div>
               <div class="flex justify-between">
                 <span class="text-slate-500">{{ 'POS.CHECKOUT.REMAINING' | translate }}:</span>
-                <span class="font-extrabold text-emerald-700">SAR {{ getRemainingBalance() | number:'1.2-2' }}</span>
+                <span class="font-extrabold text-emerald-700">{{ currencyService.currency() }} {{ getRemainingBalance() | number:'1.2-2' }}</span>
               </div>
             </div>
 
@@ -312,7 +312,7 @@
             <div class="text-lg sm:text-xl lg:text-2xl font-extrabold shrink-0"
                  [class.text-emerald-700]="changeDue >= 0"
                  [class.text-red-600]="changeDue < 0">
-              SAR {{ changeDue >= 0 ? changeDue.toFixed(2) : (changeDue * -1).toFixed(2) }}
+              {{ currencyService.currency() }} {{ changeDue >= 0 ? changeDue.toFixed(2) : (changeDue * -1).toFixed(2) }}
             </div>
           </div>
 
@@ -429,7 +429,7 @@
           <div class="bg-slate-50 rounded-xl p-3 border border-slate-150">
             <span class="text-[10px] uppercase font-bold text-slate-500 block">Total Amount</span>
             <span class="text-base font-extrabold text-slate-900">
-              SAR {{ (isRefundMode ? refundDue : getTotal()) | number:'1.2-2' }}
+              {{ currencyService.currency() }} {{ (isRefundMode ? refundDue : getTotal()) | number:'1.2-2' }}
             </span>
           </div>
           <div class="bg-slate-50 rounded-xl p-3 border border-slate-150">

@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { Component, OnInit, OnDestroy, ElementRef } from "@angular/core";
+import { Component, OnInit, OnDestroy, ElementRef, inject } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
 import { HttpClient } from "@angular/common/http";
 import { DiscountOffersComponent } from "../discount-offers/discount-offers.component";
@@ -12,6 +12,7 @@ import { FormsModule } from "@angular/forms";
 import { ToastyService } from "../../../../core/services/toasty.service";
 import { StoreService } from "../../../../core/services/store.service";
 import { Subscription } from "rxjs";
+import { CurrencyService } from "../../../../core/services/currency.service";
 
 @Component({
   selector: "app-list",
@@ -27,6 +28,7 @@ import { Subscription } from "rxjs";
   },
 })
 export class PromotionsListComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   private baseUrl = environment.baseUrl;
   private storeSub?: Subscription;
 

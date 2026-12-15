@@ -6,7 +6,15 @@ import { HttpClient } from "@angular/common/http";
 import { FormsModule } from "@angular/forms";
 import { AddProductService } from "../../../../../../core/services/add-product.service";
 import { ToastyService } from "../../../../../../core/services/toasty.service";
-import { Subscription } from "rxjs";
+import { forkJoin, Subscription } from "rxjs";
+
+interface VariantStockRow {
+  variantId: number;
+  variantName: string;
+  sku: string;
+  onHand: string;
+  reorderLevel: string;
+}
 
 interface ProductVariantOption {
   id: number;
@@ -33,6 +41,7 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
   hasVariants = false;
   defaultVariantImage = "assets/images/products/image-1.png";
   productVariants: ProductVariantOption[] = [];
+  variantStockRows: VariantStockRow[] = [];
   selectedVariantCards: ProductVariantOption[] = [];
   private variantsSub?: Subscription;
   inventoryPayload: {
@@ -50,17 +59,17 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
     storage_location_id: number | null;
     store_id: number | null;
   } = {
-      max_stock_level: "",
+      max_stock_level: "0",
       metadata: {},
       product_id: 0,
       product_variant_id: null,
-      quantity_allocated: "",
-      quantity_available: "",
-      quantity_in_transit: "",
-      quantity_on_hand: "",
-      quantity_on_order: "",
-      reorder_level: "",
-      reorder_quantity: "",
+      quantity_allocated: "0",
+      quantity_available: "0",
+      quantity_in_transit: "0",
+      quantity_on_hand: "0",
+      quantity_on_order: "0",
+      reorder_level: "0",
+      reorder_quantity: "0",
       storage_location_id: null,
       store_id: null,
     };
@@ -97,6 +106,10 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
           id: store.id,
           name: store.name,
         }));
+        if (!this.inventoryPayload.store_id && this.stores.length === 1) {
+          this.inventoryPayload.store_id = this.stores[0].id;
+          this.onStoreChange(this.stores[0].id);
+        }
       },
       error: (err) => {
         console.error("Failed to fetch stores:", err);
@@ -118,11 +131,20 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
             id: loc.id,
             name: loc.name,
           }));
+          if (!this.inventoryPayload.storage_location_id && this.storageLocations.length === 1) {
+            this.inventoryPayload.storage_location_id = this.storageLocations[0].id;
+          }
         },
         error: (err) => {
           console.error("Failed to fetch storage locations:", err);
         },
       });
+  }
+
+  onOnHandChange(value: string | number): void {
+    const onHand = Number(value || 0);
+    const allocated = Number(this.inventoryPayload.quantity_allocated || 0);
+    this.inventoryPayload.quantity_available = String(Math.max(0, onHand - allocated));
   }
 
   onVariantSelectionChange(variantId: number | null): void {
@@ -162,18 +184,49 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
     }
 
     if (this.hasVariants) {
-      if (this.productVariants.length === 0) {
+      if (this.variantStockRows.length === 0) {
         this.errorMessage = "Please save product variants first.";
         return;
       }
 
-      if (!this.inventoryPayload.product_variant_id) {
-        this.errorMessage = "Please select a product variant.";
-        return;
-      }
-    }
+      this.isSubmitting = true;
+      const allocated = Number(this.inventoryPayload.quantity_allocated || 0);
+      const requests = this.variantStockRows.map(row => {
+        const onHand = Number(row.onHand || 0);
+        const available = Math.max(0, onHand - allocated);
+        return this.addProductService.postInventory({
+          ...this.inventoryPayload,
+          store_id: Number(this.inventoryPayload.store_id),
+          storage_location_id: Number(this.inventoryPayload.storage_location_id),
+          product_id: Number(this.inventoryPayload.product_id),
+          product_variant_id: row.variantId,
+          max_stock_level: String(this.inventoryPayload.max_stock_level || "0"),
+          quantity_allocated: String(this.inventoryPayload.quantity_allocated || "0"),
+          quantity_available: String(available),
+          quantity_in_transit: String(this.inventoryPayload.quantity_in_transit || "0"),
+          quantity_on_hand: String(row.onHand || "0"),
+          quantity_on_order: String(this.inventoryPayload.quantity_on_order || "0"),
+          reorder_level: String(row.reorderLevel || this.inventoryPayload.reorder_level || "0"),
+          reorder_quantity: String(this.inventoryPayload.reorder_quantity || "0"),
+        });
+      });
 
-    this.addVariantCardById(this.inventoryPayload.product_variant_id);
+      forkJoin(requests).subscribe({
+        next: () => {
+          this.isSubmitting = false;
+          this.successMessage = "Inventory details saved successfully.";
+          this.toasty.success("Inventory details saved successfully.");
+          this.stepComplete.emit();
+        },
+        error: (err) => {
+          console.error("Failed to post variant inventory:", err);
+          this.errorMessage = "Failed to save inventory. Please try again.";
+          this.toasty.error("Failed to save inventory. Please try again.");
+          this.isSubmitting = false;
+        },
+      });
+      return;
+    }
 
     this.isSubmitting = true;
     const payload = {
@@ -184,14 +237,14 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
       product_variant_id: this.hasVariants
         ? Number(this.inventoryPayload.product_variant_id)
         : null,
-      max_stock_level: String(this.inventoryPayload.max_stock_level),
-      quantity_allocated: String(this.inventoryPayload.quantity_allocated),
-      quantity_available: String(this.inventoryPayload.quantity_available),
-      quantity_in_transit: String(this.inventoryPayload.quantity_in_transit),
-      quantity_on_hand: String(this.inventoryPayload.quantity_on_hand),
-      quantity_on_order: String(this.inventoryPayload.quantity_on_order),
-      reorder_level: String(this.inventoryPayload.reorder_level),
-      reorder_quantity: String(this.inventoryPayload.reorder_quantity),
+      max_stock_level: String(this.inventoryPayload.max_stock_level || "0"),
+      quantity_allocated: String(this.inventoryPayload.quantity_allocated || "0"),
+      quantity_available: String(this.inventoryPayload.quantity_available || "0"),
+      quantity_in_transit: String(this.inventoryPayload.quantity_in_transit || "0"),
+      quantity_on_hand: String(this.inventoryPayload.quantity_on_hand || "0"),
+      quantity_on_order: String(this.inventoryPayload.quantity_on_order || "0"),
+      reorder_level: String(this.inventoryPayload.reorder_level || "0"),
+      reorder_quantity: String(this.inventoryPayload.reorder_quantity || "0"),
     };
 
     this.addProductService.postInventory(payload).subscribe({
@@ -211,6 +264,10 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
     });
   }
 
+  skip(): void {
+    this.stepComplete.emit();
+  }
+
   private loadCreatedVariants(): void {
     const variants = this.addProductService.getCreatedProductVariants() || [];
     this.productVariants = variants
@@ -228,8 +285,23 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
 
     if (!this.hasVariants) {
       this.inventoryPayload.product_variant_id = null;
+      this.variantStockRows = [];
       return;
     }
+
+    const existingRows = new Map(
+      this.variantStockRows.map(row => [row.variantId, row])
+    );
+    this.variantStockRows = this.productVariants.map(variant => {
+      const existing = existingRows.get(variant.id);
+      return {
+        variantId: variant.id,
+        variantName: variant.variant_name,
+        sku: variant.variant_sku,
+        onHand: existing?.onHand ?? "0",
+        reorderLevel: existing?.reorderLevel ?? "0",
+      };
+    });
 
     const selectedVariantId = Number(this.inventoryPayload.product_variant_id || 0);
     const stillExists = this.productVariants.some(v => v.id === selectedVariantId);

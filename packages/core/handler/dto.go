@@ -147,6 +147,7 @@ type OrganizationResponse struct {
 	TaxID             string `json:"tax_id,omitempty" example:"TAX123456"`
 	CurrencyCode      string `json:"currency_code" example:"USD"`
 	FiscalYearVariant string `json:"fiscal_year_variant,omitempty" example:"FY"`
+	DefaultTaxCategoryID *int32 `json:"default_tax_category_id" example:"1"`
 	IsActive          bool   `json:"is_active" example:"true"`
 	CreatedAt         string `json:"created_at" example:"2026-01-24T21:43:00Z"`
 	UpdatedAt         string `json:"updated_at" example:"2026-01-24T21:43:00Z"`
@@ -161,6 +162,7 @@ type CreateOrganizationRequest struct {
 	CurrencyCode      *string `json:"currency_code,omitempty" example:"USD"`
 	FiscalYearVariant *string `json:"fiscal_year_variant,omitempty" example:"FY"`
 	IsActive          bool    `json:"is_active" example:"true"`
+	DefaultTaxCategoryID json.RawMessage `json:"default_tax_category_id,omitempty"`
 }
 
 // UpdateOrganizationRequest represents organization update request
@@ -172,6 +174,7 @@ type UpdateOrganizationRequest struct {
 	FiscalYearVariant *string `json:"fiscal_year_variant,omitempty" example:"FY"`
 	IsActive          *bool   `json:"is_active,omitempty" example:"true"`
 	Metadata          *json.RawMessage `json:"metadata,omitempty" swaggertype:"object"`
+	DefaultTaxCategoryID json.RawMessage `json:"default_tax_category_id,omitempty"`
 }
 
 // ModuleResponse represents a module in API responses
@@ -1680,6 +1683,18 @@ type CreateProductVariantRequest struct {
 	VariantAttributes map[string]interface{} `json:"variant_attributes"` // optional JSON object
 	IsActive          *bool                  `json:"is_active"`          // optional, default true
 	Metadata          map[string]interface{} `json:"metadata"`           // optional JSON metadata
+}
+
+type BulkProductVariantRequest struct {
+	ProductID int32                       `json:"product_id" binding:"required"`
+	Variants  []BulkProductVariantPayload `json:"variants" binding:"required"`
+}
+
+type BulkProductVariantPayload struct {
+	VariantSku        string                 `json:"variant_sku" binding:"required"`
+	VariantName       string                 `json:"variant_name" binding:"required"`
+	VariantAttributes map[string]interface{} `json:"variant_attributes"`
+	IsActive          *bool                  `json:"is_active"`
 }
 
 type ToggleProductVariantActiveRequest struct {

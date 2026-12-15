@@ -1,48 +1,28 @@
-<form class="flex-grow">
-  <div class="form-row">
-    <div class="form-group">
-      <label class="block" translate>INVENTORY.TAX</label>
-
-      <select class="input border-white-light" [(ngModel)]="selectedTaxId" (ngModelChange)="onTaxChange($event)"
-        [ngModelOptions]="{ standalone: true }">
-
-        <option [ngValue]="null">
-          {{ "INVENTORY.SELECT_TAX" | translate }}
-        </option>
-
-        <option *ngFor="let store of tax" [ngValue]="store.id">
-          {{ store.name }}
-        </option>
-      </select>
+<form class="flex flex-grow flex-col" (ngSubmit)="onSubmit()">
+  <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div class="border-b border-slate-100 px-5 py-4">
+      <h3 class="text-base font-semibold text-slate-900">Tax category</h3>
+      <p class="mt-1 text-sm text-slate-500">The selected tax is applied when this product is priced and sold.</p>
     </div>
-
-    <div class="form-group">
-      <label translate>INVENTORY.TAX_CODE</label>
-      <input class="input border-white-light" type="text" [value]="selectedTax?.code || ''" readonly />
+    <div class="grid gap-4 p-5 md:grid-cols-3">
+      <label class="block">
+        <span class="mb-1.5 block text-sm font-medium text-slate-700" translate>INVENTORY.TAX</span>
+        <select class="input w-full border-slate-200" name="taxCategory" [(ngModel)]="selectedTaxId" (ngModelChange)="onTaxChange($event)">
+          <option [ngValue]="null">{{ "INVENTORY.SELECT_TAX" | translate }}</option>
+          <option *ngFor="let store of tax" [ngValue]="store.id">{{ store.name }}</option>
+        </select>
+      </label>
+      <label class="block">
+        <span class="mb-1.5 block text-sm font-medium text-slate-700" translate>INVENTORY.TAX_CODE</span>
+        <input class="input w-full border-slate-200 bg-slate-50 text-slate-500" type="text" [value]="selectedTax?.code || ''" readonly />
+      </label>
+      <label class="block">
+        <span class="mb-1.5 block text-sm font-medium text-slate-700" translate>INVENTORY.TAX_RATE</span>
+        <input class="input w-full border-slate-200 bg-slate-50 text-slate-500" type="text" [value]="selectedTax?.tax_rate || ''" readonly />
+      </label>
     </div>
-    <div class="form-group">
-      <label translate>INVENTORY.TAX_RATE</label>
-      <input class="input border-white-light" type="text" [value]="selectedTax?.tax_rate || ''" readonly />
-    </div>
-
-    <div class="form-group flex items-end">
-      <button type="button" class="btn-primary h-10 w-full md:w-30" translate (click)="onSubmit()">
-        INVENTORY.SUBMIT
-      </button>
-    </div>
+  </section>
+  <div class="mt-6 flex h-10 items-center justify-end border-t border-slate-100 pt-4">
+    <button type="submit" class="btn-primary h-10 px-6" translate>INVENTORY.NEXT</button>
   </div>
-
-  <div class="form-row">
-
-    <!-- <div class="form-group">
-    <label translate>INVENTORY.INDIRECT_TAX</label>
-    <input
-      class="input border-white-light"
-      type="text"
-      [placeholder]="'INVENTORY.ENTER' | translate"
-      readonly
-    />
-  </div> -->
-  </div>
-
 </form>

@@ -95,12 +95,12 @@
 
             <!-- Opening Balance -->
             <td class="font-medium text-black text-left rtl:text-right border-b border-gray-150/70 py-4 text-right font-mono">
-              SAR {{ item.openingBalance | number:'1.2-2' }}
+              {{ currencyService.currency() }} {{ item.openingBalance | number:'1.2-2' }}
             </td>
 
             <!-- Expected Balance -->
             <td class="font-bold text-emerald-600 text-left rtl:text-right border-b border-gray-150/70 py-4 text-right font-mono">
-              SAR {{ item.expectedBalance | number:'1.2-2' }}
+              {{ currencyService.currency() }} {{ item.expectedBalance | number:'1.2-2' }}
             </td>
 
             <!-- Status -->
@@ -191,12 +191,12 @@
           
           <div class="flex justify-between p-3.5 text-xs">
             <span class="text-gray-600">Opening Cash Balance:</span>
-            <span class="font-mono font-bold text-gray-900">SAR {{ selectedSession.openingBalance | number:'1.2-2' }}</span>
+            <span class="font-mono font-bold text-gray-900">{{ currencyService.currency() }} {{ selectedSession.openingBalance | number:'1.2-2' }}</span>
           </div>
 
           <div class="flex justify-between p-3.5 text-xs">
             <span class="text-gray-600">Sales Revenue (Live):</span>
-            <span class="font-mono font-bold text-sky-600">+SAR {{ (selectedSession.salesRevenue || (selectedSession.expectedBalance - selectedSession.openingBalance)) | number:'1.2-2' }}</span>
+            <span class="font-mono font-bold text-sky-600">+{{ currencyService.currency() }} {{ (selectedSession.salesRevenue || (selectedSession.expectedBalance - selectedSession.openingBalance)) | number:'1.2-2' }}</span>
           </div>
 
           <div class="flex justify-between p-3.5 text-xs" *ngIf="selectedSession.transactionCount">
@@ -206,7 +206,7 @@
 
           <div class="flex justify-between p-3.5 bg-emerald-50/50 text-sm">
             <span class="text-emerald-900 font-bold">Current Expected Drawer:</span>
-            <span class="font-mono font-extrabold text-emerald-600 font-mono">SAR {{ selectedSession.expectedBalance | number:'1.2-2' }}</span>
+            <span class="font-mono font-extrabold text-emerald-600 font-mono">{{ currencyService.currency() }} {{ selectedSession.expectedBalance | number:'1.2-2' }}</span>
           </div>
 
         </div>
@@ -267,7 +267,7 @@
           </span>
         </div>
         <span class="text-xl font-bold text-emerald-800 font-mono">
-          SAR {{ sessionToClose.expectedBalance | number:'1.2-2' }}
+          {{ currencyService.currency() }} {{ sessionToClose.expectedBalance | number:'1.2-2' }}
         </span>
       </div>
 

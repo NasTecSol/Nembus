@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -13,6 +13,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 import { PosTransactionService } from '../../../../core/services/pos-transaction.service';
 import { ToastrService } from 'ngx-toastr';
+import { CurrencyService } from '../../../../core/services/currency.service';
 
 interface QuickStat {
   label: string;
@@ -54,6 +55,7 @@ interface LowStockAlert {
   templateUrl: './dashboard-home.component.html',
 })
 export class DashboardHomeComponent implements OnInit {
+  public readonly currencyService = inject(CurrencyService);
  // Session info
   public sessionNumber: string = '';
   public cashierName: string = '';

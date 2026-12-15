@@ -1,10 +1,11 @@
-import { Component, OnInit, OnDestroy } from "@angular/core";
+import { Component, OnInit, OnDestroy, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
 import { Subscription } from "rxjs";
 import { RestaurantApiService } from "../../../../core/services/restaurant-api.service";
 import { StoreService } from "../../../../core/services/store.service";
+import { CurrencyService } from "../../../../core/services/currency.service";
 
 interface OrderItem {
   name: string;
@@ -46,6 +47,7 @@ interface Store {
   templateUrl: "./table-management.component.html",
 })
 export class TableManagementComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   // Navigation & View Toggles
   public activeTab: "list" | "floor" = "list";
   public showForm: boolean = false;

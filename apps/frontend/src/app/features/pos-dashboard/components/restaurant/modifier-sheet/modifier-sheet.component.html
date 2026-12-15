@@ -64,7 +64,7 @@
               </div>
 
               <span *ngIf="comp.price_adjustment && +comp.price_adjustment > 0" class="text-xs font-bold text-amber-700 shrink-0">
-                +SAR {{ comp.price_adjustment }}
+                +{{ currencyService.currency() }} {{ comp.price_adjustment }}
               </span>
               <span *ngIf="!comp.price_adjustment || +comp.price_adjustment === 0" class="text-[10px] text-gray-400 font-medium shrink-0">
                 Included
@@ -136,7 +136,7 @@
               </div>
 
               <span *ngIf="mod.price_adjustment && +mod.price_adjustment > 0" class="text-xs font-bold text-primary shrink-0">
-                +SAR {{ mod.price_adjustment }}
+                +{{ currencyService.currency() }} {{ mod.price_adjustment }}
               </span>
               <span *ngIf="!mod.price_adjustment || +mod.price_adjustment === 0" class="text-[10px] text-gray-400 font-medium shrink-0">
                 Free
@@ -162,7 +162,7 @@
       <div class="flex items-center justify-between pt-1">
         <div>
           <span class="text-xs font-bold text-gray-800 block">Quantity</span>
-          <span class="text-[11px] text-gray-400">SAR {{ unitPrice.toFixed(2) }} per item</span>
+          <span class="text-[11px] text-gray-400">{{ currencyService.currency() }} {{ unitPrice.toFixed(2) }} per item</span>
         </div>
         <div class="flex items-center gap-3 bg-gray-100 border border-gray-200 rounded-xl p-1">
           <button 
@@ -201,7 +201,7 @@
         [class.cursor-not-allowed]="!isValid"
         class="w-2/3 rounded-xl bg-primary py-3 text-xs font-bold text-white hover:bg-primary/90 shadow-md transition-all flex items-center justify-center gap-2">
         <span>Add to Order</span>
-        <span class="font-extrabold text-sm">• SAR {{ grandTotal.toFixed(2) }}</span>
+        <span class="font-extrabold text-sm">• {{ currencyService.currency() }} {{ grandTotal.toFixed(2) }}</span>
       </button>
     </div>
   </div>

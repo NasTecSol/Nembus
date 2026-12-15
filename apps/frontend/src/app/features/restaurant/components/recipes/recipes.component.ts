@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from "@angular/core";
+import { Component, OnInit, OnDestroy, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
@@ -8,6 +8,7 @@ import { RestaurantApiService } from "../../../../core/services/restaurant-api.s
 import { StoreService } from "../../../../core/services/store.service";
 import { ToastyService } from "../../../../core/services/toasty.service";
 import { AuthService } from "../../../../core/services/auth.service";
+import { CurrencyService } from "../../../../core/services/currency.service";
 
 export interface ProductUomOption {
   uomId?: number;
@@ -103,6 +104,7 @@ export interface LocalRecipe {
   templateUrl: "./recipes.component.html",
 })
 export class RecipesComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   // Page Navigation State
   public showForm: boolean = false;
   public isEditing: boolean = false;

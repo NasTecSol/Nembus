@@ -514,6 +514,33 @@ definitions:
     required:
     - ids
     type: object
+  handler.BulkProductVariantPayload:
+    properties:
+      is_active:
+        type: boolean
+      variant_attributes:
+        additionalProperties: true
+        type: object
+      variant_name:
+        type: string
+      variant_sku:
+        type: string
+    required:
+    - variant_name
+    - variant_sku
+    type: object
+  handler.BulkProductVariantRequest:
+    properties:
+      product_id:
+        type: integer
+      variants:
+        items:
+          $ref: '#/definitions/handler.BulkProductVariantPayload'
+        type: array
+    required:
+    - product_id
+    - variants
+    type: object
   handler.BulkUpdatePricesRequest:
     properties:
       percentage_change:
@@ -1706,6 +1733,10 @@ definitions:
       currency_code:
         example: USD
         type: string
+      default_tax_category_id:
+        items:
+          type: integer
+        type: array
       fiscal_year_variant:
         example: FY
         type: string
@@ -4175,6 +4206,9 @@ definitions:
       currency_code:
         example: USD
         type: string
+      default_tax_category_id:
+        example: 1
+        type: integer
       fiscal_year_variant:
         example: FY
         type: string
@@ -4874,6 +4908,22 @@ definitions:
         items:
           type: integer
         type: array
+    type: object
+  handler.ReplaceProductVariantAxesRequest:
+    properties:
+      axes:
+        items:
+          $ref: '#/definitions/usecase.ProductVariantAxisInput'
+        type: array
+    type: object
+  handler.ReplaceUomPackagingTemplateLevelsRequest:
+    properties:
+      levels:
+        items:
+          $ref: '#/definitions/handler.LevelPayload'
+        type: array
+    required:
+    - levels
     type: object
   handler.RestaurantAddToCartRequest:
     properties:
@@ -6578,6 +6628,10 @@ definitions:
       currency_code:
         example: USD
         type: string
+      default_tax_category_id:
+        items:
+          type: integer
+        type: array
       fiscal_year_variant:
         example: FY
         type: string
@@ -8191,6 +8245,7 @@ definitions:
       message:
         description: descriptive message
         type: string
+      metadata: {}
       statusCode:
         description: e.g., 200, 500
         type: integer
@@ -8510,6 +8565,29 @@ definitions:
       store_id:
         example: 6
         type: integer
+    type: object
+  usecase.ProductCatalogPage:
+    properties:
+      data:
+        items:
+          additionalProperties: {}
+          type: object
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  usecase.ProductVariantAxisInput:
+    properties:
+      name:
+        type: string
+      values:
+        items:
+          type: string
+        type: array
     type: object
   usecase.RFQItemInput:
     properties:
@@ -28244,6 +28322,53 @@ paths:
       summary: List active product variants by product
       tags:
       - product-variants
+  /api/product-variants/bulk:
+    post:
+      consumes:
+      - application/json
+      description: Creates 1 to 400 variants for one product in a single transaction.
+        A duplicate SKU fails the whole batch.
+      parameters:
+      - description: Tenant identifier
+        in: header
+        name: x-tenant-id
+        required: true
+        type: string
+      - description: Bearer token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Product and variants
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.BulkProductVariantRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/repository.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/repository.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/repository.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/repository.Response'
+      security:
+      - BearerAuth: []
+      summary: Bulk create product variants
+      tags:
+      - product-variants
   /api/product-variants/by-sku:
     get:
       consumes:
@@ -28920,6 +29045,102 @@ paths:
       summary: Get a specific product UOM conversion
       tags:
       - uoms
+  /api/products/{product_id}/variant-axes:
+    get:
+      consumes:
+      - application/json
+      description: Returns the product-scoped axes used to build variant combinations.
+      parameters:
+      - description: Tenant identifier
+        in: header
+        name: x-tenant-id
+        required: true
+        type: string
+      - description: Bearer token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Product ID
+        in: path
+        name: product_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/repository.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/repository.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/repository.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/repository.Response'
+      security:
+      - BearerAuth: []
+      summary: List product variant axes
+      tags:
+      - product-variants
+    put:
+      consumes:
+      - application/json
+      description: Atomically deletes omitted axes and creates or updates the submitted
+        axes. Supports up to 6 axes and 400 implied combinations.
+      parameters:
+      - description: Tenant identifier
+        in: header
+        name: x-tenant-id
+        required: true
+        type: string
+      - description: Bearer token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Product ID
+        in: path
+        name: product_id
+        required: true
+        type: integer
+      - description: Full axis set
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.ReplaceProductVariantAxesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/repository.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/repository.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/repository.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/repository.Response'
+      security:
+      - BearerAuth: []
+      summary: Replace product variant axes
+      tags:
+      - product-variants
   /api/products/catalog:
     get:
       consumes:
@@ -28978,6 +29199,88 @@ paths:
       security:
       - BearerAuth: []
       summary: Admin product catalog
+      tags:
+      - products
+  /api/products/catalog/page:
+    get:
+      consumes:
+      - application/json
+      description: Returns a lightweight product page with optional filters and selected
+        fields. Variants and their attribute maps are not embedded.
+      parameters:
+      - description: Tenant identifier
+        in: header
+        name: x-tenant-id
+        required: true
+        type: string
+      - description: Bearer token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Page size (default 50, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset (default 0)
+        in: query
+        name: offset
+        type: integer
+      - description: Name or SKU contains
+        in: query
+        name: q
+        type: string
+      - description: Barcode prefix
+        in: query
+        name: barcode
+        type: string
+      - description: Exact category ID
+        in: query
+        name: category_id
+        type: integer
+      - description: Exact brand ID
+        in: query
+        name: brand_id
+        type: integer
+      - description: Filter by active state
+        in: query
+        name: is_active
+        type: boolean
+      - description: Filter for products with active variants
+        in: query
+        name: has_variants
+        type: boolean
+      - description: Filter by sellable state
+        in: query
+        name: sellable
+        type: boolean
+      - description: 'Comma-separated fields: sku, category, brand, base_uom, pack_levels,
+          variant_count, barcode_count, stock, status, updated_at'
+        in: query
+        name: fields
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/usecase.ProductCatalogPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/repository.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/repository.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/repository.Response'
+      security:
+      - BearerAuth: []
+      summary: Get paginated product catalog
       tags:
       - products
   /api/products/master-catalog:
@@ -39377,6 +39680,57 @@ paths:
           schema:
             $ref: '#/definitions/handler.SuccessResponse'
       summary: Create a template level
+      tags:
+      - uom-packaging-templates
+    put:
+      consumes:
+      - application/json
+      description: Replaces a template's complete level ladder in one transaction.
+        Orders must start at 1 without gaps and every UOM code must exist.
+      parameters:
+      - description: Tenant identifier
+        in: header
+        name: x-tenant-id
+        required: true
+        type: string
+      - description: Bearer token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Template ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Replacement levels
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.ReplaceUomPackagingTemplateLevelsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/repository.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/repository.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/repository.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/repository.Response'
+      security:
+      - BearerAuth: []
+      summary: Replace packaging template levels
       tags:
       - uom-packaging-templates
   /api/uom-packaging-templates/by-uom/{uom_id}:

@@ -20,7 +20,7 @@
 
     <div class="text-right">
       <span class="text-xs text-gray-500 block">Total Due</span>
-      <span class="text-2xl font-black text-primary">SAR {{ (orderState?.totalAmount || 0).toFixed(2) }}</span>
+      <span class="text-2xl font-black text-primary">{{ currencyService.currency() }} {{ (orderState?.totalAmount || 0).toFixed(2) }}</span>
     </div>
   </div>
 
@@ -48,7 +48,7 @@
                 <span *ngFor="let c of item.selectedComboComponents">★ {{ c.groupName }}: {{ c.name }} </span>
               </div>
             </div>
-            <span class="font-bold text-primary">SAR {{ item.subtotal.toFixed(2) }}</span>
+            <span class="font-bold text-primary">{{ currencyService.currency() }} {{ item.subtotal.toFixed(2) }}</span>
           </div>
         </div>
       </div>
@@ -57,19 +57,19 @@
       <div class="pt-4 border-t border-gray-100 space-y-2 text-xs text-gray-600">
         <div class="flex justify-between">
           <span>Subtotal</span>
-          <span class="text-gray-800 font-semibold">SAR {{ (orderState?.subTotal || 0).toFixed(2) }}</span>
+          <span class="text-gray-800 font-semibold">{{ currencyService.currency() }} {{ (orderState?.subTotal || 0).toFixed(2) }}</span>
         </div>
         <div *ngIf="orderDiscountAmount > 0" class="flex justify-between text-emerald-700 font-semibold">
           <span>Discount<ng-container *ngIf="orderState?.discountPercentage"> ({{ orderState?.discountPercentage }}%)</ng-container></span>
-          <span>- SAR {{ orderDiscountAmount.toFixed(2) }}</span>
+          <span>- {{ currencyService.currency() }} {{ orderDiscountAmount.toFixed(2) }}</span>
         </div>
         <div class="flex justify-between">
           <span>VAT</span>
-          <span class="text-gray-800 font-semibold">SAR {{ (orderState?.taxAmount || 0).toFixed(2) }}</span>
+          <span class="text-gray-800 font-semibold">{{ currencyService.currency() }} {{ (orderState?.taxAmount || 0).toFixed(2) }}</span>
         </div>
         <div class="flex justify-between text-lg font-black text-gray-900 pt-2 border-t border-gray-100">
           <span>Total Amount</span>
-          <span class="text-primary">SAR {{ (orderState?.totalAmount || 0).toFixed(2) }}</span>
+          <span class="text-primary">{{ currencyService.currency() }} {{ (orderState?.totalAmount || 0).toFixed(2) }}</span>
         </div>
       </div>
     </div>
@@ -101,7 +101,7 @@
               *ngFor="let amt of quickCashAmounts"
               (click)="setTendered(amt)"
               class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-bold text-primary hover:bg-gray-100">
-              SAR {{ amt }}
+              {{ currencyService.currency() }} {{ amt }}
             </button>
           </div>
         </div>
@@ -110,13 +110,13 @@
         <div class="grid grid-cols-2 gap-4">
           <div class="rounded-xl border border-gray-200 bg-gray-50 p-3">
             <span class="text-[10px] text-gray-500 uppercase block font-bold">Amount Tendered</span>
-            <span class="text-xl font-black text-emerald-700">SAR {{ amountTendered.toFixed(2) }}</span>
+            <span class="text-xl font-black text-emerald-700">{{ currencyService.currency() }} {{ amountTendered.toFixed(2) }}</span>
           </div>
 
           <div class="rounded-xl border border-gray-200 bg-gray-50 p-3">
             <span class="text-[10px] text-gray-500 uppercase block font-bold">Change Due</span>
             <span [class]="changeDue > 0 ? 'text-primary font-black text-xl' : 'text-gray-400 font-bold text-xl'">
-              SAR {{ changeDue.toFixed(2) }}
+              {{ currencyService.currency() }} {{ changeDue.toFixed(2) }}
             </span>
           </div>
         </div>
@@ -145,7 +145,7 @@
       [disabled]="isProcessing || !orderState?.orderId || !orderState?.items?.length || (selectedPaymentMethod === 'cash' && !isTenderedSufficient)"
       class="flex-1 rounded-xl py-3.5 text-base font-bold text-white shadow-md disabled:opacity-40 transition-all flex items-center justify-center gap-2 btn-pos-gradient">
       <i class="fas fa-check-circle text-lg" [class.animate-spin]="isProcessing"></i>
-      <span>COMPLETE & SETTLE ORDER • SAR {{ (orderState?.totalAmount || 0).toFixed(2) }}</span>
+      <span>COMPLETE & SETTLE ORDER • {{ currencyService.currency() }} {{ (orderState?.totalAmount || 0).toFixed(2) }}</span>
     </button>
   </div>
 </div>
