@@ -1,6 +1,6 @@
 import { CommonModule } from "@angular/common";
 import { HttpClient, HttpParams } from "@angular/common/http";
-import { Component, OnInit, OnDestroy } from "@angular/core";
+import { Component, OnInit, OnDestroy, inject } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { environment } from "../../../../../environments/environment";
@@ -8,6 +8,7 @@ import { TranslateModule } from "@ngx-translate/core";
 import { Subscription } from "rxjs";
 import { StoreService, StoreData } from "../../../../core/services/store.service";
 import { ToastyService } from "../../../../core/services/toasty.service";
+import { CurrencyService } from "../../../../core/services/currency.service";
 
 type ProductStatus = "Active" | "Inactive";
 type StockFilterStatus = "all" | "low" | "non_low";
@@ -213,6 +214,7 @@ import { AuthService } from "../../../../core/services/auth.service";
   templateUrl: "./itemslist.component.html",
 })
 export class ItemslistComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   private readonly apiUrl = environment.baseUrl;
   private storeSub?: Subscription;
   private productsSub?: Subscription;
@@ -1723,11 +1725,11 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     if (Array.isArray(packages) && packages.length > 0 && packages[0].currency_code) {
       return packages[0].currency_code;
     }
-    return localStorage.getItem('currency_code') || 'SAR';
+    return this.currencyService.code;
   }
 
   private formatCurrency(value: number, currencyCode?: string): string {
-    const currency = currencyCode || localStorage.getItem('currency_code') || 'SAR';
+    const currency = currencyCode || this.currencyService.code;
     try {
       return value.toLocaleString(undefined, {
         style: "currency",
@@ -1741,7 +1743,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   private formatCompactCurrency(value: number, currencyCode?: string): string {
-    const currency = currencyCode || localStorage.getItem('currency_code') || 'SAR';
+    const currency = currencyCode || this.currencyService.code;
     try {
       return value.toLocaleString(undefined, {
         style: "currency",

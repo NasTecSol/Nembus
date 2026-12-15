@@ -75,7 +75,7 @@
             <span class="material-icons text-lg">payments</span>
           </div>
         </div>
-        <h3 class="text-2xl font-extrabold text-slate-900 mt-3">SAR {{ averageCost.toFixed(2) }}</h3>
+        <h3 class="text-2xl font-extrabold text-slate-900 mt-3">{{ currencyService.currency() }} {{ averageCost.toFixed(2) }}</h3>
       </div>
 
       <!-- Pending Drafts -->
@@ -156,9 +156,9 @@
                   </span>
                 </td>
                 <!-- Est. Prod. Cost -->
-                <td class="px-6 py-4 text-slate-900 font-bold">SAR {{ recipe.cost.toFixed(2) }}</td>
+                <td class="px-6 py-4 text-slate-900 font-bold">{{ currencyService.currency() }} {{ recipe.cost.toFixed(2) }}</td>
                 <!-- Selling Price -->
-                <td class="px-6 py-4 text-emerald-700 font-bold">SAR {{ recipe.price.toFixed(2) }}</td>
+                <td class="px-6 py-4 text-emerald-700 font-bold">{{ currencyService.currency() }} {{ recipe.price.toFixed(2) }}</td>
                 <!-- Status -->
                 <td class="px-6 py-4">
                   <span [class]="recipe.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-slate-100 text-slate-500 border-slate-200'"
@@ -374,7 +374,7 @@
                             </div>
                           </div>
                           <div class="text-right font-bold text-slate-700 shrink-0">
-                            SAR {{ prod.price?.toFixed(2) || '0.00' }}
+                            {{ currencyService.currency() }} {{ prod.price?.toFixed(2) || '0.00' }}
                           </div>
                         </div>
                       } @empty {
@@ -502,7 +502,7 @@
                       <div class="flex items-center gap-3 shrink-0">
                         <div class="text-right">
                           <div class="text-xs font-black text-slate-800">
-                            SAR {{ (prod.price || 0) | number:'1.2-2' }}
+                            {{ currencyService.currency() }} {{ (prod.price || 0) | number:'1.2-2' }}
                           </div>
                           <div class="text-[10px] text-slate-400 font-medium">Est. Unit Cost</div>
                         </div>
@@ -655,7 +655,7 @@
                                     </div>
                                   </div>
                                   <div class="text-right text-[11px] font-bold text-slate-700 shrink-0">
-                                    SAR {{ (prod.price || 0) | number:'1.2-2' }}
+                                    {{ currencyService.currency() }} {{ (prod.price || 0) | number:'1.2-2' }}
                                   </div>
                                 </div>
                               } @empty {
@@ -730,7 +730,7 @@
 
                       <!-- Total Cost calculated -->
                       <td class="p-2 font-black text-slate-900 text-right pr-3">
-                        SAR {{ ((ing.qty || 0) * (ing.unitCost || 0)) | number:'1.2-2' }}
+                        {{ currencyService.currency() }} {{ ((ing.qty || 0) * (ing.unitCost || 0)) | number:'1.2-2' }}
                       </td>
 
                       <!-- Action Delete -->
@@ -753,8 +753,8 @@
               <span class="text-xs text-slate-400">({{ formIngredients.length }} line items)</span>
             </div>
             <div class="text-right">
-              <span class="text-base font-extrabold text-[var(--color-selectedobj)]">SAR {{ totalIngredientCost | number:'1.2-2' }}</span>
-              <div class="text-[11px] text-slate-400">(SAR {{ costPerPortion | number:'1.2-2' }} / {{ formYieldUom.toLowerCase() }})</div>
+              <span class="text-base font-extrabold text-[var(--color-selectedobj)]">{{ currencyService.currency() }} {{ totalIngredientCost | number:'1.2-2' }}</span>
+              <div class="text-[11px] text-slate-400">({{ currencyService.currency() }} {{ costPerPortion | number:'1.2-2' }} / {{ formYieldUom.toLowerCase() }})</div>
             </div>
           </div>
         </div>
@@ -829,11 +829,11 @@
               <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-100 bg-white/10 px-2 py-0.5 rounded">COST ANALYSIS SUMMARY</span>
               <p class="text-xs text-emerald-100/90 mt-2.5">Total Batch Production Cost</p>
               <div class="flex items-baseline mt-1">
-                <span class="text-3xl font-black">SAR {{ totalIngredientCost.toFixed(2) }}</span>
+                <span class="text-3xl font-black">{{ currencyService.currency() }} {{ totalIngredientCost.toFixed(2) }}</span>
               </div>
               <div class="text-xs text-emerald-100/90 mt-1 font-semibold flex items-center gap-1">
                 <span>Cost per {{ formYieldUom.toLowerCase() }}:</span>
-                <span class="bg-white/20 px-1.5 py-0.5 rounded text-white font-bold">SAR {{ costPerPortion.toFixed(2) }}</span>
+                <span class="bg-white/20 px-1.5 py-0.5 rounded text-white font-bold">{{ currencyService.currency() }} {{ costPerPortion.toFixed(2) }}</span>
               </div>
             </div>
 
@@ -870,7 +870,7 @@
               <div class="grid grid-cols-2 gap-4">
                 <div class="bg-white/10 rounded-xl p-3">
                   <span class="text-[10px] font-bold text-emerald-100 uppercase tracking-wider">Estimated Margin</span>
-                  <p class="text-lg font-black mt-0.5">SAR {{ estimatedMarginPerPortion.toFixed(2) }}</p>
+                  <p class="text-lg font-black mt-0.5">{{ currencyService.currency() }} {{ estimatedMarginPerPortion.toFixed(2) }}</p>
                 </div>
                 <div class="bg-white/10 rounded-xl p-3">
                   <span class="text-[10px] font-bold text-emerald-100 uppercase tracking-wider">Margin %</span>
@@ -960,7 +960,7 @@
                     </div>
                     <div class="text-right shrink-0">
                       <div class="font-extrabold text-teal-300 text-xs">{{ item.scaledQtyDisplay }}</div>
-                      <div class="text-[10px] text-slate-400 font-medium">SAR {{ item.scaledLineCost.toFixed(2) }}</div>
+                      <div class="text-[10px] text-slate-400 font-medium">{{ currencyService.currency() }} {{ item.scaledLineCost.toFixed(2) }}</div>
                     </div>
                   </div>
                 } @empty {
@@ -975,15 +975,15 @@
             <div class="p-3.5 bg-slate-800/90 rounded-xl border border-slate-700 space-y-2">
               <div class="flex items-center justify-between text-xs">
                 <span class="text-slate-400">Total Scaled Cost:</span>
-                <span class="font-extrabold text-white text-sm">SAR {{ totalScaledBatchCost.toFixed(2) }}</span>
+                <span class="font-extrabold text-white text-sm">{{ currencyService.currency() }} {{ totalScaledBatchCost.toFixed(2) }}</span>
               </div>
               <div class="flex items-center justify-between text-xs">
                 <span class="text-slate-400">Projected Revenue:</span>
-                <span class="font-bold text-emerald-400">SAR {{ totalScaledBatchRevenue.toFixed(2) }}</span>
+                <span class="font-bold text-emerald-400">{{ currencyService.currency() }} {{ totalScaledBatchRevenue.toFixed(2) }}</span>
               </div>
               <div class="flex items-center justify-between text-xs border-t border-slate-700/80 pt-2 font-bold">
                 <span class="text-slate-300">Est. Batch Gross Profit:</span>
-                <span class="text-teal-300 font-extrabold text-sm">SAR {{ totalScaledBatchProfit.toFixed(2) }}</span>
+                <span class="text-teal-300 font-extrabold text-sm">{{ currencyService.currency() }} {{ totalScaledBatchProfit.toFixed(2) }}</span>
               </div>
             </div>
           </div>
@@ -1088,11 +1088,11 @@
             </div>
             <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
               <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Est. Cost / Unit</span>
-              <span class="text-sm font-bold text-[var(--color-selectedobj)] mt-0.5 block">SAR {{ getRecipeCostPerPortion(selectedRecipe).toFixed(2) }}</span>
+              <span class="text-sm font-bold text-[var(--color-selectedobj)] mt-0.5 block">{{ currencyService.currency() }} {{ getRecipeCostPerPortion(selectedRecipe).toFixed(2) }}</span>
             </div>
             <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
               <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Target Selling Price</span>
-              <span class="text-sm font-bold text-emerald-700 mt-0.5 block">SAR {{ selectedRecipe.price.toFixed(2) }}</span>
+              <span class="text-sm font-bold text-emerald-700 mt-0.5 block">{{ currencyService.currency() }} {{ selectedRecipe.price.toFixed(2) }}</span>
             </div>
           </div>
 
@@ -1132,8 +1132,8 @@
                       </td>
                       <td class="px-3 py-2.5 text-center font-bold text-slate-700">{{ ing.qty }}</td>
                       <td class="px-3 py-2.5 text-center font-semibold text-slate-500 uppercase">{{ ing.uom }}</td>
-                      <td class="px-3 py-2.5 text-right font-medium text-slate-600">SAR {{ ing.unitCost.toFixed(2) }}</td>
-                      <td class="px-3 py-2.5 text-right font-bold text-slate-900">SAR {{ (ing.qty * ing.unitCost).toFixed(2) }}</td>
+                      <td class="px-3 py-2.5 text-right font-medium text-slate-600">{{ currencyService.currency() }} {{ ing.unitCost.toFixed(2) }}</td>
+                      <td class="px-3 py-2.5 text-right font-bold text-slate-900">{{ currencyService.currency() }} {{ (ing.qty * ing.unitCost).toFixed(2) }}</td>
                     </tr>
                   }
                 </tbody>
@@ -1141,7 +1141,7 @@
                   <tr class="bg-slate-50/80 font-bold text-slate-800 border-t border-slate-100">
                     <td colspan="5" class="px-3 py-2.5 text-right">Total Production Formulation Cost:</td>
                     <td class="px-3 py-2.5 text-right text-[var(--color-selectedobj)] font-extrabold text-sm">
-                      SAR {{ getRecipeIngredientsCost(selectedRecipe).toFixed(2) }}
+                      {{ currencyService.currency() }} {{ getRecipeIngredientsCost(selectedRecipe).toFixed(2) }}
                     </td>
                   </tr>
                 </tfoot>

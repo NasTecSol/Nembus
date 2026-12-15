@@ -212,7 +212,7 @@
                               </div>
                               <div class="text-right shrink-0">
                                 <div class="text-xs font-bold text-slate-800">
-                                  SAR {{ (prod.cost_price ?? prod.effective_price ?? prod.retail_price ?? prod.base_price ?? 0) | number:'1.2-2' }}
+                                  {{ currencyService.currency() }} {{ (prod.cost_price ?? prod.effective_price ?? prod.retail_price ?? prod.base_price ?? 0) | number:'1.2-2' }}
                                 </div>
                                 <div class="text-[9px] text-slate-400 font-medium">
                                   / {{ getBaseUomCode(prod) }}
@@ -346,7 +346,7 @@
                       <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-100">
                         <span class="text-[10px] font-bold text-amber-600 flex items-center gap-1">
                           <i class="fa fa-circle-exclamation text-[9px]"></i>
-                          {{ "PURCHASE_ORDERS.ACTUAL" | translate }}: SAR {{ lineAmountExclTax(line) | number:'1.2-2' }}
+                          {{ "PURCHASE_ORDERS.ACTUAL" | translate }}: {{ currencyService.currency() }} {{ lineAmountExclTax(line) | number:'1.2-2' }}
                           <span class="font-normal text-amber-800 text-[9px]">
                             ({{ getLineAmountDiff(line) > 0 ? '+' : '' }}{{ getLineAmountDiff(line) | number:'1.2-2' }})
                           </span>
@@ -380,7 +380,7 @@
                               </span>
                             </div>
                             <span class="font-bold text-slate-700 group-hover:text-teal-900 text-[11px]">
-                              SAR {{ sugg.amount | number:'1.2-2' }}
+                              {{ currencyService.currency() }} {{ sugg.amount | number:'1.2-2' }}
                             </span>
                           </button>
                         }

@@ -220,7 +220,7 @@
                     <div class="flex items-center gap-3 shrink-0">
                       <div class="text-right">
                         <div class="text-xs font-black text-slate-800">
-                          SAR {{ (prod.price || 0) | number:'1.2-2' }}
+                          {{ currencyService.currency() }} {{ (prod.price || 0) | number:'1.2-2' }}
                         </div>
                         <div class="text-[10px] text-slate-400 font-medium">Est. Unit Cost</div>
                       </div>
@@ -371,7 +371,7 @@
                                   </div>
                                 </div>
                                 <div class="text-right text-[11px] font-bold text-slate-700 shrink-0">
-                                  SAR {{ (prod.price || 0) | number:'1.2-2' }}
+                                  {{ currencyService.currency() }} {{ (prod.price || 0) | number:'1.2-2' }}
                                 </div>
                               </div>
                             } @empty {
@@ -443,7 +443,7 @@
 
                     <!-- Line Total -->
                     <td class="p-2 font-bold text-slate-900 text-right pr-2">
-                      SAR {{ (((ing.qty || 0) * (ing.unitCost || 0))) | number:'1.2-2' }}
+                      {{ currencyService.currency() }} {{ (((ing.qty || 0) * (ing.unitCost || 0))) | number:'1.2-2' }}
                     </td>
 
                     <!-- Delete Ingredient Action -->
@@ -466,8 +466,8 @@
             <span class="text-xs text-slate-400">({{ formIngredients.length }} items)</span>
           </div>
           <div class="text-right">
-            <span class="text-base font-black text-[var(--color-selectedobj)]">SAR {{ totalIngredientCost | number:'1.2-2' }}</span>
-            <div class="text-[11px] text-slate-400">(SAR {{ costPerPortion | number:'1.2-2' }} / {{ yieldUom.toLowerCase() }})</div>
+            <span class="text-base font-black text-[var(--color-selectedobj)]">{{ currencyService.currency() }} {{ totalIngredientCost | number:'1.2-2' }}</span>
+            <div class="text-[11px] text-slate-400">({{ currencyService.currency() }} {{ costPerPortion | number:'1.2-2' }} / {{ yieldUom.toLowerCase() }})</div>
           </div>
         </div>
       </div>
@@ -541,11 +541,11 @@
             </span>
             <p class="text-xs text-emerald-100/90 mt-2.5">Total Batch Production Cost</p>
             <div class="flex items-baseline mt-1">
-              <span class="text-3xl font-black">SAR {{ totalIngredientCost | number:'1.2-2' }}</span>
+              <span class="text-3xl font-black">{{ currencyService.currency() }} {{ totalIngredientCost | number:'1.2-2' }}</span>
             </div>
             <div class="text-xs text-emerald-100/90 mt-1 font-semibold flex items-center gap-1.5">
               <span>Cost per {{ yieldUom.toLowerCase() }}:</span>
-              <span class="bg-white/20 px-2 py-0.5 rounded text-white font-bold">SAR {{ costPerPortion | number:'1.2-2' }}</span>
+              <span class="bg-white/20 px-2 py-0.5 rounded text-white font-bold">{{ currencyService.currency() }} {{ costPerPortion | number:'1.2-2' }}</span>
             </div>
           </div>
 
@@ -582,7 +582,7 @@
             <div class="grid grid-cols-2 gap-3">
               <div class="bg-white/10 rounded-xl p-3 border border-white/10">
                 <span class="text-[10px] font-bold text-emerald-100 uppercase tracking-wider">Est. Margin</span>
-                <p class="text-base font-black mt-0.5">SAR {{ estimatedMarginPerPortion | number:'1.2-2' }}</p>
+                <p class="text-base font-black mt-0.5">{{ currencyService.currency() }} {{ estimatedMarginPerPortion | number:'1.2-2' }}</p>
               </div>
               <div class="bg-white/10 rounded-xl p-3 border border-white/10">
                 <span class="text-[10px] font-bold text-emerald-100 uppercase tracking-wider">Margin %</span>
@@ -659,7 +659,7 @@
                   </div>
                   <div class="text-right shrink-0">
                     <div class="font-extrabold text-teal-300 text-xs">{{ item.scaledQtyDisplay }}</div>
-                    <div class="text-[10px] text-slate-400 font-medium">SAR {{ item.scaledLineCost | number:'1.2-2' }}</div>
+                    <div class="text-[10px] text-slate-400 font-medium">{{ currencyService.currency() }} {{ item.scaledLineCost | number:'1.2-2' }}</div>
                   </div>
                 </div>
               } @empty {
@@ -674,15 +674,15 @@
           <div class="p-3.5 bg-slate-800/90 rounded-xl border border-slate-700 space-y-2">
             <div class="flex items-center justify-between text-xs">
               <span class="text-slate-400">Total Scaled Cost:</span>
-              <span class="font-extrabold text-white text-sm">SAR {{ totalScaledBatchCost | number:'1.2-2' }}</span>
+              <span class="font-extrabold text-white text-sm">{{ currencyService.currency() }} {{ totalScaledBatchCost | number:'1.2-2' }}</span>
             </div>
             <div class="flex items-center justify-between text-xs">
               <span class="text-slate-400">Projected Revenue:</span>
-              <span class="font-bold text-emerald-400">SAR {{ totalScaledBatchRevenue | number:'1.2-2' }}</span>
+              <span class="font-bold text-emerald-400">{{ currencyService.currency() }} {{ totalScaledBatchRevenue | number:'1.2-2' }}</span>
             </div>
             <div class="flex items-center justify-between text-xs border-t border-slate-700/80 pt-2 font-bold">
               <span class="text-slate-300">Est. Batch Gross Profit:</span>
-              <span class="text-teal-300 font-extrabold text-sm">SAR {{ totalScaledBatchProfit | number:'1.2-2' }}</span>
+              <span class="text-teal-300 font-extrabold text-sm">{{ currencyService.currency() }} {{ totalScaledBatchProfit | number:'1.2-2' }}</span>
             </div>
           </div>
         </div>

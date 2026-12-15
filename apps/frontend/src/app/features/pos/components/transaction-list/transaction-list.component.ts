@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
@@ -8,6 +8,7 @@ import { StoreService, StoreData } from '../../../../core/services/store.service
 import { PosTransactionService, PosTransaction, PosTransactionLine } from '../../../../core/services/pos-transaction.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { environment } from '../../../../../environments/environment';
+import { CurrencyService } from '../../../../core/services/currency.service';
 
 @Component({
   selector: 'app-transaction-list',
@@ -17,6 +18,7 @@ import { environment } from '../../../../../environments/environment';
   styleUrl: './transaction-list.component.scss'
 })
 export class TransactionListComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   submenuId = 21;
   submenuName = 'Transaction List';
   submenuCode = 'transaction_list';

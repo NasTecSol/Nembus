@@ -128,10 +128,10 @@
               </span>
             </td>
             <td class="font-medium text-black border-b border-gray-150/70 py-4 text-right font-mono">
-              SAR {{ item.openingBalance | number:'1.2-2' }}
+              {{ currencyService.currency() }} {{ item.openingBalance | number:'1.2-2' }}
             </td>
             <td class="font-medium text-sky-600 border-b border-gray-150/70 py-4 text-right font-mono">
-              SAR {{ item.totalSales | number:'1.2-2' }}
+              {{ currencyService.currency() }} {{ item.totalSales | number:'1.2-2' }}
             </td>
             <td class="font-bold border-b border-gray-150/70 py-4 text-right font-mono">
               <span 
@@ -142,7 +142,7 @@
                   'text-rose-600': item.variance < 0
                 }"
               >
-                SAR {{ item.variance | number:'1.2-2' }}
+                {{ currencyService.currency() }} {{ item.variance | number:'1.2-2' }}
               </span>
               <span *ngIf="item.variance === null" class="text-gray-400 italic">--</span>
             </td>

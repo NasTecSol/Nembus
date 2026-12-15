@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, HostListener } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -7,6 +7,7 @@ import { Subject, Subscription } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
 import { PurchaseOrderService, CreatePurchaseOrderPayload } from '../../../../core/services/purchase-order.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { CurrencyService } from '../../../../core/services/currency.service';
 
 export interface OptionItem {
   id: number | string;
@@ -53,6 +54,7 @@ export interface PurchaseOrderLine {
   styleUrl: './create-po.component.scss'
 })
 export class CreatePoComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   submenuId = 0;
   submenuName = 'Create Purchase Order';
   submenuCode = 'create_po';
