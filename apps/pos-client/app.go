@@ -248,7 +248,7 @@ func (a *App) PrepareForUpdate() string {
 }
 
 // domReady is called after front-end resources have been loaded
-func (a App) domReady(ctx context.Context) {
+func (a *App) domReady(ctx context.Context) {
 }
 
 // beforeClose is called when the application is about to quit
