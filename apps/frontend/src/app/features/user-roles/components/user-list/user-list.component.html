@@ -154,7 +154,7 @@
           <shifts></shifts>
         </ng-container>
         <ng-container *ngIf="formActiveTab === 'Cash Counters'">
-          <cash-counters></cash-counters>
+          <cash-counters [userId]="selectedUser?.id ?? null" [storeId]="selectedStoreId"></cash-counters>
         </ng-container>
         <ng-container *ngIf="formActiveTab === 'Employees'">
           <employees></employees>

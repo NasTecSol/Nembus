@@ -294,8 +294,10 @@ func (h *Handler) RegisterPublicRoutes(r *gin.Engine) {
 // RegisterAuthenticatedRoutes attaches POS & Backoffice token management endpoints behind JWT + Tenant middleware.
 func (h *Handler) RegisterAuthenticatedRoutes(api *gin.RouterGroup) {
 	api.POST("/clip/order-token", h.CreateOrderToken)
-	api.GET("/stores/:store_id/price-check-qr", h.GetStorePriceCheckQR)
-	api.POST("/stores/:store_id/price-check-qr/regenerate", h.RegenerateStorePriceCheckQR)
+	// Other store routes use :id at this path depth. Gin requires wildcard
+	// names to match when route branches share a prefix.
+	api.GET("/stores/:id/price-check-qr", h.GetStorePriceCheckQR)
+	api.POST("/stores/:id/price-check-qr/regenerate", h.RegenerateStorePriceCheckQR)
 }
 
 // GetAASA serves /.well-known/apple-app-site-association with Apple Team ID prefix.
@@ -446,7 +448,7 @@ func (h *Handler) handleStorePriceCheckQR(c *gin.Context, regenerate bool) {
 		return
 	}
 
-	storeID, err := strconv.ParseInt(c.Param("store_id"), 10, 64)
+	storeID, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil || storeID <= 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid store_id"})
 		return
