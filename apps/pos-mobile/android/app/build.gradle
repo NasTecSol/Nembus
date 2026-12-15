@@ -2,13 +2,13 @@ apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 
 android {
-    namespace "com.nembus.pos"
+    namespace "com.nastecsol.nembus"
     compileSdk rootProject.ext.compileSdkVersion
     kotlinOptions {
         jvmTarget = '17'
     }
     defaultConfig {
-        applicationId "com.nembus.pos"
+        applicationId "com.nastecsol.nembus"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

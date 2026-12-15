@@ -1,11 +1,11 @@
-package com.nembus.pos;
+package com.nastecsol.nembus;
 
 import android.os.Bundle;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
-import com.nembus.pos.plugins.NembusEnginePlugin;
-import com.nembus.pos.plugins.NembusHardwarePlugin;
+import com.nastecsol.nembus.plugins.NembusEnginePlugin;
+import com.nastecsol.nembus.plugins.NembusHardwarePlugin;
 
 public class MainActivity extends BridgeActivity {
     @Override

@@ -1,0 +1,28 @@
+{
+  "appclips": {
+    "apps": [
+      "4Y49KAWKZE.com.nastecsol.nembus.Clip"
+    ]
+  },
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appIDs": [
+          "4Y49KAWKZE.com.nastecsol.nembus",
+          "4Y49KAWKZE.com.nastecsol.nembus.Clip"
+        ],
+        "components": [
+          {
+            "/": "/order-receipt.html",
+            "comment": "Matches QR code receipt URLs with Base64 ?d= payload"
+          },
+          {
+            "/": "/order-receipt*",
+            "comment": "Matches /order-receipt routes"
+          }
+        ]
+      }
+    ]
+  }
+}

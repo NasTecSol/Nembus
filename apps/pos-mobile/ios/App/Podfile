@@ -30,4 +30,44 @@ post_install do |installer|
       end
     end
   end
+
+  # GoogleMLKit 5.0.0 omits an arm64 iOS Simulator slice and injects
+  # EXCLUDED_ARCHS[sdk=iphonesimulator*] = arm64, which breaks arm64-only
+  # iOS 27+ Simulators ("mismatched platform"). Strip that exclusion and link
+  # MLKit + CapacitorMlkitBarcodeScanning only on physical devices (iphoneos*).
+  mlkit_frameworks = [
+    'CapacitorMlkitBarcodeScanning',
+    'MLImage',
+    'MLKitBarcodeScanning',
+    'MLKitCommon',
+    'MLKitVision'
+  ]
+
+  Dir.glob(File.join(installer.sandbox.root, 'Target Support Files', '**', '*.xcconfig')).each do |xcconfig_path|
+    content = File.read(xcconfig_path)
+    updated = content.gsub(/^EXCLUDED_ARCHS\[sdk=iphonesimulator\*\]\s*=\s*arm64\s*\n?/, '')
+
+    if File.basename(xcconfig_path).start_with?('Pods-App.')
+      removed = []
+      updated = updated.gsub(/^OTHER_LDFLAGS\s*=\s*(.*)$/) do
+        flags = Regexp.last_match(1)
+        mlkit_frameworks.each do |fw|
+          token = "-framework \"#{fw}\""
+          if flags.include?(token)
+            flags = flags.gsub(/\s*#{Regexp.escape(token)}/, '')
+            removed << token
+          end
+        end
+        if removed.empty?
+          "OTHER_LDFLAGS = #{flags}"
+        else
+          "PODS_MLKIT_LDFLAGS =\n" \
+          "PODS_MLKIT_LDFLAGS[sdk=iphoneos*] = #{removed.join(' ')}\n" \
+          "OTHER_LDFLAGS = #{flags} $(PODS_MLKIT_LDFLAGS)"
+        end
+      end
+    end
+
+    File.write(xcconfig_path, updated) if updated != content
+  end
 end
