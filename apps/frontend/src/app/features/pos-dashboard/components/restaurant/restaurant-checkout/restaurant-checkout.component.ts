@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -19,6 +19,7 @@ import { CashierSessionService } from '../../../../../core/services/cashier-sess
 import { ReceiptPrinterService } from '../../../../../core/services/receipt-printer.service';
 import { ApiEntityId } from '../../../../../core/utils/api-ids';
 import { NavPermissionService } from '../../../../../core/services/nav-permission.service';
+import { CurrencyService } from '../../../../../core/services/currency.service';
 
 @Component({
   selector: 'app-restaurant-checkout',
@@ -27,6 +28,7 @@ import { NavPermissionService } from '../../../../../core/services/nav-permissio
   templateUrl: './restaurant-checkout.component.html'
 })
 export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   public orderState: RestaurantOrderStateModel | null = null;
   public selectedPaymentMethod: string = 'cash';
   public amountTendered: number = 0;

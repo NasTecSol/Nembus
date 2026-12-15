@@ -6,6 +6,7 @@ import { AppCapabilitiesService } from '../../core/config/app-capabilities';
 import { NativePrinterService } from '../../core/services/native-printer.service';
 import { ReceiptPrinterService, PrinterModalState } from '../../core/services/receipt-printer.service';
 import { StoreService } from '../../core/services/store.service';
+import { CurrencyService } from '../../core/services/currency.service';
 
 @Component({
   selector: 'app-printer-error-modal',
@@ -25,6 +26,7 @@ export class PrinterErrorModalComponent implements OnInit, OnDestroy {
   private sub: Subscription | null = null;
   private readonly capabilities = inject(AppCapabilitiesService);
   private readonly nativePrinter = inject(NativePrinterService);
+  public readonly currencyService = inject(CurrencyService);
   public readonly isMobileMode: boolean = this.capabilities.isMobile;
   public readonly isPosMode: boolean = this.capabilities.isPos;
 

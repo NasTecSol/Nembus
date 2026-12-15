@@ -58,27 +58,27 @@
   <!-- Totals -->
   <div class="totals-row">
     <span>Subtotal</span>
-    <span>SAR {{ cart.subTotal | number:'1.2-2' }}</span>
+    <span>{{ currencyService.currency() }} {{ cart.subTotal | number:'1.2-2' }}</span>
   </div>
 
   <div *ngIf="cart.discount && cart.discount > 0" class="totals-row">
     <span>Discount ({{ cart.discount }}%)</span>
-    <span>- SAR {{ ((cart.subTotal * cart.discount) / 100) | number:'1.2-2' }}</span>
+    <span>- {{ currencyService.currency() }} {{ ((cart.subTotal * cart.discount) / 100) | number:'1.2-2' }}</span>
   </div>
 
   <div *ngIf="cart.serviceCharge && cart.serviceCharge > 0" class="totals-row">
     <span>Service Charge</span>
-    <span>SAR {{ cart.serviceCharge | number:'1.2-2' }}</span>
+    <span>{{ currencyService.currency() }} {{ cart.serviceCharge | number:'1.2-2' }}</span>
   </div>
 
   <div *ngIf="cart.taxAmount && cart.taxAmount > 0" class="totals-row">
     <span>VAT (15%)</span>
-    <span>SAR {{ cart.taxAmount | number:'1.2-2' }}</span>
+    <span>{{ currencyService.currency() }} {{ cart.taxAmount | number:'1.2-2' }}</span>
   </div>
 
   <div class="totals-row grand-total">
     <span>TOTAL DUE</span>
-    <span>SAR {{ cart.totalAmount | number:'1.2-2' }}</span>
+    <span>{{ currencyService.currency() }} {{ cart.totalAmount | number:'1.2-2' }}</span>
   </div>
 
   <hr class="divider-dashed">

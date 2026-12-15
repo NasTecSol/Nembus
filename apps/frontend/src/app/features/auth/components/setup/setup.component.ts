@@ -13,6 +13,7 @@ import { GeideaPaymentService, GeideaTerminalConfig } from '../../../../core/ser
 import { ZatcaService } from '../../../../core/services/zatca.service';
 import { TenantService } from '../../../../core/services/tenant.service';
 import { M2mTokenService } from '../../../../core/services/m2m-token.service';
+import { CurrencyService } from '../../../../core/services/currency.service';
 import { MobileCloneService } from '../../../../core/services/mobile-clone.service';
 import { MobileEngineService } from '../../../../core/services/mobile-engine.service';
 import { BiometricFingerprintPanelComponent } from '../../../settings/components/fingerprint-settings/biometric-fingerprint-panel.component';
@@ -129,7 +130,8 @@ export class SetupComponent implements OnInit, OnDestroy {
         private ngZone: NgZone,
         @Optional() private capabilities: AppCapabilitiesService | null = null,
         @Optional() private mobileEngine: MobileEngineService | null = null,
-        @Optional() private mobileClone: MobileCloneService | null = null
+        @Optional() private mobileClone: MobileCloneService | null = null,
+        @Optional() private currencyService: CurrencyService | null = null
     ) { }
 
     async ngOnInit() {
@@ -538,6 +540,9 @@ export class SetupComponent implements OnInit, OnDestroy {
     selectOrganization(organization: any) {
         this.selectedOrganization = organization;
         this.organizationError = '';
+        if (organization?.currency_code) {
+            this.currencyService?.setCurrency(organization.currency_code);
+        }
         this.storeError = '';
         this.terminalError = '';
         this.selectedStore = null;
@@ -885,6 +890,9 @@ export class SetupComponent implements OnInit, OnDestroy {
 
         localStorage.setItem("terminal_id", String(this.selectedTerminal.id));
         localStorage.setItem("terminal_name", this.selectedTerminal.terminal_name ?? this.selectedTerminal.name ?? '');
+        if (this.selectedOrganization?.currency_code) {
+            this.currencyService?.setCurrency(this.selectedOrganization.currency_code);
+        }
         if (this.isMobileMode) {
             localStorage.setItem('mobile_setup_completed', 'true');
         }

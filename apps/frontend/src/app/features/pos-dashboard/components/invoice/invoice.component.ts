@@ -11,10 +11,12 @@ import {
   SimpleChanges,
   ViewChild,
   ViewEncapsulation,
+  inject,
 } from '@angular/core';
 import { CartStateModel } from '../../../../core/store/cart/cart.model';
 import { CommonModule } from '@angular/common';
 import JsBarcode from 'jsbarcode';
+import { CurrencyService } from '../../../../core/services/currency.service';
 
 @Component({
   selector: 'app-invoice',
@@ -26,6 +28,7 @@ import JsBarcode from 'jsbarcode';
 })
 
 export class InvoiceComponent implements OnInit, AfterViewInit, OnChanges, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   @Input() cart!: CartStateModel;
   @Output() close = new EventEmitter<void>();
   @ViewChild('orderBarcodeSvg') private orderBarcodeSvg?: ElementRef<SVGSVGElement>;
